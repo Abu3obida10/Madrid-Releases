@@ -1496,6 +1496,107 @@ def cap_scorers_to_score(sc, score, label=''):
     return sc
 
 
+# 2026-12-13 (audit): a goal the row credits to a side, by a player the same match puts in the other side's XI, is
+# an own goal. Measured on main 6c0d5ef: five rows credited a goal to a side with a player who started for the other
+# one and none of them said own_goal - 2026-12-12|17:30|ys:8456|ys:8455 put ليفي كولويل on Manchester City at 84' and
+# on Chelsea at 20', and 2026-12-09|18:00|ys:80591|ys:101762 credited الزمالك's keeper محمد عواد with المصري's goal.
+# Eighteen rows in this file already publish own_goal, so the type exists and the scorer lanes do not set it: the
+# side is right and the label is not, and a label never moves the score.
+DETAILS = os.path.join(ROOT, 'match_details')
+DETAIL_NAME = re.compile(r'^(\d{4})_(\d{2})_(\d{2})_(\d{2})_(\d{2})_ys_(\d+)_ys_(\d+)\.json$')
+GOAL_TYPES = ('goal', 'penalty_goal', 'own_goal')
+
+
+def norm_player(name):
+    """One spelling per Arabic name: no diacritics, one alef, one ya, one ta."""
+    s = unicodedata.normalize('NFKC', str(name or ''))
+    s = re.sub('[\u0617-\u061A\u064B-\u0652\u0670\u0640]', '', s)
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('ؤ', 'و'), ('ئ', 'ي')):
+        s = s.replace(a, b)
+    return re.sub(r'\s+', ' ', re.sub(r'[^\w\s]', ' ', s)).strip().casefold()
+
+
+def load_lineup_sides(keys):
+    """match_key -> {'home': {names}, 'away': {names}} from the published detail documents.
+
+    Only a document whose file name carries one of these keys is opened - the name is the key with its separators
+    folded - and the document's own match_key is checked before anything is read out of it. A fixture keyed by a slug
+    has no match here and carries no evidence, which is the honest answer for it.
+    """
+    wanted = {k for k in (keys or []) if k}
+    out = {}
+    if not wanted or not os.path.isdir(DETAILS):
+        return out
+    for fn in os.listdir(DETAILS):
+        m = DETAIL_NAME.match(fn)
+        if not m:
+            continue
+        y, mo, d, hh, mm, a, b = m.groups()
+        key = '%s-%s-%s|%s:%s|ys:%s|ys:%s' % (y, mo, d, hh, mm, a, b)
+        if key not in wanted:
+            continue
+        try:
+            with open(os.path.join(DETAILS, fn), encoding='utf-8') as f:
+                doc = json.load(f)
+        except Exception:  # noqa: BLE001 - an unreadable document is no evidence, not a failed build
+            continue
+        if doc.get('match_key') != key:
+            continue
+        lu = doc.get('lineups') or {}
+        sides = {}
+        for side in ('home', 'away'):
+            sides[side] = {norm_player(r.get('name_ar'))
+                           for r in ((lu.get(side) or {}).get('rows') or [])
+                           if isinstance(r, dict) and r.get('name_ar')}
+        if sides['home'] or sides['away']:
+            out[key] = sides
+    return out
+
+
+def label_own_goals(rec, sides):
+    """Type a goal own_goal when the same document puts its scorer in the other side's XI.
+
+    Only the type changes. The row already credits the goal to the side that benefits from it - the shape every
+    own_goal in this file is written in - so the score cannot move here, and a side whose goal rows would then
+    outnumber its own score keeps the type it had and says why on the row instead of deciding it quietly.
+    """
+    sc = rec.get('scorers')
+    if not isinstance(sc, dict) or not sides:
+        return 0
+    mine = {'home': sides.get('home') or set(), 'away': sides.get('away') or set()}
+    flipped = []
+    for side in ('home', 'away'):
+        theirs = mine['away' if side == 'home' else 'home']
+        for e in (sc.get(side) or []):
+            if not isinstance(e, dict) or str(e.get('type') or 'goal') not in ('goal', 'penalty_goal'):
+                continue
+            n = norm_player(e.get('player'))
+            if not n or n not in theirs or n in mine[side]:
+                continue
+            e['own_goal_was'] = str(e.get('type') or 'goal')
+            e['type'] = 'own_goal'
+            e['own_goal_basis'] = 'lineup_other_side'
+            flipped.append((side, e))
+    if not flipped:
+        return 0
+    score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
+    kept = 0
+    for side, e in flipped:
+        goals = score.get(side)
+        rows = sc.get(side) or []
+        counted = [x for x in rows if isinstance(x, dict) and str(x.get('type') or 'goal') in GOAL_TYPES]
+        if isinstance(goals, int) and len(counted) > goals:
+            e['type'] = e.pop('own_goal_was', 'goal')
+            e.pop('own_goal_basis', None)
+            absent = dict(rec.get('absent') or {})
+            absent['goals_own_goal'] = ("lineup_contradiction: the other side's XI names this scorer, and labelling "
+                                        "it own_goal would put more goals on %s than its score states" % side)
+            rec['absent'] = absent
+            continue
+        kept += 1
+    return kept
+
+
 # 2026-12-12 (parent): a missed penalty was published by both sources and reached no screen. 365scores files it as
 # event type 6 and the ysscores match page prints the same event as event_name="ضربة جزاء ضائعة" status="6" - the same
 # code in both. build_match_events.py already keeps every one of them in match_events.json (as other_6, with the
@@ -6621,6 +6722,15 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         if isinstance(rec.get('scorers'), dict):
             _final_score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
             rec['scorers'] = cap_scorers_to_score(rec['scorers'], _final_score, label=rec.get('match_key') or '')
+    # own goals: the label the scorer lanes do not set. Loaded once from the published detail documents and applied
+    # on the final score, so this rule and the cap above read the same number.
+    _og_sides = load_lineup_sides({r.get('match_key') for r in out if isinstance(r.get('scorers'), dict)})
+    _og = 0
+    for rec in out:
+        if isinstance(rec.get('scorers'), dict):
+            _og += label_own_goals(rec, _og_sides.get(rec.get('match_key')))
+    if _og:
+        print('own goals labelled from the other side\'s XI: %d' % _og)
     # a missed penalty is an event, not a goal, so it is added after the cap: the cap counts goals against the score
     _ev_by_key = {str((r or {}).get('match_key')): r for r in (events_rows or []) if isinstance(r, dict)}
     _missed = 0

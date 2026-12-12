@@ -7,6 +7,7 @@ pitch positions, the y bands are exactly [keeper] + the formation's numbers, in 
 the derivation, and they pin the two ways it must refuse: bands that do not match the formation, and coordinates we
 synthesized ourselves rather than read.
 """
+import collections
 import json
 import os
 import sys
@@ -135,3 +136,38 @@ class TheCountsNameEverySource(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ThePositionComesFromTheLineThePitchIsDrawnFrom(unittest.TestCase):
+    """Measured 2026-12-12 15:55 Cairo on the served `expected_lineups.json` (generated 13:52:13Z, 74 fixtures).
+
+    The formation matched the source's own lines on **130 of 130** sides. The `position` printed under each name came
+    from `member.position.id` and matched that formation on **15 of 130**. The screen draws the pitch from the
+    coordinates and prints `position_ar` underneath, so a right pitch carried wrong words on 115 sides. These tests
+    pin the one source: a field that describes the shape is derived from the field the shape is drawn from.
+    """
+    YS = [0, 25, 25, 25, 25, 50, 50, 75, 75, 75, 100]   # keeper, four, two, three, one
+
+    def test_a_4_2_3_1_publishes_the_numbers_its_formation_states(self):
+        side = side_of('4-2-3-1', self.YS)
+        B.attach_lines([{'home': side, 'away': None}])
+        got = collections.Counter(p['position'] for p in side['starters'])
+        self.assertEqual((got['GK'], got['DF'], got['MF'], got['FW']), (1, 4, 5, 1))
+        self.assertTrue(all(p['position_source'] == 'computed_line' for p in side['starters']))
+
+    def test_a_source_position_that_disagrees_with_the_line_does_not_survive(self):
+        # every man on the served 4-2-3-1 side could carry whatever `position.id` said; the line decides
+        side = side_of('4-2-3-1', self.YS)
+        for p in side['starters']:
+            p['position'] = 'FW'
+        B.attach_lines([{'home': side, 'away': None}])
+        self.assertEqual([p['position'] for p in side['starters']],
+                         ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'MF', 'FW'])
+        self.assertEqual(side['starters'][-1]['position_ar'], 'الهجوم')
+
+    def test_a_side_without_a_line_keeps_the_position_its_source_gave(self):
+        # no measured pitch, no line - and no position invented from a formation string
+        side = side_of('4-4-2', [0] * 11, measured=False)
+        B.attach_lines([{'home': side, 'away': None}])
+        self.assertEqual(side['starters'][0]['position'], 'GK')
+        self.assertNotIn('position_source', side['starters'][0])

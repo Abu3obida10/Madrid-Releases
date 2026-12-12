@@ -488,6 +488,7 @@ def _bucket(rows, field='reason'):
 
 LINE_FROM_Y = 'computed_y'
 LINE_FROM_SOURCE = 'source'
+POSITION_FROM_LINE = 'computed_line'
 def lines_by_formation(ys, want):
     """The line each starter stands on, or None when the coordinates do not fit the formation they came with.
 
@@ -574,6 +575,24 @@ def place_overlay_sides(fixtures):
     return placed
 
 
+def position_from_line(line, last):
+    """The coarse code for a player standing on `line`, the same line the pitch is drawn from.
+
+    `last` is the index of the outfield line nearest the opponent's goal. The keeper is line 0, the first outfield
+    line is the defence, the last is the attack, and everything between is midfield - so a 4-2-3-1 reads DF 4,
+    MF 5, FW 1, exactly the numbers its formation states.
+    """
+    if line is None or last is None:
+        return None, None
+    if line == 0:
+        return POSITION[1]
+    if line == 1:
+        return POSITION[2]
+    if line >= last:
+        return POSITION[4]
+    return POSITION[3]
+
+
 def attach_lines(fixtures):
     """Write `line` and `line_source` on every starter in the file. Returns (sides with a line, sides without).
 
@@ -598,9 +617,18 @@ def attach_lines(fixtures):
                     p['line_source'] = None
                 continue
             lines = lines_from_y(side)
+            last = len(set(lines)) - 1 if lines else None
             for i, p in enumerate(starters):
                 p['line'] = lines[i] if lines else None
                 p['line_source'] = LINE_FROM_Y if lines else None
+                # 2026-12-12 15:55 Cairo: the shape and the code under each name came from two different fields and
+                # disagreed on 115 of 130 sides in the served file (measured 13:52:13Z): the formation matched the
+                # source's own lines 130 of 130, while `position` came from `member.position.id` and matched only 15.
+                # The screen prints `position_ar` under the player, so a right pitch carried wrong words. A field
+                # that describes the shape is now derived from the field the shape is drawn from.
+                if lines:
+                    p['position'], p['position_ar'] = position_from_line(lines[i], last)
+                    p['position_source'] = POSITION_FROM_LINE
             if lines:
                 with_line += 1
             else:

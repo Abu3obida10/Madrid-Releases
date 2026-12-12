@@ -110,7 +110,10 @@ def rekey_rows(rows, lmap, id_maps=None, id_fields=(), allow_merge=True):
     out, order = {}, []
     counts = {'rows_in': len(rows), 'rows_out': 0, 'already_canonical': 0, 'duplicate_canonical': 0,
               'rekeyed_by_legacy': 0, 'rekeyed_by_id': 0, 'merged': 0, 'unkeyed_name_key': 0,
-              'rows_without_key': 0, 'keyed_from_id_without_key': 0, 'superseded': 0, 'unkeyed_reasons': {}}
+              'rows_without_key': 0, 'keyed_from_id_without_key': 0, 'superseded': 0, 'unkeyed_reasons': {},
+              # sub-count of rekeyed_by_legacy: rows that already had the centre's shape but sat on a key the
+              # centre replaced. Not added to `counted` - it is a bucket inside rekeyed_by_legacy, not beside it.
+              'rekeyed_canonical_legacy': 0}
     key_map = {}
 
     def unkeyed(reason):
@@ -119,7 +122,13 @@ def rekey_rows(rows, lmap, id_maps=None, id_fields=(), allow_merge=True):
 
     for row in rows or ():
         old = row.get('match_key')
-        if is_canonical(old):
+        # 2026-12-12 (parent): a key the centre replaced is not a key this file may keep, even when it has the
+        # centre's shape. `2026-12-12|17:30|ys:101918|ys:101916` carries `ys:`, so the shortcut below kept it while
+        # the centre had moved that fixture to 16:00 - one fixture published under two keys, and every counter built
+        # on the file counted the match twice. The centre's own record of what it replaced is what decides, not the
+        # shape of the string.
+        moved_by_centre = isinstance(old, str) and old in lmap
+        if is_canonical(old) and not moved_by_centre:
             if old in out and allow_merge:
                 out[old] = merge_rows(out[old], row, old)
                 counts['duplicate_canonical'] += 1
@@ -177,6 +186,8 @@ def rekey_rows(rows, lmap, id_maps=None, id_fields=(), allow_merge=True):
             continue
         key_map[old] = target
         counts['rekeyed_by_legacy' if how == 'legacy' else 'rekeyed_by_id'] += 1
+        if moved_by_centre:
+            counts['rekeyed_canonical_legacy'] += 1
         if target in out:
             if allow_merge:
                 out[target] = merge_rows(out[target], row, old)
@@ -220,7 +231,25 @@ def apply_to_doc(rows, centre_rows, id_fields=(), extra_id_rows=(), allow_merge=
                + counts['rekeyed_by_id'] + counts['unkeyed_name_key'] + counts['rows_without_key'])
     if counted != counts['rows_in']:
         raise AssertionError('rekey accounting is off: %d rows bucketed of %d' % (counted, counts['rows_in']))
+    # 2026-12-12 (parent): one fixture, one row. A builder that appends after rekeying can still publish the same
+    # key twice - match_live did, on a live match - so the last step of the one call every builder makes is the
+    # check itself. It raises rather than publishing: a duplicate row doubles every count under it.
+    assert_one_row_per_key(rows_out)
     return rows_out, counts, key_map
+
+
+def assert_one_row_per_key(rows):
+    """Raise on a served file that carries one fixture key more than once."""
+    seen = {}
+    for r in rows or ():
+        k = (r or {}).get('match_key')
+        if k in (None, ''):
+            continue
+        seen[k] = seen.get(k, 0) + 1
+    dup = sorted(k for k, n in seen.items() if n > 1)
+    if dup:
+        raise AssertionError('one fixture, one row: %d key(s) appear more than once, first: %s' % (len(dup), dup[0]))
+    return len(seen)
 
 
 def load_centre_rows(path):

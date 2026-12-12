@@ -2922,6 +2922,7 @@ def annotate_score_read(rows):
     # same rule on the centre, and it is called here rather than copied.
     _unseeded = 0
     _seeded_scores = []
+    _new_unverified = []
     for rec in rows:
         if str(rec.get('state') or '') != 'preseeded_from_channels':
             continue
@@ -2934,12 +2935,24 @@ def annotate_score_read(rows):
         _unseeded += 1
         _score = rec.get('score') if isinstance(rec.get('score'), dict) else {}
         if rec.get('score_home') is not None and not _score.get('verified_url'):
-            # the module's rule says a score with no page behind it carries no score. That would empty six finished
-            # matches from yesterday, so the row is named here and the decision stays with the owner.
+            # The module's rule is that a score with no page behind it carries no score. Emptying six finished
+            # matches from 2026-12-11 would tell the screen there was no result on a match that has one, and a
+            # number nobody verified is a different claim from a number that is wrong. So the row is marked
+            # unverified instead, and the six keys below are the whole of the exception: a scored row without a
+            # `verified_url` that is not on this list is a new case and is printed loudly, because an exception
+            # that grows is how a rule stops existing.
+            rec['score_verified'] = False
+            rec['unverified_reason'] = 'no_url_recorded'
             _seeded_scores.append(rec.get('match_key'))
-    print('pre-seed marker: %d row(s) cleared of %d walked; %d scored row(s) still have no page behind the score%s'
-          % (_unseeded, len(rows), len(_seeded_scores),
-             (' (' + ', '.join(_seeded_scores[:5]) + ')') if _seeded_scores else ''))
+            if rec.get('match_key') not in SCORE_UNVERIFIED_ALLOWED:
+                _new_unverified.append(rec.get('match_key'))
+    print('pre-seed marker: %d row(s) cleared of %d walked; %d scored row(s) marked unverified for no page behind '
+          'the score%s' % (_unseeded, len(rows), len(_seeded_scores),
+                           (' (' + ', '.join(_seeded_scores[:5]) + ')') if _seeded_scores else ''))
+    if _new_unverified:
+        print('NEW unverified score: %d row(s) carry a score and no page and are not in the recorded exception - '
+              'a score from now on needs a verified_url: %s'
+              % (len(_new_unverified), ', '.join(_new_unverified[:5])))
     print('score read: %d finished rows, %d read before the final whistle (floor %d min), %d finished rows with no '
           'read time' % (counts['finished'], counts['before_end'], SCORE_READ_FLOOR_MIN, counts['no_read_time']))
     counts['source_claims_live_but_preseeded'] = mislabelled
@@ -3000,6 +3013,19 @@ def drop_fields_with_no_writer(rows):
                 rec.pop(f, None)
                 dropped += 1
     return dropped
+
+
+# The whole of the "score with no page behind it" exception, as of 2026-12-12. Six finished matches from
+# 2026-12-11 were fed a score by the pre-seed and carry `source: unverified` and no `verified_url`. They keep the
+# number and say they are unverified; a scored row outside this list is a new case and is printed loudly.
+SCORE_UNVERIFIED_ALLOWED = frozenset((
+    '2026-12-11|20:00|ys:10268|ys:8302',
+    '2026-12-11|19:45|ys:8600|ys:9891',
+    '2026-12-11|19:30|ys:9790|ys:10189',
+    '2026-12-11|19:45|ys:8583|ys:9941',
+    '2026-12-11|17:30|ys:8577|ys:2530',
+    '2026-12-11|20:00|ys:8559|ys:9841',
+))
 
 
 def annotate_score_source_state(rows):

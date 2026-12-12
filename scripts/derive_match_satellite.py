@@ -322,6 +322,76 @@ def correct_feed_line_from_registry(row, lines):
     return row
 
 
+# A satellite name the feed carries truncated to the operator or to a family without its number. These are the
+# words that reached the published file as if they named a satellite (measured 2026-12-13: 102 broadcast rows).
+TRUNCATED_SATELLITE_NAMES = {
+    "Eutelsat", "Thor", "Astra", "Hotbird", "Hot Bird", "Al Yah", "Amos", "Turksat", "T\u00fcrksat",
+    "Thaicom", "SES", "Badrsat", "Hellas Sat", "Azerspace", "Intelsat", "Nilesat", "Badr", "Express",
+}
+
+LISTING = os.path.join(ROOT, "data", "satellite_names_from_listing.json")
+# One frequency written two ways is one carrier when the two readings sit inside this window: 1 MHz is the tolerance
+# build_kingofsat_channels.py already uses for the same comparison (owner 2026-12-07), and it is deliberately wider
+# than the 0.5 MHz the registry correction uses, because a listing prints a two-decimal centre and the feed prints
+# the integer a viewer types.
+LISTING_TOLERANCE_MHZ = 1.0
+_LISTING = None
+
+
+def listing_rows():
+    """The transponder names a listing read, or nothing when the table is absent.
+
+    A missing file means no listing source, never a crash: the row keeps `satellite_unverified` and the card says so.
+    """
+    global _LISTING
+    if _LISTING is None:
+        try:
+            _LISTING = load("data/satellite_names_from_listing.json").get("rows") or []
+        except Exception:  # noqa: BLE001 - a missing or unreadable table is a state, not a build failure
+            _LISTING = []
+    return _LISTING
+
+
+def correct_feed_line_from_listing(row):
+    """Replace a truncated satellite name with the satellite the transponder listing names.
+
+    The registry correction above can only fix a line the frequency registry also carries. The channels feed covers
+    far more carriers than the registry does - European and Turkish feeds for the same fixtures - so those lines kept
+    the feed's own truncated name ("Eutelsat", "Thor", "Astra") and published `satellite_unverified: true` beside a
+    name that points at no dish. This is the second source they were missing: same position, same polarity, frequency
+    within LISTING_TOLERANCE_MHZ, and the name the listing gives that transponder.
+
+    A row this table does not cover keeps the feed's numbers and its `satellite_unverified` flag. Nothing is guessed
+    from a frequency alone, and a name that is already a full satellite name is never touched.
+    """
+    name = str(row.get("satellite") or "").strip()
+    if name not in TRUNCATED_SATELLITE_NAMES:
+        return row
+    try:
+        feed_freq = float(row.get("frequency_mhz"))
+    except (TypeError, ValueError):
+        return row
+    feed_pos = position_norm(row.get("position"))
+    feed_pol = str(row.get("polarity") or "").strip().upper()
+    for line in listing_rows():
+        if position_norm(line.get("position")) != feed_pos:
+            continue
+        if str(line.get("polarity") or "").strip().upper() != feed_pol:
+            continue
+        try:
+            if abs(float(line.get("frequency_mhz")) - feed_freq) > LISTING_TOLERANCE_MHZ:
+                continue
+        except (TypeError, ValueError):
+            continue
+        row["satellite"] = line.get("satellite")
+        row["satellite_name_seen_in_feed"] = name
+        row["satellite_corrected_from"] = "transponder listing"
+        row["satellite_listing_source"] = line.get("listing")
+        row["satellite_unverified"] = False
+        return row
+    return row
+
+
 def feed_broadcasts(fm, feed_read_at=None, registry_lines=None):
     """The channels pass's channels for one match, in this file's broadcast shape, or (None, why not).
 
@@ -367,7 +437,8 @@ def feed_broadcasts(fm, feed_read_at=None, registry_lines=None):
                 "primary_line": ci == 0 and li == 0,
                 "card_line_ar": None,
             }
-            rows.append(correct_feed_line_from_registry(row, (registry_lines or {}).get(c.get("channel_id"))))
+            rows.append(correct_feed_line_from_listing(
+                correct_feed_line_from_registry(row, (registry_lines or {}).get(c.get("channel_id")))))
         if not c.get("satellites"):
             wits = []
             rows.append({

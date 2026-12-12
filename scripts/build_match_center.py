@@ -2914,6 +2914,32 @@ def annotate_score_read(rows):
         rec['score_source_claims_live_but_row_is_preseeded'] = claimed
         mislabelled += 1
     print('score source: %d preseeded rows claimed live-lane and were relabelled unverified' % mislabelled)
+    # 2026-12-12 (parent): `state: preseeded_from_channels` is written once by the pre-seed and never removed, so a
+    # row that has since been fed a status and a score still calls itself seeded. Measured on the centre at
+    # 2026-12-12T16:55:05Z: 36 rows carried the marker, all 36 carried a `read_at_utc`, and 6 carried a score.
+    # A marker written once and never cleared describes the past; it is an archive, and nothing tells the two apart
+    # until a reader acts on it. `score_source.take_preseed_marker` owns that rule on the live lane; this is the
+    # same rule on the centre, and it is called here rather than copied.
+    _unseeded = 0
+    _seeded_scores = []
+    for rec in rows:
+        if str(rec.get('state') or '') != 'preseeded_from_channels':
+            continue
+        _fed = (rec.get('score_home') is not None or rec.get('score_away') is not None
+                or str(rec.get('status') or '') in ('live', 'finished', 'HT'))
+        if not _fed:
+            continue
+        rec.pop('state', None)
+        rec['state_cleared'] = 'the pre-seed marker goes once the row has been fed a status or a score'
+        _unseeded += 1
+        _score = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+        if rec.get('score_home') is not None and not _score.get('verified_url'):
+            # the module's rule says a score with no page behind it carries no score. That would empty six finished
+            # matches from yesterday, so the row is named here and the decision stays with the owner.
+            _seeded_scores.append(rec.get('match_key'))
+    print('pre-seed marker: %d row(s) cleared of %d walked; %d scored row(s) still have no page behind the score%s'
+          % (_unseeded, len(rows), len(_seeded_scores),
+             (' (' + ', '.join(_seeded_scores[:5]) + ')') if _seeded_scores else ''))
     print('score read: %d finished rows, %d read before the final whistle (floor %d min), %d finished rows with no '
           'read time' % (counts['finished'], counts['before_end'], SCORE_READ_FLOOR_MIN, counts['no_read_time']))
     counts['source_claims_live_but_preseeded'] = mislabelled

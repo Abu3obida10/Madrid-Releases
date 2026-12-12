@@ -288,13 +288,20 @@ def replay(path=None, root=None):
         doc = json.load(f)
     # 2026-12-11 (parent): the header is derived from the rows this replay carries, not from when the file
     # was written. A replay of old reads must not claim a check it never made.
-    top = header_from_rows([r for block in ('centre', 'live') for r in (doc.get(block) or [])])
     out = {}
     for name, block, list_key in (('match_center.json', 'centre', 'matches'),
                                   ('match_live.json', 'live', 'rows')):
         rows = doc.get(block) or []
-        out[name] = guard.merge_rows(os.path.join(root, name), rows, OWN_FIELDS, top=top,
-                                     list_key=list_key) if rows else 0
+        out[name] = guard.merge_rows(os.path.join(root, name), rows, OWN_FIELDS, list_key=list_key) if rows else 0
+        # 2026-12-13 (parent): the header was derived from the rows this replay carried - two reads produced
+        # `commentators_checked_at 2026-12-12T20:54:53Z` and `commentators_rows_read 2` on a file where 517
+        # rows carry a stamp and the newest is 10:04:48Z. A header written from a subset claims a check the
+        # file cannot support. It is derived here from the merged file itself, after the rows landed.
+        path = os.path.join(root, name)
+        if os.path.exists(path):
+            fresh = guard.read_json(path)
+            guard.merge_rows(path, [], (), top=header_from_rows(fresh.get(list_key) or []),
+                             list_key=list_key)
     return out
 
 

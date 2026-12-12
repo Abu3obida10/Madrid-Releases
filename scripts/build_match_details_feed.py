@@ -6506,17 +6506,25 @@ SOURCE_ANSWER_TOKENS = frozenset({
 
 
 def field_state(has_value, absent_state):
-    """One of present, checked_absent, not_probed or missing for one block on one row.
+    """One of present, checked_absent, not_read_this_cycle, not_probed or missing for one block on one row.
 
     A counter that adds "no source can ever state this" to "we read the page and did
     not fill it" stops meaning "we have a defect" and starts meaning "some rows are what they are", and then
     everyone learns to ignore it. The three states are the split: present carries a value; checked_absent means
     the row itself states a source-grounded reason the field cannot be shown (probed_empty, no_source,
     no_meetings, insufficient_history) or that a value the last build published was not witnessed leaving
-    (removed_unwitnessed); not_probed means the page that states this block was not read - either no page was
-    read for the fixture at all, or the read happened and this field's page was not read this cycle, which is
-    what `READ_ACT_TOKENS` collects; missing is everything else, a value this build threw away included.
-    `not_probed` and `checked_absent` are coverage statements; only `missing` is a defect count.
+    (removed_unwitnessed); not_read_this_cycle means the fixture was read and this field's page was not read in
+    this cycle; not_probed means no page was read for the fixture at all, so the block was never asked for;
+    missing is everything else, a value this build threw away included. All four but `missing` are coverage
+    statements; only `missing` is a defect count.
+
+    2026-12-12 (parent): `not_read_this_cycle` sat inside `not_probed` until today, and the count that merged them
+    was read as "no page was read for these fixtures". On the served index at 12:26:50Z, 211 of the 234 referee
+    rows in that column were the other fact: the fixture was read and the referee's page was not. The screen
+    already prints the two apart (`MatchDetailsBook.kt`: "الصفحة ما اتقريتش" against "ما اتقريتش الدورة دي"), so the
+    counter was the only place that merged them. The rest of `READ_ACT_TOKENS` - a read that failed, a budget that
+    ran out, a fixture the centre does not carry - stays `not_probed`: in those the field's page was never asked
+    for, which is what that word says.
 
     2026-12-11 (parent), for the next reader: a block total that holds while its parts move is the normal case -
     `venue` read 970/21/72 on the 09:07Z build and 973/20/70 on the 10:28Z one, with the sum at 1,063 both times,
@@ -6541,6 +6549,11 @@ def field_state(has_value, absent_state):
         token = token.split(' (')[0].strip()
     if token == 'not_probed':
         return 'not_probed'
+    if token == 'not_read_this_cycle':
+        # Its own word: not `checked_absent`, which says the source was asked and said no, and not `not_probed`,
+        # which says no page was read for the fixture - both false on a row that carries `probed: true`. This is
+        # the third fact, the fixture was read and this field's page was not, in this cycle.
+        return 'not_read_this_cycle'
     if token in READ_ACT_TOKENS:
         # A reason that describes the reading is not the source's answer: `not_read_this_cycle` means this field's
         # page was not read, `removed_unwitnessed` means we lost sight of a value, `source_unreachable` means the
@@ -6903,7 +6916,12 @@ def fields_coverage(counts, total, verified=None):
         c = counts[field] or {}
         present = int(c.get('present') or 0)
         held = verified.get(field)
-        not_read = int(c.get('not_probed') or 0)
+        # Both words are "nobody looked": `not_read_this_cycle` (the fixture was read, this field's page was not)
+        # and `not_probed` (no page was read for the fixture at all). `not_read` is the total a reader takes for the
+        # gap; the two are published beside it so the gap is never one number again.
+        not_read_this_cycle = int(c.get('not_read_this_cycle') or 0)
+        not_probed = int(c.get('not_probed') or 0)
+        not_read = not_read_this_cycle + not_probed
         out[field] = {
             # `claimed` is what the row's own has map says; `verified` is what the document that ships actually
             # holds. They are two numbers under two names because one number that mixes them is how a row that
@@ -6921,7 +6939,8 @@ def fields_coverage(counts, total, verified=None):
             'pct': round(100.0 * present / total, 1) if total else 0.0,
             'verified_pct': (round(100.0 * held / total, 1) if (held is not None and total) else None),
             'checked_absent': int(c.get('checked_absent') or 0),
-            'not_probed': not_read,
+            'not_read_this_cycle': not_read_this_cycle,
+            'not_probed': not_probed,
             'missing': int(c.get('missing') or 0),
         }
     return out
@@ -7131,7 +7150,7 @@ def lineups_coverage(match_keys, lineup_dir=None):
 
 
 def coverage_counts(index_rows):
-    """The four coverage states added up, per field, for every field in the vocabulary.
+    """The coverage states added up, per field, for every field in the vocabulary.
 
     A page nobody read is not a defect: counting `not_probed` inside `missing` made the defect number a
     statement about which fixtures have a readable page, and a number that moves for that reason stops being
@@ -7142,10 +7161,14 @@ def coverage_counts(index_rows):
     present 526 / checked_absent 284 / not_probed 253 / missing 0 in the counts, and present 526 / absent 257 /
     unknown 253 / lost 27 in the buckets. `checked_absent` is `absent` plus `lost`, `unknown` is `not_probed`;
     both sum to 1,063. Neither is wrong and neither may be reported against the other without saying which is which.
+
+    2026-12-12 (parent): `not_read_this_cycle` left `not_probed` for a column of its own, so the five add up to the
+    rows and `not_probed` means only what it says. Referee on the served index at 12:26:50Z: present 536 /
+    checked_absent 293 / not_read_this_cycle 211 / not_probed 23 / missing 0, still 1,063.
     """
     out = {}
     for field in COVERAGE_FIELDS:
-        counts = {'present': 0, 'checked_absent': 0, 'not_probed': 0, 'missing': 0}
+        counts = {'present': 0, 'checked_absent': 0, 'not_read_this_cycle': 0, 'not_probed': 0, 'missing': 0}
         for row in (index_rows or {}).values():
             state = ((row.get('coverage') or {}).get(field) or 'missing')
             counts[state] = counts.get(state, 0) + 1
@@ -7173,23 +7196,26 @@ def reason_bucket(reason, where=''):
 
 
 def coverage_buckets(index_rows):
-    """`present` / `absent` / `unknown` / `lost` per field, and the four must add up to the rows.
+    """`present` / `absent` / `not_read_this_cycle` / `unknown` / `lost` per field, and the five add up.
 
     `present` is the row publishing the block. A `checked_absent` row is bucketed by the token it wrote: a source
     that answered "no" is `absent`, a read that never happened is `unknown`, and a value that was published by an
-    earlier build and did not come back is `lost`. `not_probed` and `missing` are `unknown`, because a row nothing
-    explains is a row we do not know about - and that is the whole point of keeping it out of the number a reader
-    takes for loss.
+    earlier build and did not come back is `lost`. `not_read_this_cycle` has its own bucket since 2026-12-12: it
+    used to be counted `unknown` beside `not_probed`, which made 211 referee rows on the served index look like rows
+    nothing explained. `unknown` keeps `not_probed` (no page was read for the fixture at all) and `missing` (a row
+    nothing explains), because those are the two we really do not know about.
     """
     out = {}
     for field in COVERAGE_FIELDS:
-        buckets = {'present': 0, 'absent': 0, 'unknown': 0, 'lost': 0}
+        buckets = {'present': 0, 'absent': 0, 'not_read_this_cycle': 0, 'unknown': 0, 'lost': 0}
         for mk, row in (index_rows or {}).items():
             state = ((row.get('coverage') or {}).get(field) or 'missing')
             if state == 'present':
                 buckets['present'] += 1
             elif state == 'checked_absent':
                 buckets[reason_bucket((row.get('absent') or {}).get(field), '%s %s' % (mk, field))] += 1
+            elif state == 'not_read_this_cycle':
+                buckets['not_read_this_cycle'] += 1
             else:
                 buckets['unknown'] += 1
         out[field] = buckets
@@ -7216,7 +7242,7 @@ def unread_reason_counts(index_rows):
 
 
 def coverage_read_act_reasons(index_rows, cov_counts):
-    """What the `not_probed` column is made of, per field, in the row's own words.
+    """What the two not-read columns are made of, per field, in the row's own words.
 
     `not_probed` collects every reason that describes the reading - the page was not read this cycle, the read did
     not come back, the budget ran out - so a field can report 171 there while nine of those rows are a gap of ours
@@ -7235,7 +7261,7 @@ def coverage_read_act_reasons(index_rows, cov_counts):
     for field in fields:
         bucket = {}
         for row in (index_rows or {}).values():
-            if ((row.get('coverage') or {}).get(field) or '') != 'not_probed':
+            if ((row.get('coverage') or {}).get(field) or '') not in ('not_probed', 'not_read_this_cycle'):
                 continue
             why = str((row.get('absent') or {}).get(field) or 'no written reason')
             bucket[why] = bucket.get(why, 0) + 1
@@ -10639,13 +10665,14 @@ def main():
                 'that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it '
                 'would describe something the document no longer has. '
                 'source_publication is measured: fixtures probed vs fixtures where the field was found. '
-                '`coverage` says, for every block on every row, which of four states it is in: present, '
+                '`coverage` says, for every block on every row, which of five states it is in: present, '
                 'checked_absent (a source was read and did not carry it, or no source can state it, and the '
-                'sources read are named for venue and referee), not_probed (no page was read for this fixture, '
+                'sources read are named for venue and referee), not_read_this_cycle (the fixture was read and this '
+                "field's page was not read in this cycle), not_probed (no page was read for this fixture at all, "
                 'so the block was never asked for) or missing (nothing states why, so it is a defect). '
-                'coverage_counts adds the four up per field; only missing is a defect count. '
-                'coverage_read_act_reasons says what the not_probed column is made of, per field, because that '
-                'column collects every reason about the reading and a gap of ours can hide in it.',
+                'coverage_counts adds the five up per field; only missing is a defect count. '
+                'coverage_read_act_reasons says what the two not-read columns are made of, per field, because they '
+                'collect every reason about the reading and a gap of ours can hide in them.',
         'centre_age_min': _centre_age,
         # 2026-12-12 16:00 Cairo: the fixtures that left this file because the centre dropped them out of scope,
         # each with the reason the centre wrote. A row that leaves cannot carry its own `absent[field]` - there is
@@ -10711,7 +10738,7 @@ def main():
         if not isinstance(entry, dict):
             return '%s: %s' % (field, entry)
         order = ('present', 'claimed', 'verified', 'not_read', 'no_block', 'total', 'rows_looked_at', 'pct',
-                 'verified_pct', 'checked_absent', 'not_probed', 'missing')
+                 'verified_pct', 'checked_absent', 'not_read_this_cycle', 'not_probed', 'missing')
         keys = [k for k in order if k in entry] + [k for k in entry if k not in order]
         return '%s: %s' % (field, ', '.join('%s=%s' % (k, entry[k]) for k in keys))
 
@@ -11208,10 +11235,10 @@ def main():
               % (len(id_unresolved), json.dumps(_by, ensure_ascii=False)))
     for _f in ('venue', 'referee', 'stats'):
         _c = cov_counts.get(_f) or {}
-        print('coverage %s: present %d, checked_absent %d, not_probed %d, missing %d of %d -> %s_missing %d, '
-              '%s_checked_absent %d'
-              % (_f, _c.get('present', 0), _c.get('checked_absent', 0), _c.get('not_probed', 0),
-                 _c.get('missing', 0),
+        print('coverage %s: present %d, checked_absent %d, not_read_this_cycle %d, not_probed %d, missing %d '
+              'of %d -> %s_missing %d, %s_checked_absent %d'
+              % (_f, _c.get('present', 0), _c.get('checked_absent', 0), _c.get('not_read_this_cycle', 0),
+                 _c.get('not_probed', 0), _c.get('missing', 0),
                  len(index_rows), _f, _c.get('missing', 0), _f, _c.get('checked_absent', 0)))
     for _f in ('venue', 'referee', 'stats'):
         if cov_reasons.get(_f):

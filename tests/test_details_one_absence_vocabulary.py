@@ -45,10 +45,15 @@ class OneVocabulary(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertNotEqual('missing', b.field_state(False, token))
 
-    def test_a_read_act_is_still_not_probed(self):
-        for token in sorted(b.READ_ACT_TOKENS):
+    def test_a_read_act_is_a_read_statement(self):
+        # 2026-12-12 (parent): every read act was `not_probed` until today. `not_read_this_cycle` was the one of
+        # them whose row WAS read, and the count that merged it with "no page was read for this fixture" read as a
+        # statement about which fixtures have a readable page: 211 of 234 referee rows on the served index
+        # (12:26:50Z) were the other fact. It has its own word now; the rest keep `not_probed`.
+        for token in sorted(b.READ_ACT_TOKENS - {'not_read_this_cycle'}):
             with self.subTest(token=token):
                 self.assertEqual('not_probed', b.field_state(False, token))
+        self.assertEqual('not_read_this_cycle', b.field_state(False, 'not_read_this_cycle'))
 
     def test_a_loss_is_a_checked_absence_and_not_a_defect(self):
         for token in sorted(b.LOSS_TOKENS):

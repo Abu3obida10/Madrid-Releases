@@ -928,8 +928,10 @@ class CoverageSaysWhichOfThreeItIs(unittest.TestCase):
         # A reason that describes the reading - the page was not read, the read did not come back, the budget ran
         # out - is not the source saying no: on the served index at 2026-12-11T07:55:41Z, 554 rows were filed as
         # "the source said no" while their own reason said nobody had read them. The reason stays written in
-        # `absent`; the word is the honest one now.
-        for why in ('not_read_this_cycle', 'source_unreachable', 'read_budget_exhausted'):
+        # `absent`; the word is the honest one now. 2026-12-12 (parent): `not_read_this_cycle` is the one of the
+        # three that says the fixture WAS read, so it got a word of its own instead of sharing `not_probed`.
+        self.assertEqual(b.field_state(False, 'not_read_this_cycle'), 'not_read_this_cycle')
+        for why in ('source_unreachable', 'read_budget_exhausted'):
             self.assertEqual(b.field_state(False, why), 'not_probed', why)
 
     def test_a_lost_value_is_not_a_read_act(self):
@@ -1122,11 +1124,13 @@ class NotReadThisCycle(unittest.TestCase):
     def test_a_field_read_now_is_probed_empty(self):
         self.assertEqual(b.absent_reason(True, True, True), 'probed_empty')
 
-    def test_the_reason_counts_as_not_probed(self):
+    def test_the_reason_has_its_own_state(self):
         # a read that did not happen is not the source answering "no": field_state says so, and the name of this
-        # test said the opposite until the two vocabularies became one
+        # test said the opposite until the two vocabularies became one. 2026-12-12 (parent): it is also not
+        # `not_probed` - that word says no page was read for the fixture at all, and this row says one was.
         self.assertIn('not_read_this_cycle', b.READ_ACT_TOKENS)
-        self.assertEqual('not_probed', b.field_state(False, 'not_read_this_cycle'))
+        self.assertEqual('not_read_this_cycle', b.field_state(False, 'not_read_this_cycle'))
+        self.assertNotEqual('checked_absent', b.field_state(False, 'not_read_this_cycle'))
 
 
 class ProvedIdButUnread(unittest.TestCase):

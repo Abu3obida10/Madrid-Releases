@@ -25,7 +25,7 @@ def index(rows, present, checked_absent, missing=0):
     """A previous or new index carrying only what the guard reads."""
     return {
         "coverage_counts": {"goals": {"present": present, "checked_absent": checked_absent,
-                                      "not_probed": 0, "missing": missing}},
+                                      "not_read_this_cycle": 0, "not_probed": 0, "missing": missing}},
         "matches": rows,
     }
 
@@ -75,6 +75,13 @@ class TheDropIsJudgedOnWhatTheRowSays(unittest.TestCase):
         prev = index({"a": row(True)}, 383, 425)
         new = index({"a": row(False, absent_other={"stats": "probed_empty"})}, 381, 417)
         self.assertEqual(list(feed.coverage_lost(prev, new)), ["goals"])
+
+    def test_a_move_between_the_two_not_read_columns_is_not_a_loss(self):
+        # 2026-12-12: `not_read_this_cycle` left `not_probed`. Neither column holds a value, so a row moving
+        # between them cannot be a loss of coverage and the guard must not refuse the write for it.
+        prev = index({"a": row(False, "not_probed")}, 0, 0)
+        new = index({"a": row(False, "not_read_this_cycle")}, 0, 0)
+        self.assertEqual(feed.coverage_lost(prev, new), {})
 
     def test_a_rise_in_present_is_never_a_loss(self):
         prev = index({"a": row(False)}, 381, 425)

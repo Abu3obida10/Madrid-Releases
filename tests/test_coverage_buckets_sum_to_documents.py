@@ -112,7 +112,7 @@ class CoverageBuckets(unittest.TestCase):
                 'b': {'coverage': {'h2h': 'checked_absent'}, 'absent': {'h2h': 'no_meetings'}},
                 'c': {'coverage': {'h2h': 'not_probed'}, 'absent': {'h2h': 'not_read'}}}
         b = feed.coverage_buckets(rows)['h2h']
-        self.assertEqual({'present': 0, 'absent': 1, 'unknown': 1, 'lost': 1}, b)
+        self.assertEqual({'present': 0, 'absent': 1, 'not_read_this_cycle': 0, 'unknown': 1, 'lost': 1}, b)
         self.assertEqual(sum(b.values()), 3)
 
     def test_the_two_buckets_are_decided_by_the_rule(self):

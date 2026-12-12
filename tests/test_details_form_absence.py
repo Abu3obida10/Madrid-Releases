@@ -167,8 +167,13 @@ class CoverageVocabularyTest(unittest.TestCase):
     """
 
     def test_a_read_act_counts_as_never_asked(self):
-        for token in ('not_read_this_cycle', 'not_read', 'source_unreachable', 'read_budget_exhausted'):
+        for token in ('not_read', 'source_unreachable', 'read_budget_exhausted'):
             self.assertEqual('not_probed', b.field_state(False, token), token)
+
+    def test_the_read_act_that_was_read_says_so(self):
+        # 2026-12-12 (parent): `not_read_this_cycle` is the one read act whose row WAS read, so it is not
+        # `not_probed` - that word says no page was read for the fixture at all.
+        self.assertEqual('not_read_this_cycle', b.field_state(False, 'not_read_this_cycle'))
 
     def test_a_lost_value_is_not_a_read_act(self):
         self.assertEqual('checked_absent', b.field_state(False, 'removed_unwitnessed'))

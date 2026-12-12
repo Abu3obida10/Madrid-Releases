@@ -36,16 +36,18 @@ class ADroppedFieldKeepsARecognisedState(unittest.TestCase):
             self.assertNotEqual("missing", feed.field_state(False, row["absent"]["players"]), state)
 
     def test_the_index_coverage_agrees_with_the_match_document(self):
-        # `no_source` is in UNKNOWN_STATES, so the pass rewrites it to `not_read_this_cycle`, and a read act is
-        # `not_probed` - not `checked_absent`. This expectation said `checked_absent` and was red on origin/main
+        # `no_source` is in UNKNOWN_STATES, so the pass rewrites it to `not_read_this_cycle`, and a read act is a
+        # read statement - not `checked_absent`. This expectation said `checked_absent` and was red on origin/main
         # before the one-vocabulary change: it encoded the behaviour from before the read acts were separated out
-        # (554 rows, 218 of them referee, were called the source's answer when nobody had read them). The invariant
-        # this test is named for is that the index and the document agree, and they do.
+        # (554 rows, 218 of them referee, were called the source's answer when nobody had read them). 2026-12-12
+        # (parent): the word for this fact is `not_read_this_cycle`, its own state, no longer folded into
+        # `not_probed` - the row says the fixture was read and this field's page was not. The invariant this test
+        # is named for is that the index and the document agree, and they do.
         row = dropped("players", "no_source")
         row["has"] = {"players": False}
         feed.reclassify_dropped_fields(row)
         cov = feed.coverage_from_has(row["has"], row["absent"])
-        self.assertEqual(cov["players"]["state"], "not_probed")
+        self.assertEqual(cov["players"]["state"], "not_read_this_cycle")
         self.assertEqual(cov["players"]["state"], feed.field_state(False, row["absent"]["players"]))
 
     def test_a_recognised_state_keeps_its_own_reason(self):

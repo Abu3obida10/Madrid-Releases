@@ -314,26 +314,26 @@ def scorer_list(events):
     a Trabzonspor player's goal could inherit another man's number. The id is now the only key. A goal without one
     is grouped by its name AND its side AND its match (`grouped_by: name_team_match`), never by its name alone. A
     goal whose name already has an id in this match and this side joins that id group and the group counts it
-    (`linked_by_name`) - that routing is scoped to one match and one side, which is the whole of why it is safe.
+    (`linked_by_name`) only when that match and side carry exactly one distinct ID for the folded name.
     `scorer_groups_by_name` stays in the file at 0 as the record of the unscoped rule that no longer runs.
     """
     goals = [r for r in events if r['type'] == 'goal' and r.get('minute') is not None]
-    # the identity index: the id another row in THIS match and THIS side already established for this name.
-    # 2026-12-12 (parent): the key is (side, folded name) inside one match's list, never the name alone and never
-    # across matches - one name across two clubs is the case that happens, one name twice in one side of one match
-    # is not. That scope is what makes the routing safe; the cross-club defect came from the lineups lane, where
-    # one field called `player_id` held numbers from two id spaces.
-    id_by_name = {}
+    # Only a single distinct ID in this match and side can witness an unnamed ID.
+    # Two IDs with the same folded spelling are ambiguous, regardless of event order.
+    ids_by_name = {}
     for r in goals:
-        if r.get('player_id') and r.get('player_ar'):
-            id_by_name.setdefault((r['team'], ar.key(r['player_ar'])), r['player_id'])
+        name = ar.key(r.get('player_ar') or '')
+        if name and r.get('player_id'):
+            ids_by_name.setdefault((r['team'], name), set()).add(r['player_id'])
     rows, by_key = [], {}
     for r in goals:
         pid = r.get('player_id')
         linked = False
         if not pid and r.get('player_ar'):
-            pid = id_by_name.get((r['team'], ar.key(r['player_ar'])))
-            linked = bool(pid)
+            candidates = ids_by_name.get((r['team'], ar.key(r['player_ar'])), ())
+            if len(candidates) == 1:
+                pid = next(iter(candidates))
+                linked = True
         if pid:
             k = (r['team'], 'id', pid)
         else:

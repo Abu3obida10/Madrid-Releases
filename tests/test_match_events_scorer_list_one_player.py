@@ -65,6 +65,26 @@ class OnePlayerIsOneScorerRow(unittest.TestCase):
         rows = E.scorer_list([goal('home', 10, 'محمد علي'), goal('away', 55, 'محمد علي')])
         self.assertEqual([r['team'] for r in rows], ['home', 'away'])
 
+    def test_ambiguous_folded_name_does_not_borrow_a_player_id(self):
+        import build_match_events as E
+        known = [goal('home', 12, 'أحمد علي', player_id=77),
+                 goal('home', 40, 'احمد علي', player_id=78)]
+        for ordered in (known, known[::-1]):
+            rows = E.scorer_list(ordered + [goal('home', 60, 'احمد علي')])
+            self.assertEqual({r['player_id']: r['minutes'] for r in rows},
+                             {77: [12], 78: [40], None: [60]})
+            self.assertNotIn('linked_by_name', rows[-1])
+
+    def test_only_one_distinct_id_on_the_same_side_still_links(self):
+        import build_match_events as E
+        rows = E.scorer_list([goal('home', 12, 'أحمد علي', player_id=77),
+                              goal('home', 20, 'احمد علي', player_id=77),
+                              goal('away', 40, 'احمد علي', player_id=78),
+                              goal('home', 60, 'احمد علي')])
+        self.assertEqual({r['player_id']: r['minutes'] for r in rows},
+                         {77: [12, 20, 60], 78: [40]})
+        self.assertEqual(rows[0]['linked_by_name'], 1)
+
     def test_a_goal_with_no_minute_is_not_a_scorer(self):
         import build_match_events as E
         rows = E.scorer_list([goal('home', None, 'محمد صلاح'), goal('home', 7, 'محمد صلاح')])

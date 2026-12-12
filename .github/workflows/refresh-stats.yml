@@ -17,6 +17,7 @@ on:
   # match_channels.json is written about every 1.2 minutes, so a push trigger alone would be ~1000 runs a
   # day; the gate job below keeps it to one run per 15 minutes. The cron stays as a second line.
   push:
+    branches: [main]   # 2026-12-12 (parent): a lane that writes a published file runs on main only
     # 2026-12-06 02:32Z: match_channels.json has not been written since 02:09:58Z, so keying the trigger on it
     # left the lane with nothing to fire on. cycle_stamp.json is the publisher's heartbeat (it commits every
     # cycle); the gate below keeps that to one run per 15 minutes.

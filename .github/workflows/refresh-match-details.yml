@@ -15,6 +15,7 @@ on:
   schedule:
     - cron: '12,42 * * * *'
   push:
+    branches: [main]   # 2026-12-12 (parent): a lane that writes a published file runs on main only
     paths: [cycle_stamp.json]   # the publisher's heartbeat; the gate keeps it to one run per 20 min
   workflow_dispatch:
 concurrency:

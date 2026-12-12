@@ -244,6 +244,13 @@ def _declare_scope(root, rel, scope, stamp):
         f.write('\n')
 
 
+# 2026-12-13 (parent 01:05): match_center.json is written with indent=1, and on the 8,204,434 byte file that indent
+# is 1,428,000 bytes of whitespace - 1.36 MB that carries no information and that the worker pays for on every read.
+# The centre is the one feed big enough for that to matter, so it is written compact; every other feed keeps the
+# indent, because a human reads its diffs.
+COMPACT_FEEDS = frozenset({'match_center.json'})
+
+
 def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scope=None, note_move=None):
     """Write doc to path, moving the version marker if and only if the content changed.
 
@@ -331,8 +338,9 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     # that declared which fields are content cannot be failed by a field it excluded on purpose
     stamp_gate(before, doc, content=content)
     tmp = path + ".tmp"
+    _indent = None if os.path.basename(str(path)) in COMPACT_FEEDS else 1
     with io.open(tmp, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
+        json.dump(doc, f, ensure_ascii=False, indent=_indent, separators=(',', ':') if _indent is None else None)
         f.write("\n")
     os.replace(tmp, path)
     if pair:

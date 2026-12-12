@@ -62,6 +62,18 @@ if [ -n "$dirty" ]; then
   exit 1
 fi
 
+# 2026-12-12 (parent): the check above reads --untracked-files=no, so a new test file that was never staged did not
+# block a push - three test files landed on main missing today while every run that "passed" was passing on a tree
+# that had them. A new test is exactly the file a hand-kept `git add` list misses, because `git diff --stat` does not
+# name an untracked file. Untracked files under tests/ are refused here; the rest of the tree is left to the lanes
+# that generate artefacts.
+untracked_tests=$(git status --porcelain --untracked-files=all -- tests/ | awk '$1=="??"{print $2}')
+if [ -n "$untracked_tests" ]; then
+  echo "refusing to push: a test file is in this tree and not in the commit, so the suite that passed is not the suite that ships" >&2
+  printf '%s\n' "$untracked_tests" | sed 's/^/refusing to push: untracked test: /' >&2
+  exit 1
+fi
+
 # The tree is clean at this point (a dirty one was refused above), so this snapshot is the reference the checks are
 # held to after they run. Taken here and not next to the comparison: a snapshot taken after the suite has already
 # run would compare the pollution with itself and pass.

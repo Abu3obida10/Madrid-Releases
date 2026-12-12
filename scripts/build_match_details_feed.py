@@ -9943,7 +9943,18 @@ def main():
             lineups_by_key.get(lineup_identity(rec.get('match_key'), rec.get('home_team_id'),
                                                rec.get('away_team_id'))), _absent)
         if _lineups:
-            doc['lineups'] = _lineups
+            # One page cannot give two teams. Both sides of a lineup carried from the same source_url means the
+            # reader split a single match page in half, so the XI on one side is the other side's - measured
+            # 2026-12-12 on مالقا × برشلونة, where the away XI carried جابريل جيسوس and كريم أديمي off a page
+            # that was not this fixture. The lineup is not published as a lineup; it says why instead.
+            _lh = ((_lineups.get('home') or {}).get('source_url') or '').strip()
+            _la = ((_lineups.get('away') or {}).get('source_url') or '').strip()
+            if _lh and _lh == _la:
+                _absent['lineups'] = (
+                    'single_page: both sides name the same source page (%s), so the two XIs are one page split '
+                    'in half and neither side can be trusted to be the team it is filed under' % _lh)
+            else:
+                doc['lineups'] = _lineups
         _srow = pick(stats, rec) or {}
         _carried = stats_carried(rec, _srow, _absent)
         for _side, _block in _carried.items():

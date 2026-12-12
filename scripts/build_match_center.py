@@ -3219,6 +3219,23 @@ def annotate_goals_state(rows, page_keys=None):
             continue
         sc = rec.get('scorers') if isinstance(rec.get('scorers'), dict) else {}
         has_list = bool(sc.get('home') or sc.get('away'))
+        # A list shorter than the score is a list that lies: it prints four goals under a 6-0 and the screen has
+        # no way to say the other two are missing. Measured 2026-12-12 on مالقا × برشلونة, score 0-6 with four
+        # goals carried from the live tick. The score stays, the list is withheld with its own numbers, and what
+        # was withheld is written on the row so nothing leaves the file unrecorded.
+        _want = int(rec.get('score_home') or 0) + int(rec.get('score_away') or 0)
+        if has_list and _want and (len(sc.get('home') or []) + len(sc.get('away') or [])) < _want:
+            absent = dict(rec.get('absent') or {})
+            absent['goals'] = ('goals_incomplete: the score says %d and the goal list holds %d, so the list is '
+                               'withheld rather than printed as if it were the whole match (checked %s)'
+                               % (_want, len(sc.get('home') or []) + len(sc.get('away') or []), now_utc()))
+            rec['absent'] = absent
+            rec['goals_withheld'] = {'score_total': _want,
+                                     'list_total': len(sc.get('home') or []) + len(sc.get('away') or []),
+                                     'reason': 'goals_incomplete'}
+            rec['scorers'] = {'home': [], 'away': []}
+            sc = rec['scorers']
+            has_list = False
         marked = any(str(k).startswith('goals') for k in (rec.get('absent') or {}))
         if marked:
             state = 'not_recorded'

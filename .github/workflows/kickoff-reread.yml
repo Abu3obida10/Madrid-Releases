@@ -50,8 +50,14 @@ jobs:
           PYTHONPATH: scripts
         run: python3 scripts/kickoff_reread_queue.py --write
 
+      # 2026-12-12 (parent): --limit was 12 while the queue held 235 rows and 66 were due, and GitHub's scheduler
+      # was running this job every 99 minutes (median over 29 runs, min 58, max 128) although the cron says every
+      # 30 - so the reader cleared about 7 rows an hour and the due list could not drain before kickoff. 12 was a
+      # hard cap, not a time budget: a 12-row run takes 2.2 minutes against a 40-minute timeout, and --gap 60 sits
+      # between DAY-listing reads, not between rows, so the cost of a bigger run is the number of distinct dates it
+      # touches (17 in this queue), not the number of rows. 80 covers the whole due list in one run with headroom.
       - name: Work the queue
-        run: python3 scripts/kickoff_reread_worker.py --limit 12 --gap 60
+        run: python3 scripts/kickoff_reread_worker.py --limit 80 --gap 60
 
       - name: Publish
         run: |

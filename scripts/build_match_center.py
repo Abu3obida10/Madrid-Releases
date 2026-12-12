@@ -3358,6 +3358,41 @@ def load_commentator_absent():
     return {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
 
 
+def fill_commentator_from_pairs(rec):
+    """The commentator the row's own channel pairs name, where the card field holds none.
+
+    Measured on the served centre at tip 6003edec (806 rows): 6 rows said `commentator_state: announced` and
+    published no name, and every one of them carried the name in `commentators[]` with the page and the read time
+    beside it - «خليل البلوشي» on a page read 2026-12-11T15:36:19Z. The card field was written from the channel
+    lane only, so a name the row already held never reached it: a state that says a commentator was announced
+    beside a cell that shows nobody, which is the pair the owner called out on 2026-12-12.
+
+    Only when the pairs name one man. Napoli x Milan carries two (عامر عبدالله and مشاري القرني) on three pairs, and
+    which of them belongs to the channel the card prints is a judgement this fill does not make: a name for the
+    wrong channel is worse than none, and the row keeps both pairs for the screen that draws per channel.
+    """
+    if (rec.get('commentator_ar') or '').strip():
+        return 0
+    names = {}
+    for e in rec.get('commentators') or []:
+        if not isinstance(e, dict):
+            continue
+        n = (e.get('commentator_ar') or '').strip()
+        url = (e.get('source_url') or '').strip()
+        when = (e.get('read_at') or e.get('read_at_utc') or '').strip()
+        if not (n and url and is_a_time(when)):
+            continue
+        names.setdefault(fold_person_name(n), (n, url, when))
+    if len(names) != 1:
+        return 0
+    n, url, when = list(names.values())[0]
+    rec['commentator_ar'] = n
+    rec['commentator_provenance'] = {'source': 'ysscores', 'source_url': url, 'read_at_utc': when}
+    for k in ('commentator_ar_absent', 'commentator_absent_reason', 'commentator_absent_provenance'):
+        rec.pop(k, None)
+    return 1
+
+
 def apply_commentator_absent(rec, ca):
     """Why there is no commentator, written on the row as a decision instead of left as a blank.
 
@@ -6015,6 +6050,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
         settle_commentator_provenance(rec, ch, page_index, fg_record_for(fg_commentators, rec))
@@ -6073,6 +6109,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
         settle_commentator_provenance(rec, ch, page_index, fg_record_for(fg_commentators, rec))

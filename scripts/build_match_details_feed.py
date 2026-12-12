@@ -9809,20 +9809,11 @@ def main():
     # Latin keeps its written reason. The spelling is the block's, and the guard is the block's coach name folded
     # against the document's: a club two blocks claim is dropped rather than guessed.
     import coach_names_from_blocks as _coach_names_from_blocks
-    _coach_by_club, _coach_dup = {}, set()
-    for _tid, _tb in (team_blocks or {}).items():
-        if not isinstance(_tb, dict):
-            continue
-        _club = (_tb.get('name_latin') or '').strip()
-        _bc = _tb.get('coach') or {}
-        if not _club or not (_bc.get('name_latin') or '').strip():
-            continue
-        if _club in _coach_by_club:
-            _coach_dup.add(_club)
-        _coach_by_club[_club] = {'coach': _bc, 'team_id': _tid,
-                                 'read_at_utc': _tb.get('read_at_utc'), 'source_url': _tb.get('source_url')}
-    for _club in _coach_dup:
-        _coach_by_club.pop(_club, None)
+    # Read the blocks from the directory, not from team_blocks_index.json: the index names fewer blocks than the
+    # directory holds, and a block the index has not caught up with still carries a coach's Arabic. Measured on
+    # the 2026-12-12T00:22:31Z build: 938 of the 1,066 fillable rows filled, 128 left Latin, all of them at clubs
+    # whose block file exists and whose index entry does not.
+    _coach_by_club = _coach_names_from_blocks.blocks_by_club(ROOT)
     _coach_filled = _coach_refused = 0
     for _mk, _doc in docs.items():
         _f, _r = _coach_names_from_blocks.fill(_doc, _coach_by_club, names_guard.fold_latin)

@@ -1,0 +1,24 @@
+# The full suite on a branch, so a change can be judged before it reaches main.
+#
+# Parent 2026-12-12: the push gate runs the tests that reach the changed paths (about six seconds), which is what a
+# push needs. The whole suite is 100 seconds and it belongs in CI, not in a gate people wait behind - and until this
+# file there was no lane that ran it on a branch at all: guards.yml and compile-gate.yml fire on main, so a branch
+# carrying a data sweep had its suite run for the first time when it was pushed to main, inside the gate.
+name: suite-on-branch
+on:
+  push:
+    branches-ignore: [main, apk]
+concurrency:
+  group: suite-on-branch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: The whole suite
+        run: python3 scripts/run_tests.py

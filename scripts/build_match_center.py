@@ -7318,9 +7318,13 @@ def attach_value_ages(rows, now=None):
             elif age is None:
                 state = 'stored'
             else:
-                point = latest_read_point(rec.get('kickoff_utc') or rec.get('kickoff_gmt'), now)
-                if point is not None:
-                    state = 'stale' if str(read)[:19] < point[:19] else 'fresh'
+                # a fixture that has not reached its first read point cannot have a late read: the plain age rule
+                # is for a row with no kickoff at all, which has no points to miss. Measured at 16:25:40Z: 6 rows
+                # were called stale by the age rule while their fixture was still outside the horizon.
+                _kick = str(rec.get('kickoff_utc') or rec.get('kickoff_gmt') or '').strip()
+                point = latest_read_point(_kick, now) if _kick else None
+                if _kick:
+                    state = 'stale' if (point and str(read)[:19] < point[:19]) else 'fresh'
                 else:
                     state = 'fresh' if age <= VALUE_FRESH_HOURS else 'stale'
             block[field] = {'value_read_at_utc': read,

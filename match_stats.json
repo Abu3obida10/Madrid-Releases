@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-12T10:41:12Z",
+ "updated_at": "2026-12-12T12:37:07Z",
  "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file. fotmob_id_source names where the id came from and how far it is proved: ys_number_page_verified = the number arrived in the live feed as ys_match_id and the FotMob page itself proved it is this fixture; ys_only = there is no page at that number, so the row has no fotmob_match_id and its numbers are YSscores'; ys_number_unverified = the number arrived in the live feed and no run has checked it. A row whose id is unproved keeps the numbers it was read with under stats_unverified, with stats_state unverified_id and a reason, and serves the fields two independent sources carry the same number for, with stats_source: two_sources and their keys in stats_fields_present; every field carries the status of its evidence - `verified` when two independent sources print the same number, `single-source` when one does - and a field the two sources disagree on is absent from stats, with both readings and the pages they came from kept under stats_conflicts - never null and never zero - until a read proves or refutes the id.",
  "sources": {
   "FotMob": "not_permitted_source",
@@ -134156,8 +134156,8 @@
    }
   },
   {
-   "match_key": "2026-12-14|18:00|ys:101745|ys:139526",
-   "kickoff_utc": "2026-12-14T18:00:00Z",
+   "match_key": "2026-12-14|09:00|ys:101745|ys:139526",
+   "kickoff_utc": "2026-12-14T09:00:00Z",
    "home_name_ar": "الأهلي",
    "away_name_ar": "بترول أسيوط",
    "fotmob_match_id": "5996785",
@@ -134194,7 +134194,38 @@
      "reason": "not_published_yet",
      "retry_hint": "after_kickoff"
     }
-   }
+   },
+   "kickoff_gmt": "09:00",
+   "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
+   "kickoff_sources": [
+    {
+     "kind": "listing_read",
+     "feed": "ys_day",
+     "url": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
+     "read_at_utc": "2026-12-12T12:37:07Z",
+     "value_utc": "2026-12-14T09:00:00Z",
+     "match_id": "5996785",
+     "source_display_zone": "Asia/Riyadh",
+     "source_display_zone_kind": "reader_locale",
+     "raw_clock": "12:00 م",
+     "listing_day": "2026-12-14"
+    }
+   ],
+   "kickoff_source_count": 1,
+   "kickoff_state": "single_source",
+   "kickoff_time_unknown": false,
+   "kickoff_reason_ar": "",
+   "kickoff_evidence": {
+    "state": "recorded",
+    "read_count": 1,
+    "first_read_at_utc": "2026-12-12T12:37:07Z"
+   },
+   "kickoff_policy": "replaced_by_newer_read",
+   "kickoff_corrected_from": "2026-12-14T18:00:00Z",
+   "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
+   "kickoff_corrected_note": "the row published 2026-12-14T18:00:00Z under 2026-12-14|18:00|ys:101745|ys:139526; the read of https://www.ysscores.com/ar/match_date_to?December 14,2026 at 2026-12-12T12:37:07Z states 2026-12-14T09:00:00Z",
+   "kickoff_corrected_gap_minutes": -540,
+   "rekeyed_from": "2026-12-14|18:00|ys:101745|ys:139526"
   },
   {
    "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
@@ -176264,7 +176295,7 @@
   "2026-12-10|18:00|ghazl-el-mahalla|al-ahly-egypt": "2026-12-10|18:00|ys:101752|ys:101745",
   "2026-12-13|19:00|crystal-palace|manchester-united": "2026-12-13|19:00|ys:9826|ys:10260",
   "2026-12-13|20:00|real-madrid|ca-osasuna": "2026-12-13|20:00|ys:8633|ys:8371",
-  "2026-12-14|18:00|al-ahly-egypt|petrol-asyut": "2026-12-14|18:00|ys:101745|ys:139526",
+  "2026-12-14|18:00|al-ahly-egypt|petrol-asyut": "2026-12-14|09:00|ys:101745|ys:139526",
   "2026-12-15|17:00|real-ávila-cf|real-madrid": "2026-12-17|20:00|ys:189689|ys:8633",
   "2026-12-20|16:30|arsenal-fc|manchester-united": "2026-12-20|16:30|ys:9825|ys:10260",
   "2026-12-20|20:00|deportivo-a-coruña|real-madrid": "2026-12-20|20:00|ys:9783|ys:8633",
@@ -176313,7 +176344,8 @@
   "2026-11-30|15:30|n:تشيلي|ys:482938": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
   "2026-12-15|17:00|ys:189689|ys:8633": "2026-12-17|20:00|ys:189689|ys:8633",
   "2027-01-03|14:00|ys:8633|ys:8305": "2027-01-03|15:15|ys:8633|ys:8305",
-  "2026-12-10|20:00|ys:101752|ys:101745": "2026-12-10|18:00|ys:101752|ys:101745"
+  "2026-12-10|20:00|ys:101752|ys:101745": "2026-12-10|18:00|ys:101752|ys:101745",
+  "2026-12-14|18:00|ys:101745|ys:139526": "2026-12-14|09:00|ys:101745|ys:139526"
  },
  "unkeyed_fixtures": [
   "2026-11-29|15:30|shabab-al-ahli|al-ain (no_candidate)",
@@ -176338,6 +176370,6 @@
   "refused": false
  },
  "last_read_at": "2026-12-12T10:41:12Z",
- "built_from_sha": "8985a7340d922d9d4a1e423502d3359c5bf9e4b9",
- "updated": "2026-12-12T10:41:12Z"
+ "built_from_sha": "5e586e8f488a98086d38aeeee2d815912f21db5b",
+ "updated": "2026-12-12T12:37:07Z"
 }

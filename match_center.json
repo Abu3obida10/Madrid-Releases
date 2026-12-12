@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-12T12:30:41Z",
+ "updated_at": "2026-12-12T12:37:07Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -39237,9 +39237,9 @@
    "round_source": "frozen_2026-12-10"
   },
   {
-   "match_key": "2026-12-14|18:00|ys:101745|ys:139526",
+   "match_key": "2026-12-14|09:00|ys:101745|ys:139526",
    "date": "2026-12-14",
-   "kickoff_utc": "2026-12-14T18:00:00Z",
+   "kickoff_utc": "2026-12-14T09:00:00Z",
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": "الجولة 11",
@@ -39269,7 +39269,7 @@
    "read_at_utc": "2026-12-05T23:06:52Z",
    "note": "Round 11, 20:00 Cairo; ys 5996785 title confirms الدوري المصري. Carried so the card rolls on after the CAF tie.",
    "commentators": [],
-   "canon": "2026-12-14T18:00:00Z|ys:101745|ys:139526",
+   "canon": null,
    "legacy_keys": [
     "2026-12-14|18:00|ys:101605|ys:139526",
     "2026-12-14|18:00|al-ahly-egypt|petrol-asyut"
@@ -39335,10 +39335,12 @@
     "value_source_banned_was": "not_permitted_source",
     "value_source_banned_host": "www.fotmob.com"
    },
-   "kickoff_policy": "unrecorded",
-   "kickoff_state": "recorded",
+   "kickoff_policy": "replaced_by_newer_read",
+   "kickoff_state": "single_source",
    "kickoff_evidence": {
-    "state": "unrecorded"
+    "state": "recorded",
+    "read_count": 1,
+    "first_read_at_utc": "2026-12-12T12:37:07Z"
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
@@ -39382,24 +39384,19 @@
    },
    "kickoff_sources": [
     {
-     "kind": "own_read",
-     "url": "https://www.ysscores.com/ar/match/5996785/x",
-     "read_at_utc": "2026-12-10T22:49:36Z",
-     "value_utc": "2026-12-14T18:00:00Z",
-     "repaired_from_prose": true,
-     "source": "ysscores",
-     "clock_zone": "UTC",
-     "raw_clock": "18:00",
-     "page_said": "the page prints the kickoff in GMT",
-     "source_display_zone": "UTC",
-     "name_duplicated": {
-      "new": "UTC",
-      "old": "UTC"
-     },
-     "source_display_zone_kind": "page_zone"
+     "kind": "listing_read",
+     "feed": "ys_day",
+     "url": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
+     "read_at_utc": "2026-12-12T12:37:07Z",
+     "value_utc": "2026-12-14T09:00:00Z",
+     "match_id": "5996785",
+     "source_display_zone": "Asia/Riyadh",
+     "source_display_zone_kind": "reader_locale",
+     "raw_clock": "12:00 م",
+     "listing_day": "2026-12-14"
     }
    ],
-   "kickoff_source": "https://www.ysscores.com/ar/match/5996785/x",
+   "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
    "kickoff_source_read_at": "2026-12-10T22:49:36Z",
    "channel_read_at_utc": "2026-12-09T22:14:55Z",
    "kickoff_source_note": "the stored read time is the batch fetch that carried this listing, not a per-row page read",
@@ -39466,7 +39463,20 @@
    },
    "state_valid_until": "2026-12-14T18:00:00Z",
    "state_as_of": "2026-12-12T12:30:39Z",
-   "round_source": "frozen_2026-12-10"
+   "round_source": "frozen_2026-12-10",
+   "kickoff_gmt": "09:00",
+   "kickoff_source_count": 1,
+   "kickoff_corrected_from": "2026-12-14T18:00:00Z",
+   "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
+   "kickoff_corrected_note": "the row published 2026-12-14T18:00:00Z under 2026-12-14|18:00|ys:101745|ys:139526; the read of https://www.ysscores.com/ar/match_date_to?December 14,2026 at 2026-12-12T12:37:07Z states 2026-12-14T09:00:00Z",
+   "kickoff_corrected_gap_minutes": -540,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-14|18:00|ys:101745|ys:139526",
+     "why": "retired by a kickoff correction to 2026-12-14T09:00:00Z; the old key names the old time"
+    }
+   ],
+   "rekeyed_from": "2026-12-14|18:00|ys:101745|ys:139526"
   },
   {
    "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
@@ -241505,7 +241515,7 @@
   }
  ],
  "commentators_checked_at": "2026-12-12T10:50:27Z",
- "updated": "2026-12-12T12:30:41Z",
+ "updated": "2026-12-12T12:37:07Z",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-12T12:30:41Z",
@@ -242176,7 +242186,7 @@
    }
   ]
  },
- "built_from_sha": "8e1d7495e31d959b6ecbbec5bfc0d260e8d7487a",
+ "built_from_sha": "5e586e8f488a98086d38aeeee2d815912f21db5b",
  "carried_no_read": {
   "carried": 343,
   "no_read": 159,

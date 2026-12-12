@@ -4005,6 +4005,20 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
         # 2026-12-10: this used to pop the state, and 108 named rows were published with no state at all - a reader
         # could not tell a row whose page had been read from a row nobody had looked at. The rule was right (the
         # page is the statement); removing the field was the wrong way to say it.
+        # 2026-12-12 (parent): `commentator_page_state` belongs to the page, so it may only say the page printed the
+        # name when the page IS the source of the name. كولن × لايبزيج carried the ys page and a name from
+        # elgoal_weekly, and this line published `page_printed_the_name` about a page that said «غير مدرج». Two
+        # fields, two facts: the state is the collector's, this one is the page's.
+        _page_url = str(rec.get('commentator_page_url') or '').strip()
+        if _page_url and str(prov.get('source_url') or '').strip() != _page_url:
+            # the page's own clock is commentator_read_at_utc; the row's read_at_utc is the match page's clock and
+            # says nothing about whether this page was opened.
+            _read = str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc') or '').strip()
+            want = 'page_read_no_name' if _read else 'not_attempted'
+            if rec.get('commentator_page_state') != want:
+                rec['commentator_page_state'] = want
+                changed += 1
+            return changed
         if rec.get('commentator_page_state') != 'page_printed_the_name':
             rec['commentator_page_state'] = 'page_printed_the_name'
             changed += 1

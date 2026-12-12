@@ -167,8 +167,19 @@ fi
 ATTEMPTS=${PUSH_ATTEMPTS:-10}
 attempt=1
 while : ; do
+  # 2026-12-12 (parent): a generated file has no merge. `match_center.json` is built whole by more than one lane, so
+  # a rebase of a commit that rewrote it onto a main that rewrote it again cannot succeed - it failed 3 runs out of 4
+  # for refresh-centre, each time after the lane had already spent 40 seconds rebuilding. A lane that can rebuild
+  # from the new tip sets PUSH_NO_REBASE=1 and gets exit 4 instead: the tree is left exactly as it is, the caller
+  # resets and rebuilds, and no time is spent on a merge that has no answer.
   if git fetch -q origin main 2>/dev/null; then
-    if ! git rebase -q origin/main 2>/tmp/push-rebase.err; then
+    if [ "${PUSH_NO_REBASE:-0}" = "1" ]; then
+      if ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
+        echo "not rebasing: origin/main has moved and PUSH_NO_REBASE=1 asks the caller to rebuild on it" >&2
+        echo "rebuild needed: origin/main is $(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?') commit(s) ahead" >&2
+        exit 4
+      fi
+    elif ! git rebase -q origin/main 2>/tmp/push-rebase.err; then
       git rebase --abort 2>/dev/null || true
       echo "refusing to push: rebasing this commit onto origin/main failed, so the tree was left as it was" >&2
       sed 's/^/  rebase: /' /tmp/push-rebase.err >&2 || true

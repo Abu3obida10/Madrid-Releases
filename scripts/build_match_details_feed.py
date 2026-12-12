@@ -3724,26 +3724,49 @@ def page_h2h_block(lu):
             'source_url': raw.get('source_url'), 'read_at_utc': raw.get('read_at_utc')}
 
 
+def player_identity_of(row, photo_key='player_photo'):
+    """The athlete id a goal row can publish, and where it came from.
+
+    2026-12-12 17:08 Cairo (owner): the id was already in the row - inside the photo path - and never written as a
+    field. Measured on the served documents: 0 goal rows carried `player_id`, and the id sat in `player_photo`
+    (`.../Athletes/100959`). It is the same id the events lane publishes as `player_id`: in `match_events.json`
+    1,610 rows carry both and the two agree in 1,610 of 1,610. A row whose photo carries no `Athletes/<n>` keeps no
+    id - a missing id is a fact, an invented one is a lie.
+    """
+    pid = row.get('player_id')
+    if pid:
+        return pid, row.get('player_id_source') or '365sports athleteId'
+    m = re.search(r'Athletes/(\d+)', str(row.get(photo_key) or ''))
+    if m:
+        return m.group(1), '365sports photo path'
+    return None, None
+
+
 def goals_block(events, scorers, match_key=None):
     out = []
     witness = goals_page_witness(match_key)
     for e in (events or []):
         if (e.get('type') or '') not in ('goal', 'penalty_goal', 'own_goal'):
             continue
+        _pid, _pid_src = player_identity_of(e)
         out.append({'minute': e.get('minute'), 'team': e.get('team'), 'player_ar': e.get('player_ar'),
                     'player_script': name_script.script_of(e.get('player_ar')),
                     'player_photo': e.get('player_photo'), 'type': e.get('type'),
                     'assist_ar': e.get('assist_ar'),
                     'assist_script': name_script.script_of(e.get('assist_ar')), 'state': e.get('state'),
+                    # 2026-12-12: the identity the photo path already held, now a field of its own
+                    'player_id': _pid, 'player_id_source': _pid_src,
                     'source_urls': e.get('source_urls') or []})
     if out:
         return out
     for side in ('home', 'away'):
         for s in ((scorers or {}).get(side) or []):
+            _pid, _pid_src = player_identity_of(s, photo_key='photo')
             out.append({'minute': s.get('minute'), 'team': side, 'player_ar': s.get('player'),
                         'player_script': name_script.script_of(s.get('player')),
                         'player_photo': s.get('photo'), 'type': s.get('type'), 'assist_ar': None,
                         'assist_script': None, 'state': None,
+                        'player_id': _pid, 'player_id_source': _pid_src,
                         'source_urls': [witness['url']] if witness else []})
     return out or None
 

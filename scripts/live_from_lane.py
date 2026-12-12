@@ -62,6 +62,30 @@ LANE_STALE_S = 300
 HEADER_MAX_DRIFT_S = 1800
 
 
+def repair_minutes(rows):
+    """Move a minute that is not a number into `minute_text`, where a display value belongs.
+
+    2026-12-12 (owner): the served file carries 44 rows whose `minute` is the Arabic text «انتهت المباراة», left
+    there by an older build and never rewritten because those fixtures are long finished. Refusing the write over
+    them would stop the whole lane from publishing, so the row is corrected here instead: the text moves to
+    `minute_text`, which is where it was always meant to be, and `minute` becomes the number or None. A row with no
+    number keeps none - the text is not a minute and is not turned into one.
+    """
+    fixed = 0
+    for row in rows or []:
+        m = row.get('minute')
+        if m is None or (isinstance(m, int) and not isinstance(m, bool)):
+            continue
+        text = str(m).strip()
+        if text and not row.get('minute_text'):
+            row['minute_text'] = text
+        row['minute'] = tick_minute(m)
+        fixed += 1
+    if fixed:
+        print('minute fields repaired: %d row(s) carried a value that is not a number in a number field' % fixed)
+    return fixed
+
+
 def check_minutes(rows):
     """Refuses the write when any row's `minute` is not a number, and says how many rows it walked.
 
@@ -1742,6 +1766,7 @@ def main():
           '%d (that field is not published, so this is every scored row)'
           % (live['rows_scored_without_a_read'], len(live.get('rows') or []),
              live['rows_scored_state_not_sourced']))
+    repair_minutes(live.get('rows') or [])
     check_minutes(live.get('rows') or [])
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)

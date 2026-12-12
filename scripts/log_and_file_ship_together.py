@@ -54,6 +54,28 @@ def check(log_doc, staged, file_sha, file_path='match_channels.json', discarded=
     return problems
 
 
+def _values(argv, flag):
+    """Every value given to `flag`, in either form: `--flag value` or `--flag=value`."""
+    out = []
+    for i, a in enumerate(argv):
+        if a == flag and i + 1 < len(argv):
+            out.append(argv[i + 1].strip())
+        elif a.startswith(flag + '='):
+            out.append(a.split('=', 1)[1].strip())
+    return [v for v in out if v]
+
+
+def discarded_from(argv):
+    """The files this lane names as built here and published by another lane."""
+    return _values(argv, '--discarded')
+
+
+def built_sha_from(argv):
+    """The sha of the file this run built, taken before the lane puts the served copy back."""
+    vals = _values(argv, '--built-sha')
+    return vals[-1] if vals else None
+
+
 def main():
     try:
         with open(LOG, encoding='utf-8') as fh:
@@ -65,11 +87,23 @@ def main():
     if os.path.exists(FILE):
         with open(FILE, 'rb') as fh:
             file_sha = hashlib.sha256(fh.read()).hexdigest()
-    discarded = [a.split('=', 1)[1] if '=' in a else a for a in sys.argv[1:] if a.startswith('--discarded')]
-    discarded = [d.split('=', 1)[-1].strip() for d in discarded]
+    # 2026-12-12: --discarded takes its value either way round. The workflow passes it space-separated
+    # (`--discarded match_channels.json`) and this parser only read the `=` form, so it collected the flag itself and
+    # the file it was told to exempt was still required in the commit - 23 consecutive failures of the channels lane
+    # since 2026-12-11T20:25Z, and the kickoff queue frozen at 2026-12-11T09:20:22Z behind them.
+    argv = sys.argv[1:]
+    discarded = discarded_from(argv)
     if discarded:
         print('log_and_file_ship_together: %s is built by this lane and published by another, so the commit '
               'requirement does not apply to it; the sha still does' % ', '.join(discarded))
+    # 2026-12-12: the channels lane reverts match_channels.json to the served copy before this runs (one publisher),
+    # so the file on disk is never the one the merge log describes and the sha check could never pass. The lane hands
+    # over the sha it built, before the revert; the check keeps its teeth and compares the right copy.
+    built = built_sha_from(argv)
+    if built:
+        print('log_and_file_ship_together: comparing the sha of the file this run built (%s), not the reverted copy'
+              % built[:16])
+        file_sha = built
     problems = check(log_doc, staged_paths(), file_sha, discarded=discarded)
     if problems:
         print('::error::CHANNELS LANE: the merge log says this cycle wrote the channels file, and the commit does '

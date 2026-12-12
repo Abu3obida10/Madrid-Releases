@@ -188,6 +188,9 @@ jobs:
           # This lane builds it because its own guards and fills read it, and then puts the served copy back: two
           # lanes committing one generated file lost the rebase eight times in a row on the file they were rebuilding.
           # What this lane reads reaches the file through the layer files it does publish.
+          # 2026-12-12: the sha of the file this run built, taken before the revert below puts the served copy
+          # back. Without it the guard compared the reverted copy against the log and could never pass.
+          sha256sum match_channels.json | cut -d' ' -f1 > /tmp/built_channels.sha
           git checkout -- match_channels.json
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
@@ -244,7 +247,7 @@ jobs:
             # 2026-12-12 (parent): the line above excludes match_channels.json on purpose (one publisher), and this
             # guard then failed the run for the file that line had just excluded - 32 of the last 50 runs. The file
             # is named as discarded: the commit requirement goes for it, the sha check stays.
-            python3 scripts/log_and_file_ship_together.py --discarded match_channels.json
+            python3 scripts/log_and_file_ship_together.py --discarded match_channels.json --built-sha "$(cat /tmp/built_channels.sha)"
             # Owner 2026-12-08 (parent): the layer that produces fixtures went missing twice without a run saying
             # so. The lane prints its own counts, so a lost layer shows on the run page.
             python3 scripts/lane_counters.py

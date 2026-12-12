@@ -37,6 +37,22 @@ class TheLogMayNotShipAlone(unittest.TestCase):
                                discarded=('some_other.json',))
         self.assertEqual(['match_channels.json is not in this commit'], problems)
 
+    def test_the_discarded_flag_reads_both_ways_round(self):
+        """2026-12-12: the workflow passes `--discarded match_channels.json`, and this parser only read the `=` form,
+        so it collected the flag itself - 23 consecutive failures of the channels lane since 2026-12-11T20:25Z and the
+        kickoff queue frozen behind them. The tests above call check() directly, which is why they never saw it."""
+        for argv in (['--discarded', 'match_channels.json'], ['--discarded=match_channels.json']):
+            self.assertEqual(['match_channels.json'], guard.discarded_from(argv), argv)
+
+    def test_the_discarded_flag_never_returns_the_flag_itself(self):
+        self.assertEqual([], guard.discarded_from(['--discarded']))
+        self.assertEqual([], guard.discarded_from([]))
+
+    def test_the_built_sha_is_read_both_ways_round(self):
+        for argv in (['--built-sha', 'c' * 64], ['--built-sha=' + 'c' * 64]):
+            self.assertEqual('c' * 64, guard.built_sha_from(argv), argv)
+        self.assertIsNone(guard.built_sha_from(['--discarded', 'match_channels.json']))
+
     def test_a_cycle_that_wrote_nothing_is_not_judged(self):
         self.assertEqual([], guard.check({'last_attempt': {'outcome': 'no_change'}}, [], None))
 

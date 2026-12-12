@@ -371,8 +371,13 @@ def main():
         map_unresolved = {k.strip(): (v.get("reason") if isinstance(v, dict) else str(v))
                           for k, v in (cm.get("unresolved") or {}).items()}
     stamp = args.stamp or datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
-    # the read stamp of each registry this build reads, so every access record can name the read that produced it
-    freq_read_at = freq.get("updated_at") or freq.get("generated_at")
+    # the read stamp of each registry this build reads, so every access record can name the read that produced it.
+    # 2026-12-12 (parent): feed_stamp.py publishes every stamp as `<instant>#<sha>`, so this field carried two facts in
+    # one string - a time and a fingerprint - and the access record needs only the time. Passed raw, all 624 records
+    # built from this file failed the contract with "read time not a valid instant". The split is the one
+    # build_match_details_feed._epoch already uses on the same kind of stamp; the fingerprint keeps its own field,
+    # `frequencies_sha256`, which this document already writes.
+    freq_read_at = str(freq.get("updated_at") or freq.get("generated_at") or "").split("#")[0].strip()
 
     sat_lines = {}
     channel_meta = {}

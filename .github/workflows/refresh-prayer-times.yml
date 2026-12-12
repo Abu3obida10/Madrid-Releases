@@ -1,0 +1,68 @@
+name: refresh-prayer-times
+
+# 2026-12-12 (parent): PrayerResolver.MAX_FILE_AGE is 36 hours. A file older than that is ignored and the app falls
+# back to computing locally - present, correct-looking, and not read. So this lane is not an improvement, it is the
+# only thing that makes the file work. It runs every 12 hours so the published file never passes 24.
+
+on:
+  schedule:
+    - cron: '17 */12 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build_prayer_times.py'
+      - '.github/workflows/refresh-prayer-times.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: refresh-prayer-times
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The published file must not be older than 30 hours
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 - <<'PY'
+          import datetime as dt, json, sys
+          d = json.load(open('prayer_times.json', encoding='utf-8'))
+          gen = dt.datetime.strptime(d['generated_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+          age = (dt.datetime.now(dt.timezone.utc) - gen).total_seconds() / 3600
+          print('prayer_times.json generated_at %s, %.1f hours old' % (d['generated_at'], age))
+          if age > 30:
+              print('::error::prayer_times.json is %.1f hours old; PrayerResolver.MAX_FILE_AGE is 36 and the app '
+                    'ignores the file past it - a file the app ignores is worse than no file, because it looks right'
+                    % age)
+              sys.exit(1)
+          PY
+      - name: Rebuild and publish
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/build_prayer_times.py --days 180 --out prayer_times.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('prayer_times.json', encoding='utf-8'))
+          print('rebuilt: generated_at %s, %d days' % (d['generated_at'], len(d.get('days') or [])))
+          PY
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add prayer_times.json
+          git diff --cached --quiet && { echo "unchanged"; exit 0; }
+          git commit -qm "prayer_times: rebuilt $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git pull --rebase -q origin main || true
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((i * 5))
+          done
+          echo "::error::push failed after 3 attempts"
+          exit 1

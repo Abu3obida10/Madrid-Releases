@@ -1,0 +1,48 @@
+name: fetch-espn-summary
+# ESPN's public Summary API as a second source for venue, city and lineups.
+#
+# Why a lane of its own: the read is cheap (about 20 seconds cold: 66 scoreboards and 642 summaries) and the thing
+# it carries changes on ESPN's clock, not ours - a lineup lands near kickoff, a venue can be corrected at any time.
+# Running it hourly keeps the second source within an hour of ESPN without touching match_center.json, which this
+# lane never writes.
+#
+# What it owns: data/espn_event_map.json, data/espn_match_source.json, data/espn_pending_bindings.json and
+# data/espn_team_alias.json. Nothing else is staged, so a stray write cannot reach the commit.
+#
+# What happens when the read fails: scripts/fetch_espn_summary.py exits 2 when the centre is unreadable and 3 when
+# it bound no fixture, or fewer than half of what the file already holds. In both cases it writes nothing, so the
+# published files keep their last good read and the job goes red instead of publishing an empty source.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: fetch-espn-summary
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read ESPN summary for the bound fixtures
+        run: python3 scripts/fetch_espn_summary.py --cache "${RUNNER_TEMP}/espn_cache"
+      - name: Commit and push
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          B="${GITHUB_REF_NAME}"
+          git checkout -B "$B"
+          git add data/espn_event_map.json data/espn_match_source.json \
+                  data/espn_pending_bindings.json data/espn_team_alias.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "espn: summary source refresh"
+          # other lanes commit every minute; a rejected push is a race, not a failure, so it is retried on the
+          # branch that won and never forced
+          for i in 1 2 3; do
+            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
+            git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
+          done
+          exit 1

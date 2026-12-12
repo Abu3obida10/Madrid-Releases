@@ -179,6 +179,23 @@ class Apply(unittest.TestCase):
         with open(cl.CHANNELS, encoding='utf8') as f:
             return json.load(f), out.getvalue()
 
+    def test_every_channel_on_the_card_lands_on_the_row(self):
+        """Owner 2026-12-12 (parent): a card lists 22 to 32 channels and only the first was written, so 513
+        channel rows in the layer reached match_channels.json as 30. Every name the card carries becomes a pair,
+        the row's own `channel` keeps the first one, and a name the row already has is not written twice."""
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
+        row = layer_row('k1', 'Starzplay', commentator='فيصل الهندي')
+        row['channels'] = [{'name': 'Starzplay'}, {'name': 'DAZN 1 ITA'}, {'name': 'Eleven Sports 1'}]
+        merged, log = self.run_apply(pub, {'matches': [row]})
+        got = merged['matches'][0]
+        self.assertEqual(got['channel'], 'Starzplay')
+        self.assertEqual([p['channel'] for p in got['pairs']],
+                         ['Starzplay', 'DAZN 1 ITA', 'Eleven Sports 1'])
+        self.assertEqual(len(got['pairs']), 3)
+        # a second run changes nothing: the same three names are already on the row
+        merged2, _ = self.run_apply(merged, {'matches': [row]})
+        self.assertEqual(len(merged2['matches'][0]['pairs']), 3)
+
     def test_fills_a_row_with_no_channel(self):
         pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
         merged, log = self.run_apply(pub, {'matches': [layer_row('k1', 'Starzplay', commentator='فيصل الهندي')]})

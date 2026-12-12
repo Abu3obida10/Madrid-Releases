@@ -867,6 +867,50 @@ def incumbent_id(row):
     return None
 
 
+def _add_remaining_channels(row, rec, ids):
+    """Every other broadcaster the card lists, as later pairs on the row, and how many were added.
+
+    Owner 2026-12-12 (parent): a card lists 22 to 32 channels and this module wrote only the first, so the 513
+    channel rows the layer holds reached match_channels.json as 30. A match airs on more than one channel, and
+    the row's own `channel` keeps the value the app shows; the rest are pairs a detail pane can read. Nothing is
+    overwritten and nothing is invented: a name the card does not carry is never added, and a channel already on
+    the row - by folded name or by registry id - is skipped rather than written twice.
+    """
+    names = [c.get('name') for c in (rec.get('channels') or [])
+             if isinstance(c, dict) and (c.get('name') or '').strip()]
+    if not names:
+        return 0
+    pairs = row.setdefault('pairs', [])
+    have = {channel_key(p.get('channel')) for p in pairs}
+    have_ids = {p.get('channel_id') for p in pairs if p.get('channel_id')}
+    page, at = rec.get('url'), rec.get('read_at')
+    n = 0
+    for nm in names:
+        k = channel_key(nm)
+        if not k or k in have:
+            continue
+        cid, cid_state = resolve_channel(nm, ids)
+        if cid and cid in have_ids:
+            continue
+        pair = {'channel': nm, 'commentator': None,
+                'sources': ['%s (read %s)' % (SOURCE_NAME, at)],
+                'tags': [{'origin': 'tvguide', 'source': SOURCE_NAME}],
+                'origin': 'tvguide', 'origin_set': ['tvguide'], 'source_label': SOURCE_NAME,
+                'channel_id': cid}
+        if page:
+            pair['source_url'] = page
+        if at:
+            pair['checked_at'] = at
+        if cid is None:
+            pair['channel_id_state'] = cid_state
+        pairs.append(pair)
+        have.add(k)
+        if cid:
+            have_ids.add(cid)
+        n += 1
+    return n
+
+
 def find_row(rec, pub):
     """The published row this layer row describes: by key, then legacy key, then kickoff + both names."""
     by_key = {r.get('match_key'): r for r in pub['matches']}
@@ -906,7 +950,7 @@ def apply_layer(args=None):
         print('no channel listing rows to apply')
         return 0
 
-    filled = conflicts = agreed = missed = already = 0
+    filled = conflicts = agreed = missed = already = added = 0
     changed = False
     conflict_rows, filled_rows = [], []
     ids = registry_index()
@@ -966,6 +1010,7 @@ def apply_layer(args=None):
                             pass
                         changed = True
                     break
+                added += _add_remaining_channels(row, rec, ids)
                 continue
             # a disagreement: the published value keeps the field the app reads, both values are recorded
             already_conflict = any(
@@ -1004,11 +1049,13 @@ def apply_layer(args=None):
             if channel_key(ch) not in pair_keys:
                 row.setdefault('pairs', []).append(pair)
                 changed = True
+            added += _add_remaining_channels(row, rec, ids)
             continue
         # no channel on the row at all: this is the case the whole module exists for
         pair_keys = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
         if channel_key(ch) in pair_keys:
             already += 1
+            added += _add_remaining_channels(row, rec, ids)
             continue
         if rec.get('commentator'):
             pair['commentator_source'] = 'tvguide'
@@ -1025,9 +1072,10 @@ def apply_layer(args=None):
                             'kickoff_utc': rec.get('kickoff_utc'), 'competition': rec.get('competition'),
                             'channel': ch, 'commentator': rec.get('commentator'),
                             'was_state': rec.get('was_state')})
+        added += _add_remaining_channels(row, rec, ids)
 
-    print('channel listing: %d filled, %d conflicts, %d agreed, %d already present, %d rows not in the published file'
-          % (filled, conflicts, agreed, already, missed))
+    print('channel listing: %d filled, %d conflicts, %d agreed, %d already present, %d rows not in the published '
+          'file, %d further channel(s) added from the cards' % (filled, conflicts, agreed, already, missed, added))
     for f in filled_rows:
         print('  FILLED  %-40s %-22s %s' % ((f['fixture'])[:40], (f['competition'] or '')[:22], f['channel']))
     for c in conflict_rows:

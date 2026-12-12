@@ -43,6 +43,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 import competition_display  # noqa: E402  one name per competition, one owner for the rule
+import glyph_text  # noqa: E402  the characters the UI font cannot draw: one rule, the same one the write path uses
 import kickoff_policy  # noqa: E402  the kinds a source record may name
 import publish_guard  # noqa: E402  BANNED_HOSTS: the same predicate the write path scrubs with
 import stamp_fields  # noqa: E402  the one definition of a write stamp
@@ -676,6 +677,12 @@ BLOCKING_CHECKS = frozenset({
     "match_key_shape",               # the app splits the key; a key it cannot split is a row it cannot place
     "duplicate_key",                 # two rows, one key: one of them is lost on the device and nobody can tell which
     "status_not_in_app_vocabulary",  # a status the app reads as not_started, which hides the fixture
+    # Owner 2026-12-12 (parent): a character the UI font has no glyph for is drawn by the platform's fallback
+    # face, so one letter inside a name comes out in another weight and shape - the defect he reported seeing on
+    # the television. It is never a build error and the count only ever grew, so it blocks here: the write path
+    # normalises (`glyph_text.py` at every `save_feed`), and this is what proves the normalisation reached the
+    # served bytes. The two letters kept on purpose are excluded by the rule itself, not by a count here.
+    "glyph_missing_in_ui_font",
 })
 
 # A third verdict, and the one this file was missing. BLOCKING says the bytes are
@@ -1050,6 +1057,54 @@ REPORTING_CHECKS = frozenset({
 
 
 DERIVED_SUFFIX = '_allowed'
+
+
+_GLYPH_COVERAGE = None
+
+
+def glyph_coverage():
+    """The codepoints every UI face maps, from `scripts/glyph_coverage.json` (standard library only: the gate does
+    not carry a font parser). An unreadable file is a warning, never a silent pass: a check that cannot measure
+    must not read as a file that passed."""
+    global _GLYPH_COVERAGE
+    if _GLYPH_COVERAGE is None:
+        path = os.path.join(_SCRIPTS, 'glyph_coverage.json')
+        try:
+            with open(path, encoding='utf-8') as f:
+                _GLYPH_COVERAGE = set(json.load(f)['covered_all_three'])
+        except (OSError, ValueError, KeyError):
+            _GLYPH_COVERAGE = set()
+    return _GLYPH_COVERAGE
+
+
+def check_glyph_coverage(res, doc, name):
+    """Every character a screen draws must have a glyph in the font that draws it.
+
+    The rule is `glyph_text.missing_in_doc`: an Arabic-script codepoint that none of the three Tajawal faces maps,
+    excluding the two letters kept on purpose (U+06AF, U+0686). Accented Latin letters are out of scope on purpose
+    (parent 2026-12-12): `Lech Poznań` -> `Lech Poznan` is a misspelling, not a normalisation, so those stay as the
+    source spells them and the app's own test counts them with a ceiling. A URL is skipped, the same way the
+    normaliser skips it: an address is what a source answers at, not text a screen draws.
+    """
+    covered = glyph_coverage()
+    if not covered:
+        add_warning(res, 'glyph_coverage_unknown', 1,
+                    'scripts/glyph_coverage.json could not be read, so this file\'s characters were not measured '
+                    'against the UI font', [])
+        return
+    found = glyph_text.missing_in_doc(doc, covered, name)
+    if not found:
+        return
+    total = sum(len(v) for v in found.values())
+    sample = [['U+%04X' % cp, chr(cp), len(paths), paths[0][:80]] for cp, paths in sorted(found.items())]
+    detail = ('%d value(s) carry %d character(s) the three UI faces do not map (%s): Android fills each from the '
+              'platform face, so the letter is drawn in another weight and shape inside the word'
+              % (total, len(found), ', '.join('U+%04X %s' % (cp, chr(cp)) for cp in sorted(found))))
+    if name in READ_FILES:
+        add_error(res, 'glyph_missing_in_ui_font', total, detail, sample)
+    else:
+        add_warning(res, 'glyph_missing_in_ui_font', total,
+                    detail + ' (no build of the app names this file)', sample)
 
 
 def base_check(check):
@@ -4552,6 +4607,7 @@ def validate_file(name, path, spec, ctx):
         res["status"] = "fail"
         return res
 
+    check_glyph_coverage(res, doc, name)
     res["bytes"] = len(raw)
     res["sha256"] = hashlib.sha256(raw).hexdigest()
     res["canon"] = canonical_digest(doc)

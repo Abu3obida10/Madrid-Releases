@@ -2481,21 +2481,26 @@ def main():
     # without re-keying the dict. So the count has to be taken from the list that actually ships, which is this one.
     _shipping_rows = sorted([m for m in kept.values() if m.get('state') != 'id_unverified'],
                             key=lambda m: (m.get('match_key') or ''))
-    _dup_keys, _seen = [], {}
-    for _m in _shipping_rows:
-        _k = str(_m.get('match_key') or '')
-        if not _k:
-            continue
-        if _k in _seen:
-            _dup_keys.append((_k, _seen[_k], _m))
-        else:
-            _seen[_k] = _m
-    print('STATS_DUPLICATE_KEYS looked at %d shipping row(s) | duplicate key(s): %d%s'
-          % (len(_shipping_rows), len(_dup_keys),
-             ''.join('\n   %s | row A: state=%s kickoff=%s updated=%s | row B: state=%s kickoff=%s updated=%s'
-                     % (k, (a.get('state') or '-'), (a.get('kickoff_utc') or '-'), (a.get('updated') or '-'),
-                        (b.get('state') or '-'), (b.get('kickoff_utc') or '-'), (b.get('updated') or '-'))
-                     for k, a, b in _dup_keys[:6])))
+    # The count is taken by a function so it can run on the list that actually ships. It has to: the merge below
+    # replaces doc['matches'] with the disk's rows carried in, and that pass is what took the shipped list from 396
+    # rows to 398 with one repeated key while this print, taken before it, still said 396 and no duplicates.
+    def _duplicate_key_report(rows):
+        _d, _s = [], {}
+        for _m in rows:
+            _k = str(_m.get('match_key') or '')
+            if not _k:
+                continue
+            if _k in _s:
+                _d.append((_k, _s[_k], _m))
+            else:
+                _s[_k] = _m
+        print('STATS_DUPLICATE_KEYS looked at %d shipping row(s) | duplicate key(s): %d%s'
+              % (len(rows), len(_d),
+                 ''.join('\n   %s | row A: state=%s kickoff=%s updated=%s | row B: state=%s kickoff=%s updated=%s'
+                         % (k, (a.get('state') or '-'), (a.get('kickoff_utc') or '-'), (a.get('updated') or '-'),
+                            (b.get('state') or '-'), (b.get('kickoff_utc') or '-'), (b.get('updated') or '-'))
+                         for k, a, b in _d[:6])))
+        return _d
     doc = {
         'schema': 1,
         'block': 'match_stats',
@@ -2585,6 +2590,9 @@ def main():
         # happens to rebuild the row.
         doc['matches'] = lineup_index_merge.merge_rows(_disk['matches'], (prev or {}).get('matches') or [],
                                                       doc['matches'], carry=('stats_conflicts',))
+        # The merge is the last pass that can add a row, so the duplicate count is taken here, on the list that
+        # ships, and nowhere earlier.
+        _duplicate_key_report(doc['matches'])
         # the merge is the last writer of a row's fields, so the labels are applied to the rows that ship: a row
         # this run did not touch comes back from the disk with the label the file carries, and it is the same rule.
         _shipped = label_ys_ids(doc['matches'], quiet=True)

@@ -54,6 +54,7 @@ import fixture_match  # noqa: E402  (one owner for a match's identity, and the l
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import channel_name_key as _nk  # noqa: E402  one key for a channel name, and the platform suffix it strips
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -165,14 +166,42 @@ def _txt(v):
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', v or ''))).strip()
 
 
+def _full_channels(value):
+    """The card's full channel block, unescaped from `data-full-channels`.
+
+    The attribute holds HTML with its quotes backslash-escaped, itself HTML-escaped: a row arrives as
+    `&quot;&lt;div class=\\"sch-ch-row\\"&gt;`. Both layers come off, in that order, or nothing parses.
+    """
+    if not value:
+        return ''
+    out = html.unescape(value).replace('\\"', '"')
+    # the page also writes the Arabic as \uXXXX escapes inside the attribute, so a commentator arrives as
+    # `\ud83c\udfa4 \u0641\u064a\u0635\u0644` - the emoji and the name as escape codes, not as text.
+    out = re.sub(r'\\u([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), out)
+    # an emoji arrives as a surrogate pair, so the two halves are joined back into one character or the
+    # commentator line keeps `\ud83c\udfa4` where the microphone was and the strip below never matches it
+    try:
+        out = out.encode('utf-16', 'surrogatepass').decode('utf-16')
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    return out
+
+
 def parse(page, page_url=SOURCE_URL, read_at=None):
     """[row] for every match card on the guide page.
 
     One <article class="sch-match"> per match. The card carries its own server-rendered date and time
-    in data-server-date / data-server-time, both team names in data-i18n-en / data-i18n-ar, and one
-    .sch-ch-row per named channel with that channel's commentator. data-full-channels is stripped
-    before anything else is read: it is an escaped copy of the same block, and reading it twice is how
-    a team name ends up parsed out of a channel row.
+    in data-server-date / data-server-time and both team names in data-i18n-en / data-i18n-ar.
+
+    The channels are read from `data-full-channels`, not from the visible block. Owner 2026-12-12
+    (parent): the visible `.sch-ch-row` is one row per card, and the full list is the same markup
+    HTML-escaped into an attribute, with its quotes backslash-escaped - so a plain grep for
+    `class="sch-ch-row"` finds 33 elements and misses the 543 rows inside the attributes. Measured on the
+    page that day: 33 attributes, 543 channel rows, 240 distinct names. Reading the visible block only is
+    why a card that lists 32 broadcasters reached the file as one.
+
+    The attribute is still stripped from the body before the team names are read: it is an escaped copy of
+    the card, and reading it twice is how a team name ends up parsed out of a channel row.
     """
     out = []
     for chunk in re.split(r'(?=<article class="sch-match)', page)[1:]:
@@ -180,13 +209,15 @@ def parse(page, page_url=SOURCE_URL, read_at=None):
         attrs = dict(re.findall(
             r'data-(league-title|league-title-ar|league-icon|server-date|server-time|server-next-day)="([^"]*)"',
             art))
+        full = re.search(r'data-full-channels="([^"]*)"', art, re.S)
         body = re.sub(r'data-full-channels="[^"]*"', '', art, flags=re.S)
         teams = re.findall(
             r'<span class="sch-i18n-name" data-i18n-en="([^"]*)" data-i18n-ar="([^"]*)"', body)
         if len(teams) < 2:
             continue
         channels = []
-        for rowm in re.split(r'<div class="sch-ch-row"', body)[1:]:
+        source = _full_channels(full.group(1)) if full else ''
+        for rowm in re.split(r'<div class="sch-ch-row"', source or body)[1:]:
             nm = re.search(r'<div class="sch-ch-name"><strong>(.*?)</strong>', rowm, re.S)
             if not nm:
                 continue
@@ -356,7 +387,14 @@ def channel_key(name):
 
     Digits survive: 'beIN 1' and 'beIN 2' are different channels and must never fold together. The
     brand folds, the number does not.
+
+    Owner 2026-12-12 (parent): the page writes the platform into the name - «MBC Shahid منصة شاهد»,
+    «Shasha منصة شاشا» - and the registry keeps the platform in its own field, so the two spellings of one
+    channel folded to two keys and the apply recorded five conflicts against a channel match_channels.json
+    had already published. The trailing platform segment comes off before the fold, through the same
+    function the registry index uses, so every reader strips the same thing.
     """
+    name = _nk.without_platform_suffix(name)
     t = unicodedata.normalize('NFKC', name or '').lower()
     t = re.sub(r'[\u064b-\u0652\u0640]', '', t)
     t = t.translate(str.maketrans('أإآىةؤئ٠١٢٣٤٥٦٧٨٩', 'ااايهوي0123456789'))
@@ -811,6 +849,24 @@ def incumbent_of(row):
     return None, None
 
 
+def incumbent_id(row):
+    """The registry id the published row's incumbent pair carries, or None.
+
+    Owner 2026-12-12 (parent): the two sources write one channel in two scripts - goal.com/ar published
+    «إم بي سي شاهد رياضة» and the TV guide offers «MBC Shahid» - so a comparison of folded names can never
+    match them, and the apply recorded five conflicts against a channel match_channels.json had already
+    published. The registry is the one place that knows those two spellings are one channel, and every pair
+    already carries the id it resolved to, so the ids are compared and the names are the fallback.
+    """
+    pairs = [p for p in (row.get('pairs') or []) if (p.get('channel') or '').strip()]
+    for p in pairs:
+        if 'goal' in set((p.get('origin_set') or []) + ([p.get('origin')] if p.get('origin') else [])):
+            return p.get('channel_id')
+    if pairs:
+        return pairs[0].get('channel_id')
+    return None
+
+
 def find_row(rec, pub):
     """The published row this layer row describes: by key, then legacy key, then kickoff + both names."""
     by_key = {r.get('match_key'): r for r in pub['matches']}
@@ -886,7 +942,8 @@ def apply_layer(args=None):
             # «Sharjah Sports 2» to `sharjah 2` and published a key that named nothing (2026-12-07).
             pair['channel_id_state'] = cid_state
         if incumbent:
-            if channel_key(incumbent) == channel_key(ch):
+            _inc_id = incumbent_id(row)
+            if channel_key(incumbent) == channel_key(ch) or (cid and _inc_id and cid == _inc_id):
                 agreed += 1
                 # same channel, and the page names the commentator for it. 2026-12-07: this
                 # used to fill an empty field only, so the first name a pair was given was the name it kept.

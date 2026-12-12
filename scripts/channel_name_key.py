@@ -28,9 +28,31 @@ DISPLAY_FIELD = 'channel_ar'
 NAME_FIELDS = ('channel_ar', 'ledger_name')
 
 
+# A page writes the platform into the channel name - «MBC Shahid منصة شاهد», «Shasha منصة شاشا» - while the
+# registry keeps the platform in its own `platform` field. Folded as written, the two spellings of one channel
+# became two names: on 2026-12-12 the TV guide offered «MBC Shahid منصة شاهد» for five fixtures, it folded to
+# mbcshahidمنصهشاهد, the registry held mbcshahid, and the apply recorded five conflicts against a channel the
+# file had already published. Owner 2026-12-12 (parent): strip the platform segment, do not learn its spellings.
+PLATFORM_SUFFIX = 'منصة'
+
+
+def without_platform_suffix(name):
+    """The name with a trailing «منصة ...» segment removed, or the name itself when there is nothing left.
+
+    Only at the end, and only when a name survives the strip: «منصة شاهد» alone stays as it is, because a
+    channel with no name is worse than a name carrying its platform.
+    """
+    s = (name or '').strip()
+    i = s.rfind(PLATFORM_SUFFIX)
+    if i <= 0:
+        return s
+    head = s[:i].strip()
+    return head or s
+
+
 def key(name):
-    """The comparison form of a channel name: the repo's fold, no spaces, no punctuation."""
-    return ar.fold(name or '', letters=ar.LETTERS_WIDE)
+    """The comparison form of a channel name: the repo's fold, no spaces, no punctuation, no platform suffix."""
+    return ar.fold(without_platform_suffix(name), letters=ar.LETTERS_WIDE)
 
 
 def published_names(row):

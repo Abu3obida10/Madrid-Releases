@@ -62,7 +62,15 @@ class Parse(unittest.TestCase):
         by_home = {r['home_en']: r for r in rows}
         self.assertEqual(by_home['Venezia']['channels'][0]['name'], 'Starzplay')
         self.assertEqual(by_home['Venezia']['channels'][0]['commentator'], 'فيصل الهندي')
-        self.assertEqual(by_home['River Plate']['channels'], [])
+        # Owner 2026-12-12 (parent): the visible block carries one channel row per card and the full list
+        # sits in `data-full-channels`, HTML-escaped with its quotes backslashed. River Plate showed no
+        # visible row at all and lists eleven broadcasters in the attribute; Venezia shows one and lists
+        # twenty-eight. The old expectation here was `[]` - it pinned the reading, not the page.
+        self.assertEqual(len(by_home['River Plate']['channels']), 11)
+        self.assertEqual(len(by_home['Venezia']['channels']), 28)
+        self.assertEqual(len(by_home['Esteghlal FC']['channels']), 6)
+        self.assertEqual([c['name'] for c in by_home['River Plate']['channels']][:2],
+                         ['Arena Premium 1 SRB', 'Arena Premium 2 BIH'])
         self.assertEqual(by_home['Venezia']['read_at'], '2026-12-07T01:05:00Z')
         self.assertEqual(by_home['Venezia']['page_url'], 'https://example/tv-guide')
         self.assertTrue(all(r['sport'] == 'football' for r in rows))

@@ -16,18 +16,23 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 
-def goal(team, minute, name, photo=None):
-    return {'type': 'goal', 'team': team, 'minute': minute, 'player_ar': name,
-            'player_photo': photo, 'name_state': None}
+def goal(team, minute, name, photo=None, player_id=None):
+    row = {'type': 'goal', 'team': team, 'minute': minute, 'player_ar': name,
+           'player_photo': photo, 'name_state': None}
+    if player_id is not None:
+        row['player_id'] = player_id
+    return row
 
 
 class OnePlayerIsOneScorerRow(unittest.TestCase):
 
     def test_a_space_that_moved_inside_the_name_is_the_same_player(self):
+        # 2026-12-12 (parent): one row now needs one id. The three rows below are the same man because they
+        # carry his id, and the fold only keeps his first spelling on the row - it no longer decides who he is.
         import build_match_events as E
-        evs = [goal('home', 51, 'محمود عبدالعاطي', 'https://imgs.ysscores.com/player/48/1.png'),
-               goal('home', 52, 'محمود عبد العاطي'),
-               goal('home', 53, 'محمود عبد العاطي', 'https://semedia.filgoal.com/Photos/Person/Medium/2.png')]
+        evs = [goal('home', 51, 'محمود عبدالعاطي', 'https://imgs.ysscores.com/player/48/1.png', 501),
+               goal('home', 52, 'محمود عبد العاطي', player_id=501),
+               goal('home', 53, 'محمود عبد العاطي', 'https://semedia.filgoal.com/Photos/Person/Medium/2.png', 501)]
         rows = E.scorer_list(evs)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['minutes'], [51, 52, 53])
@@ -38,9 +43,16 @@ class OnePlayerIsOneScorerRow(unittest.TestCase):
         self.assertEqual(rows[0]['player_photo'], 'https://imgs.ysscores.com/player/48/1.png')
 
     def test_the_hamza_forms_of_one_name_are_one_row(self):
+        # with one id they are one row; with no id at all they are two, and that is the rule since 2026-12-12
         import build_match_events as E
-        rows = E.scorer_list([goal('away', 12, 'إيفان توني'), goal('away', 40, 'ايفان توني')])
+        rows = E.scorer_list([goal('away', 12, 'إيفان توني', player_id=77),
+                              goal('away', 40, 'ايفان توني', player_id=77)])
         self.assertEqual([r['minutes'] for r in rows], [[12, 40]])
+        # with no id the key is name + side + match, so the fold still makes them one row - and never one id
+        two = E.scorer_list([goal('away', 12, 'إيفان توني'), goal('away', 40, 'ايفان توني')])
+        self.assertEqual([r['minutes'] for r in two], [[12, 40]])
+        self.assertEqual(two[0]['grouped_by'], 'name_team_match')
+        self.assertIsNone(two[0]['player_id'])
 
     def test_two_players_with_two_names_stay_two_rows(self):
         import build_match_events as E

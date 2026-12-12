@@ -307,13 +307,22 @@ def scorer_list(events):
 
     Owner 2026-12-10 (parent, same day, after review): a key of `id` and a key of `name` are two
     different keys, so a match read partly with ids and partly without put ONE player in the list TWICE -
-    one row grouped by id, one by name. The id is not a fallback, it is the key: the goals that carry an
-    id are indexed by (team, folded name) first, and a goal that came without one joins its player's id
-    group when its name is that player's name. Only a goal whose name matches no id-bearing goal stays a
-    name group, and the group it joined says how many goals reached it that way (`linked_by_name`).
+    one row grouped by id, one by name.
+
+    Owner 2026-12-12 (parent): the name routing that was added for that is retired. It let a goal without an id
+    take the id of the goal beside it whose name matched, which is a name deciding an identity: on the served file
+    a Trabzonspor player's goal could inherit another man's number. The id is now the only key. A goal without one
+    is grouped by its name AND its side AND its match (`grouped_by: name_team_match`), never by its name alone. A
+    goal whose name already has an id in this match and this side joins that id group and the group counts it
+    (`linked_by_name`) - that routing is scoped to one match and one side, which is the whole of why it is safe.
+    `scorer_groups_by_name` stays in the file at 0 as the record of the unscoped rule that no longer runs.
     """
     goals = [r for r in events if r['type'] == 'goal' and r.get('minute') is not None]
-    # the identity index: a name only routes a goal to an id that another read already established
+    # the identity index: the id another row in THIS match and THIS side already established for this name.
+    # 2026-12-12 (parent): the key is (side, folded name) inside one match's list, never the name alone and never
+    # across matches - one name across two clubs is the case that happens, one name twice in one side of one match
+    # is not. That scope is what makes the routing safe; the cross-club defect came from the lineups lane, where
+    # one field called `player_id` held numbers from two id spaces.
     id_by_name = {}
     for r in goals:
         if r.get('player_id') and r.get('player_ar'):
@@ -328,7 +337,10 @@ def scorer_list(events):
         if pid:
             k = (r['team'], 'id', pid)
         else:
-            k = (r['team'], 'name', ar.key(r.get('player_ar') or ''))
+            # with no id anywhere in this match for this name, the key is the name AND the side AND this match.
+            # `grouped_by` says which of the two rules produced the row, so a reader can tell an identity from a
+            # look-alike instead of taking both for the same kind of fact.
+            k = (r['team'], 'name_team_match', ar.key(r.get('player_ar') or ''))
         s = by_key.get(k)
         if s is not None:
             s['minutes'].append(r['minute'])
@@ -342,9 +354,8 @@ def scorer_list(events):
                 s['merged_spellings'] = len(s['names_seen']) - 1
             continue
         s = {'team': r['team'], 'player_ar': r.get('player_ar'),
-             'player_script': name_script.script_of(r.get('player_ar')),
              'name_state': r.get('name_state'), 'player_photo': r.get('player_photo'),
-             'player_id': pid, 'grouped_by': 'player_id' if pid else 'name',
+             'player_id': pid, 'grouped_by': 'player_id' if pid else 'name_team_match',
              'minutes': [r['minute']]}
         if linked:
             s['linked_by_name'] = 1
@@ -353,6 +364,109 @@ def scorer_list(events):
         by_key[k] = s
         rows.append(s)
     return rows
+
+
+_PHOTO_ATHLETE = re.compile(r'/Athletes/(\d+)')
+
+PLAYER_ID_ABSENT = ('no_player_id_on_event',   # 365 named the player; the event it came on carried no id
+                    'no_source_id',            # the name came from a page that prints no id at all
+                    'no_player_on_event')      # the event names no player: there is nothing to identify
+
+
+def member_ids_by_name(game):
+    """The athletes the game's own member block names, indexed by the folded name.
+
+    365 prints the squads in the same payload as the events (`members`), each member with an `athleteId`. A goal
+    that points at no member, or a goal read off a page that prints no id, arrives with a name and no id while the
+    block the read was taken with still knows the man. A name the block gives two different athletes is not an
+    identity and is left out: two men sharing a name stay two men.
+    """
+    by_name = {}
+    for m in (game.get('game') or {}).get('members') or []:
+        if not isinstance(m, dict):
+            continue
+        name, aid = m.get('name'), m.get('athleteId')
+        if not name or aid is None:
+            continue
+        by_name.setdefault(ar.key(name), set()).add(aid)
+    return {k: next(iter(v)) for k, v in by_name.items() if len(v) == 1}
+
+
+def resolve_player_ids(events, members_by_name=None):
+    """Every goal row names the player it belongs to, or names why it cannot.
+
+    Owner 2026-12-12 (parent): 748 of 984 goal rows in the served file carried no `player_id`, and the identity was
+    being recovered by name where a consumer wanted one. The id is written here from the row's own bytes before
+    anything is grouped:
+
+      * `player_photo` IS the athlete id. 365 builds it as `.../Athletes/<athleteId>`, so 330 of the 748 have
+        their identity inside a string they already publish. Nothing is fetched and nothing is guessed: the row
+        says `player_id_source: 365scores photo athleteId`.
+      * the game's member block, by name, only when the block gives that name exactly one athlete and only for a
+        match read in this run (a carried row has no block to read). `player_id_source: 365scores members block`.
+      * otherwise `player_id_absent` with one of `PLAYER_ID_ABSENT` on the row, so a reader never has to guess
+        whether the id was missing, empty, or never looked for.
+
+    A row that already has an id is not touched. The returns are the three counts.
+    """
+    filled_photo = filled_members = 0
+    absent = {k: 0 for k in PLAYER_ID_ABSENT}
+    for r in events or []:
+        if r.get('type') != 'goal' or r.get('player_id'):
+            continue
+        m = _PHOTO_ATHLETE.search(str(r.get('player_photo') or ''))
+        if m:
+            r['player_id'] = m.group(1)
+            r['player_id_source'] = '365scores photo athleteId'
+            filled_photo += 1
+            continue
+        if members_by_name and r.get('player_ar'):
+            aid = members_by_name.get(ar.key(r['player_ar']))
+            if aid is not None:
+                r['player_id'] = aid
+                r['player_id_source'] = '365scores members block'
+                filled_members += 1
+                continue
+        if not r.get('player_ar'):
+            reason = 'no_player_on_event'
+        elif str(r.get('source') or '') == '365scores':
+            reason = 'no_player_id_on_event'
+        else:
+            reason = 'no_source_id'
+        r['player_id_absent'] = reason
+        absent[reason] += 1
+    return {'player_id_from_photo': filled_photo, 'player_id_from_members_block': filled_members,
+            'player_id_absent': absent}
+
+
+def rebuild_scorer_lists(rows, members_by_match=None):
+    """The scorer list on every row follows the rule, carried rows included.
+
+    A carried row keeps its bytes, so its `ft_scorers` was built by whatever rule ran when that match was last
+    read - and after 2026-12-12 a list built by name sits beside a list built by id in the same file. The events
+    are on the row, so the list is rebuilt from them; a row with no events keeps the list it has, because a row
+    that cannot be rebuilt must not be emptied.
+    """
+    resolved = {'player_id_from_photo': 0, 'player_id_from_members_block': 0,
+                'player_id_absent': {k: 0 for k in PLAYER_ID_ABSENT}}
+    rebuilt = 0
+    for row in rows or []:
+        events = row.get('events') or []
+        if not events:
+            continue
+        c = resolve_player_ids(events, (members_by_match or {}).get(row.get('match_key')))
+        for k in ('player_id_from_photo', 'player_id_from_members_block'):
+            resolved[k] += c[k]
+        for k, v in c['player_id_absent'].items():
+            resolved['player_id_absent'][k] += v
+        ft = scorer_list(events)
+        if ft != row.get('ft_scorers'):
+            rebuilt += 1
+        row['ft_scorers'] = ft
+        row['scorers'] = {'home': [s for s in ft if s['team'] == 'home'],
+                          'away': [s for s in ft if s['team'] == 'away']}
+    resolved['scorer_lists_rebuilt'] = rebuilt
+    return resolved
 
 
 def build_row(match, game):
@@ -464,6 +578,8 @@ def build_row(match, game):
     _page_url = 'https://www.365scores.com/ar/football/match/%s' % g.get('id')
     for r in events:
         r['source_urls'] = [{'url': _page_url, 'read_at_utc': _read_at, 'source': '365scores'}]
+    # the identity before the grouping: the scorer list below is keyed on the id, so the id is resolved first
+    _ids = resolve_player_ids(events, member_ids_by_name(game))
     # the same two-column scorer list the older rows carry as ft_scorers, rebuilt from the goal events so a
     # consumer does not have to know which row shape it is reading
     ft_scorers = scorer_list(events)
@@ -486,8 +602,14 @@ def build_row(match, game):
                    'goals': sum(1 for r in events if r['type'] == 'goal'),
                    'goals_with_player_id': sum(1 for r in events if r['type'] == 'goal' and r.get('player_id')),
                    'scorer_groups': len(ft_scorers),
+                   'goals_without_player_id': sum(1 for r in events if r['type'] == 'goal' and not r.get('player_id')),
+                   'goals_with_player_id_absent': sum(1 for r in events if r['type'] == 'goal' and r.get('player_id_absent')),
                    'scorer_groups_by_player_id': sum(1 for s in ft_scorers if s.get('grouped_by') == 'player_id'),
+                   # retired 2026-12-12 (parent): grouping by name is gone, so this reads 0 in every row built
+                   # from now on. It stays in the file so a reader diffing an old row against a new one sees the
+                   # rule change rather than a key that vanished.
                    'scorer_groups_by_name': sum(1 for s in ft_scorers if s.get('grouped_by') == 'name'),
+                   'scorer_groups_by_name_team_match': sum(1 for s in ft_scorers if s.get('grouped_by') == 'name_team_match'),
                    'goals_linked_to_an_id_by_name': sum(s.get('linked_by_name', 0) for s in ft_scorers),
                    'scorer_spellings_merged': sum(1 for s in ft_scorers if s.get('merged_spellings')),
                    'yellow': sum(1 for r in events if r['type'] == 'yellow_card'),
@@ -842,13 +964,25 @@ def main(argv=None):
     # that loses its only page is counted as having none, with the reason on it.
     _pages = normalise_event_pages(doc['matches'])
     _no_page = mark_events_without_a_page(doc['matches'])
+    # 2026-12-12 (parent): the id on every goal row, or the reason it has none, and the scorer list rebuilt from
+    # the events on every row so one rule produces every list in the file. Runs after the pages are settled
+    # because it reads `player_photo`, which is the row's own bytes.
+    _ids = rebuild_scorer_lists(doc['matches'])
     doc['counts'] = dict(doc.get('counts') or {}, competition_labelled=_comp['labelled'],
+                         goals_with_player_id=sum(1 for m in doc['matches'] for e in (m.get('events') or [])
+                                                  if e.get('type') == 'goal' and e.get('player_id')),
+                         goals=sum(1 for m in doc['matches'] for e in (m.get('events') or [])
+                                   if e.get('type') == 'goal'),
+                         player_id_resolution=_ids,
                          competition_no_centre_row=_comp['untouched'], source_urls_backfilled=_witnessed,
                          source_urls_no_page=_no_page['no_page_in_this_read'],
                          source_urls_not_recorded=_no_page['not_recorded_by_the_builder'],
                          event_pages=_pages)
     print('event witnesses backfilled: %d | no page in the read: %d | not recorded by the builder: %d'
           % (_witnessed, _no_page['no_page_in_this_read'], _no_page['not_recorded_by_the_builder']))
+    print('player ids: %d from the photo | %d from the members block | absent %s | scorer lists rebuilt %d'
+          % (_ids['player_id_from_photo'], _ids['player_id_from_members_block'],
+             _ids['player_id_absent'], _ids['scorer_lists_rebuilt']))
     print('event pages: %d fotmob entries removed | %d not a url | %d pages with no moment | '
           '%d downgraded to a single source | %d left with no page | %d agreements kept'
           % (_pages['fotmob_removed'], _pages['not_a_url_removed'], _pages['pages_without_a_moment'],

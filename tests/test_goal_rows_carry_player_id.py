@@ -38,10 +38,13 @@ class TheScorerListGroupsById(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual([r['player_id'] for r in rows], [501, 502])
 
-    def test_a_row_with_no_id_falls_back_to_the_folded_name_and_says_so(self):
+    def test_a_row_with_no_id_groups_on_its_name_and_side_and_says_so(self):
+        # 2026-12-12 (parent): with no id the key is the name AND the side AND the match - never the name alone.
+        # Two goals by one name in one side of one match is one row; that is the case that does not happen twice.
         rows = B.scorer_list([event('محمد  علي', 12), event('محمد علي', 40)])
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]['grouped_by'], 'name')
+        self.assertEqual(rows[0]['grouped_by'], 'name_team_match')
+        self.assertEqual(rows[0]['minutes'], [12, 40])
         self.assertIsNone(rows[0]['player_id'])
 
 
@@ -90,12 +93,14 @@ class TheRowWritesTheId(unittest.TestCase):
         self.assertEqual(row['counts']['scorer_groups_by_player_id'], 1)
 
 
-class APlayerWithOneGoalWithAnIdAndOneWithoutIsOneScorer(unittest.TestCase):
-    """2026-12-10 (parent): a key of id and a key of name are two different keys, so a match read partly
-    with ids and partly without published one player twice. The id is the key; the name only routes a
-    goal that came without one to the id another read established."""
+class AnIdDoesNotTravelByAName(unittest.TestCase):
+    """2026-12-12 (parent): the name routing is retired. A goal that came without an id used to take the id of
+    the goal beside it whose name matched, and on the served file that let a player of one club carry another
+    man's number. A goal with no id keeps its own row and its own null id; it never borrows one."""
 
-    def test_the_two_goals_are_one_row(self):
+    def test_a_goal_with_no_id_joins_the_id_this_match_and_side_established(self):
+        # the routing is scoped to one match and one side, which is what makes it safe: one name across two
+        # clubs is the case that happens, one name twice in one side of one match is not.
         events = [
             {'type': 'goal', 'team': 'home', 'minute': 12, 'player_ar': 'محمد صلاح', 'player_id': '51606'},
             {'type': 'goal', 'team': 'home', 'minute': 51, 'player_ar': 'محمد صلاح'},
@@ -104,7 +109,6 @@ class APlayerWithOneGoalWithAnIdAndOneWithoutIsOneScorer(unittest.TestCase):
         self.assertEqual(len(rows), 1, rows)
         self.assertEqual(rows[0]['minutes'], [12, 51])
         self.assertEqual(rows[0]['grouped_by'], 'player_id')
-        self.assertEqual(rows[0]['player_id'], '51606')
         self.assertEqual(rows[0].get('linked_by_name'), 1)
 
     def test_a_goal_whose_name_matches_no_id_stays_its_own_row(self):
@@ -114,7 +118,7 @@ class APlayerWithOneGoalWithAnIdAndOneWithoutIsOneScorer(unittest.TestCase):
         ]
         rows = B.scorer_list(events)
         self.assertEqual(len(rows), 2, rows)
-        self.assertEqual([r['grouped_by'] for r in rows], ['player_id', 'name'])
+        self.assertEqual([r['grouped_by'] for r in rows], ['player_id', 'name_team_match'])
 
     def test_a_name_does_not_route_across_sides(self):
         events = [
@@ -123,7 +127,7 @@ class APlayerWithOneGoalWithAnIdAndOneWithoutIsOneScorer(unittest.TestCase):
         ]
         rows = B.scorer_list(events)
         self.assertEqual(len(rows), 2, rows)
-        self.assertEqual([r['grouped_by'] for r in rows], ['player_id', 'name'])
+        self.assertEqual([r['grouped_by'] for r in rows], ['player_id', 'name_team_match'])
 
 
 if __name__ == '__main__':

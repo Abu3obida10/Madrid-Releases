@@ -57,6 +57,10 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
       'Chrome/122 Safari/537.36')
 BLOCKED = (403, 429)
 PARSER_VERSION = 5
+# The shape this file writes. Assigned on every load, never `setdefault`: a schema that can only be written once is
+# how a published file ends up describing a shape it no longer has (the same mistake, and the same fix, as
+# build_match_scorers.py's SHAPE_NOTE).
+SCHEMA = 2
 
 
 def now_z():
@@ -71,7 +75,7 @@ def load(path=None):
         doc = {}
     if not isinstance(doc, dict):
         doc = {}
-    doc.setdefault('schema', 2)
+    doc['schema'] = SCHEMA
     doc.setdefault('matches', {})
     doc['note'] = ('one page read per fixture: the url, the time it was read, the raw bytes it was parsed from and '
                    'how many goal events the page carried. A fixture with a read_at_utc is never fetched again '
@@ -112,8 +116,53 @@ def attempts(doc, match_key):
 
 
 def already_read(doc, match_key):
-    """A fixture is done when it has a read, and also when it has a recorded failure: a block is not retried."""
-    return any(p.get('read_at_utc') for p in pages(doc, match_key) + attempts(doc, match_key))
+    """A fixture is done when THIS parser has read it, and also when it has a recorded failure: a block is not retried.
+
+    2026-12-12: `read_at_utc` alone was the whole test, so a page parsed by an older parser counted as read for ever.
+    131 of the 220 stored pages carry no `parser_version` at all and 15 carry v2-v4 - a goal count is the opinion
+    of the parser that produced it, so a read this parser did not make does not finish the fixture. The stored failure
+    is still a failure: a block is not retried.
+    """
+    if any(p.get('read_at_utc') and p.get('parser_version') == PARSER_VERSION for p in pages(doc, match_key)):
+        return True
+    return any(p.get('read_at_utc') for p in attempts(doc, match_key))
+
+
+def stale_parser(doc, match_key):
+    """True when every read of this fixture was made by a parser older than this one."""
+    return any(p.get('read_at_utc') and p.get('parser_version') != PARSER_VERSION
+               for p in pages(doc, match_key))
+
+
+def audit_versions(doc):
+    """Every stored page by the parser that produced it, and what can still be done about the old ones.
+
+    No network, no write: it counts the file as it stands and says, for each stale page, whether the bytes it was
+    parsed from are still here to reparse or the source has to be read again. A page with neither is a count nobody
+    can repair, and saying so is the point.
+    """
+    total = fixtures = 0
+    by = {}
+    reparse = reread = neither = 0
+    for key, row in (doc.get('matches') or {}).items():
+        fixtures += 1
+        for p in (row.get('pages') or []) + (row.get('attempts') or []):
+            total += 1
+            v = p.get('parser_version')
+            by[str(v) if v is not None else 'absent'] = by.get(str(v) if v is not None else 'absent', 0) + 1
+            if v == PARSER_VERSION:
+                continue
+            path = p.get('raw_html_path')
+            if path and os.path.exists(path):
+                reparse += 1
+            elif p.get('url'):
+                reread += 1
+            else:
+                neither += 1
+    print('pages %d in %d fixtures | parser versions %s' % (total, fixtures, by))
+    print('stale (not v%d): reparse from saved bytes %d | re-read from the source %d | neither available %d'
+          % (PARSER_VERSION, reparse, reread, neither))
+    return 0
 
 
 def fetch(url, timeout=25):
@@ -192,8 +241,13 @@ def main(argv=None):
     ap.add_argument('--gap', type=float, default=1.5)
     ap.add_argument('--reread', action='store_true', help='read again a fixture that already has a read (appends)')
     ap.add_argument('--reparse', action='store_true', help='re-run parsers over saved raw bytes; no network')
+    ap.add_argument('--audit-versions', action='store_true',
+                    help='count every stored page by the parser that produced it; no network, no write')
     a = ap.parse_args(argv)
     doc = load(a.out)
+
+    if a.audit_versions:
+        return audit_versions(doc)
 
     if a.reparse:
         changed = seen = 0
@@ -234,6 +288,9 @@ def main(argv=None):
 
     todo = [t for t in targets if t.get('url') and (a.reread or not already_read(doc, t['match_key']))]
     skipped = len(targets) - len(todo)
+    _stale = [t for t in targets if t.get('url') and not a.reread and stale_parser(doc, t['match_key'])]
+    if _stale:
+        print('STALE PARSER: %d fixture(s) were read by an older parser and are queued again' % len(_stale))
     if a.limit:
         todo = todo[:a.limit]
 

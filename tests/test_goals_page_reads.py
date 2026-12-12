@@ -53,8 +53,19 @@ class GoalsPageReads(unittest.TestCase):
     """Each test is a method so the suite collects it: a test the loader cannot collect protects nothing."""
 
     def test_a_fixture_with_a_read_is_skipped(self):
-        doc = {'matches': {'k1': {'pages': [{'url': 'u', 'read_at_utc': '2026-12-09T23:00:00Z'}]}}}
+        # 2026-12-12: a read is only a read when the parser that made it is the one running now. Measured on the
+        # served reads: 131 pages carry no parser_version and 74 sit on v5, so 146 pages are answered by a parser
+        # whose goal counts this build no longer trusts. They go back in the queue once, on purpose.
+        doc = {'matches': {'k1': {'pages': [{'url': 'u', 'read_at_utc': '2026-12-09T23:00:00Z',
+                                            'parser_version': gpr.PARSER_VERSION}]}}}
         assert gpr.already_read(doc, 'k1') is True
+        assert gpr.already_read(doc, 'k2') is False
+
+    def test_a_read_by_an_older_parser_is_not_a_read(self):
+        doc = {'matches': {'k1': {'pages': [{'url': 'u', 'read_at_utc': '2026-12-09T23:00:00Z'}]},
+                           'k2': {'pages': [{'url': 'u', 'read_at_utc': '2026-12-09T23:00:00Z',
+                                             'parser_version': 'v5'}]}}}
+        assert gpr.already_read(doc, 'k1') is False
         assert gpr.already_read(doc, 'k2') is False
 
 

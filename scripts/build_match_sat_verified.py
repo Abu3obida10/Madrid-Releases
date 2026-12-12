@@ -47,9 +47,24 @@ def ar_digits(s):
     return s.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))
 
 
+# Labels that name something the registry does not carry. A rule here writes the reason into the row instead of
+# letting it fall through to the generic 'no rule for this label', which says nothing about why.
+REFUSED = [
+    (r'^on sport 1$',
+     'not a channel in the registry: it carries ON Sport, ON Sport Max and ON Sport Plus, and On Sport 1 is none '
+     'of them'),
+]
+
+
 def resolve(name, ids):
     """App channel label -> (channel_id | None, rule). Only rules that tie one label to one id."""
     n = ar_digits(clean(name)).lower()
+    # Labels that name something the registry does not carry, refused with the reason written down instead of
+    # the generic 'no rule'. «On Sport 1» is the case that forced this: the registry carries ON Sport, ON Sport
+    # Max and ON Sport Plus, and a name rule would have to pick one of the three for a label that names none.
+    for rx, why in REFUSED:
+        if re.match(rx, n):
+            return (None, why)
     rules = [
         # The app writes the same feed both ways - `beIN SPORTS 1` and `beIN SPORTS 1 HD` - and «HD» says
         # nothing about which feed it is. Measured 2026-12-10 on the filgoal channel column: 8 of its 22 names
@@ -85,6 +100,14 @@ def resolve(name, ids):
         (r'^العراقية الرياضية$', lambda m: 'iraqiasport'),
         (r'^الكويت الرياضية$', lambda m: 'kuwaitsportsplus'),
         (r'^ثمانية ?(\d+)$', lambda m: 'thmanyah' + m.group(1)),
+        # The English spelling of the same feeds. «Thmanyah 2» landed unresolved beside «ثمانية 2», which maps,
+        # only because the rule above spells the name in Arabic.
+        (r'^thmanyah ?(\d+)$', lambda m: 'thmanyah' + m.group(1)),
+        # «قنوات الكأس» names the same feed as «الكأس 1»: the ysscores match page prints الكأس 1 for this row,
+        # and the registry carries الكأس 1..9 with no «قنوات الكأس» among them.
+        (r'^قنوات الكأس$', lambda m: 'alkassone'),
+        # Premier Sport 1 / Premier Sports 1: one feed, two spellings, both in the file.
+        (r'^premier sports? ?1$', lambda m: 'premiersport1'),
 
         # «SSC 1» is the name people search for and the registry has no sscN id: the Saudi Sports Company
         # brands the channels the directory lists as Saudi Sport 1/2/3, so the label belongs on that id.
@@ -114,6 +137,14 @@ PLATFORMS = {
     # «تطبيق شاشا» is the same carrier named as an app, and it was the one spelling the table lacked: measured
     # 2026-12-10, 5 filgoal rows carry it and landed `unresolved` beside «منصة شاشا», which maps.
     'تطبيق شاشا': 'shasha',
+    # The two spellings the file writes for Shasha, and the Starz Play feed, and the Shahid carrier: each one
+    # landed unresolved beside a spelling of itself that already maps.
+    'shasha منصة شاشا': 'shasha',
+    'starzplay sport 1': 'starzplay-admn',
+    'mbc shahid منصة شاهد': 'shahid',
+    # thmanyahapp2, not thmanyahapp: the registry kept thmanyahapp for the app and renamed the tv channel to
+    # thmanyah2, and this label is the app written in full. Flagged unconfirmed on the row, not hidden.
+    'thmanyah منصة ثمانية': 'thmanyahapp2',
     'تطبيق ثمانية': 'thmanyahapp', 'ثمانية': 'thmanyahapp',
     'apple tv': 'appletv',
 }

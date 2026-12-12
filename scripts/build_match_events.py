@@ -1069,12 +1069,6 @@ def main(argv=None):
     # (869 rows on 2026-12-11). The value moves to the Latin field and the row says what is missing. The count is
     # printed with every run: a guard that walks nothing and says "fine" is the fault this print exists to expose.
     _af = arabic_fields.report('match_events', arabic_fields.scrub(doc))
-    with open(a.out, 'w', encoding='utf8') as f:
-        _glyph = arabic_fields.normalise_arabic_letters(doc)
-        print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten)'
-              % (json.dumps(_glyph['before'], ensure_ascii=False), json.dumps(_glyph['after'], ensure_ascii=False),
-                 _glyph['changed_strings']))
-        json.dump(doc, f, ensure_ascii=False, indent=1)
     report = {'run_at': doc['updated_at'], 'window': {'back_h': a.hours_back, 'ahead_h': a.hours_ahead},
               'candidates': len(todo), 'built': len(built), 'skipped': len(skipped),
               'rows_total': len(doc['matches']),
@@ -1096,6 +1090,22 @@ def main(argv=None):
         1 for m in doc['matches'] if any(e.get('type') == 'goal' and not e.get('player_id')
                                          for e in (m.get('events') or [])))
     report.update(report_backfill)
+    # 2026-12-12 (parent): the report was written to /downloads/out and never published, so nothing in the tree or on
+    # the route could say whether a run read any row at all - `read_this_run` and `built` lived in a file only the
+    # runner could see. They ride on the published document now, so the question "did this lane read anything" is
+    # answered by the file the app already fetches.
+    doc['read_this_run'] = report['read_this_run']
+    doc['built'] = report['built']
+    doc['rows_without_player_id'] = report['rows_without_player_id']
+    doc['goals_without_player_id'] = report['goals_without_player_id']
+    # the document is written here, after the run's own numbers are known, so the published file says what the run
+    # read instead of leaving that in a report only the runner can see
+    with open(a.out, 'w', encoding='utf8') as f:
+        _glyph = arabic_fields.normalise_arabic_letters(doc)
+        print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten)'
+              % (json.dumps(_glyph['before'], ensure_ascii=False), json.dumps(_glyph['after'], ensure_ascii=False),
+                 _glyph['changed_strings']))
+        json.dump(doc, f, ensure_ascii=False, indent=1)
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     print('candidates=%d built=%d skipped=%d fresh=%d rows_total=%d with_events=%d' %

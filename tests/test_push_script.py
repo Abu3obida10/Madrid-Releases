@@ -141,6 +141,14 @@ class TheNarrowDefault(unittest.TestCase):
         self.gate_runs = os.path.join(self.dir, 'gate_runs')
         self.lane_runs = os.path.join(self.dir, 'lane_runs')
         self.full_runs = os.path.join(self.dir, 'full_runs')
+        # 5b64c7cb made a shared module run the tests that reach it (scripts/tests_for_paths.py) instead of the whole
+        # suite, and the temp repo had no scripts/ at all, so that command failed and the four subtests below read an
+        # empty verdict. Two stand-ins: one that selects a module, one that records being run.
+        os.makedirs(os.path.join(self.repo, 'scripts'), exist_ok=True)
+        with open(os.path.join(self.repo, 'scripts', 'tests_for_paths.py'), 'w', encoding='utf-8') as f:
+            f.write('print("tests.test_placeholder")\n')
+        with open(os.path.join(self.repo, 'scripts', 'run_tests.py'), 'w', encoding='utf-8') as f:
+            f.write('open(%r, "a").write("full\\n")\n' % self.full_runs)
         subprocess.run(['git', 'init', '-q'], cwd=self.repo, check=True)
         subprocess.run(['git', '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'r'],
                        cwd=self.repo, check=True)

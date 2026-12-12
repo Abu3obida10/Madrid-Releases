@@ -2041,6 +2041,73 @@ def states_not_published(doc, path):
     return False
 
 
+def banned_source_paths(doc):
+    """path -> host, for every node in `doc` whose provenance records a source this lane may not read."""
+    out = {}
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            host = node.get('value_source_banned_host')
+            if host:
+                out['.'.join(path)] = host
+            for k, v in node.items():
+                if k in ('value_source_banned_host', 'value_source_banned_was'):
+                    continue
+                walk(v, path + [k])
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, path + [str(i)])
+
+    walk(doc or {}, [])
+    return out
+
+
+def banned_value_paths(doc):
+    """[(block, field)] -> host, for the published values whose provenance names a banned source.
+
+    Owner 2026-12-12 (parent): banning a source leaves a permanent hole in the data it already supplied. The values
+    are still in the published files, marked `value_source_banned_host`, and no build can read them again - so the
+    stop rule froze 773 of 806 rows for losing them, and each frozen row took 26 other fields with it. Measured on
+    `2026-11-29|11:30|ys:8600|ys:8535`: the referee block's `name_latin` and `country` both carry
+    `value_source_banned_host: www.fotmob.com`, and the row stopped for `referee.country_ar` among 27 paths.
+
+    A value removed because its source is banned is not a value that went missing: it is a value the build is not
+    allowed to restate, and the row can say so at the field. `('referee', 'country')` here means every gone path
+    under `referee` that belongs to `country` is answered with that host, and `('coaches.home', '')` means the whole
+    block is.
+    """
+    out = {}
+    for prov, host in banned_source_paths(doc).items():
+        segs = prov.split('.')
+        if 'provenance' in segs:
+            i = segs.index('provenance')
+            out[('.'.join(segs[:i]), '.'.join(segs[i + 1:]))] = host
+        else:
+            out[(prov, '')] = host
+    return out
+
+
+def banned_reason_for(path, banned):
+    """The host that banned this gone path, or None.
+
+    The longest block wins, so `coaches.home.name_latin` is answered by the `coaches.home` marker rather than by a
+    shorter one, and a path belongs to a field when its own segment starts with that field's name - the published
+    block writes `country`, `country_ar`, `country_ar_source`, and all three come from the same provenance entry.
+    """
+    p = str(path or '')
+    best = None
+    for (block, field), host in banned.items():
+        if p != block and not p.startswith(block + '.'):
+            continue
+        if field:
+            rest = p[len(block) + 1:] if p != block else ''
+            if not (rest == field or rest.startswith(field + '_') or rest.startswith(field + '.')):
+                continue
+        if best is None or len(block) + len(field) > best[0]:
+            best = (len(block) + len(field), host)
+    return best[1] if best else None
+
+
 def note_nested(doc, prev_doc, allow=(), reads=None):
     """A value the previous published file carried and this build cannot restate, at any depth.
 
@@ -2073,6 +2140,26 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     # smaller. The sentence names the sources this cycle read and what they did not state, so the row is not
     # silent at a path it used to publish. `absent` holds it because that is where the gate reads a field's state.
     _read_txt = ', '.join(reads) if reads else 'no source at all'
+    # A value whose published provenance names a source this lane may not read is answered with that source and
+    # never stops the row. Owner 2026-12-12 (parent): banning a source left a permanent hole in the values it had
+    # already supplied, and the stop rule turned that hole into a frozen row that lost 26 other fields with it.
+    _banned = banned_value_paths(prev_doc)
+    if _banned:
+        for _p in list(gone):
+            _host = banned_reason_for(_p, _banned)
+            if _host:
+                doc.setdefault('absent', {})[_p] = 'source_not_permitted:%s' % _host
+        for _blk in {b for b, _f in _banned}:
+            if _blk in doc and block_has_value(_blk, doc.get(_blk)):
+                continue          # the block still publishes something; the field-level reasons cover it
+            _went = [f for f in prev if f == _blk or f.startswith(_blk + '.')]
+            _host_any = next((h for (b, _f), h in _banned.items() if b == _blk), None) or \
+                next((h for (b, _f), h in _banned.items() if b.startswith(_blk + '.')), None)
+            if _went and _host_any and all(banned_reason_for(f, _banned) or f.startswith(_blk + '.sources')
+                                          or f.startswith(_blk + '.provenance') for f in _went):
+                _host = next((h for (b, _f), h in _banned.items() if b == _blk), None) or \
+                    next((h for (b, _f), h in _banned.items() if b.startswith(_blk + '.')), None)
+                doc.setdefault('absent', {})[_blk] = 'source_not_permitted:%s' % _host
     for _p in gone:
         # A specific reason already written for this path stands. What may not stand is
         # silence, or a bare `probed_empty` - a field the previous build published that is gone now needs a

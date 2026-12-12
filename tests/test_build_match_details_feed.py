@@ -2270,3 +2270,47 @@ class ADropByAWrittenRuleIsNotASilentLoss(unittest.TestCase):
         prev['coverage_counts']['venue']['present'] = 3
         prev['matches']['c'] = {'has': {'venue': True}}
         self.assertTrue(b.coverage_lost(prev, self.new(), {'b'}))
+
+
+class ABannedSourceIsNotALostValue(unittest.TestCase):
+    """Owner 2026-12-12 (parent): banning a source leaves a permanent hole in the values it already supplied.
+
+    The values stay in the published files, marked `value_source_banned_host`, and no build can read them again -
+    so the stop rule froze 773 of 806 rows for losing them, and each frozen row took the rest of its fields with
+    it. Measured on `2026-11-29|11:30|ys:8600|ys:8535`: referee.name_latin and referee.country both carry
+    `value_source_banned_host: www.fotmob.com`, and the row stopped for referee.country_ar among 27 paths.
+    """
+
+    def prev(self):
+        return {'referee': {
+            'name_latin': 'Federico La Penna', 'country': 'Italy',
+            'provenance': {
+                'name_latin': {'value_source_banned_host': 'www.fotmob.com',
+                               'value_source_banned_was': 'https://www.fotmob.com/match/1'},
+                'country': {'value_source_banned_host': 'www.fotmob.com',
+                            'value_source_banned_was': 'https://www.fotmob.com/match/1'}}}}
+
+    def test_a_field_whose_source_is_banned_says_so_and_does_not_stop_the_row(self):
+        prev = self.prev()
+        doc = {'referee': {'name_ar_absent': 'not_published'}}
+        gone = b.note_nested(doc, prev, reads=['365scores'])
+        self.assertIn('referee.country', gone)
+        self.assertEqual('source_not_permitted:www.fotmob.com', doc['absent']['referee.country'])
+        self.assertEqual('source_not_permitted:www.fotmob.com', doc['absent']['referee.name_latin'])
+        self.assertNotIn('referee.country', (doc.get('stopped') or {}).get('fields') or [])
+        self.assertTrue(b.absent_says_why(doc, 'referee'))
+
+    def test_a_whole_block_from_a_banned_source_names_the_block(self):
+        prev = self.prev()
+        doc = {}
+        b.note_nested(doc, prev, reads=['365scores'])
+        self.assertEqual('source_not_permitted:www.fotmob.com', doc['absent']['referee'])
+        self.assertTrue(b.absent_says_why(doc, 'referee'))
+        self.assertNotIn('referee', (doc.get('stopped') or {}).get('fields') or [])
+
+    def test_a_value_from_an_allowed_source_still_stops_the_row(self):
+        prev = self.prev()
+        prev['referee']['provenance'].pop('country')
+        doc = {'referee': {'name_ar_absent': 'not_published'}}
+        b.note_nested(doc, prev, reads=['365scores'])
+        self.assertIn('referee.country', (doc.get('stopped') or {}).get('fields') or [])

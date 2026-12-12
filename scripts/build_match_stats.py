@@ -2479,7 +2479,32 @@ def main():
     # the count. A first attempt counted duplicates over `kept.values()` and found none - 401 rows, 0 duplicates -
     # while the shipped list held 398 rows and one repeated key, because a later pass writes `match_key` onto a row
     # without re-keying the dict. So the count has to be taken from the list that actually ships, which is this one.
-    _shipping_rows = sorted([m for m in kept.values() if m.get('state') != 'id_unverified'],
+    # 2026-12-13 (parent 01:45): two entries in `kept` can carry the same match_key because the map is keyed by the
+    # id the row was found under, not by the key it ships with. Measured: 419 rows for 418 keys, the duplicate being
+    # 2026-12-12|17:30|ys:101918|ys:101916 - the same fixture tickGuard flags as a stale LIVE. The row with the
+    # richer record wins (stats first, then the one the centre carries), the other is counted and named, and the
+    # file ships one row per key. A duplicate is dropped here, not in a test.
+    _by_key = {}
+    _dup_dropped = []
+    for _m in kept.values():
+        if _m.get('state') == 'id_unverified':
+            continue
+        _k = _m.get('match_key')
+        if _k not in _by_key:
+            _by_key[_k] = _m
+            continue
+        _have = _by_key[_k]
+        _better = _m if (bool(_m.get('stats')), bool(_m.get('fotmob_match_id'))) > \
+                         (bool(_have.get('stats')), bool(_have.get('fotmob_match_id'))) else _have
+        _loser = _have if _better is _m else _m
+        _by_key[_k] = _better
+        _dup_dropped.append({'match_key': _k, 'dropped': _loser.get('state') or 'unstated',
+                             'kept': _better.get('state') or 'unstated'})
+    print('duplicate_match_keys: %d key(s) carried two rows and one was dropped, out of %d row(s) examined'
+          % (len(_dup_dropped), len(kept)))
+    for _d in _dup_dropped[:6]:
+        print('  DUP %s | dropped %s | kept %s' % (_d['match_key'], _d['dropped'], _d['kept']))
+    _shipping_rows = sorted([m for m in _by_key.values() if m.get('state') != 'id_unverified'],
                             key=lambda m: (m.get('match_key') or ''))
     # The count is taken by a function so it can run on the list that actually ships. It has to: the merge below
     # replaces doc['matches'] with the disk's rows carried in, and that pass is what took the shipped list from 396

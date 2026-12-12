@@ -8067,6 +8067,11 @@ def main(argv=None):
         print('team names qualified where two ids share a name: %d written (%d ids, %d unresolved, %d still shared)'
               % (_qualified['changed'], _qualified['qualified'], len(_qualified['unresolved']),
                  len(_qualified['conflicts'])))
+    if _qualified.get('age_marked'):
+        # the marker is derived from the fixture's competition, so the count is printed next to the competition it
+        # came from: a build where this reads 0 on a youth competition is a build that lost the reader again.
+        print('age marker on youth fixtures: %d names written on %d rows (derived from competition_ar)'
+              % (_qualified['age_marked'], _qualified['age_marked_rows']))
     doc['team_names_qualified'] = _qualified
 
     # a source that fills an unannounced time with a slot the competition never

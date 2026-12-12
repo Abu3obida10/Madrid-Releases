@@ -57,6 +57,26 @@ SIDES = (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar'),
          # the live lane keys the same two names on home_id/away_id, so one module serves both files
          ('home_id', 'home_ar'), ('away_id', 'away_ar'))
 
+# The age marker on a youth fixture. Owner 2026-12-10 (recorded on the todo): the marker is derived from the
+# fixture's competition and is never stored in the team's identity - a stored name cannot say both a youth and a
+# senior competition, and rewriting the identity would corrupt what the resolver matches sources on. So
+# crests_by_id.json and team_names.json keep saying إيطاليا, and the marker is written here, on the display name of
+# a row whose competition is كأس العالم تحت 17 سنة. The bare name a row came from stays recoverable: the row keeps
+# `<side>_ar_age_marker` and the from/to pair in name_correction_notes.
+# Measured on the served centre 2026-12-12T16:31:45Z: 32 rows in كأس العالم تحت 17 سنة, 9 carrying the marker on
+# both sides, 16 on one side and 7 on neither - 30 of the 64 team names bare, on a file where the same competition
+# printed إسبانيا تحت 17 on one row and إسبانيا on another.
+AGE_GROUP = re.compile(r'تحت\s*([0-9٠-٩]+)')
+AR_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
+
+
+def age_marker(text):
+    """'تحت 17' when the text names an age group, None otherwise. Reads the digits in either spelling."""
+    m = AGE_GROUP.search(str(text or ''))
+    if not m:
+        return None
+    return 'تحت %s' % m.group(1).translate(AR_DIGITS)
+
 
 def fold(s):
     return ar.fold(s, marks=ar.MARKS_FULL, lower=False, keep='all')
@@ -208,8 +228,41 @@ def apply(rows, table=None, shared=None):
             notes.append({'field': nmf, 'from': cur, 'to': new, 'method': 'country_qualifier',
                           'note': why + '; more than one team id prints this name'})
             changed += 1
+    # The age marker runs after the collision qualifier, because it reads the name that qualifier just decided and
+    # appends to it: a youth team that also shares its name prints «إيطاليا تحت 17», not «إيطاليا» twice over.
+    # A name that already carries the marker is left alone, so a second run on the same rows writes nothing and a
+    # source that publishes the marker keeps its own spelling of the digits.
+    marked = 0
+    marked_rows = 0
+    for r in rows or []:
+        marker = age_marker(r.get('competition_ar'))
+        if not marker:
+            continue
+        here_marked = 0
+        for idf, nmf in SIDES:
+            cur = r.get(nmf)
+            if not isinstance(cur, str) or not cur.strip():
+                continue
+            if age_marker(cur) == marker:
+                continue
+            new = (cur.rstrip() + ' ' + marker).strip()
+            r[nmf] = new
+            r[nmf + '_age_marker'] = marker
+            notes = r.get('name_correction_notes')
+            if not isinstance(notes, list):
+                notes = []
+                r['name_correction_notes'] = notes
+            notes.append({'field': nmf, 'from': cur, 'to': new, 'method': 'age_category_marker',
+                          'note': 'the fixture is in %s, so the card prints the age group; the marker is derived '
+                                  'from the competition and is not stored in the team name' % marker})
+            marked += 1
+            here_marked += 1
+        if here_marked:
+            marked_rows += 1
     return {'shared_ids': len(qualified) + len(unresolved), 'qualified': len(qualified),
             'changed': changed,
+            'age_marked': marked,
+            'age_marked_rows': marked_rows,
             'qualifier_already_present': stats.get('qualifier_already_present', 0),
             'qualifier_already_present_ids': stats.get('qualifier_already_present_ids', []),
             'unresolved': [dict(team_id=k, **v) for k, v in sorted(unresolved.items())],

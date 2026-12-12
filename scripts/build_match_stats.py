@@ -315,6 +315,16 @@ def fixture_team_ids(row):
     return set(re.findall(r'ys:(\d+)', str((row or {}).get('match_key') or '')))
 
 
+# the age marker the centre prints on a youth fixture (team_display_names derives it from the competition). The
+# club is the bare name; the marker belongs to the fixture, so a name join reads past it on both sides.
+_AGE_SUFFIX = re.compile(r'\s*تحت\s*[0-9٠-٩]+\s*$')
+
+
+def _bare_for_join(name):
+    """A team name with the age marker off the end, for joining a stats row to a centre row."""
+    return _AGE_SUFFIX.sub('', str(name or '')).strip()
+
+
 def id_verdict(page_ids, fixture_ids):
     """What the page's team ids say about this fixture.
 
@@ -2233,10 +2243,15 @@ def main():
     # both come from the centre row for the same fixture. The join is the two clubs, because a kickoff correction
     # moves the kickoff and the date too, and joining on the kickoff is what left this file naming a time the centre
     # had already withdrawn. A name pair that matches more than one centre row joins nothing.
+    # 2026-12-12: the centre now prints the age group on a youth fixture (تحت 17, derived from the competition by
+    # team_display_names), so the same club reads إيطاليا on a stats row read before that change and إيطاليا تحت 17
+    # on the centre row. The marker is a property of the fixture, not of the club, so the join reads the bare name
+    # on both sides. A pair that exists both senior and youth then becomes ambiguous and joins nothing - the rule
+    # this block already applies to any shared pair, rather than letting a senior إيطاليا take a youth fixture.
     centre_by_names, ambiguous = {}, set()
     try:
         for r in (json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8')).get('matches') or []):
-            nk = (str(r.get('home_ar') or '').strip(), str(r.get('away_ar') or '').strip())
+            nk = (_bare_for_join(r.get('home_ar')), _bare_for_join(r.get('away_ar')))
             if not all(nk) or not r.get('match_key'):
                 continue
             if nk in centre_by_names:
@@ -2249,8 +2264,8 @@ def main():
     rekeyed_centre = copied = 0
     for old in list(kept):
         m = kept[old]
-        c = centre_by_names.get((str(m.get('home_name_ar') or '').strip(),
-                                 str(m.get('away_name_ar') or '').strip()))
+        c = centre_by_names.get((_bare_for_join(m.get('home_name_ar')),
+                                 _bare_for_join(m.get('away_name_ar'))))
         if not c:
             continue
         if c.get('kickoff_utc') != m.get('kickoff_utc') or c.get('date') != m.get('date'):

@@ -997,9 +997,10 @@ def name_the_no_kickoff_reason(doc):
 
 
 NOT_IN_CENTRE = 'not_in_centre'
+READ_ACT_WORDS = ('not_probed', 'not_read_this_cycle', 'not_read', 'read_budget_exhausted')
 
 
-def mark_fields_the_centre_does_not_carry(doc, centre_keys):
+def mark_index_rows_the_centre_does_not_carry(index_matches, centre_keys):
     """A fixture match_center.json does not carry says so, instead of saying a page was not read.
 
     Owner 2026-12-12 (parent): 257 of the 1,063 rows in the served index have no row in the centre, and all 257 are
@@ -1008,27 +1009,30 @@ def mark_fields_the_centre_does_not_carry(doc, centre_keys):
     it is a fixture the app never shows (the app reads the centre). `not_read_this_cycle` on such a row says a page
     will be read for it, which is false, and it hides a coverage decision inside a scheduling word.
 
-    The reason is written on every field that carried a read-act word, and `centre_state` is written on the row, so
-    a reader can tell "the centre is short of this competition" from "we did not get to it" without opening the
-    centre. A row the centre does carry is not touched.
+    **This runs on the INDEX, not on the built documents.** The first version of this fix was called inside the
+    finished-documents loop, which walks `docs` - and `docs` only holds fixtures this build rebuilt or carried for a
+    centre row. The 257 rows are exactly the ones the centre does not carry, so the loop never reached them and the
+    build printed `not_in_centre: 0 absent field(s) renamed` on the served tree. The index is the one place every
+    published row passes through, rebuilt or carried, so the mark is written here.
 
-    Returns the number of fields renamed.
+    Returns (rows marked, fields renamed).
     """
-    if not isinstance(doc, dict):
-        return 0
-    mk = str(doc.get('match_key') or '')
-    if not mk or mk in (centre_keys or ()):
-        return 0
-    absent = doc.get('absent')
-    if not isinstance(absent, dict):
-        return 0
-    renamed = 0
-    for field, state in list(absent.items()):
-        if state in ('not_probed', 'not_read_this_cycle', 'not_read', 'read_budget_exhausted'):
-            absent[field] = NOT_IN_CENTRE
-            renamed += 1
-    doc['centre_state'] = NOT_IN_CENTRE
-    return renamed
+    centre = set(str(k) for k in (centre_keys or ()) if k)
+    rows = fields = 0
+    for mk, row in (index_matches or {}).items():
+        if not isinstance(row, dict) or str(mk) in centre:
+            continue
+        absent = row.get('absent')
+        touched = 0
+        if isinstance(absent, dict):
+            for field, state in list(absent.items()):
+                if state in READ_ACT_WORDS:
+                    absent[field] = NOT_IN_CENTRE
+                    touched += 1
+        row['centre_state'] = NOT_IN_CENTRE
+        rows += 1
+        fields += touched
+    return rows, fields
 
 
 def strip_build_stamps(doc):
@@ -9937,7 +9941,6 @@ def main():
     _coach_by_club = _coach_names_from_blocks.blocks_by_club(ROOT)
     _coach_filled = _coach_refused = 0
     no_kickoff_renamed = 0
-    not_in_centre_renamed = 0
     _centre_keys = {str(r.get('match_key') or '') for r in (center.get('matches') or []) if r.get('match_key')}
     for _mk, _doc in docs.items():
         _f, _r = _coach_names_from_blocks.fill(_doc, _coach_by_club, names_guard.fold_latin)
@@ -9945,7 +9948,6 @@ def main():
         _coach_refused += _r
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         no_kickoff_renamed += name_the_no_kickoff_reason(_doc)
-        not_in_centre_renamed += mark_fields_the_centre_does_not_carry(_doc, _centre_keys)
         stamps_dropped_from_docs += strip_build_stamps(_doc)
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
         # The mark is recorded on every block that names no page - measured 203 of
@@ -10142,8 +10144,6 @@ def main():
           'different coach' % (_coach_filled, _coach_refused))
     print('no_kickoff: %d absent field(s) renamed from not_probed on fixtures the centre lists with no kickoff time'
           % no_kickoff_renamed)
-    print('not_in_centre: %d absent field(s) renamed on fixtures match_center.json does not carry'
-          % not_in_centre_renamed)
 
     # 2026-12-11 (parent 18:19): two letters the app font does not draw are written into names all over this tree -
     # ک and ی are the same two letters as ك and ي on a Persian keyboard, so normalising them changes no word. گ and چ
@@ -10700,6 +10700,7 @@ def main():
         # the run that came back wrote a fresh file and nothing recorded that the old one was 81 minutes old. The
         # clock that carries the stall is the one the file held before this write, so the first run after a stall
         # reports it, with no cron involved.
+        _centre_keys = {str(r.get('match_key') or '') for r in (center.get('matches') or []) if r.get('match_key')}
         _prev_read = str((_prev_idx or {}).get('source_read_at') or '')
         # The index ships too, and it carries the pages a withheld field was read from: three rows name a
         # `stats_withheld.cited_pages[].page_url` on a forbidden host, which is the same claim one file over.
@@ -10708,6 +10709,12 @@ def main():
             _banned_refs += len(_moved)
             _banned_docs += 1
         no_forbidden_source_survives_the_record(index, INDEX)
+        # 2026-12-12 (parent): the mark is written where EVERY published row passes, not where the built documents
+        # do - the rows it is for are exactly the ones no centre row builds a document for.
+        _nic_rows, _nic_fields = mark_index_rows_the_centre_does_not_carry(
+            index.get('matches') or {}, _centre_keys)
+        print('not_in_centre: %d row(s), %d absent field(s) renamed on fixtures match_center.json does not carry'
+              % (_nic_rows, _nic_fields))
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))

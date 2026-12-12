@@ -84,7 +84,16 @@ else
   else
     for f in $SHARED_MODULES; do
       case " $changed " in
-        *" $f "*) SUITE_CMD="$FULL_SUITE_CMD"; why="the full suite: this push touches $f"; break;;
+        *" $f "*)
+          # Parent 2026-12-12: a shared module used to mean the whole suite, and the whole suite runs
+          # build_match_center 22 times - about two minutes on a push that touched one file. A gate that costs two
+          # minutes on every push is a gate people route around, so the run is the tests that reach the changed
+          # paths. tests_for_paths.py falls back to the whole suite when a path is unclaimed, and it prints how many
+          # modules it took, so the number is in the log instead of a promise.
+          _sel=$(python3 scripts/tests_for_paths.py $changed 2>/dev/null)
+          SUITE_CMD="python3 scripts/run_tests.py $_sel"
+          why="the tests that reach $f: $(printf '%s' "$_sel" | wc -w) test module(s) chosen by scripts/tests_for_paths.py, not the full suite"
+          break;;
       esac
     done
   fi

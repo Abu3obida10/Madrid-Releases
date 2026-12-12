@@ -7711,6 +7711,15 @@ def main(argv=None):
     if _cs['with_evidence']:
         print('::error:: %d row(s) carried a commentator_state with its own read and lost it - a state with evidence '
               'is not a default' % _cs['with_evidence'])
+    # 2026-12-12: the Latin referee name is written by several passes (the venue reference at 4309, the details feed
+    # at 5181), and a lookup placed beside one of them runs before the others have spoken. Measured on Lazio x Roma:
+    # referee_latin F. Maresca was on the row and referee_ar stayed null. So the map is applied last, over every row,
+    # where the Latin name is whatever the build finally decided.
+    _ref_ar_filled_final = load_referee_ar_filled()
+    _ref_filled = 0
+    for _m in (doc.get('matches') or []):
+        _ref_filled += apply_referee_ar_lookup(_m, _ref_ar_filled_final)
+    print('referee_ar filled from referee_ar_filled.json: %d row(s) of %d' % (_ref_filled, len(doc.get('matches') or [])))
     changed, marker = save_feed(CENTER, doc)
     _glyph = arabic_fields.normalise_arabic_letters(doc)
     print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'

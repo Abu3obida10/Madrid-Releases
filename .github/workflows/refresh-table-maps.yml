@@ -39,6 +39,7 @@ jobs:
       - id: check
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           built=$(python3 -c "import json;print(json.load(open('league_table_map.json')).get('generated_at',''))")
           if [ -z "$built" ]; then
             echo "league_table_map.json carries no generated_at - running"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0

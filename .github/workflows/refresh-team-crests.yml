@@ -27,6 +27,7 @@ jobs:
       - name: Rebuild the crest map and commit it only if it changed
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-live-bot"
           git config user.email "bot@madrid.local"
           # 2026-12-12 (parent): this was `mkdir -p /downloads` and the runner refused it - `mkdir: Permission

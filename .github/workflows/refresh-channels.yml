@@ -49,6 +49,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 - <<'PY'
           import datetime, json, sys
           stamp = json.load(open('cycle_stamp.json', encoding='utf-8'))

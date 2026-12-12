@@ -74,6 +74,7 @@ jobs:
       - name: Prepare a screenshot build of the newest published APK
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           mkdir -p work
           # blob:none keeps the fetch to trees only; the APK itself comes from the
           # raw URL, so a 300 MB release branch is not pulled down.
@@ -118,6 +119,7 @@ jobs:
           PROVENANCE_REPORT: out/APK.txt
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           curl -sSf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/apk/provenance.json" -o work/provenance.json || true
           python3 scripts/check_provenance.py
 
@@ -232,6 +234,7 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           matrix=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -name MATRIX.md -print -quit)
           [ -n "$matrix" ] || { echo "no matrix was produced"; exit 0; }
           if grep -q '^## Crashes' "$matrix"; then

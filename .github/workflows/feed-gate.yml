@@ -152,6 +152,7 @@ jobs:
           RC: ${{ steps.gate.outputs.rc }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           # Owner 2026-12-09 (parent): health.json is written by the validation step for the commit it checked out,
           # and its `commit` field is that commit. If the field is not this run's GITHUB_SHA, the validation did not
           # run on this tree and the file belongs to an older run: republishing it would stamp a validation that

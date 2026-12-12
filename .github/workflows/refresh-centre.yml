@@ -64,6 +64,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           # 2026-12-11 (parent 06:46 Cairo): this counted a run whose `refresh` job was SKIPPED as a successful
           # build, because a skipped run's workflow conclusion is `success`. The first skip therefore set `last`
           # to itself, the next fire found it 184s old and skipped too, and the lane deadlocked green:
@@ -122,6 +123,7 @@ jobs:
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # 2026-12-07 17:01Z: three attempts at 5s and 20s all lost, every one to "fetch first" - other

@@ -89,6 +89,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           now=$(date -u +%s)
           gh api "repos/${{ github.repository }}/actions/workflows/refresh-lineups.yml/runs?per_page=30" \
             --jq '.workflow_runs[] | select((.status == "queued") or (.status == "waiting")) | "\(.id) \(.created_at)"' \
@@ -106,6 +107,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           if [ "${{ github.event_name }}" = "workflow_run" ]; then
             # 2026-12-08: the last run counted here was any successful run, and a run that
             # exits at this gate is a successful run, so every fire after the first reset the clock for the next
@@ -184,6 +186,7 @@ jobs:
           MATCH_PAGE_LOG_IDS: '40'
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           # 2026-12-09: one place decides whether the index is rebuilt for the window or for every day
           # the centre carries, so the main build and the retry base can never disagree about it.
           if [ "${{ github.event.inputs.full || 'false' }}" = "true" ]; then IDX="--full"; else IDX="--window 2"; fi

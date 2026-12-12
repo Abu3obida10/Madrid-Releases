@@ -52,6 +52,7 @@ jobs:
       - id: check
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           built=$(python3 -c "import json;d=json.load(open('match_table.json'));print(d.get('built_at') or d.get('written_at') or d.get('updated_at') or '')")
           if [ -z "$built" ]; then
             echo "match_table.json carries no built_at - running"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0

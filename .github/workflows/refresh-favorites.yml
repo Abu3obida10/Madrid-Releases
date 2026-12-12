@@ -56,6 +56,7 @@ jobs:
       - name: State, check, commit, push
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # A lost race throws the build away: a generated file has no merge, and the retry rebuilds it on the new

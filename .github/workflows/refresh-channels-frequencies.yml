@@ -26,6 +26,7 @@ jobs:
       - name: Tests, before anything is written
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           # A lane that runs code and writes a published file with no test step is how channels_frequencies.json
           # sat stale from 2026-12-06 without anyone noticing (0114 measured 16 of 36 writing lanes like this).
           # Run before the write, not after: test_channels_frequencies_schema.py loads the committed
@@ -41,6 +42,7 @@ jobs:
       - name: Rebuild the frequencies ledger and commit it only if it changed
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-live-bot"
           git config user.email "bot@madrid.local"
           for attempt in 1 2 3 4 5; do

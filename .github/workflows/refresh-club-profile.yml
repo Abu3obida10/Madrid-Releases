@@ -37,6 +37,7 @@ jobs:
       - name: Read the team pages and rebuild the club profile
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-club-profile-bot"
           git config user.email "madrid-club-profile-bot@users.noreply.github.com"
           python3 scripts/build_club_profile.py --write --workers 6

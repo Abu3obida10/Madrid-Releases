@@ -24,6 +24,7 @@ jobs:
         # page reports a quiet night that never happened. Named modules only, so no whole-suite temp ceiling here.
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/run_tests.py \
             tests.test_publish_integrity_state \
             tests.test_publish_integrity_chalked_off \
@@ -40,6 +41,7 @@ jobs:
       - name: Read every served file and compare with yesterday
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-integrity-bot"
           git config user.email "madrid-integrity-bot@users.noreply.github.com"
           # A lost race discards the run and re-reads the served files on the new base. Nothing here is merged.

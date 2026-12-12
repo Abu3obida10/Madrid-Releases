@@ -53,6 +53,7 @@ jobs:
       - name: commit
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-bot"
           git config user.email "madrid-bot@users.noreply.github.com"
           git add player_stats/index.json

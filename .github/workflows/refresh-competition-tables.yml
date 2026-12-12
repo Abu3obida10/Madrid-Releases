@@ -127,6 +127,7 @@ jobs:
           TEAM_SEARCH_BUDGET: 400
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/build_player_names_ar.py --write
           touch /tmp/names_built
       - name: Rebuild the team blocks from the name map
@@ -141,6 +142,7 @@ jobs:
         # user sees and nobody asked for).
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/rebuild_team_block_names.py --write
       - name: Put the coach photo on the team block, when the page gave one
         if: steps.fresh.outputs.skip != '1'
@@ -152,6 +154,7 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/fetch_coach_photos.py --retry-errors --workers 8 || true
           python3 scripts/apply_coach_photos.py --write
       # 2026-12-10: league_scorers.json is one of the three inputs the scorers build merges, and no workflow ran
@@ -234,6 +237,7 @@ jobs:
         if: steps.fresh.outputs.skip != '1' || steps.cup.outputs.built == '1' || steps.fresh.outputs.ls_skip != '1'
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"

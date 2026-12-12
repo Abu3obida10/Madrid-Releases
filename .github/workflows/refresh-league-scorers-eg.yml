@@ -25,6 +25,7 @@ jobs:
       - name: Refresh, state, commit, push (re-runs on top of the latest branch tip if the push races)
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           B="${GITHUB_REF_NAME}"
           BUDGET=2700
           if [ "${GITHUB_EVENT_NAME}" = "push" ]; then BUDGET=900; fi

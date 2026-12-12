@@ -42,6 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           last=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-match-details.yml/runs?per_page=10" \
                  --jq '[.workflow_runs[] | select(.conclusion=="success")][0].created_at' || true)
           if [ -z "$last" ] || [ "$last" = "null" ]; then echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -78,6 +79,7 @@ jobs:
       - name: Read filgoal pages, rebuild the deep dataset, commit
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           # Owner 2026-12-09 (parent): one job, one deadline. The reading stages below share this run's twenty
           # minutes and each takes the smaller of its own cap and the time left, so a stage that runs long leaves
           # the build and the commit their time instead of being killed mid-work by the job's own timeout.

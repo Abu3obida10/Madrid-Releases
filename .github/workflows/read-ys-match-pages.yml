@@ -54,6 +54,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-ys-pages-bot"
           git config user.email "madrid-ys-pages-bot@users.noreply.github.com"
           # 2026-12-11 (parent): read_ys_match_pages.py writes pipeline/channel_early_reads.json too - the

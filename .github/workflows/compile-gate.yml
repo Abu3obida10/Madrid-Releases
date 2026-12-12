@@ -46,6 +46,7 @@ jobs:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           if [ -z "${SOURCE_TOKEN:-}" ]; then
             echo "::error::SOURCE_TOKEN is not set on this repository. It needs Contents: read on ${SOURCE_REPO} only, and nothing else."
             exit 1
@@ -60,6 +61,7 @@ jobs:
           REF: ${{ inputs.ref }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           # The token is a git header, never part of a URL: a failed fetch prints
           # the URL, and a URL carrying a token is a token in a log.
           auth=$(printf 'x-access-token:%s' "$SOURCE_TOKEN" | base64 -w0)

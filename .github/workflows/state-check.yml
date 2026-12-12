@@ -19,6 +19,7 @@ jobs:
         id: gate
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           if [ "${{ github.event_name }}" != "push" ]; then
             echo "pull request: checking the manifest"
             echo "run=true" >> "$GITHUB_OUTPUT"

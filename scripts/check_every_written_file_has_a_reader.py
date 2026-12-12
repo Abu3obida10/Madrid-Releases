@@ -71,6 +71,33 @@ def scan(path):
                 names = _json_names({node.value.value})
             if names:
                 bound[node.targets[0].id] = names
+    # 2026-12-12 (parent): a path that comes from the command line was invisible. build_prayer_times.py writes
+    # `open(args.out, "w")` and declares `--out` with `default="prayer_times.json"`, so the file it publishes had no
+    # writer as far as this scan could see - the guard that exists to find missing writers was blind to the one
+    # argument form most writers use. `--out` is the default a build lane writes to, and it is read here.
+    optdefault = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        fname = getattr(node.func, 'attr', getattr(node.func, 'id', ''))
+        if fname != 'add_argument' or not node.args:
+            continue
+        flag = node.args[0]
+        if not (isinstance(flag, ast.Constant) and isinstance(flag.value, str) and flag.value.startswith('--')):
+            continue
+        dest = flag.value.lstrip('-').replace('-', '_')
+        for kw in node.keywords:
+            if kw.arg == 'default' and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                got = _json_names({kw.value.value})
+                if got:
+                    optdefault[dest] = got
+    # the name the parsed arguments are bound to, whatever the file calls it: `args`, `a`, `opts`
+    argnames = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Call)
+                and getattr(node.value.func, 'attr', getattr(node.value.func, 'id', '')) == 'parse_args'):
+            argnames.add(node.targets[0].id)
     writes, reads = set(), set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -81,6 +108,9 @@ def scan(path):
             for arg in node.args:
                 if isinstance(arg, ast.Name) and arg.id in bound:
                     names |= bound[arg.id]
+                elif (isinstance(arg, ast.Attribute) and isinstance(arg.value, ast.Name)
+                      and arg.value.id in argnames and arg.attr in optdefault):
+                    names |= optdefault[arg.attr]
         if not names:
             continue
         if name in ('save_feed', 'dump', 'write_text', 'write_bytes'):

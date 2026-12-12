@@ -79,7 +79,11 @@ jobs:
           # 2026-12-12 (parent): the fix landed in the writer instead of an exception here - the worker calls
           # save_feed(note_move=False), so this lane writes no entry to put back. The `git checkout --` and the
           # `--allow` that stood here are gone, and the assert below is unqualified again.
-          git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add fixture_layer.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
+          # 2026-12-12: the queue this job rebuilds at the top of the run was not on this list, so every green run
+          # rebuilt it, worked it, and left it in the worktree - the served copy stayed at generated_at
+          # 2026-12-11T09:20:22Z for 27 hours while three runs a day reported success. This is the same shape as the
+          # match_channels exclusion: a hand-written add list cannot carry a file nobody remembered to name.
+          git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_queue.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add fixture_layer.json data/kickoff_reread_queue.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
           if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing to publish"; exit 0; fi
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
           # lane stages a list rather than everything, and the list is how data/team_results_365.json

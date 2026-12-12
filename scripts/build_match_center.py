@@ -4464,9 +4464,17 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
         # file. A row with its own `commentator_state` already says which it is and is left alone; otherwise the
         # row's read clock decides, and a row with no read clock says `not_attempted` rather than borrowing a reason.
         changed = expire_commentator_state(rec)
-        if str(rec.get('commentator_state') or '').strip():
-            return changed
-        want = 'page_read_no_name' if str(rec.get('read_at_utc') or '').strip() else 'not_attempted'
+        # 2026-12-13 (parent): a row that already carried a `commentator_state` returned here and kept whatever
+        # label an earlier build had put on it - before the page read landed - so the served file held 344 rows
+        # saying `not_attempted` with a read clock on them (276 beyond_source_horizon, 48 not_announced_yet,
+        # 17 not_listed, 3 not_published_yet). The label belongs to the page and it is recomputed on every build
+        # from the read evidence the row carries, state or no state. `not_attempted` is left for the one case it
+        # names: nothing on the row says a page was ever opened.
+        _prov = rec.get('commentator_provenance')
+        _prov = _prov if isinstance(_prov, dict) else {}
+        _read = str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc')
+                    or _prov.get('read_at_utc') or '').strip()
+        want = 'page_read_no_name' if _read else 'not_attempted'
         if rec.get('commentator_page_state') != want:
             rec['commentator_page_state'] = want
             changed += 1

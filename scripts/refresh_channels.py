@@ -381,15 +381,23 @@ def registry_kind(name):
 
     Owner 2026-12-07: the registry decides, the source only proposes. A channel with a satellite line is tv, full stop,
     even when a list somewhere calls it an app (eight of them did, and 24 rows carried an app badge on a channel with a
-    transponder). It is app only when the registry marks that channel app_only."""
+    transponder). It is app only when the registry marks that channel app_only.
+
+    Owner 2026-12-12 (parent): a satellite line settles app versus tv. It does not overwrite a kind the registry states,
+    because a kind and a line are two independent facts: `terrestrial` is where a channel is received, and it stays
+    `terrestrial` after the row gains a transponder. The old order asked `satellites` first and returned `tv`, so a
+    terrestrial channel lost its kind the moment it took a line - which is what made
+    test_merge_channel_fill's test_the_kind_comes_from_the_registry_not_from_the_fill_row fail on 2026-12-12 and
+    stopped match-channels-file.yml at its unit-test step."""
     c = registry_channel(name)
     if not c:
         return None
-    if c.get('satellites'):
+    kind = c.get('kind')
+    if c.get('satellites') and kind != 'terrestrial':
         return 'tv'
     if c.get('app_only'):
         return 'app'
-    return c.get('kind') or 'tv'
+    return kind or 'tv'
 
 
 def channel_kind_of(name):
@@ -563,7 +571,16 @@ def reconcile_channel_kinds(feed):
             if not rec:
                 counts['unresolved'].append(p.get('channel'))
                 continue
-            kind = 'tv' if rec.get('satellites') else (rec.get('kind') or 'app')
+            # Owner 2026-12-12 (parent): a satellite line settles app versus tv; it does not overwrite the kind the
+            # registry states. The line was `'tv' if rec.get('satellites') else ...`, which contradicted this
+            # function's own docstring - "terrestrial when the registry says terrestrial" - because a terrestrial
+            # channel that gained a transponder was relabelled tv. That is what made
+            # test_merge_channel_fill's test_the_kind_comes_from_the_registry_not_from_the_fill_row fail on
+            # 2026-12-12 and stopped match-channels-file.yml at its unit-test step, so the channel lane published
+            # nothing for two hours. The app-versus-tv rule the docstring above records is kept: a channel the
+            # registry marks app but which carries a line still reads tv.
+            kind = ('terrestrial' if rec.get('kind') == 'terrestrial'
+                    else ('tv' if rec.get('satellites') else (rec.get('kind') or 'app')))
             if p.get('channel_kind') != kind:
                 p['channel_kind_previous'] = p.get('channel_kind')
                 p['channel_kind'] = kind

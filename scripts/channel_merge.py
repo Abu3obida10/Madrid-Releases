@@ -276,7 +276,14 @@ def collapse_one_row_per_channel(doc, registry=None):
             for r in out:
                 mt = meta.get(r.get('channel_id')) or {}
                 want = mt.get('kind')
-                if want in ('tv', 'app') and r.get('channel_kind') != want and (want == 'app' or mt.get('satellites')):
+                # Owner 2026-12-12 (parent): the registry decides the kind, and a satellite line is not a kind.
+                # The old condition was `want in ('tv', 'app') and (want == 'app' or mt.get('satellites'))`, which
+                # let a satellite line decide the kind in two ways: a `tv` channel only got corrected once it had
+                # a line, and a `terrestrial` channel lost its kind the moment it gained one, because the override
+                # then rewrote it to `tv` and moved `terrestrial` into `channel_kind_previous`. A row's kind and a
+                # row's lines are two independent facts. The registry carries the kind for every row it holds, so
+                # the merge copies it and asks the lines nothing.
+                if want and r.get('channel_kind') != want:
                     if r.get('channel_kind'):
                         r['channel_kind_previous'] = r.get('channel_kind')
                     r['channel_kind'] = want

@@ -28,8 +28,13 @@ on:
     workflows: ["refresh-channels-30"]
     types: [completed]
 concurrency:
+  # Owner 2026-12-12 (parent): false. This lane also runs on `workflow_run` from refresh-channels-30, which
+  # completes every few minutes, so with `true` each new run killed the one before it before its first step:
+  # #103 and #104 were cancelled with no step recorded at all, and the layer was never fetched. A run that takes
+  # three minutes does not need to cancel the one before it; a stuck run is what needs cancelling, and
+  # concurrency alone never did that.
   group: match-channels-file
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

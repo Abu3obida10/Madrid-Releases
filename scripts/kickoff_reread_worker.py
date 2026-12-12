@@ -310,19 +310,24 @@ def plan(rows, listings, competition_hours=None, pins=None):
         _gap = ydf.hours_apart(ko, r.get('kickoff_utc'))
         _prev = previous_read(r, url=entry['url'])
         _read_gap = ydf.hours_apart(ko, _prev.get('value_utc')) if _prev else None
+        # Owner 2026-12-12 (parent): the newest read wins, always. This branch used to refuse the new read
+        # whenever it was a whole number of hours from the row's previous reading of the same page, which made the
+        # OLDEST read the one that decided and locked 33 rows for good: a first read that recorded the wrong display
+        # zone (America/Los_Angeles, America/Chicago) refused every read after it. The direction was inverted. A
+        # whole number of hours between two reads of one url still says one of them is a display zone - but it is
+        # the older one, and it is discarded and recorded here, not allowed to block the newer one.
+        discarded = None
         if is_a_zone_shift(_read_gap):
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
-                                   'why': ('two reads of the same page are %.0f hours apart: %s was read as %s at %s '
-                                           'in %s, and this listing prints it as %s in %s at %s - a whole number of '
-                                           'hours is a display zone, not a moved kickoff, so the earlier reading '
-                                           'stands and nothing is written'
-                                           % (abs(_read_gap), _prev.get('raw_clock') or _prev.get('value_utc'),
-                                              _prev.get('value_utc'), _prev.get('read_at_utc'),
-                                              _prev.get('source_display_zone') or 'no recorded zone',
-                                              '%s:%s %s' % tuple(hit['clock']) if isinstance(hit.get('clock'), (tuple, list))
-                                              else hit.get('clock'), zone, got['read_at_utc'])),
-                                   'zone_offset_hours': round(_read_gap)})
-            continue
+            discarded = {
+                'value_utc': _prev.get('value_utc'),
+                'raw_clock': _prev.get('raw_clock'),
+                'read_at_utc': _prev.get('read_at_utc'),
+                'source_display_zone': _prev.get('source_display_zone'),
+                'zone_offset_hours': round(_read_gap),
+                'why': ('this reading is %.0f whole hours from the newer one for the same url, so it was taken in a '
+                        'display zone rather than at the kickoff; it is dropped from consideration and the newer read '
+                        'is written' % abs(_read_gap)),
+            }
         # A row with no earlier reading has no pair to compare, so the older net stays for it: a gap of exactly the
         # zone-trap sizes is that trap, not a moved kickoff.
         if _prev is None and _gap is not None and round(_gap) in ydf.ZONE_TRAP_HOURS \
@@ -368,7 +373,7 @@ def plan(rows, listings, competition_hours=None, pins=None):
                                            'read_at_utc, value_utc): the time and its evidence move together or '
                                            'neither moves' % (ko, r.get('kickoff_utc'), ko))})
             continue
-        out['corrections'].append({'retired_key': r.get('match_key'), 'new_key': key_of(ko, home, away),
+        _corr = {'retired_key': r.get('match_key'), 'new_key': key_of(ko, home, away),
                                    'kickoff_utc': ko, 'entry': entry, 'date': ko[:10],
                                    'gap_minutes': gap_minutes(r.get('kickoff_utc'), ko),
                                    'window': r.get('window') or 'ahead',
@@ -377,7 +382,10 @@ def plan(rows, listings, competition_hours=None, pins=None):
                                    # the refusal it is instead of being overwritten by the new entry.
                                    'row_sources': [s for s in (r.get('kickoff_sources') or [])
                                                    if isinstance(s, dict)],
-                                   'reason': kp.SLOT_RESTORED if backed else kp.REASON_REPLACED_BY_NEWER_READ})
+                                   'reason': kp.SLOT_RESTORED if backed else kp.REASON_REPLACED_BY_NEWER_READ}
+        if discarded:
+            _corr['discarded_readings'] = [discarded]
+        out['corrections'].append(_corr)
     return out
 
 

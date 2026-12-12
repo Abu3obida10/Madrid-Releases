@@ -158,8 +158,19 @@ class ShiftReplay(unittest.TestCase):
         # Actual input shape: the queued row alone allows the bad move. The exact row has the previous reading.
         self.assertEqual('2026-12-12T09:00:00Z', w.plan([q], self.listing())['corrections'][0]['kickoff_utc'])
         got = w.plan(w.attach_source_history([q], {'matches': [published, unrelated]}), self.listing())
-        self.assertEqual([], got['corrections'])
-        self.assertEqual(8, got['refused'][0]['zone_offset_hours'])
+        # Owner 2026-12-12 (parent): the newest read wins. This used to assert that nothing was corrected and that
+        # the 8-hour gap was a refusal - which made the OLDEST read the one that decided, and locked 33 rows whose
+        # first read recorded the wrong display zone. The gap still means one of the two reads is a display zone; it
+        # is the older one, and it is dropped here and named on the correction instead of blocking it.
+        self.assertEqual(1, len(got['corrections']))
+        self.assertEqual('2026-12-12T09:00:00Z', got['corrections'][0]['kickoff_utc'])
+        self.assertEqual([], got['refused'])
+        dropped = got['corrections'][0]['discarded_readings']
+        self.assertEqual(1, len(dropped))
+        self.assertEqual('2026-12-12T17:00:00Z', dropped[0]['value_utc'])
+        self.assertEqual('America/Los_Angeles', dropped[0]['source_display_zone'])
+        self.assertEqual(8, dropped[0]['zone_offset_hours'])
+        self.assertIn('display zone', dropped[0]['why'])
 
     def test_repair_does_not_invent_a_read_for_either_correct_1730_row(self):
         for ids in ('ys:8456|ys:8455', 'ys:9864|ys:8634'):

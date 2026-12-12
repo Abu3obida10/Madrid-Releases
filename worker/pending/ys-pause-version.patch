@@ -1,0 +1,39 @@
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -330,6 +330,10 @@
+   return null;
+ }
+ const BUILD='2026-12-12T07:15Z#ys-pause-ladder';
++// 2026-12-12 (parent): the pause carries the version of the code that wrote it. A pause from an older version is
++// ignored and cleared, so a deploy ends any pause it inherited instead of leaving the lane stopped by a rule that no
++// longer exists - the 07:13Z deploy of the ladder left the 06:52Z six-hour pause running until 12:52Z.
++const YS_PAUSE_V=2;
+ const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
+ const RAMP=['Koortk_Goals','MEDIAYSMSPORTS1','magicoo3','OffsideOffside1'];
+ const CANCEL_KEEP_MS=12*3600e3;
+@@ -559,6 +563,7 @@
+     for(const id of Object.keys(st.ysu)){ const v=st.ysu[id]; if(!v||now-(v.at||0)>(v.ok?6*3600e3:1800e3)) delete st.ysu[id]; }
+     st.ysuN=Object.keys(st.ysu).length; st.ysuOk=Object.values(st.ysu).filter(v=>v&&v.ok).length;
+     if(now<(st.ysPace||0)) return;
++    if(st.ysPause&&(st.ysPauseV||0)<YS_PAUSE_V){ st.ysPause=0; st.ysPauseV=YS_PAUSE_V; }
+     if(now<(st.ysPause||0)) return;
+     const base=await mlBase(now); const src=(base&&base.doc)||null;
+     if(!src||!Array.isArray(src.rows)) return;
+@@ -575,7 +580,7 @@
+     st.ysPace=now+10000;
+     try{
+       const res=await fetch(url,{headers:{'User-Agent':UA},redirect:'follow',signal:AbortSignal.timeout(8000)});
+-      if(res.status===429){ st.ysBlock=0; st.ysPause=now+600000; st.err.push({t:now,ch:'ys_url',e:'429 on '+target.id+', paused 10 min'}); return; }
++      if(res.status===429){ st.ysBlock=0; st.ysPause=now+600000; st.ysPauseV=YS_PAUSE_V; st.err.push({t:now,ch:'ys_url',e:'429 on '+target.id+', paused 10 min'}); return; }
+       // 2026-12-07 (parent 20:12Z): ysscores answers 403 to a request from the worker's own egress, so the page can
+       // never be checked from here. That is not a verdict on the id, and nothing is cached.
+       // 2026-12-12 (parent): a flat 6 h on the first 403 turned one refusal into six hours of no verification -
+@@ -588,7 +593,7 @@
+         let wait=ladder[Math.min(st.ysBlock-1,ladder.length-1)];
+         const live=!!st.active;
+         if(live&&wait>5*60e3) wait=5*60e3;
+-        st.ysPause=now+wait;
++        st.ysPause=now+wait; st.ysPauseV=YS_PAUSE_V;
+         // The refusal itself is the evidence: without it the log says "403" and nothing about who sent
+         // it. 120 characters of the body and the cf-ray name the layer that refused.
+         let _why='';

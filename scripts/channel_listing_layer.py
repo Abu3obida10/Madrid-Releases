@@ -867,6 +867,37 @@ def incumbent_id(row):
     return None
 
 
+def registry_platforms(path=None):
+    """channel_id -> the platform the registry names for it, or 'unknown' when it names none.
+
+    Owner 2026-12-12 (parent): a pair whose platform is null cannot be placed on the card, and the build guard
+    refuses a file where that count grows. "We do not know this channel's platform" is a state the row can say,
+    so it says `unknown` rather than carrying a null that says nothing. Measured when this was added: of the 231
+    channels the guide listed in one day, 19 were in the registry and 4 of those had a platform named.
+    """
+    try:
+        rows = json.load(open(path or REGISTRY, encoding='utf-8')).get('channels') or []
+    except Exception:  # noqa: BLE001 - no registry, no platform: the pair still carries 'unknown'
+        return {}
+    out = {}
+    for c in rows:
+        cid = c.get('channel_id')
+        if cid:
+            out[cid] = (c.get('platform') or 'unknown')
+    return out
+
+
+_PLATFORMS = {}
+
+
+def _platforms():
+    """The registry's platform per channel id, read once per run."""
+    global _PLATFORMS
+    if not _PLATFORMS:
+        _PLATFORMS = registry_platforms()
+    return _PLATFORMS
+
+
 def _add_remaining_channels(row, rec, ids):
     """Every other broadcaster the card lists, as later pairs on the row, and how many were added.
 
@@ -896,7 +927,7 @@ def _add_remaining_channels(row, rec, ids):
                 'sources': ['%s (read %s)' % (SOURCE_NAME, at)],
                 'tags': [{'origin': 'tvguide', 'source': SOURCE_NAME}],
                 'origin': 'tvguide', 'origin_set': ['tvguide'], 'source_label': SOURCE_NAME,
-                'channel_id': cid}
+                'channel_id': cid, 'platform': _platforms().get(cid) or 'unknown'}
         if page:
             pair['source_url'] = page
         if at:
@@ -974,7 +1005,8 @@ def apply_layer(args=None):
                 'sources': ['%s (read %s)' % (SOURCE_NAME, rec.get('read_at'))], 'platform': None,
                 'tags': [{'origin': 'tvguide', 'source': SOURCE_NAME}],
                 'origin': 'tvguide', 'origin_set': ['tvguide'],
-                'source_label': SOURCE_NAME, 'channel_id': cid}
+                'source_label': SOURCE_NAME, 'channel_id': cid,
+                'platform': _platforms().get(cid) or 'unknown'}
         if _page:
             pair['source_url'] = _page
         if _at:

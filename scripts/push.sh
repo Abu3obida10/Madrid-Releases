@@ -67,10 +67,15 @@ fi
 # that had them. A new test is exactly the file a hand-kept `git add` list misses, because `git diff --stat` does not
 # name an untracked file. Untracked files under tests/ are refused here; the rest of the tree is left to the lanes
 # that generate artefacts.
-untracked_tests=$(git status --porcelain --untracked-files=all -- tests/ | awk '$1=="??"{print $2}')
-if [ -n "$untracked_tests" ]; then
-  echo "refusing to push: a test file is in this tree and not in the commit, so the suite that passed is not the suite that ships" >&2
-  printf '%s\n' "$untracked_tests" | sed 's/^/refusing to push: untracked test: /' >&2
+# 2026-12-12 (parent): the rule is code that runs and is not in the commit, not "a file is untracked". A generated
+# snapshot has no business stopping a lane, and a guard wide enough to stop one gets deleted within a day - which is
+# worse than no guard. So: anything under tests/ or scripts/, and any source file by extension anywhere. Data that a
+# lane writes (data/, out/, build/, *.json, *.log, *.csv) is left alone.
+untracked_code=$(git status --porcelain --untracked-files=all | awk '$1=="??"{print $2}' \
+  | grep -E '^(tests|scripts)/|\.(py|js|mjs|kt|kts|sh|ts)$' || true)
+if [ -n "$untracked_code" ]; then
+  echo "refusing to push: code that runs is in this tree and not in the commit, so the suite that passed is not the suite that ships" >&2
+  printf '%s\n' "$untracked_code" | sed 's/^/refusing to push: untracked code: /' >&2
   exit 1
 fi
 

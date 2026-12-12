@@ -836,7 +836,25 @@ def side(competitor, members, prev, ever_prev=None):
     # first, so a substring test calls every expected XI confirmed - which is how a predicted side would be served
     # as a team sheet. Only the exact word is confirmed.
     confirmed = str(lu.get('status') or '').strip() == 'مؤكد'
-    first_seen = (prev or {}).get('first_seen_utc') or dt.datetime.now(dt.timezone.utc).isoformat()
+    _now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
+    first_seen = (prev or {}).get('first_seen_utc') or _now_iso
+    # 2026-12-12 (parent): `first_seen_utc` says when we first SAW a sheet, and the owner measured what that is worth:
+    # a sheet first seen 44 hours before kickoff still carried the same eleven names at full time, and the source's own
+    # `مؤكد` word never arrives before the whistle. So neither stamp tells a reader when the sheet BECAME the eleven
+    # that will play. This one does: it moves only when the names or the formation change, and it is inherited from the
+    # previous build when they do not, so a sheet that has stood still for six hours says so.
+    # a player is identified by his id, and by his name only where the source gave no id: the Arabic name is filled
+    # from a map, so a comparison on names alone calls two different elevens the same when neither has one yet.
+    def _ident(p):
+        return p.get('player_id') or p.get('name_latin') or p.get('name_ar')
+
+    _prev_names = [_ident(p) for p in ((prev or {}).get('starters') or [])]
+    _now_names = [_ident(p) for p in starters]
+    _now_formation = text(lu.get('formation'))
+    if prev and _prev_names == _now_names and (prev.get('formation') == _now_formation):
+        sheet_last_changed = (prev.get('sheet_last_changed_utc') or prev.get('first_seen_utc') or first_seen)
+    else:
+        sheet_last_changed = _now_iso
     # `first_seen_utc` describes the sheet that is on the screen now, not the club.
     # It resets when a sheet is withdrawn and comes back - which `prev` already gives us, because a side absent from
     # the last build has no `prev` to inherit from. The oldest sighting ever is kept beside it and never reset: the
@@ -856,6 +874,7 @@ def side(competitor, members, prev, ever_prev=None):
         'source_url': None,
         'source_page_url': None,
         'first_seen_utc': first_seen,
+        'sheet_last_changed_utc': sheet_last_changed,
         'first_seen_ever_utc': first_seen_ever,
         'sources_seen': ['365scores'],
         'single_source': True,

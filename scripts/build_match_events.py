@@ -834,6 +834,69 @@ def backfill_kickoffs(rows, centre_rows):
     return filled, unknown
 
 
+def load_state(path):
+    """The cursor file, or an empty state. A state file that cannot be read is not a reason to stop a run."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (IOError, OSError, ValueError):
+        return {}
+
+
+def save_state(path, state):
+    """Write the cursor where the next run reads it. A failure here does not fail the run that just did the work."""
+    try:
+        d = os.path.dirname(path)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump(state, fh, ensure_ascii=False, indent=1)
+        return True
+    except OSError:
+        return False
+
+
+def age_minutes(stamp, now):
+    if not stamp:
+        return None
+    try:
+        return (now - parse_utc(stamp)).total_seconds() / 60.0
+    except ValueError:
+        return None
+
+
+def order_candidates(todo, old_rows, state, now, validity_hours):
+    """The order this run reads in: the rows the cursor has not reached yet, then the rows that aged out.
+
+    Owner 2026-12-12 (parent): the run started at the newest candidate every time and stopped at
+    `--budget-seconds`, so it read the same head and never reached the tail - 66 rows, 404 events and 185 goals
+    without a `player_id` sat unchanged while every run printed success. `--state` was declared and never read.
+
+    Three rules, in this order:
+      * a row whose last read is older than `validity_hours` (or that was never read) is due, and due rows go first
+        - that is the row the cursor passed long ago and whose value has since gone stale;
+      * everything else is read in the order the cursor leaves: from just after the last row the previous run
+        reached, wrapping to the head - so every row gets its turn instead of the same head winning every run;
+      * starting from the oldest once is NOT the fix: it repairs today and comes back tomorrow, and the tail grows
+        with the number of matches.
+
+    Returns (ordered rows, count of rows that were due by age).
+    """
+    cursor = str(state.get('cursor') or '')
+    keys = [m.get('match_key') for m in todo]
+    start = keys.index(cursor) + 1 if cursor in keys else 0
+    rotated = list(todo[start:]) + list(todo[:start])
+    due, rest = [], []
+    for m in rotated:
+        age = age_minutes((old_rows.get(m.get('match_key')) or {}).get('read_at_utc'), now)
+        if age is None or age > validity_hours * 60.0:
+            due.append(m)
+        else:
+            rest.append(m)
+    return due + rest, len(due)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--hours-back', type=float, default=48)
@@ -846,6 +909,8 @@ def main(argv=None):
     ap.add_argument('--report', default='/downloads/out/match_events_report.json')
     ap.add_argument('--state', default='/tmp/events_state.json')
     ap.add_argument('--skip-fresh-minutes', type=float, default=25)
+    # a row read longer ago than this is due again even when the cursor has long passed it
+    ap.add_argument('--validity-hours', type=float, default=24)
     a = ap.parse_args(argv)
     t0 = time.time()
     center = local(a.center) if a.center else load_json_url(CENTER + '?cb=%d' % int(time.time()))
@@ -863,12 +928,14 @@ def main(argv=None):
             continue
         todo.append(m)
     todo.sort(key=lambda m: m['kickoff_utc'], reverse=True)
-    todo = todo[:a.limit]
     try:
         old = local(a.existing)
     except OSError:
         old = {'schema': 1, 'block': 'match_events', 'matches': []}
     old_rows = {r['match_key']: r for r in old.get('matches') or [] if r.get('match_key')}
+    state = load_state(a.state)
+    todo, due_by_age = order_candidates(todo, old_rows, state, now, a.validity_hours)
+    todo = todo[:a.limit]
     cache = {}
     built, skipped, fresh = [], [], 0
     for m in todo:
@@ -929,6 +996,14 @@ def main(argv=None):
     merged = dict(old_rows)
     for r in built:
         merged[r['match_key']] = r
+    # the cursor is the last row this run ATTEMPTED, not the last it succeeded on: a row that failed for a reason
+    # of its own must not be read again on the next run before the rows behind it have had their turn.
+    if todo:
+        state['cursor'] = todo[-1].get('match_key')
+    state['last_run_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    state['window'] = {'back_h': a.hours_back, 'ahead_h': a.hours_ahead}
+    state['validity_hours'] = a.validity_hours
+    state_saved = save_state(a.state, state)
     doc = {'schema': old.get('schema') or 1, 'block': 'match_events',
            'note': 'Goal/card/substitution events per fixture, read from 365scores with langId=27 so the '
                    'player names are Arabic. A fixture is pinned on kickoff + final score + opponent '
@@ -1010,6 +1085,16 @@ def main(argv=None):
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     report['skipped_fresh'] = fresh
+    report['cursor'] = state.get('cursor')
+    report['cursor_saved'] = state_saved
+    report['due_by_age'] = due_by_age
+    report['read_this_run'] = [r['match_key'] for r in built]
+    _goals = [e for m in doc['matches'] for e in (m.get('events') or []) if e.get('type') == 'goal']
+    report['goals'] = len(_goals)
+    report['goals_without_player_id'] = sum(1 for e in _goals if not e.get('player_id'))
+    report['rows_without_player_id'] = sum(
+        1 for m in doc['matches'] if any(e.get('type') == 'goal' and not e.get('player_id')
+                                         for e in (m.get('events') or [])))
     report.update(report_backfill)
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)

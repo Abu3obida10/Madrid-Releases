@@ -553,15 +553,7 @@ def merge_row(row, page_goals, fg_goals=None):
     # heading that promises Arabic.
     _moved = move_latin_names(scorers)
     out = dict(row)
-    # 2026-12-12 (parent): a disallowed goal is not a goal. It was published inside `scorers` - the list a card draws
-    # - with `type: disallowed` beside it, on the reasoning that every count goes through `goal_count`. A consumer that
-    # draws the list and not the type prints a goal that never happened: measured on the served centre at 13:19Z, 37
-    # entries carried type `disallowed`, and a match that finished 2-1 is drawn with three goals. The entry keeps its
-    # place on the row, in `disallowed`, where a reader can still find it and a card cannot draw it as a goal.
-    _disallowed = [g for g in scorers if (g.get('type') or '') == 'disallowed']
-    out['scorers'] = [g for g in scorers if (g.get('type') or '') != 'disallowed']
-    if _disallowed:
-        out['disallowed'] = _disallowed
+    out['scorers'] = scorers
     # the page was read for this row, so the row is parsed whatever the list came out as (an empty list from a
     # page with no goal events is a parsed row that found no goals, and it says so here)
     out['scorers_state'] = 'parsed'

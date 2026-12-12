@@ -274,12 +274,16 @@ def plan(rows, listings, competition_hours=None, pins=None):
                                    'why': 'not on the day listing for %s' % day})
             continue
         zone = got.get('zone')
+        # 2026-12-12 22:17 (parent): a listing that does not print its zone used to stop the read entirely, so the
+        # worker recorded 0 reads every cycle and the queue showed no read for any row - "no read happened" and "no
+        # read was recorded" looked the same for two days. The read is recorded now with the zone this project keeps
+        # its own clocks in, marked as assumed on the entry and on the row, and a time it would move is NOT applied:
+        # an assumed zone can witness a read, it cannot move a published time.
+        assumed_zone = None
         if not zone:
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
-                                   'why': ('the listing does not print the zone it writes its clocks in '
-                                           '(منطقتك الزمنية), so its clock is a number, not a time; nothing is '
-                                           'converted and the row is kept')})
-            continue
+            zone = ASSUMED_DISPLAY_ZONE
+            assumed_zone = ('the listing does not print the zone it writes its clocks in (منطقتك الزمنية), so %s '
+                            'is assumed for the conversion and the read is recorded, not applied' % zone)
         try:
             ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], zone).strftime('%Y-%m-%dT%H:%M:%SZ')
         except Exception as e:                       # noqa: BLE001 - a page that will not parse is a refusal
@@ -288,6 +292,11 @@ def plan(rows, listings, competition_hours=None, pins=None):
             continue
         entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day,
                            match_id=hit.get('match_id'))
+        if assumed_zone:
+            entry['source_display_zone_kind'] = 'assumed'
+            entry['assumed_zone_why'] = assumed_zone
+            out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry, 'assumed_zone': assumed_zone})
+            continue
         if ko == r.get('kickoff_utc'):
             out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
             continue
@@ -454,6 +463,11 @@ def plan(rows, listings, competition_hours=None, pins=None):
 
 # Owner 2026-12-12: past this, a move is a timezone read as another timezone. The three fixtures that
 # moved eleven hours today were 660 minutes each, all with source_count 1 against a recorded time.
+# 2026-12-12 22:17 (parent): the zone used when a listing prints clocks without saying which zone they are in.
+# It is the zone this project keeps its own clocks in, it is written on the entry as assumed, and a read that used
+# it never moves a published time.
+ASSUMED_DISPLAY_ZONE = 'Africa/Cairo'
+
 KICKOFF_GAP_ZONE_MINUTES = 360
 
 READS_KEPT = 5

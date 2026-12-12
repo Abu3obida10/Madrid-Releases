@@ -119,16 +119,24 @@ class Decide(unittest.TestCase):
 
     def test_a_listing_that_names_no_zone_moves_nothing(self):
         """The POST that prints the clocks is a fragment and names no zone; the zone comes from the session page.
-        When it names none, the clock on it is a number, not a time, and nothing is converted from it."""
+
+        Owner 2026-12-12 (parent 22:17): a listing with no zone used to stop the read entirely, so the worker
+        recorded 0 reads every cycle and the queue showed no read on any row - "no read happened" and "no read was
+        recorded" looked the same for two days. The read is recorded now, with the zone this project keeps its own
+        clocks in written on the entry as assumed, and the time still does not move: an assumed zone can witness a
+        read, it cannot move a published time. What this test holds is unchanged - nothing is converted onto the row.
+        """
         html = day_html([dict(mid='1', hh='20', mm='00', mer='\u0645', ids=['1', '2'])], zone=None)
         listings = {'2026-12-10': {'rows': w.ydf.parse_day(html), 'url': DAY_URL,
                                    'read_at_utc': '2026-12-09T00:00:00Z', 'zone': None}}
         rows = [qrow('2026-12-10|18:00|ys:1|ys:2', '2026-12-10T18:00:00Z', -1)]
         out = w.plan(rows, listings)
-        self.assertEqual(out['recorded'], [])
-        self.assertEqual(out['corrections'], [])
-        self.assertEqual(len(out['refused']), 1)
-        self.assertIn('does not print the zone', out['refused'][0]['why'])
+        self.assertEqual(out['corrections'], [], 'nothing is converted onto the row')
+        self.assertEqual(len(out['recorded']), 1, 'the read is recorded, and says the zone was assumed')
+        entry = out['recorded'][0]['entry']
+        self.assertEqual('assumed', entry['source_display_zone_kind'])
+        self.assertEqual(w.ASSUMED_DISPLAY_ZONE, entry['source_display_zone'])
+        self.assertIn('does not print the zone', entry['assumed_zone_why'])
 
     def test_a_day_that_was_not_read_is_not_a_refusal(self):
         rows = [qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1)]

@@ -3084,11 +3084,19 @@ def apply_channel_state_export(rows, now=None):
         age = _hours_since(now, doc.get('generated_at_utc'))
     stale = doc is None or age is None or age > CHANNEL_STATE_EXPORT_MAX_HOURS
     by_key = {}
+    excluded = {}
     if doc and not stale:
         for r in (doc.get('rows') or []):
             if isinstance(r, dict) and r.get('match_key'):
                 by_key[r['match_key']] = r
-    counts = {'from_export': 0, 'not_read': 0, 'outside_window': 0, 'source_stale': 0, 'no_stamp': 0}
+        # 2026-12-12 (parent): the lane also lists the rows it could not carry, each with its reason. A row that
+        # is there is not "nobody read it" - the lane looked and could not place it, which is
+        # `no_data_at_source`, not `not_read`. 14 fixtures carry `kickoff_time_unknown`.
+        for r in (doc.get('excluded_rows') or []):
+            if isinstance(r, dict) and r.get('match_key'):
+                excluded[r['match_key']] = r
+    counts = {'from_export': 0, 'not_read': 0, 'outside_window': 0, 'excluded': 0, 'source_stale': 0,
+              'no_stamp': 0}
     missing_stamp = []
     for rec in rows:
         if stale:
@@ -3098,7 +3106,12 @@ def apply_channel_state_export(rows, now=None):
         else:
             src = by_key.get(rec.get('match_key'))
             word = str((src or {}).get('channel_state') or '').strip()
-            if src and word in CHANNEL_STATE_WORDS:
+            if not src and rec.get('match_key') in excluded:
+                rec['channel_state'] = 'no_data_at_source'
+                rec['channel_state_read_at'] = (excluded[rec['match_key']] or {}).get('last_read_at')
+                rec['channel_state_reason'] = (excluded[rec['match_key']] or {}).get('reason') or 'excluded_by_the_lane'
+                counts['excluded'] = counts.get('excluded', 0) + 1
+            elif src and word in CHANNEL_STATE_WORDS:
                 rec['channel_state'] = word
                 rec['channel_state_read_at'] = src.get('channel_state_read_at')
                 counts['from_export'] += 1
@@ -3118,15 +3131,16 @@ def apply_channel_state_export(rows, now=None):
         # `not_read` is the one word that says there is no read, so it carries no stamp by design; `source_stale`
         # means the file that would say is not the one we have. Every other word is a claim about a read and needs
         # the time of that read beside it.
-        if rec.get('channel_state') not in ('not_read', 'source_stale', 'outside_window') and not str(
+        if rec.get('channel_state') not in ('not_read', 'source_stale', 'outside_window',
+                                             'no_data_at_source') and not str(
                 rec.get('channel_state_read_at') or '').strip():
             counts['no_stamp'] += 1
             missing_stamp.append(rec.get('match_key'))
     print('channel_state from the lane export (%s, %s hours old): %d row(s) of %d walked, not_read %d, '
-          'outside_window %d, source_stale %d'
+          'outside_window %d, excluded_by_the_lane %d, source_stale %d'
           % ('missing' if doc is None else 'present', ('%.1f' % age) if age is not None else '?',
              counts['from_export'], len(rows), counts['not_read'], counts['outside_window'],
-             counts['source_stale']))
+             counts['excluded'], counts['source_stale']))
     print('channel_state guard: %d row(s) carry a state with no read stamp%s'
           % (counts['no_stamp'], (' (' + ', '.join(missing_stamp[:5]) + ')') if missing_stamp else ''))
     return counts, missing_stamp

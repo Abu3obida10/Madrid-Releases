@@ -6754,14 +6754,43 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     for rec in out:
         if (rec.get('commentator_ar') or '').strip():
             continue
-        _names = {c['commentator_ar'].strip() for c in (rec.get('commentators') or [])
-                  if isinstance(c, dict) and (c.get('commentator_ar') or '').strip()}
-        if len(_names) == 1:
-            rec['commentator_ar'] = _names.pop()
-            rec['commentator_ar_derived_from'] = 'commentators[] agree on one name'
-            _c_restored += 1
-    print('commentator_ar restored where every named entry agrees: %d row(s) of %d walked'
-          % (_c_restored, len(out)))
+        _names = []
+        for c in (rec.get('commentators') or []):
+            if isinstance(c, dict):
+                n = (c.get('commentator_ar') or '').strip()
+                if n and n not in _names:
+                    _names.append(n)
+        if not _names:
+            continue
+        # 2026-12-12 (parent): null means "no commentator", not "two of them and I could not pick". Two people
+        # calling one match are both shown, in the order commentators[] names them, separated by a middle dot.
+        # Measured on the centre at 16:25:40Z: 10 rows had a name in the list and null in the flat field, 8 of them
+        # naming one person twice and 2 naming two different people.
+        rec['commentator_ar'] = ' · '.join(_names)
+        rec['commentator_ar_derived_from'] = ('commentators[] agree on one name' if len(_names) == 1
+                                              else 'commentators[] name %d, in their order' % len(_names))
+        _c_restored += 1
+    print('commentator_ar filled from commentators[]: %d row(s) of %d walked' % (_c_restored, len(out)))
+
+    # 2026-12-12 (parent): the same platform was printed four ways, so two users reading two fixtures of the same
+    # app saw two different names for it. The card is Arabic and right-to-left, and a Latin spelling beside an
+    # Arabic one is not a source difference - it is one thing written four times. This runs on `channel_ar`, the
+    # field the card prints, after every path that can set a channel: the source spellings stay in `channels[]`,
+    # so nothing a later lookup reads is rewritten.
+    _renamed = {}
+    for rec in out:
+        _was = (rec.get('channel_ar') or '').strip()
+        if not _was:
+            continue
+        _to = PLATFORM_AR.get(platform_key(_was))
+        if _to and _to != _was:
+            rec['channel_ar'] = _to
+            rec['channel_ar_as_listed'] = _was
+            _renamed[_was] = _renamed.get(_was, 0) + 1
+    print('platform names unified on channel_ar: %d row(s) of %d walked%s'
+          % (sum(_renamed.values()), len(out),
+             (' (%s)' % ', '.join('%s->%s' % (k, PLATFORM_AR[platform_key(k)])
+                                  for k in sorted(_renamed))) if _renamed else ''))
 
     # the postponed condition is checked on every row at the end of the build, after every path
     # that can set a status, so a tick word or a channel match_state cannot publish a postponement with no source.
@@ -7168,10 +7197,69 @@ def settle_referee_reading(doc, stamp=None):
 # it was read, how old that is, and whether it is live or stored. A row never loses a value because its source
 # went quiet: the stored value stays with its age, and a value nobody ever read says `missing` instead of the
 # empty field that reads as "this match has no commentator".
+# One Arabic name per platform. Measured on the centre at 16:25:40Z: ستارزبلاي 26 / StarzPlay 9 /
+# stc tv / StarzPlay 6 / Starz Play Sports 1 1 are one app; إم بي سي شاهد رياضة 40 / MBC شاهد | رياضة 29 /
+# MBC شاهد 4 are one app; إس تي سي تي في 8 / STC TV 4 are one app. A platform whose Arabic name is not known here
+# keeps the spelling the source gave it: guessing an Arabic name is worse than a Latin one, because a wrong Arabic
+# name reads as a fact.
+PLATFORM_VARIANTS = (
+    ('ستارزبلاي', ('ستارزبلاي', 'StarzPlay', 'stc tv / StarzPlay', 'Starz Play Sports 1')),
+    ('شاهد', ('إم بي سي شاهد رياضة', 'MBC شاهد | رياضة', 'MBC شاهد')),
+    ('STC TV', ('إس تي سي تي في', 'STC TV')),
+    ('شاشا', ('منصة شاشا',)),
+    ('تود', ('تود',)),
+    ('ثمانية', ('تطبيق ثمانية',)),
+)
+
+
+def platform_key(name):
+    """The spelling-insensitive key a platform name is matched on: no spaces, no punctuation, Arabic letters folded.
+
+    Folding is the set the page matcher uses for club names (ا/أ/إ/آ, ي/ى, ه/ة, غ/ج), because a platform is written
+    by the same sources that write club names and the same letters move.
+    """
+    s = str(name or '').strip().lower()
+    s = re.sub(r'[\s|/\\\-_.()\[\]]+', '', s)
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه'), ('غ', 'ج')):
+        s = s.replace(a, b)
+    return s
+
+
+PLATFORM_AR = {platform_key(v): name for name, variants in PLATFORM_VARIANTS for v in variants}
+
+
 VALUE_FIELDS = (('commentator', 'commentator_ar', ('commentator_provenance',)),
                 ('referee', 'referee_ar', ('referee_ar_provenance', 'referee_latin_provenance')),
                 ('stadium', 'stadium_ar', ('stadium_ar_provenance',)))
 VALUE_FRESH_HOURS = 24
+# 2026-12-12 (parent): a fixed 24-hour window is the wrong clock for a value that is announced on the source's own
+# schedule. Measured on the served centre: the shortest gap between a name appearing and kickoff was 1.9 hours and
+# the median 46.4, so no single window can say whether a read is old. A value is `stale` when a read point has
+# passed since it was read - the points being the moment the fixture enters the lane's 7-day horizon and then
+# T-48h, T-6h and T-1h. Before any point has passed nothing is late, and a value read inside the horizon stays
+# fresh until the next point, however many hours that is.
+READ_POINTS_BEFORE_KICKOFF_H = (168, 48, 6, 1)
+
+
+def latest_read_point(kickoff, now):
+    """The most recent read point that has already passed for this fixture, as an ISO stamp, or None.
+
+    None means the fixture has no kickoff or has not reached its first point, and in both cases no read can be
+    late yet: the caller falls back to the plain age rule, which is all a row without a clock can support.
+    """
+    k = str(kickoff or '').strip()
+    if len(k) < 19:
+        return None
+    try:
+        kd = dt.datetime.strptime(k[:19], '%Y-%m-%dT%H:%M:%S')
+        nd = dt.datetime.strptime(str(now)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return None
+    passed = [kd - dt.timedelta(hours=h) for h in READ_POINTS_BEFORE_KICKOFF_H]
+    passed = [p for p in passed if p <= nd]
+    if not passed:
+        return None
+    return max(passed).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def _value_prov(rec, keys):
@@ -7229,16 +7317,19 @@ def attach_value_ages(rows, now=None):
                 state = 'missing'
             elif age is None:
                 state = 'stored'
-            elif age <= VALUE_FRESH_HOURS:
-                state = 'fresh'
             else:
-                state = 'stale'
+                point = latest_read_point(rec.get('kickoff_utc') or rec.get('kickoff_gmt'), now)
+                if point is not None:
+                    state = 'stale' if str(read)[:19] < point[:19] else 'fresh'
+                else:
+                    state = 'fresh' if age <= VALUE_FRESH_HOURS else 'stale'
             block[field] = {'value_read_at_utc': read,
                             'value_age_hours': (round(age, 1) if age is not None else None),
                             'value_state': state, 'value_source': source,
                             'value_note_ar': 'مش متاح' if state == 'missing' else None}
             counts[(field, state)] = counts.get((field, state), 0) + 1
         rec['values'] = block
+    print('value ages: %d row(s) walked, %d field(s) judged' % (len(rows), len(rows) * len(VALUE_FIELDS)))
     return counts
 
 

@@ -3594,6 +3594,11 @@ def load_referee_ar_table(path=None):
     for key, entry in (doc.get('entries') or {}).items():
         if not isinstance(entry, dict) or entry.get('state') == 'conflict':
             continue
+        if (entry.get('name_ar_source') or '').strip() != 'source':
+            # Owner rule 2026-12-12 (parent): a spelling built by transliteration is a guess written in Arabic, and a
+            # guessed referee name on screen is worse than an empty cell because nobody can tell it is wrong. The
+            # entry stays in the table as the record of what was refused; it is never published from here.
+            continue
         name_ar = (entry.get('name_ar') or '').strip()
         if not name_ar or not ARABIC_RE.search(name_ar):
             continue
@@ -3624,6 +3629,10 @@ def apply_curated_referee_ar(rec, table):
         return 0
     entry = table.get(latin.lower())
     if not entry:
+        return 0
+    if (entry.get('name_ar_source') or '').strip() != 'source':
+        # Owner rule 2026-12-12 (parent): only a spelling a source stated is published. Checked here as well as in
+        # load_referee_ar_table, because this function is the point where a name is put on a row.
         return 0
     rec['referee_ar'] = entry['name_ar']
     prov = {'source': 'data/referee_names_ar.json', 'source_label': 'data/referee_names_ar.json',

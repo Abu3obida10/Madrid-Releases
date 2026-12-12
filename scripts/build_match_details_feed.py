@@ -3216,6 +3216,10 @@ def ref_ar_lookup(name_latin):
     e = ref_ar_table().get(k)
     if not e or not e.get('name_ar') or e.get('state') == 'conflict':
         return None
+    if (e.get('name_ar_source') or '').strip() != 'source':
+        # Owner rule 2026-12-12 (parent): only a spelling a source stated reaches the screen. A transliteration stays
+        # in the table as the record of what was refused and is never handed to the build as a name.
+        return None
     return e
 
 
@@ -3349,7 +3353,7 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None):
     # NAMING RULE: for a person, Arabic only when a source states it. A
     # rule-built spelling ("ميتشايل أوليفير" for Michael Oliver) is an invented value, so it is kept
     # out of name_ar and left on the record as name_ar_generated for anyone who wants to see it.
-    if r.get('name_ar') and r.get('name_ar_source') == 'generated':
+    if r.get('name_ar') and r.get('name_ar_source') in ('generated', 'transliteration'):
         # a person's Arabic name comes from a source or it is not published. The rule-built spelling is dropped
         # rather than carried beside the Latin name: a field that exists gets drawn, and a transliteration of
         # "Michael Oliver" is not his name.

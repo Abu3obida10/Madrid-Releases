@@ -91,9 +91,12 @@ def main(write=False):
             conflicts.append({'key': k, 'name_latin': v['name_latin'],
                               'values': [s['name_ar'] for s in v['spellings'].values()]})
 
-    # hand-added entries for referees with no page pair yet (reviewed transliterations)
+    # hand-added entries for referees with no page pair yet: a spelling a person reviewed, or the record of a
+    # spelling that was refused. Owner rule 2026-12-12 (parent): a transliteration is never published, so the
+    # relabelled entries are kept here as that record instead of being dropped by the next build.
     for k, old in existing.items():
-        if k not in entries and old.get('name_ar') and old.get('name_ar_source') == 'reviewed_transliteration':
+        if k not in entries and old.get('name_ar') and old.get('name_ar_source') in ('reviewed_transliteration',
+                                                                                  'transliteration'):
             entries[k] = old
 
     doc = {
@@ -106,6 +109,8 @@ def main(write=False):
                    'source_stated': sum(1 for e in entries.values() if e.get('name_ar_source') == 'source'),
                    'reviewed_transliteration': sum(1 for e in entries.values()
                                                    if e.get('name_ar_source') == 'reviewed_transliteration'),
+                   'transliteration': sum(1 for e in entries.values()
+                                          if e.get('name_ar_source') == 'transliteration'),
                    'conflict': sum(1 for e in entries.values() if e.get('state') == 'conflict')},
         'conflicts': conflicts,
         'entries': entries,

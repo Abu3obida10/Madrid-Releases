@@ -23,15 +23,20 @@ class TheCuratedTableFillsOnlyWhatItKnows(unittest.TestCase):
         self.assertGreater(len(self.table), 10, 'data/referee_names_ar.json is missing or empty')
 
     def test_a_latin_name_takes_the_curated_arabic(self):
-        rec = {'referee_latin': 'Lewis Smith'}
+        # the entry is taken from the table's own source-stated rows, so the test measures the rule and not which
+        # names happen to be in the file today (owner rule 2026-12-12: only a stated spelling is published).
+        latin = next((e['name_latin'] for e in self.table.values() if e.get('name_ar_source') == 'source'), None)
+        self.assertIsNotNone(latin, 'the table holds no source-stated entry to test with')
+        rec = {'referee_latin': latin}
         self.assertEqual(1, B.apply_curated_referee_ar(rec, self.table))
-        self.assertEqual('لويس سميث', rec['referee_ar'])
         prov = rec['referee_ar_provenance']
         self.assertEqual('data/referee_names_ar.json', prov['source'])
         self.assertIn(prov['name_ar_source'], ('source', 'reviewed_transliteration'))
 
     def test_the_lookup_folds_case_because_the_table_key_is_folded(self):
-        rec = {'referee_latin': 'lewis smith'}
+        latin = next((e['name_latin'] for e in self.table.values() if e.get('name_ar_source') == 'source'), None)
+        self.assertIsNotNone(latin, 'the table holds no source-stated entry to test with')
+        rec = {'referee_latin': latin.upper()}
         self.assertEqual(1, B.apply_curated_referee_ar(rec, self.table))
 
     def test_a_name_the_table_does_not_hold_is_left_alone(self):
@@ -45,17 +50,28 @@ class TheCuratedTableFillsOnlyWhatItKnows(unittest.TestCase):
         self.assertEqual(0, B.apply_curated_referee_ar(rec, self.table))
         self.assertEqual('موجود', rec['referee_ar'])
 
-    def test_a_reviewed_spelling_carries_its_reviewer_and_no_invented_read_time(self):
-        table = {'x': {'name_ar': 'إكس', 'name_ar_source': 'reviewed_transliteration',
-                       'reviewed_at': '2026-12-11', 'reviewed_by': 'instinct agent',
+    def test_a_transliteration_is_never_published(self):
+        # Owner rule 2026-12-12 (parent): a spelling built by transliteration is a guess written in Arabic and is
+        # worse than the Latin it came from, because it looks like a name the source printed. The entry keeps its
+        # record in the table and the row publishes no Arabic at all.
+        table = {'x': {'name_ar': 'إكس', 'name_ar_source': 'transliteration',
                        'source_url': 'u', 'read_at_utc': None, 'name_latin': 'X'}}
         rec = {'referee_latin': 'X'}
-        B.apply_curated_referee_ar(rec, table)
+        self.assertEqual(0, B.apply_curated_referee_ar(rec, table))
+        self.assertIsNone(rec.get('referee_ar'))
+        self.assertNotIn('referee_ar_provenance', rec)
+
+    def test_a_source_stated_spelling_carries_its_page_and_read_time(self):
+        table = {'x': {'name_ar': 'إكس', 'name_ar_source': 'source',
+                       'source_url': 'https://www.ysscores.com/ar/referee/1/X',
+                       'read_at_utc': '2026-12-12T17:00:00Z', 'name_latin': 'X'}}
+        rec = {'referee_latin': 'X'}
+        self.assertEqual(1, B.apply_curated_referee_ar(rec, table))
         prov = rec['referee_ar_provenance']
-        self.assertNotIn('read_at_utc', prov, 'a read time the entry does not carry is never written')
-        self.assertEqual('instinct agent', prov['reviewed_by'])
+        self.assertEqual('source', prov['name_ar_source'])
+        self.assertEqual('2026-12-12T17:00:00Z', prov['read_at_utc'])
         self.assertTrue(B.referee_witnessed(rec))
-        self.assertEqual('review', B.referee_witness_kind(rec))
+        self.assertEqual('page', B.referee_witness_kind(rec))
 
     def test_a_spelling_with_neither_a_page_nor_a_review_is_not_witnessed(self):
         rec = {'referee_ar': 'اسم', 'referee_ar_provenance': {'source': 'referee_ar_filled.json'}}

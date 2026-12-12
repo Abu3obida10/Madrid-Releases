@@ -1246,21 +1246,6 @@ def apply_live(rec, lv, tick, now=None):
     if _tick_live and not final and not void and _says_upcoming:
         rec['status'] = 'live'
 
-    # 2026-12-12 (parent): a row whose kickoff is behind it and that has not been read since cannot keep claiming to
-    # be upcoming. Measured at 12:18Z: 40 rows published an upcoming status on a kickoff that had already passed - 15
-    # never read after their kickoff, 25 read after it and still carrying nothing, and none of the 40 with a score.
-    # `status` on its own says "upcoming"; kickoff_utc and read_at_utc together say the claim is stale, and a screen
-    # that reads only the status shows a match played six days ago as one still to come. Such a row publishes as
-    # 'unknown' rather than disappearing: the fixture is real, its state is not known.
-    if (not final and not void and not _tick_live
-            and str(rec.get('status') or '').strip().lower() in ('', 'not_started', 'scheduled', 'none')
-            and _kickoff_passed(rec.get('kickoff_utc'), now or now_utc())
-            and str(rec.get('read_at_utc') or '') < str(rec.get('kickoff_utc') or '')):
-        rec['status'] = 'unknown'
-        rec['status_note'] = ('kickoff passed and this row has not been read since %s; its state is not known'
-                              % (rec.get('read_at_utc') or 'ever'))
-        rec['kickoff_passed_unread'] = True
-
     # How far the published kickoff sits from the one the tick's own minute implies. Published beside the row and
     # never used to move kickoff_utc: the arithmetic depends on where in the match the read landed, so it is
     # evidence to look at, not a correction. kickoff_source keeps its meaning, a page, and is not touched.

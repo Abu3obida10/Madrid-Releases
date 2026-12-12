@@ -219,6 +219,21 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             'Madrid50k', 'Akhbar_Alkora', 'mercato077', 'Milan_Arabic', 'Arsenal_Arabic_Channel',
             'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'd_s29',
             'ml3bcom1',
+            # 2026-12-13 (owner via parent 01:37): the goal channels carry news as well as goals, so they are read
+            # here as news desks with the same reader. magicoo3 and Offsideahdaff were already on the list; the
+            # rest are added once and measured - a channel that does not answer is recorded in
+            # CHANNELS_UNREADABLE with its state and stays out of the read total, never counted as a desk that
+            # answered and brought nothing.
+            'MEDIAYSMSPORTS1',
+            'FASTERGOALEGYY',
+            'fastergoal30',
+            'live134e',
+            'OffsideOffside1',
+            'Koortk_Goals',
+            'SPLHD0',
+            'CounterAttackGoals',
+            'Gool_match1',
+            'FCBALARABI',
             # measured 2026-12-09 16:54Z, one GET on t.me/s/AlNassr: 13 posts on the preview, 5 inside 24h, 10
             # with real text, 11 of 13 headlines Arabic, newest 15:59Z. Twenty candidate names were tried; this
             # is the only one that carried posts at all.

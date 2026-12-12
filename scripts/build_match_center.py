@@ -1151,6 +1151,13 @@ def apply_kickoff_record_repairs(rows, repairs):
             # the record that moved the time is the one that was wrong, so it goes with the move; the entry below
             # writes the record the row carried before it
             rec['kickoff_sources'] = []
+            # Owner 2026-12-12 (parent 18:16): the time was corrected and its source was not, so the row said
+            # `listing_read` about a value no listing read this cycle. The whole kickoff work rests on every time
+            # saying where it came from; a restore that keeps the old kind solves it on paper and breaks it in fact.
+            # `kickoff_source_conflicts.rule_breaks` went 0 -> 3 on exactly these rows.
+            rec['kickoff_source_kind'] = RESTORED_KIND
+            rec['restored_from_utc'] = rep.get('read_at_utc')
+            rec['restored_from_commit'] = rep.get('restored_from_commit')
             counts['restored'] += 1
         if rec.get('kickoff_sources'):
             # A row that already carries this very transcription was not recorded by a lane: the previous build put
@@ -2571,6 +2578,11 @@ def same_transponder(a, b):
     if fa is None or fb is None:
         return a.get('satellite') == b.get('satellite')
     return abs(float(fa) - float(fb)) <= 1
+
+
+# A time that came back from a published file is not a read of any page this cycle: it says so, and it names
+# the file and the commit it came from.
+RESTORED_KIND = 'restored_from_published'
 
 
 def guard_channels_array(out, prev_rows):

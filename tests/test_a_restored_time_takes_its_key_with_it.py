@@ -23,7 +23,7 @@ def repair(**over):
     e = {'match_key': '2026-12-14|07:00|ys:517894|ys:687954', 'kind': 'restore_time',
          'wrong_value_utc': '2026-12-14T07:00:00Z', 'value_utc': '2026-12-14T18:00:00Z',
          'url': 'https://www.ysscores.com/ar/match_date_to?December 14,2026',
-         'read_at_utc': '2026-12-08T12:32:25Z', 'source': 'ysscores'}
+         'read_at_utc': '2026-12-08T12:32:25Z', 'source': 'ysscores', 'restored_from_commit': 'e2ea4151'}
     e.update(over)
     return e
 
@@ -36,6 +36,11 @@ class RestoreTime(unittest.TestCase):
         self.assertEqual(rows[0]['match_key'], '2026-12-14|18:00|ys:517894|ys:687954')
         self.assertEqual(counts['restored'], 1)
         self.assertEqual(rows[0]['kickoff_sources'][0]['value_utc'], '2026-12-14T18:00:00Z')
+        # the time and its source move together: a restored value is not a listing read, and the row says which
+        # file and commit it came from. Measured 2026-12-12: kickoff_source_conflicts.rule_breaks went 0 -> 3 on
+        # exactly these rows while the time was right and the kind still said listing_read.
+        self.assertEqual(rows[0]['kickoff_source_kind'], 'restored_from_published')
+        self.assertEqual(rows[0]['restored_from_commit'], 'e2ea4151')
 
     def test_a_row_that_moved_on_its_own_is_left_alone(self):
         # the entry names one wrong value; a row sitting on anything else is not the row it describes

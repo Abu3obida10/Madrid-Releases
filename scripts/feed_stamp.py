@@ -22,7 +22,7 @@ import subprocess
 # definition of a write stamp: the served header and the writing revision describe the write, not the rows, so a
 # re-stamp of them is not a content change and must not move updated_at.
 from stamp_fields import (WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS, ATTEMPT_FIELDS,
-                          READ_CLOCK_FIELD, READ_CLOCK_FIELDS)
+                          READ_CLOCK_FIELD, READ_CLOCK_FIELDS, CONTENT_STAMP_FIELD)
 
 STAMP_FIELDS = WRITE_STAMPS
 
@@ -62,6 +62,29 @@ def code_sha(directory=None):
         return None
     sha = raw.decode("utf-8", "replace").strip()
     return sha if len(sha) == 40 else None
+
+
+def stamp_gate(before, after, content=None):
+    """Refuse a write whose body moved while its content stamp stood.
+
+    Owner 2026-12-13: the served channels_frequencies.json carried `updated` at 21:42:08Z and `updated_at` at
+    20:30:00Z in the same document, so a reader asking "is this file current" got a different answer depending on
+    which name it happened to read. A writer that stamps by hand can produce that shape; this is the check that
+    stops it. Returns True when the write is allowed, raises when the body moved and `content_updated_at` did not.
+    """
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return True
+    # the read clock is not content: a cycle that read and found nothing new moves it and nothing else, and that
+    # write must not look like a body change to this gate
+    narrow = content or (lambda d: d)
+    if narrow(_without_read_clock(body(before))) == narrow(_without_read_clock(body(after))):
+        return True
+    b, a = before.get(CONTENT_STAMP_FIELD), after.get(CONTENT_STAMP_FIELD)
+    if a == b:
+        raise AssertionError(
+            'content changed but %s did not move (still %s): a stamp that stands still while the rows move is a '
+            'stamp that lies' % (CONTENT_STAMP_FIELD, a))
+    return True
 
 
 def _load(path):
@@ -304,6 +327,9 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     else:
         for f in stamp_fields:
             doc.pop(f, None)
+    # the gate runs on the document as it will be written, with the same narrowing the change test used: a caller
+    # that declared which fields are content cannot be failed by a field it excluded on purpose
+    stamp_gate(before, doc, content=content)
     tmp = path + ".tmp"
     with io.open(tmp, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)

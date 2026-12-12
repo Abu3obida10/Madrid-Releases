@@ -17,6 +17,12 @@ STAMP_FIELDS = ("updated", "updated_at", "generated_at", "generated", "generated
 
 # The pair this repo's writers move by default, and the second name a file may carry for the same instant.
 WRITE_STAMPS = ("updated", "updated_at")
+
+# 2026-12-13 (owner): the name that says what it is. `updated` and `updated_at` are the two names the tree already
+# carries for this instant; neither says whether it moved because the rows moved or because the writer re-stamped.
+# `content_updated_at` is set by the same call to the same instant, and it is the name a gate compares.
+CONTENT_STAMP_FIELD = "content_updated_at"
+WRITE_STAMPS = WRITE_STAMPS + (CONTENT_STAMP_FIELD,)
 MIRROR_FIELDS = ("generated_at",)
 
 # Service fields: written by the writer, describing the write rather than the rows. Each group keeps its own name

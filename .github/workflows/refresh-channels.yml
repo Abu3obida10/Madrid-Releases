@@ -23,6 +23,8 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  # 2026-12-12 (parent): the lane watchdog asks GitHub for each lane's last run, so it needs to read them.
+  actions: read
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -43,35 +45,67 @@ jobs:
       # not silent for long - the whole repository stops committing - and it is a different failure from this one,
       # which was one lane of six.
       - name: Every lane published inside three of its own cadences
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import datetime, json, sys
           stamp = json.load(open('cycle_stamp.json', encoding='utf-8'))
           lanes = stamp.get('lanes') or {}
-          if not lanes:
-              print('::error::cycle_stamp.json carries no lanes: nothing can be watched')
-              sys.exit(1)
+          # 2026-12-12 (parent): cycle_stamp's last_run_at is the FILE's own clock, not the lane's run. scores sat at
+          # 2026-12-11T22:58:59Z for 106 minutes while live-lane-mirror ran green every three minutes - a guard on
+          # that number is red every quiet night and teaches people to ignore it. Two facts, printed separately:
+          # what the file says, and when the lane last ran. The verdict is the RUN.
+          import json, os, subprocess, sys
+          import datetime
+          LANE_WORKFLOW = {
+              'scores': 'live-lane-mirror.yml',
+              'channels': 'refresh-channels-live.yml',
+              'lineups': 'refresh-lineups.yml',
+              'stats': 'refresh-stats.yml',
+              'kickoff': 'kickoff-reread.yml',
+          }
+          repo = os.environ.get('GITHUB_REPOSITORY', '')
           now = datetime.datetime.now(datetime.timezone.utc)
-          stale = []
+          def last_run(wf):
+              try:
+                  out = subprocess.run(['gh', 'api', 'repos/%s/actions/workflows/%s/runs?per_page=1' % (repo, wf)],
+                                       capture_output=True, text=True, timeout=30).stdout
+                  r = (json.loads(out).get('workflow_runs') or [None])[0]
+                  return r
+              except Exception as exc:                                  # noqa: BLE001
+                  return {'_error': str(exc)[:80]}
+          red = []
+          print('%-10s %-22s %-9s %-8s %s' % ('lane', 'file last_run_at', 'age(min)', 'run age', 'last run'))
           for name in sorted(lanes):
               lane = lanes[name] or {}
               last = lane.get('last_run_at')
               cadence = int(lane.get('cadence_min') or 30)
-              if not last:
-                  stale.append((name, None, cadence))
+              fage = None
+              if last:
+                  fage = (now - datetime.datetime.fromisoformat(last.replace('Z', '+00:00'))).total_seconds() / 60
+              wf = LANE_WORKFLOW.get(name)
+              run = last_run(wf) if wf else None
+              if not wf:
+                  print('%-10s %-22s %-9s %-8s no workflow mapped - judged on the file only' % (name, last, '%.0f' % fage if fage is not None else '?'))
+                  if fage is None or fage > 3 * cadence:
+                      red.append('%s has no mapped workflow and its file is %s minutes old' % (name, 'never' if fage is None else '%.0f' % fage))
                   continue
-              at = datetime.datetime.fromisoformat(last.replace('Z', '+00:00'))
-              age = (now - at).total_seconds() / 60
-              print('%-10s last published %s, %4.0f minutes ago (cadence %d min)' % (name, last, age, cadence))
-              if age > 3 * cadence:
-                  stale.append((name, age, cadence))
-          if stale:
-              for name, age, cadence in stale:
-                  if age is None:
-                      print('::error::%s has never published a run time' % name)
-                  else:
-                      print('::error::%s has not published for %.0f minutes, three cadences of %d' % (name, age, cadence))
+              if not run or run.get('_error') or not run.get('created_at'):
+                  print('%-10s %-22s %-9s %-8s UNREADABLE (%s)' % (name, last, '%.0f' % fage if fage is not None else '?', '-', (run or {}).get('_error') or 'no runs'))
+                  red.append('%s: the last run of %s could not be read' % (name, wf))
+                  continue
+              rage = (now - datetime.datetime.fromisoformat(run['created_at'].replace('Z', '+00:00'))).total_seconds() / 60
+              print('%-10s %-22s %-9s %-8s %s %s' % (name, last, '%.0f' % fage if fage is not None else '?', '%.0f' % rage,
+                                                    run.get('conclusion') or run.get('status'), wf))
+              if rage > 3 * cadence:
+                  red.append('%s: %s last ran %.0f minutes ago, three cadences of %d' % (name, wf, rage, cadence))
+              elif (run.get('conclusion') or '') not in ('success', '') and run.get('status') == 'completed':
+                  red.append('%s: %s last run ended %s' % (name, wf, run.get('conclusion')))
+          if red:
+              for r in red:
+                  print('::error::' + r)
               sys.exit(1)
           PY
       - name: Unit tests

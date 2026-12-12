@@ -143,7 +143,7 @@ def main():
     fixtures = {m['match_key']: m for m in centre.get('matches') or []}
     events = {r['match_key']: r for r in mapping.get('rows') or []}
     taken = existing_shard_names()
-    written = kept = skipped_partial = 0
+    written = kept = skipped_partial = superseded = 0
     conflicts = []
     for row in source.get('rows') or []:
         key = row.get('match_key')
@@ -156,27 +156,53 @@ def main():
             continue
         name = shard_name(key, taken)
         path = os.path.join(args.lineups, name)
+        lu = row['lineups']
+        ours = [lu['home'].get('formation'), lu['away'].get('formation')]
         if os.path.exists(path):
-            kept += 1
             try:
                 current = load(path)
             except (OSError, ValueError):
                 current = {}
-            lu = row['lineups']
-            if current.get('lineup_source') and current.get('lineup_source') != 'espn':
+            kept_source = current.get('lineup_source')
+            if kept_source == 'espn':
+                # ours already: rewritten below with the newer read
+                pass
+            elif kept_source:
                 theirs = [((current.get(s) or {}).get('formation')) for s in ('home', 'away')]
-                ours = [lu['home'].get('formation'), lu['away'].get('formation')]
                 if theirs != ours:
+                    # a real disagreement on the shape: the sheet on disk stays the one shown, and the row goes to
+                    # the conflict list for a decision. ESPN does not settle it by being newer.
                     conflicts.append({
                         'match_key': key,
-                        'kept_source': current.get('lineup_source'),
+                        'competition_ar': fixture.get('competition_ar'),
+                        'home_ar': fixture.get('home_ar'),
+                        'away_ar': fixture.get('away_ar'),
+                        'kept_source': kept_source,
                         'kept_formation': theirs,
                         'espn_formation': ours,
+                        'kept_file': os.path.relpath(path, ROOT),
                         'espn_source_url': row.get('source_url'),
                         'espn_read_at_utc': row.get('read_at_utc'),
-                        'note': 'the shard on disk is left as it is; the two sources disagree on the shape',
+                        'state': 'awaiting_decision',
+                        'note': ('both sources carry eleven a side and disagree on the formation; the sheet on disk '
+                                 'is still the one shown until a decision names the winner'),
                     })
-            continue
+                    kept += 1
+                    continue
+                # agreement on the shape: the ESPN sheet becomes the one shown, and the old file records that it
+                # was replaced rather than being deleted - the data it carried stays readable
+                superseded += 1
+                current['superseded_by'] = 'espn'
+                current['superseded_at_utc'] = now
+                current['superseded_by_source_url'] = row.get('source_url')
+                if args.write:
+                    with open(path, 'w', encoding='utf-8') as f:
+                        json.dump(current, f, ensure_ascii=False, indent=1)
+                        f.write('\n')
+                name = shard_name(key + '|espn', taken)
+                path = os.path.join(args.lineups, name)
+        else:
+            kept += 0
         doc = {
             'schema': 'match-lineup/1',
             'match_key': key,
@@ -237,8 +263,9 @@ def main():
                        'built_at': now, 'counts': {'conflicts': len(conflicts)}, 'rows': conflicts},
                       f, ensure_ascii=False, indent=1)
             f.write('\n')
-    print('%s: espn shards %d, kept a sheet another source wrote %d, partial sheets skipped %d, conflicts %d'
-          % ('wrote' if args.write else 'would write', written, kept, skipped_partial, len(conflicts)))
+    print('%s: espn shards %d, superseded an older sheet %d, kept a sheet another source wrote %d, '
+          'partial sheets skipped %d, conflicts %d'
+          % ('wrote' if args.write else 'would write', written, superseded, kept, skipped_partial, len(conflicts)))
     return 0
 
 

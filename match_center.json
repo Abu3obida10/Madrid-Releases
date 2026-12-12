@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-12T13:55:08Z",
+ "updated_at": "2026-12-12T14:00:40Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -39393,9 +39393,9 @@
    "round_source": "frozen_2026-12-10"
   },
   {
-   "match_key": "2026-12-14|18:00|ys:101745|ys:139526",
+   "match_key": "2026-12-14|09:00|ys:101745|ys:139526",
    "date": "2026-12-14",
-   "kickoff_utc": "2026-12-14T18:00:00Z",
+   "kickoff_utc": "2026-12-14T09:00:00Z",
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": "الجولة 11",
@@ -39425,11 +39425,10 @@
    "read_at_utc": "2026-12-05T23:06:52Z",
    "note": "Round 11, 20:00 Cairo; ys 5996785 title confirms الدوري المصري. Carried so the card rolls on after the CAF tie.",
    "commentators": [],
-   "canon": "2026-12-14T18:00:00Z|ys:101745|ys:139526",
+   "canon": null,
    "legacy_keys": [
     "2026-12-14|18:00|ys:101605|ys:139526",
-    "2026-12-14|18:00|al-ahly-egypt|petrol-asyut",
-    "2026-12-14|09:00|ys:101745|ys:139526"
+    "2026-12-14|18:00|al-ahly-egypt|petrol-asyut"
    ],
    "broadcast_scope": null,
    "channel_primary": null,
@@ -39496,7 +39495,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T12:37:07Z"
+    "first_read_at_utc": "2026-12-12T14:00:40Z"
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
@@ -39543,7 +39542,7 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
-     "read_at_utc": "2026-12-12T12:37:07Z",
+     "read_at_utc": "2026-12-12T14:00:40Z",
      "value_utc": "2026-12-14T09:00:00Z",
      "match_id": "5996785",
      "source_display_zone": "Asia/Riyadh",
@@ -39623,17 +39622,18 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-14T18:00:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
-   "kickoff_corrected_note": "the row published 2026-12-14T18:00:00Z under 2026-12-14|18:00|ys:101745|ys:139526; the read of https://www.ysscores.com/ar/match_date_to?December 14,2026 at 2026-12-12T12:37:07Z states 2026-12-14T09:00:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-14T18:00:00Z under 2026-12-14|18:00|ys:101745|ys:139526; the read of https://www.ysscores.com/ar/match_date_to?December 14,2026 at 2026-12-12T14:00:40Z states 2026-12-14T09:00:00Z",
    "kickoff_corrected_gap_minutes": -540,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-14|09:00|ys:101745|ys:139526",
-     "why": "kickoff 2026-12-14 09:00 is not the row's 2026-12-14 18:00"
+     "key": "2026-12-14|18:00|ys:101745|ys:139526",
+     "why": "retired by a kickoff correction to 2026-12-14T09:00:00Z; the old key names the old time"
     }
    ],
    "match_key_previous": "2026-12-14|09:00|ys:101745|ys:139526",
-   "kickoff_state": "unrecorded",
-   "round_source": "frozen_2026-12-10"
+   "kickoff_state": "single_source",
+   "round_source": "frozen_2026-12-10",
+   "rekeyed_from": "2026-12-14|18:00|ys:101745|ys:139526"
   },
   {
    "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
@@ -241997,7 +241997,7 @@
   }
  ],
  "commentators_checked_at": "2026-12-12T13:13:32Z",
- "updated": "2026-12-12T13:55:08Z",
+ "updated": "2026-12-12T14:00:40Z",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-12T13:55:08Z",
@@ -242668,7 +242668,7 @@
    }
   ]
  },
- "built_from_sha": "4c5e1ee4d5601428c9958a68ef74a02da327343a",
+ "built_from_sha": "c130b1d486d6597b549e7b86b4f138869b4aeeb0",
  "carried_no_read": {
   "carried": 343,
   "no_read": 159,

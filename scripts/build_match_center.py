@@ -5579,6 +5579,34 @@ def label_provenance(rec, lv, ch):
     back_commentator_state(rec, ch)
 
 
+COMMENTATOR_STATE_CLEARED = {'rows': 0, 'with_evidence': 0, 'kept_by_own_evidence': 0}
+
+
+def commentator_own_evidence(rec):
+    """The read a row's own state names, as provenance, or None when the row names no read.
+
+    2026-12-12 (parent): 414 rows lost their `commentator_state` at 23:50Z and 411 of them went to null. The states
+    had been written by the 22:15Z commentator pass with their own evidence on the row - the page, when it was read,
+    and why the state is what it is - and none of it was `commentator_provenance`, which is the one key
+    `back_commentator_state` looked for. So a row that could prove its state was cleared exactly like the 2026-12-09
+    defaults that rule was written for. A state with its own read behind it is not a default: the read is the
+    provenance, and the rule's job is to find it, not to require one particular spelling of it.
+    """
+    if not isinstance(rec, dict):
+        return None
+    page = str(rec.get('commentator_page_url') or '').strip()
+    read_at = str(rec.get('commentator_read_at_utc') or '').strip()
+    why = str(rec.get('state_reason') or '').strip()
+    if not (page or read_at or why):
+        return None
+    prov = {'source': str(rec.get('source') or 'the row\'s own read')[:120], 'source_label': page[:200] or None}
+    if read_at:
+        prov['read_at_utc'] = read_at
+    if why:
+        prov['state_reason'] = why[:200]
+    return prov
+
+
 def back_commentator_state(rec, ch):
     """Give a state its provenance back, or take the state away when there is no read behind it.
 
@@ -5590,11 +5618,18 @@ def back_commentator_state(rec, ch):
     """
     if not (rec or {}).get('commentator_state') or (rec or {}).get('commentator_provenance'):
         return rec
+    own = commentator_own_evidence(rec)
+    if own:
+        rec['commentator_provenance'] = own
+        rec.pop('commentator_state_absent', None)
+        COMMENTATOR_STATE_CLEARED['kept_by_own_evidence'] += 1
+        return rec
     srcs = sorted({str(s) for p in ((ch or {}).get('pairs') or []) for s in (p.get('sources') or []) if s})
     if srcs:
         rec['commentator_provenance'] = {'source': 'match_channels_pairs',
                                          'source_label': ', '.join(srcs)[:200]}
     else:
+        COMMENTATOR_STATE_CLEARED['rows'] += 1
         rec['commentator_state'] = None
         # a state that goes away names why it went. "no state" and "cleared" are two different rows, and a reader
         # that sees only the null cannot tell them apart. 0100: this line cleared the state and wrote nothing
@@ -7477,6 +7512,17 @@ def main(argv=None):
     # name in `channel_ar` and 24 of them are Latin brand names; the rule moves them to `channel_latin` and says the
     # Arabic is missing. The count is printed: a sweep that reaches no row is a sweep that proves nothing.
     _af = arabic_fields.report('match_center', arabic_fields.scrub(doc))
+    # 2026-12-12 (parent): the counter at the point of failure. A build that clears a state has to say how many rows
+    # it cleared and how many of them could prove their state, because the 23:50Z run cleared 414 rows and printed
+    # nothing about it - the only trace was `commentator_state_absent` on the rows afterwards, and by then the
+    # served file was wrong. A row with its own read behind its state is never cleared by this build now; if one
+    # ever is, this line goes red instead of the row going quiet.
+    _cs = COMMENTATOR_STATE_CLEARED
+    print('commentator_state: %d row(s) kept their state on their own read | %d cleared (of which %d had evidence)'
+          % (_cs['kept_by_own_evidence'], _cs['rows'], _cs['with_evidence']))
+    if _cs['with_evidence']:
+        print('::error:: %d row(s) carried a commentator_state with its own read and lost it - a state with evidence '
+              'is not a default' % _cs['with_evidence'])
     changed, marker = save_feed(CENTER, doc)
     _glyph = arabic_fields.normalise_arabic_letters(doc)
     print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'

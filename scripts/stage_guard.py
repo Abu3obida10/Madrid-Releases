@@ -67,8 +67,13 @@ def install_hook():
     """Fast feedback: guard every commit in this job, not only the one a workflow remembers to wrap."""
     hook = os.path.join('.git', 'hooks', 'pre-commit')
     os.makedirs(os.path.dirname(hook), exist_ok=True)
+    # 2026-12-12 22:12 (parent): the hook ran `python3 scripts/stage_guard.py --check`, a path relative to whatever
+    # tree the commit happens in. In a temporary fixture repo that has no scripts/ the commit dies with
+    # "can't open file '/tmp/tmpXXXX/scripts/stage_guard.py'", which is how refresh-match-table failed runs 1247 and
+    # 1249 six push attempts in a row. The hook carries the absolute path of the guard that installed it.
+    guard = os.path.abspath(__file__)
     with open(hook, 'w') as fh:
-        fh.write('#!/bin/sh\nexec python3 scripts/stage_guard.py --check\n')
+        fh.write('#!/bin/sh\nexec python3 %s --check\n' % guard)
     os.chmod(hook, 0o755)
     print('stage_guard: pre-commit hook installed')
 

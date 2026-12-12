@@ -1335,6 +1335,50 @@ def attach_star_photo_from_lineup(doc):
     return attached
 
 
+def drop_banned_player_numbers(doc):
+    """The numbers beside a player's name go when the page they were read off is one this project refuses.
+
+    Measured over the 1,454 served documents at 2026-12-11T10:28:23Z: 4,401 star rows, and every one of them
+    carries `value_source_banned_host: www.fotmob.com` beside a `numbers` block - the season goals, assists and
+    rating that the screen prints as the match's top players. Knowing and publishing anyway is the worst version of
+    this: the file records its own violation and nothing acts on it. 365scores, the source this lane is allowed to
+    read, publishes no rating at all, so the honest state is that we do not have ratings and the screen says so.
+
+    The test is the row's own marker, not the block's: measured on the served document
+    `2026_12_10_17_45_ys_9752_ys_7758` at 2026-12-12, `players.home` carried the banned marker with a `rating` of
+    8.02 beside a name, while `players.away` carried no marker and `numbers` read from the 365 game endpoint. A rule
+    that read the block would have taken the permitted side's goals and minutes with it.
+    """
+    dropped = 0
+    players = (doc or {}).get('players')
+    if not isinstance(players, dict):
+        return 0
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = {}
+        doc['absent'] = absent
+    for side in ('home', 'away'):
+        block = players.get(side)
+        if not isinstance(block, dict):
+            continue
+        rows = block.get('stars') or []
+        for i, r in enumerate(rows):
+            if not isinstance(r, dict):
+                continue
+            banned = r.get('value_source_banned_host') or (r.get('source_url') == 'not_permitted_source')
+            if not banned or 'numbers' not in r:
+                continue
+            r.pop('numbers', None)
+            dropped += 1
+            absent['players.%s.stars.%d.numbers' % (side, i)] = (
+                'not_permitted_source: the numbers beside this name were read from a page this project refuses to '
+                'publish, and the permitted source states no rating for any player')
+        if rows and not any(isinstance(r, dict) and 'numbers' in r for r in rows):
+            block['numbers_absent'] = ('not_permitted_source: the permitted source publishes no rating, and the '
+                                       'page that carried one is excluded')
+    return dropped
+
+
 def drop_internal_stop_markers(doc):
     """Take the two internal markers out of `stopped_removed`, and out of the file.
 
@@ -10514,6 +10558,7 @@ def main():
         if carry_h2h_provenance(_doc, (h2h or {}).get(_mk)):
             cleared += 1
         cleared += drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
+        cleared += drop_banned_player_numbers(_doc)
         # Owner 2026-12-12: a side of `teams` that carries a crest and no club name says why, on the documents this
         # build builds AND the ones it carries - the carried ones reach this funnel for exactly this reason. The name
         # is the key the coach and the Arabic name hang off, and 77 served sides said nothing at all about why theirs

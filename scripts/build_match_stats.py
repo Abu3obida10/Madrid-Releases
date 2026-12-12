@@ -2473,6 +2473,25 @@ def main():
     if len(_pub_empty) != len([m for m in kept.values()
                                if m.get('state') != 'id_unverified' and not m.get('stats')]):
         print('stats empty: THE TWO NUMBERS DISAGREE - the count is not the file')
+    # 2026-12-12 20:31 (parent): `test_stats_join_key` refuses a build with a duplicate match_key and the refusal
+    # named only the count - 398 rows, 397 keys. A count cannot say which key doubled or which two rows wrote it, so
+    # the next step was a guess about a file that is generated every five minutes. This prints the key and both
+    # rows' identity fields before anything is written, and it prints the number of rows it looked at.
+    _seen_keys, _dup = {}, []
+    for _m in kept.values():
+        _k = str(_m.get('match_key') or '')
+        if not _k:
+            continue
+        if _k in _seen_keys:
+            _dup.append((_k, _seen_keys[_k], _m))
+        else:
+            _seen_keys[_k] = _m
+    print('STATS_DUPLICATE_KEYS looked at %d row(s) with a key | duplicate key(s): %d%s'
+          % (len(kept), len(_dup),
+             ''.join('\n   %s | row A: state=%s kickoff=%s updated=%s | row B: state=%s kickoff=%s updated=%s'
+                     % (k, (a.get('state') or '-'), (a.get('kickoff_utc') or '-'), (a.get('updated') or '-'),
+                        (b.get('state') or '-'), (b.get('kickoff_utc') or '-'), (b.get('updated') or '-'))
+                     for k, a, b in _dup[:6])))
     _stats_key_ignored = published_state.stats_key_ignored({'matches': list(kept.values())})
     _stat_value_not_numeric = published_state.stat_value_not_numeric({'matches': list(kept.values())})
     doc = {

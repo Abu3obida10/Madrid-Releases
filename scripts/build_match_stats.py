@@ -341,7 +341,7 @@ def withdraw_ceiling_ok(withdrawn_rows, ceiling=WITHDRAW_CEILING):
 
 def guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
                  prev_row_count, row_count, orphan_count, withdrawn_ids=0,
-                 orphan_ids=0, orphan_stats=0):
+                 orphan_ids=0, orphan_stats=0, scope_ids=0, scope_stats=0, scope_count=0):
     """A field that covers fewer rows after a run means this build dropped something: publish nothing.
 
     A row withdrawn for a wrong id is an accounted drop, not a lost one: it counts towards what the file
@@ -355,9 +355,9 @@ def guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_sta
     the id and the stats tests refusing forever over a loss that had not happened: one fact, measured the same way on
     all three counts. What the file carried is what it still serves, plus what it withdrew, plus what it moved.
     """
-    return not (after_ids + withdrawn_ids + orphan_ids < before_ids
-                or after_stats + withdrawn_stats + orphan_stats < before_stats
-                or row_count < prev_row_count - orphan_count)
+    return not (after_ids + withdrawn_ids + orphan_ids + scope_ids < before_ids
+                or after_stats + withdrawn_stats + orphan_stats + scope_stats < before_stats
+                or row_count < prev_row_count - orphan_count - scope_count)
 
 
 def apply_identity(kept, ident):
@@ -1327,6 +1327,47 @@ def merge_h2h(built, previous, carried_from):
     return built + carried, len(carried)
 
 
+def load_scope_dropped(root):
+    """The keys the centre recorded as outside the followed competitions, and how many rows were read.
+
+    2026-12-12 (publisher): `data/scope_dropped.json` is the centre's own record of the fixtures it refused, with
+    the reason beside each key. A stats row for one of them is a row the app cannot key and must not be served,
+    so the builder reads that record instead of keeping a second opinion about what is in scope.
+    Returns (keys, rows_read, note); a file that cannot be read drops nothing and says so.
+    """
+    path = os.path.join(root, 'data', 'scope_dropped.json')
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except FileNotFoundError:
+        return set(), 0, 'file missing'
+    except Exception as e:
+        return set(), 0, 'unreadable: %s' % e
+    rows = doc.get('rows') or []
+    keys = set()
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if str(r.get('reason') or '') != 'out_of_scope_34':
+            continue
+        k = str(r.get('match_key') or '')
+        if k:
+            keys.add(k)
+    return keys, len(rows), 'ok'
+
+
+def drop_out_of_scope(kept, scope_keys, centre_keys):
+    """Remove the rows whose fixture the centre dropped as out of scope, and return the keys removed.
+
+    A key the centre carries is never dropped, whatever the scope record says about an older fixture at that key:
+    the centre is the one that decides what the app can show, and it is read at the same moment as the record.
+    """
+    gone = [k for k in list(kept) if k in scope_keys and k not in centre_keys]
+    for k in gone:
+        kept.pop(k, None)
+    return gone
+
+
 def apply_competition_labels(rows, centre):
     """Give every stats row the competition the centre publishes for its key, and say where the label came from.
 
@@ -2225,6 +2266,18 @@ def main():
     _labelled, _untouched = apply_competition_labels(list(kept.values()), _centre_doc)
     print('COMPETITION labels from the centre: %d | rows the centre does not carry, left as they are: %d'
           % (_labelled, _untouched))
+    # 2026-12-12 (parent, publisher): a row for a fixture the centre recorded as out_of_scope_34 is not a row this
+    # file serves. It is not deleted as if it never existed: it is an accounted drop, the way a withdrawn row is,
+    # so the no-shrink guard reads it as a row that left on purpose and `stats_guard` stops seeing rows the app
+    # cannot key. The counter prints how many rows it looked at and how many keys the record holds, so a run that
+    # drops nothing because the file is missing reads as that and not as a clean fence.
+    _scope_keys, _scope_rows, _scope_note = load_scope_dropped(ROOT)
+    _centre_keys = {str(r.get('match_key') or '') for r in (_centre_doc.get('matches') or [])}
+    _looked_at = len(kept)
+    scope_dropped_keys = drop_out_of_scope(kept, _scope_keys, _centre_keys)
+    print('SCOPE_DROPPED looked at %d row(s) against %d recorded out_of_scope_34 key(s) in %d row(s) (%s): '
+          'dropped %d | kept %d'
+          % (_looked_at, len(_scope_keys), _scope_rows, _scope_note, len(scope_dropped_keys), len(kept)))
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)
 
@@ -2275,6 +2328,14 @@ def main():
         print('STATS_DROPPED_UNPLAYED %d: %s'
               % (len(unplayed_dropped), ', '.join(sorted(unplayed_dropped)[:6])))
     prev_rows = prev.get('matches') or []
+    # a row this build dropped because the centre recorded its fixture as out_of_scope_34 is an accounted drop on
+    # all three counts, exactly like a withdrawn row: it left because it is not one of the followed competitions,
+    # not because the build lost it.
+    _prev_by_key = {m.get('match_key'): m for m in prev_rows}
+    _scope_in_prev = [_prev_by_key[k] for k in scope_dropped_keys if k in _prev_by_key]
+    scope_ids = sum(1 for m in _scope_in_prev if m.get('fotmob_match_id'))
+    scope_stats = sum(1 for m in _scope_in_prev if m.get('stats'))
+    scope_count = len(_scope_in_prev)
     id_unverified_rows = [m for m in kept.values() if m.get('state') == 'id_unverified']
     prev_stats_by_key = {m.get('match_key'): bool(m.get('stats')) for m in prev_rows}
     # a row taken off the wire for a wrong id is an accounted drop, not a shrinking file: the guard compares
@@ -2305,7 +2366,8 @@ def main():
         return 3
     if not guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
                         len(prev_rows), len(kept), len(moved_orphans), withdrawn_ids=withdrawn_ids,
-                        orphan_ids=orphan_ids, orphan_stats=orphan_stats):
+                        orphan_ids=orphan_ids, orphan_stats=orphan_stats, scope_ids=scope_ids,
+                        scope_stats=scope_stats, scope_count=scope_count):
         print('GUARD_REFUSED fotmob ids %d -> %d (+%d withdrawn, +%d moved to orphans) | rows with stats %d -> %d'
               ' (+%d withdrawn, +%d moved to orphans) | rows %d -> %d (+%d moved to orphans): nothing written'
               % (before_ids, after_ids, withdrawn_ids, orphan_ids, before_stats, after_stats, withdrawn_stats,

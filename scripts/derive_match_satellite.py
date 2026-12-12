@@ -128,7 +128,9 @@ def baseline_floor():
         with open(BASELINE, encoding="utf-8") as f:
             doc = json.load(f) or {}
     except FileNotFoundError:
-        return None, None, None, None
+        # five values, like every other return here: the caller unpacks five, and a missing baseline used to take the
+        # whole build down with a ValueError instead of falling back to the published file.
+        return None, None, None, None, None
     except (OSError, ValueError) as e:
         sys.stderr.write("note: %s could not be read (%s), so the guard measures the published file instead\n"
                          % (BASELINE, e))
@@ -267,7 +269,60 @@ def feed_evidence(c, name, state, feed_read_at):
                     detail="the feed's own word was %r, which this lane has no mapping for" % (state,), **common)
 
 
-def feed_broadcasts(fm, feed_read_at=None):
+# Tuning fields a registry line carries and a feed line claims.
+TUNING_FIELDS = ("satellite", "position", "frequency_mhz", "polarity", "symbol_rate", "fec", "system")
+# Two readings of one carrier sit a few tenths of a megahertz apart; two carriers do not.
+FREQUENCY_TOLERANCE_MHZ = 0.5
+
+
+def correct_feed_line_from_registry(row, lines):
+    """Take the satellite and its numbers from the registry when it carries the same transponder.
+
+    The channels feed names a satellite the way the page it was read from does, and those names arrive
+    truncated ("Badrsat", "Eutelsat", "Thor") or attached to a position the satellite is not at. When
+    channels_frequencies.json carries the same transponder - same position, same polarity, same frequency
+    within half a megahertz - the registry's line replaces the feed's, and the row records which registry
+    corrected it, so a later reader can see the correction was made and where it came from.
+
+    A feed line the registry does not carry keeps the feed's own numbers and is marked
+    `satellite_unverified`: the card can then say it was not confirmed instead of printing a name that
+    points at no dish. Owner 2026-12-12 (parent): a line assembled from two sources without saying so is
+    worse than a line that admits it is unconfirmed.
+    """
+    if not lines:
+        # nothing in the registry for this channel at all: the feed is the only source, so the row says so.
+        row["satellite_unverified"] = True
+        return row
+    try:
+        feed_freq = float(row.get("frequency_mhz"))
+    except (TypeError, ValueError):
+        return row
+    feed_pos = str(row.get("position") or "").strip().upper()
+    feed_pol = str(row.get("polarity") or "").strip().upper()
+    for line in lines:
+        try:
+            line_freq = float(line.get("frequency_mhz"))
+        except (TypeError, ValueError):
+            continue
+        if str(line.get("position") or "").strip().upper() != feed_pos:
+            continue
+        if str(line.get("polarity") or "").strip().upper() != feed_pol:
+            continue
+        if abs(line_freq - feed_freq) > FREQUENCY_TOLERANCE_MHZ:
+            continue
+        for field in TUNING_FIELDS:
+            if line.get(field) is not None:
+                row[field] = line.get(field)
+        row["frequency_centre"] = line.get("frequency_centre")
+        row["frequency_tune_source"] = line.get("frequency_tune_source")
+        row["frequency_source"] = "channels_frequencies.json"
+        row["satellite_corrected_from"] = "channels_freq_feed.json"
+        return row
+    row["satellite_unverified"] = True
+    return row
+
+
+def feed_broadcasts(fm, feed_read_at=None, registry_lines=None):
     """The channels pass's channels for one match, in this file's broadcast shape, or (None, why not).
 
     Owner 2026-12-11 (parent): for the fixtures that pass covers, its answer replaces what this build derived -
@@ -287,7 +342,7 @@ def feed_broadcasts(fm, feed_read_at=None):
             if not isinstance(line, dict):
                 continue
             wits = [w for w in (line.get("witnesses") or []) if isinstance(w, dict)]
-            rows.append({
+            row = {
                 "channel": name, "channel_source_name": c.get("channel"), "channel_id": c.get("channel_id"),
                 "access": "satellite",
                 "access_evidence": evidence(
@@ -311,7 +366,8 @@ def feed_broadcasts(fm, feed_read_at=None):
                 "satellite_source_count": len(wits),
                 "primary_line": ci == 0 and li == 0,
                 "card_line_ar": None,
-            })
+            }
+            rows.append(correct_feed_line_from_registry(row, (registry_lines or {}).get(c.get("channel_id"))))
         if not c.get("satellites"):
             wits = []
             rows.append({
@@ -816,7 +872,7 @@ def main():
                     keep.append(om)
                     continue
                 seen.add(om["match_key"])
-                rows, _why = feed_broadcasts(fm, feed.get("generated_at_utc") or feed.get("generated_at"))
+                rows, _why = feed_broadcasts(fm, feed.get("generated_at_utc") or feed.get("generated_at"), sat_lines)
                 if rows:
                     om["broadcasts"] = rows
                     om["has_satellite_row"] = any(r.get("access") == "satellite" for r in rows)

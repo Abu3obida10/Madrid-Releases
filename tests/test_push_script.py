@@ -150,7 +150,12 @@ class TheNarrowDefault(unittest.TestCase):
         with open(os.path.join(self.repo, 'scripts', 'run_tests.py'), 'w', encoding='utf-8') as f:
             f.write('open(%r, "a").write("full\\n")\n' % self.full_runs)
         subprocess.run(['git', 'init', '-q'], cwd=self.repo, check=True)
-        subprocess.run(['git', '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'r'],
+        # 2026-12-13: the two stand-ins above are code that runs, and push.sh refuses a tree where code that runs is
+        # not in the commit - correctly. Written but uncommitted, they made six of these tests read the guard's own
+        # refusal as a failure of the thing they test. They belong in the root commit like any other file in a repo.
+        subprocess.run(['git', 'add', '--', 'scripts/tests_for_paths.py', 'scripts/run_tests.py'],
+                       cwd=self.repo, check=True)
+        subprocess.run(['git', '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'r'],
                        cwd=self.repo, check=True)
 
     def run_script(self, **env):
@@ -184,6 +189,41 @@ class TheNarrowDefault(unittest.TestCase):
         self.assertEqual(self.count(self.gate_runs), 1, 'the gate is not optional')
         self.assertEqual(self.count(self.lane_runs), 0)
         self.assertIn('declares no suite', r.stderr)
+
+    def test_the_real_gate_command_runs_when_the_repo_has_scripts(self):
+        """The stand-in above proves the gate is not optional; this proves the real default executes. Parent 2026-12-13:
+        "مش بس إن الشجرة الفاضية بتعدّي، كمان إن الحالة الحقيقية بتتنفّذ". The repo here carries scripts/ like the
+        real tree, GATE_CMD is left unset so push.sh builds its own default, and that default has to reach the file."""
+        gate = os.path.join(self.repo, 'scripts', 'team_country_gate.py')
+        real_gate_runs = os.path.join(self.dir, 'real_gate_runs')
+        with open(gate, 'w', encoding='utf-8') as f:
+            f.write('open(%r, "a").write("real gate\\n")\n' % real_gate_runs)
+        subprocess.run(['git', 'add', '--', 'scripts/team_country_gate.py'], cwd=self.repo, check=True)
+        subprocess.run(['git', '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'gate'],
+                       cwd=self.repo, check=True)
+        r = self.run_script(GATE_CMD='')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("can't open file", r.stderr)
+        # The stand-in writes to self.gate_runs and the real command writes to its own file, so this cannot pass on
+        # the stand-in: the file that has content is the one only the real default can reach.
+        self.assertGreaterEqual(self.count(real_gate_runs), 1, 'the default gate command did not run')
+        self.assertEqual(self.count(self.gate_runs), 0, 'the stand-in ran, so GATE_CMD was not the real default')
+
+    def test_a_failing_real_gate_stops_the_push(self):
+        """The other half: the same real command exiting non-zero must refuse. A guard green on a repo where it never
+        ran is the failure mode this pair exists to rule out."""
+        gate = os.path.join(self.repo, 'scripts', 'team_country_gate.py')
+        real_gate_runs = os.path.join(self.dir, 'real_gate_runs')
+        with open(gate, 'w', encoding='utf-8') as f:
+            f.write('import sys\nopen(%r, "a").write("real gate\\n")\nsys.exit(3)\n' % real_gate_runs)
+        subprocess.run(['git', 'add', '--', 'scripts/team_country_gate.py'], cwd=self.repo, check=True)
+        subprocess.run(['git', '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'gate-red'],
+                       cwd=self.repo, check=True)
+        r = self.run_script(GATE_CMD='', PUSH_RECEIPT_DIR=os.path.join(self.dir, 'receipts-red'))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('the feed gate failed', r.stderr)
+        self.assertGreaterEqual(self.count(real_gate_runs), 1)
+        self.assertEqual(self.count(self.gate_runs), 0, 'the stand-in ran, so GATE_CMD was not the real default')
 
     def test_a_lane_suite_is_what_runs_when_nothing_shared_moved(self):
         r = self.run_script(SUITE_CMD='echo lane >> %s' % self.lane_runs,

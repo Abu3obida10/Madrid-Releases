@@ -659,7 +659,11 @@ def rebuild_league_id(comp, info, by_league):
     lid = str(info.get('league_id') or '')
     if lid:
         return (lid, 'league_id') if lid in by_league else (None, 'league_id_not_published')
-    matches = [key for key, table in by_league.items() if key and table.get('league_name_ar') == comp]
+    # Folded, not exact: two published tables for one competition spell it «أفريقيا» / «إفريقيا», and a comparison
+    # that wants the same letters can only ever find one of the pair - the other is never rebuilt. Uniqueness is
+    # still required, so a fold that cannot tell two tables apart refuses both.
+    matches = [key for key, table in by_league.items()
+               if key and table.get('league_name_ar') and norm(table['league_name_ar']) == norm(comp)]
     if len(matches) == 1:
         return matches[0], 'name'
     return None, 'ambiguous_name' if matches else 'no_name_match'
@@ -734,6 +738,24 @@ def main():
             items.append((_L.get('name_ar') or _L.get('name_365'),
                           {'league_id': _lid, 'status': 'resolved', 'from_link': True}))
 
+    # 2026-12-12 (parent): a published table is rebuilt only when the map or the links name it, so the eight tables
+    # that neither names were never fetched again - seven live leagues frozen at 8-9 December and the second
+    # African Champions League table at 6 December - inside a file stamped today, with nothing saying so. A table
+    # the file already publishes is its own source: `competition_binding` binds it by the `source_competition_id` it
+    # was built from, which is an identity where a label is not. The label is only the key the loop iterates by.
+    _own = 0
+    for _t in doc['tables']:
+        _lid = str(_t.get('league_id') or '')
+        if not _lid or _lid in covered or _lid in linked:
+            continue
+        _lab = (_t.get('league_name_ar') or '').strip()
+        if not _lab:
+            continue
+        items.append((_lab, {'league_id': _lid, 'status': 'resolved', 'from_own_table': True}))
+        _own += 1
+    if _own:
+        print('own-table items: %d published table(s) reached by their own source id' % _own)
+
     index = competition_index()
     print('365 index: %d named competitions with standings' % len(index))
     stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0, 'refused': 0,
@@ -786,7 +808,10 @@ def main():
         # that is not the competition written on its label is worse than no table.
         season = season_name(d)
         named = ((d.get('competitions') or [{}])[0] or {}).get('name') or ''
-        if named and norm(named) != norm(comp) and bound_by not in ('rows', 'link'):
+        # `source_competition_id` joins the exemption: the id was read from the source when the table was built, so
+        # the name the source prints today is not evidence against it. Without this the Saudi league is refused as if
+        # it were another competition (the map calls it «دوري روشن السعودي», 365 calls it «الدوري السعودي»).
+        if named and norm(named) != norm(comp) and bound_by not in ('rows', 'link', 'source_competition_id'):
             stats['refused'] = stats.get('refused', 0) + 1
             print('  REFUSED %s: 365 id %s is %r - not this competition' % (comp, cid, named))
             continue

@@ -6147,6 +6147,10 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
 READ_ACT_TOKENS = frozenset({
     'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'source_unreachable',
     'read_budget_exhausted',
+    # The token every failed read is written with (`read_failed (365, TimeoutError): the game for this fixture could
+    # not be read`). It is the same fact as `source_unreachable` - the read did not come back - and it was the one
+    # read act missing from this family, so a timed-out read counted as a value the build threw away.
+    'read_failed',
 })
 # The third family, and it is the reason this counter exists. `removed_unwitnessed` says a value the last build
 # published was not witnessed leaving: not a read we never made and not a source that answered no. It had no
@@ -6202,6 +6206,14 @@ def field_state(has_value, absent_state):
     # as `missing` while each of them carried the reason in its own text. The state is the token before the
     # colon; a bare sentence with no token is still not a state and still counts as missing.
     token = str(absent_state or '').strip().split(':')[0].strip()
+    # A reason may carry its own parenthesis before the colon - `read_failed (365, TimeoutError: The read operation
+    # timed out): the game for this fixture could not be read` - and the token then came out as
+    # `read_failed (365, TimeoutError`, which is no token at all. Measured on the served index at
+    # 2026-12-12T00:48:28Z: one referee cell counted `missing` for a read that timed out, and `missing` is the only
+    # one of the four states that reads as a defect of ours. The parenthesis belongs to the explanation, never to the
+    # word, so the word is everything before it.
+    if ' (' in token:
+        token = token.split(' (')[0].strip()
     if token == 'not_probed':
         return 'not_probed'
     if token in READ_ACT_TOKENS:

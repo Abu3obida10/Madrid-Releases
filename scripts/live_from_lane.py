@@ -391,9 +391,38 @@ def goals(v):
 
 
 # The shape a goal is published in, taken from the per-match documents rather than invented here: minute, team,
-# player_ar, player_photo, type, assist_ar, state, source_urls. A second shape for the same fact on a second screen
-# is how two screens end up disagreeing about who scored.
+# player_ar, player_photo, type, assist_ar, name_missing_reason, source_urls - plus state, only on a cancelled goal.
+# 2026-12-12 (parent): state carried confirmed/unconfirmed for every goal and no screen read it; the cancelled
+# marker is the one value a reader acts on, and name_missing_reason is now always present (null when named) so a
+# reader never has to tell "no reason" from "the field was never written". A second shape for the same fact on a
+# second screen is how two screens end up disagreeing about who scored.
 GOALS_NO_EVENTS = 'the lane carried no events list for this fixture'
+
+
+def normalise_goal_shape(live):
+    """Make every published goal row carry the same keys, for rows written before this shape existed.
+
+    Owner 2026-12-12 (parent): a goal row is one shape in both files. `state` is kept only on a cancelled goal,
+    the one value a reader acts on; `name_missing_reason` is always present and null when nothing is missing, so
+    a reader never has to tell "no reason" from "the field was never written". save_feed only writes when the
+    body changed, so this pass is what makes the old rows conform: it changes them once, then reports 0.
+    """
+    changed = 0
+    for row in (live.get('rows') or []):
+        for g in (row.get('goals') or []):
+            if not isinstance(g, dict):
+                continue
+            hit = False
+            if 'state' in g and g.get('state') != 'cancelled':
+                g.pop('state', None); hit = True
+            if 'name_missing_reason' not in g:
+                nm = g.get('player_ar')
+                named = isinstance(nm, str) and nm.strip() and not nm.strip().startswith('\u0647\u062f\u0641')
+                g['name_missing_reason'] = None if named else 'reason_not_recorded'
+                hit = True
+            if hit:
+                changed += 1
+    return changed
 
 
 def lane_goals(t, home_ar=None, away_ar=None):
@@ -437,7 +466,8 @@ def lane_goals(t, home_ar=None, away_ar=None):
                     'player_photo': (e.get('player_photo') or None) if isinstance(e.get('player_photo'), str) else None,
                     'type': 'goal',
                     'assist_ar': asst.strip() if isinstance(asst, str) and asst.strip() else None,
-                    'state': e.get('state') or None,
+                    **({'state': 'cancelled'} if e.get('state') == 'cancelled' else {}),
+                    'name_missing_reason': None if nm else (e.get('name_missing_reason') or 'reason_not_recorded'),
                     'source_urls': [],
                     'source': 'live-lane/' + str(t.get('status_source') or 'unstated')})
     return out, None
@@ -1463,11 +1493,13 @@ def main():
             _now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             _added = preseed_upcoming(_live, _now, _ch)
             _dropped = drop_unfed_preseed(_live, _now)
-            if _added or _dropped:
-                finish_rows(_live, a.root)
+            _reshaped = normalise_goal_shape(_live)
+            if _added or _dropped or _reshaped:
+                if _added or _dropped:
+                    finish_rows(_live, a.root)
                 _live['updated_at'] = _now
                 chp, stp = save_feed(_p, _live, content=lane_guard.strip_reads)
-                print('paused: match_live preseeded | changed %s | marker %s' % (chp, stp))
+                print('paused: match_live preseeded | reshaped %d | changed %s | marker %s' % (_reshaped, chp, stp))
         except Exception as e:
             print('paused: preseed skipped:', e)
         return RC_PAUSED
@@ -1499,6 +1531,7 @@ def main():
     # The ys ids are already on the row; publish them under the names the app uses. Never invent one - a row
     # without an id keeps null and is counted, because a guessed identity is worse than none.
     finish_rows(live, a.root)
+    print('goal shape: %d row(s) normalised' % normalise_goal_shape(live))
     # docs/state-contract.md Annex B: the same shape match_center gets, added beside the fields the app reads and
     # moving none of them. `state` keeps its literal value for the same reason: the app compares it.
     _shaped = shape_live_rows(live)

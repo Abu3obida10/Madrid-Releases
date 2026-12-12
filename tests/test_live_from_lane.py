@@ -741,15 +741,18 @@ class AGoalTheLaneStatesReachesTheRow(unittest.TestCase):
                          [(27, 'home', 'ماتيو ريتيجي', 'ناتشو فيرنانديز'),
                           (40, 'away', 'مراد باتنا', 'عبدالعزيز الفواز')])
         self.assertTrue(g[0]['player_photo'].endswith('/Athletes/64506'))
-        self.assertEqual(g[1]['state'], 'unconfirmed')
+        # 2026-12-12 (parent): `state` no longer rides a goal that is not cancelled - it is the one value a reader
+        # acts on - and `name_missing_reason` is always present, null here because the name is there.
+        self.assertNotIn('state', g[1])
+        self.assertIsNone(g[1]['name_missing_reason'])
 
     def test_the_shape_is_the_one_the_details_documents_publish(self):
         g = self._apply(self.TICK)['goals'][0]
         # one shape, widened on purpose (parent 2026-12-11): a name field says which script it is written in, on
         # every goal row, so a reader never has to guess from the field's name. The set stays single and exact -
         # this is the guard that stops a second shape appearing on a second screen.
-        self.assertEqual(sorted(g), ['assist_ar', 'assist_script', 'minute', 'player_ar', 'player_photo',
-                                     'player_script', 'source', 'source_urls', 'state', 'team', 'type'])
+        self.assertEqual(sorted(g), ['assist_ar', 'assist_script', 'minute', 'name_missing_reason', 'player_ar',
+                                     'player_photo', 'player_script', 'source', 'source_urls', 'team', 'type'])
         self.assertEqual((g['type'], g['source_urls']), ('goal', []))
 
     def test_an_empty_event_list_is_a_list_and_not_a_gap(self):

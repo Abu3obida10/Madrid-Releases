@@ -6753,12 +6753,15 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('placeholder values refused: %d field(s) on the served centre' % _scrubbed)
     doc = dict(prev_doc)
     doc['matches'] = out
-    # A row that kept its published broadcaster array because this cycle's read disagreed is a fact a reader of the
-    # file can see, with the key, both counts and the moment it was read. Written beside the rows, not only printed.
-    if _bc_conflicts:
-        doc['broadcaster_conflicts'] = _bc_conflicts
-    else:
-        doc.pop('broadcaster_conflicts', None)
+    # Owner 2026-12-12 (parent 18:06): the conflict list stays in the build log, not in the served file. Nothing
+    # reads it - not the app, not a lane - and a field nobody reads that looks reassuring is worse than no field. The
+    # file the app downloads carries what the screen draws; a diagnosis belongs in the run that made it.
+    for _c in _bc_conflicts[:20]:
+        print('broadcaster conflict: %s %s published=%s read=%s at=%s'
+              % (_c.get('match_key'), _c.get('kind'), _c.get('published'), _c.get('read_this_cycle'),
+                 _c.get('read_at_utc')))
+    if len(_bc_conflicts) > 20:
+        print('broadcaster conflicts: %d more not printed' % (len(_bc_conflicts) - 20))
     # the coach line is printed here, on the rows that are about to be published: the loop above settles every
     # candidate the lanes offered, and the rows that lose their place before the file is written would otherwise
     # be counted in a line a reader takes for the served centre.

@@ -79,6 +79,25 @@ class ThePageIsTheWitness(unittest.TestCase):
         assert B.a_referee_with_no_arabic_name_says_why(doc) == 0
         assert doc['referee']['name_ar_absent'] == 'the page gives the referee in Latin script only'
 
+    def test_a_referee_absence_with_no_read_behind_it_is_not_a_checked_absence(self):
+        # Owner rule 2026-12-12 (parent): `checked_absent` means a source was read and did not carry the name. An
+        # absence nobody read for is `not_read_this_cycle` - a reason that claims a read nobody made is the defect
+        # this vocabulary exists to prevent.
+        doc = {}
+        assert B.a_referee_with_no_arabic_name_says_why(doc, None) == 1
+        assert doc['absent']['referee'] == 'not_read_this_cycle'
+        empty = {'referee': {'name_ar': None, 'name_latin': None, 'provenance': {}}}
+        assert B.a_referee_with_no_arabic_name_says_why(empty, None) == 1
+        assert empty['absent']['referee'] == 'not_read_this_cycle'
+
+    def test_a_referee_absence_the_centre_read_for_names_that_read(self):
+        doc = {}
+        centre = {'referee_ar_provenance': {'source': 'ysscores_page', 'source_url': 'https://x',
+                                           'read_at_utc': '2026-12-12T17:13:25Z'}}
+        assert B.a_referee_with_no_arabic_name_says_why(doc, centre) == 1
+        assert doc['absent']['referee'].startswith('no_source_states_a_name_for_this_referee: ysscores_page was read')
+        assert '2026-12-12T17:13:25Z' in doc['absent']['referee']
+
     def test_the_header_is_not_a_witness_anywhere_in_the_build(self):
         src = open(os.path.join(ROOT, 'scripts', 'build_match_details_feed.py'), encoding='utf-8').read()
         assert "ys_read = ys_doc.get('ingested_at')" not in src

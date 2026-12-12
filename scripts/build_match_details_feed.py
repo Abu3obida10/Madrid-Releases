@@ -9040,7 +9040,7 @@ def a_header_date_is_not_a_read_time(doc, header, published_at):
     return changed
 
 
-def a_referee_with_no_arabic_name_says_why(doc):
+def a_referee_with_no_arabic_name_says_why(doc, centre_row=None):
     """A published referee block that carries a Latin name and no Arabic one has to say why, at its own path.
 
     Three documents were serving `name_latin` with `name_ar: null` and nothing anywhere in the file to say whether
@@ -9050,27 +9050,48 @@ def a_referee_with_no_arabic_name_says_why(doc):
 
     Returns the number of blocks it wrote a reason on.
     """
+    def _reason_for_no_name(blk):
+        """A sentence naming the read behind the absence, or `not_read_this_cycle` when nothing was read.
+
+        Owner rule 2026-12-12 (parent): `checked_absent` means a source was read and did not carry the name. An
+        absence with no read behind it is `not_read_this_cycle`, and the two are never merged - a reason that
+        claims a read nobody made is the defect this vocabulary exists to prevent.
+        """
+        prov = (blk or {}).get('provenance') or {}
+        for k in ('name_latin', 'name_ar'):
+            p = prov.get(k) or {}
+            if p.get('source_url') and p.get('read_at_utc'):
+                return ('no_source_states_a_name_for_this_referee: %s was read at %s and named no referee in Arabic'
+                        % (p.get('source') or 'a page', p['read_at_utc']))
+        cprov = (centre_row or {}).get('referee_ar_provenance') or {}
+        if cprov.get('source_url') and cprov.get('read_at_utc'):
+            return ('no_source_states_a_name_for_this_referee: %s was read at %s and named no referee in Arabic'
+                    % (cprov.get('source') or 'a page', cprov['read_at_utc']))
+        return 'not_read_this_cycle'
+
     blk = doc.get('referee')
     if not isinstance(blk, dict):
         # A block that is not there at all is the same question one step further out: the row publishes no referee,
         # so the document has to say why. Owner rule 2026-12-12: a field that stops being published without a
-        # written reason is read by the coverage guard as a fact lost, and it refused the whole write over it.
+        # written reason is read by the coverage guard as a fact lost, and it refused the whole write over it. What
+        # it says is the read it has, not a read it wishes it had.
         absent = doc.get('absent')
         if not isinstance(absent, dict):
             absent = doc['absent'] = {}
         if 'referee' not in absent:
-            absent['referee'] = ('no_source_states_a_name_for_this_referee: no referee block was built and no page '
-                                 'this build read named him')
+            absent['referee'] = _reason_for_no_name(None)
             return 1
         return 0
     if (blk.get('name_ar') or '').strip():
         return 0
     if not (blk.get('name_latin') or '').strip():
-        # neither script carries a name: the block is there and empty, and the reason belongs on the row
+        # neither script carries a name: the block is there and empty, and the reason belongs on the row - the read
+        # behind it if there is one, `not_read_this_cycle` if there is not
         absent = doc.get('absent')
-        if isinstance(absent, dict) and 'referee' not in absent and not (blk.get('name_ar_absent') or '').strip():
-            blk['name_ar_absent'] = ('no_source_states_a_name_for_this_referee: the block carries no name in either '
-                                     'script and no page this build read named him')
+        if not isinstance(absent, dict):
+            absent = doc['absent'] = {}
+        if 'referee' not in absent and not (blk.get('name_ar_absent') or '').strip():
+            blk['name_ar_absent'] = _reason_for_no_name(blk)
             absent['referee'] = blk['name_ar_absent']
             return 1
         return 0
@@ -11193,7 +11214,7 @@ def main():
             # The centre no longer carries the referee, so a name carried here from an earlier build must
             # say how old its reading is rather than arrive looking read for this one.
             settle_referee_reading(doc, _stamp)
-            a_referee_with_no_arabic_name_says_why(doc)
+            a_referee_with_no_arabic_name_says_why(doc, _centre_by_key.get(mk))
             doc['h2h'] = h2h_block_stated(doc.get('h2h'))
             apply_form_absence(doc)
             # the same clock rule, on the document rather than on the build: a carried team block never passes

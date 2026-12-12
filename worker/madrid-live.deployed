@@ -260,7 +260,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T01:12Z#updated-at-and-8mb-ceiling';
+const BUILD='2026-12-13T01:14Z#stamp-gap-from-built-at';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
@@ -672,7 +672,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // file carried data 15.6 minutes newer than its own stamp and any freshness gate reading updated_at saw a file
     // older than its content. Two fields now, two meanings: built_at is when the pipeline built the file and never
     // moves here; updated_at is the newest stamp on any row (and never older than the build stamp).
-    const __b=Date.parse(base.updated_at||'');
+    // the gap is measured from the build stamp, not from updated_at: this function mutates the cached doc in place,
+    // so on the second request updated_at already holds the newest row stamp and a gap read from it is always 0.
+    const __buildStamp=base.built_at||base.updated_at||null;
+    const __b=Date.parse(__buildStamp||'');
     let __n=isFinite(__b)?__b:0;
     for(const r of (base.matches||base.rows||[])){
       if(!r) continue;
@@ -680,7 +683,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const sc=r.score; if(sc&&typeof sc==='object') cand.push(sc.as_of);
       for(const v of cand){ const t=Date.parse(v||''); if(isFinite(t)&&t>__n) __n=t; }
     }
-    if(!base.built_at) base.built_at=base.updated_at||null;
+    if(!base.built_at) base.built_at=__buildStamp;
     if(__n>0) base.updated_at=new Date(__n).toISOString();
     ov.built_at=base.built_at||null; ov.updated_at=base.updated_at||null;
     ov.newest_row_stamp=(__n>0?new Date(__n).toISOString():null);

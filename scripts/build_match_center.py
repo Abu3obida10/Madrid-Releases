@@ -3038,6 +3038,34 @@ CHANNEL_STATE_EXPORT_MAX_HOURS = 3
 CHANNEL_STATE_WORDS = ('announced', 'not_announced_yet', 'foreign_only', 'no_source_page', 'not_read', 'source_stale')
 
 
+CHANNEL_READ_WINDOW_BACK_HOURS = 24
+CHANNEL_READ_WINDOW_AHEAD_HOURS = 48
+
+
+def _in_channel_read_window(rec, now, doc=None):
+    """Whether this fixture's kickoff is inside the window the channels lane reads.
+
+    The export states its own bounds when it carries them (`window_from_utc` / `window_to_utc`); otherwise the
+    lane's 48-hour window is used. A fixture outside it was never due a read, which is a different fact from a
+    fixture inside it that nobody read.
+    """
+    lo = (doc or {}).get('window_from_utc')
+    hi = (doc or {}).get('window_to_utc')
+    kick = str((rec or {}).get('kickoff_utc') or '')
+    if len(kick) < 19:
+        return False
+    if lo and hi and len(str(lo)) >= 19 and len(str(hi)) >= 19:
+        return str(lo)[:19] <= kick[:19] <= str(hi)[:19]
+    try:
+        when = dt.datetime.strptime(kick[:19], '%Y-%m-%dT%H:%M:%S')
+        at = dt.datetime.strptime(str(now)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return False
+    return (at - dt.timedelta(hours=CHANNEL_READ_WINDOW_BACK_HOURS)
+            <= when
+            <= at + dt.timedelta(hours=CHANNEL_READ_WINDOW_AHEAD_HOURS))
+
+
 def apply_channel_state_export(rows, now=None):
     """Copy `channel_state` and its read stamp from the lane's export. Returns counts and the guard's failures.
 
@@ -3060,7 +3088,7 @@ def apply_channel_state_export(rows, now=None):
         for r in (doc.get('rows') or []):
             if isinstance(r, dict) and r.get('match_key'):
                 by_key[r['match_key']] = r
-    counts = {'from_export': 0, 'not_read': 0, 'source_stale': 0, 'no_stamp': 0}
+    counts = {'from_export': 0, 'not_read': 0, 'outside_window': 0, 'source_stale': 0, 'no_stamp': 0}
     missing_stamp = []
     for rec in rows:
         if stale:
@@ -3075,21 +3103,30 @@ def apply_channel_state_export(rows, now=None):
                 rec['channel_state_read_at'] = src.get('channel_state_read_at')
                 counts['from_export'] += 1
             else:
-                rec['channel_state'] = 'not_read'
+                # 2026-12-12 (parent): a row the export does not carry is not automatically "nobody read it".
+                # The lane reads a window; a fixture outside that window was never due, and calling it `not_read`
+                # would tell the screen nobody looked at 365 fixtures when 364 of them were not in scope. The
+                # window comes from the export when it states one, and is the lane's 48-hour window otherwise.
+                if _in_channel_read_window(rec, now, doc):
+                    rec['channel_state'] = 'not_read'
+                    counts['not_read'] += 1
+                else:
+                    rec['channel_state'] = 'outside_window'
+                    counts['outside_window'] = counts.get('outside_window', 0) + 1
                 rec['channel_state_read_at'] = None
-                counts['not_read'] += 1
         rec['channel_state_source'] = 'channels_lane'
         # `not_read` is the one word that says there is no read, so it carries no stamp by design; `source_stale`
         # means the file that would say is not the one we have. Every other word is a claim about a read and needs
         # the time of that read beside it.
-        if rec.get('channel_state') not in ('not_read', 'source_stale') and not str(
+        if rec.get('channel_state') not in ('not_read', 'source_stale', 'outside_window') and not str(
                 rec.get('channel_state_read_at') or '').strip():
             counts['no_stamp'] += 1
             missing_stamp.append(rec.get('match_key'))
     print('channel_state from the lane export (%s, %s hours old): %d row(s) of %d walked, not_read %d, '
-          'source_stale %d' % ('missing' if doc is None else 'present',
-                               ('%.1f' % age) if age is not None else '?',
-                               counts['from_export'], len(rows), counts['not_read'], counts['source_stale']))
+          'outside_window %d, source_stale %d'
+          % ('missing' if doc is None else 'present', ('%.1f' % age) if age is not None else '?',
+             counts['from_export'], len(rows), counts['not_read'], counts['outside_window'],
+             counts['source_stale']))
     print('channel_state guard: %d row(s) carry a state with no read stamp%s'
           % (counts['no_stamp'], (' (' + ', '.join(missing_stamp[:5]) + ')') if missing_stamp else ''))
     return counts, missing_stamp

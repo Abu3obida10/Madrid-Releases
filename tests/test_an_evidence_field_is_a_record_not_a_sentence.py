@@ -76,9 +76,21 @@ class TheLane(unittest.TestCase):
     def test_a_record_that_cannot_be_built_is_still_a_record_and_is_counted(self):
         rec = D.evidence('channels_frequencies', 'channels_frequencies.json', None,
                          key='mbc', matched_by='channel_id', state='tuned')
-        self.assertEqual((rec['state'], rec['reason']), ('not_read', 'read_failed'))
+        # 2026-12-12 (parent): the fallback said `read_failed`, and that says the read failed. It did not - the
+        # record could not be built, and the two send a reader to different places: one to re-run a read that already
+        # worked, the other to the reason code that is missing. This test asserted the old word, so it moves with the
+        # behaviour: the record is still a record, the state is still not_read, and the reason is now the honest one.
+        self.assertEqual((rec['state'], rec['reason']), ('not_read', 'unclassified'))
+        self.assertIn('asked for state', rec['detail'])
         self.assertEqual(D.EVIDENCE['unconverted'], 1)
         self.assertTrue(D.EVIDENCE['why'])
+
+    def test_read_failed_is_kept_for_a_read_that_failed(self):
+        # the word is not banned, it is reserved: nothing in this module may emit it for a record that could not be
+        # built, so it stays available for the exception, the timeout and the 404 it names.
+        src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                'scripts', 'derive_match_satellite.py'), encoding='utf-8').read()
+        self.assertNotIn('"reason": "read_failed"', src)
 
 
 class TheGuard(unittest.TestCase):

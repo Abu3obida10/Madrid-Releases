@@ -232,10 +232,15 @@ def evidence(reader, read_name, read_at, key, matched_by, state, reason=None, de
         EVIDENCE["unconverted"] += 1
         if len(EVIDENCE["why"]) < 20:
             EVIDENCE["why"].append({"key": key, "reader": reader, "why": str(exc)})
+        # 2026-12-12 (parent): this fell back to `reason: read_failed`, which says the read failed. It did not: the
+        # read happened and the record could not be built, which is a different fact and a worse one to get wrong -
+        # `read_failed` sends a reader to re-run a read that already worked. `read_failed` is kept for the case it
+        # names (an exception, a timeout, a 404); a record that cannot be built says `unclassified`, and the state it
+        # was asked for is kept in the detail so the next reader sees what was lost.
         return {"reader": reader, "read": read_name, "read_at_utc": str(read_at or ""),
                 "looked_up": {"key": "" if key is None else str(key), "matched_by": matched_by},
-                "state": "not_read", "reason": "read_failed",
-                "detail": "the record could not be built: %s" % exc}
+                "state": "not_read", "reason": "unclassified",
+                "detail": "the record could not be built: %s (asked for state %r)" % (exc, state)}
 
 
 def feed_evidence(c, name, state, feed_read_at):

@@ -31,7 +31,11 @@ class DropStates(unittest.TestCase):
         doc = {'absent': {'venue.country_code': 'probed_empty'}, 'venue': {'name_latin': 'St James Park'}}
         prev = {'venue': {'name_latin': 'St James Park', 'country_code': 'ENG'}}
         gone = feed.note_nested(doc, prev)
-        self.assertIn('venue.country_code', gone)
+        # 2026-12-12: this function returns what it stopped, not every path it looked at. `venue.country_code`
+        # is declared not-a-loss, so it is recorded and explained rather than stopped - which is what the test's
+        # own name is about: the bare token is replaced by a written reason.
+        self.assertIn('venue.country_code', doc['dropped']['fields'])
+        self.assertNotIn('venue.country_code', gone)
         state = doc['absent']['venue.country_code']
         self.assertNotIn(state, feed.UNKNOWN_STATES)
         self.assertGreater(len(state), 40)

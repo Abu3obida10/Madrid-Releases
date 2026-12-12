@@ -127,3 +127,44 @@ class OnePageIdCannotProveTwoFixtures(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class AFieldTheLaneNoLongerStatesIsRemoved(unittest.TestCase):
+    """146 pages carried `pairs` - match-info stat rows an older parse took for a broadcaster pair, and on 101 of them
+    the vote-confirmation string. Nothing writes the field since 2026-12-11 and nothing reads it, and the merge kept
+    it on every page for ever: the health gate read the file as `fail` on 101 dashes inside it."""
+
+    def test_a_value_the_read_did_not_produce_does_not_survive_the_read(self):
+        prev = {'pairs': [['البطاقات الصفراء', '1']], 'referee': 'old', 'for_match_key': 'k',
+                'kickoff_utc_read': '2026-12-12T12:30:00Z'}
+        page = R.next_page(prev, {'referee': 'new'}, '2026-12-12T00:00:00Z', 'u')
+        self.assertNotIn('pairs', page)
+        self.assertEqual(page['referee'], 'new')
+        self.assertEqual(page['for_match_key'], 'k')
+        self.assertEqual(page['kickoff_utc_read'], '2026-12-12T12:30:00Z')
+
+    def test_the_read_records_its_own_time_and_url(self):
+        page = R.next_page({}, {'stadium': 'x'}, '2026-12-12T00:00:00Z', 'https://example/1')
+        self.assertEqual(page['read_at_utc'], '2026-12-12T00:00:00Z')
+        self.assertEqual(page['read_url'], 'https://example/1')
+
+    def test_a_page_that_states_nothing_this_lane_records_is_not_written(self):
+        page = R.next_page({}, {'referee': '', 'round': None, 'stadium': 'x'}, 't', 'u')
+        self.assertEqual(sorted(set(page) - {'read_at_utc', 'read_url'}), ['stadium'])
+
+    def test_the_cleanup_removes_the_key_from_every_page_not_only_the_one_read(self):
+        doc = {'pages': {'1': {'pairs': [['a', 'b']], 'stadium': 'x'}, '2': {'pairs': []},
+                         '3': None}}
+        self.assertEqual(R.drop_unstated_fields(doc), 2)
+        self.assertNotIn('pairs', doc['pages']['1'])
+        self.assertNotIn('pairs', doc['pages']['2'])
+        self.assertEqual(doc['pages']['1']['stadium'], 'x')
+
+    def test_a_page_the_lane_still_states_is_untouched(self):
+        doc = {'pages': {'1': {'comp': 'c', 'round': 'r', 'stadium': 's', 'referee': 'f',
+                               'read_at_utc': 't', 'read_url': 'u', 'for_match_key': 'k',
+                               'kickoff_utc_read': 't2'}}}
+        self.assertEqual(R.drop_unstated_fields(doc), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

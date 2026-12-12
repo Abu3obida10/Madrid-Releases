@@ -181,8 +181,18 @@ def recount(doc):
     return doc['counts']
 
 
+# What one read of a page can state. A key outside this set is not written by this lane any more, and a key nothing
+# writes is removed rather than carried: 146 pages hold `pairs`, an older parse's match-info stat rows
+# («البطاقات الصفراء» / «1»), and on 101 of them the vote-confirmation string «تم تسجيل تصويتك — شكراً لمشاركتك!» - the
+# health gate read the file as `fail` on 101 dashes inside a field no reader opens. `page.update(got)` kept every one
+# of them, because the parse has not produced `pairs` since 2026-12-11.
+STATED_FIELDS = ('comp', 'round', 'stadium', 'referee')
+# what the lane records about the read itself, on the page it leaves behind
+READ_FIELDS = ('read_at_utc', 'read_url', 'for_match_key', 'kickoff_utc_read')
+
+
 def parse_page(html):
-    """What the page states, in the shape ys_match_page.json holds: comp, round, stadium, referee, pairs."""
+    """What the page states, in the shape ys_match_page.json holds: comp, round, stadium, referee."""
     out = {
         'comp': _text(html, r'class="mm-league-name"[^>]*>(.*?)</span>'),
         'round': _text(html, r'class="mm-league-round"[^>]*>(.*?)</span>'),
@@ -190,6 +200,36 @@ def parse_page(html):
         'referee': _text(html, r'class="match-info-referees__name"[^>]*>(.*?)</a>'),
     }
     return {k: v for k, v in out.items() if v}
+
+
+def next_page(prev, got, read_at, url):
+    """The page as this read leaves it: what the page states now, plus what the lane records about the read.
+
+    A field this read did not produce does not survive the read. Merging over the old page let a value outlive the
+    parse that wrote it, and the file then states a field the lane cannot re-produce from the page it names.
+    """
+    page = {k: v for k, v in (got or {}).items()
+            if k in STATED_FIELDS and v not in (None, '', [], {})}
+    for k in READ_FIELDS:
+        if k in (got or {}) and got[k] not in (None, ''):
+            page[k] = got[k]
+        elif isinstance(prev, dict) and prev.get(k) not in (None, ''):
+            page[k] = prev[k]
+    page['read_at_utc'] = read_at
+    page['read_url'] = url
+    return page
+
+
+def drop_unstated_fields(doc):
+    """Remove the keys on a page this lane no longer states, so the file cannot keep a field nobody writes."""
+    dropped = 0
+    for page in (doc.get('pages') or {}).values():
+        if not isinstance(page, dict):
+            continue
+        for k in [k for k in page if k not in STATED_FIELDS + READ_FIELDS]:
+            page.pop(k, None)
+            dropped += 1
+    return dropped
 
 
 def url_names_match(url, page_id, route):
@@ -428,11 +468,8 @@ def main():
             continue
         failures = 0
         ok += 1
-        page = dict(pages.get(pid) or {})
-        page.update(got)
-        page['read_at_utc'] = now_utc()
-        page['read_url'] = URL % pid
-        pages[pid] = page
+        pages[pid] = next_page(pages.get(pid), got, now_utc(), URL % pid)
+        page = pages[pid]
         _row = fresh.get(str(pid)) or by_page.get(str(pid)) or {}
         _key = page.get('for_match_key') or _row.get('match_key')
         if _key:
@@ -440,11 +477,23 @@ def main():
                               commentator=commentator_attempt(html))
         print('  %s -> %s' % (pid, ', '.join('%s=%s' % (k, got[k]) for k in sorted(got))))
         doc['pages'] = pages
+        drop_unstated_fields(doc)
         doc['generated_at'] = now_utc()
         doc['ingested_at'] = doc.get('ingested_at') or doc['generated_at']
         recount(doc)
         with open(STORE, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
+
+    if not ok:
+        # nothing was read, so no page's read stamp moves; but a field this lane no longer states is still removed and
+        # the counts recounted, because the file's content changed even though nothing was read this run.
+        dropped = drop_unstated_fields(doc)
+        if dropped:
+            recount(doc)
+            with open(STORE, 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False, indent=1)
+            print('removed %d value(s) in a field this lane no longer states (nothing writes it, nothing reads it)'
+                  % dropped)
 
     print('\nread %d page(s) with fields | %d of %d attempted' % (ok, ok, len(todo)))
     if stopped:

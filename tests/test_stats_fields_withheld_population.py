@@ -8,6 +8,8 @@ cycle with a name that reads like a question about the file.
 The tests below build documents with a known number of withheld fields and assert the counter reports that number,
 so the next person cannot quietly make it a delta again.
 """
+import contextlib
+import io
 import json
 import os
 import sys
@@ -61,6 +63,48 @@ class ThePopulationCountsTheFile(unittest.TestCase):
                 rows_with += 1
                 fields += len(keys)
         self.assertEqual((rows_with, fields), B.withheld_population(rows))
+
+
+class TheLogLineNamesBothNumbers(unittest.TestCase):
+    """2026-12-12 (parent): the log printed only the run's own count, labelled "still withheld", and a reader who
+    grepped it for the file's population found the delta and read 0 over a file withholding 27. The line names both,
+    and the population on it is recomputed from the rows that ship.
+    """
+
+    def _rows(self):
+        return [{'match_key': 'a', 'stats_conflicts': [field('shots'), field('corners')]},
+                {'match_key': 'b', 'stats_unverified': [field('possession'), field('pass_accuracy'),
+                                                       field('fouls')]}]
+
+    def test_the_file_population_and_the_runs_own_count_are_both_named(self):
+        line = B.withheld_log_line(self._rows(), 0)
+        self.assertIn('file withholds 5 fields over 2 rows (stats_fields_withheld)', line)
+        self.assertIn('this run withheld 0 (stats_fields_withheld_this_run)', line)
+
+    def test_a_run_that_held_fields_back_says_so_beside_the_population(self):
+        line = B.withheld_log_line(self._rows(), 3)
+        self.assertIn('file withholds 5 fields over 2 rows', line)
+        self.assertIn('this run withheld 3', line)
+
+    def test_the_line_cannot_disagree_with_the_counter_it_names(self):
+        rows = self._rows()
+        rows_with, fields = B.withheld_population(rows)
+        self.assertIn('file withholds %d fields over %d rows' % (fields, rows_with),
+                      B.withheld_log_line(rows, 0))
+
+    def test_the_two_source_line_says_the_count_is_this_runs(self):
+        # `serve_agreed_stats` prints what it kept out of `stats` on the rows it promoted. It used to say
+        # "still withheld", which reads as the file's total.
+        row = {'match_key': 'a', 'state': 'finished', 'stats_state': 'unverified_id',
+               'stats_unverified': [{'key': 'shots', 'status': 'verified', 'home': 5, 'away': 7,
+                                     'sources': [{'source': 'FotMob', 'url': 'u1', 'read_at_utc': 'R', 'home': 5, 'away': 7},
+                                                 {'source': 'YSscores', 'url': 'u2', 'read_at_utc': 'R', 'home': 5, 'away': 7}]},
+                                    {'key': 'corners', 'status': 'single-source', 'home': 3, 'away': 4,
+                                     'sources': [{'source': 'FotMob', 'url': 'u1', 'read_at_utc': 'R', 'home': 3, 'away': 4}]}]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            B.serve_agreed_stats([row], quiet=False)
+        self.assertIn('still withheld this run 1', buf.getvalue())
 
 
 if __name__ == '__main__':

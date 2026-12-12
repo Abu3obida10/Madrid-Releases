@@ -1108,7 +1108,10 @@ def serve_agreed_stats(rows, quiet=False):
         else:
             m.pop('stats_fields_present', None)
     if not quiet:
-        print('STATS_TWO_SOURCE rows %(rows)d | fields %(fields)d | still withheld %(withheld)d' % out)
+        # 2026-12-12 (parent): the number on this line is what THIS run held back, and it was printed as
+        # "still withheld", which reads as the file's total. The file's total is a different counter with a
+        # different name, printed by withheld_log_line below once every writer has run.
+        print('STATS_TWO_SOURCE rows %(rows)d | fields %(fields)d | still withheld this run %(withheld)d' % out)
     return out
 
 
@@ -1151,6 +1154,20 @@ def withheld_population(rows):
             rows_with += 1
             fields += len(keys)
     return rows_with, fields
+
+
+def withheld_log_line(rows, this_run):
+    """The one line that names both withheld numbers, each with the counter it is.
+
+    2026-12-12 (parent): the file carries `stats_fields_withheld` (what it holds back, a population) and
+    `stats_fields_withheld_this_run` (what this run held back). Two different questions, names a reader confuses,
+    and the log printed only the second - so a reader who grepped for "withheld" found the delta and read 0 over a
+    file withholding 27. Both numbers and both counter names go on one line, and the population is recomputed
+    from the rows that ship rather than passed in, so the line cannot disagree with the file.
+    """
+    rows_with, fields = withheld_population(rows)
+    return ('STATS_WITHHELD file withholds %d fields over %d rows (stats_fields_withheld) | '
+            'this run withheld %d (stats_fields_withheld_this_run)' % (fields, rows_with, this_run))
 
 
 def withhold_disagreements(rows, quiet=False):
@@ -2595,6 +2612,7 @@ def main():
     _with_pop_rows, _with_pop_fields = withheld_population(doc['matches'])
     doc['counts'].update({'stats_fields_withheld': _with_pop_fields,
                           'stats_fields_withheld_rows': _with_pop_rows})
+    print(withheld_log_line(doc['matches'], _agreed['withheld']))
     # 2026-12-10 (owner): last, on the rows that ship, because a state is a reading of the row and every field it
     # reads has to be final by then.
     _centre_keys = {c.get('match_key') for c in (_centre_rows or []) if c.get('match_key')}

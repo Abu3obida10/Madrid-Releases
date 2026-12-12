@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-12T03:37:13Z",
- "generated_at": "2026-12-12T03:37:13Z",
- "centre_updated_at": "2026-12-12T03:19:44Z",
- "source_read_at": "2026-12-12T03:19:44Z",
+ "updated_at": "2026-12-12T04:06:24Z",
+ "generated_at": "2026-12-12T04:06:24Z",
+ "centre_updated_at": "2026-12-12T03:37:30Z",
+ "source_read_at": "2026-12-12T03:37:30Z",
  "source_stamps": {
-  "match_center.json": "2026-12-12T03:19:44Z",
+  "match_center.json": "2026-12-12T03:37:30Z",
   "ys_match_page.json": "2026-12-12T01:11:27Z",
   "fotmob_match_ids.json": "2026-12-12T00:22:39Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. Blocks of name_ar_generated were removed from the served documents in dbaa86ae; they carried 237 lines of provenance naming a source this repo refuses to publish (value_source_banned_was), and that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it would describe something the document no longer has. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count. coverage_read_act_reasons says what the not_probed column is made of, per field, because that column collects every reason about the reading and a gap of ours can hide in it.",
- "centre_age_min": 17,
+ "centre_age_min": 28,
  "coverage_counts": {
   "venue": {
    "present": 978,
@@ -498,7 +498,8 @@
   },
   "referee": {
    "not_probed": 25,
-   "not_read_this_cycle": 212
+   "not_read_this_cycle": 211,
+   "read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it": 1
   },
   "round": {
    "not_probed": 27,
@@ -60762,7 +60763,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-12T03:19:41.837Z",
+    "as_of": "2026-12-12T03:37:27.670Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -94410,7 +94411,7 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it",
     "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
@@ -94418,7 +94419,7 @@
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (365 page) do not state first_read at all",
     "events": "no_events_row_for_this_fixture",
-    "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+    "player_stats": "read_failed (365, TimeoutError: The read operation timed out): the game for this fixture could not be read, so no source states its player numbers",
     "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
     "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
     "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",

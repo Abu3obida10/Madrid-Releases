@@ -170,8 +170,10 @@ def main():
             elif kept_source:
                 theirs = [((current.get(s) or {}).get('formation')) for s in ('home', 'away')]
                 if theirs != ours:
-                    # a real disagreement on the shape: the sheet on disk stays the one shown, and the row goes to
-                    # the conflict list for a decision. ESPN does not settle it by being newer.
+                    # A disagreement on the shape is recorded, not hidden, and it does not stop the replacement.
+                    # Owner 2026-12-13 (parent): the sheet on disk came from the pipeline that read a banned host
+                    # and its source can no longer be attributed, so a sheet we cannot name a source for does not
+                    # stay on screen just because it was there first. The reason travels with the record.
                     conflicts.append({
                         'match_key': key,
                         'competition_ar': fixture.get('competition_ar'),
@@ -183,18 +185,15 @@ def main():
                         'kept_file': os.path.relpath(path, ROOT),
                         'espn_source_url': row.get('source_url'),
                         'espn_read_at_utc': row.get('read_at_utc'),
-                        'state': 'awaiting_decision',
-                        'note': ('both sources carry eleven a side and disagree on the formation; the sheet on disk '
-                                 'is still the one shown until a decision names the winner'),
+                        'state': 'resolved: espn',
+                        'reason': 'old source could not be attributed (banned host pipeline)',
                     })
-                    kept += 1
-                    continue
-                # agreement on the shape: the ESPN sheet becomes the one shown, and the old file records that it
-                # was replaced rather than being deleted - the data it carried stays readable
                 superseded += 1
                 current['superseded_by'] = 'espn'
                 current['superseded_at_utc'] = now
                 current['superseded_by_source_url'] = row.get('source_url')
+                if theirs != ours:
+                    current['superseded_reason'] = 'old source could not be attributed (banned host pipeline)'
                 if args.write:
                     with open(path, 'w', encoding='utf-8') as f:
                         json.dump(current, f, ensure_ascii=False, indent=1)
@@ -257,9 +256,10 @@ def main():
                 f.write('\n')
         with open(CONFLICTS, 'w', encoding='utf-8') as f:
             json.dump({'schema': 'espn-lineup-conflicts/1',
-                       'note': ('Shards ESPN could have written and did not, because a shard from another source '
-                                'is already there and the two disagree on the formation. The shard on disk is never '
-                                'replaced; this file is the record that both exist.'),
+                       'note': ('Shards where ESPN and a sheet from another source disagree. The older sheet\'s '
+                                'source can no longer be attributed (banned host pipeline), so the ESPN sheet is '
+                                'written and stays on screen and the older one is recorded superseded_by: espn. '
+                                'This file is the record of both.'),
                        'built_at': now, 'counts': {'conflicts': len(conflicts)}, 'rows': conflicts},
                       f, ensure_ascii=False, indent=1)
             f.write('\n')

@@ -6722,6 +6722,24 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             else:
                 rec.pop('channels', None)
         _bc_conflicts = guard_channels_array(out, prev_rows)
+        # 2026-12-12 (parent): `channel_ar` is the field the card shows and `channels` is the list the same row
+        # publishes, and nothing made the first follow the second. Measured on the served file at 16:09:55Z: 445 of
+        # 806 rows had an empty `channel_ar`, and 1 of them had a channel named in `channels` - so this derivation
+        # fills one row, not 445, and the other 444 are a source gap rather than a missing derivation. It runs here,
+        # after every path that can set a channel has run, so the flat field can never contradict the list beside
+        # it. The row says where the name came from, because a derived name is not a name a page stated.
+        _derived = 0
+        for rec in out:
+            if (rec.get('channel_ar') or '').strip():
+                continue
+            _first = next((c for c in (rec.get('channels') or [])
+                           if isinstance(c, dict) and (c.get('name') or '').strip()), None)
+            if not _first:
+                continue
+            rec['channel_ar'] = registry_channel_name(_first['name'])
+            rec['channel_ar_derived_from'] = 'channels[0]'
+            _derived += 1
+        print('channel_ar derived from channels[]: %d row(s) of %d walked' % (_derived, len(out)))
     else:
         for rec in out:  # off: the row carries exactly the fields it publishes today
             rec.pop('channels', None)

@@ -572,6 +572,13 @@ GROUP_STATE_MARKERS = {
     'commentator': ('commentator_state', {
         'not_listed': ('absent', 'source_states_none'),
         'not_announced_yet': ('absent', 'not_published_yet'),
+        # 2026-12-12 (parent): `beyond_source_horizon` is a state the centre already served on 298 of its 437
+        # not_started rows, and this dictionary did not know the word. A word it cannot classify falls through to
+        # `not_probed`, which says "nobody tried" - so 298 rows outside the 7-day read horizon read as a gap of
+        # ours, and the coverage table said 312 unprobed rows where the true number of fixtures nobody had asked
+        # about was 14. The lane reads a fixture when it comes inside 7 days; before that it is outside the window
+        # this lane reads, which is a word the contract already has.
+        'beyond_source_horizon': ('outside_window', 'before_read_window'),
     }),
     'scorers': ('scorers_state', {
         'parsed': ('no_data_at_source', 'zero_rows'),

@@ -8076,13 +8076,46 @@ def read_order(rows, now=None):
     return inside + outside
 
 
+# 2026-12-13 (audit): a document outside the refresh window is never rebuilt by any cycle - the code says so
+# itself ("fixtures outside the read window, which no future build will rebuild"), so a rule fixed in this builder
+# reaches new documents and never the ones already published. `--rebuild-keys FILE` names the keys this run must
+# rebuild whatever the window and the 45-minute rule say: one list, one run, one index rewrite. It changes no other
+# row's decision.
+REBUILD_KEYS = set()
+
+
+def load_rebuild_keys(path):
+    """match_keys from a file: one per line, blank lines and #comments ignored, or a JSON array."""
+    keys = set()
+    try:
+        with open(path, encoding='utf-8') as f:
+            raw = f.read()
+    except OSError as e:
+        print('--rebuild-keys: cannot read %s (%s) - nothing is forced this run' % (path, e))
+        return keys
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        parsed = None
+    if isinstance(parsed, list):
+        return {str(k).strip() for k in parsed if str(k).strip()}
+    for line in raw.splitlines():
+        line = line.strip()
+        if line and not line.startswith('#'):
+            keys.add(line)
+    return keys
+
+
 def in_refresh_window(rec, now=None, hours=REFRESH_WINDOW_HOURS):
     """Whether a fixture is close enough to its kickoff that its page is worth reading again.
 
     A published row used to be read once and never again, so a lineup read a day before the ball could sit on the
     screen until the match started. The bound lives here rather than in the cron expression, for the same reason
     the id-resolve window does: a bound that lives in a schedule disappears the day somebody edits the schedule.
+    A key named by `--rebuild-keys` is always inside it.
     """
+    if str((rec or {}).get('match_key') or '') in REBUILD_KEYS:
+        return True
     when = _epoch((rec or {}).get('kickoff_utc'))
     if when is None:
         return False
@@ -8098,6 +8131,8 @@ def refresh_due(rec, prev_row, now=None):
     """
     if not in_refresh_window(rec, now):
         return False
+    if str((rec or {}).get('match_key') or '') in REBUILD_KEYS:
+        return True
     was = _epoch((prev_row or {}).get('last_read_at'))
     if was is None:
         return True
@@ -9292,6 +9327,8 @@ def main():
             limit = int(sys.argv[i + 1])
         if a == '--only-match':
             only = sys.argv[i + 1]
+        if a == '--rebuild-keys':
+            REBUILD_KEYS.update(load_rebuild_keys(sys.argv[i + 1]))
 
     # --write with --only-match looks like "rebuild one row" and is not. The index
     # is computed over every fixture, so one row rebuilt still rewrites the index for all of them and drops what
@@ -9303,6 +9340,9 @@ def main():
               'present 424 -> 420, referee 374 -> 370, 8 rows "no written reason"). Run without --write to inspect '
               'one row, or add --i-know-this-rebuilds-the-index if you mean to rewrite the whole index.')
         return 3
+
+    if REBUILD_KEYS:
+        print('--rebuild-keys: %d key(s) forced through the refresh window this run' % len(REBUILD_KEYS))
 
     center = load('match_center.json') or {}
     rows = center.get('matches') or []

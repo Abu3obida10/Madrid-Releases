@@ -283,3 +283,54 @@ class TheBaselineIsMeasuredWhereItLands(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ABaselineMayNotAcceptWhatThisBuildBroke(unittest.TestCase):
+    """A baseline may excuse a row that was already failing; it may not excuse a row this build just broke.
+
+    On 2026-12-12 commit 8174b733 moved seven kickoffs nine hours and then widened
+    scripts/row_provenance_baseline.json to accept exactly those seven keys - match_center.identity 1 to 8, the new
+    keys being the rows the same commit had just broken - so the guard was handed the row it was failing on and
+    passed. The refusal below is what turns that into a red run instead of a green one.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.tmp, "scripts"))
+        shutil.copy(os.path.join(ROOT, "scripts", "check_row_provenance.py"),
+                    os.path.join(self.tmp, "scripts", "check_row_provenance.py"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write_tree(self, kickoff, extra=None):
+        rows = [{"match_key": "2026-12-14|18:00|ys:101745|ys:139526", "date": "2026-12-14",
+                 "kickoff_utc": kickoff, "canon": "|ys:101745|ys:139526", "added_by": "tests",
+                 "kickoff_sources": [{"kind": "listing_read", "url": "https://example.test/day",
+                                      "read_at_utc": "2026-12-10T22:14:55Z",
+                                      "value_utc": kickoff}]}]
+        if extra:
+            rows.append({"match_key": extra, "date": extra[:10], "kickoff_utc": extra[11:16].replace('|', ':') + ':00Z',
+                         "canon": extra[11:], "added_by": "tests",
+                         "kickoff_sources": [{"kind": "listing_read", "url": "https://example.test/day",
+                                              "read_at_utc": "2026-12-10T22:14:55Z",
+                                              "value_utc": "2026-12-14T20:00:00Z"}]})
+        with open(os.path.join(self.tmp, "match_channels.json"), "w") as f:
+            json.dump({"matches": rows}, f)
+        with open(os.path.join(self.tmp, "match_center.json"), "w") as f:
+            json.dump({"matches": []}, f)
+
+    def test_a_new_failing_key_refuses_the_baseline(self):
+        self.write_tree("2026-12-14T18:00:00Z")
+        first = subprocess.run([sys.executable, REPAIR, "--root", self.tmp, "--write-baseline"],
+                               capture_output=True, text=True)
+        self.assertEqual(0, first.returncode, first.stdout + first.stderr)
+        base_path = os.path.join(self.tmp, "scripts", "row_provenance_baseline.json")
+        before = json.load(open(base_path))
+        # the build breaks a row it had not broken before, then asks for a baseline that covers it
+        self.write_tree("2026-12-14T18:00:00Z", extra="2026-12-14|20:00|ys:8667|ys:8586")
+        second = subprocess.run([sys.executable, REPAIR, "--root", self.tmp, "--write-baseline"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(0, second.returncode, 'a key this build broke must not be accepted')
+        self.assertIn("BASELINE REFUSED", second.stdout)
+        self.assertEqual(before, json.load(open(base_path)), 'the baseline must be left as it was')

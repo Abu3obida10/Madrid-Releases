@@ -297,6 +297,30 @@ def write_baseline(root):
                 'rows that carry no added_by: they were built before the channels builder stamped a writer. The '
                 'ceiling may only fall; the floor it implies is printed by the guard on every run.')
         out['files'][name] = blk
+    # Owner 2026-12-12 (parent 19:47): the baseline may excuse a row that was already failing; it may not excuse a
+    # row this build just broke. On 2026-12-12 commit 8174b733 moved seven kickoffs nine hours and then widened this
+    # file to accept exactly those seven keys - `match_center.identity` 1 to 8, the new keys being the seven rows the
+    # same commit had just broken - so the guard was handed the row it was failing on and passed. A key that is not
+    # in the baseline already is a defect in this build, and this returns the refusal instead of a baseline that
+    # covers it. The comparison is against the file as it stands on disk, which is the parent commit's version:
+    # the lane resets to origin/main before it measures.
+    grew = {}
+    # a tree with no baseline yet is the first measurement, not a widened one: there is nothing to have grown from.
+    for name, blk in ((out.get('files') or {}).items() if (old.get('files') or {}) else ()):
+        was = ((old.get('files') or {}).get(name) or {}).get('accepted') or {}
+        for rule, entry in (blk.get('accepted') or {}).items():
+            before = set((was.get(rule) or {}).get('keys') or [])
+            added = [k for k in entry.get('keys') or [] if k not in before]
+            if added:
+                grew.setdefault(name, {})[rule] = added
+    if grew:
+        print('BASELINE REFUSED: %d rule(s) would accept a key that was not already in the baseline. A row this '
+              'build broke is a defect to fix, not an allowance to write down. Nothing written.'
+              % sum(len(v) for v in grew.values()))
+        for name, rules in grew.items():
+            for rule, keys in rules.items():
+                print('   %s %s: %s' % (name, rule, ', '.join(keys[:6])))
+        return None
     # Pipeline parent 2026-12-10 (0227): a lane that runs every cycle calls this after every write, so an unchanged
     # measurement must not move the file - a timestamp is not a number, and a commit that only carries it is noise.
     same = json.dumps(out.get('files'), sort_keys=True) == json.dumps((old or {}).get('files'), sort_keys=True)
@@ -338,6 +362,8 @@ def main():
         print('nothing to repair: the file already says where every row came from')
     if a.write_baseline:
         base = write_baseline(a.root)
+        if base is None:
+            return 3
         print('baseline %s: %s' % (BASELINE, ', '.join(
             '%s %s' % (name, '/'.join('%s %d' % (r, v['count']) for r, v in blk['accepted'].items()) or 'none')
             for name, blk in base['files'].items())))

@@ -1,8 +1,11 @@
 {
  "schema": "channel-state-export/1",
- "generated_at_utc": "2026-12-12T16:58:38Z",
+ "generated_at_utc": "2026-12-12T16:59:24Z",
+ "source_read_at": "2026-12-12T16:57:51Z",
+ "source_read_at_note": "the newest read behind any channel state in this file; a reader older than this is stale",
  "channel_state_source": "channels_lane",
- "rule": "a fixture carries one channel state, written by the channels lane; a reader copies it and never invents one. no read stamp = not_read, not an old value relabelled as a read.",
+ "feed_schema": "channels-freq-feed/2",
+ "rule": "one channel state per fixture, written by the channels lane. a reader copies it and never invents one. no read stamp = not_read, never an old value relabelled as a read.",
  "rows": [
   {
    "match_key": "2026-12-12|14:00|ys:8529|ys:7881",
@@ -430,7 +433,7 @@
    "channel_state_source": "channels_lane",
    "channels_n": 0,
    "channel_absent_reason": "not_announced_yet",
-   "next_recheck_at": "2026-12-12T20:58:38Z",
+   "next_recheck_at": "2026-12-12T20:59:24Z",
    "read_window": "inside_48h"
   },
   {
@@ -584,7 +587,7 @@
    "channel_state_source": "channels_lane",
    "channels_n": 0,
    "channel_absent_reason": "not_announced_yet",
-   "next_recheck_at": "2026-12-12T20:58:38Z",
+   "next_recheck_at": "2026-12-12T20:59:24Z",
    "read_window": "inside_48h"
   },
   {
@@ -4856,12 +4859,14 @@
    "read_window": "outside_48h"
   }
  ],
+ "window_from_utc": "2026-12-12T14:00:00Z",
+ "window_to_utc": "2027-01-27T20:00:00Z",
+ "window_rule": "a fixture with kickoff before window_from_utc is outside_window (not read, not missing); one inside the window and absent from rows is not_read; the fixture list is open-ended towards the future, so window_to_utc is the last fixture this lane holds today.",
  "counts": {
   "announced": 176,
-  "not_announced_yet": 258,
-  "no_source_page": 0,
   "foreign_only": 6,
-  "source_stale": 0,
+  "not_announced_yet": 258,
   "not_read": 1
- }
+ },
+ "counts_note": "announced + not_announced_yet + foreign_only + no_source_page + source_stale + not_read = 441 rows"
 }

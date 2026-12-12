@@ -35,8 +35,13 @@ class PushGuard(unittest.TestCase):
         # The guard's own settings must come from this test, not from whatever called the test: a suite run
         # inside push.sh inherits that push's SUITE_CMD, and the "declares no suite" case would then never see
         # the default it is testing.
-        for inherited in ('SUITE_CMD', 'FULL_SUITE_CMD', 'GATE_CMD', 'PUSH_CMD', 'DIFF_CMD'):
+        for inherited in ('SUITE_CMD', 'FULL_SUITE_CMD', 'GATE_CMD', 'PUSH_CMD', 'DIFF_CMD', 'LINT_CMD'):
             e.pop(inherited, None)
+        # The lint step is not what these tests are about, and the real one is a command this temp repo does not
+        # have: it ran `python3 scripts/run_tests.py tests.test_every_run_block_is_valid_bash` inside a repo with no
+        # scripts/ at all, failed with 'can't open file', and nine tests here went red on main without the gate ever
+        # running its own tests. A stand-in that passes is the same shape as GATE_CMD above.
+        e.setdefault('LINT_CMD', 'true')
         e['PUSH_RECEIPT_DIR'] = os.path.join(self.dir, 'receipts')
         e.update(env)
         return subprocess.run(['bash', SCRIPT], cwd=self.repo, env=e, capture_output=True, text=True)
@@ -145,8 +150,13 @@ class TheNarrowDefault(unittest.TestCase):
         # The guard's own settings must come from this test, not from whatever called the test: a suite run
         # inside push.sh inherits that push's SUITE_CMD, and the "declares no suite" case would then never see
         # the default it is testing.
-        for inherited in ('SUITE_CMD', 'FULL_SUITE_CMD', 'GATE_CMD', 'PUSH_CMD', 'DIFF_CMD'):
+        for inherited in ('SUITE_CMD', 'FULL_SUITE_CMD', 'GATE_CMD', 'PUSH_CMD', 'DIFF_CMD', 'LINT_CMD'):
             e.pop(inherited, None)
+        # The lint step is not what these tests are about, and the real one is a command this temp repo does not
+        # have: it ran `python3 scripts/run_tests.py tests.test_every_run_block_is_valid_bash` inside a repo with no
+        # scripts/ at all, failed with 'can't open file', and nine tests here went red on main without the gate ever
+        # running its own tests. A stand-in that passes is the same shape as GATE_CMD above.
+        e.setdefault('LINT_CMD', 'true')
         e['PUSH_RECEIPT_DIR'] = os.path.join(self.dir, 'receipts')
         e['PUSH_CMD'] = ''
         e['GATE_CMD'] = 'echo gate >> %s' % self.gate_runs

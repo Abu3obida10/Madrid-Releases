@@ -108,6 +108,52 @@ class TheCommandLineStaysQuietWhenNothingIsNear(unittest.TestCase):
         self.assertEqual(len(open(keys, encoding='utf-8').read().split()), 2)
 
 
+class TheLogSaysHowManyTheCapThrewAway(unittest.TestCase):
+    """2026-12-12 (parent): the cap was applied before anything was counted, so the log printed the size of the
+    queue and called it the size of the window. The one number that explains a fixture near kickoff nobody read -
+    how many were inside the window and cut - was never printed at all. Three numbers every fire, and the count
+    the lane opens on stays the size of the queue, not the size of the window.
+    """
+
+    def _run(self, rows, *extra):
+        tmp = tempfile.mkdtemp()
+        center = os.path.join(tmp, 'match_center.json')
+        keys = os.path.join(tmp, 'near.txt')
+        out = os.path.join(tmp, 'gh_out.txt')
+        json.dump({'matches': rows}, open(center, 'w', encoding='utf-8'))
+        r = subprocess.run([sys.executable, SCRIPT, '--now', '2026-12-07T12:00:00Z', '--center', center,
+                            '--keys', keys, '--github-output', out] + list(extra),
+                           capture_output=True, text=True)
+        return r, keys, out
+
+    def _five_inside(self):
+        return [row('k%d' % i, '2026-12-07T12:%02d:00Z' % i) for i in range(1, 6)]
+
+    def test_the_window_the_queue_and_the_cut_are_all_printed(self):
+        r, _keys, _out = self._run(self._five_inside(), '--max', '2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('5 inside, 2 in the queue (cap 2), 3 cut by the cap', r.stdout,
+                      'the log has to separate the window from the queue, or a cut fixture is invisible')
+
+    def test_a_window_that_fits_under_the_cap_says_it_cut_nothing(self):
+        r, _keys, _out = self._run(self._five_inside(), '--max', '12')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('5 inside, 5 in the queue (cap 12), 0 cut by the cap', r.stdout)
+
+    def test_the_count_the_lane_opens_on_is_the_queue_not_the_window(self):
+        r, keys, out = self._run(self._five_inside(), '--max', '2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(open(out, encoding='utf-8').read().split(), ['count=0', 'count=2'],
+                         'the lane reads what it will read, so the count is the queue size')
+        self.assertEqual(len(open(keys, encoding='utf-8').read().split()), 2)
+
+    def test_the_cut_ones_are_the_farthest_from_now(self):
+        r, keys, _out = self._run(self._five_inside(), '--max', '2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(open(keys, encoding='utf-8').read().split(), ['k1', 'k2'],
+                         'a cap that keeps the farthest fixture is a cap that misses the next kickoff')
+
+
 class TheServedCentreIsWhatTheGateReads(unittest.TestCase):
     def test_the_gate_reads_the_served_fixture_list_and_finds_its_kickoffs(self):
         rows = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']

@@ -121,6 +121,13 @@ jobs:
             if [ -n "$last" ] && [ "$last" != "null" ]; then
               age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
               echo "last lineups run that built $last, ${age}s ago"
+              # 2026-12-12 (parent): the eight minutes is deliberate, and this comment is the number's only
+              # home. This lane fires on every refresh-centre completion, about every three minutes, and one
+              # build reads the whole near-kickoff window, so the threshold buys quiet for the fires that cannot
+              # add anything. Eight minutes means the fires at +3 and +6 skip and the one at +9 builds, so a
+              # build lands at most every nine minutes and a fixture that enters the window waits at most that.
+              # If a wait ever looks longer than nine minutes, this number is not the reason: the trigger is
+              # already wider than it, and the log line below now says how many fixtures the window held.
               if [ "$age" -lt 480 ]; then
                 echo "centre fire inside eight minutes of the last lineups run: nothing to do"
                 echo "count=0" >> "$GITHUB_OUTPUT"

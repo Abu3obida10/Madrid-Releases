@@ -71,7 +71,16 @@ def main(argv):
         with open(gh, 'a', encoding='utf-8') as f:
             f.write('count=0\n')
     rows = json.load(open(center, encoding='utf-8')).get('matches') or []
-    near = near_kickoff(rows, now, hours)[:cap]
+    # 2026-12-12 (parent): the cap was applied before anything was counted, so the log said
+    # "fixtures inside 12 hours: 40" whether 40 were inside or 400, and the number the cap threw away was the one
+    # number that explains a fixture near kickoff nobody read. Measured on this lane: expected_lineups.json went
+    # 13:52:13 -> 14:18:18 with a fixture kicking off at 15:00, and no log line said whether that fixture was
+    # inside the window and cut, or never inside it at all. Three numbers now, every fire: inside the window,
+    # into the queue, cut by the cap. The cut ones are the farthest from now, because the window is sorted by
+    # distance to kickoff.
+    inside = near_kickoff(rows, now, hours)
+    near = inside[:cap]
+    cut = len(inside) - len(near)
     keys = [k for _w, k, _d in near if k]
     path = arg(argv, '--keys')
     if path:
@@ -80,7 +89,8 @@ def main(argv):
     if gh:
         with open(gh, 'a', encoding='utf-8') as f:
             f.write('count=%d\n' % len(keys))
-    print('fixtures inside %g hours of kickoff at %s: %d' % (hours, now.strftime('%Y-%m-%dT%H:%M:%SZ'), len(keys)))
+    print('fixtures inside %g hours of kickoff at %s: %d inside, %d in the queue (cap %d), %d cut by the cap'
+          % (hours, now.strftime('%Y-%m-%dT%H:%M:%SZ'), len(inside), len(near), cap, cut))
     for when, key, delta in near:
         mins = int(delta.total_seconds() // 60)
         print('  %-40s kickoff %s  %+d min' % (key, when.strftime('%Y-%m-%dT%H:%M:%SZ'), mins))

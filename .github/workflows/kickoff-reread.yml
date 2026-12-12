@@ -58,24 +58,18 @@ jobs:
           # centre, by team ids, on its next run every 30 minutes. Publishing a whole JSON blob from two lanes is what
           # lost eight rebases in a row on 2026-12-11, whatever part of it each one changed.
           git checkout -- match_channels.json
-          # 2026-12-11 (parent): channel_merge_log.json is the channel lane's log, and this lane writes an entry into
-          # it as a side effect of the ids it resolves. The assert was taught to allow it (`--allow
-          # channel_merge_log.json`) and the lane still failed five pushes in a row, because the refusal that stopped
-          # it was not the assert: it was push.sh's own clean-tree check, which names every dirty path. A file this
-          # lane intends to discard is put back, not committed - the log belongs to the lane that publishes the file
-          # it describes, and an entry from a lane that discarded its write is a log entry about nothing.
-          git checkout -- channel_merge_log.json 2>/dev/null || true
+          # 2026-12-11 (parent): channel_merge_log.json is the channel lane's log, and this lane used to write an
+          # entry into it as a side effect of the write it puts back. The log belongs to the lane that publishes the
+          # file it describes, and an entry from a lane that discarded its write is a log entry about nothing.
+          # 2026-12-12 (parent): the fix landed in the writer instead of an exception here - the worker calls
+          # save_feed(note_move=False), so this lane writes no entry to put back. The `git checkout --` and the
+          # `--allow` that stood here are gone, and the assert below is unqualified again.
           git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add fixture_layer.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
           if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing to publish"; exit 0; fi
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
           # lane stages a list rather than everything, and the list is how data/team_results_365.json
           # was written, read in the same job and never committed.
-          # TEMPORARY (parent 2026-12-11 11:44Z): the worker writes a merge-log entry for a match_channels.json write
-          # this lane then puts back, so the entry is false when it is written and this lane's job is to drop it.
-          # The fix is in the worker - do not log a write the lane intends to discard - and when that lands this
-          # allow goes. Until then it is declared rather than staged, so the assert still fails on anything else
-          # the run wrote.
-          python3 scripts/assert_nothing_written_is_left_unstaged.py --allow channel_merge_log.json
+          python3 scripts/assert_nothing_written_is_left_unstaged.py
           git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
           # actions/checkout is a depth-1 clone, so a rebase replays this commit as add/add on every file. Rebuild
           # the commit on the newest main instead, carrying exactly what the commit touched - a diff cannot miss a
@@ -94,7 +88,7 @@ jobs:
             # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
             # lane stages a list rather than everything, and the list is how data/team_results_365.json
             # was written, read in the same job and never committed.
-            python3 scripts/assert_nothing_written_is_left_unstaged.py --allow channel_merge_log.json
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi
             echo "KICKOFF REREAD: push raced, rebuilding on the newest main in $((i*5))s"

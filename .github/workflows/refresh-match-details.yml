@@ -153,6 +153,12 @@ jobs:
             echo "::warning::team results: exit $TEAM_RESULTS_RC - the file says partial; see /tmp/team_results_365.log"
           fi
           python3 scripts/build_match_details_feed.py --write
+          # 2026-12-12 (parent 01:13): the feed rebuilds the fixtures it is in scope for, and the served tree also
+          # holds 464 documents it leaves alone - measured that night, 128 of the 552 coach rows still in Latin sat
+          # in those documents, at clubs whose team block already names the coach in Arabic. This pass reads the
+          # served files themselves, so a document the build did not touch still gets the name; the guard is the
+          # same fold, and a club two blocks claim is dropped rather than guessed.
+          python3 scripts/coach_names_from_blocks.py --write
           # 2026-12-11 (parent 06:47): a feed that stopped rebuilding looks exactly like a feed with nothing to say.
           # This measures the age of the index the WORKER serves, not the one just written: the local file proves
           # something wrote it, the served one proves Mustafa can see it. Build mode warns past ninety minutes; the

@@ -749,7 +749,13 @@ def main():
                     "access": "satellite",
                     "access_evidence": evidence("channels_frequencies", "channels_frequencies.json",
                                                 freq_read_at, key=cid, matched_by="channel_id", state="tuned",
-                                                witnesses=len(measured_sources(ln))),
+                                                # 2026-12-12 (parent): a line with no recorded source got
+                                                # witnesses=0, and 0 claims there are none - a different fact from
+                                                # "not stated". The contract refuses the claim, correctly. None
+                                                # says it is not stated; the gap itself is counted below so the two
+                                                # channels it happens to stay visible rather than folded into a
+                                                # clean record.
+                                                witnesses=(len(measured_sources(ln)) or None)),
                     "channel_id_source": meta[cid].get("resolved_by") or "match row",
                     "channel_kind_conflict": meta[cid].get("kind_conflict"),
                     "channel_id_conflict": meta[cid].get("id_conflict"),
@@ -883,6 +889,13 @@ def main():
 
     # counted from the rows that ship, and recomputable from this document by `published_state` (§7.1)
     _ev = [b.get("access_evidence") for m in out_matches for b in (m.get("broadcasts") or []) if isinstance(b, dict)]
+    # 2026-12-12: a tuned line whose own row names no source. It is not a broken record - the record says the
+    # witnesses are not stated - but it is a gap in the input, and a number here keeps it from disappearing.
+    _nosrc = sum(1 for m in out_matches for b in (m.get("broadcasts") or [])
+                 if isinstance(b, dict) and b.get("access") == "satellite"
+                 and isinstance(b.get("access_evidence"), dict)
+                 and b["access_evidence"].get("state") == "tuned"
+                 and b["access_evidence"].get("witnesses") is None)
     access_counts = {
         "access_evidence_records": sum(1 for e in _ev if isinstance(e, dict)),
         "access_evidence_prose": sum(1 for e in _ev if isinstance(e, str)),
@@ -891,6 +904,7 @@ def main():
         "access_evidence_unmapped": sum(1 for e in _ev if isinstance(e, dict) and e.get("state") == "not_read"
                                         and e.get("reason") == "unparseable"),
         "access_evidence_tuned": sum(1 for e in _ev if isinstance(e, dict) and e.get("state") == "tuned"),
+        "access_evidence_tuned_without_a_source": _nosrc,
     }
     unconverted_why = [{"match_key": m.get("match_key"), "channel": b.get("channel"),
                         "record": b.get("access_evidence")}

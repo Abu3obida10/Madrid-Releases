@@ -7,7 +7,9 @@ name: fetch-espn-summary
 # lane never writes.
 #
 # What it owns: data/espn_event_map.json, data/espn_match_source.json, data/espn_pending_bindings.json,
-# data/espn_team_alias.json and data/espn_coverage.json. Nothing else is staged, so a stray write cannot reach the commit.
+# data/espn_team_alias.json, data/espn_coverage.json, data/espn_lineup_conflicts.json, the shards under lineups/
+# that carry lineup_source "espn", and their rows in lineups_index.json (written through lineup_index_merge, so
+# another lane's fields on the same row survive). Nothing else is staged, so a stray write cannot reach the commit.
 #
 # What happens when the read fails: scripts/fetch_espn_summary.py exits 2 when the centre is unreadable and 3 when
 # it bound no fixture, or fewer than half of what the file already holds. In both cases it writes nothing, so the
@@ -29,6 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Read ESPN summary for the bound fixtures
         run: python3 scripts/fetch_espn_summary.py --cache "${RUNNER_TEMP}/espn_cache"
+      - name: Write a lineup shard for every fixture ESPN has both XIs for
+        run: python3 scripts/write_espn_lineups.py --write
       - name: Commit and push
         run: |
           git config user.name "madrid-live-bot"
@@ -37,7 +41,8 @@ jobs:
           git checkout -B "$B"
           git add data/espn_event_map.json data/espn_match_source.json \
                   data/espn_pending_bindings.json data/espn_team_alias.json \
-                  data/espn_coverage.json
+                  data/espn_coverage.json data/espn_lineup_conflicts.json \
+                  lineups lineups_index.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "espn: summary source refresh"
           # other lanes commit every minute; a rejected push is a race, not a failure, so it is retried on the

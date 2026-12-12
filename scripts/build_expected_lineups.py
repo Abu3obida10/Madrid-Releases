@@ -748,6 +748,63 @@ def player(m, photo_by_id):
     }
 
 
+# A sheet a source calls confirmed is only confirmed if the source was seen near the kickoff.
+# Owner 2026-12-12 (parent): measured on the published file at f90bcb960, 90 sides carried `status: confirmed` and 74
+# of them were first seen more than 24 hours before kickoff (the earliest 55 hours before), because the builder took
+# 365's own word for it. A team is picked about an hour before kickoff, so a sheet seen 44 hours early is a prediction
+# whatever the source calls it - and an alert that fires on it tells the owner the lineup is out when it is not.
+# Three hours is the ceiling the owner set: wide enough for any real announcement, narrow enough that the 44-hour
+# sheets cannot pass. A sheet first seen AT or AFTER kickoff stays confirmed: that is the XI that played.
+SHEET_CONFIRMED_BEFORE_HOURS = 3.0
+
+
+def demote_a_sheet_seen_before_the_team_was_picked(fixtures, before_hours=None, now=None):
+    """Turn a `confirmed` side into `predicted` when it was first seen too long before kickoff.
+
+    The decision reads two stamps the row already carries - `kickoff_utc` and the side's `first_seen_utc` - and never
+    the source's word alone. What it changed is kept on the side in `status_demoted`, so a reader can see the source
+    did call it confirmed and why this file does not: a value taken off a row keeps its record, the same shape a
+    referee name that came off the card leaves behind.
+
+    Only a fixture that has not kicked off is relabelled. Once the whistle has gone the XI on the page is the XI that
+    played, so a sheet seen two days early and still standing at full time was right, and relabelling it would make
+    the record wrong in the other direction. Measured on the published file at db022b6f2: the 82 sides this rule
+    would relabel are all on matches already played, and for 16 of them (the eight 2026-12-10 fixtures in
+    match_alerts) the sheet read after the whistle carried the same eleven names that were seen two days early.
+
+    Returns the (match_key, side, hours_before_kickoff) it demoted, so a run can print the count it changed.
+    """
+    hours = SHEET_CONFIRMED_BEFORE_HOURS if before_hours is None else float(before_hours)
+    now = now or dt.datetime.now(dt.timezone.utc)
+    demoted = []
+    for f in fixtures or ():
+        kickoff = b365.parse_iso(f.get('kickoff_utc'))
+        if not kickoff or kickoff <= now:
+            continue
+        for name in ('home', 'away'):
+            side = f.get(name) or {}
+            if not isinstance(side, dict) or side.get('status') != 'confirmed':
+                continue
+            seen = b365.parse_iso(side.get('first_seen_utc'))
+            if not seen:
+                continue
+            ahead = (kickoff - seen).total_seconds() / 3600.0
+            if ahead <= hours:
+                continue
+            side['status'] = 'predicted'
+            side['status_label_ar'] = 'متوقعة'
+            side['status_demoted'] = {
+                'from': 'confirmed',
+                'reason': 'seen_before_the_team_was_picked',
+                'first_seen_utc': side.get('first_seen_utc'),
+                'kickoff_utc': f.get('kickoff_utc'),
+                'hours_before_kickoff': round(ahead, 1),
+                'rule_hours': hours,
+            }
+            demoted.append((f.get('match_key'), name, round(ahead, 1)))
+    return demoted
+
+
 def side(competitor, members, prev, ever_prev=None):
     """One side's XI from the game page: (lineup, how), and how says which of three worlds this is.
 
@@ -1271,6 +1328,13 @@ def main():
         print('::error::lineups carried %d row(s) from the published file: %s (budget %d rows / %d hours)'
               % (len(CARRY['rows']), ', '.join(CARRY['rows']), CARRY_MAX_ROWS, CARRY_MAX_HOURS))
     waiting_counts = mark_waiting(fixtures, now, measured_competitions())
+    # the last word on a `confirmed`: the source's word plus the clock. Runs before every counter below, so the
+    # published counts describe the file that is published.
+    _demoted = demote_a_sheet_seen_before_the_team_was_picked(fixtures)
+    if _demoted:
+        print('lineups: %d side(s) the source called confirmed were first seen more than %g hours before kickoff and '
+              'are published as predicted: %s' % (len(_demoted), SHEET_CONFIRMED_BEFORE_HOURS,
+                                                  ', '.join('%s %s %+.1fh' % d for d in _demoted[:6])))
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]
     benches = [len(s.get('bench') or []) for s in sides]

@@ -76,7 +76,10 @@ def recount_predicted(doc):
         'none': by_state.get('none', 0),
         # the state vocabulary is not three words: a lane entry says `predicted`, and a counter that leaves it out
         # is a counter that does not add up to the file it describes.
-        'by_state': dict(sorted(by_state.items())),
+        # 2026-12-12 (parent): this counted a FIXTURE's state (`both`, `confirmed`, `none`) under a key that read
+        # like the side-level counters beside it, so `by_state.confirmed: 1` sat next to `sides_confirmed: 90` and
+        # the owner read the pair as one contradiction. It counts fixtures, so it is named for fixtures.
+        'by_fixture_state': dict(sorted(by_state.items())),
         'unmapped': len(unmapped),
         'sides_predicted': sum(1 for s in sides if s.get('status') == 'predicted'),
         'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),

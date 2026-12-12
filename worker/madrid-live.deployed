@@ -260,7 +260,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T01:14Z#stamp-gap-from-built-at';
+const BUILD='2026-12-13T01:18Z#idle-live-freshness';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
@@ -1128,7 +1128,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          return to the fast lane is driven by the schedule, not by the heartbeat. 15 min: it bounds how stale the fixture
          list can get to 15 min while still leaving 15 min of margin inside the 30 min window; 20 min would leave 10 min
          of margin and save two alarms an hour, which is not worth the margin. */
-      const __liveN=(st.m?Object.values(st.m):[]).filter(m=>m&&['LIVE','HT'].includes(String(m.status365||m.status||'').toUpperCase())).length;
+      /* 2026-12-13 (parent 01:15Z): st.m keeps a row's status after its lane stops reading it, so a frozen LIVE lives on in
+         the state even though the published row is already corrected by the stale guard. Measured 23:14Z: two LIVE rows in
+         st.m - the 17:30 phantom at 360 min and a 2026-12-08 row at 5 days - and both kept __liveN at 2, so idle never
+         fired while the next kickoff was 12 h away. A row counts as live only when its last read is inside the same 60 min
+         the guard uses. */
+      const __liveN=(st.m?Object.values(st.m):[]).filter(m=>{ if(!m) return false; const s=String(m.status365||m.status||'').toUpperCase(); if(!(s==='LIVE'||s==='HT')) return false; const at=m.lastSeenAt||m.minute_at||0; return (Date.now()-at)<=60*60e3; }).length;
       const __koNext=(st.fx||[]).filter(f=>f&&f.ko&&f.ko>Date.now()).map(f=>f.ko).sort((a,b)=>a-b)[0];
       const __idle=!__liveN&&!(__koNext&&(__koNext-Date.now())<=30*60e3);
       st.idle=__idle;

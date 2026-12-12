@@ -287,7 +287,13 @@ def audit(doc):
             print('  %-7s %-30s id %-7s GET failed: %s' % (t.get('league_id'), ours, cid, e))
             continue
         time.sleep(1)
-        named = ((d.get('competitions') or [{}])[0] or {}).get('name') or ''
+        source_competition = (d.get('competitions') or [{}])[0] or {}
+        reply_id = source_competition.get('id')
+        if reply_id is not None and str(reply_id) != str(cid):
+            stats['refused'] += 1
+            print('  REFUSED %s: requested 365 id %s, got %s' % (comp, cid, reply_id))
+            continue
+        named = source_competition.get('name') or ''
         ok = bool(named) and norm(named) == norm(ours)
         print('  %-7s %-30s id %-7s 365 says %-32s %s'
               % (t.get('league_id'), ours, cid, named, 'ok' if ok else 'MISMATCH'))
@@ -648,6 +654,35 @@ def explain_drop(drop, doc, before_doc):
     return None
 
 
+def rebuild_league_id(comp, info, by_league):
+    """Resolve an explicit --only rebuild against already-published tables."""
+    lid = str(info.get('league_id') or '')
+    if lid:
+        return (lid, 'league_id') if lid in by_league else (None, 'league_id_not_published')
+    matches = [key for key, table in by_league.items() if key and table.get('league_name_ar') == comp]
+    if len(matches) == 1:
+        return matches[0], 'name'
+    return None, 'ambiguous_name' if matches else 'no_name_match'
+
+
+def competition_binding(comp, index, carried, link):
+    """Choose the provider ID before any name search; keep the evidence path."""
+    if link and link.get('competition_id'):
+        return str(link['competition_id']), link.get('name_365'), 'link', 'verified table_sources link'
+    if carried and carried.get('source_competition_id'):
+        name = carried.get('source_competition_name') or carried.get('league_name_ar')
+        return str(carried['source_competition_id']), name, 'source_competition_id', 'previously published provider ID'
+    cid, cname = pick(index, comp)
+    if not cid:
+        cid, cname = search_id(comp)
+        time.sleep(1)
+    if not cid and carried:
+        cid, cname, basis = identify_by_rows(carried)
+        if cid:
+            return cid, cname, 'rows', basis
+    return cid, cname, 'name', 'no recorded 365 competition id; using the competition label'
+
+
 def main():
     write = '--write' in sys.argv
     only = []
@@ -678,7 +713,7 @@ def main():
     except (OSError, ValueError):
         decided = {}
     tmap = json.load(open(TMAP, encoding='utf-8'))
-    by_league = {t['league_id']: t for t in doc['tables']}
+    by_league = {str(t['league_id']): t for t in doc['tables'] if t.get('league_id')}
     names = {k: v.get('team_id') for k, v in (tmap.get('resolved') or {}).items()}
     fills = tmap.get('name_fills_for_dropped_teams') or {}
     for k, v in fills.items():
@@ -711,42 +746,34 @@ def main():
     for comp, info in items:
         if only and comp not in only:
             continue
-        if str(info.get('league_id') or '') in held:
-            # a source whose shape this file cannot hold is not a source this build may publish from
-            print('  HELD %s (league %s): %s' % (comp, info.get('league_id'), held[str(info['league_id'])].get('reason')))
+        league_id = str(info.get('league_id') or '')
+        if league_id in held:
+            print('  HELD %s (league %s): %s' % (comp, league_id, held[league_id].get('reason')))
             continue
+        target_method, target_reason = 'league_id', 'league ID supplied by the table map or verified link'
         if info.get('status') != 'resolved':
-            # Parent 2026-12-06: a table already published under this competition is rebuilt from its own label
-            # when --only names it, even after the link map has lost the evidence for the link. A table nobody
-            # rebuilds is how the Saudi second division sat under the Pro League's name for a day.
-            old_tbl = next((t for t in doc['tables'] if (t.get('league_name_ar') or '') == comp), None)
-            if not (only and old_tbl):
+            if not only:
                 stats['unlinked'] += 1
                 continue
-            info = {'league_id': old_tbl.get('league_id')}
-            print('  %s has no resolved link; rebuilding its published table (league %s) from its own label'
-                  % (comp, info['league_id']))
-        cid, cname = pick(index, comp)
-        if not cid:
-            cid, cname = search_id(comp)
-            time.sleep(1)
-        bound_by = 'name'
-        _link = linked.get(str(info.get('league_id') or ''))
-        if _link and _link.get('competition_id'):
-            cid, cname, bound_by = str(_link['competition_id']), _link.get('name_365'), 'link'
-        elif not cid:
-            # A table already published for this league is its own evidence: the clubs it lists identify the
-            # competition, and the source is asked to confirm rather than asked to guess.
-            _carried = by_league.get(str(info.get('league_id') or ''))
-            if _carried:
-                cid, cname, _basis = identify_by_rows(_carried)
-                if cid:
-                    bound_by = 'rows'
-                    print('  %s: identified as 365 id %s (%s) by its own rows - %s'
-                          % (comp, cid, cname, _basis))
+            league_id, target_method = rebuild_league_id(comp, info, by_league)
+            if not league_id:
+                stats['unlinked'] += 1
+                print('  REFUSED %s: cannot locate the published table (%s)' % (comp, target_method))
+                continue
+            target_reason = ('no league ID in the map; exactly one published table has this exact label'
+                             if target_method == 'name' else 'known league ID in the map, but not a resolved link')
+            print('  %s: --only selected published table %s by %s (%s)' % (
+                comp, league_id, target_method, target_reason))
+        if league_id in held:
+            print('  HELD %s (league %s): %s' % (comp, league_id, held[league_id].get('reason')))
+            continue
+        old = by_league.get(league_id)
+        cid, cname, bound_by, binding_reason = competition_binding(comp, index, old, linked.get(league_id))
+        if bound_by == 'name' and cid:
+            print('  %s: 365 competition %s chosen by name (%s)' % (comp, cid, binding_reason))
         if not cid:
             stats['no_table'] += 1
-            print('  no 365 competition for %s (link resolved to league %s) - no table' % (comp, info.get('league_id')))
+            print('  no 365 competition for %s (link resolved to league %s) - no table' % (comp, league_id))
             continue
         stats['linked'] += 1
         try:
@@ -774,8 +801,6 @@ def main():
             stats['no_table'] += 1
             print('  %s (id %s) returned no rows - no table' % (comp, cid))
             continue
-        league_id = str(info.get('league_id') or '')
-        old = by_league.get(league_id)
         new_rows = []
         for r in rows_src:
             comp_obj = r.get('competitor') or {}
@@ -845,8 +870,10 @@ def main():
                  'source': '365scores', 'source_competition_id': str(cid), 'fetched_at': stamp(),
                  'state': 'ok', 'team_count': len(new_rows), 'feed_rows': len(rows_src), 'rows': new_rows,
                  'coherence': coherence(new_rows, (old or {}).get('rows') or [], len(rows_src), dropped, 'ok')}
-        if bound_by != 'name':
-            table['bound_by'] = bound_by
+        table['bound_by'] = bound_by
+        table['bound_reason'] = binding_reason
+        table['table_target_by'] = target_method
+        table['table_target_reason'] = target_reason
         if named and norm(named) != norm(comp):
             table['source_competition_name'] = named
         if not table['coherence']['ok']:

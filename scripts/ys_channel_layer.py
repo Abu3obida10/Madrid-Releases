@@ -1004,7 +1004,13 @@ def apply_layer(args):
         if prev is None:
             by_page[k] = r
             continue
-        richer = r if (r.get('channel'), r.get('commentator')) > (prev.get('channel'), prev.get('commentator')) else prev
+        # A row that names nothing on a field holds None, and comparing that to a str raises rather than ranking:
+        # 2026-12-12 the whole channels lane died here on `'>' not supported between 'NoneType' and 'str'`, so the
+        # file it publishes was never written. The comparison asks which row is richer, so a field that says nothing
+        # counts as the empty string and the two rows rank instead of crashing the lane.
+        def _ranked(r):
+            return tuple('' if r.get(f) is None else str(r.get(f)) for f in ('channel', 'commentator'))
+        richer = r if _ranked(r) > _ranked(prev) else prev
         other = prev if richer is r else r
         for f in ('channel', 'commentator', 'channel_state', 'ys_match_id', 'url', 'fetched_at', 'home', 'away'):
             if not richer.get(f) and other.get(f):

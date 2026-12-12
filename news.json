@@ -1,13 +1,13 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-12T04:43:44Z",
- "refreshed_at": "2026-12-12T04:43:44Z",
- "built_from_sha": "aa708ce5fe40907aadba34bd2c9cb9ed37449821",
+ "updated_at": "2026-12-12T04:46:43Z",
+ "refreshed_at": "2026-12-12T04:46:43Z",
+ "built_from_sha": "11c6f76131385fad33538ea361eae7ac5db54771",
  "newest_item_at": "2026-12-12T04:40:06Z",
- "oldest_item_at": "2026-12-12T00:45:00Z",
- "oldest_item_age_minutes": 238,
- "displayed_past_window": 21,
+ "oldest_item_at": "2026-12-12T00:47:33Z",
+ "oldest_item_age_minutes": 239,
+ "displayed_past_window": 20,
  "displayed_outside_fresh": 0,
  "fresh_window_minutes": 240,
  "window_empty": false,
@@ -30,42 +30,18 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-12T04:43:44Z",
+  "checked_at": "2026-12-12T04:46:43Z",
   "mirror_cache": {
    "elwatannews": {
     "checked_at": "2026-12-12T04:33:06Z",
     "newest": "2026-12-12T04:12:14Z",
     "publishable_newest": null,
-    "builds_since": 4
-   },
-   "yallakora": {
-    "checked_at": "2026-12-12T04:28:44Z",
-    "newest": "2026-12-12T00:04:00Z",
-    "publishable_newest": null,
     "builds_since": 5
-   },
-   "kooora": {
-    "checked_at": "2026-12-12T04:28:44Z",
-    "newest": "2026-12-12T03:16:02Z",
-    "publishable_newest": null,
-    "builds_since": 5
-   },
-   "btolat": {
-    "checked_at": "2026-12-12T04:28:44Z",
-    "newest": "2026-12-12T01:06:57Z",
-    "publishable_newest": null,
-    "builds_since": 5
-   },
-   "alarabiya_sport": {
-    "checked_at": "2026-12-12T04:43:44Z",
-    "newest": "2026-12-11T22:01:00Z",
-    "publishable_newest": null,
-    "builds_since": 0
    }
   },
   "x_cache": {
    "checked_at": "2026-12-12T04:35:00Z",
-   "builds_since": 3,
+   "builds_since": 4,
    "attempts": 2,
    "first_seen": "2026-12-12T04:17:24Z",
    "last_seen": "2026-12-12T04:35:00Z",
@@ -78,21 +54,21 @@
    "accounts_refused": 0,
    "refused": {},
    "error": "HTTPError: HTTP Error 404: Not Found",
-   "counters_at": "2026-12-12T04:43:44Z",
+   "counters_at": "2026-12-12T04:46:43Z",
    "counted_by": "build"
   },
-  "ok": true,
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 0,
    "empty": 0,
-   "stale": 8,
+   "stale": 5,
    "not_carried": 15,
    "throttled": 0,
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 0,
-   "not_publishable": 1,
+   "not_publishable": 0,
    "channel_silent": 9,
    "paused": 1
   },
@@ -100,18 +76,43 @@
    "no_body_posts": 0,
    "no_body_articles": 1,
    "no_body_unreachable": 0,
-   "articles_with_body": 24,
+   "articles_with_body": 23,
    "body_summary": 0,
-   "body_ratio": 96.0
+   "body_ratio": 95.8
   },
   "content": {
-   "items_in_window": 42,
-   "newest_item_age_min": 3,
+   "items_in_window": 41,
+   "newest_item_age_min": 6,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
+  "failed": [
+   {
+    "name": "yallakora",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   },
+   {
+    "name": "kooora",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   },
+   {
+    "name": "btolat",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   },
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   }
+  ],
   "not_carried": [],
   "dead_sources": [],
   "not_read": [
@@ -140,13 +141,8 @@
    {
     "name": "yallakora",
     "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-12T00:03:52Z",
-    "newest_on_screen": null,
-    "items_kept": 39,
-    "items_display": 0,
-    "error": "answered with 200 rows, kept 39 in 24h, all older than the 240-minute display window; dropped 159 older than the 24h window, 2 dropped as a listing",
-    "since": "2026-12-12T02:11:30Z"
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
    },
    {
     "name": "filgoal",
@@ -162,24 +158,20 @@
    {
     "name": "kooora",
     "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-11T23:31:11Z",
-    "newest_on_screen": null,
-    "items_kept": 110,
-    "items_display": 0,
-    "error": "answered with 228 rows, kept 110 in 24h, all older than the 240-minute display window; dropped 103 older than the 24h window, 12 dropped as a watch/listen listing, 3 dropped as a listing",
-    "since": "2026-12-12T03:35:36Z"
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
    },
    {
     "name": "btolat",
     "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-11T23:43:55Z",
-    "newest_on_screen": null,
-    "items_kept": 51,
-    "items_display": 0,
-    "error": "answered with 100 rows, kept 51 in 24h, all older than the 240-minute display window; dropped 45 older than the 24h window, 3 dropped as a watch/listen listing, 1 dropped as archive",
-    "since": "2026-12-12T03:35:36Z"
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   },
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
    },
    {
     "name": "aljazeera_sport",
@@ -187,9 +179,9 @@
     "state": "stale",
     "newest_on_wire": "2026-12-11T20:00:00Z",
     "newest_on_screen": null,
-    "items_kept": 4,
+    "items_kept": 5,
     "items_display": 0,
-    "error": "answered with 5 rows, kept 4 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
+    "error": "answered with 6 rows, kept 5 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
     "since": "2026-12-11T16:18:43Z"
    },
    {
@@ -229,17 +221,6 @@
     "since": "2026-12-12T02:11:30Z"
    },
    {
-    "name": "yallakora",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-12T00:03:52Z",
-    "newest_on_screen": null,
-    "items_kept": 39,
-    "items_display": 0,
-    "error": "answered with 200 rows, kept 39 in 24h, all older than the 240-minute display window; dropped 159 older than the 24h window, 2 dropped as a listing",
-    "since": "2026-12-12T02:11:30Z"
-   },
-   {
     "name": "filgoal",
     "kind": "feed",
     "state": "stale",
@@ -251,36 +232,14 @@
     "since": "2026-12-12T02:49:54Z"
    },
    {
-    "name": "kooora",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-11T23:31:11Z",
-    "newest_on_screen": null,
-    "items_kept": 110,
-    "items_display": 0,
-    "error": "answered with 228 rows, kept 110 in 24h, all older than the 240-minute display window; dropped 103 older than the 24h window, 12 dropped as a watch/listen listing, 3 dropped as a listing",
-    "since": "2026-12-12T03:35:36Z"
-   },
-   {
-    "name": "btolat",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-11T23:43:55Z",
-    "newest_on_screen": null,
-    "items_kept": 51,
-    "items_display": 0,
-    "error": "answered with 100 rows, kept 51 in 24h, all older than the 240-minute display window; dropped 45 older than the 24h window, 3 dropped as a watch/listen listing, 1 dropped as archive",
-    "since": "2026-12-12T03:35:36Z"
-   },
-   {
     "name": "aljazeera_sport",
     "kind": "feed",
     "state": "stale",
     "newest_on_wire": "2026-12-11T20:00:00Z",
     "newest_on_screen": null,
-    "items_kept": 4,
+    "items_kept": 5,
     "items_display": 0,
-    "error": "answered with 5 rows, kept 4 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
+    "error": "answered with 6 rows, kept 5 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
     "since": "2026-12-11T16:18:43Z"
    },
    {
@@ -297,22 +256,11 @@
   ],
   "quiet_on_display": [],
   "cadence_unknown": [],
-  "mirror_only": [
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "not_publishable",
-    "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
-    "mirror_rows": 30,
-    "since": "2026-12-12T04:43:44Z"
-   }
-  ],
+  "mirror_only": [],
   "mirror_only_desks": {
-   "count": 1,
-   "names": [
-    "alarabiya_sport"
-   ],
-   "line": "mirror_only_desks: 1 (alarabiya_sport)"
+   "count": 0,
+   "names": [],
+   "line": "mirror_only_desks: 0"
   },
   "channel_silent": [
    {
@@ -321,7 +269,7 @@
     "state": "channel_silent",
     "posts_24h": 19,
     "last_post_at": "2026-12-11T19:36:52Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "Arsenal_Arabic_Channel",
@@ -329,7 +277,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-11T21:41:39Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "GOOL53",
@@ -337,7 +285,7 @@
     "state": "channel_silent",
     "posts_24h": 0,
     "last_post_at": "2026-12-10T17:18:51Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "Milan_Arabic",
@@ -345,7 +293,7 @@
     "state": "channel_silent",
     "posts_24h": 4,
     "last_post_at": "2026-12-11T19:26:30Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "ReallMadridNews",
@@ -353,7 +301,7 @@
     "state": "channel_silent",
     "posts_24h": 16,
     "last_post_at": "2026-12-11T19:30:40Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "d_s29",
@@ -361,7 +309,7 @@
     "state": "channel_silent",
     "posts_24h": 11,
     "last_post_at": "2026-12-11T21:06:29Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "infosat44",
@@ -369,7 +317,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-11T22:11:00Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "magicoo3",
@@ -377,7 +325,7 @@
     "state": "channel_silent",
     "posts_24h": 4,
     "last_post_at": "2026-12-11T18:26:19Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    },
    {
     "name": "mbar181",
@@ -385,7 +333,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-11T06:51:23Z",
-    "since": "2026-12-12T04:43:44Z"
+    "since": "2026-12-12T04:46:43Z"
    }
   ],
   "paused": [
@@ -395,11 +343,11 @@
     "state": "paused",
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
-    "silent_hours": 320.0,
-    "since": "2026-12-12T04:43:44Z"
+    "silent_hours": 320.1,
+    "since": "2026-12-12T04:46:43Z"
    }
   ],
-  "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
+  "mirror_only_note": null,
   "redirected": [],
   "channels": {
    "declared": 21,
@@ -428,15 +376,15 @@
   "feeds": {
    "declared": 13,
    "read": 4,
-   "known": 8,
+   "known": 5,
    "not_read": 9,
    "unexplained": 0,
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 4,
    "refused_known": 0,
-   "stale": 8,
+   "stale": 5,
    "empty": 0,
    "quiet_on_display": 0,
    "cadence_unknown": 0,
@@ -472,17 +420,6 @@
     "since": "2026-12-12T02:11:30Z"
    },
    {
-    "name": "yallakora",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-12T00:03:52Z",
-    "newest_on_screen": null,
-    "items_kept": 39,
-    "items_display": 0,
-    "error": "answered with 200 rows, kept 39 in 24h, all older than the 240-minute display window; dropped 159 older than the 24h window, 2 dropped as a listing",
-    "since": "2026-12-12T02:11:30Z"
-   },
-   {
     "name": "filgoal",
     "kind": "feed",
     "state": "stale",
@@ -494,36 +431,14 @@
     "since": "2026-12-12T02:49:54Z"
    },
    {
-    "name": "kooora",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-11T23:31:11Z",
-    "newest_on_screen": null,
-    "items_kept": 110,
-    "items_display": 0,
-    "error": "answered with 228 rows, kept 110 in 24h, all older than the 240-minute display window; dropped 103 older than the 24h window, 12 dropped as a watch/listen listing, 3 dropped as a listing",
-    "since": "2026-12-12T03:35:36Z"
-   },
-   {
-    "name": "btolat",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-11T23:43:55Z",
-    "newest_on_screen": null,
-    "items_kept": 51,
-    "items_display": 0,
-    "error": "answered with 100 rows, kept 51 in 24h, all older than the 240-minute display window; dropped 45 older than the 24h window, 3 dropped as a watch/listen listing, 1 dropped as archive",
-    "since": "2026-12-12T03:35:36Z"
-   },
-   {
     "name": "aljazeera_sport",
     "kind": "feed",
     "state": "stale",
     "newest_on_wire": "2026-12-11T20:00:00Z",
     "newest_on_screen": null,
-    "items_kept": 4,
+    "items_kept": 5,
     "items_display": 0,
-    "error": "answered with 5 rows, kept 4 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
+    "error": "answered with 6 rows, kept 5 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
     "since": "2026-12-11T16:18:43Z"
    },
    {
@@ -854,69 +769,70 @@
    "asked": 5
   },
   "articles": {
-   "no_container_desk": 51,
-   "in_window_with_container": 20,
-   "attempted": 20,
-   "with_body": 20,
+   "no_container_desk": 13,
+   "in_window_with_container": 19,
+   "attempted": 19,
+   "with_body": 19,
    "backfilled": 0,
    "backfill_attempted": 0,
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-12T04:43:44Z"
+     "checked_at": "2026-12-12T04:46:43Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-12T04:43:44Z"
+     "checked_at": "2026-12-12T04:46:43Z"
     },
     "yallakora": {
-     "code": 200,
-     "checked_at": "2026-12-12T04:43:44Z"
+     "code": 403,
+     "checked_at": "2026-12-12T04:46:43Z",
+     "article_unreachable": true
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-12T04:43:44Z",
+     "checked_at": "2026-12-12T04:46:43Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-12T04:43:44Z"
+     "checked_at": "2026-12-12T04:46:43Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-12T04:43:44Z",
+     "checked_at": "2026-12-12T04:46:43Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-12T04:43:44Z"
+     "checked_at": "2026-12-12T04:46:43Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-12T04:43:44Z"
+     "checked_at": "2026-12-12T04:46:43Z"
     }
    },
    "no_body_posts": 0,
    "no_body_articles": 1,
    "no_body_unreachable": 0,
-   "articles_with_body": 24,
+   "articles_with_body": 23,
    "body_summary": 0,
    "publisher_list": {},
    "publisher_list_unprobed": {
-    "almasryalyoum": 8
+    "almasryalyoum": 6
    },
-   "body_ratio_base": 25,
-   "body_ratio": 96.0,
+   "body_ratio_base": 24,
+   "body_ratio": 95.8,
    "sitemap_matched": 0,
    "sitemap_missing": 0,
    "sitemap_ambiguous": 0,
    "sitemap_raw_diff": 0,
    "sitemap_no_body": 0
   },
-  "clips_dropped": 57,
+  "clips_dropped": 36,
   "videos_dropped": 24,
   "story_dupes": 0,
-  "items_before_dedupe": 43,
+  "items_before_dedupe": 42,
   "filtered_short": 2,
   "filtered_short_by_source": {
    "RealMadRIdArabic18": 1,
@@ -978,21 +894,20 @@
    }
   ],
   "dropped_by_reason": {
-   "outside_window": 948,
+   "outside_window": 641,
    "not_sport": 496,
    "phase": 5,
    "goal_alert": 5,
    "video": 24,
-   "archive": 4,
-   "listing": 18,
+   "archive": 3,
+   "listing": 13,
    "dup_key": 1,
    "not_news": 7,
    "short_title": 2,
    "seen_title": 8,
    "cut_line": 2,
    "fixture": 5,
-   "watch": 25,
-   "mirror_link": 30
+   "watch": 10
   }
  },
  "sources": [
@@ -1288,8 +1203,8 @@
  "club_news_24h": {
   "ahly": {
    "headline": 9,
-   "body_only": 9,
-   "total": 18
+   "body_only": 8,
+   "total": 17
   },
   "real_madrid": {
    "headline": 4,
@@ -1322,7 +1237,7 @@
    "newest": "2026-12-12T04:30:00Z",
    "newest_on_wire": "2026-12-12T04:30:00Z",
    "oldest_displayed": "2026-12-12T01:00:00Z",
-   "oldest_displayed_age_minutes": 223,
+   "oldest_displayed_age_minutes": 226,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1361,7 +1276,7 @@
    "ok": true,
    "state": "ok",
    "items": 4,
-   "items_display": 4,
+   "items_display": 3,
    "videos_dropped": 0,
    "clips_dropped": 6,
    "dropped_by_reason": {
@@ -1370,8 +1285,8 @@
    },
    "newest": "2026-12-12T04:30:00Z",
    "newest_on_wire": "2026-12-12T04:40:00Z",
-   "oldest_displayed": "2026-12-12T00:45:00Z",
-   "oldest_displayed_age_minutes": 238,
+   "oldest_displayed": "2026-12-12T03:08:00Z",
+   "oldest_displayed_age_minutes": 98,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1421,14 +1336,14 @@
    "newest": "2026-12-12T03:37:47Z",
    "newest_on_wire": "2026-12-12T03:42:25Z",
    "oldest_displayed": "2026-12-12T00:47:33Z",
-   "oldest_displayed_age_minutes": 236,
+   "oldest_displayed_age_minutes": 239,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 12,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T04:43:44Z"
+    "checked_at": "2026-12-12T04:46:43Z"
    }
   },
   {
@@ -1437,30 +1352,21 @@
    "url": "https://news.google.com/rss/search?q=site:yallakora.com&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 39,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 2,
-   "dropped_by_reason": {
-    "listing": 2,
-    "outside_window": 159
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-12T00:03:52Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 200 rows, kept 39 in 24h, all older than the 240-minute display window; dropped 159 older than the 24h window, 2 dropped as a listing",
-   "served_by": "list",
-   "list_rows_in_window": 0,
-   "list_fetch": {
-    "code": 200,
-    "checked_at": "2026-12-12T04:43:44Z"
-   },
-   "since": "2026-12-12T02:11:30Z",
-   "state_ar": "الديسك ده وقف"
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "filgoal",
@@ -1491,31 +1397,21 @@
    "url": "https://news.google.com/rss/search?q=site:kooora.com&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 110,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 15,
-   "dropped_by_reason": {
-    "listing": 3,
-    "watch": 12,
-    "outside_window": 103
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-11T23:31:11Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 228 rows, kept 110 in 24h, all older than the 240-minute display window; dropped 103 older than the 24h window, 12 dropped as a watch/listen listing, 3 dropped as a listing",
-   "served_by": "list",
-   "list_rows_in_window": 0,
-   "list_fetch": {
-    "code": 200,
-    "checked_at": "2026-12-12T04:43:44Z"
-   },
-   "since": "2026-12-12T03:35:36Z",
-   "state_ar": "الديسك ده وقف"
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "btolat",
@@ -1523,31 +1419,21 @@
    "url": "https://news.google.com/rss/search?q=site:btolat.com&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 51,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 4,
-   "dropped_by_reason": {
-    "watch": 3,
-    "archive": 1,
-    "outside_window": 45
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-11T23:43:55Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 100 rows, kept 51 in 24h, all older than the 240-minute display window; dropped 45 older than the 24h window, 3 dropped as a watch/listen listing, 1 dropped as archive",
-   "served_by": "list",
-   "list_rows_in_window": 0,
-   "list_fetch": {
-    "code": 200,
-    "checked_at": "2026-12-12T04:43:44Z"
-   },
-   "since": "2026-12-12T03:35:36Z",
-   "state_ar": "الديسك ده وقف"
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "alarabiya_sport",
@@ -1556,26 +1442,20 @@
    "lang": "ar",
    "publish": true,
    "ok": false,
-   "state": "not_publishable",
+   "state": "failed",
    "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "dropped_by_reason": {
-    "mirror_link": 30
-   },
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-11T22:01:00Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
-   "served_by": "mirror",
-   "since": "2026-12-12T04:43:44Z",
-   "mirror_rows": 30,
-   "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
-   "degraded": true,
-   "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30"
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "aljazeera_sport",
@@ -1585,7 +1465,7 @@
    "publish": true,
    "ok": true,
    "state": "stale",
-   "items": 4,
+   "items": 5,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 1,
@@ -1597,7 +1477,7 @@
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 5 rows, kept 4 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
+   "error": "answered with 6 rows, kept 5 in 24h, all older than the 240-minute display window; dropped 1 dropped as a watch/listen listing",
    "served_by": "mirror",
    "since": "2026-12-11T16:18:43Z",
    "state_ar": "الديسك ده وقف"
@@ -1620,7 +1500,7 @@
    "newest": "2026-12-12T01:37:14Z",
    "newest_on_wire": "2026-12-12T03:10:44Z",
    "oldest_displayed": "2026-12-12T01:37:14Z",
-   "oldest_displayed_age_minutes": 186,
+   "oldest_displayed_age_minutes": 189,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1726,7 +1606,7 @@
    "body_ar": "برشلونة: رافينيا، 26 هدفا و3 تمريرات حاسمة. لامين يامال، 15 هدفا و15 تمريرة حاسمة. فيرمين لوبيز، 10 أهداف و8 تمريرات حاسمة. داني أولمو، 6 أهداف و5 تمريرات حاسمة. ريال مدريد: كيليان مبابي، 22 هدفا و5 تمريرات حاسمة. جود بيلينغهام، 8 أهداف و5 تمريرات حاسمة. يان ديوماfندي، 5 أهداف و6 تمريرات حاسمة. أردا غولر، 5 أهداف و10 تمريرات حاسمة. أرقام هجومية مميزة من الجانبين.. لكن رافينيا يتصدر القائمة ب29 مساهمة تهديفية، يليه لامين يامال ب30 مساهمة! المصدر، SportPremi",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 3
+   "age_minutes": 6
   },
   {
    "id": "59ae26b6ff64",
@@ -1738,7 +1618,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 13
+   "age_minutes": 16
   },
   {
    "id": "49ae45f698b6",
@@ -1751,7 +1631,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 13
+   "age_minutes": 16
   },
   {
    "id": "666e1bedebe5",
@@ -1764,7 +1644,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 23
+   "age_minutes": 26
   },
   {
    "id": "2e9be656afc3",
@@ -1777,7 +1657,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 33
+   "age_minutes": 36
   },
   {
    "id": "ee166d377bbf",
@@ -1789,7 +1669,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 43
+   "age_minutes": 46
   },
   {
    "id": "19a5a8ae6ee4",
@@ -1802,7 +1682,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 65
+   "age_minutes": 68
   },
   {
    "id": "8865e8f49301",
@@ -1815,7 +1695,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 71
+   "age_minutes": 74
   },
   {
    "id": "e949f927a344",
@@ -1826,8 +1706,8 @@
    "body_ar": "إيدين هازارد واين روني كيليان مبابي هالك دييغو كوستا أودّ إضافة سيسك فابريغاس ليكون اللاعب السادس.",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 138,
-   "carried_at": "2026-12-12T04:43:44Z",
+   "age_minutes": 141,
+   "carried_at": "2026-12-12T04:46:43Z",
    "past_window": true
   },
   {
@@ -1839,8 +1719,8 @@
    "body_ar": "أفضل ثلاثة لاعبين في كرة القدم حاليًا ؟ راداميل فالكاو: كيليان مبابي، مايكل أوليسي ولامين يامال. ويجب أن أذكر رافينيا أيضًا.",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 145,
-   "carried_at": "2026-12-12T04:43:44Z",
+   "age_minutes": 148,
+   "carried_at": "2026-12-12T04:46:43Z",
    "past_window": true
   },
   {
@@ -1853,8 +1733,8 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 169,
-   "carried_at": "2026-12-12T04:43:44Z"
+   "age_minutes": 172,
+   "carried_at": "2026-12-12T04:46:43Z"
   },
   {
    "id": "16138e4993a9",
@@ -1867,7 +1747,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 186
+   "age_minutes": 189
   },
   {
    "id": "bbc78724f819",
@@ -1879,7 +1759,7 @@
    "body_ar": "جوان لابورتا: \"هالاند لاعب كبير ويحظى بإعجاب الجميع، لكنني أعجبت أكثر بكوبارسي، الذي فرض رقابة عليه وجعله لا يلمس الكرة، بإستثناء الهدف الذي أحرزه من كرة مرتدة\". \"في الماضي، كانت لدينا رغبة في ضمه، لكنه اختار مانشستر سيتي\".",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 10
+   "age_minutes": 13
   },
   {
    "id": "ca5cf4c8beb4",
@@ -1892,7 +1772,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 33
+   "age_minutes": 36
   },
   {
    "id": "cdbacc6ef586",
@@ -1904,7 +1784,7 @@
    "body_ar": "كيكو كاسيا (حارس مرمى ريال مدريد وإسبانيول السابق): رفضت الانتقال إلى برشلونة احتراماً للنادي الذي كنت ألعب له وهو إسبانيول، واحتراماً لنفسي أيضاً.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 40
+   "age_minutes": 43
   },
   {
    "id": "1c70694b6201",
@@ -1916,7 +1796,7 @@
    "body_ar": "خبر صادم جدا من صحيفة كورييري ديلو سبورت: طلب زلاتان من أليغري تسمية اللاعبين الذين يرغب في الاستغناء عنهم. ذكر ماكس الأسماء التالية: فوفانا، لوفتوس-تشيك، توموري، لياو، وبوليسيتش. لكن يُزعم أن زلاتان سرب هذه الأسماء إلى اللاعبين ووكلائهم. علم الجميع في غرفة الملابس بالأمر. ونتيجة لذلك.. خسر ميلان 6 من آخر 10 مباريات، وفشل في التأهل لدوري أبطال أوروبا، وأُقيل أليغري",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 53
+   "age_minutes": 56
   },
   {
    "id": "1e4b58de1342",
@@ -1929,7 +1809,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 63
+   "age_minutes": 66
   },
   {
    "id": "831794c4fe93",
@@ -1942,7 +1822,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 68
+   "age_minutes": 71
   },
   {
    "id": "bbe97b92d282",
@@ -1955,7 +1835,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 83
+   "age_minutes": 86
   },
   {
    "id": "dcb14b80bdad",
@@ -1968,7 +1848,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 87
+   "age_minutes": 89
   },
   {
    "id": "23d2cd3affc1",
@@ -1981,7 +1861,7 @@
    "lineup_absent": "اتقرأ 1 أسماء بس من الكشف على الصورة — أقل من 6، فالصف مش منشور",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 93
+   "age_minutes": 96
   },
   {
    "id": "c5bdedb28c44",
@@ -1994,7 +1874,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 95
+   "age_minutes": 98
   },
   {
    "id": "efb50f4d16f0",
@@ -2006,7 +1886,7 @@
    "body_ar": "117 مساهمة!!!! 94 هدف 23 اسيست سجل في دوري ابطال اسيا سجل في كأس الملك سجل في السوبر السعودي سجل في دوري روشن سجل في كأس القارات للاندية",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 100
+   "age_minutes": 103
   },
   {
    "id": "01cf98f75382",
@@ -2018,7 +1898,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 103
+   "age_minutes": 106
   },
   {
    "id": "01591395bcef",
@@ -2030,7 +1910,7 @@
    "body_ar": "تشابي ألونسو يحسم الجدل بشأن عدم إقامة حفل عيد الميلاد للاعبي تشيلسي وأفراد الطاقم، مؤكدًا أن الفريق لا يخطط لأي احتفالات في الوقت الحالي. ألونسو: «تريدون معرفة الكثير! ليس لدينا أي خطط لإقامة حفل. تركيزنا منصب على المباراة، وأنا أفضل الحديث عن المباريات وكرة القدم». المصدر: تصريحات صحفية",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 113
+   "age_minutes": 116
   },
   {
    "id": "55c7980ce315",
@@ -2044,7 +1924,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 123
+   "age_minutes": 126
   },
   {
    "id": "aedffe6990fd",
@@ -2058,7 +1938,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 131
+   "age_minutes": 134
   },
   {
    "id": "fd98b7e0e50e",
@@ -2071,7 +1951,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 133
+   "age_minutes": 136
   },
   {
    "id": "48737b964ac3",
@@ -2085,7 +1965,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 149
+   "age_minutes": 152
   },
   {
    "id": "4403c789bca5",
@@ -2099,7 +1979,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 153
+   "age_minutes": 156
   },
   {
    "id": "42ef1d92a540",
@@ -2111,8 +1991,8 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 154,
-   "carried_at": "2026-12-12T04:43:44Z"
+   "age_minutes": 157,
+   "carried_at": "2026-12-12T04:46:43Z"
   },
   {
    "id": "cdb217072930",
@@ -2126,7 +2006,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 156
+   "age_minutes": 159
   },
   {
    "id": "1e55358bc365",
@@ -2139,7 +2019,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 163
+   "age_minutes": 166
   },
   {
    "id": "4b7b3faaaff6",
@@ -2153,7 +2033,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 173
+   "age_minutes": 176
   },
   {
    "id": "6e337e136041",
@@ -2166,7 +2046,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 183
+   "age_minutes": 186
   },
   {
    "id": "02189fbdacd7",
@@ -2180,7 +2060,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 189
+   "age_minutes": 192
   },
   {
    "id": "8ceadd1db3ed",
@@ -2193,7 +2073,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 193
+   "age_minutes": 196
   },
   {
    "id": "0aee40d1c6ee",
@@ -2204,8 +2084,8 @@
    "past_window": true,
    "body_kind": "none",
    "body_absent": "not_read",
-   "age_minutes": 195,
-   "carried_at": "2026-12-12T04:43:44Z"
+   "age_minutes": 198,
+   "carried_at": "2026-12-12T04:46:43Z"
   },
   {
    "id": "a5a1d63584aa",
@@ -2218,8 +2098,8 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 203,
-   "carried_at": "2026-12-12T04:43:44Z"
+   "age_minutes": 206,
+   "carried_at": "2026-12-12T04:46:43Z"
   },
   {
    "id": "8d372334a7a1",
@@ -2232,7 +2112,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 223
+   "age_minutes": 226
   },
   {
    "id": "7c2277c3bc06",
@@ -2246,21 +2126,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 236
-  },
-  {
-   "id": "fad1728aab0a",
-   "title_ar": "فرصة ذهبية لـ النصر بعد تعثر الهلال.. جدول ترتيب الدوري السعودي",
-   "published_at": "2026-12-12T00:45:00Z",
-   "source": "almasryalyoum",
-   "url": "https://www.almasryalyoum.com/news/details/4435632",
-   "past_window": true,
-   "body_ar": "يشهد جدول ترتيب الدوري السعودي منافسة شرسة على الصدارة، وذلك بعد تعثر الهلال بالأمس أمام الخلود بهدفين لمثليهما، وفوز القادسية على الفتح بهدفين لهدف، وتعادل الاتحاد مع الأهلي في ديربي جدة. وتستكمل اليوم السبت منافسات الجولة الـ15 في بطولة الدوري السعودي، بـ 3 مباريات كالتالي: نيوم ضد التعاون، الاتفاق ضد الحزم، والنصر ضد الشباب. وسيكون أمام النصر فرصة كبيرة للتساوي مع الهلال حال الفوز اليوم ضد الشباب، والوصول للنقطة 37. أخبار متعلقة التعادل يحسم ديربي جدة بين الأهلي والاتحاد في الدوري السعودي للمحترفين (فيديو) رابطة الأندية السعودية تعلن تعديل موعد مباراة النصر والشباب في دوري روشن",
-   "body_from": "page",
-   "publisher_list": null,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 238
+   "age_minutes": 239
   }
  ]
 }

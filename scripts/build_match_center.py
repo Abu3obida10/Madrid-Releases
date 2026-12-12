@@ -4125,6 +4125,59 @@ def apply_ys_page_stadium(rec, page):
     return n
 
 
+def apply_ys_page_referee(rec, page):
+    """The referee the fixture's ysscores page states in Arabic, where the row has none of its own.
+
+    Owner 2026-12-12 (parent): «حكم صفحة ys يتسمح له يغذّي المركز — أيوه. بوقت قراءته هو + نفس حد الطزاجة الواحد.
+    الحكم اللي جاي من الصفحة مايتكتبش لو عمر قرايته عدّى الحد — وميتكتبش null فوق قيمة موجودة.»
+
+    Measured on the served centre at tip 6b0e159 (806 rows): 164 rows said `named_in_latin_only` and 348 `not_read`
+    while a page this build had already read named a referee in Arabic on 29 of them - the card drew an empty
+    referee cell on a fixture whose page stated one. The name was refused for a reason that stopped being true on
+    2026-12-10: the file used to stamp all 222 pages with one five-day-old time, so a name out of it was a name
+    nobody could date. Every page carries its own `read_at_utc` now, and this fill publishes the name with that read
+    and only while the read is inside `VALUE_FRESH_HOURS` - the same one threshold the row's own
+    `values.referee.value_state` is judged by, so the row cannot say `fresh` about a read this fill refused.
+
+    Three refusals: a name the row already publishes is never replaced (this fills an empty cell and nothing else),
+    a read past the threshold is not published at all, and a name with no url or no read time behind it witnesses
+    nothing. Returns (filled, refused_stale) so the build can print both by name.
+    """
+    if not isinstance(page, dict):
+        return 0, 0
+    held = (rec.get('referee_ar') or '').strip()
+    held_prov = rec.get('referee_ar_provenance') or {}
+    if held and referee_witnessed(rec) and held_prov.get('name_source') != 'generated':
+        # a name with a page and a read time behind it is the row's own and is never replaced. A name with nothing
+        # a reader can re-check is not a value this fill may not outrank - the settle below takes it off the row
+        # anyway, and leaving it here would block the page's name and then leave the cell empty. Same rule the
+        # stadium follows: a generated transliteration is the one thing the page outranks.
+        return 0, 0
+    name = not_a_placeholder(page.get('referee_ar') or page.get('referee') or '')
+    if not name or not ARABIC_RE.search(name):
+        return 0, 0
+    witness = {'source_url': page.get('source_url') or page.get('read_url'),
+               'read_at_utc': page.get('read_at_utc')}
+    if not (witness['source_url'] and witness['read_at_utc']):
+        return 0, 0
+    age = _hours_since(now_utc(), witness['read_at_utc'])
+    if age is None or age > VALUE_FRESH_HOURS:
+        return 0, 1
+    if held and held != name:
+        # the words this fill replaced stay on the row with the lane that gave them, the shape a dropped name
+        # already leaves behind
+        rec['referee_dropped'] = {'reason': 'replaced_by_a_witnessed_read', 'value': held,
+                                  'named_by': held_prov.get('source') or 'unrecorded',
+                                  'provenance': dict(held_prov)}
+    rec['referee_ar'] = name
+    rec['referee_ar_provenance'] = {'source': 'ysscores_page',
+                                    'source_label': round_source_label(page),
+                                    'source_url': witness['source_url'],
+                                    'read_at_utc': witness['read_at_utc'], 'name_source': 'source'}
+    rec.pop('referee_ar_absent', None)
+    return 1, 0
+
+
 def apply_venue_ref(rec, vr):
     """Stadium and referee in Arabic off the FotMob page, at the strength of a generated transliteration.
 
@@ -6179,11 +6232,15 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                 return _dv_by_key[k]
         return None
 
+    _ref_page = [0, 0]
     for rec in out:
         _page = ys_page_of(rec)
         clear_page_labels(rec)
         apply_details_venue(rec, dv_of(rec))
         apply_ys_page_stadium(rec, _page)
+        _ref_fill, _ref_stale = apply_ys_page_referee(rec, _page)
+        _ref_page[0] += _ref_fill
+        _ref_page[1] += _ref_stale
         settle_round(rec, _page)
         # The round the lanes already hold and the row does not draw: the ysscores page first, because it is the page
         # this build already read and the one every other round on the file is shaped to, then the filgoal page.
@@ -6217,8 +6274,17 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _stad_src[rec.get('stadium_source') or 'no_page'] = _stad_src.get(rec.get('stadium_source') or 'no_page', 0) + 1
     print('round source on the published rows: %s' % ', '.join('%s %d' % kv for kv in sorted(_rnd_src.items())))
     print('stadium source on the published rows: %s' % ', '.join('%s %d' % kv for kv in sorted(_stad_src.items())))
-    print('referee source: the live layer only (apply_ys_ref reads channel_ys_layer.json); the frozen copy never '
-          'supplies a name')
+    # Pipeline parent 2026-12-12: the referee now comes from the page as well, so the line says which page and how
+    # many names a stale read kept off the card. A refusal counted here is the threshold working, not a gap.
+    _ref_src = {}
+    for rec in out:
+        _p = rec.get('referee_ar_provenance') or {}
+        _ref_src[_p.get('source') or 'no_referee'] = _ref_src.get(_p.get('source') or 'no_referee', 0) + 1
+    print('referee source on the published rows: %s'
+          % ', '.join('%s %d' % kv for kv in sorted(_ref_src.items())))
+    print('referee from the ysscores page: filled %d | refused_stale %d (a read older than %d hours is not '
+          'published; the page lane re-reads every page inside 2 days)'
+          % (_ref_page[0], _ref_page[1], VALUE_FRESH_HOURS))
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.

@@ -663,6 +663,12 @@ def apply_channels(rec, ch):
         # nothing about a state it never had.
         rec['commentator_state'] = None
         rec.pop('commentator_state_previous', None)
+    # 2026-12-12 (parent): the channel layer's word was winning over the row's own, so a fixture 8 to 12 days out
+    # came back `not_announced_yet` on the next build - 26 rows on the 16:31:45Z build, every one of them outside
+    # the 7-day horizon. The horizon word is a property of the fixture's kickoff, not of what any lane last said
+    # about the page, so it is derived here on every build and it wins.
+    if not named_commentator and _outside_commentator_horizon(rec):
+        rec['commentator_state'] = 'beyond_source_horizon'
     if not rec.get('broadcast_scope'):
         rec['broadcast_scope'] = channel_scope(ch)
     # the source is authoritative for the channel line, so the ranks are recomputed on
@@ -4933,6 +4939,25 @@ def apply_details_coaches(rec, dc):
     return n
 
 
+# 2026-12-12: the lane reads a fixture's commentator page inside a 7-day horizon (the furthest lead that ever
+# carried a name was 7.1 days; 2 of 326 fixtures beyond 7 days carried one; 0 of 244 beyond 14 days did). Outside
+# it, `beyond_source_horizon` is the honest word, and it is derived from the kickoff on every build.
+COMMENTATOR_HORIZON_DAYS = 7
+
+
+def _outside_commentator_horizon(rec, now=None):
+    """Whether this fixture's kickoff is further out than the horizon the commentator lane reads."""
+    k = str((rec or {}).get('kickoff_utc') or '')
+    if len(k) < 19:
+        return False
+    try:
+        when = dt.datetime.strptime(k[:19], '%Y-%m-%dT%H:%M:%S')
+        at = dt.datetime.strptime(str(now or now_utc())[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return False
+    return (when - at) > dt.timedelta(days=COMMENTATOR_HORIZON_DAYS)
+
+
 def settle_coach_line(rec, dc):
     """What each coach cell shows: a name a page stated, or a state that says why there is none.
 
@@ -6736,7 +6761,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                            if isinstance(c, dict) and (c.get('name') or '').strip()), None)
             if not _first:
                 continue
-            rec['channel_ar'] = registry_channel_name(_first['name'])
+            # 2026-12-12: `registry_channel_name` returns None for a name it does not know, and an app name
+            # ("تطبيق ثمانية") is not in the transponder registry - so the derivation wrote null over a row that
+            # had a channel named on it. Measured on the 16:31:45Z build: 7 app-only rows came back with an empty
+            # channel_ar after this line ran. The name the source wrote is the fallback.
+            rec['channel_ar'] = registry_channel_name(_first['name']) or _first['name'].strip()
             rec['channel_ar_derived_from'] = 'channels[0]'
             _derived += 1
         print('channel_ar derived from channels[]: %d row(s) of %d walked' % (_derived, len(out)))
@@ -7346,6 +7375,32 @@ def attach_value_ages(rows, now=None):
 CHANNEL_STATE_NOT_CHECKED = 'not_checked'
 CHANNEL_STATE_NONE_AVAILABLE = 'none_available'
 CHANNEL_NOTHING_READ = 'no_channel_read_recorded'
+
+
+def channel_and_state_regressions(prev_rows, rows):
+    """(rows that lost a published channel, rows whose horizon state moved backwards). Keys, not just counts.
+
+    Measured on the 16:31:45Z build: 7 rows that had published `شاهد` / `ثمانية` came back with an empty
+    `channel_ar`, and 26 fixtures 8 to 12 days out came back `not_announced_yet` after saying
+    `beyond_source_horizon`. Both are losses the screen shows: a channel disappears, or a row claims a source
+    answered about a fixture the lane has not reached. They are counted here on every build so the next one says
+    whether they came back, and the keys are printed because a number without names cannot be chased.
+    """
+    prev = {}
+    for r in prev_rows or []:
+        if isinstance(r, dict) and r.get('match_key'):
+            prev[r['match_key']] = r
+    lost, backwards = [], []
+    for rec in rows or []:
+        before = prev.get(rec.get('match_key'))
+        if not before:
+            continue
+        if str(before.get('channel_ar') or '').strip() and not str(rec.get('channel_ar') or '').strip():
+            lost.append(rec.get('match_key'))
+        if str(before.get('commentator_state') or '') == 'beyond_source_horizon' and str(
+                rec.get('commentator_state') or '') in ('not_announced_yet', 'not_listed'):
+            backwards.append(rec.get('match_key'))
+    return lost, backwards
 
 
 def settle_channel_provenance(doc):
@@ -7983,6 +8038,44 @@ def main(argv=None):
         import sys as _sys
         _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from feed_stamp import save_feed
+    # 2026-12-12: the derivation near the channel array ran before every guard, and the 16:31:45Z build published
+    # 7 app-only rows with an empty `channel_ar` and a channel named in `channels[]` - something after that point
+    # cleared the field. This pass runs last, so it is the state that ships, and it prints the rows that still
+    # contradict their own list: a row whose `channels[]` names a channel and whose `channel_ar` is empty is the
+    # defect, whichever line produced it, and the count is how the next build says whether it came back.
+    _late_filled, _late_silent = 0, []
+    for _rec in doc.get('matches') or []:
+        if (_rec.get('channel_ar') or '').strip():
+            continue
+        _first = next((c for c in (_rec.get('channels') or [])
+                       if isinstance(c, dict) and (c.get('name') or '').strip()), None)
+        if not _first:
+            continue
+        _name = registry_channel_name(_first['name']) or _first['name'].strip()
+        _rec['channel_ar'] = PLATFORM_AR.get(platform_key(_name), _name)
+        _rec['channel_ar_derived_from'] = 'channels[0], last pass'
+        _late_filled += 1
+    for _rec in doc.get('matches') or []:
+        if (_rec.get('channel_ar') or '').strip():
+            continue
+        if any(isinstance(c, dict) and (c.get('name') or '').strip() for c in (_rec.get('channels') or [])):
+            _late_silent.append(_rec.get('match_key'))
+    print('channel_ar last pass: %d row(s) filled from channels[] of %d walked, %d still empty with a channel '
+          'named in channels[]%s'
+          % (_late_filled, len(doc.get('matches') or []), len(_late_silent),
+             (' (' + ', '.join(_late_silent[:5]) + ')') if _late_silent else ''))
+    # 2026-12-12 (parent): a build that takes a value away every cycle is worse than a build that never had it,
+    # because somebody may already have seen it. Two regressions, counted on every build against the previous
+    # published rows, each printed with its keys:
+    #   channel_lost   the row published a channel and this build publishes none
+    #   state_backwards  a fixture outside the read horizon was relabelled as one the source answered about
+    _lost_channels, _backwards = channel_and_state_regressions(prev_rows, doc.get('matches') or [])
+    print('regressions against the previous published rows: channel_ar lost on %d row(s), state moved backwards '
+          'on %d row(s)%s%s'
+          % (len(_lost_channels), len(_backwards),
+             (' | lost: ' + ', '.join(_lost_channels[:5])) if _lost_channels else '',
+             (' | backwards: ' + ', '.join(_backwards[:5])) if _backwards else ''))
+
     nc, na = settle_channel_provenance(doc)
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())

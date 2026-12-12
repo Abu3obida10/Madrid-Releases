@@ -55,5 +55,43 @@ class LastReadAt(unittest.TestCase):
         self.assertTrue(changed)
 
 
+class TheNameIsOne(unittest.TestCase):
+    """The read clock has one name in the files that are published, not one name per producer.
+
+    2026-12-12 (parent): the registry writes `last_read_at` and the channel feed was handed over carrying
+    `last_read_at_utc` for the same instant. Two names for one fact is how a reader compares the two and finds a gap
+    that is not there, and it is how a lane ends up writing the name a guard is not looking at. `feed_stamp` still
+    ACCEPTS the aliases when it compares a body (READ_CLOCK_FIELDS), because that is tolerance for an old file; what
+    this test pins is the name a file is published with.
+    """
+
+    # every published file that carries a read clock today, plus the feed that is about to gain one
+    FILES = ('channels_frequencies.json', 'pipeline/kingofsat_channels.json', 'match_channels.json',
+             'match_stats.json', 'team_blocks_index.json', 'pipeline/mc_live3.json',
+             'pipeline/channels_freq_feed.json')
+
+    def test_a_published_file_uses_last_read_at_and_no_other_name(self):
+        looked_at = with_clock = 0
+        for rel in self.FILES:
+            path = os.path.join(ROOT, rel)
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+            if not isinstance(doc, dict):
+                continue
+            looked_at += 1
+            aliases = sorted(k for k in doc
+                             if k != 'last_read_at'
+                             and (k in feed_stamp.READ_CLOCK_FIELDS
+                                  or (k.startswith('last_read') and k.endswith(('_at', '_utc', '_at_utc')))))
+            self.assertEqual([], aliases,
+                             '%s carries %s; the read clock is published as last_read_at' % (rel, aliases))
+            if 'last_read_at' in doc:
+                with_clock += 1
+        self.assertGreater(looked_at, 0, 'the scan read no file, so it proves nothing')
+        self.assertGreater(with_clock, 0, 'no file carried a read clock: the scan proves nothing about the name')
+
+
 if __name__ == '__main__':
     unittest.main()

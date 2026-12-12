@@ -7029,6 +7029,61 @@ def coverage_reason_maps(index_rows, cov_counts):
     return reasons, missing
 
 
+SCOPE_DROPPED = os.path.join('data', 'scope_dropped.json')
+
+
+def scope_dropped_keys(path=None):
+    """The match keys the centre already removed for being outside the user's 34 followed competitions.
+
+    `data/scope_dropped.json` is the centre's own record: every row it deleted says its competition and its reason.
+    Measured on 2026-12-12 at `d15347d8f`: 401 rows there, and **all 257** index rows with no centre row are among
+    them - so the decision was taken in the centre and the details tree simply never read the record.
+    """
+    try:
+        doc = load(path or SCOPE_DROPPED) or {}
+    except (IOError, OSError, ValueError):
+        return set()
+    return {str(r.get('match_key') or '') for r in (doc.get('rows') or [])
+            if isinstance(r, dict) and r.get('match_key')}
+
+
+def drop_documents_out_of_scope(docs, index_rows, scope_keys, out_dir):
+    """Remove the documents and index rows for fixtures the centre dropped out of scope, and nothing else.
+
+    Owner 2026-12-12 (parent): a fixture the centre does not carry is never read again, so its document freezes -
+    and one of them (`2026_11_30_16_00_ys_1925_ys_9752`, Goztepe x Trabzonspor) was publishing 0-1 from a read on
+    2026-12-07 while the game states 2-0. A labelled row with a wrong score inside it is worse than no row: the
+    screen reads the value, not the label. The row leaves with its file.
+
+    **The guard is the list itself:** a key is removed only when it is in `scope_dropped.json`. The centre keeps a
+    match of Al Ahly, Real Madrid or Manchester United even outside the 34 - that exception is applied before the
+    drop, so those keys are not in this file and are never removed here.
+
+    Returns the keys removed.
+    """
+    wanted = set(str(k) for k in (scope_keys or ()) if k)
+    if not wanted:
+        return []
+    dropped = []
+    for mk in list(docs or {}):
+        if str(mk) not in wanted:
+            continue
+        docs.pop(mk, None)
+        row = (index_rows or {}).pop(mk, None)
+        name = os.path.basename(str((row or {}).get('file') or ''))
+        if name:
+            try:
+                os.remove(os.path.join(out_dir, name))
+            except OSError:
+                pass
+        dropped.append(mk)
+    for mk in list(index_rows or {}):
+        if str(mk) in wanted:
+            index_rows.pop(mk, None)
+            dropped.append(mk)
+    return dropped
+
+
 def files_the_index_does_not_name(out_dir, index_rows):
     """The match files on disk that no index row points at, as file names.
 
@@ -9897,8 +9952,13 @@ def main():
     # A fixture the centre carries and this index does not was a silence a consumer
     # could only notice by diffing two files, and even then it could not tell "nothing has been read for this
     # fixture" from "the build dropped it". It is declared here, keyed by its reason.
-    not_indexed = not_indexed_block(rows, index_rows, held_details)
     _dir = os.path.join(ROOT, OUT_DIR)
+    # 2026-12-12 (parent): the fixtures the centre dropped for being outside the 34 competitions leave here, with
+    # their files. Before the reachability counts, so what is counted is what is published.
+    _dropped_out_of_scope = drop_documents_out_of_scope(docs, index_rows, scope_dropped_keys(), _dir)
+    print('dropped_out_of_scope: %d document(s) and index row(s) removed for fixtures the centre dropped out of scope'
+          % len(_dropped_out_of_scope))
+    not_indexed = not_indexed_block(rows, index_rows, held_details)
     _unnamed = files_the_index_does_not_name(_dir, index_rows)
     for _why, _names in sorted(classify_unnamed_files(_dir, _unnamed, index_rows).items()):
         if _names:

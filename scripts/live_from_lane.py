@@ -1468,6 +1468,76 @@ def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN):
     return len(dropped)
 
 
+
+# 2026-12-12 (owner via parent): how fresh the rows in the file actually are, and which of them claim to be current
+# anyway. `updated_at` says when the file was written; a reader takes it as "everything here is this fresh", and it is
+# not - on 2026-12-12 the file was stamped 07:03Z while 171 of its 531 rows had not been read for more than a day and
+# 121 for seven days. A stamp that says "today" over a week-old row is worse than the stale row itself: a stale
+# number invites a check, a false stamp stops one. Two facts, two fields - `read_at_utc` on the row is when that row
+# was last read, and `rows_read_at_range` on the file is the oldest and newest of them.
+FRESH_STALE_AFTER_H = 24
+FRESH_UPCOMING = ('scheduled', 'not_started', 'notstarted', 'pre_match', 'upcoming')
+
+
+def _fresh_parse(value):
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        return dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except Exception:
+        return None
+
+
+def read_at_range(rows, now_iso, stale_after_h=FRESH_STALE_AFTER_H):
+    """{'oldest_utc','newest_utc','rows_over_stale_after','rows_without_read','stale_after_h'}."""
+    now = _fresh_parse(now_iso)
+    oldest = newest = None
+    over = without = 0
+    for r in rows or []:
+        t = _fresh_parse((r or {}).get('read_at_utc'))
+        if t is None:
+            without += 1
+            continue
+        if oldest is None or t < oldest:
+            oldest = t
+        if newest is None or t > newest:
+            newest = t
+        if now is not None and (now - t).total_seconds() > stale_after_h * 3600:
+            over += 1
+    return {
+        'oldest_utc': oldest.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if oldest else None,
+        'newest_utc': newest.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if newest else None,
+        'rows_over_stale_after': over,
+        'rows_without_read': without,
+        'stale_after_h': stale_after_h,
+    }
+
+
+def mark_freshness(row, now_iso, stale_after_h=FRESH_STALE_AFTER_H):
+    """Mark one row that claims to be live or upcoming on a read too old to claim it.
+
+    Two separate marks, two separate faults: `read_stale` is "nobody has looked at this row since", `kickoff_passed`
+    is "this row still calls a match upcoming whose kickoff is in the past". Returns the marks it set.
+    """
+    now = _fresh_parse(now_iso)
+    if now is None:
+        return []
+    marks = []
+    t = _fresh_parse(row.get('read_at_utc'))
+    if t is None or (now - t).total_seconds() > stale_after_h * 3600:
+        row['read_stale'] = True
+        marks.append('read_stale')
+    else:
+        row.pop('read_stale', None)
+    ko = _fresh_parse(row.get('kickoff_utc'))
+    if ko is not None and str(row.get('status') or '').lower() in FRESH_UPCOMING and ko < now:
+        row['kickoff_passed'] = True
+        marks.append('kickoff_passed')
+    else:
+        row.pop('kickoff_passed', None)
+    return marks
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
@@ -1577,6 +1647,15 @@ def main():
     # without an id keeps null and is counted, because a guessed identity is worse than none.
     finish_rows(live, a.root)
     print('goal shape: %d row(s) normalised' % normalise_goal_shape(live))
+    # the read range is published beside the stamp, and a row that still calls itself live or upcoming on a stale
+    # read is marked - the stamp keeps its own meaning and stops speaking for rows it knows nothing about.
+    _fresh = 0
+    for _r in (live.get('rows') or []):
+        if mark_freshness(_r, now):
+            _fresh += 1
+    live['rows_read_at_range'] = read_at_range(live.get('rows') or [], now)
+    print('freshness: %d row(s) marked stale or kickoff-passed | oldest read %s'
+          % (_fresh, (live['rows_read_at_range'] or {}).get('oldest_utc')))
     # docs/state-contract.md Annex B: the same shape match_center gets, added beside the fields the app reads and
     # moving none of them. `state` keeps its literal value for the same reason: the app compares it.
     _shaped = shape_live_rows(live)

@@ -9051,9 +9051,28 @@ def a_referee_with_no_arabic_name_says_why(doc):
     Returns the number of blocks it wrote a reason on.
     """
     blk = doc.get('referee')
-    if not isinstance(blk, dict) or (blk.get('name_ar') or '').strip():
+    if not isinstance(blk, dict):
+        # A block that is not there at all is the same question one step further out: the row publishes no referee,
+        # so the document has to say why. Owner rule 2026-12-12: a field that stops being published without a
+        # written reason is read by the coverage guard as a fact lost, and it refused the whole write over it.
+        absent = doc.get('absent')
+        if not isinstance(absent, dict):
+            absent = doc['absent'] = {}
+        if 'referee' not in absent:
+            absent['referee'] = ('no_source_states_a_name_for_this_referee: no referee block was built and no page '
+                                 'this build read named him')
+            return 1
+        return 0
+    if (blk.get('name_ar') or '').strip():
         return 0
     if not (blk.get('name_latin') or '').strip():
+        # neither script carries a name: the block is there and empty, and the reason belongs on the row
+        absent = doc.get('absent')
+        if isinstance(absent, dict) and 'referee' not in absent and not (blk.get('name_ar_absent') or '').strip():
+            blk['name_ar_absent'] = ('no_source_states_a_name_for_this_referee: the block carries no name in either '
+                                     'script and no page this build read named him')
+            absent['referee'] = blk['name_ar_absent']
+            return 1
         return 0
     if (blk.get('name_ar_absent') or '').strip():
         return 0

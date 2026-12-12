@@ -20,8 +20,10 @@ Rules this holds to, all of them the parent's:
   * no name and no reason is invented: a goal the function cannot name keeps "هدف <team>";
   * the file is written through save_feed with the lane's own body filter, so updated_at moves
     for a content change and the read clock keeps its meaning;
+  * a goal named from the centre carries no missing-name reason: name_missing_reason goes to null
+    on those goals, because the shape contract says a named goal has no reason to give;
   * the full document is compared before and after, and the run refuses to write when any field
-    other than player_ar / name_source moved.
+    other than player_ar / name_source / name_missing_reason moved.
 
 Measured on the served file at 2026-12-12T09:00Z: 803 goals, 62 unnamed, strict matching fills
 15, 47 remain. The lane's own measurement was 17 on the tick shape: the published row's minute
@@ -47,7 +49,7 @@ ROOT = os.path.dirname(HERE)
 LIVE = os.path.join(ROOT, 'match_live.json')
 CENTRE = os.path.join(ROOT, 'match_center.json')
 FALLBACK = 'هدف '
-WRITABLE = ('player_ar', 'name_source')
+WRITABLE = ('player_ar', 'name_source', 'name_missing_reason')
 
 
 def is_unnamed(goal):
@@ -124,12 +126,24 @@ def main(argv=None):
                 fields[field] = fields.get(field, 0) + 1
                 rows_changed.add(key)
 
+    # 2026-12-12 (parent): a goal that carries a name carries no missing-name reason. The shape contract says
+    # name_missing_reason is null when the name is there, and a row that says "the name is missing and nothing
+    # recorded why" while it shows a name is a row lying about itself. Same contract as the pass above, not a
+    # second rule: this only clears the reason on the goals named from the centre.
+    reason_cleared = 0
+    for row in live.get('rows') or []:
+        for goal in row.get('goals') or []:
+            if goal.get('name_source') == 'match_center' and goal.get('name_missing_reason') is not None:
+                goal['name_missing_reason'] = None
+                reason_cleared += 1
+
     after = json.loads(json.dumps(live))
     moved = changed_fields(before, after)
     outside = {k: v for k, v in moved.items() if k not in WRITABLE}
     print('goals %d | unnamed %d | filled by the centre %d | rows changed %d'
           % (len(goals), len(unnamed), filled, len(rows_changed)))
     print('fields changed: %s' % json.dumps(moved, ensure_ascii=False, sort_keys=True))
+    print('name_missing_reason cleared on %d goal(s) named from the centre' % reason_cleared)
     if outside:
         print('REFUSED: fields outside %s moved: %s - nothing written'
               % (list(WRITABLE), json.dumps(outside, ensure_ascii=False)))

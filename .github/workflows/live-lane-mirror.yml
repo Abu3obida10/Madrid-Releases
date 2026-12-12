@@ -130,7 +130,13 @@ jobs:
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # named files, never -A: this lane publishes these three and must not sweep up another lane's work
+            # 2026-12-12 (parent): this was a hand-kept list, so a module the lane needs but nobody listed never
+            # reached the repo - `scripts/live_scope.py` was imported by live_from_lane.py and absent for six runs,
+            # and the lane died on its first import line every five minutes. A new file under scripts/ ships with the
+            # lane that needs it; the published data files stay named, so another workflow's half-written file is
+            # still never committed.
             git add match_live.json live_ticks.json state.json
+            git add scripts/
             # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi

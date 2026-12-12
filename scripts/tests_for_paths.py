@@ -31,6 +31,10 @@ DECLARED = {
     'channel_merge_log.json': ['tests.test_the_merge_log_describes_the_file_on_main',
                                'tests.test_the_merge_log_names_the_file_it_describes'],
     'scripts/push.sh': ['tests.test_every_run_block_is_valid_bash'],
+    # The sweep and its coverage table are read by nobody: the rules they apply are exercised through
+    # feed_stamp.save_feed, so the tests that import feed_stamp are the ones a change to them can break.
+    'scripts/glyph_coverage.json': ['tests.test_feed_stamp'],
+    'scripts/normalize_published_glyphs.py': ['tests.test_feed_stamp'],
 }
 
 
@@ -87,6 +91,20 @@ def select(paths):
             if hit:
                 chosen.update(hit)
                 continue
+            # a module reached only through another one (glyph_text is imported by feed_stamp, and every test that
+            # imports feed_stamp exercises it): claim the tests of the modules that import it, one step out
+            carriers = []
+            for script in sorted(os.listdir(os.path.join(ROOT, 'scripts'))):
+                if not script.endswith('.py') or script == os.path.basename(path):
+                    continue
+                with open(os.path.join(ROOT, 'scripts', script), encoding='utf-8') as fh:
+                    text = fh.read()
+                if re.search(r'^\s*(?:import\s+%s\b|from\s+%s\s+import\b)'
+                             % (re.escape(module), re.escape(module)), text, re.MULTILINE):
+                    carriers.extend(importers(script[:-3]))
+            if carriers:
+                chosen.update(carriers)
+                continue
         if path.startswith('.github/workflows/'):
             # A workflow is read as text by the tests that police the lanes; the ones that name the file are the
             # ones that can break. A workflow no test names is unclaimed, and unclaimed means the whole suite.
@@ -107,6 +125,16 @@ def select(paths):
         if hit:
             chosen.update(hit)
             continue
+        # A published file in a collection (lineups/, match_details/) is covered by the tests that name its
+        # family, not by a test per file: 2498 of 2580 published files have no test that names them, and writing one
+        # each is not coverage, it is a second copy of the data. The family is the directory the file sits in.
+        family = os.path.basename(os.path.dirname(path))
+        if family and family not in ('.', 'scripts', 'tests', 'data', 'worker', 'pipeline', 'health', 'out'):
+            hit = [t for t in every
+                   if family in open(os.path.join(TESTS, t.split('.', 1)[1] + '.py'), encoding='utf-8').read()]
+            if hit:
+                chosen.update(hit)
+                continue
         unclaimed.append(path)
     if unclaimed or not chosen:
         return every, unclaimed

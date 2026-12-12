@@ -1588,14 +1588,19 @@ def main():
         print('score source: %d row(s) named the source their own score block carried | %d pre-seed marker(s) cleared'
               % (_filled, _swept))
     live['score_source_unexplained'] = _unexplained
-    _miss, _unowned = score_source.score_source_guard(live)
-    live['score_source_unowned'] = _unowned
-    if _miss:
-        print('GUARD: %d row(s) carry a score this lane wrote and no score_source: %s'
-              % (len(_miss), ', '.join(str(k) for k in _miss[:5])))
+    _own, _other, _unknown = score_source.score_source_guard(live)
+    live['score_source_unowned'] = _other
+    live['score_source_unknown'] = len(_unknown)
+    if _own or _unknown:
+        if _own:
+            print('GUARD: %d row(s) carry a score this lane wrote and no score_source: %s'
+                  % (len(_own), ', '.join(str(k) for k in _own[:5])))
+        if _unknown:
+            print('GUARD: %d row(s) carry a score whose source is not a declared lane: %s'
+                  % (len(_unknown), ', '.join('%s=%s' % (k, v) for k, v in _unknown[:5])))
         return RC_GUARD
-    print('score source: every live-lane score names its source | %d row(s) scored by another lane | %d unexplained'
-          % (_unowned, _unexplained))
+    print('score source: every scored row names a declared source | %d by another lane | %d unexplained'
+          % (_other, _unexplained))
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

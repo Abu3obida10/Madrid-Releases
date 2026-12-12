@@ -9,6 +9,11 @@ reads it as state.
 
 SEEDED = 'preseeded_from_channels'
 LIVE_LANE = 'live-lane/'
+# 2026-12-12 (parent): "another lane" used to mean "anything that is not live-lane/*", so a row whose source nobody
+# declared passed as if it belonged to a lane we know. The lanes that write a score are named here, and a source
+# outside this list fails the run instead of borrowing their credibility. '365_score' is the older spelling of
+# live-lane/365scores; it is accepted because one published row still carries it, not because it is a second lane.
+KNOWN_LANES = ('ysscores', 'filgoal', 'cafonline', '365_score')
 
 
 def take_preseed_marker(row):
@@ -54,21 +59,31 @@ def backfill_score_source(live):
 
 
 def score_source_guard(live):
-    """(rows this lane scored without naming a source, rows another lane scored without one).
+    """(own, other, unknown) over every row that carries a score.
 
-    The first list is the lane's own work and fails the run. The second is another lane's, and this one counts it
-    rather than failing on a source it never read.
+    own     - this lane wrote the number and the row names no source: fails the run.
+    other   - a declared lane wrote it: counted, because this lane cannot vouch for a source it never read.
+    unknown - the row carries a number and either names nothing at all or names a source outside KNOWN_LANES:
+              fails the run, because a source nobody declared is not evidence of anything.
+    A row that still says it was pre-seeded while carrying a this-lane score is an `own` failure too.
     """
-    missing, unowned = [], 0
+    own, other, unknown = [], 0, []
     for r in live.get('rows') or []:
         block = r.get('score') if isinstance(r.get('score'), dict) else {}
-        scored = block.get('home') is not None or block.get('away') is not None
+        if block.get('home') is None and block.get('away') is None:
+            continue
+        key = r.get('match_key')
         src = str(block.get('source') or '')
-        if scored and not r.get('score_source'):
-            if src.startswith(LIVE_LANE):
-                missing.append(r.get('match_key'))
-            else:
-                unowned += 1
-        if str(r.get('state') or '').startswith('preseeded') and src.startswith(LIVE_LANE):
-            missing.append(r.get('match_key'))
-    return missing, unowned
+        effective = str(r.get('score_source') or src)
+        if not effective:
+            unknown.append((key, 'no source named'))
+        elif effective.startswith(LIVE_LANE):
+            if not r.get('score_source'):
+                own.append(key)
+        elif effective in KNOWN_LANES:
+            other += 1
+        else:
+            unknown.append((key, effective))
+        if str(r.get('state') or '').startswith('preseeded') and src.startswith(LIVE_LANE) and key not in own:
+            own.append(key)
+    return own, other, unknown

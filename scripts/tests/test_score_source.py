@@ -62,29 +62,46 @@ class ScoreSourceGuardTest(unittest.TestCase):
 
     def test_a_live_lane_score_with_no_source_fails(self):
         live = self._live({'match_key': 'a', 'score': {'home': 1, 'away': 0, 'source': 'live-lane/365scores'}})
-        missing, unowned = S.score_source_guard(live)
-        self.assertEqual(['a'], missing)
-        self.assertEqual(0, unowned)
+        own, other, unknown = S.score_source_guard(live)
+        self.assertEqual(['a'], own)
+        self.assertEqual(0, other)
+        self.assertEqual([], unknown)
 
-    def test_another_lanes_score_is_counted_not_failed(self):
+    def test_a_declared_lane_is_counted_not_failed(self):
         live = self._live({'match_key': 'b', 'score': {'home': 1, 'away': 0, 'source': 'filgoal'}})
-        missing, unowned = S.score_source_guard(live)
-        self.assertEqual([], missing)
-        self.assertEqual(1, unowned)
+        own, other, unknown = S.score_source_guard(live)
+        self.assertEqual([], own)
+        self.assertEqual(1, other)
+        self.assertEqual([], unknown)
+
+    def test_a_source_nobody_declared_fails(self):
+        live = self._live({'match_key': 'c', 'score': {'home': 1, 'away': 0, 'source': 'some-blog'}})
+        own, other, unknown = S.score_source_guard(live)
+        self.assertEqual([], own)
+        self.assertEqual(0, other)
+        self.assertEqual([('c', 'some-blog')], unknown)
+
+    def test_a_score_with_no_source_anywhere_fails(self):
+        live = self._live({'match_key': 'd', 'score': {'home': 1, 'away': 0}})
+        self.assertEqual([('d', 'no source named')], S.score_source_guard(live)[2])
 
     def test_a_named_source_passes(self):
-        live = self._live({'match_key': 'c', 'score_source': 'live-lane/365scores',
+        live = self._live({'match_key': 'e', 'score_source': 'live-lane/365scores',
                            'score': {'home': 2, 'away': 2, 'source': 'live-lane/365scores'}})
-        self.assertEqual(([], 0), S.score_source_guard(live))
+        self.assertEqual(([], 0, []), S.score_source_guard(live))
 
     def test_a_seeded_row_carrying_a_tick_score_fails(self):
-        live = self._live({'match_key': 'd', 'state': 'preseeded_from_channels',
+        live = self._live({'match_key': 'f', 'state': 'preseeded_from_channels',
                            'score_source': 'live-lane/365scores',
                            'score': {'home': 0, 'away': 0, 'source': 'live-lane/365scores'}})
-        self.assertEqual(['d'], S.score_source_guard(live)[0])
+        self.assertEqual(['f'], S.score_source_guard(live)[0])
+
+    def test_a_row_with_no_score_is_not_the_guards_business(self):
+        live = self._live({'match_key': 'g', 'status': 'not_started', 'score': {'home': None, 'away': None}})
+        self.assertEqual(([], 0, []), S.score_source_guard(live))
 
     def test_an_empty_file_is_clean(self):
-        self.assertEqual(([], 0), S.score_source_guard({'rows': []}))
+        self.assertEqual(([], 0, []), S.score_source_guard({'rows': []}))
 
 
 if __name__ == '__main__':

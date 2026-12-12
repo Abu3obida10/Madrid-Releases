@@ -104,3 +104,30 @@ class TheLaneRunsIt(unittest.TestCase):
                         'the retry loop never rebuilds the queue')
         self.assertTrue(any('data/kickoff_reread_queue.json' in ln for ln in inside),
                         'the retry loop never stages the queue')
+
+
+class TheQueueSaysWhetherARowWasRead(unittest.TestCase):
+    """Owner 2026-12-12 (parent): the queue carried the deadline a row had to be read by and never whether it was
+    read, so "no read was recorded" and "no read happened" looked the same - and they did, for two days, while 29
+    rows sat past their deadline. `read_by_utc` is the deadline, not a reading."""
+
+    def test_the_deadline_is_not_a_reading(self):
+        rows = [{'match_key': 'k1', 'read_by_utc': '2026-12-10T15:00:00Z', 'read_at': None}]
+        Q._join_reads(rows, path='/nonexistent/worker.json')
+        self.assertIsNone(rows[0]['read_at'])
+
+    def test_a_row_the_worker_read_carries_the_moment_and_the_outcome(self):
+        import json, tempfile
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, 'w.json')
+        json.dump({'reads': {'k1': {'at': '2026-12-12T14:00:40Z', 'by': 'ys_day',
+                                    'outcome': 'corrected', 'why': 'replaced_by_newer_read'}}},
+                  open(p, 'w'))
+        rows = [{'match_key': 'k1', 'read_at': None, 'read_by': None, 'outcome': None, 'read_why': None},
+                {'match_key': 'k2', 'read_at': None, 'read_by': None, 'outcome': None, 'read_why': None}]
+        self.assertEqual(1, Q._join_reads(rows, path=p))
+        self.assertEqual('2026-12-12T14:00:40Z', rows[0]['read_at'])
+        self.assertEqual('ys_day', rows[0]['read_by'])
+        self.assertEqual('corrected', rows[0]['outcome'])
+        self.assertEqual('replaced_by_newer_read', rows[0]['read_why'])
+        self.assertIsNone(rows[1]['read_at'])

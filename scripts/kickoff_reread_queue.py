@@ -50,6 +50,33 @@ def _why(row):
     return 'state is %r' % state
 
 
+READS = os.path.join('data', 'kickoff_reread_worker.json')
+
+
+def _join_reads(rows, path=None):
+    """Fill read_at / read_by / outcome / read_why on each row from the worker's own record.
+
+    A row the worker never touched keeps nulls: the deadline it carries is not a reading, and writing the deadline
+    into a field called `read_at` would be the same lie the field exists to end.
+    """
+    try:
+        state = json.load(open(path or os.path.join(os.path.dirname(HERE), READS), encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return 0
+    reads = state.get('reads') or {}
+    filled = 0
+    for r in rows:
+        got = reads.get(r.get('match_key'))
+        if not got:
+            continue
+        r['read_at'] = got.get('at')
+        r['read_by'] = got.get('by')
+        r['outcome'] = got.get('outcome')
+        r['read_why'] = got.get('why')
+        filled += 1
+    return filled
+
+
 def build(feed, now, days_floor=2, days_ahead=18):
     """The rows a re-read is owed for, and which of them may only be recorded, not applied.
 
@@ -81,7 +108,14 @@ def build(feed, now, days_floor=2, days_ahead=18):
             'due_in_days': max(0, (deadline - now).days),
             # inside the 48h window the time is already published: the read is still owed, the change is not
             'window': 'published' if ko < lo else 'ahead',
+            # Owner 2026-12-12 (parent): the queue carried the deadline a row had to be read by and never whether it
+            # was read, so "no read was recorded" and "no read happened" looked the same - and they did, for two days,
+            # while 29 rows sat past their deadline. These four fields are joined from the worker's own record below;
+            # a row nothing was read for carries null rather than dropping the key, because a missing key is a
+            # different statement from "no read yet".
+            'read_at': None, 'read_by': None, 'outcome': None, 'read_why': None,
         })
+    _join_reads(rows)
     rows.sort(key=lambda r: (r['read_by_utc'], r['match_key'] or ''))
     by_day = {}
     for r in rows:

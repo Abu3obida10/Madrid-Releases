@@ -815,6 +815,25 @@ def main(argv=None):
 
     for r in refusals:
         state.setdefault('refused', {})[r['match_key']] = {'why': r['why'], 'at': r['at'], 'date': r['date']}
+    # Owner 2026-12-12 (parent): the queue recorded the deadline a row had to be read by and never whether it was
+    # read, so "no read was recorded" and "no read happened" looked the same - and they did, for two days, while 29
+    # rows sat past their deadline. One entry per row this run touched, with the moment, the feed that was read, what
+    # came of it and why. A row nothing was read for gets no entry at all, and the queue writes null for it.
+    def _reading(entry, outcome, why):
+        e = entry or {}
+        return {'at': e.get('read_at_utc') or now_z(now), 'by': e.get('feed') or e.get('source') or 'ys_day',
+                'outcome': outcome, 'why': why}
+    for r in plan_out['recorded']:
+        state.setdefault('reads', {})[r['match_key']] = _reading(
+            r.get('entry'), 'read', 'the listing states the time the row already carries')
+    for c in plan_out['corrections']:
+        state.setdefault('reads', {})[c.get('retired_key')] = _reading(
+            c.get('entry'), 'corrected', c.get('reason') or 'the listing states another time')
+    for r in refusals:
+        state.setdefault('reads', {})[r['match_key']] = {
+            'at': r.get('at') or now_z(now),
+            'by': ((r.get('entry') or {}).get('feed') or (r.get('entry') or {}).get('source') or 'ys_day'),
+            'outcome': 'refused', 'why': r.get('why')}
     state['schema'] = 1
     state['last_run'] = now_z(now)
     state['counts'] = counts

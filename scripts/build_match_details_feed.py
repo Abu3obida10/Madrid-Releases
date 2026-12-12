@@ -8013,6 +8013,54 @@ def refresh_due(rec, prev_row, now=None):
     return ((now if now is not None else time.time()) - was) >= REFRESH_MIN_MINUTES * 60
 
 
+# 2026-12-12 (parent): the 6-hour refresh window reads a fixture at T-6h and then guarantees nothing before the
+# ball. Measured by the commentator lane: the shortest gap between a name appearing and kickoff was 1.9 hours, and
+# the median 46.4 - so names do appear in the last two hours, after the refresh window has stopped looking. A row
+# read at T-6h whose commentator is announced at T-1.9h stays `absent` and the card says there is no commentator
+# while one has been announced.
+#
+# The final window is 90 minutes, not 60, to cover the 1.9 with margin, and it is narrow on purpose:
+#   - only before kickoff (after it, the row has a score to read and the page is not the question);
+#   - only for a row still missing a field the card prints - a row with its commentator, referee and stadium does
+#     not need a second read in the last hour;
+#   - once per row, stamped `final_read_at`, so a 30-minute cycle cannot read one match three times in that hour.
+FINAL_READ_MINUTES = 90
+FINAL_READ_FIELDS = ('commentator', 'referee', 'stadium')
+
+
+def missing_card_fields(rec):
+    """The fields the card prints that this row has no value for, by the field the screen reads."""
+    rec = rec or {}
+    out = []
+    if not str(rec.get('commentator_ar') or '').strip() and not any(
+            isinstance(c, dict) and str(c.get('commentator_ar') or '').strip()
+            for c in (rec.get('commentators') or [])):
+        out.append('commentator')
+    if not (str(rec.get('referee_ar') or '').strip() or str(rec.get('referee_latin') or '').strip()):
+        out.append('referee')
+    if not str(rec.get('stadium_ar') or '').strip():
+        out.append('stadium')
+    return out
+
+
+def in_final_read_window(rec, now=None):
+    """Whether the fixture is inside the last 90 minutes before kickoff."""
+    when = _epoch((rec or {}).get('kickoff_utc'))
+    if when is None:
+        return False
+    left = when - (now if now is not None else time.time())
+    return 0 <= left <= FINAL_READ_MINUTES * 60
+
+
+def final_read_due(rec, prev_row, now=None):
+    """A row inside its last 90 minutes, still missing a card field, and never given its final read."""
+    if not in_final_read_window(rec, now):
+        return False
+    if not missing_card_fields(rec):
+        return False
+    return _epoch((prev_row or {}).get('final_read_at')) is None
+
+
 def read_decisions(rec, prev_row, now=None):
     """Two independent questions about one row, and neither one is `probed`.
 
@@ -9238,6 +9286,12 @@ def main():
     refresh_read = 0
     refresh_changed = 0
     refreshed_keys = set()
+    # the last-90-minutes window: rows it covered, reads it issued, and reads that found a value the row did not
+    # have. A window that reads rows and never finds anything for a week is a window that should be removed, and
+    # these three numbers are the only way to know which it is.
+    final_rows = 0
+    final_changed = 0
+    final_keys = set()
     id_proved_unread = []
     docs, index_rows, publication = {}, {}, {}
     stopped_rows = []
@@ -9357,6 +9411,12 @@ def main():
         # happened to fall inside the window were ever read. The two questions are independent: has this row been
         # read, and is a re-read due. Neither one is `probed`.
         _due, _read_here = read_decisions(rec, prev_row)
+        _final = False
+        if not _due and final_read_due(rec, prev_row):
+            _due = True
+            _final = True
+            final_rows += 1
+            final_keys.add(mk)
         if _due:
             _refresh = first_read_attempt(rec, g365, fotmob_map, mk)
             refresh_attempted += 1
@@ -10967,12 +11027,18 @@ def main():
                 doc['value_changed_at'] = _stamp
                 if mk in refreshed_keys:
                     refresh_changed += 1
+                if mk in final_keys:
+                    final_changed += 1
             _seen = [_epoch(v) for k, v in (field_values(doc) or {}).items()
                      if str(k).endswith('read_at_utc')]
             _seen = [x for x in _seen if x]
             if _seen and isinstance(index_rows.get(mk), dict):
                 index_rows[mk]['last_read_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ',
                                                                time.gmtime(max(_seen)))
+            # the final read is stamped whether or not it found anything: the stamp is what keeps the window to one
+            # read per row, and an empty read still counts as the read this row was due.
+            if mk in final_keys and isinstance(index_rows.get(mk), dict):
+                index_rows[mk]['final_read_at'] = _stamp
             # 2026-12-10: last thing before the write, so it sees the list that would actually ship - a fresh
             # block, a carried one, or a merge of both.
             doc = drop_goals_that_contradict_the_score(doc, rec, index_rows.get(mk))
@@ -11289,6 +11355,9 @@ def main():
         print('refresh: %d fixture(s) inside the +-%d hour kickoff window, %d re-read this cycle (%d answered '
               'with a page), %d of them changed a published value'
               % (refresh_in_window, REFRESH_WINDOW_HOURS, refresh_attempted, refresh_read, refresh_changed))
+    print('final read window (last %d minutes, rows still missing a card field, once per row): %d row(s) due of %d '
+          'walked, %d read, %d found a value the row did not have'
+          % (FINAL_READ_MINUTES, final_rows, len(index_rows), len(final_keys), final_changed))
     if postponed_indexed:
         print('postponed fixtures published with no kickoff: %d - the centre states the postponement and its '
               'source, so the row says that instead of the fixture being absent from the index'

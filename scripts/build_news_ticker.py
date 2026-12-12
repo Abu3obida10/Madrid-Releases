@@ -1730,7 +1730,14 @@ def fill_bodies_newest_first(candidates, articles, fetch=None, limit=None, in_wi
         if not article_container(url):
             continue
         c['attempted'] = c.get('attempted', 0) + 1
-        body = fetch(url, item.get('title_ar') or '', c)
+        pic = {}
+        try:
+            body = fetch(url, item.get('title_ar') or '', c, None, pic)
+        except TypeError:
+            body = fetch(url, item.get('title_ar') or '', c)
+        if pic.get('url') and not item.get('image_url'):
+            item['image_url'] = pic['url']
+            item['image_url_source'] = 'og:image'
         if body:
             item['body_ar'] = body
             item['body_from'] = 'page'
@@ -1768,12 +1775,16 @@ def backfill_bodies(items, articles, fetch=None, limit=None):
             continue
         c['backfill_attempted'] += 1
         why = {}
+        pic = {}
         try:
-            body = fetch(it['url'], it.get('title_ar') or '', c, why)
+            body = fetch(it['url'], it.get('title_ar') or '', c, why, pic)
         except TypeError:
             # an injected reader that takes the three original arguments (the tests do) still works; the reason
             # stays unset for it rather than turning a fetch into an error
             body = fetch(it['url'], it.get('title_ar') or '', c)
+        if pic.get('url') and not it.get('image_url'):
+            it['image_url'] = pic['url']
+            it['image_url_source'] = 'og:image'
         if body:
             it['body_ar'] = body
             c['backfilled'] += 1
@@ -1818,7 +1829,83 @@ def article_container(url):
     return next((m for h, m in ARTICLE_CONTAINERS if host == h or host.endswith('.' + h)), None)
 
 
-def article_body(url, title, counter=None, why=None):
+OG_IMAGE_FIRST = re.compile(r'<meta[^>]+property=["\']og:image["\'][^>]*content=["\']([^"\']+)["\']', re.I)
+OG_IMAGE_LAST = re.compile(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]*property=["\']og:image["\']', re.I)
+
+
+def og_image_url(page):
+    """The picture the publisher's own page declares, or None.
+
+    2026-12-12 (owner): `article_body` already fetches this page for its paragraphs and threw the rest of the HTML
+    away, so the picture was in hand and never written. Measured on the served news.json: 0 of 140 rows carried
+    `image_url`, while 109 of the pages behind them declared one. No second request: the tag is read from the same
+    response.
+    """
+    for rx in (OG_IMAGE_FIRST, OG_IMAGE_LAST):
+        m = rx.search(page or '')
+        if m:
+            u = m.group(1).strip()
+            if u.startswith('//'):
+                u = 'https:' + u
+            return u if u.startswith(('http://', 'https://')) else None
+    return None
+
+
+def image_is_absolute(url):
+    """Whether the app can load this address on its own. A bare filename or a relative path is not one."""
+    return bool(re.match(r'^https?://[^\s/?#]+\.[^\s]+$', url or ''))
+
+
+def label_images(items):
+    """`image_url` is the only place a picture lives; `has_image` is read off it and never computed beside it.
+
+    2026-12-12 (owner): the served file carried `has_image` on 43 of 140 rows, `image_url` on none and
+    `body_have: image` on none, because the flag was written on one branch of one loop and `body_have` on another.
+    A flag absent on two thirds of the rows is not a measurement.
+    """
+    seen = 0
+    for it in items or []:
+        seen += 1
+        u = it.get('image_url')
+        if not u:
+            it.pop('image_url', None)
+            it.pop('image_url_source', None)
+        it['has_image'] = bool(u)
+        if (it.get('body_ar') or '').strip():
+            it['body_have'] = 'text'
+        elif u:
+            it['body_have'] = 'image'
+        else:
+            it['body_have'] = 'none'
+    return seen
+
+
+def check_images(items):
+    """Refuses the file when a picture field the app reads cannot be read. Returns the rows it walked.
+
+    A warning here would be the same defect one level up: the row would ship with an address the app cannot load
+    and nothing would say so. Every count is printed, passing rows included, so a guard that walked nothing
+    cannot read as a guard that passed.
+    """
+    bad, seen, with_url = [], 0, 0
+    for it in items or []:
+        seen += 1
+        u = it.get('image_url')
+        if u:
+            with_url += 1
+            if not image_is_absolute(u):
+                bad.append((it.get('id'), 'image_url_not_absolute', u))
+        if bool(it.get('has_image')) is not bool(u):
+            bad.append((it.get('id'), 'has_image_disagrees_with_image_url', it.get('has_image')))
+    for row in bad[:10]:
+        print('::error::%s on %s: %r' % (row[1], row[0], row[2]))
+    if bad:
+        raise SystemExit('refused write: %d image field(s) unreadable, of %d rows walked' % (len(bad), seen))
+    print('image fields: %d rows walked, %d carry image_url, %d carry none' % (seen, with_url, seen - with_url))
+    return seen
+
+
+def article_body(url, title, counter=None, why=None, image=None):
     """The article's own text from the publisher's page, or None.
 
     Only a desk whose article container we know is read. Measured the same day: youm7
@@ -1844,6 +1931,11 @@ def article_body(url, title, counter=None, why=None):
     except Exception as e:
         c['errors'] = c.get('errors', 0) + 1
         return _no('source_refused_403' if getattr(e, 'code', None) == 403 else 'source_unreachable')
+    if isinstance(image, dict):
+        # the same response that carries the paragraphs carries the picture's address
+        found = og_image_url(page)
+        if found:
+            image['url'] = found
     at = page.find(marker)
     if at < 0:
         c['no_container'] = c.get('no_container', 0) + 1
@@ -3893,7 +3985,7 @@ def parse_channel(html, diag=None):
         post = re.search(r'data-post="([^"]+)"', block)
         out.append((at.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                     clean(body.group(1)), post.group(1) if post else None, post_has_video(block),
-                    post_has_photo(block)))
+                    post_has_photo(block), post_image_url(block)))
     return out
 
 
@@ -4401,6 +4493,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             # a row cached by an older build has four fields and no verdict on the picture: it is left out
             # rather than called a photo or called nothing
             photo = bool(row[4]) if len(row) > 4 else None
+            # 2026-12-12 (owner): the picture's own address, from the same block the flag is read off. The
+            # served file had the flag on 43 rows and the address on none, so the app had nothing to load and
+            # the flag was the only thing that knew a picture existed.
+            image = row[5] if len(row) > 5 else None
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
@@ -4474,10 +4570,15 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             iid = item_id(title)
             item = {'id': iid, 'title_ar': title, 'published_at': at,
                     'source': name, 'url': post_url(name, post)}
+            if image:
+                item['image_url'] = image
+                item['image_url_source'] = 'telegram post page'
             if photo is not None:
                 # 2026-12-10: measured, not assumed - `label_body_kind` turns it into `body_have`, so a row with
                 # no words says whether its substance is a picture or nothing at all.
-                item['has_image'] = photo
+                # 2026-12-12: `has_image` is re-read off `image_url` for every row before the write, carried rows
+                # included, so it can no longer be a flag that exists on one branch and nowhere else.
+                item['has_image'] = bool(image) if image is not None else photo
             # The line is capped for the bar, the story is not. A body no longer than
             # the line it came from is not a body, so it rides only when it adds something to read.
             body = body_text(text, name)
@@ -6199,6 +6300,11 @@ def main(argv):
     # every line on the strip carries its own age, computed here so the screen never has to trust its own clock
     for it in items:
         it['age_minutes'] = round(age_minutes(it['published_at'], now), 1) if it.get('published_at') else None
+    # The picture fields are settled once, on the list that ships, after every pass that could fill one: the
+    # channel loop, the article budget and the carry all write here, and the flag is read off the address rather
+    # than written beside it. Then the guard refuses the write if any row cannot be read by the app.
+    label_images(items)
+    check_images(items)
     # The source health rides in the file the app reads. The worker serves root names
     # only, so a status file under health/ is unreachable to the app whatever it says; news.json is served and is
     # what the diagnostics screen already opens. One line per source, so a channel that stops posting is visible

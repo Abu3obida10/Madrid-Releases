@@ -4,12 +4,12 @@
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
-  "channels": 80,
-  "lines": 114,
-  "with_frequency": 63,
+  "channels": 81,
+  "lines": 116,
+  "with_frequency": 64,
   "app_only": 8,
   "terrestrial": 6,
-  "in_our_data": 15,
+  "in_our_data": 16,
   "with_two_sources": 52,
   "lines_note": "recounted 2026-12-07 after three transponders with no source were removed (beIN 3 12245 V, beIN 5 and beIN 7 12188 H); 100 after Dubai Sport 2's 8.0W 11096 V line was added from the broadcaster's own page, the line Dubai Sport 1 already carried. 2 line(s) removed by the 2026-12-07 patch: beinsportsxtra1 Es'hail-2 26.0E 10810.0H 27500 2/3, thmanyah1 Arabsat Badr 8 26.0E 12016V 27500 3/4. The beinsportsxtra1 line was restored the same day on the owner's instruction (see that line's note), so 99 lines are published; the thmanyah1 removal stands.",
   "verified_in_round": 5,
@@ -3679,6 +3679,70 @@
     "SSC 3",
     "SSC3"
    ]
+  },
+  {
+   "channel_id": "entv-algeria",
+   "channel_ar": "الجزائرية الأولى",
+   "kind": "tv",
+   "in_our_data": true,
+   "app_only": false,
+   "satellites": [
+    {
+     "satellite": "Badr 8",
+     "position": "26.0E",
+     "frequency": 12523.9,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "BISS",
+     "sources": [
+      "KingOfSat channel page: https://en.kingofsat.net/find.php?question=ENTV (read 2026-12-12T02:41:00Z)"
+     ],
+     "status": "confirmed",
+     "verified_in_round": true,
+     "frequency_tune_mhz": 12523,
+     "frequency_tune_kind": "measured",
+     "primary_line": true,
+     "source_count": 1
+    },
+    {
+     "satellite": "Eutelsat 7 West A",
+     "position": "7.3W",
+     "frequency": 11679.4,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "2/3",
+     "system": "DVB-S2 8PSK",
+     "encryption": "BISS",
+     "sources": [
+      "KingOfSat channel page: https://en.kingofsat.net/find.php?question=ENTV (read 2026-12-12T02:41:00Z)"
+     ],
+     "status": "confirmed",
+     "verified_in_round": true,
+     "frequency_tune_mhz": 11679,
+     "frequency_tune_kind": "measured",
+     "primary_line": false,
+     "source_count": 1
+    }
+   ],
+   "ledger_name": "ENTV HD",
+   "source_count": 1,
+   "aliases_ar": [
+    "ENTV Algeria الجزائرية الاولى",
+    "ENTV Algeria",
+    "الجزائرية الاولى",
+    "ENTV HD"
+   ],
+   "platform": null,
+   "name_key": "الجزائرية الاولى",
+   "search_names": [
+    "الجزائرية الأولى",
+    "الجزائرية الاولى",
+    "ENTV Algeria",
+    "ENTV HD"
+   ],
+   "note": "read 2026-12-12T02:41Z from KingOfSat's channel page; both lines BISS-encrypted, so a viewer needs the key, not just the number"
   }
  ],
  "name_matching": "ledger_name is the name this channel carries in sat_frequencies_ledger.json. Where our name and the ledger name differ only by the word \"Sports\" (beIN MAX 1 vs beIN Sports Max 1) the match was made on the name with that word removed; every such pair is visible as ledger_name next to channel_ar.",

@@ -6144,6 +6144,12 @@ def block_has_value(field, value):
         return coach_named(value.get('home')) or coach_named(value.get('away'))
     if field == 'venue':
         return bool(str(value.get('name_ar') or '').strip() or str(value.get('name_latin') or '').strip())
+    if field == 'referee':
+        # 2026-12-12 (parent): `venue` and `coaches` each got a rule and `referee` got none, so a referee block holding
+        # nothing but a Latin name read off a banned host counted as a referee. Measured on the served files at
+        # 12:54Z: 8 of the 62 fixtures inside 72 hours published `coverage.referee.state: present` with no referee a
+        # reader may use, and the same 8 documents carried no `absent.referee` either - one missing rule, two lies.
+        return _referee_name_is_publishable(value)
     return True
 
 
@@ -6267,6 +6273,8 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
 # `insufficient_history`, which is a source saying "not enough matches", not a hole. `h2h` reported 467 and 458 of
 # them were `no_meetings`. A counter that merges the two is answering a question nobody asked.
 READ_ACT_TOKENS = frozenset({
+    # 2026-12-12 (parent): no source was read for this field. A read act that did not happen, not a source answer.
+    'source_not_read',
     'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'source_unreachable',
     'read_budget_exhausted',
     # A fixture the centre lists with no kickoff time cannot be read at all: nobody knows its value and no source
@@ -6292,6 +6300,9 @@ LOSS_TOKENS = frozenset({'removed_unwitnessed'})
 # index at 2026-12-11T09:07:36Z it was 27 referee rows, 27 h2h, 26 stats, 21 coaches, 10 round and 10 players.
 # A row that lost a value keeps saying so, in `checked_absent`, where a reader can see it.
 SOURCE_ANSWER_TOKENS = frozenset({
+    # 2026-12-12 (parent): a source was read and named no referee. That is the source answering, so it buckets with
+    # the other source answers and not with the defects.
+    'source_read_none_named_one',
     'no_source', 'probed_empty', 'not_played', 'no_meetings', 'insufficient_history', 'not_in_match_stats',
     'no_standings_for_competition', 'team_not_in_the_table', 'not_permitted_source', 'source_not_permitted',
     'no_fotmob_team_id', 'no_team_page', 'no_goals_in_a_0_0', 'goals_missing', 'goals_published_in_centre',
@@ -8402,6 +8413,62 @@ def _newest_stamp_in(block):
     return newest, saw_null
 
 
+# The three answers a document with no referee may give, and no fourth.
+REFEREE_ABSENT_NOT_READ = 'source_not_read'
+REFEREE_ABSENT_READ_NONE = 'source_read_none_named_one'
+
+
+def _referee_name_is_publishable(ref):
+    """Whether this block holds a name a reader may use: an Arabic one, or a Latin one from a permitted source."""
+    if not isinstance(ref, dict):
+        return False
+    if (ref.get('name_ar') or '').strip():
+        return True
+    latin = (ref.get('name_latin') or '').strip()
+    if not latin:
+        return False
+    prov = (ref.get('provenance') or {}).get('name_latin') or {}
+    return bool(prov.get('source_url')) and prov.get('source_url') != 'not_permitted_source'
+
+
+def say_why_a_referee_block_is_missing(doc):
+    """A document the app shows with no referee says which of three things is true, never nothing.
+
+    2026-12-12 (parent): measured on the served files at 12:54Z, 26 of the 62 fixtures inside 72 hours had an Arabic
+    referee in match_center.json and a details document with no referee and `absent.referee` null - the reader was
+    told nothing, not even that nobody had looked. The block was skipped by `say_why_a_block_is_missing` because it
+    still carried a Latin name read off a banned host, which is a value that cannot be published.
+
+    So: a name when there is one, `source_read_none_named_one` when every source for the field was read and none named
+    a referee, and `source_not_read` when a source for the field was never read. The coverage block the same build
+    writes is what decides which.
+    """
+    absent = doc.setdefault('absent', {})
+    if 'referee' in absent:
+        return 0
+    if _referee_name_is_publishable(doc.get('referee')):
+        return 0
+    cov = (doc.get('coverage') or {}).get('referee') or {}
+    if cov.get('not_read'):
+        state = REFEREE_ABSENT_NOT_READ
+    elif cov.get('sources'):
+        state = REFEREE_ABSENT_READ_NONE
+    else:
+        state = REFEREE_ABSENT_NOT_READ
+    absent['referee'] = state
+    # the coverage entry was computed earlier in the build and said `present` off the same unusable name, so it is
+    # corrected here from the same rule rather than left to disagree with the reason beside it.
+    cov_doc = doc.get('coverage')
+    if isinstance(cov_doc, dict):
+        entry = cov_doc.get('referee') if isinstance(cov_doc.get('referee'), dict) else {}
+        entry['state'] = field_state(False, state)
+        entry['reason'] = state
+        entry.setdefault('sources', [])
+        entry.setdefault('not_read', [])
+        cov_doc['referee'] = entry
+    return 1
+
+
 def say_why_a_block_is_missing(doc):
     """Every block this build has no value for says why, even when the reason is that nothing recorded one.
 
@@ -8415,7 +8482,9 @@ def say_why_a_block_is_missing(doc):
     absent = doc.setdefault('absent', {})
     named = 0
     for field in HAS_FIELDS:
-        if path_carries_value(doc, field) or field in absent:
+        # the same question the coverage state asks, so a block cannot be `present` for the counter and empty for the
+        # reason: `path_carries_value` read a referee block holding one unusable name as a value.
+        if block_has_value(field, doc.get(field)) or field in absent:
             continue
         absent[field] = ('unrecorded: this build has no value at this path and no read this cycle states one, and '
                          'nothing recorded why - the absence is a defect to name, not a silence to keep')
@@ -10742,6 +10811,8 @@ def main():
             _age_before = json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
                                      ensure_ascii=False)
             say_why_a_block_is_missing(_d)
+            if say_why_a_referee_block_is_missing(_d):
+                _changed = True
             stamp_data_as_of(_d)
             # the last word on a banned source: whatever wrote the value, it does not leave this build published.
             if drop_a_value_whose_only_source_is_banned(_d):

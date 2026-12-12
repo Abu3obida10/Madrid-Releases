@@ -23,8 +23,11 @@ class Selection(unittest.TestCase):
         self.assertLess(len(chosen), len(tfp.modules()), 'the selection is the whole suite, so nothing was chosen')
 
     def test_a_path_nothing_claims_widens_to_the_whole_suite(self):
-        chosen, unclaimed = tfp.select(['data/not_a_file_anyone_knows.json'])
-        self.assertEqual(unclaimed, ['data/not_a_file_anyone_knows.json'])
+        # built at runtime: a literal here would be a name this very test file carries, and the rule that claims a
+        # path by the tests that name it would claim this one too
+        path = 'data/' + 'nobody' + '-claims-' + 'this' + '.json'
+        chosen, unclaimed = tfp.select([path])
+        self.assertEqual(unclaimed, [path])
         self.assertEqual(len(chosen), len(tfp.modules()))
 
     def test_every_test_module_is_reachable(self):

@@ -8080,7 +8080,7 @@ def main(argv=None):
     # published rows, each printed with its keys:
     #   channel_lost   the row published a channel and this build publishes none
     #   state_backwards  a fixture outside the read horizon was relabelled as one the source answered about
-    _held_ch, _held_state = carry_forward_regressions(prev_rows, doc.get('matches') or [])
+    _held_ch, _held_state = carry_forward_regressions(prev_doc.get('matches'), doc.get('matches') or [])
     print('carried forward from the previous published rows: channel_ar kept on %d row(s), state kept on %d row(s)%s%s'
           % (len(_held_ch), len(_held_state),
              (' | channel kept: ' + ', '.join(_held_ch[:5])) if _held_ch else '',

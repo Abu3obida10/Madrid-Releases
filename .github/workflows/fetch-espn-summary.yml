@@ -6,8 +6,8 @@ name: fetch-espn-summary
 # Running it hourly keeps the second source within an hour of ESPN without touching match_center.json, which this
 # lane never writes.
 #
-# What it owns: data/espn_event_map.json, data/espn_match_source.json, data/espn_pending_bindings.json and
-# data/espn_team_alias.json. Nothing else is staged, so a stray write cannot reach the commit.
+# What it owns: data/espn_event_map.json, data/espn_match_source.json, data/espn_pending_bindings.json,
+# data/espn_team_alias.json and data/espn_coverage.json. Nothing else is staged, so a stray write cannot reach the commit.
 #
 # What happens when the read fails: scripts/fetch_espn_summary.py exits 2 when the centre is unreadable and 3 when
 # it bound no fixture, or fewer than half of what the file already holds. In both cases it writes nothing, so the
@@ -36,7 +36,8 @@ jobs:
           B="${GITHUB_REF_NAME}"
           git checkout -B "$B"
           git add data/espn_event_map.json data/espn_match_source.json \
-                  data/espn_pending_bindings.json data/espn_team_alias.json
+                  data/espn_pending_bindings.json data/espn_team_alias.json \
+                  data/espn_coverage.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "espn: summary source refresh"
           # other lanes commit every minute; a rejected push is a race, not a failure, so it is retried on the

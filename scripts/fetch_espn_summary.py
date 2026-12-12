@@ -17,7 +17,7 @@ How a fixture is bound to an ESPN event - two steps, both refused when they are 
      event, and that event is within the kickoff tolerance. An event claimed by two fixtures is dropped from
      both: the guard is a fixture that refused, never a fixture that guessed.
 
-What it writes (three files, all under data/, all rebuilt from scratch each run):
+What it writes (five files, all under data/, all rebuilt from scratch each run):
   data/espn_event_map.json    match_key -> espn_event_id, with the evidence that bound it, the ESPN page URL
                               and the read time.
   data/espn_match_source.json the venue and the two lineups for every bound fixture, each row with its ESPN
@@ -25,6 +25,13 @@ What it writes (three files, all under data/, all rebuilt from scratch each run)
   data/espn_team_alias.json   the name pairs learned in step 1, one row per team, with the fixture that taught
                               it. This file is the input to the next run and is extended, never recomputed:
                               a learned name that a later run contradicts is reported and kept out.
+  data/espn_coverage.json     every centre fixture this source does not serve, with its state written on the row:
+                              source_not_covering (ESPN has no league for that competition, so no read here will
+                              ever fill it and another source has to) or mapping_gap (ESPN lists the competition
+                              and our binding did not prove both team names). The Egyptian league is the first
+                              case: ESPN's 220-league list carries no egy.* code at all.
+  data/espn_pending_bindings.json  fixtures bound only through a pattern-learned name with no played fixture to
+                              confirm them, kept out of the main map until a name check confirms them.
 
 What it will not do:
   * touch match_center.json, or any file this lane does not own;
@@ -59,6 +66,7 @@ CENTRE_FILE = os.path.join(ROOT, 'match_center.json')
 OUT_MAP = os.path.join(ROOT, 'data', 'espn_event_map.json')
 OUT_SOURCE = os.path.join(ROOT, 'data', 'espn_match_source.json')
 OUT_PENDING = os.path.join(ROOT, 'data', 'espn_pending_bindings.json')
+OUT_COVERAGE = os.path.join(ROOT, 'data', 'espn_coverage.json')
 ALIAS = os.path.join(ROOT, 'data', 'espn_team_alias.json')
 
 SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/scoreboard?dates={month}'
@@ -90,9 +98,32 @@ LEAGUE_BY_COMPETITION = {
     'دوري أبطال آسيا للنخبة': 'afc.champions',
     'دوري أبطال آسيا 2': 'afc.cup',
     'كأس العالم تحت 17 سنة': 'fifa.world.u17',
+    # a friendly is not one league on ESPN: an international friendly sits in fifa.friendly and a club friendly in
+    # club.friendly, and our centre prints both as مباراة ودية. Both codes are tried, and a fixture binds only when
+    # both team names match inside one of them.
+    'مباراة ودية': ('fifa.friendly', 'club.friendly'),
+}
+
+# Why a competition has no ESPN league at all, written on the row so a card can say the source does not cover this
+# competition instead of looking like a read that failed. The Egyptian line is the one that matters: ESPN's own
+# league list carries 220 competitions and not one of them is Egyptian, so no Egyptian fixture will ever take a
+# lineup from this source.
+NO_LEAGUE_WHY = {
+    'الدوري المصري': 'ESPN carries no Egyptian league: its own league list has 220 competitions and no egy.* code',
+    'كأس الرابطة المصرية': 'ESPN carries no Egyptian league or Egyptian cup: no egy.* code in its 220-league list',
+    'كأس مصر': 'ESPN carries no Egyptian league or Egyptian cup: no egy.* code in its 220-league list',
+    'كأس السوبر السعودي': 'ESPN carries no Saudi Super Cup, and lists no event for this fixture under any league',
 }
 
 KICKOFF_TOLERANCE_MIN = 180
+
+
+def leagues_for(competition_ar):
+    """The ESPN league codes a competition may sit under, as a tuple."""
+    value = LEAGUE_BY_COMPETITION.get(competition_ar)
+    if not value:
+        return ()
+    return tuple(value) if isinstance(value, (list, tuple)) else (value,)
 
 
 def now_utc(explicit=None):
@@ -152,7 +183,8 @@ def espn_events(centre, cache_dir, now):
     if not dates:
         return [], {}
     months = months_between(dates[0], dates[-1])
-    leagues = sorted(set(LEAGUE_BY_COMPETITION.values()))
+    leagues = sorted({code for comp in LEAGUE_BY_COMPETITION.values()
+                      for code in (comp if isinstance(comp, (list, tuple)) else (comp,))})
     events = []
     read_at = {}
     jobs = [(league, month) for league in leagues for month in months]
@@ -223,12 +255,12 @@ def learn_aliases(matches, by_league, known):
     learned = {}
     claims = {}
     for match in matches:
-        league = LEAGUE_BY_COMPETITION.get(match.get('competition_ar'))
+        codes = leagues_for(match.get('competition_ar'))
         kickoff = parse_ts(match.get('kickoff_utc'))
-        if not league or not kickoff:
+        if not codes or not kickoff:
             continue
         candidates = []
-        for e in by_league.get(league, []):
+        for e in [x for code in codes for x in by_league.get(code, [])]:
             when = parse_ts(e['date'])
             if not when or abs((when - kickoff).total_seconds()) > KICKOFF_TOLERANCE_MIN * 60:
                 continue
@@ -273,8 +305,8 @@ def learn_by_pattern(matches, by_league, alias):
     decides.
     """
     candidates = {}
-    for league in sorted(set(LEAGUE_BY_COMPETITION.get(m.get('competition_ar')) for m in matches) - {None}):
-        ours = [m for m in matches if LEAGUE_BY_COMPETITION.get(m.get('competition_ar')) == league]
+    for league in sorted({code for m in matches for code in leagues_for(m.get('competition_ar'))}):
+        ours = [m for m in matches if league in leagues_for(m.get('competition_ar'))]
         if not ours:
             continue
         our_shape = {}
@@ -319,8 +351,8 @@ def bind_fixtures(matches, by_league, alias):
     """Bind a fixture only when both teams resolve and exactly one event carries both, inside the tolerance."""
     bound = {}
     for match in matches:
-        league = LEAGUE_BY_COMPETITION.get(match.get('competition_ar'))
-        if not league:
+        codes = leagues_for(match.get('competition_ar'))
+        if not codes:
             continue
         home = alias.get(match.get('home_ar'))
         away = alias.get(match.get('away_ar'))
@@ -328,7 +360,7 @@ def bind_fixtures(matches, by_league, alias):
             continue
         kickoff = parse_ts(match.get('kickoff_utc'))
         hits = []
-        for e in by_league.get(league, []):
+        for e in [x for code in codes for x in by_league.get(code, [])]:
             if str(e['home_id']) != str(home['espn_team_id']) or str(e['away_id']) != str(away['espn_team_id']):
                 continue
             when = parse_ts(e['date'])
@@ -430,6 +462,7 @@ def main():
     ap.add_argument('--out-map', default=OUT_MAP)
     ap.add_argument('--out-source', default=OUT_SOURCE)
     ap.add_argument('--out-pending', default=OUT_PENDING)
+    ap.add_argument('--out-coverage', default=OUT_COVERAGE)
     ap.add_argument('--alias', default=ALIAS)
     ap.add_argument('--now', default=None, help='read time to stamp (default: now)')
     ap.add_argument('--max-summaries', type=int, default=None, help='cap the summaries read in one run')
@@ -584,6 +617,34 @@ def main():
             'read_at_utc': read_at,
         })
 
+    # Every centre fixture this source does not serve gets a written state, so a card can say why instead of
+    # looking like a read that failed. Two states, and they mean different things:
+    #   source_not_covering - ESPN has no league for this competition (or no event for this fixture at all), so no
+    #                         read here will ever fill it and another source has to;
+    #   mapping_gap         - ESPN does list this competition, and our binding did not prove both team names.
+    coverage_rows = []
+    for match in matches:
+        if match['match_key'] in bound:
+            continue
+        competition = match.get('competition_ar')
+        codes = leagues_for(competition)
+        if not codes:
+            state = 'source_not_covering'
+            why = NO_LEAGUE_WHY.get(competition, 'ESPN carries no league for this competition')
+        else:
+            state = 'mapping_gap'
+            why = ('ESPN lists %s but no event matched both team names inside the kickoff tolerance'
+                   % '/'.join(codes))
+        coverage_rows.append({
+            'match_key': match['match_key'],
+            'competition_ar': competition,
+            'league': '/'.join(codes) if codes else None,
+            'state': state,
+            'source': 'espn',
+            'why': why,
+            'checked_at': iso(now),
+        })
+
     alias_rows = sorted(alias.values(), key=lambda r: (r['league'], r['team_ar']))
     payloads = [
         (args.out_map, {
@@ -616,6 +677,33 @@ def main():
             },
             'score_conflict_keys': conflicts,
             'rows': source_rows,
+        }),
+        (args.out_coverage, {
+            'schema': 'espn-coverage/1',
+            'note': ('One row per centre fixture ESPN does not serve, with the state written on it. '
+                     'source_not_covering means ESPN has no league for that competition (or no event for that '
+                     'fixture at all) and no read here will ever fill it; mapping_gap means ESPN lists the '
+                     'competition and our binding did not prove both team names. A fixture that is bound appears '
+                     'in espn_event_map.json and not here.'),
+            'source': 'espn',
+            'built_at': iso(now),
+            'counts': {
+                'centre_matches': len(matches),
+                'covered': len(bound),
+                'rows': len(coverage_rows),
+                'source_not_covering': sum(1 for r in coverage_rows if r['state'] == 'source_not_covering'),
+                'mapping_gap': sum(1 for r in coverage_rows if r['state'] == 'mapping_gap'),
+            },
+            'by_competition': {
+                comp: {'total': sum(1 for m in matches if m.get('competition_ar') == comp),
+                       'covered': sum(1 for m in matches if m.get('competition_ar') == comp
+                                      and m['match_key'] in bound),
+                       'state': ('covered' if all(m['match_key'] in bound for m in matches
+                                                  if m.get('competition_ar') == comp)
+                                 else ('source_not_covering' if not leagues_for(comp) else 'mapping_gap'))}
+                for comp in sorted({m.get('competition_ar') for m in matches})
+            },
+            'rows': coverage_rows,
         }),
         (args.out_pending, {
             'schema': 'espn-pending-bindings/1',

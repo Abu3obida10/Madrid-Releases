@@ -2,10 +2,10 @@
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-12T04:08:52Z",
- "note": "The deployed payload exactly as the Cloudflare API returns it: multipart form-data, one part per module. Byte-exact, never re-formatted; sha256 below is of this file. 2026-12-12 04:06:06Z (publisher): deployed the tg-open-feed payload (build 2026-12-12T04:00Z#tg-open-feed) that fixes the publish exception 'held is not defined'. Pulled back at 04:08:52Z: all six module parts are byte-identical to the uploaded payload (worker.js 204,707 sha 9e0dbc59, detail.js 6,180 c808cff6, livescore.js 5,984 0ecc3bb9, parse.js 6,851 ba39f41c, rss.js 3,146 bae3d59b, sources.js 4,248 c290146e). The only difference from the upload body is the multipart framing: a new random boundary, CRLF on the part headers and the closing delimiter. Cloudflare does not minify or bundle the modules. Verified on a real path after deploy: /debug build tag, three routes 200, and the first alarm tick after the deploy (04:11:42Z) raised no 'held is not defined'.",
- "sha256": "8c489c2c19f5544eb4cc849b8e4985c940da7329b13b3c0b8c932580dfcd8c5c",
- "bytes": 231890,
+ "taken_at_utc": "2026-12-12T09:14:00Z",
+ "note": "The deployed payload exactly as the Cloudflare API returns it: multipart form-data, one part per module. Byte-exact, never re-formatted; sha256 below is of this file. 2026-12-12 07:13:28Z: deployed the ys-pause-ladder payload (build 2026-12-12T07:15Z#ys-pause-ladder). Pulled back at 09:14Z: all six module parts byte-identical to the upload. Verified on a real path: /debug reports the build tag and ys_urls.block, six of the eight routes 200 and the two x-wire routes still not_written_yet (the x-wire tick has never run - the script carries no cron trigger), HUB/LIVE/PUBLISH_KEY bindings intact.",
+ "sha256": "f3df1dcee1dc4d8d34af446eb3bd3deb70778a20cc12e469a8cfc317d2f24504",
+ "bytes": 233109,
  "modules": [
   {
    "name": "detail.js",
@@ -34,11 +34,17 @@
   },
   {
    "name": "worker.js",
-   "sha256": "9e0dbc59923bc9968800c01a3b9317a1ab5a9b78a3431fd65a294030f6bf5a21",
-   "bytes": 204707
+   "sha256": "0800438c10d84deab7c2026c7a97bd24a80b7f19d79a99332c0be2979ed011dc",
+   "bytes": 205926
   }
  ],
  "superseded": [
+  {
+   "sha256": "8c489c2c19f5544eb4cc849b8e4985c940da7329b13b3c0b8c932580dfcd8c5c",
+   "bytes": 231890,
+   "recorded_at_utc": "2026-12-12T04:08:52Z",
+   "why": "replaced by the deploy at 2026-12-12T07:13:28Z of the ys-pause-ladder payload. worker.js 204,707 -> 205,926 bytes (+1,219); the other five modules byte-identical. The flat 6 h pause on one 403 became a 5 min -> 15 -> 60 -> 6 h ladder, capped at 5 minutes while a tracked fixture is live; the refusal's first 120 characters and cf-ray are logged; ys_urls.block appears in /debug."
+  },
   {
    "sha256": "84309681cf5ce84b898d19d4e5a6b3c5d9c65a42924b163508dc9332f6a4c9c7",
    "bytes": 231726,
@@ -78,6 +84,6 @@
  ],
  "deployment_source": "api",
  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-12T04:00Z#tg-open-feed",
- "deployed_at_utc": "2026-12-12T04:06:06Z"
+ "build": "2026-12-12T07:15Z#ys-pause-ladder",
+ "deployed_at_utc": "2026-12-12T07:13:28Z"
 }

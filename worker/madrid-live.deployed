@@ -1,4 +1,4 @@
---7ec069bae369b16930bdc9249dddcd35344e5994045a380f0ad1bf2f01c3
+--12dc8e61881132e3a992015b525fd0627f2b14fc3d6510189cf359006f11
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -91,7 +91,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---7ec069bae369b16930bdc9249dddcd35344e5994045a380f0ad1bf2f01c3
+--12dc8e61881132e3a992015b525fd0627f2b14fc3d6510189cf359006f11
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -213,7 +213,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---7ec069bae369b16930bdc9249dddcd35344e5994045a380f0ad1bf2f01c3
+--12dc8e61881132e3a992015b525fd0627f2b14fc3d6510189cf359006f11
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -296,7 +296,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---7ec069bae369b16930bdc9249dddcd35344e5994045a380f0ad1bf2f01c3
+--12dc8e61881132e3a992015b525fd0627f2b14fc3d6510189cf359006f11
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -367,11 +367,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---7ec069bae369b16930bdc9249dddcd35344e5994045a380f0ad1bf2f01c3
+--12dc8e61881132e3a992015b525fd0627f2b14fc3d6510189cf359006f11
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
---7ec069bae369b16930bdc9249dddcd35344e5994045a380f0ad1bf2f01c3
+--12dc8e61881132e3a992015b525fd0627f2b14fc3d6510189cf359006f11
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -544,10 +544,10 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-12T01:02Z#stats-lane-state';
+const BUILD='2026-12-12T04:00Z#tg-open-feed';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const RAMP=['Koortk_Goals','MEDIAYSMSPORTS1','magicoo3','OffsideOffside1'];
-const HOLD_MS=4000, CANCEL_KEEP_MS=12*3600e3;
+const CANCEL_KEEP_MS=12*3600e3;
 function lastLive(m){ for(let i=m.events.length-1;i>=0;i--) if(m.events[i].state!=='cancelled') return m.events[i]; return undefined; }
 // 2026-12-07 (parent 19:05Z): 'none' said no source had reported a score. A match whose number comes from the 365 score
 // field with no logged goal event has exactly one source that did report it, and scripts/live_from_lane.py writes a
@@ -591,8 +591,7 @@ function mlFillFinal(r,t,at){
   }
   return null;
 }
-const ST_AR={confirmed:'مؤكد',unconfirmed:'غير مؤكد',cancelled:'ملغى'};
-const TG_PROVEN=new Set(['MEDIAYSMSPORTS1','Koortk_Goals','magicoo3','OffsideOffside1','Offsideahdaff']);
+const TG_PROVEN=new Set(['MEDIAYSMSPORTS1','Koortk_Goals','magicoo3','OffsideOffside1','Offsideahdaff','YSMSPRZ72']);
 const FAV=['ريال مدريد','الأهلي','الاهلي','الأهلي المصري','الاهلي المصري','مانشستر يونايتد'];
 function isFavK(st,k){ const f=st.fx.find(x=>x.key===k); return f?(isFav(f)?1:0):0; }
 let FAVK=null; function isFav(f){ FAVK=FAVK||new Set(FAV.map(key)); const x=f.f||f; return FAVK.has(x.home)||FAVK.has(x.away); }
@@ -662,7 +661,7 @@ export class Hub{
       return new Response(JSON.stringify(__translateTicks(this.ticks(oq,u.searchParams.get('detail')==='1'))),{headers:{...H,etag}});
     }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
     // path the DO did not know, under a JSON content-type - so a missing file was a silent success for anything
     // that only read the status code, and a JSON parse error for anything that read the body. The root keeps a
@@ -673,7 +672,7 @@ export class Hub{
   }
   ticks(inclOff,wantDetail){
     const now=Date.now(); const ms={}, off={};
-    for(const [k,m] of Object.entries(this.st.m)){ if(m.off){ const chs=new Set(m.seen.map(x=>x.source)); if(inclOff&&chs.size>=2&&m.events.length){ const o=this.st.off[k]||{}; off[k]={scope:'off_list',home_name:o.home_ar||null,away_name:o.away_ar||null,home_goals:m.h,away_goals:m.a,events:m.events,confidence:{score:m.disputed?'disputed':'confirmed',baseline:m.baseline},seen_by:m.seen,expires_utc:new Date((o.firstT||now)+3*3600e3).toISOString()}; } continue; } if(m.status365==='FT'&&!m.penFix){ m.penFix=1; const late=m.events.filter(e=>e.type==='goal'&&e.minute!=null&&e.minute>120&&e.minute<=126); if(late.length>=2&&(m.h+m.a)>m.events.filter(e=>e.type==='goal'&&!(e.minute>120&&e.minute<=126)).length){ for(const e of late) e.type='pen_shootout'; } } const held=m.events.filter(e=>e.type==='goal'&&e.state!=='cancelled'&&e.sources.length<2&&now-Date.parse(e.first_seen_utc)<HOLD_MS); const vis0=m.events.filter(e=>!held.includes(e)&&!(e.state==='cancelled'&&now-Date.parse(e.cancelled_at)>CANCEL_KEEP_MS)); const vis=vis0.map(e=>{ const stt=e.state==='cancelled'?'cancelled':(e.type==='goal'&&e.sources.length<2?'unconfirmed':'confirmed'); return {...e,state:stt,state_ar:ST_AR[stt],confidence:(e.type==='goal'?(e.sources.length<2?'365-only':'confirmed'):null)}; }); const __lf0=(this.st.lsFields||{})[k]; const ph0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='home').length, pa0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='away').length; const ph=(m.h>=ph0)?ph0:0, pa=(m.a>=pa0)?pa0:0;
+    for(const [k,m] of Object.entries(this.st.m)){ if(m.off){ const chs=new Set(m.seen.map(x=>x.source)); if(inclOff&&chs.size>=2&&m.events.length){ const o=this.st.off[k]||{}; off[k]={scope:'off_list',home_name:o.home_ar||null,away_name:o.away_ar||null,home_goals:m.h,away_goals:m.a,events:m.events,confidence:{score:m.disputed?'disputed':'confirmed',baseline:m.baseline},seen_by:m.seen,expires_utc:new Date((o.firstT||now)+3*3600e3).toISOString()}; } continue; } if(m.status365==='FT'&&!m.penFix){ m.penFix=1; const late=m.events.filter(e=>e.type==='goal'&&e.minute!=null&&e.minute>120&&e.minute<=126); if(late.length>=2&&(m.h+m.a)>m.events.filter(e=>e.type==='goal'&&!(e.minute>120&&e.minute<=126)).length){ for(const e of late) e.type='pen_shootout'; } } const vis0=m.events.filter(e=>!(e.state==='cancelled'&&now-Date.parse(e.cancelled_at)>CANCEL_KEEP_MS)); const vis=vis0.map(e=>{ const o={...e}; delete o.state_ar; delete o.confidence; if(e.state==='cancelled') o.state='cancelled'; else delete o.state; return o; }); const __lf0=(this.st.lsFields||{})[k]; const ph0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='home').length, pa0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='away').length; const ph=(m.h>=ph0)?ph0:0, pa=(m.a>=pa0)?pa0:0;
       // 2026-12-07 (parent 19:18Z, rules): the match score never comes from the folded 365 score minus kicks. While a
       // shootout is being played the folded field is the only 365 field carrying kicks, so subtracting our own count
       // mixes two sources and two errors: Italy U17 v Brazil U17 was published 1-0 from 3-2 folded minus 2-2 counted,
@@ -1429,13 +1428,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           ...(isSub?{player_out:(c.out&&c.out.name)||null,player_out_photo:(c.out&&c.out.photo)||null}:{}),
           sources:['365'],first_seen_utc:new Date(d.at).toISOString(),post_time_utc:null,note:'365_detail',
           minute_source:'365_detail',name_source:c.name_state==='matched'?'365_members':'pending',name_state:c.name_state,
-          state:'confirmed',state_ar:ST_AR.confirmed});
+          state:'confirmed'});
         // A disallowed goal (365 eventType.id 11) is not a goal: it never enters the goal counter or last_event_seq,
         // and it carries no playerId, so player stays null and the 365 label rides along as reason_ar. Own seq band (3e6).
         const mkVar=v=>({seq:3e6+(v.seq??0),type:'goal_disallowed',minute:v.minute??null,...(v.added?{added:v.added}:{}),team:v.team??null,
           player:null,player_photo:null,reason_ar:v.reason_ar??null,reason_label:v.label??null,sub_type_id:v.sub_type_id??null,
           sources:['365'],first_seen_utc:new Date(d.at).toISOString(),post_time_utc:null,note:'365_detail',minute_source:'365_detail',
-          name_source:null,name_state:'pending',state:'confirmed',state_ar:ST_AR.confirmed});
+          name_source:null,name_state:'pending',state:'confirmed'});
         const extra=[...(row.cards||[]).map(c=>mk(c,false)),...(row.subs||[]).map(c=>mk(c,true)),...(row.vars||[]).map(mkVar)]
           .sort((a,b)=>(a.minute??999)-(b.minute??999)||a.seq-b.seq);
         const out=[]; let i=0;
@@ -1639,17 +1638,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     (st.glog||(st.glog=[])).push({ch:c.handle,id:p.id,kind:r.kind,post_time_utc:new Date(p.t).toISOString(),first_seen_utc:new Date(t1).toISOString(),lag_s:+((t1-p.t)/1000).toFixed(1),score:r.score||null,teams:r.team?[r.team,r.opp]:null,media:p.media}); if(st.glog.length>400) st.glog=st.glog.slice(-400);
     if(r.kind!=='goal_scored') return;
     if(!TG_PROVEN.has(c.handle)) return; // only channels with proven goal posts feed goals; others are news
-    if(!r.team||!r.opp) return this.park(c,p,'no-team-names');
+    if(!r.team||!r.opp){ const _t=String(p.text||''); st.tgnt=st.tgnt||{n:0,goal_word:0,score:0}; st.tgnt.n++; if(/هدف|أهداف|goal/i.test(_t)) st.tgnt.goal_word++; if(/\d\s*[-–]\s*\d/.test(_t)) st.tgnt.score++; return this.park(c,p,'no-team-names'); }
     const fx=act.length?act.map(f=>({key:f.key,home:f.home,away:f.away,f})):[]; 
     const a=attribute(r.team,r.opp,fx);
-    if(a&&!isFav(a.f)) return; // Telegram goal path only for fixtures with Real Madrid, Al Ahly or Man United (main 17:51)
-    if(!a) return; // off-list and ambiguous Telegram goals are not used
-    if(!a){
-      const kt=key(r.team),ko=key(r.opp);
-      const loose=st.fx.some(f=>(sim(kt,f.home)>=.85&&sim(ko,f.away)>=.85)||(sim(kt,f.away)>=.85&&sim(ko,f.home)>=.85));
-      if(loose) return this.park(c,p,'on-list-fixture-ambiguous-or-outside-window');
-      return this.offList(c,p,t1,r,kt,ko);
-    }
+    if(a&&!isFav(a.f)){ st.tgnf=st.tgnf||{nonfav_applied:0}; st.tgnf.nonfav_applied++; } // 2026-12-12 (parent): favourites-only gate removed; counter measures non-fav goals that now apply
+    if(!a) return this.park(c,p,'not-attributed');
     this.apply(c,p,t1,r,a);
   }
   offList(c,p,t1,r,kt,ko){
@@ -2570,4 +2563,4 @@ async function liveRoutes(req, env, u) {
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
---7ec069bae369b16930bdc9249dddcd35344e5994045a380f0ad1bf2f01c3--
+--12dc8e61881132e3a992015b525fd0627f2b14fc3d6510189cf359006f11--

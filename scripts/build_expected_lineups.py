@@ -145,6 +145,10 @@ except (OSError, ValueError):
 # tell an exact id pair from a name that merely looked close, and so the next person can see which rule carried the
 # day. 32 unmapped against 44 resolved is not a tail, so the buckets have to be visible.
 BY_PAIR_ANY_TIME = 'crosswalk_pair_any_time'      # both ys ids resolve and one game in the day carries that pair
+# 2026-12-13 (parent): the eleven is announced 60-75 minutes before kickoff. A source's «مؤكد» read further
+# out than this is an expected XI wearing the word, and it is served as متوقعة (see side()).
+CONFIRMED_MAX_LEAD_MINUTES = 360
+
 BY_PAIR_AT_KICKOFF = 'crosswalk_pair_at_kickoff'  # the same, and the kickoff also agrees
 BY_NAMES_AT_KICKOFF = 'names_at_kickoff'          # both names agree at that minute and the competition agrees
 BY_NAMES_COMP_OFF = 'names_at_kickoff_competition_differs'  # unique, strong names at that minute, other league label
@@ -783,7 +787,7 @@ def player(m, photo_by_id):
     }
 
 
-def side(competitor, members, prev, ever_prev=None):
+def side(competitor, members, prev, ever_prev=None, kickoff=None, read_at=None):
     """One side's XI from the game page: (lineup, how), and how says which of three worlds this is.
 
     `parsed` - men the page calls starting became player rows. `not_published` - the page carries no row it calls
@@ -814,6 +818,20 @@ def side(competitor, members, prev, ever_prev=None):
     # first, so a substring test calls every expected XI confirmed - which is how a predicted side would be served
     # as a team sheet. Only the exact word is confirmed.
     confirmed = str(lu.get('status') or '').strip() == 'مؤكد'
+    # 2026-12-13 (parent): the word is the source's, and a source that calls a sheet مؤكد hours before kickoff is
+    # not stating a team sheet - the eleven is announced 60-75 minutes before the whistle. Measured on the served
+    # Egyptian fixtures: two sides carried status "confirmed" read 707 minutes before kickoff, which is not a sheet
+    # anyone had named. A confirmed side read more than CONFIRMED_MAX_LEAD_MINUTES before kickoff is therefore served
+    # as متوقعة, and the downgrade keeps its numbers on the side instead of being dropped quietly.
+    status_downgraded = None
+    if confirmed and kickoff and read_at:
+        lead = (kickoff - read_at).total_seconds() / 60.0
+        if lead > CONFIRMED_MAX_LEAD_MINUTES:
+            confirmed = False
+            status_downgraded = {
+                'from': 'confirmed', 'to': 'predicted', 'source_word_ar': 'مؤكد', 'lead_minutes': round(lead),
+                'reason_ar': 'قرأناها «مؤكدة» قبل الصافرة بـ%d دقيقة، والتشكيل الرسمي يُعلن قبل الصافرة بـ60-75 '
+                             'دقيقة، فتُعرض «متوقعة»' % round(lead)}
     _now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
     first_seen = (prev or {}).get('first_seen_utc') or _now_iso
     # 2026-12-12 (parent): `first_seen_utc` says when we first SAW a sheet, and the owner measured what that is worth:
@@ -846,6 +864,7 @@ def side(competitor, members, prev, ever_prev=None):
         'status': 'confirmed' if confirmed else 'predicted',
         'status_label_ar': 'مؤكدة' if confirmed else 'متوقعة',
         'status_source_ar': 'مؤكد' if confirmed else 'ليس مؤكد',
+        'status_downgraded': status_downgraded,
         'formation': text(lu.get('formation')),
         'has_field_positions': bool(lu.get('hasFieldPositions')),
         'source': '365scores',
@@ -1278,8 +1297,10 @@ def main():
         members = g.get('members') or []
         p = prev.get(key) or {}
         ever_prev = p.get('first_seen_ever') or {}
-        h, how_h = side(g.get('homeCompetitor'), members, p.get('home'), ever_prev.get('home'))
-        aw, how_aw = side(g.get('awayCompetitor'), members, p.get('away'), ever_prev.get('away'))
+        h, how_h = side(g.get('homeCompetitor'), members, p.get('home'), ever_prev.get('home'),
+                        kickoff=t, read_at=read_at)
+        aw, how_aw = side(g.get('awayCompetitor'), members, p.get('away'), ever_prev.get('away'),
+                          kickoff=t, read_at=read_at)
         # the row remembers the oldest sighting of each side even for a side missing from this build, so a sheet that
         # comes back after being withdrawn does not lose it
         base['first_seen_ever'] = {s: ((h if s == 'home' else aw) or {}).get('first_seen_ever_utc') or ever_prev.get(s)

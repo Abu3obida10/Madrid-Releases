@@ -19,16 +19,26 @@ on:
   push:
     branches: [main]   # 2026-12-12 (parent): a lane that writes a published file runs on main only
     # 2026-12-06 02:32Z: match_channels.json has not been written since 02:09:58Z, so keying the trigger on it
-    # left the lane with nothing to fire on. cycle_stamp.json is the publisher's heartbeat (it commits every
-    # cycle); the gate below keeps that to one run per 15 minutes.
-    paths: [match_channels.json, cycle_stamp.json]
+    # left the lane with nothing to fire on, and cycle_stamp.json - the publisher's heartbeat - was added to give
+    # it something to fire on.
+    # 2026-12-12 19:27 (parent): the heartbeat changes every cycle whether or not this lane has anything to read,
+    # and it is the trigger that made the lane cancel itself. Measured on the heartbeat: the median gap before
+    # 10:42:48Z was 10.9 minutes, after it 5.2 minutes with a floor of 38 seconds - the beat sped up in the same
+    # hour the lane went quiet. With cancel-in-progress below, every one of those pushes killed the run that was
+    # about to push: 28 of the last 40 runs failed and match_stats.json has not been written since 12:37:07Z.
+    # The lane triggers on the file it actually reads now. The heartbeat still runs the lanes that own it.
+    paths: [match_channels.json]
   workflow_dispatch:
 concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
   # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
   # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
   group: match-stats
-  cancel-in-progress: true
+  # 2026-12-12 19:27 (parent): this was `true`, and the heartbeat trigger above fires every ~5 minutes while one
+  # build of this file takes longer than that - so the run that was about to push was cancelled by the next push
+  # event, every time. A queued run that waits is the truth; a cancelled run that never finishes publishes
+  # nothing. The same change was made on refresh-match-details on 2026-12-11 for the same reason.
+  cancel-in-progress: false
 permissions:
   contents: write
   actions: read   # the gate reads the run list; without this the token 403s on gh api

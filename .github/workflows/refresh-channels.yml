@@ -61,7 +61,11 @@ jobs:
           import datetime
           LANE_WORKFLOW = {
               'scores': 'live-lane-mirror.yml',
-              'channels': 'refresh-channels-live.yml',
+              # 2026-12-12: match_channels.json is published by match-channels-file.yml and by nothing else (the
+              # one-publisher rule). refresh-channels-live.yml has been dead since 2026-12-09 - its last four runs are
+              # cancelled or failed - so mapping the lane to it would report a file that publishes every 7 minutes as
+              # three days stale, which is the false alarm this whole step is being fixed for.
+              'channels': 'match-channels-file.yml',
               'lineups': 'refresh-lineups.yml',
               'stats': 'refresh-stats.yml',
               'kickoff': 'kickoff-reread.yml',

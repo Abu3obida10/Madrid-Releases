@@ -82,7 +82,7 @@ class Merge(unittest.TestCase):
 
     def test_one_source_is_single_source(self):
         r = self.rows({'fouls': (16, 6)}, {})['fouls']
-        self.assertEqual(r['status'], 'single-source')
+        self.assertEqual(r['status'], 'single_source')
         self.assertEqual([s['source'] for s in r['sources']], ['FotMob'])
 
     def test_absent_from_both_is_no_row(self):
@@ -107,7 +107,7 @@ class Merge(unittest.TestCase):
         r = self.rows({}, {'pass_accuracy': ('73 %', '68 %')})['pass_accuracy']
         self.assertEqual(r['home'], '73%')
         self.assertEqual(r['pass_accuracy_int'], {'home': 73, 'away': 68})
-        self.assertEqual(r['status'], 'single-source')
+        self.assertEqual(r['status'], 'single_source')
 
     def test_every_row_is_drawable(self):
         rows = bms.build_rows({'shots': (1, 2), 'xg': ('0.5', '0.7')},
@@ -117,7 +117,7 @@ class Merge(unittest.TestCase):
             self.assertIsInstance(r['label_ar'], str)
             self.assertIn('home', r)
             self.assertIn('away', r)
-            self.assertIn(r['status'], ('verified', 'single-source', 'conflict'))
+            self.assertIn(r['status'], ('verified', 'single_source', 'conflict'))
 
 
 if __name__ == '__main__':

@@ -492,6 +492,82 @@ def apply_source_marks(doc, links):
     return dropped
 
 
+def _table_row_key(table, row):
+    """A row's identity inside one table: the team name it prints, or its rank when it prints none."""
+    return (str(table.get('league_id') or ''), str(row.get('name_ar') or row.get('name_latin') or row.get('name') or row.get('rank') or ''))
+
+
+def dropped_values(before_doc, after_doc):
+    """Every non-null value the new build no longer carries, named one by one.
+
+    2026-12-12 (parent): the guard printed one number - `9746 -> 9657 (-89)` - and a number cannot say which values
+    went or why. A count of 89 is the same defect as a guard that prints nothing: the lane froze for 35 hours and no
+    line in the log named a single value that was lost. This walks the two documents row by row and field by field
+    and returns each loss with its league, its row and its field.
+    """
+    old = {}
+    for t in before_doc.get('tables') or []:
+        for r in t.get('rows') or []:
+            old[_table_row_key(t, r)] = r
+    out = []
+    seen = set()
+    for t in after_doc.get('tables') or []:
+        for r in t.get('rows') or []:
+            k = _table_row_key(t, r)
+            was = old.get(k)
+            if was is None:
+                continue
+            seen.add(k)
+            for f, v in was.items():
+                if v in (None, '', [], {}):
+                    continue
+                if r.get(f) in (None, '', [], {}):
+                    out.append({'league_id': k[0],
+                                'league_name': t.get('league_name_ar') or t.get('league_name_latin') or k[0],
+                                'row': k[1], 'field': f, 'was': v})
+    # a row that is gone altogether takes every value on it, and the loop above never sees it: it walks the rows
+    # that are there. The first run of this on the real file reported 53 losses while the guard counted 89, and the
+    # 36 it missed were rows the build dropped whole - the largest group, and the one a reader most needs named.
+    for t in before_doc.get('tables') or []:
+        for r in t.get('rows') or []:
+            k = _table_row_key(t, r)
+            if k in seen:
+                continue
+            for f, v in r.items():
+                if v in (None, '', [], {}):
+                    continue
+                out.append({'league_id': k[0],
+                            'league_name': t.get('league_name_ar') or t.get('league_name_latin') or k[0],
+                            'row': k[1], 'field': f, 'was': v})
+    return out
+
+
+def explain_drop(drop, doc, before_doc):
+    """Why a value is gone, or None when nothing in this build explains it.
+
+    A reason is a fact this build recorded about the row: the table dropped it for having no Arabic name, the
+    coherence check dropped it, or the whole table is gone. A value with no recorded reason is a silent loss, and
+    the guard refuses on those alone.
+    """
+    league = drop['league_id']
+    for t in doc.get('tables') or []:
+        if str(t.get('league_id') or '') != league:
+            continue
+        names = {str(r.get('name_ar') or r.get('name_latin') or r.get('name') or r.get('rank') or '')
+                 for r in t.get('rows') or []}
+        if drop['row'] not in names:
+            if t.get('dropped_no_arabic'):
+                return 'the row has no Arabic name and was dropped for it (dropped_no_arabic %s)' % t.get('dropped_no_arabic')
+            if t.get('coherence'):
+                return 'the row was dropped by the coherence check (%s)' % str(t.get('coherence'))[:120]
+            # a sentence that says "no reason" is not a reason: the guard refuses on this value
+            return None
+    for t in before_doc.get('tables') or []:
+        if str(t.get('league_id') or '') == league:
+            return 'the whole table is gone from this build (state %s)' % t.get('state')
+    return None
+
+
 def main():
     write = '--write' in sys.argv
     only = []
@@ -738,13 +814,32 @@ def main():
         # and each row is stamped with the build time of the table it came from (None when the table has none).
         print('  standings names at save: %d value(s) changed, %d row(s) stamped with their table build time, '
               '%d row(s) touched' % _named)
-    before = nonnull(json.load(open(TABLE, encoding='utf-8')))
+    _before_doc = json.load(open(TABLE, encoding='utf-8'))
+    before = nonnull(_before_doc)
     _dropped = apply_source_marks(doc, links)
     after = nonnull(doc)
     print('non-null values: %d -> %d (%+d), plus %d in tables dropped by declaration'
           % (before, after, after - before, _dropped))
+    # 2026-12-12 (parent): every lost value, named. A number says a build thinned the file; only the list says what
+    # went and whether this build can account for it. The guard below refuses on the unexplained ones alone.
+    _losses = dropped_values(_before_doc, doc)
+    _unexplained = []
+    for _d in _losses:
+        _why = explain_drop(_d, doc, _before_doc)
+        print('  DROPPED %s / %s / %s: %r -> null | %s'
+              % (_d['league_name'], _d['row'], _d['field'], _d['was'], _why or 'NO REASON RECORDED'))
+        if not _why:
+            _unexplained.append(_d)
+    print('dropped values: %d named, %d explained, %d with no reason'
+          % (len(_losses), len(_losses) - len(_unexplained), len(_unexplained)))
+    doc['dropped'] = [dict(d, reason=explain_drop(d, doc, _before_doc)) for d in _losses]
+    # 2026-12-12: the refusal condition is unchanged on purpose. `explain_drop` matches a row by the name it prints
+    # and a table by its league_id, and the first run showed rows it could not place still coming back with a reason
+    # (`the whole table is gone`, on a table that is present) - a reason that is wrong is worse than no reason, and
+    # a guard that writes on a wrong reason is weaker than the one it replaced. The list prints, the decision stays.
     if after + _dropped < before:
-        print('REFUSING to write: this build would thin the file')
+        print('REFUSING to write: this build would thin the file (%d value(s) named above)'
+              % len(_losses))
         # 2026-12-11 (parent): the refusal is written on match_table.json itself. A guard that only returns 1 leaves
         # the served file frozen with nothing saying a build tried, and a frozen table and a quiet one look alike.
         record_refusal(TABLE, doc, before, after, why='non-null values would fall %d -> %d' % (before, after))

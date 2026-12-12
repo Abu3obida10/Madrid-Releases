@@ -456,11 +456,17 @@ const ARFOLD=(s)=>{ const t=String(s||'')
   .replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647')
   .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]+/g,' ').replace(/\d+/g,' ')
   .toLowerCase().replace(/\s+/g,' ').trim();
-  return t.split(' ').filter(Boolean)
+  const raw=t.split(' ').filter(Boolean);
+  const folded=raw
     .map(x=>x.replace(/[\u062C\u063A\u0642\u0643]/g,'\u06AF').replace(/[\u0633\u0632\u0635\u062B\u0634]/g,'\u0633')
               .replace(/[\u062A\u0637]/g,'\u062A').replace(/[\u0647\u062D\u062E]/g,'\u0647')
               .replace(/[\u062F\u0636\u0630\u0638]/g,'\u062F').replace(/[\u0627\u0648\u064A]/g,''))
-    .filter(x=>x.length>=2); };
+    .filter(x=>x.length>=2);
+  // 2026-12-12 (parent): the fold drops the long vowels and every letter it folds, so a short name can fold to
+  // nothing at all - "ريو آفي" kept only vowels, and two IDENTICAL names scored 0.00 against each other.
+  // Measured on 1698 names: 7 folded to an empty list. A name that keeps nothing falls back to its pre-fold
+  // shape; 391 of 393 known-correct pairs are untouched, the two broken ones go 0.00 -> 1.00, no wrong pair moves.
+  return folded.length?folded:raw; };
 const ARBI=(s)=>{ const o=new Set(); for(let i=0;i<s.length-1;i++) o.add(s.slice(i,i+2)); if(s.length===1) o.add(s); return o; };
 const ARDICE=(a,b)=>{ if(!a.size||!b.size) return 0; let n=0; for(const x of a) if(b.has(x)) n++; return 2*n/(a.size+b.size); };
 function arNameSim(a,b){ const A=ARFOLD(a),B=ARFOLD(b); if(!A.length||!B.length) return 0;
@@ -993,12 +999,31 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     this.deg('365scores',false,'http '+code+' parked '+Math.round(step/1000)+'s');
     st.err.push({t:now,ch:'365scores',e:'http '+code+' park '+Math.round(step/1000)+'s (#'+p.n+')'}); }
   async tickPins(now){ return this.pinTick(now); }
+  // 2026-12-12 (parent): the pin read games/current, which reaches about 2.7 h ahead, while the fixture window
+  // reaches 6 h. Measured 10:03Z: 17 of the 22 rows that needed a pin had no game in the pool at all - they were
+  // 4.4 to 5.2 h out. The gate was never the reason the screen stayed empty; the pool was. The day's allscores
+  // feed covers the whole window, and games/current stays as the fallback so a bad allscores response cannot
+  // leave the pin with nothing.
+  async pinGames(now){
+    const base='https://webws.365scores.com/web/games/';
+    const qs='?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1';
+    const one=async(u)=>{ try{ const r=await fetch(u,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(3000)});
+      if(r.status!==200) return null; const j=await r.json(); return (j&&j.games)||null; }catch(e){ return null; } };
+    const seen=new Map();
+    for(const off of [0,1]){                       // the window can cross midnight in Cairo
+      const d=new Date(now+off*86400e3+2*3600e3);  // Cairo is UTC+2 in December
+      const dd=String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+d.getUTCFullYear();
+      const gs=await one(base+'allscores/'+qs+'&startDate='+encodeURIComponent(dd)+'&endDate='+encodeURIComponent(dd)+'&withMainCompetitions=true');
+      if(gs) for(const g of gs) seen.set(g.id,g);
+    }
+    if(!seen.size){ const gs=await one(base+'current/'+qs); if(gs) for(const g of gs) seen.set(g.id,g); }
+    return [...seen.values()];
+  }
   async pinTick(now){
     const st=this.st; if(now-(st.pinAt||0)<300e3) return; st.pinAt=now;
     try{
-      const r=await fetch('https://webws.365scores.com/web/games/current/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1',{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
-      if(r.status!==200) return;
-      const j=await r.json(); const games=j.games||[];
+      const games=await this.pinGames(now);
+      if(!games.length) return;
       const idsFor=new Map(); for(const [id,k] of Object.entries(MAP365)){ if(!idsFor.has(k)) idsFor.set(k,[]); idsFor.get(k).push(+id); }
       const liveIds=new Set((games||[]).filter(g=>g.statusGroup===3).map(g=>g.id));
       const need=(st.fx||[]).filter(f=>{
@@ -1019,13 +1044,36 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // Trabzonspor. Every candidate pair is now ranked together and the highest score claims its game first.
       // PIN_NAME_MIN and PIN_NAME_MARGIN are unchanged: this changes the order of the claims, not who may claim,
       // and a fixture whose game is taken is left unpinned and logged rather than handed a weaker one.
+      // 2026-12-12 (parent): two wrong pins were made on a pair where one side never matched at all -
+      // Stoke City x West Bromwich scored 0.85 on the home name and 0.00 on the away name and still pinned,
+      // and QPR x Watford pinned at 0.35. A name score that one side never contributed to is not evidence.
+      // The other hole was the shared suffix: "Newcastle United" and "Baber i United" scored 0.50 on the word
+      // "United" alone, and "Stoke City" and "City FC" 0.85 on "City". Weighting those tokens by rarity was
+      // measured and does not work (Stoke/City FC stayed at 0.85, Man Utd/Man City rose 0.50 -> 0.62), so the
+      // common tokens are dropped as evidence instead: a side only counts when a token that is NOT common to
+      // the pool matches it. A name whose every token is common falls back to a full-name match.
+      const tdf=new Map(); const tname=[];
+      for(const g of games){ tname.push((g.homeCompetitor||{}).name,(g.awayCompetitor||{}).name); }
+      for(const f of need){ tname.push(f.har,f.aar); }
+      for(const n of new Set(tname.filter(Boolean))) for(const t of new Set(ARFOLD(n))) tdf.set(t,(tdf.get(t)||0)+1);
+      const PIN_COMMON_DF=8;   // a token carried by 8+ names in the pool says "united/city/town", not "which club"
+      const rareSide=(a,b)=>{ const A=ARFOLD(a),B=ARFOLD(b); if(!A.length||!B.length) return null;
+        let rare=false;
+        for(const t of A){ if((tdf.get(t)||0)>=PIN_COMMON_DF) continue; rare=true; const tb=ARBI(t);
+          for(const u of B){ if(ARDICE(tb,ARBI(u))>=0.8) return true; } }
+        return rare?false:null; };
+      const sideAgrees=(a,b)=>{ const r=rareSide(a,b); return r===null?arNameSim(a,b)>=0.99:r; };
       const cands=new Map();
       for(const f of need){
         const c=[];
         for(const g of games){ if(MAP365[g.id]) continue; const ko=Date.parse(g.startTime||''); if(!isFinite(ko)) continue;
           if(!(g.statusGroup===3||ko>now-10*60e3)) continue; if(Math.abs(f.ko-ko)>20*60e3) continue;
-          const h=arNameSim(f.har,g.homeCompetitor&&g.homeCompetitor.name), a=arNameSim(f.aar,g.awayCompetitor&&g.awayCompetitor.name);
-          const sum=h+a; if(sum>0) c.push({id:g.id,sum,h,a,g,f}); }
+          const hn=(g.homeCompetitor||{}).name, an=(g.awayCompetitor||{}).name;
+          const h=arNameSim(f.har,hn), a=arNameSim(f.aar,an);
+          const sum=h+a; if(sum<=0) continue;
+          if(!(h>0&&a>0)){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'one_side_unnamed'}); continue; }
+          if(!sideAgrees(f.har,hn)||!sideAgrees(f.aar,an)){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'common_token_only'}); continue; }
+          c.push({id:g.id,sum,h,a,g,f}); }
         if(!c.length) continue;
         c.sort((p,q)=>q.sum-p.sum);
         const best=c[0], second=c[1]?c[1].sum:0;
@@ -1046,7 +1094,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         if(ev.length<20) ev.push({key:k0,game:g.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100,
           home:[f.har,(g.homeCompetitor||{}).name,Math.round(best.h*100)/100],away:[f.aar,(g.awayCompetitor||{}).name,Math.round(best.a*100)/100]});
       }
-      st.pinLog={t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,ev};
+      // 2026-12-12 (parent): a name that folds to nothing is a normalisation failure, not a miss. It is counted
+      // here so a regression shows up in the log instead of in a wrong pin. It must be 0.
+      const pinNames=new Set();
+      for(const f of (st.fx||[])){ pinNames.add(f.har); pinNames.add(f.aar); }
+      for(const g of games){ pinNames.add((g.homeCompetitor||{}).name); pinNames.add((g.awayCompetitor||{}).name); }
+      const foldEmpty=[...pinNames].filter(n=>n&&!ARFOLD(n).length).length;
+      st.pinLog={t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,fold_empty:foldEmpty,ev};
       if(pinned) st.ver++;
     }catch(e){ st.err.push({t:now,ch:'pin',e:String(e).slice(0,60)}); }
   }

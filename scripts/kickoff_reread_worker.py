@@ -817,8 +817,12 @@ def main(argv=None):
     # declare one. This worker does not run the scope filter - it reads one row's kickoff and writes it back - so it
     # says so: merged False is a statement about this writer, not a way past the guard. Without it every run raised
     # ValueError before writing, and the lane has been dead since the guard landed.
+    # Parent 2026-12-12: kickoff-reread.yml puts match_channels.json back after this call - the channels lane
+    # publishes the served file and this lane only records a read on a row - so the merge-log entry save_feed would
+    # write describes a write that is thrown away. note_move=False is this lane saying so, and it is why the
+    # workflow no longer carries `--allow channel_merge_log.json`.
     changed, stamp = save_feed(os.path.join(a.root, CHANNELS), channels, now=now,
-                               scope={'merged': False, 'by': 'kickoff_reread_worker'})
+                               scope={'merged': False, 'by': 'kickoff_reread_worker'}, note_move=False)
     # Pipeline parent 2026-12-10 (0227): a recorded read changes which rows fail the provenance guard's zone rule
     # (a read that carries its zone settles a zone-less one), and the guard refuses a baseline that still names a
     # row which has stopped failing. So the number moves in the same commit as the rows, from here.

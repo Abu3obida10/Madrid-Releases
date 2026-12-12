@@ -221,7 +221,7 @@ def _declare_scope(root, rel, scope, stamp):
         f.write('\n')
 
 
-def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scope=None):
+def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scope=None, note_move=True):
     """Write doc to path, moving the version marker if and only if the content changed.
 
     `content` narrows what counts as content: a callable applied to the body of both documents before they are
@@ -243,6 +243,10 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     `scope` is required for a file listed in SCOPE_PAIRS and refused without it: `{"merged": True, "by": ...}` when
     the caller ran the scope filter, `{"merged": False, "by": ...}` when it did not touch it. Either way the record
     beside the file moves, so the commit that moves the file always carries its record.
+
+    `note_move` is for the one caller whose write to the served file is thrown away: a lane that puts
+    match_channels.json back must not move the log beside it, because the entry would describe a file that was
+    never published. It defaults to True, so every lane that keeps what it writes keeps recording the move.
 
     Returns (changed, stamp)."""
     pair = SCOPE_PAIRS.get(os.path.basename(str(path)))
@@ -303,7 +307,7 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     os.replace(tmp, path)
     if pair:
         _declare_scope(os.path.dirname(os.path.abspath(str(path))), pair, scope, stamp)
-    if os.path.basename(str(path)) == 'match_channels.json':
+    if note_move and os.path.basename(str(path)) == 'match_channels.json':
         # Parent 2026-12-11: every writer of the served file comes through this function, and only one of them runs
         # the merge. A write here that is not the merge moves the file past the version channel_merge_log.json
         # measured, so the log records the move in the same step and stops reading as current beside a file it

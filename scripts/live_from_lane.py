@@ -28,6 +28,7 @@ import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
 from feed_stamp import save_feed
 import team_name_unify
 import lane_guard
+import goal_name_sources  # second naming source: the centre row already in the tree
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
 from net_url import quote_url  # noqa: E402
@@ -1507,10 +1508,23 @@ def main():
         try:
             nf = resolve_goal_names(lane)
             print('scorer names filled:', nf)
-            if nf:
-                raw = json.dumps(lane, ensure_ascii=False).encode('utf8')
         except Exception as e:
             print('name resolve skipped:', e)
+        # Owner 2026-12-12 (parent): 62 of 803 goals were published as "هدف <team>" because the
+        # 365 payload had no name for them. match_center.json is already in the tree and carries
+        # scorers from another source, so it is asked next - strictly, same side and a minute
+        # within goal_name_sources.CENTRE_MINUTE_TOLERANCE, never by position alone. A goal it
+        # cannot name keeps the team fallback; that is a source limit, and it is counted, not hidden.
+        try:
+            _centre = json.load(open(os.path.join(a.root, 'match_center.json'), encoding='utf8'))
+        except Exception as _ce:
+            _centre = None
+            print('match_center unavailable for scorer names:', _ce)
+        nc = goal_name_sources.fill_from_match_centre(
+            lane, _centre, arabic=names_rule.arabic_from_map) if _centre else 0
+        print('scorer names filled from match_center:', nc)
+        if nf or nc:
+            raw = json.dumps(lane, ensure_ascii=False).encode('utf8')
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     p = os.path.join(a.root, 'match_live.json')
     live = json.load(open(p, encoding='utf8'))

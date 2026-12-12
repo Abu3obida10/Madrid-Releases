@@ -23,7 +23,12 @@ on:
     types: [completed]
   push:
     branches: [main]   # 2026-12-12 (parent): a lane that writes a published file runs on main only
-    paths: [match_center.json, cycle_stamp.json]
+    # 2026-12-12 21:54 (parent): cycle_stamp.json was one of the two triggers, and it is the publisher's heartbeat -
+    # a file that changes every cycle whether or not this lane has anything to build. With cancel-in-progress below,
+    # every heartbeat commit killed the run that was about to push: runs 1239, 1241, 1242 and 1243 were all
+    # cancelled, and match_table.json has not been written since 10:35:43Z. The lane triggers on the centre, which is
+    # the file it actually reads. The heartbeat still runs the lanes that own it.
+    paths: [match_center.json]
   workflow_dispatch:
 permissions:
   contents: write
@@ -32,7 +37,9 @@ concurrency:
   # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
   # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
   group: match-table
-  cancel-in-progress: true
+  # 2026-12-12 21:54 (parent): a queued run that waits is the truth; a cancelled run that never finishes publishes
+  # nothing. Same change as refresh-match-details (2026-12-11) and refresh-stats (today).
+  cancel-in-progress: false
 jobs:
   gate:
     # a push or a finished publisher run needs the gate; a scheduled or manual run always proceeds.

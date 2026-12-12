@@ -365,6 +365,27 @@ def plan(rows, listings, competition_hours=None, pins=None):
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': reason, 'entry': entry})
             continue
+        # Owner 2026-12-12 (parent 19:48): one fixture keeps one display zone. The 2026-12-12 regression was a
+        # zone, not a clock: `raw_clock` stayed "10:00 ص" through both reads while source_display_zone went
+        # America/Los_Angeles to Asia/Riyadh and value_utc went 18:00Z to 07:00Z, then seven fixtures moved nine
+        # hours each off a single read. A zone that changes between two reads of the same fixture is the reader's
+        # locale drifting, not the venue moving country, so the read is recorded here and the time does not move.
+        _prev = previous_read(r) or {}
+        _prev_zone = str(_prev.get('source_display_zone') or '').strip()
+        _new_zone = str(entry.get('source_display_zone') or '').strip()
+        _prev_clock = ' '.join(str(_prev.get('raw_clock') or '').split())
+        _new_clock = ' '.join(str(entry.get('raw_clock') or '').split())
+        # the same printed clock converted in another zone is not a new reading of the page: the page said exactly
+        # what it said last time and only the conversion moved. A read whose clock is different is left to the rules
+        # below, because a listing that corrected its own printed time may also have corrected the zone with it.
+        if _prev_zone and _new_zone and _prev_zone != _new_zone and _prev_clock and _prev_clock == _new_clock:
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got.get('read_at_utc'),
+                                   'listing': got.get('url'), 'entry': entry,
+                                   'why': ('this read converted the listing clock in %s and the last read of this '
+                                           'fixture converted it in %s: one fixture keeps one display zone, and a '
+                                           'zone that changed between two reads of the same fixture is the reader, '
+                                           'not the venue' % (_new_zone, _prev_zone))})
+            continue
         # Owner 2026-12-12 (parent 17:44): one source does not replace a time that more than one source recorded.
         # Measured today on three fixtures: Pyramids v National Bank 18:00Z -> 07:00Z, Al Hazem v Al Qadsiah
         # 14:50Z -> 03:50Z, El Gouna v Abu Qir 15:00Z -> 04:00Z - each moved by one read with

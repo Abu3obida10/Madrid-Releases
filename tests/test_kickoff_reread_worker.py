@@ -480,3 +480,35 @@ class AnNAKeyStillNamesItsFixture(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AZoneThatChangedWithTheSameClock(unittest.TestCase):
+    """One fixture keeps one display zone: the same printed clock converted somewhere else is not a new reading.
+
+    2026-12-12 17:42Z, commit 8174b733 moved seven fixtures nine hours earlier (18:00Z to 09:00Z twice, 20:00Z to
+    11:00Z, 19:45Z to 10:45Z, 14:50Z to 05:50Z, 17:30Z to 08:30Z, 15:00Z to 06:00Z). Six of the seven rows were
+    `kickoff_state: recorded` - a time more than one source recorded - and one read with source_count 1 replaced it.
+    The clock the page printed never moved: `raw_clock` stayed `10:00 ص` through both reads while
+    `source_display_zone` went America/Los_Angeles to Asia/Riyadh. 09:00Z is 11:00 in Cairo for a match in the
+    Egyptian league, and no zone turns 12:00 into 18:00Z, so the reading came from somewhere other than the page it
+    claimed. A read that changes the zone while the page says exactly what it said last time does not move the time.
+    """
+    url = w.ydf.DATE_URL + '?' + w.ydf.locale_date(dt.date(2026, 12, 14))
+    first = '2026-12-10T22:14:55Z'
+    second = '2026-12-12T17:42:00Z'
+    key = '2026-12-14|18:00|ys:101745|ys:139526'
+    ko = '2026-12-14T18:00:00Z'
+
+    def listing(self):
+        return {'2026-12-14': {'rows': [{'ids': ['101745', '139526'], 'clock': ('10', '00', 'ص')}],
+                              'url': self.url, 'zone': 'Asia/Riyadh', 'read_at_utc': self.second}}
+
+    def test_a_zone_change_with_the_same_clock_does_not_move_the_time(self):
+        q = qrow(self.key, self.ko, 0)
+        src = w.read_entry(self.url, self.first, self.ko, 'America/Los_Angeles', '10:00 ص')
+        published = dict(q, fixture_layer_source=src)
+        got = w.plan(w.attach_source_history([q], {'matches': [published]}), self.listing())
+        self.assertEqual([], got['corrections'], 'the time must not move on a zone change alone')
+        self.assertEqual(1, len(got['refused']))
+        self.assertIn('Asia/Riyadh', got['refused'][0]['why'])
+        self.assertIn('America/Los_Angeles', got['refused'][0]['why'])

@@ -10,7 +10,7 @@ stores do not overlap it - `data/ys_probe_pages.json` shares 0 of its page ids a
 What it does, and what it refuses to do:
   * one GET per page, `--delay` seconds apart (default 3), never two at once;
   * the fields the page states are written per page: comp, round, stadium, referee. A field the read did not produce
-    keeps the value the page already had - this script never empties a field and never invents one;
+    is left out of the new record; this script never invents a value;
   * each page carries `read_at_utc` = the moment it was read, so the age of a value is the age of its own read, not
     of the file (build_match_center.load_ys_match_pages reads that stamp);
   * it STOPS on 403, 429, a challenge page, or five failures in a row, writes what it has, and says how many pages
@@ -188,7 +188,7 @@ def recount(doc):
 # of them, because the parse has not produced `pairs` since 2026-12-11.
 STATED_FIELDS = ('comp', 'round', 'stadium', 'referee')
 # what the lane records about the read itself, on the page it leaves behind
-READ_FIELDS = ('read_at_utc', 'read_url', 'for_match_key', 'kickoff_utc_read')
+READ_FIELDS = ('read_at_utc', 'read_url', 'for_match_key', 'kickoff_utc_read', 'attendance_state')
 
 
 def parse_page(html):
@@ -213,7 +213,7 @@ def next_page(prev, got, read_at, url):
     for k in READ_FIELDS:
         if k in (got or {}) and got[k] not in (None, ''):
             page[k] = got[k]
-        elif isinstance(prev, dict) and prev.get(k) not in (None, ''):
+        elif k != 'attendance_state' and isinstance(prev, dict) and prev.get(k) not in (None, ''):
             page[k] = prev[k]
     page['read_at_utc'] = read_at
     page['read_url'] = url
@@ -308,6 +308,24 @@ def pages_the_rows_name(rows):
     return {pid: r for pid, r in out.items() if pid not in collisions}
 
 
+def row_named_match_id(rec):
+    """Candidate only; the fetched page must still prove kickoff and both team IDs."""
+    urls = [rec.get('source_url')] + [p.get('source_url') for p in rec.get('pairs') or [] if isinstance(p, dict)]
+    ids = set()
+    for url in urls:
+        if not isinstance(url, str):
+            continue
+        m = re.match(r'^/ar/match/(\d+)(?:/|$)', urlsplit(url).path)
+        if m and url_names_match(url, m[1], 'match'):
+            ids.add(m[1])
+    return ids.pop() if len(ids) == 1 else ''
+
+
+def page_omits_attendance(html):
+    """Only assert absence when the match-information block itself was present."""
+    return 'match-info-item' in html and not re.search(r'الحضور|عدد الجمهور|attendance|spectators', html, re.I)
+
+
 def targets_in_order(pages, centre_rows, max_age_days):
     """Pages to read, most useful first: the ones behind the most drawn cells, then the oldest read."""
     uses = {}
@@ -329,11 +347,11 @@ def targets_in_order(pages, centre_rows, max_age_days):
     return [pid for _u, _a, pid in sorted(out)]
 
 
-def new_targets(pages, centre_rows):
+def new_targets(pages, centre_rows, now=None):
     """Pages for followed fixtures that no page in the store covers, each with the row that proves its id.
 
-    The id is the one the row's own listing read stated together with this row's kickoff (never a team id). A row
-    whose listing reads name two ids, or a kickoff other than the row's, yields nothing.
+    Prefer the ID a listing read states with the same kickoff. For nearby fixtures with no listing ID, the row's
+    single allowed match URL can nominate a candidate. The fetched page still has to prove the fixture.
     """
     out = {}
     collisions = set()
@@ -351,6 +369,14 @@ def new_targets(pages, centre_rows):
                 ids = set()
                 break
             ids.add(mid)
+        if not ids and not any(src.get('kind') == 'listing_read' and src.get('match_id')
+                               for src in rec.get('kickoff_sources') or [] if isinstance(src, dict)):
+            at = parse_at(rec.get('kickoff_utc'))
+            # Bound the new candidate pool; the existing reader still verifies the actual page.
+            if now is not None and at is not None and abs(now - at) <= datetime.timedelta(hours=48):
+                named = row_named_match_id(rec)
+                if named:
+                    ids.add(named)
         if len(ids) == 1:
             mid = ids.pop()
             if mid not in pages:
@@ -391,7 +417,7 @@ def main():
         print('no pages in %s - nothing to refresh' % STORE)
         return 2
     centre = (load(CENTRE, {}) or {}).get('matches') or []
-    fresh = new_targets(pages, centre)
+    fresh = new_targets(pages, centre, now=datetime.datetime.utcnow())
     # a fixture whose own row names the page, so `--pages <id>` can read one the centre never mapped
     by_page = pages_the_rows_name((load(MC, {}) or {}).get('matches') or [])
     todo = args.pages or (sorted(fresh) + targets_in_order(pages, centre, args.max_age_days))
@@ -459,6 +485,11 @@ def main():
                 continue
             got['for_match_key'] = fresh[str(pid)]['match_key']
             got['kickoff_utc_read'] = said
+        elif _row_named and had_fields:
+            got['for_match_key'] = _row_named['match_key']
+            got['kickoff_utc_read'] = said
+        if got.get('for_match_key') and page_omits_attendance(html):
+            got['attendance_state'] = 'not_published'
         if not got:
             failures += 1
             print('  %s -> read, but the page stated none of the fields' % pid)

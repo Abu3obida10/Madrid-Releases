@@ -90,3 +90,58 @@ class AFirstReadIsNotHeldOnItsIndexOnlyState(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RowNamedAndPageVerified(unittest.TestCase):
+    URL = 'https://www.ysscores.com/ar/match/5970221/Al-Nassr-FC-vs-Al-Shabab-FC'
+    KEY = '2026-12-12|16:00|ys:101918|ys:101916'
+    AT = '2026-12-12T16:00:00Z'
+    READ = '2026-12-12T22:02:39Z'
+
+    def fixture(self):
+        return dict(match_key=self.KEY, kickoff_utc=self.AT, source_url=self.URL, followed=True,
+                    round_ar_absent='not_read', stadium_ar='الأول بارك',
+                    stadium_ar_provenance={'source_url': self.URL, 'read_at_utc': self.READ})
+
+    def test_named_page_is_a_bounded_candidate_not_a_proved_page(self):
+        rec = self.fixture()
+        self.assertEqual(list(R.new_targets({}, [rec], now=R.parse_at(self.READ))), ['5970221'])
+        self.assertEqual(R.new_targets({}, [rec], now=R.parse_at('2026-12-15T16:00:00Z')), {})
+        self.assertEqual(R.new_targets({}, [dict(rec, source_url='https://example.org/ar/match/5970221/x')],
+                                       now=R.parse_at(self.READ)), {})
+        self.assertEqual(B.ys_page_for_details(rec, {'5970221': {'referee': 'ماجد الشمراني'}}), ('', {}))
+
+    def test_names_and_attendance_are_read_only_from_the_verified_fixture(self):
+        rec = self.fixture()
+        page = dict(for_match_key=self.KEY, kickoff_utc_read=self.AT, read_url=self.URL,
+                    read_at_utc=self.READ, referee='ماجد الشمراني', round='الجولة 15',
+                    attendance_state='not_published')
+        mid, got = B.ys_page_for_details(rec, {'5970221': page})
+        self.assertEqual(got, page)
+        self.assertEqual(B.ys_page_for_details(rec, {'5970221': dict(page, kickoff_utc_read=self.READ)}), ('', {}))
+        referee = B.build_referee(rec, {}, {}, {}, got, mid, got['read_at_utc'])
+        self.assertEqual(referee['name_ar'], 'ماجد الشمراني')
+        self.assertEqual(referee['provenance']['name_ar']['source_url'], self.URL)
+        doc = {'round': {'value': got['round'], 'source': B.S_YS}}
+        self.assertFalse(B.follow_the_centres_round_withdrawal(doc, rec))
+        B.note_ys_attendance_absence(doc, rec, {}, mid)
+        self.assertNotIn('absent', doc)
+        B.note_ys_attendance_absence(doc, rec, got, mid)
+        self.assertEqual(doc['absent']['attendance'], 'not_published')
+        self.assertEqual(doc['absent_provenance']['attendance']['read_at_utc'], self.READ)
+
+    def test_witnessed_arabic_venue_replaces_only_excluded_latin(self):
+        rec = self.fixture()
+        club_page = {'name': 'Al-Awwal Park', 'source_url': 'https://www.fotmob.com/match/1'}
+        venue = B.build_venue(rec, {}, club_page, {})
+        self.assertEqual(venue['name_ar'], 'الأول بارك')
+        self.assertNotIn('name_latin', venue)
+        club_page['source_url'] = self.URL
+        self.assertEqual(B.build_venue(rec, {}, club_page, {})['name_latin'], 'Al-Awwal Park')
+
+    def test_a_notice_of_missing_attendance_is_not_carried_into_a_new_read(self):
+        self.assertTrue(R.page_omits_attendance('<div class="match-info-item">معلومات اللقاء</div>'))
+        self.assertFalse(R.page_omits_attendance('<div class="match-info-item">الحضور 123</div>'))
+        self.assertFalse(R.page_omits_attendance('<html>unrelated</html>'))
+        page = R.next_page({'attendance_state': 'not_published'}, {'stadium': 'الأول بارك'}, self.READ, self.URL)
+        self.assertNotIn('attendance_state', page)

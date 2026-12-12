@@ -31,6 +31,7 @@ Usage: build_match_details_feed.py [--write] [--limit N] [--only-match KEY]
 import arabic_fields  # noqa: E402
 import arabic_names_by_id  # noqa: E402  an Arabic name linked to a person by id  the one implementation of the `_ar` rule
 import name_script
+from read_ys_match_pages import row_named_match_id, url_names_match
 import player_names_rule as names_guard  # noqa: E402  the name map, asked before a name is left Latin
 import difflib
 import calendar
@@ -3112,6 +3113,12 @@ def build_venue(rec, lu, vr, fg, pr=None):
         # over the source by accident of ordering.
         v['name_ar'] = rec['stadium_ar']
         v['name_ar_source'] = 'source'
+        latin_source = (prov.get('name_latin') or {}).get('source_url')
+        if str(cp.get('source_url') or '').startswith('https://') and cp.get('read_at_utc') \
+                and not publish_guard.is_banned_source(cp['source_url']) \
+                and (latin_source == 'not_permitted_source' or publish_guard.is_banned_source(latin_source or '')):
+            v.pop('name_latin', None)
+            prov.pop('name_latin', None)
         v.pop('name_ar_absent', None)
         prov['name_ar'] = pv(S_CENTRE, cp.get('source_url'), cp.get('read_at_utc'),
                              note=('the centre publishes this name with the page it was read off'
@@ -3149,7 +3156,8 @@ def build_venue(rec, lu, vr, fg, pr=None):
         v['city_ar_absent'] = 'no_source_states_it'
     for k in ('name_latin', 'name_ar', 'name_ar_source', 'name_ar_absent', 'city', 'city_ar',
               'city_ar_source', 'city_ar_absent', 'country', 'capacity'):
-        v.setdefault(k, None)
+        if k != 'name_latin' or k in prov:
+            v.setdefault(k, None)
     v['provenance'] = prov
     v['sources'] = sources
     return v
@@ -7637,6 +7645,33 @@ def verified_ys_match_id(rec):
     return ids.pop() if len(ids) == 1 else ''
 
 
+def verified_cached_ys_page(rec, page, mid):
+    return bool(mid and rec.get('match_key') and page.get('for_match_key') == rec['match_key']
+                and rec.get('kickoff_utc') and page.get('kickoff_utc_read') == rec['kickoff_utc']
+                and page.get('read_at_utc') and url_names_match(str(page.get('read_url') or ''), mid, 'match'))
+
+
+def ys_page_for_details(rec, pages, live_id=None):
+    for mid in (str(live_id or ''), verified_ys_match_id(rec)):
+        page = pages.get(mid) or {}
+        if mid and page and (not page.get('for_match_key') or page['for_match_key'] == rec.get('match_key')):
+            return mid, page
+    mid = row_named_match_id(rec)
+    page = pages.get(mid) or {}
+    # The centre URL is a hint, not proof; never use a cached page for a retired key or another kickoff.
+    if verified_cached_ys_page(rec, page, mid):
+        return mid, page
+    return str(live_id or '') or verified_ys_match_id(rec), {}
+
+
+def note_ys_attendance_absence(doc, rec, page, mid):
+    if (doc.get('attendance') is None and page.get('attendance_state') == 'not_published'
+            and verified_cached_ys_page(rec, page, mid)):
+        doc.setdefault('absent', {})['attendance'] = 'not_published'
+        doc.setdefault('absent_reason', {})['attendance'] = 'The verified match page did not publish attendance.'
+        doc.setdefault('absent_provenance', {})['attendance'] = pv(S_YS, page['read_url'], page['read_at_utc'])
+
+
 def unread_reason_code(fg, rec=None):
     """Why nothing was read for this fixture, from the reader's own record.
 
@@ -9460,14 +9495,7 @@ def main():
         fg_reason = fg if isinstance(fg, dict) else {}
         if fg.get('error'):
             fg = {}
-        ymid = str(pick(live, rec).get('ys_match_id') or '')
-        if not ymid:
-            # the live row carries no match id for some fixtures; the centre row proves one through a listing read
-            # that stated this row's own kickoff. Only that id is used, and only to look up a page already read.
-            ymid = verified_ys_match_id(rec)
-        yp = ys_pages.get(ymid) or {}
-        if yp.get('for_match_key') and yp['for_match_key'] != mk:
-            yp = {}
+        ymid, yp = ys_page_for_details(rec, ys_pages, pick(live, rec).get('ys_match_id'))
         pr_key, pr = pick_keyed(probe_pages, rec)
         foreign = []
         fg, mismatch = drop_foreign(rec, S_FILGOAL, fg_key, fg)
@@ -9487,7 +9515,10 @@ def main():
         # with the day the file was built says it was read on a day nobody read it. A page that states no read
         # time publishes its value with no time, and `data_as_of_absent` names the block rather than this build
         # borrowing a date for it.
-        ys_read_here = (pr.get('read_at_utc') if pr else None) or yp.get('read_at_utc') or None
+        ys_read_here = yp.get('read_at_utc') or (pr.get('read_at_utc') if pr else None)
+        ys_read_url = yp.get('read_url') or (pr.get('source_url') if pr else None)
+        if not ys_read_url and ymid:
+            ys_read_url = 'https://www.ysscores.com/ar/match/%s/x' % ymid
         # `probed` is a fact about the fixture, not about this cycle. Reading it from
         # this cycle's fetches alone made a row flip to not_probed when a page simply was not re-read, and it labelled
         # absent fields not_probed on rows that carried data from the centre row and the team pages, none of which
@@ -9559,7 +9590,7 @@ def main():
         _prev_read = bool(prev_row) and not prev_row.get('index_only')
         attempt = first_read_attempt(rec, g365, fotmob_map, mk) if _read_here else None
         if _read_here:
-            if attempt is None:
+            if attempt is None and not verified_cached_ys_page(rec, yp, ymid):
                 unread += 1
                 # Proving an id and then not reading it is the defect this
                 # counter exists for. `proven_id_readable` is the predicate that says the fixture had a page to
@@ -9615,12 +9646,14 @@ def main():
                                  'why': 'no page had been read for this fixture and the lineup index is not a read, '
                                         'so the pages about this match were read before the row was dropped as unread'}
 
+        note_ys_attendance_absence(doc, rec, yp, ymid)
+
         # ---- competition and round: filgoal states both in one header
         fg_comp, fg_round = round_from_filgoal(fg.get('competition_round_ar'))
         if fg_round:
             doc['round'] = {'value': fg_round, **pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))}
         elif yp.get('round'):
-            doc['round'] = {'value': yp['round'], **pv(S_YS, 'https://www.ysscores.com/ar/match/%s/x' % ymid, ys_read_here)}
+            doc['round'] = {'value': yp['round'], **pv(S_YS, ys_read_url, ys_read_here)}
         elif rec.get('round_ar'):
             doc['round'] = {'value': rec['round_ar'], **pv(S_CENTRE, None, center.get('updated_at'),
                                                            note='the page this round came from is not recorded in the centre')}
@@ -9634,7 +9667,7 @@ def main():
                 {'value': fg_round, 'source': S_FILGOAL, 'source_url': fg.get('source_url'),
                  'read_at_utc': fg.get('read_at_utc')},
                 {'value': yp.get('round'), 'source': S_YS,
-                 'source_url': 'https://www.ysscores.com/ar/match/%s/x' % ymid, 'read_at_utc': ys_read_here},
+                 'source_url': ys_read_url, 'read_at_utc': ys_read_here},
                 {'value': rec.get('round_ar'), 'source': S_CENTRE, 'read_at_utc': center.get('updated_at'),
                  'note': 'the page this round came from is not recorded in the centre'}],
                 same=same_round)

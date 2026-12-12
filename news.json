@@ -1,12 +1,12 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-12T03:13:45Z",
- "refreshed_at": "2026-12-12T03:13:45Z",
- "built_from_sha": "71ea1481652d8c217c3208876aa94ace14e411f3",
+ "updated_at": "2026-12-12T03:16:48Z",
+ "refreshed_at": "2026-12-12T03:16:48Z",
+ "built_from_sha": "1370577f95e732806ca36e8f5076608645e5414e",
  "newest_item_at": "2026-12-12T03:10:07Z",
  "oldest_item_at": "2026-12-11T23:18:00Z",
- "oldest_item_age_minutes": 235,
+ "oldest_item_age_minutes": 238,
  "displayed_past_window": 29,
  "displayed_outside_fresh": 0,
  "fresh_window_minutes": 240,
@@ -30,42 +30,36 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-12T03:13:45Z",
+  "checked_at": "2026-12-12T03:16:48Z",
   "mirror_cache": {
    "elwatannews": {
     "checked_at": "2026-12-12T03:10:38Z",
     "newest": "2026-12-12T02:14:31Z",
     "publishable_newest": null,
-    "builds_since": 1
+    "builds_since": 2
    },
    "yallakora": {
     "checked_at": "2026-12-12T03:08:10Z",
     "newest": "2026-12-12T00:04:00Z",
     "publishable_newest": null,
-    "builds_since": 2
+    "builds_since": 3
    },
    "kooora": {
     "checked_at": "2026-12-12T03:08:10Z",
     "newest": "2026-12-12T02:21:13Z",
     "publishable_newest": null,
-    "builds_since": 2
+    "builds_since": 3
    },
    "btolat": {
     "checked_at": "2026-12-12T03:08:10Z",
     "newest": "2026-12-12T01:22:50Z",
     "publishable_newest": null,
-    "builds_since": 2
-   },
-   "alarabiya_sport": {
-    "checked_at": "2026-12-12T03:13:45Z",
-    "newest": "2026-12-11T22:01:00Z",
-    "publishable_newest": null,
-    "builds_since": 0
+    "builds_since": 3
    }
   },
   "x_cache": {
    "checked_at": "2026-12-12T03:10:38Z",
-   "builds_since": 1,
+   "builds_since": 2,
    "attempts": 1,
    "first_seen": "2026-12-12T03:10:38Z",
    "last_seen": "2026-12-12T03:10:38Z",
@@ -78,10 +72,10 @@
    "accounts_refused": 0,
    "refused": {},
    "error": "HTTPError: HTTP Error 404: Not Found",
-   "counters_at": "2026-12-12T03:13:45Z",
+   "counters_at": "2026-12-12T03:16:48Z",
    "counted_by": "build"
   },
-  "ok": true,
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 0,
@@ -92,7 +86,7 @@
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 0,
-   "not_publishable": 1,
+   "not_publishable": 0,
    "channel_silent": 8,
    "paused": 1
   },
@@ -106,12 +100,19 @@
   },
   "content": {
    "items_in_window": 48,
-   "newest_item_age_min": 3,
+   "newest_item_age_min": 6,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
+  "failed": [
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   }
+  ],
   "not_carried": [],
   "dead_sources": [],
   "not_read": [
@@ -147,6 +148,12 @@
     "items_display": 0,
     "error": "answered with 12 rows, kept 12 in 24h, all older than the 240-minute display window",
     "since": "2026-12-12T02:49:54Z"
+   },
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
    },
    {
     "name": "aljazeera_sport",
@@ -209,22 +216,11 @@
   ],
   "quiet_on_display": [],
   "cadence_unknown": [],
-  "mirror_only": [
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "not_publishable",
-    "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
-    "mirror_rows": 30,
-    "since": "2026-12-12T03:13:45Z"
-   }
-  ],
+  "mirror_only": [],
   "mirror_only_desks": {
-   "count": 1,
-   "names": [
-    "alarabiya_sport"
-   ],
-   "line": "mirror_only_desks: 1 (alarabiya_sport)"
+   "count": 0,
+   "names": [],
+   "line": "mirror_only_desks: 0"
   },
   "channel_silent": [
    {
@@ -233,7 +229,7 @@
     "state": "channel_silent",
     "posts_24h": 19,
     "last_post_at": "2026-12-11T19:36:52Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    },
    {
     "name": "AlNassr",
@@ -241,7 +237,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-11T18:30:59Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    },
    {
     "name": "GOOL53",
@@ -249,7 +245,7 @@
     "state": "channel_silent",
     "posts_24h": 0,
     "last_post_at": "2026-12-10T17:18:51Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    },
    {
     "name": "Milan_Arabic",
@@ -257,7 +253,7 @@
     "state": "channel_silent",
     "posts_24h": 4,
     "last_post_at": "2026-12-11T19:26:30Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    },
    {
     "name": "ReallMadridNews",
@@ -265,7 +261,7 @@
     "state": "channel_silent",
     "posts_24h": 16,
     "last_post_at": "2026-12-11T19:30:40Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    },
    {
     "name": "d_s29",
@@ -273,7 +269,7 @@
     "state": "channel_silent",
     "posts_24h": 11,
     "last_post_at": "2026-12-11T21:06:29Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    },
    {
     "name": "magicoo3",
@@ -281,7 +277,7 @@
     "state": "channel_silent",
     "posts_24h": 4,
     "last_post_at": "2026-12-11T18:26:19Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    },
    {
     "name": "mbar181",
@@ -289,7 +285,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-11T06:51:23Z",
-    "since": "2026-12-12T03:13:45Z"
+    "since": "2026-12-12T03:16:48Z"
    }
   ],
   "paused": [
@@ -299,11 +295,11 @@
     "state": "paused",
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
-    "silent_hours": 318.5,
-    "since": "2026-12-12T03:13:45Z"
+    "silent_hours": 318.6,
+    "since": "2026-12-12T03:16:48Z"
    }
   ],
-  "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
+  "mirror_only_note": null,
   "redirected": [],
   "channels": {
    "declared": 21,
@@ -338,7 +334,7 @@
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 0,
    "stale": 4,
    "empty": 0,
@@ -696,37 +692,38 @@
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-12T03:13:45Z"
+     "checked_at": "2026-12-12T03:16:48Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-12T03:13:45Z"
+     "checked_at": "2026-12-12T03:16:48Z"
     },
     "yallakora": {
-     "code": 200,
-     "checked_at": "2026-12-12T03:13:45Z"
+     "code": 403,
+     "checked_at": "2026-12-12T03:16:48Z",
+     "article_unreachable": true
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-12T03:13:45Z",
+     "checked_at": "2026-12-12T03:16:48Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-12T03:13:45Z"
+     "checked_at": "2026-12-12T03:16:48Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-12T03:13:45Z",
+     "checked_at": "2026-12-12T03:16:48Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-12T03:13:45Z"
+     "checked_at": "2026-12-12T03:16:48Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-12T03:13:45Z"
+     "checked_at": "2026-12-12T03:16:48Z"
     }
    },
    "no_body_posts": 0,
@@ -825,8 +822,7 @@
    "seen_title": 8,
    "cut_line": 2,
    "fixture": 5,
-   "watch": 22,
-   "mirror_link": 30
+   "watch": 22
   }
  },
  "sources": [
@@ -1155,7 +1151,7 @@
    "newest": "2026-12-12T03:00:00Z",
    "newest_on_wire": "2026-12-12T03:00:00Z",
    "oldest_displayed": "2026-12-12T00:30:00Z",
-   "oldest_displayed_age_minutes": 163,
+   "oldest_displayed_age_minutes": 166,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1178,7 +1174,7 @@
    "newest": "2026-12-11T23:35:11Z",
    "newest_on_wire": "2026-12-11T23:35:11Z",
    "oldest_displayed": "2026-12-11T23:22:12Z",
-   "oldest_displayed_age_minutes": 231,
+   "oldest_displayed_age_minutes": 234,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror",
@@ -1202,7 +1198,7 @@
    "newest": "2026-12-12T03:08:00Z",
    "newest_on_wire": "2026-12-12T03:08:00Z",
    "oldest_displayed": "2026-12-11T23:18:00Z",
-   "oldest_displayed_age_minutes": 235,
+   "oldest_displayed_age_minutes": 238,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1252,14 +1248,14 @@
    "newest": "2026-12-12T02:14:31Z",
    "newest_on_wire": "2026-12-12T02:21:30Z",
    "oldest_displayed": "2026-12-12T00:01:29Z",
-   "oldest_displayed_age_minutes": 192,
+   "oldest_displayed_age_minutes": 195,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 11,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T03:13:45Z"
+    "checked_at": "2026-12-12T03:16:48Z"
    }
   },
   {
@@ -1288,7 +1284,7 @@
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T03:13:45Z"
+    "checked_at": "2026-12-12T03:16:48Z"
    },
    "since": "2026-12-12T02:11:30Z",
    "state_ar": "الديسك ده وقف"
@@ -1336,14 +1332,14 @@
    "newest": "2026-12-11T23:31:11Z",
    "newest_on_wire": "2026-12-11T23:31:11Z",
    "oldest_displayed": "2026-12-11T23:31:11Z",
-   "oldest_displayed_age_minutes": 222,
+   "oldest_displayed_age_minutes": 225,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T03:13:45Z"
+    "checked_at": "2026-12-12T03:16:48Z"
    },
    "state_ar": "الديسك ده وقف"
   },
@@ -1367,14 +1363,14 @@
    "newest": "2026-12-11T23:43:55Z",
    "newest_on_wire": "2026-12-11T23:43:55Z",
    "oldest_displayed": "2026-12-11T23:26:10Z",
-   "oldest_displayed_age_minutes": 227,
+   "oldest_displayed_age_minutes": 230,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T03:13:45Z"
+    "checked_at": "2026-12-12T03:16:48Z"
    },
    "state_ar": "الديسك ده وقف"
   },
@@ -1385,26 +1381,20 @@
    "lang": "ar",
    "publish": true,
    "ok": false,
-   "state": "not_publishable",
+   "state": "failed",
    "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "dropped_by_reason": {
-    "mirror_link": 30
-   },
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-11T22:01:00Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
-   "served_by": "mirror",
-   "since": "2026-12-12T03:13:45Z",
-   "mirror_rows": 30,
-   "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
-   "degraded": true,
-   "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30"
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "aljazeera_sport",
@@ -1449,7 +1439,7 @@
    "newest": "2026-12-12T01:37:14Z",
    "newest_on_wire": "2026-12-12T03:10:44Z",
    "oldest_displayed": "2026-12-11T23:52:30Z",
-   "oldest_displayed_age_minutes": 201,
+   "oldest_displayed_age_minutes": 204,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1470,7 +1460,7 @@
    "newest": "2026-12-11T23:32:45Z",
    "newest_on_wire": "2026-12-11T23:32:45Z",
    "oldest_displayed": "2026-12-11T23:21:05Z",
-   "oldest_displayed_age_minutes": 232,
+   "oldest_displayed_age_minutes": 235,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror",
@@ -1555,7 +1545,7 @@
    "lineup_absent": "اتقرأ 1 أسماء بس من الكشف على الصورة — أقل من 6، فالصف مش منشور",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 3
+   "age_minutes": 6
   },
   {
    "id": "c5bdedb28c44",
@@ -1568,7 +1558,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 5
+   "age_minutes": 8
   },
   {
    "id": "efb50f4d16f0",
@@ -1580,7 +1570,7 @@
    "body_ar": "117 مساهمة!!!! 94 هدف 23 اسيست سجل في دوري ابطال اسيا سجل في كأس الملك سجل في السوبر السعودي سجل في دوري روشن سجل في كأس القارات للاندية",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 10
+   "age_minutes": 13
   },
   {
    "id": "01cf98f75382",
@@ -1592,7 +1582,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 13
+   "age_minutes": 16
   },
   {
    "id": "fd98b7e0e50e",
@@ -1604,7 +1594,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 43
+   "age_minutes": 46
   },
   {
    "id": "e949f927a344",
@@ -1615,8 +1605,8 @@
    "body_ar": "إيدين هازارد واين روني كيليان مبابي هالك دييغو كوستا أودّ إضافة سيسك فابريغاس ليكون اللاعب السادس.",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 48,
-   "carried_at": "2026-12-12T03:13:45Z"
+   "age_minutes": 51,
+   "carried_at": "2026-12-12T03:16:48Z"
   },
   {
    "id": "293aad80557d",
@@ -1627,8 +1617,8 @@
    "body_ar": "أفضل ثلاثة لاعبين في كرة القدم حاليًا ؟ راداميل فالكاو: كيليان مبابي، مايكل أوليسي ولامين يامال. ويجب أن أذكر رافينيا أيضًا.",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 55,
-   "carried_at": "2026-12-12T03:13:45Z"
+   "age_minutes": 58,
+   "carried_at": "2026-12-12T03:16:48Z"
   },
   {
    "id": "48737b964ac3",
@@ -1641,7 +1631,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 59
+   "age_minutes": 62
   },
   {
    "id": "cdb217072930",
@@ -1654,7 +1644,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 66
+   "age_minutes": 69
   },
   {
    "id": "93565f566365",
@@ -1665,8 +1655,8 @@
    "body_ar": "فأنا ألعب الآن لمانشستر سيتي.",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 79,
-   "carried_at": "2026-12-12T03:13:45Z"
+   "age_minutes": 83,
+   "carried_at": "2026-12-12T03:16:48Z"
   },
   {
    "id": "16138e4993a9",
@@ -1678,7 +1668,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 96
+   "age_minutes": 99
   },
   {
    "id": "0aee40d1c6ee",
@@ -1688,8 +1678,8 @@
    "url": "https://x.com/SfrSport_/status/2131561643880714482",
    "body_kind": "none",
    "body_absent": "not_read",
-   "age_minutes": 105,
-   "carried_at": "2026-12-12T03:13:45Z"
+   "age_minutes": 108,
+   "carried_at": "2026-12-12T03:16:48Z"
   },
   {
    "id": "01591395bcef",
@@ -1701,7 +1691,7 @@
    "body_ar": "تشابي ألونسو يحسم الجدل بشأن عدم إقامة حفل عيد الميلاد للاعبي تشيلسي وأفراد الطاقم، مؤكدًا أن الفريق لا يخطط لأي احتفالات في الوقت الحالي. ألونسو: «تريدون معرفة الكثير! ليس لدينا أي خطط لإقامة حفل. تركيزنا منصب على المباراة، وأنا أفضل الحديث عن المباريات وكرة القدم». المصدر: تصريحات صحفية",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 23
+   "age_minutes": 26
   },
   {
    "id": "55c7980ce315",
@@ -1714,7 +1704,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 33
+   "age_minutes": 36
   },
   {
    "id": "aedffe6990fd",
@@ -1727,7 +1717,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 41
+   "age_minutes": 44
   },
   {
    "id": "42ef1d92a540",
@@ -1738,8 +1728,8 @@
    "body_ar": "فالكاو عن الفرق بين اللعب في الدوري الإسباني والإنجليزي: في إسبانيا، تحتاج إلى مهارة فنية عالية وجودة كبيرة في التعامل مع الكرة، لأن الجمهور وزملاءك سيلاحظون فورًا إذا كنت تفتقد لهذه الإمكانيات. أما في إنجلترا، فيمكنك التأقلم بالاعتماد على القوة",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 64,
-   "carried_at": "2026-12-12T03:13:45Z"
+   "age_minutes": 68,
+   "carried_at": "2026-12-12T03:16:48Z"
   },
   {
    "id": "1e55358bc365",
@@ -1751,7 +1741,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 73
+   "age_minutes": 76
   },
   {
    "id": "02189fbdacd7",
@@ -1764,7 +1754,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 99
+   "age_minutes": 102
   },
   {
    "id": "8ceadd1db3ed",
@@ -1776,7 +1766,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 103
+   "age_minutes": 106
   },
   {
    "id": "8d372334a7a1",
@@ -1789,7 +1779,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 133
+   "age_minutes": 136
   },
   {
    "id": "7c2277c3bc06",
@@ -1803,7 +1793,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 146
+   "age_minutes": 149
   },
   {
    "id": "fad1728aab0a",
@@ -1817,7 +1807,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 148
+   "age_minutes": 151
   },
   {
    "id": "92aa21e4e148",
@@ -1829,8 +1819,8 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 160,
-   "carried_at": "2026-12-12T03:13:45Z"
+   "age_minutes": 163,
+   "carried_at": "2026-12-12T03:16:48Z"
   },
   {
    "id": "4d042fb7d7ea",
@@ -1840,8 +1830,8 @@
    "url": "https://x.com/Siiros2/status/2131544754454466930",
    "body_kind": "none",
    "body_absent": "not_read",
-   "age_minutes": 161,
-   "carried_at": "2026-12-12T03:13:45Z",
+   "age_minutes": 164,
+   "carried_at": "2026-12-12T03:16:48Z",
    "past_window": true
   },
   {
@@ -1855,7 +1845,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 163
+   "age_minutes": 166
   },
   {
    "id": "6e30c3afc8f8",
@@ -1867,8 +1857,8 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 164,
-   "carried_at": "2026-12-12T03:13:45Z"
+   "age_minutes": 167,
+   "carried_at": "2026-12-12T03:16:48Z"
   },
   {
    "id": "d9631480703d",
@@ -1881,7 +1871,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 170
+   "age_minutes": 173
   },
   {
    "id": "a95147af5b2f",
@@ -1895,7 +1885,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 175
+   "age_minutes": 178
   },
   {
    "id": "7f1cc8eebcae",
@@ -1909,7 +1899,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 179
+   "age_minutes": 182
   },
   {
    "id": "afcf71bd8ba5",
@@ -1923,7 +1913,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 192
+   "age_minutes": 195
   },
   {
    "id": "9661bd0235d8",
@@ -1937,7 +1927,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 198
+   "age_minutes": 201
   },
   {
    "id": "2c88935780a6",
@@ -1948,8 +1938,8 @@
    "body_ar": "فرانشيسكو توتي عن تصريحه بأن ميسي لم يكن ليحقق العدد نفسه من الكرات الذهبية لو لعب في روما: ميسي لاعب استثنائي، ولو قيّمنا مستواه الفردي فقط، لاستحق الفوز بالكرة الذهبية كل عام، فهو الأفضل وسيظل كذلك! لكن هناك فرق كبير بين اللعب في برشلونة واللعب",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 199,
-   "carried_at": "2026-12-12T03:13:45Z",
+   "age_minutes": 202,
+   "carried_at": "2026-12-12T03:16:48Z",
    "past_window": true
   },
   {
@@ -1963,7 +1953,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 199
+   "age_minutes": 202
   },
   {
    "id": "7dfe18f2396d",
@@ -1976,7 +1966,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 201
+   "age_minutes": 204
   },
   {
    "id": "7d9c2e08e8a9",
@@ -1990,7 +1980,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 201
+   "age_minutes": 204
   },
   {
    "id": "02c09ed09e4f",
@@ -2003,7 +1993,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 203
+   "age_minutes": 206
   },
   {
    "id": "fff414c788bb",
@@ -2013,8 +2003,8 @@
    "url": "https://x.com/eisa_news/status/2131536679080993235",
    "body_kind": "none",
    "body_absent": "not_read",
-   "age_minutes": 205,
-   "carried_at": "2026-12-12T03:13:45Z",
+   "age_minutes": 208,
+   "carried_at": "2026-12-12T03:16:48Z",
    "past_window": true
   },
   {
@@ -2029,7 +2019,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 206
+   "age_minutes": 209
   },
   {
    "id": "077bb3611b5d",
@@ -2043,7 +2033,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 209
+   "age_minutes": 212
   },
   {
    "id": "fe3ae4c251f2",
@@ -2051,12 +2041,12 @@
    "published_at": "2026-12-11T23:35:11Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/12/3092675/%D8%B1%D9%88%D9%86%D8%A7%D9%84%D8%AF%D9%88-%D9%8A%D8%AB%D9%8A%D8%B1-%D8%A7%D9%84%D8%AA%D8%B3%D8%A7%D8%A4%D9%84%D8%A7%D8%AA-%D9%88%D8%B9%D9%85%D8%A7%D8%AF-%D9%85%D8%AA%D8%B9%D8%A8-%D9%8A%D8%B8%D9%87%D8%B1-%D8%B9%D9%84%D9%89-%D9%83%D9%88%D8%A8-%D8%B9%D8%B5%D9%8A%D8%B1-%D9%85%D8%A7%D8%B0%D8%A7-%D9%86%D8%B4%D8%B1-%D9%86%D8%AC%D9%88%D9%85-%D8%A7%D9%84%D9%83%D8%B1%D8%A9-%D8%B9%D8%A8%D8%B1-%D8%A5%D9%86%D8%B3%D8%AA%D8%AC%D8%B1%D8%A7%D9%85-",
-   "body_ar": "حرص عدد من نجوم كرة القدم الحاليين والسابقين على مشاركة متابعيهم عبر مواقع التواصل الاجتماعي مجموعة من الصور واللقطات الخاصة. ويعرض \"مصراوي\" في السطور التالية أبرز ستوريهات نجوم كرة القدم: نشر عماد متعب مهاجم الأهلي السابق، صورة له ظهرت على أحد أكواب العصير، خلال تواجده في أحد المطاعم. واحتفل طارق حامد نجم الزمالك السابق بعيد ميلاد ابنته سيلين، وحرص على توجيه رسالة مؤثرة لها، كتب فيها: \"كل سنة وأنتي طيبة يا أميرتي، بحبك أكتر من أي شيء في العالم\". ومن جانبه، شارك ناصر منسي مهاجم الزمالك الحالي صورة تجمعه بزوجته خلال إحدى المناسبات، على أنغام أغنية \"إحساسي معاكي\". كما احتفل عمر الساعي لاعب الأهلي، بحصوله على جائزة رجل مباراة فريقه أمام غزل المحلة في الدوري ونشر صورة له عبر حسابه معلقاً:\"الحمد لله\". وعلى الجانب الآخر، نشر كريستيانو رونالدو، نجم النصر السعودي صورة شخصية له عبر حسابه، وأرفقها بتعليق أثار التساؤلات، قائلاً:\"ما الذي تعتقده؟\". واختتم أحمد سيد زيزو نجم الأهلي، لقطات نجوم الكرة بنشر صورة لابنتيه أثناء اللعب معاً. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا أخفت أقراطا ذهبية داخل فمها.. سيدة تسرق مجوهرات في 26 ثانية بالهند (فيديو) ارتفاع ضحايا حادث الغرق بالبحر اليوسفي في بني سويف إلى 5 أطفال ليلة باردة انتهت بمأساة.. مدفأة فحم تقتل زوجين داخل شقتهما في حدائق أكتوبر ندبة لا تنسى وأزمة فيرجسون.. قصة كارلوس تيفيز من حي الأباتشي إلى قمة البريميرليج",
+   "body_ar": "حرص عدد من نجوم كرة القدم الحاليين والسابقين على مشاركة متابعيهم عبر مواقع التواصل الاجتماعي مجموعة من الصور واللقطات الخاصة. ويعرض \"مصراوي\" في السطور التالية أبرز ستوريهات نجوم كرة القدم: نشر عماد متعب مهاجم الأهلي السابق، صورة له ظهرت على أحد أكواب العصير، خلال تواجده في أحد المطاعم. واحتفل طارق حامد نجم الزمالك السابق بعيد ميلاد ابنته سيلين، وحرص على توجيه رسالة مؤثرة لها، كتب فيها: \"كل سنة وأنتي طيبة يا أميرتي، بحبك أكتر من أي شيء في العالم\". ومن جانبه، شارك ناصر منسي مهاجم الزمالك الحالي صورة تجمعه بزوجته خلال إحدى المناسبات، على أنغام أغنية \"إحساسي معاكي\". كما احتفل عمر الساعي لاعب الأهلي، بحصوله على جائزة رجل مباراة فريقه أمام غزل المحلة في الدوري ونشر صورة له عبر حسابه معلقاً:\"الحمد لله\". وعلى الجانب الآخر، نشر كريستيانو رونالدو، نجم النصر السعودي صورة شخصية له عبر حسابه، وأرفقها بتعليق أثار التساؤلات، قائلاً:\"ما الذي تعتقده؟\". واختتم أحمد سيد زيزو نجم الأهلي، لقطات نجوم الكرة بنشر صورة لابنتيه أثناء اللعب معاً. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا أخفت أقراطا ذهبية داخل فمها.. سيدة تسرق مجوهرات في 26 ثانية بالهند (فيديو) يرتدين قميص المنتخب مجاناً.. دراسة تكشف أزمة أجور كرة القدم النسائية ارتفاع ضحايا حادث الغرق بالبحر اليوسفي في بني سويف إلى 5 أطفال صندوق النقد: ارتفاع الدين العام ومخاطر قطاع الطاقة لا تزال تمثل نقاط ضعف ندبة لا تنسى وأزمة فيرجسون.. قصة كارلوس تيفيز من حي الأباتشي إلى قمة البريميرليج",
    "body_from": "page",
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 218
+   "age_minutes": 221
   },
   {
    "id": "865ed83c3f26",
@@ -2069,7 +2059,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 221
+   "age_minutes": 224
   },
   {
    "id": "1e5ca9aad494",
@@ -2083,7 +2073,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 222
+   "age_minutes": 225
   },
   {
    "id": "bc13d17d5ada",
@@ -2097,7 +2087,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 222
+   "age_minutes": 225
   },
   {
    "id": "8b3f87dd6faa",
@@ -2111,7 +2101,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 227
+   "age_minutes": 230
   },
   {
    "id": "6754f9fcdb02",
@@ -2119,12 +2109,12 @@
    "published_at": "2026-12-11T23:22:12Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/12/3092671/%D9%86%D8%AA%D8%A7%D8%A6%D8%AC-%D9%85%D8%A8%D8%A7%D8%B1%D9%8A%D8%A7%D8%AA-%D8%A3%D9%85%D8%B3-%D8%A7%D9%84%D8%AC%D9%85%D8%B9%D8%A9-11-%D8%AF%D9%8A%D8%B3%D9%85%D8%A8%D8%B1-2026",
-   "body_ar": "أقيمت أمس الجمعة 11 ديسمبر الجاري، العديد من المباريات المهمة والقوية في مختلف المسابقات والمنافسات حول العالم. الكوكب المراكشي 1-0 المغرب التطواني. وداد تمارة 3-3 الفتح الرباطي. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا ليلة باردة انتهت بمأساة.. مدفأة فحم تقتل زوجين داخل شقتهما في حدائق أكتوبر ارتفاع ضحايا حادث الغرق بالبحر اليوسفي في بني سويف إلى 5 أطفال يرتدين قميص المنتخب مجاناً.. دراسة تكشف أزمة أجور كرة القدم النسائية",
+   "body_ar": "أقيمت أمس الجمعة 11 ديسمبر الجاري، العديد من المباريات المهمة والقوية في مختلف المسابقات والمنافسات حول العالم. الكوكب المراكشي 1-0 المغرب التطواني. وداد تمارة 3-3 الفتح الرباطي. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا أول أيام حكومة \"آيزنكوت\".. استشهاد 10 فلسطينيين في قصف إسرائيلي على غزة ليلة باردة انتهت بمأساة.. مدفأة فحم تقتل زوجين داخل شقتهما في حدائق أكتوبر حدث بالفن| أسرة محمد منير تصدر بيانا ويارا السكري تحتفل بعيد ميلاد العوضي حولت طلبات المنزل إلى مهام في GTA 6.. فتاة تبتكر تطبيقا لحث حبيبها على",
    "body_from": "page",
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 231
+   "age_minutes": 234
   },
   {
    "id": "3c2ddeeea2eb",
@@ -2133,11 +2123,11 @@
    "source": "almountakhab",
    "url": "https://www.almountakhab.com/node/16233964",
    "past_window": true,
-   "body_ar": "تلوح في الأفق معطيات جديدة قد تزيد من تعقيد وضع الدولي المغربي إبراهيم دياز داخل ريال مدريد، مع اقتراب عودة النجم البرازيلي رودريغو إلى أجواء المنافسة، بعد فترة غياب بسبب الإصابة. ومن شأن عودة رودريغو أن ترفع من حدة المنافسة داخل الخط الأمامي للفريق الملكي، خاصة أن اللاعب البرازيلي يشغل مراكز هجومية تتقاطع مع الأدوار التي يمكن أن يمنحها الطاقم التقني لإبراهيم دياز، الذي يجد نفسه مطالبا بمضاعفة جهوده لانتزاع مكانة أكثر استقرارا في تشكيلة ريال مدريد. وتزداد حساسية الوضع بالنسبة للدولي المغربي في ظل وفرة الخيارات الهجومية التي يتوفر عليها الفريق، وما تفرضه من منافسة قوية على دقائق اللعب، خصوصا في المباريات الكبرى التي لا تترك هامشا كبيرا للتجريب. وبين طموح إبراهيم دياز في فرض نفسه داخل النادي الملكي، ورغبة رودريغو في استعادة مكانته فور عودته، تبدو المرحلة المقبلة حاسمة في تحديد ملامح التراتبية الهجومية لريال مدريد، وقدرة الدولي المغربي على الحفاظ على حضوره وانتزاع مساحة أكبر من الثقة والاعتماد عليه. وتشير آخر المستجدات، إلى أن رودريغو شارك لأول مرة في جزء مهم من التداريب الجماعية لريال مدريد، أمس الجمعة، بعد غياب دام 283 يوما بسبب إصابة خطيرة على مستوى الركبة اليمنى، على أن تكون عودته الرسمية مرجحة مع بداية سنة 2027، دون استعجال من الطاقم التقني. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة سفيان الفوزي يسطع بهامبورغ والواحدي يتألق في الشوط الثاني منذ 5 ساعات 3.0 سايس يشيد بالركراكي ويرحب بتجربته الجديدة منذ 7 ساعات 3.7 ملف مزراوي معروض على 3 أندية تركية منذ 7 ساعات 5.0 لوزا: فقدنا السيطرة في أول 10 إلى 15 دقيقة من الشوط الثاني منذ 10 ساعات 1.0 الوادني يخرج عن صمته ويدعو إلى نشر الفيديو دون مؤثرات صوتية منذ 10 ساعات 2.7 أيمن الهاني يسير بخطى ثابتة في أياكس أمستردام منذ 11 ساعة 2.3 المغربي يونس طه يكشف: «تين هاغ شبّهني بحكيم زياش» منذ 11 ساعة 3.0 هدف عالمي للمهدي مباريك في أوروبا ليغ منذ 12 ساعة 3.7 جينيزيو يوضح سبب استبدال نايف أكرد أمام سيلطا فيغو: \"الأمر يتعلق بتدبير مشاركته\" منذ 13 ساعة إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
+   "body_ar": "تلوح في الأفق معطيات جديدة قد تزيد من تعقيد وضع الدولي المغربي إبراهيم دياز داخل ريال مدريد، مع اقتراب عودة النجم البرازيلي رودريغو إلى أجواء المنافسة، بعد فترة غياب بسبب الإصابة. ومن شأن عودة رودريغو أن ترفع من حدة المنافسة داخل الخط الأمامي للفريق الملكي، خاصة أن اللاعب البرازيلي يشغل مراكز هجومية تتقاطع مع الأدوار التي يمكن أن يمنحها الطاقم التقني لإبراهيم دياز، الذي يجد نفسه مطالبا بمضاعفة جهوده لانتزاع مكانة أكثر استقرارا في تشكيلة ريال مدريد. وتزداد حساسية الوضع بالنسبة للدولي المغربي في ظل وفرة الخيارات الهجومية التي يتوفر عليها الفريق، وما تفرضه من منافسة قوية على دقائق اللعب، خصوصا في المباريات الكبرى التي لا تترك هامشا كبيرا للتجريب. وبين طموح إبراهيم دياز في فرض نفسه داخل النادي الملكي، ورغبة رودريغو في استعادة مكانته فور عودته، تبدو المرحلة المقبلة حاسمة في تحديد ملامح التراتبية الهجومية لريال مدريد، وقدرة الدولي المغربي على الحفاظ على حضوره وانتزاع مساحة أكبر من الثقة والاعتماد عليه. وتشير آخر المستجدات، إلى أن رودريغو شارك لأول مرة في جزء مهم من التداريب الجماعية لريال مدريد، أمس الجمعة، بعد غياب دام 283 يوما بسبب إصابة خطيرة على مستوى الركبة اليمنى، على أن تكون عودته الرسمية مرجحة مع بداية سنة 2027، دون استعجال من الطاقم التقني. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة سفيان الفوزي يسطع بهامبورغ والواحدي يتألق في الشوط الثاني منذ 5 ساعات 3.0 سايس يشيد بالركراكي ويرحب بتجربته الجديدة منذ 7 ساعات 3.7 ملف مزراوي معروض على 3 أندية تركية منذ 7 ساعات 5.0 لوزا: فقدنا السيطرة في أول 10 إلى 15 دقيقة من الشوط الثاني منذ 10 ساعات 1.0 الوادني يخرج عن صمته ويدعو إلى نشر الفيديو دون مؤثرات صوتية منذ 10 ساعات 2.7 أيمن الهاني يسير بخطى ثابتة في أياكس أمستردام منذ 11 ساعة 2.3 المغربي يونس طه يكشف: «تين هاغ شبّهني بحكيم زياش» منذ 12 ساعة 3.0 هدف عالمي للمهدي مباريك في أوروبا ليغ منذ 12 ساعة 3.7 جينيزيو يوضح سبب استبدال نايف أكرد أمام سيلطا فيغو: \"الأمر يتعلق بتدبير مشاركته\" منذ 13 ساعة إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 232
+   "age_minutes": 235
   },
   {
    "id": "8c3d8115150b",
@@ -2150,7 +2140,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 232
+   "age_minutes": 235
   },
   {
    "id": "d9ae8bf8999f",
@@ -2164,7 +2154,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 235
+   "age_minutes": 238
   }
  ]
 }

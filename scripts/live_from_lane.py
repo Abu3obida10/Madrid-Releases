@@ -1699,6 +1699,15 @@ def main():
     else:
         live['rows_kept_in_scope'], live['rows_dropped_out_of_scope'] = _scope
         print('scope: %d row(s) kept (in match_center) | %d dropped (outside the published scope)' % _scope)
+    # 2026-12-12 (parent): the counter above ran before the scope drop, so it described rows that are not in the
+    # published file - 329 against the 254 the same predicate finds on the 362 published rows. A number that
+    # describes rows nobody can see is worse than a wrong number. It is measured here, on what is published.
+    live['rows_scored_without_a_read'] = len(score_source.scores_without_a_read(live))
+    live['rows_scored_state_not_sourced'] = len(score_source.scored_rows_whose_state_is_not_sourced(live))
+    print('scored rows naming no source: %d of %d published | scored rows whose score_source_state is not sourced: '
+          '%d (that field is not published, so this is every scored row)'
+          % (live['rows_scored_without_a_read'], len(live.get('rows') or []),
+             live['rows_scored_state_not_sourced']))
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

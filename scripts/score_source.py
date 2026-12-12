@@ -40,11 +40,33 @@ def take_preseed_marker(row):
 
 
 def scores_without_a_read(live):
-    """Rows carrying a score whose own state does not say it was read from a source.
+    """Rows carrying a score and naming no source for it.
 
-    The guard behind the rule: a row that is not `sourced` publishes no score. It is checked on the file rather than
-    on the code path, so a future writer that sets a score and forgets the state is caught by the same measure.
+    Owner 2026-12-12: this counted `score_source_state`, a field the published file does not carry on a single row -
+    so `'' != 'sourced'` was true for every scored row and the counter reported 329 of 362 rows as scored without a
+    read. Every one of them had `read_at_utc` after kickoff and named a real source (`live-lane/365scores`,
+    `ysscores`). A counter that measures a label while claiming to measure a read is worse than no counter.
+
+    The field that is published is `score_source`. A row with a score and no source named is the thing the rule is
+    about: a number on the screen nobody can trace.
     """
+    bad = []
+    for r in (live.get('rows') or []):
+        if not isinstance(r, dict):
+            continue
+        sc = r.get('score') if isinstance(r.get('score'), dict) else {}
+        if sc.get('home') is None and sc.get('away') is None:
+            continue
+        src = str(r.get('score_source') or '').strip().lower()
+        if src in ('', 'none'):
+            bad.append(r.get('match_key') or r.get('ys_match_id'))
+    return bad
+
+
+def scored_rows_whose_state_is_not_sourced(live):
+    """The counter above, measured the way it was before 2026-12-12: a scored row whose `score_source_state` is not
+    `sourced`. The field is absent from the published file, so this reports every scored row. It is kept as a named
+    diagnostic, not as the measure - it says what the old number was and why it was wrong."""
     bad = []
     for r in (live.get('rows') or []):
         if not isinstance(r, dict):

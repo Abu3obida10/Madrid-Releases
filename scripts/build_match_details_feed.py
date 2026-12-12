@@ -996,6 +996,41 @@ def name_the_no_kickoff_reason(doc):
     return renamed
 
 
+NOT_IN_CENTRE = 'not_in_centre'
+
+
+def mark_fields_the_centre_does_not_carry(doc, centre_keys):
+    """A fixture match_center.json does not carry says so, instead of saying a page was not read.
+
+    Owner 2026-12-12 (parent): 257 of the 1,063 rows in the served index have no row in the centre, and all 257 are
+    in 46 competitions the centre does not carry at all - zero of them are in the 26 it does. The details feed reads
+    `match_center.json` for every fixture it describes, so a row with no centre row is not a read that was missed:
+    it is a fixture the app never shows (the app reads the centre). `not_read_this_cycle` on such a row says a page
+    will be read for it, which is false, and it hides a coverage decision inside a scheduling word.
+
+    The reason is written on every field that carried a read-act word, and `centre_state` is written on the row, so
+    a reader can tell "the centre is short of this competition" from "we did not get to it" without opening the
+    centre. A row the centre does carry is not touched.
+
+    Returns the number of fields renamed.
+    """
+    if not isinstance(doc, dict):
+        return 0
+    mk = str(doc.get('match_key') or '')
+    if not mk or mk in (centre_keys or ()):
+        return 0
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        return 0
+    renamed = 0
+    for field, state in list(absent.items()):
+        if state in ('not_probed', 'not_read_this_cycle', 'not_read', 'read_budget_exhausted'):
+            absent[field] = NOT_IN_CENTRE
+            renamed += 1
+    doc['centre_state'] = NOT_IN_CENTRE
+    return renamed
+
+
 def strip_build_stamps(doc):
     """Remove every build stamp from a finished document: `stopped.fields`, `stopped.reasons`, `absent`.
 
@@ -6182,6 +6217,9 @@ READ_ACT_TOKENS = frozenset({
     # A fixture the centre lists with no kickoff time cannot be read at all: nobody knows its value and no source
     # answered "no". It belongs with the read acts, not with the source's answers (owner 2026-12-12).
     'no_kickoff',
+    # A fixture match_center.json does not carry is never read and never shown: nobody knows its value, and it is
+    # not the source answering no (owner 2026-12-12).
+    'not_in_centre',
     # The token every failed read is written with (`read_failed (365, TimeoutError): the game for this fixture could
     # not be read`). It is the same fact as `source_unreachable` - the read did not come back - and it was the one
     # read act missing from this family, so a timed-out read counted as a value the build threw away.
@@ -9899,12 +9937,15 @@ def main():
     _coach_by_club = _coach_names_from_blocks.blocks_by_club(ROOT)
     _coach_filled = _coach_refused = 0
     no_kickoff_renamed = 0
+    not_in_centre_renamed = 0
+    _centre_keys = {str(r.get('match_key') or '') for r in (center.get('matches') or []) if r.get('match_key')}
     for _mk, _doc in docs.items():
         _f, _r = _coach_names_from_blocks.fill(_doc, _coach_by_club, names_guard.fold_latin)
         _coach_filled += _f
         _coach_refused += _r
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         no_kickoff_renamed += name_the_no_kickoff_reason(_doc)
+        not_in_centre_renamed += mark_fields_the_centre_does_not_carry(_doc, _centre_keys)
         stamps_dropped_from_docs += strip_build_stamps(_doc)
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
         # The mark is recorded on every block that names no page - measured 203 of
@@ -10101,6 +10142,8 @@ def main():
           'different coach' % (_coach_filled, _coach_refused))
     print('no_kickoff: %d absent field(s) renamed from not_probed on fixtures the centre lists with no kickoff time'
           % no_kickoff_renamed)
+    print('not_in_centre: %d absent field(s) renamed on fixtures match_center.json does not carry'
+          % not_in_centre_renamed)
 
     # 2026-12-11 (parent 18:19): two letters the app font does not draw are written into names all over this tree -
     # ک and ی are the same two letters as ك and ي on a Persian keyboard, so normalising them changes no word. گ and چ

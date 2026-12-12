@@ -16,6 +16,9 @@ The value keeps its provenance: `team_block_curated` when the block took the spe
 the difference between a name a source states and a name this repo spelled.
 
 Usage: coach_names_from_blocks.py [--write]   (a report and a dry run by default)
+
+It also moves the coach's photo when the block holds a verified one, on the same fold: a face and a name are the
+same fact about the same man.
 """
 import argparse
 import glob
@@ -81,6 +84,37 @@ def fill(doc, by_club, fold):
     return filled, refused
 
 
+def fill_photos(doc, by_club, fold):
+    """The coach's face from the block, on the same guard as the name.
+
+    Measured 2026-12-12: 1,654 of 2,079 coach rows in the served match documents carry a photo and 63 of the rest sit
+    at a club whose block holds a verified one. A face and a name are the same fact about the same man, so they use
+    the same fold: a block that names a different coach puts neither on the row.
+    """
+    filled = 0
+    for side in ('home', 'away'):
+        coach = ((doc.get('coaches') or {}).get(side) or {})
+        latin = (coach.get('name_latin') or '').strip()
+        if not latin or (coach.get('photo') or '').strip():
+            continue
+        club = (((doc.get('teams') or {}).get(side) or {}).get('name_latin') or '').strip()
+        rec = by_club.get(club)
+        if not rec:
+            continue
+        block_coach = rec['coach']
+        if fold(latin) != fold(block_coach.get('name_latin') or ''):
+            continue
+        photo = (block_coach.get('photo') or '').strip()
+        if not photo:
+            continue
+        coach['photo'] = photo
+        coach['photo_source_url'] = block_coach.get('photo_source_url') or block_coach.get('source_url')
+        coach['photo_read_at_utc'] = block_coach.get('photo_read_at_utc') or block_coach.get('read_at_utc')
+        doc.setdefault('coaches', {})[side] = coach
+        filled += 1
+    return filled
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=ROOT)
@@ -93,7 +127,7 @@ def main(argv=None):
     by_club = blocks_by_club(root)
     files = [p for p in sorted(glob.glob(os.path.join(root, 'match_details', '*.json')))
              if os.path.basename(p) != 'index.json']
-    docs = filled = refused = 0
+    docs = filled = refused = photos = 0
     for path in files:
         try:
             with open(path, encoding='utf-8') as fh:
@@ -104,12 +138,13 @@ def main(argv=None):
         f, r = fill(doc, by_club, G.fold_latin)
         filled += f
         refused += r
-        if a.write and f:
+        photos += fill_photos(doc, by_club, G.fold_latin)
+        if a.write and (f or photos):
             with open(path, 'w', encoding='utf-8') as fh:
                 json.dump(doc, fh, ensure_ascii=False, indent=1)
                 fh.write('\n')
-    print('documents %d | coach names taken from the block %d | refused because the coach differs %d'
-          % (docs, filled, refused))
+    print('documents %d | coach names taken from the block %d | refused because the coach differs %d | '
+          'coach photos taken from the block %d' % (docs, filled, refused, photos))
     if not a.write:
         print('report only (pass --write to write match_details/)')
     return 0

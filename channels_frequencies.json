@@ -1,6 +1,6 @@
 {
  "schema": "channels-frequencies/1",
- "updated_at": "2026-12-12T05:25:53Z#fbae0f3e",
+ "updated_at": "2026-12-12T13:30:40Z",
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
@@ -14,8 +14,8 @@
   "lines_note": "recounted 2026-12-07 after three transponders with no source were removed (beIN 3 12245 V, beIN 5 and beIN 7 12188 H); 100 after Dubai Sport 2's 8.0W 11096 V line was added from the broadcaster's own page, the line Dubai Sport 1 already carried. 2 line(s) removed by the 2026-12-07 patch: beinsportsxtra1 Es'hail-2 26.0E 10810.0H 27500 2/3, thmanyah1 Arabsat Badr 8 26.0E 12016V 27500 3/4. The beinsportsxtra1 line was restored the same day on the owner's instruction (see that line's note), so 99 lines are published; the thmanyah1 removal stands.",
   "verified_in_round": 5,
   "verified_in_round_rule": "true only for status confirmed/broadcaster_confirmed with two or more independent sources and no unresolved conflict",
-  "names": 185,
-  "name_keys": 185,
+  "names": 188,
+  "name_keys": 188,
   "name_groups_with_more_than_one_spelling": 0,
   "counts_note": "2026-12-11: +3 channels (saudisport1/2/3) read from KingOfSat 26E on 2026-12-11, status recorded, channel_ar left null because that source carries no Arabic name. channels 77->80, lines 111->114, with_frequency 60->63; names/name_keys 178->181 counts the three added spellings.",
   "search_names_note": "2026-12-11: search_names on 22 channel rows carries the 38 spellings the audience types (SSC, الكأس, ثمانية, beIN, MBC Action) for channels the files name differently. It is a search aid on the row, not a second id: the channel_id is still the only identity."
@@ -2446,7 +2446,10 @@
    "app_only": true,
    "satellites": [],
    "aliases_ar": [
-    "MBC شاهد رياضة"
+    "MBC شاهد رياضة",
+    "MBC شاهد",
+    "MBC SHAHID",
+    "شاهد رياضة"
    ],
    "source_count": 1,
    "platform": "شاهد",
@@ -4136,7 +4139,7 @@
   }
  ],
  "verification_note": "verified_in_round means a source in this round corroborates the line as a transponder: position, polarity, frequency, symbol rate and FEC. Encryption is not part of that check and stays as the line recorded it. The 33 lines carried from the earlier corrected ledger round were matched one by one against KingOfSat 26E, 7W, 8W and 42E transponder listings on 2026-12-07: every one matched a transponder at the same position, polarity and frequency with the same symbol rate and FEC, and each now carries that transponder system.",
- "updated": "2026-12-12T05:25:53Z#fbae0f3e",
+ "updated": "2026-12-12T13:30:40Z",
  "tuning_note": "A stored number is the value the publisher states. Where the broadcaster's own page gives an integer tune (12130 V, 12418 H), that integer is the value and frequency_tune_kind is stated; a monitoring or listing measurement of the same transponder (KingOfSat's 12131.2 V, 12417.7 H) is recorded as a measurement in frequency_note and never replaces the value. A receiver takes the stated integer; the decimal is evidence about the carrier, not a number to key in.",
  "tuning_note_owner": "owner 2026-12-07 (parent), dubaisports2 26.0E and 7.3W",
  "field_notes": {
@@ -4153,7 +4156,7 @@
    "saudisport3"
   ]
  },
- "built_from_sha": "2c25fcced49f7595053d5ab963e9157be798d324",
+ "built_from_sha": "a412b432a5faac120bf1822a56f3998909bb7a6f",
  "rows_added": [
   {
    "channel_id": "beinsportsxtra4",
@@ -4344,6 +4347,8 @@
   "iraqiasyriac": "iraqiasyriac",
   "mbc": "mbc",
   "mbcaction": "mbcaction",
+  "mbcshahid": "shahid",
+  "mbcشاهد": "shahid",
   "mbcشاهدرياضه": "shahid",
   "onsport": "onsport",
   "onsportmax": "onsportmax",
@@ -4449,6 +4454,7 @@
   "دبيالرياضيه1": "dubaisports1",
   "دبيالرياضيه2": "dubaisports2",
   "ستارزبلاي": "starzplay-admn",
+  "شاهدرياضه": "shahid",
   "قنواتثمانيه": "thmanyah1",
   "منصهشاشا": "shasha",
   "يوتيوبالاتحادالبحريني": "youtube-itihad"

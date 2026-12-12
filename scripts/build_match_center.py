@@ -3326,15 +3326,29 @@ def annotate_goals_state(rows, page_keys=None):
         # was withheld is written on the row so nothing leaves the file unrecorded.
         _want = int(rec.get('score_home') or 0) + int(rec.get('score_away') or 0)
         if has_list and _want and (len(sc.get('home') or []) + len(sc.get('away') or [])) < _want:
+            # 2026-12-13 (parent 01:27): `absent` means the field is NOT THERE, and this list is there and short -
+            # writing absent.goals made a reader understand there were no goals at all, which is the card the owner
+            # complained about: a score with nobody who scored it. The state and its counts go where the rest of the
+            # goal state lives: goals_state = incomplete plus goals_incomplete.{side} = {expected, found}.
             absent = dict(rec.get('absent') or {})
-            absent['goals'] = ('goals_incomplete: the score says %d and the goal list holds %d, so the list is '
-                               'withheld rather than printed as if it were the whole match (checked %s)'
-                               % (_want, len(sc.get('home') or []) + len(sc.get('away') or []), now_utc()))
+            absent.pop('goals', None)
+            _kept = {'home': list(sc.get('home') or []), 'away': list(sc.get('away') or [])}
+            for _side in ('home', 'away'):
+                _exp = int(rec.get('score_' + _side) or 0)
+                _got = len(_kept[_side])
+                if _got == 0 and _exp > 0:
+                    # the side that is short is named on its own and its names are withheld; the side whose list
+                    # the score agrees with keeps its names. Clearing both would take a name the file has and
+                    # print nothing in its place, which is the card the owner complained about.
+                    absent['goals.' + _side] = ('goals_incomplete: the score says %d for this side and the list '
+                                                'holds %d' % (_exp, _got))
+                    _kept[_side] = []
             rec['absent'] = absent
+            rec['goals_state'] = 'incomplete'
             rec['goals_withheld'] = {'score_total': _want,
                                      'list_total': len(sc.get('home') or []) + len(sc.get('away') or []),
                                      'reason': 'goals_incomplete'}
-            rec['scorers'] = {'home': [], 'away': []}
+            rec['scorers'] = _kept
             sc = rec['scorers']
             has_list = False
         marked = any(str(k).startswith('goals') for k in (rec.get('absent') or {}))

@@ -1,5 +1,9 @@
 name: refresh-channels-30
 # Owner 2026-12-06: channels and commentators every ~30 minutes (his newest number; it supersedes 15).
+# 2026-12-12 (parent): the cadence is hourly now, and the clock is madrid-centre-dispatch, not this file - the file
+# carries no schedule of its own. The tick moved from every 30 minutes to every 60 in that worker's dueAt() because a
+# 26-minute lane under a 30-minute tick queues behind itself; three of the last four runs were cancelled or timed out.
+# The file keeps the name `refresh-channels-30`: the dispatcher, the docs and the guards name this file, not the rate.
 # This workflow runs the channels step only. refresh-live keeps its hourly schedule for cards and stadiums.
 # It shares refresh-live's concurrency group, so there is never a second writer on match_channels.json.
 # ysscores etiquette is unchanged: one GET per page, 62 s apart, stop on 403/429 - the lane rotates its
@@ -42,7 +46,10 @@ jobs:
     # and two were cancelled at the 30-minute mark, and a cancelled run publishes nothing at all - the work is
     # thrown away and the next attempt starts from the beginning. 45 leaves room for the retry loop the push
     # races force, without letting a genuinely hung run sit for an hour.
-    timeout-minutes: 45
+    # 2026-12-12 (parent): 45 was still cutting runs that were working - run 48931145013 failed at 66 minutes and
+    # the lane's own median success is 26, so a slow cycle spends its whole allowance on retries. The cadence is
+    # hourly now (madrid-centre-dispatch, dueAt()), so a 60-minute cap no longer overlaps the next dispatch.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests

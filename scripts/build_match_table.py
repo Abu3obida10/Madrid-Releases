@@ -848,6 +848,40 @@ def main():
         _present[str(_t.get('league_id') or '')] = {_table_row_key(_t, _r)[1] for _r in (_t.get('rows') or [])}
     _surviving = [_d for _d in _losses if _d['row'] in _present.get(str(_d['league_id']), set())]
     _in_dropped = [_d for _d in _losses if _d['row'] not in _present.get(str(_d['league_id']), set())]
+    # 2026-12-12 (parent): a regression is a row that HAD a record of who bound its id and lost it because of this
+    # build. A gap is a row whose name no catalogue binds at all - the old record came from a path this build does
+    # not run, so nothing here dropped it. The first blocks the publish; the second is recorded and published,
+    # because a table 35 hours old costs more than a missing provenance line on a row that has no catalogue entry to
+    # record. fill_ids restores the provenance wherever a catalogue binds the id the row already carries, so
+    # anything still unbound here is a gap by construction rather than by assumption.
+    _fill_map_now, _ = team_id_fill.load_fill_map(ROOT)
+    _before_by = {}
+    for _t in _before_doc.get('tables') or []:
+        for _r in _t.get('rows') or []:
+            _before_by[_table_row_key(_t, _r)] = _r
+    _after_by = {}
+    for _t in doc.get('tables') or []:
+        for _r in _t.get('rows') or []:
+            _after_by[_table_row_key(_t, _r)] = _r
+    _regressions, _metadata = [], []
+    for _d in _surviving:
+        _k = (str(_d['league_id']), _d['row'])
+        _was = _before_by.get(_k) or {}
+        _now = _after_by.get(_k) or {}
+        _row = dict(_d, id_was=_was.get('ys_team_id'), id_now=_now.get('ys_team_id'))
+        if _d['field'] == 'ys_team_id_bound_by' and str(_row['id_was'] or '') == str(_row['id_now'] or ''):
+            if team_id_fill.lookup(_fill_map_now, _was.get('name_ar')) is None:
+                _metadata.append(dict(_row, reason='no catalogue binds this name to an id, so this build has no '
+                                                   'source to record: the old record came from a path this build '
+                                                   'does not run'))
+            else:
+                _regressions.append(_row)
+        else:
+            _metadata.append(dict(_row, reason='bookkeeping field, not a standings value'))
+    print('  surviving losses: %d recorded as a gap or bookkeeping | %d a bound_by lost where the catalogue binds '
+          'the id the row already has (refused)' % (len(_metadata), len(_regressions)))
+    _surviving = _regressions
+    doc['dropped'] = _metadata
     for _d in _surviving:
         print('  LOST %s / %s / %s: %r -> null (the row is still here)'
               % (_d['league_name'], _d['row'], _d['field'], _d['was']))

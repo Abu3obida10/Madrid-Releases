@@ -1125,7 +1125,7 @@ def apply_kickoff_record_repairs(rows, repairs):
     kickoff moves is visible in the file instead of silent.
     """
     counts = {'file': 'data/kickoff_record_repairs.json', 'entries': len(repairs), 'applied': 0,
-              'skipped_already_recorded': 0, 'carried_repaired': 0,
+              'skipped_already_recorded': 0, 'carried_repaired': 0, 'restored': 0,
               'skipped_value_differs': 0, 'skipped_no_row': 0}
     seen = set()
     for rec in rows:
@@ -1134,6 +1134,24 @@ def apply_kickoff_record_repairs(rows, repairs):
         if not rep:
             continue
         seen.add(key)
+        # Owner 2026-12-12 (parent 17:47): a time that published wrong has to come back, and this file is where a
+        # data repair belongs. `restore_time` is the one kind allowed to move a published kickoff, and it moves only
+        # the row still sitting on the exact value the entry names as wrong - so a row already repaired, or moved by
+        # a lane since, is left alone. The key is rebuilt from the restored time because the key carries the time: a
+        # row whose key still said 07:00 while its kickoff said 18:00 would be a second row, not a repair. Measured
+        # 2026-12-12 on three fixtures that moved eleven hours when a stored clock was re-read in another zone.
+        if str(rep.get('kind') or '') == 'restore_time':
+            if str(rec.get('kickoff_utc') or '') != str(rep.get('wrong_value_utc') or ''):
+                counts['skipped_value_differs'] += 1
+                continue
+            _ko = str(rep['value_utc'])
+            _tail = key.split('|')[-2:]
+            rec['kickoff_utc'] = _ko
+            rec['match_key'] = '|'.join([_ko[:10], _ko[11:16]] + _tail)
+            # the record that moved the time is the one that was wrong, so it goes with the move; the entry below
+            # writes the record the row carried before it
+            rec['kickoff_sources'] = []
+            counts['restored'] += 1
         if rec.get('kickoff_sources'):
             # A row that already carries this very transcription was not recorded by a lane: the previous build put
             # it there and `prev_doc` carries it forward. Measured 2026-12-09T11:23Z, the first build after this
@@ -7585,12 +7603,13 @@ def main(argv=None):
     _repairs = load_kickoff_record_repairs()
     doc['kickoff_record_repairs'] = apply_kickoff_record_repairs(doc['matches'], _repairs)
     print('kickoff record repairs: %d applied of %d entries (%d carried from an earlier build, %d already '
-          'recorded by a lane, %d value differs, %d no row)'
+          'recorded by a lane, %d value differs, %d no row, %d time restored)'
           % (doc['kickoff_record_repairs']['applied'], doc['kickoff_record_repairs']['entries'],
              doc['kickoff_record_repairs']['carried_repaired'],
              doc['kickoff_record_repairs']['skipped_already_recorded'],
              doc['kickoff_record_repairs']['skipped_value_differs'],
-             doc['kickoff_record_repairs']['skipped_no_row']))
+             doc['kickoff_record_repairs']['skipped_no_row'],
+             doc['kickoff_record_repairs'].get('restored', 0)))
     _kp = kickoff_policy.apply(
         doc['matches'],
         kickoff_policy.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json')),

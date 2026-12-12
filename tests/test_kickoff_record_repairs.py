@@ -39,9 +39,16 @@ class TheShippedFile(unittest.TestCase):
         self.assertTrue(listed, "the shipped file names no repair at all")
         self.assertEqual(len(reps), len(listed), sorted(reps))
         for key, e in reps.items():
-            self.assertTrue(e["url"].lower().startswith("https://www.ysscores.com/ar/match/"), key)
             self.assertTrue(e["read_at_utc"].endswith("Z"), key)
             self.assertTrue(e["value_utc"].endswith("Z"), key)
+            if e["kind"] == "restore_time":
+                # 2026-12-12: a restored time is not a page read, so it does not name a match page - it names the
+                # value the row carries now, which is what makes the repair fire on that row and no other. That is
+                # a stricter condition than a page, not a weaker one: an entry without it never moves a time.
+                self.assertTrue(str(e.get("wrong_value_utc") or "").endswith("Z"), key)
+                self.assertNotEqual(e["wrong_value_utc"], e["value_utc"], key)
+                continue
+            self.assertTrue(e["url"].lower().startswith("https://www.ysscores.com/ar/match/"), key)
             self.assertEqual(e["kind"], "own_read", key)
 
     def test_a_half_transcribed_entry_is_dropped_not_applied(self):

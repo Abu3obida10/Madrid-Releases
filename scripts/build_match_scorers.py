@@ -593,14 +593,30 @@ def load_name_map(path=None):
     except (OSError, ValueError):
         return {}, {}
     by_name, by_id = {}, {}
+    # 2026-12-12: `by_id.setdefault(str(aid), v)` kept whichever entry the map listed first when two Latin names
+    # carried one athlete id, so a goal could be named from a coin toss - and nothing counted it. An id that two
+    # spellings claim does not name a player, so it names nobody: the entry is refused, and refused out loud.
+    _refused = {}
     for name, v in (doc.get('names') or {}).items():
         ar = (v.get('ar') or '').strip()
         if not ar or not (name or '').strip():
             continue
         by_name[name.strip().lower()] = v
         aid = v.get('athlete_id')
-        if aid:
-            by_id.setdefault(str(aid), v)
+        if not aid:
+            continue
+        k = str(aid)
+        if k in _refused:
+            continue
+        if k in by_id:
+            if (by_id[k].get('ar') or '').strip() != ar:
+                _refused[k] = (by_id[k], v)
+                by_id.pop(k, None)
+            continue
+        by_id[k] = v
+    if _refused:
+        print('name map: %d athlete id(s) carry two Arabic spellings; not used for naming: %s'
+              % (len(_refused), ', '.join(sorted(_refused))))
     return by_name, by_id
 
 

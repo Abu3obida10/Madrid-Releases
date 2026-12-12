@@ -80,6 +80,7 @@ S_FOTMOB_MATCH = 'FotMob match page'
 S_FOTMOB_TEAM = 'FotMob team page'
 S_FOTMOB_H2H = 'FotMob match page (head-to-head block)'
 S_FILGOAL = 'filgoal match page'
+S_EFA = 'EFA referee appointments (efa.com.eg)'
 S_YS = 'ysscores match page'
 S_CENTRE = 'published match_center.json'
 S_ARCHIVE = '365scores team results (data/team_results_365.json)'
@@ -3283,7 +3284,7 @@ def layer_names_the_referee(row):
     return bool(row.get('referee')) and score is not None and score >= LAYER_MATCH_SCORE_EXACT
 
 
-def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None):
+def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None, ef=None):
     r, prov, sources = {}, {}, []
     fm = referee_facts(lu, vr)
     if fm:
@@ -3356,6 +3357,23 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None):
                                    'the page this name came from is not recorded in the centre'))
         sources.append({'source': S_CENTRE, 'source_url': cp.get('source_url'),
                         'read_at_utc': cp.get('read_at_utc')})
+    if ef:
+        # The Egyptian FA's referees committee states the crew for each match of a day in one article, hours before
+        # the whistle: measured 2026-12-13, the Friday 11/12 article was published 00:50 for 14:30 kickoffs. It is the
+        # official appointment, so its crew rides on the row whenever it names this match - the referee only when no
+        # page has already stated one, because a stated spelling is a stated spelling and this must not churn a value
+        # another source already put on the row. The crew fields are the part no other source we read states at all.
+        crew = {k: ef.get(k) for k in ('assistants', 'fourth', 'var', 'assessor', 'observer') if ef.get(k)}
+        if crew:
+            r['crew'] = crew
+            prov['crew'] = pv(S_EFA, ef.get('source_url'), ef.get('read_at_utc'))
+        if not r.get('name_ar') and ef.get('referee'):
+            r['name_ar'] = ef['referee']
+            r['name_ar_source'] = 'source'
+            r['name_ar_via'] = 'data/efa_referee_appointments.json'
+            prov['name_ar'] = pv(S_EFA, ef.get('source_url'), ef.get('read_at_utc'))
+        sources.append({'source': S_EFA, 'source_url': ef.get('source_url'),
+                        'read_at_utc': ef.get('read_at_utc')})
     if not r:
         return None
     # NAMING RULE: for a person, Arabic only when a source states it. A
@@ -9348,6 +9366,9 @@ def main():
     rows = center.get('matches') or []
     venue_ref = (load('data/match_venue_ref.json') or {}).get('matches') or {}
     fg_pages = (load('data/filgoal_match_pages.json') or {}).get('matches') or {}
+    # The Egyptian FA's own appointment for a match, when it has published one for that day. Read by
+    # scripts/fetch_efa_referees.py, which writes the article url and its read time beside every crew it places.
+    efa_assignments = (load('data/efa_referee_appointments.json') or {}).get('by_match_key') or {}
     h2h = {v['match_key']: v for v in (load('match_h2h.json') or {}).get('fixtures') or [] if v.get('match_key')}
     # the meetings whose competition name match_h2h.json removed by evidence: the carry must not restore it
     h2h_names_dropped = {(m.get('utc'), m.get('home_ar'), m.get('away_ar'))
@@ -9770,7 +9791,8 @@ def main():
                             'read_at_utc': (pr or {}).get('read_at_utc')}])
 
         # ---- referee
-        ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here, layer=ys_layer.get(mk))
+        ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here, layer=ys_layer.get(mk),
+                            ef=efa_assignments.get(mk))
         if not ref and rec.get('referee_ar_absent') in ('not_published', 'removed_generated') \
                 and (prev_row or {}).get('referee'):
             # same as the venue: the name was withdrawn and nothing states a referee this cycle

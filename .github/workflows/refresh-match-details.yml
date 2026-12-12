@@ -111,6 +111,12 @@ jobs:
           # publish nothing - but the freshness guard at the end of this run is what makes a silent no-op fail.
           python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
           python3 scripts/fetch_filgoal_pages.py
+          # 2026-12-13 (parent): the Egyptian FA's appointment for a match day, the only official pre-match referee
+          # for the Egyptian league. It records its own http status - efa.com.eg answers 403 to a plain request from
+          # this sandbox and 200 through a browser session - so a refusal is written in the file and is never read
+          # as "the EFA names no referee". Same rule as the filgoal read above: no `|| true`, because a source read
+          # that fails and passes is how a gap stays invisible.
+          python3 scripts/fetch_efa_referees.py --write
           # Owner 2026-12-08 (parent 00:07): match_h2h.json had not been rebuilt since 05:28Z because nothing in
           # .github/workflows ran build_match_h2h.py at all - the ten-a-cycle cap was never the whole problem, the
           # step did not exist. It runs here, before the details build, so the index this run writes carries the

@@ -42,6 +42,14 @@ DELAY = 0.5
 # reading all of them every run is about 17k page reads a day.
 RECHECK_HOURS = 168
 RECHECK_MAX_AGE_HOURS = 6
+# 2026-12-13 (parent): filgoal prints the referee on a match page only on match day. Measured on the Egyptian
+# fixtures: `RefereeName` is null 40 hours before kickoff (375959, 14/12 15:00Z read 12/12 22:40Z) and stated
+# 8-11 hours before it (375957 read 06:49Z for a 15:00Z kickoff; the 10/12 rows in match_details were read
+# 490-670 minutes out). The six-hour gate above can therefore skip the whole window in which the value first
+# appears: a page read at 06:12Z for an 18:00Z kickoff is not due again until 12:12Z, and a page read at 20:00Z
+# the night before is not due until 02:00Z. A row that has no referee yet is read again as soon as it is inside
+# REFEREE_RECHECK_HOURS, whatever the age of its last read.
+REFEREE_RECHECK_HOURS = 14
 RECHECK_LIMIT = 400
 
 
@@ -158,6 +166,12 @@ def kickoff_dt(row):
         return None
 
 
+def entry_has_referee(entry):
+    """Whether the page stored for this fixture states a referee. The referee is read out of the page's aux
+    block, so an entry with no `aux.referee` is a page that had not printed one yet."""
+    return bool(((entry or {}).get('aux') or {}).get('referee'))
+
+
 def recheck_due(row, entry, now):
     """Inside the week before kickoff, and the entry is old enough to be read again.
 
@@ -176,6 +190,9 @@ def recheck_due(row, entry, now):
     hours_out = (ko - now).total_seconds() / 3600.0
     if hours_out < 0 or hours_out > RECHECK_HOURS:
         return False
+    if not entry_has_referee(entry) and hours_out <= REFEREE_RECHECK_HOURS:
+        # the value this read exists for arrives on match day; see REFEREE_RECHECK_HOURS
+        return True
     # the row's own stamp, not a count of rows: every attempt writes `last_attempt_at` and the `recheck_after`
     # it implies, so the next reader reads the file instead of guessing when this was last tried. An entry
     # written before the stamps existed has no `last_attempt_at` and is due once.

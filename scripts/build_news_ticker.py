@@ -2176,17 +2176,27 @@ def graphic_players_ar_pos(image_path, workdir=None):
                                  capture_output=True, text=True, timeout=120).stdout
         except Exception:
             continue
+        _pass = []
         for run in _ar_lines_from_tsv(tsv, scale):
             name = _arabic_name(run['text'])
             if not name:
                 continue
+            _pass.append(name)
             key = norm(name)
             if key in seen:
                 continue
             seen.add(key)
             pos[name] = (run['cx'], run['cy'])
             out.append(name)
-    return [{'ar': n, 'cx': pos[n][0], 'cy': pos[n][1]} for n in _drop_fragments(out)]
+        # Owner 2026-12-12 (parent 18:19): one lineup read six names of eleven and another read seventeen of
+        # eleven, and neither number says which pass lost the cards. Each pass is printed with what it read, so the
+        # next run answers it from its own log instead of a guess: a pass reading 10-11 of 11 means the join is
+        # leaking, a pass reading 6-8 means the cards are not being read at all - and those are different fixes.
+        print('graphic pass %dx psm %d: %d name(s) read' % (scale, psm, len(_pass)))
+    _final = _drop_fragments(out)
+    print('graphic passes joined: %d distinct name(s) after the union, %d after dropping fragments'
+          % (len(out), len(_final)))
+    return [{'ar': n, 'cx': pos[n][0], 'cy': pos[n][1]} for n in _final]
 
 
 def _drop_fragments(names):

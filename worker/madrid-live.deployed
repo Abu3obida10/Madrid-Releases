@@ -371,7 +371,7 @@ export class Hub{
       return new Response(JSON.stringify(__translateTicks(this.ticks(oq,u.searchParams.get('detail')==='1'))),{headers:{...H,etag}});
     }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
     // path the DO did not know, under a JSON content-type - so a missing file was a silent success for anything
     // that only read the status code, and a JSON parse error for anything that read the body. The root keeps a
@@ -461,6 +461,29 @@ export class Hub{
     for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
       const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
       __r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000))); }
+    /* 2026-12-13 (parent 00:10Z): a LIVE row may not outlive its read. Measured on the 22:11Z served file: the six rows
+       that were genuinely live carried reads 15.7-33.3 min old, and the read lane's own ceiling is 40 GETs x 62 s = 41.3
+       min per hourly pass, so a real live row can sit 41 min without a re-read. The one row that still claimed LIVE at
+       296.6 min (2026-12-12|17:30|ys:101918|ys:101916, 0-1 at 53') had fallen out of the poll and kept its status forever.
+       60 min is 1.45x the lane ceiling and 1.8x the observed max, and catches that row 7x over. A row with no read at all
+       (built from the schedule) is skipped here - it has its own 120 min rule above. */
+    const LIVE_READ_MAX_MIN=60;
+    { const __g={stale_live:0,keys:[]};
+      for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
+        const __s=String(__r.status||'').toUpperCase();
+        if(!(__s==='LIVE'||__s==='HT'||__s==='DELAYED')) continue;
+        const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
+        if(isNaN(__t)) continue;
+        const __age=(now-__t)/60000; if(__age<=LIVE_READ_MAX_MIN) continue;
+        __r.live_read_age_min=Math.round(__age); __r.stale_status_was=__r.status;
+        __r.status='unknown'; __r.status_source='stale_guard'; __r.minute=null; __r.minute_text=null; __r.stale=true;
+        __r.status_text='غير معروف — آخر قراءة أقدم من '+LIVE_READ_MAX_MIN+' دقيقة';
+        __g.stale_live++; if(__g.keys.length<10) __g.keys.push(__k+' @'+Math.round(__age)+'m'); }
+      __g.max_min=LIVE_READ_MAX_MIN; __g.at=now; this.st.tickGuard=__g;
+      const __sig=__g.keys.join(',');
+      if(__g.stale_live&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
+        this.st.err.push({t:now,ch:'live',e:'stale LIVE -> unknown: '+__g.stale_live+' row(s): '+__sig}); }
+      if(!__g.stale_live) this.st.tickGuardSig=''; }
     this.decorate(ms,now,wantDetail);
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
     const out={schema:1,build:'v109',/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
@@ -2007,16 +2030,21 @@ async function __keyBridges(){
 function __tkey(k){ if(!__KB.at) return null; const to=(__KB.map&&__KB.map[k])||(__KB.legacy&&__KB.legacy[k]); return (to&&to!==k)?to:null; }
 function __translateTicks(doc){
   if(!doc||!__KB.at) return doc;
-  const remap=(src)=>{ const dst={}; const applied=[], collided=[]; let untouched=0;
+  const remap=(src)=>{ const dst={}; const applied=[], collided=[], dropped=[]; let untouched=0;
     for(const [k,v] of Object.entries(src||{})){ const to=__tkey(k);
       if(to&&!Object.prototype.hasOwnProperty.call(src,to)&&!Object.prototype.hasOwnProperty.call(dst,to)){ dst[to]=v; applied.push(k+' -> '+to); }
-      else { if(to) collided.push(k); else untouched++; dst[k]=v; } }
-    return {dst,applied,collided,untouched}; };
+      /* 2026-12-13 (parent 00:10Z): a key whose canonical twin is already in the document is the same fixture twice, and the
+         canonical is the one the centre names (match_live). Publishing the twin with its own status is how
+         2026-12-12|17:30|ys:101918|ys:101916 carried LIVE 0-1 at 53' for a match the centre has FT 2-1, read 296 min
+         earlier. The twin is dropped instead: the canonical key is in the same document, so nothing is lost, and no row
+         makes no claim. The count and the pairs ride on ticks_keys so the drop is readable, not silent. */
+      else { if(to){ collided.push(k); dropped.push(k+' -> '+to); } else { untouched++; dst[k]=v; } } }
+    return {dst,applied,collided,dropped,untouched}; };
   const r=remap(doc.matches);
   for(const k of Object.keys(doc.matches||{})) delete doc.matches[k];
   for(const [k,v] of Object.entries(r.dst)) doc.matches[k]=v;
   if(doc.off_list&&Object.keys(doc.off_list).length){ const ro=remap(doc.off_list); for(const k of Object.keys(doc.off_list)) delete doc.off_list[k]; for(const [k,v] of Object.entries(ro.dst)) doc.off_list[k]=v; }
-  doc.ticks_keys={total:Object.keys(doc.matches).length,translated:r.applied.length,collided:r.collided.length,untranslated:r.untouched,map_n:__KB.map_n,legacy_n:__KB.legacy_n,bridges_at:new Date(__KB.at).toISOString(),bridge_error:__KB.error||null,sample_applied:r.applied.slice(0,5),sample_collided:r.collided.slice(0,5)};
+  doc.ticks_keys={total:Object.keys(doc.matches).length,translated:r.applied.length,collided:r.collided.length,untranslated:r.untouched,map_n:__KB.map_n,legacy_n:__KB.legacy_n,bridges_at:new Date(__KB.at).toISOString(),bridge_error:__KB.error||null,sample_applied:r.applied.slice(0,5),sample_collided:r.collided.slice(0,5),duplicate_dropped:r.dropped.length,sample_duplicate:r.dropped.slice(0,5)};
   return doc;
 }
 

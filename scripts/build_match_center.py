@@ -617,9 +617,21 @@ def apply_channels(rec, ch):
         rec['commentator_source_state'] = 'source_not_currently_readable'
     elif rec.get('commentator_source_state') == 'source_not_currently_readable':
         rec.pop('commentator_source_state', None)
-    named_commentator = not_a_placeholder(rec.get('commentator_ar'))
+    # 2026-12-12 (parent): a name in the list is a name. `commentator_ar` is null by design when commentators[]
+    # holds more than one entry, so the state was derived from a field that is empty on purpose, and six rows went
+    # out saying `not_listed` with a commentator printed beside them - the field contradicting the evidence next to
+    # it, which is the exact defect the 2026-12-10 note above this block was written for.
+    _list_names = [c.get('commentator_ar') for c in (rec.get('commentators') or []) if isinstance(c, dict)]
+    named_commentator = (not_a_placeholder(rec.get('commentator_ar'))
+                         or any(not_a_placeholder(n) for n in _list_names))
     if named_commentator:
         rec['commentator_state'] = 'announced'
+        # a reason that says the page printed no name cannot sit beside a name. The page's own answer belongs in
+        # commentator_page_state, which is the field that holds it; state_reason says why the STATE is what it is.
+        if str(rec.get('state_reason') or '').strip():
+            if not rec.get('commentator_page_state'):
+                rec['commentator_page_state'] = 'page_read_no_name'
+            rec.pop('state_reason', None)
     else:
         source_state = str(ch.get('commentator_state') or '').strip()
         carried_state = str(rec.get('commentator_state') or '').strip()
@@ -7586,6 +7598,18 @@ def main(argv=None):
     _cs = COMMENTATOR_STATE_CLEARED
     print('commentator_state: %d row(s) kept their state on their own read | %d cleared (of which %d had evidence)'
           % (_cs['kept_by_own_evidence'], _cs['rows'], _cs['with_evidence']))
+    # 2026-12-12 (parent): a row that carries a name and says it has none is the contradiction the reader sees first.
+    # `disputed` is not one of these: it records that two sources disagree, and a name beside it is the evidence of
+    # the disagreement, not a contradiction.
+    _conf = [m for m in (doc.get('matches') or [])
+             if (not_a_placeholder(m.get('commentator_ar'))
+                 or any(not_a_placeholder((c or {}).get('commentator_ar'))
+                        for c in (m.get('commentators') or []) if isinstance(c, dict)))
+             and str(m.get('commentator_state') or '').strip().lower() not in ('announced', 'disputed')]
+    print('commentator_state_conflicts: %d row(s) carry a name and a state that is not announced' % len(_conf))
+    if _conf:
+        print('::error:: %d row(s) carry a commentator name and a state that says there is none: %s'
+              % (len(_conf), ', '.join('%s x %s' % (m.get('home_ar'), m.get('away_ar')) for m in _conf[:5])))
     if _cs['with_evidence']:
         print('::error:: %d row(s) carried a commentator_state with its own read and lost it - a state with evidence '
               'is not a default' % _cs['with_evidence'])

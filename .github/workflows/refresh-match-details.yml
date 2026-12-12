@@ -58,7 +58,7 @@ jobs:
     needs: gate
     if: always() && needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -89,7 +89,13 @@ jobs:
           # Owner 2026-12-09 (parent): one job, one deadline. The reading stages below share this run's twenty
           # minutes and each takes the smaller of its own cap and the time left, so a stage that runs long leaves
           # the build and the commit their time instead of being killed mid-work by the job's own timeout.
-          export MR_JOB_DEADLINE=$(( $(date +%s) + 1200 ))
+          # Owner 2026-12-12 (parent): the twenty-minute deadline below is what the stages share, and the job cap
+          # above was twenty-five. Step 6 was cut at 24m52s on run 49019098713 with no refusing line, so the run
+          # died on the clock, not on a guard: the five minutes left for the build and the commit were not enough.
+          # Both move together - a job cap above the internal deadline would only let a run idle, and a deadline
+          # above the cap would let the runner kill work the stages still believed they had time for. 2400 + the
+          # same five-minute reserve = 45. Temporary, so the true length of step 6 can be measured once.
+          export MR_JOB_DEADLINE=$(( $(date +%s) + 2400 ))
           git config user.name "madrid-details-bot"
           git config user.email "madrid-details-bot@users.noreply.github.com"
           # Owner 2026-12-07 (parent): the first attempt built on the checkout from job start, which can be many

@@ -524,8 +524,12 @@ FEEDS = [
     # The record lives in DESKS_REMOVED with the address; one entry in this list puts it back if the site opens.
     # الشرق الأوسط: its sport-section feed is stale (newest 26 November), the paper's own feed is live, so the
     # paper is read whole and only a row that names the sport is published.
+    # 2026-12-12 (owner): this address is the whole paper's feed, not a sport desk, and the word filter let four
+    # world-news items through under a channel named sport. The feed tags every item, so the tag decides: sport is
+    # رياضة عالمية or رياضة سعودية and nothing else. A row carrying no tag is not sport, because nothing says it is.
     {'name': 'aawsat_sport', 'name_ar': 'الشرق الأوسط - رياضة',
-     'url': 'https://aawsat.com/feed', 'lang': 'ar', 'publish': True, 'filter_sport': True},
+     'url': 'https://aawsat.com/feed', 'lang': 'ar', 'publish': True, 'filter_sport': True,
+     'sport_category': ('رياضة عالمية', 'رياضة سعودية')},
     # المنتخب المغربي - 30 rows, dated within the hour.
     {'name': 'almountakhab', 'name_ar': 'المنتخب - رياضة',
      # /rss answers a 266-byte HTML meta-refresh page pointing at /feed. It resolves
@@ -3483,8 +3487,13 @@ def parse_feed(xml, src=None, diag=None):
     def _row(title, link, pub, outlet, video=False, summary='', categories=()):
         if src.get('host') and outlet and src['host'].lower() not in outlet.lower():
             return
-        want = (src.get('sport_category') or '').strip()
-        if want and want not in (categories or ()):
+        # A desk can carry more than one sport tag: aawsat files football under both رياضة عالمية and رياضة سعودية,
+        # and a single exact match would keep one and throw the other away. Measured on its own feed 2026-12-12:
+        # 56 items tagged رياضة عالمية and 34 رياضة سعودية, against 29 المشرق العربي and 26 الاقتصاد in the same feed.
+        _w = src.get('sport_category') or ()
+        wants = (_w,) if isinstance(_w, str) else tuple(_w)
+        wants = tuple(w.strip() for w in wants if str(w).strip())
+        if wants and not any(w in (categories or ()) for w in wants):
             # A desk whose address is the whole site's feed is read on its own tag, not on its words. Measured
             # 2026-12-10 06:05Z on the feed aljazeera.net declares on its homepage: 25 items, 7 tagged رياضة and
             # the rest أخبار, سياسة, اقتصاد, صحة, علوم, تكنولوجيا. A row carrying no tag is not sport, because

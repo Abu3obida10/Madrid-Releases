@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """A feed that stopped rebuilding looks exactly like a feed with nothing to say. This tells them apart.
 
+What it costs the worker (2026-12-12, parent): ONE request per run at the default --target (match_details reads
+/v1/file/match_details/index.json). --target all is two, and --target match_center is one. It runs in
+guards-worker.yml, the lane for guards that read the worker, and never on a push.
+
 Parent 2026-12-11 06:47: "حد ٩٠ دقيقة على generated_at بتاع الملف المخدوم من الـworker، مش المحلى. المحلى بيقول إنه
 اتكتب، والمخدوم هو اللى مصطفى شايفه. والرسالة تقول العمر بالدقايق والملف والوقت. ويبقى warning فى دورة البناء
 وفailure فى دورة النشر."

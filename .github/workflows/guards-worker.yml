@@ -36,6 +36,10 @@ jobs:
       # spends with a healthy worker - the budget tests/test_worker_request_budget.py holds these numbers, and a new
       # guard that reads the worker has to declare its own before it can be added here.
       GUARDS: |
+        # 2026-12-12 (parent): both read the worker and ran on every push to main, which is the lane that spends
+        # the budget it is supposed to protect. One request each per run.
+        scripts/freshness_gate.py
+        scripts/feed_freshness_guard.py
         scripts/served_refs_guard.py
         scripts/file_manifest_guard.py
         scripts/check_served.py

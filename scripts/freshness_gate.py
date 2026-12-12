@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """freshness_gate.py - one table, one declared life field per published file.
 
+What it costs the worker (2026-12-12, parent): ONE request per run. Six distinct urls are read, and five of them are
+raw.githubusercontent, which costs the worker nothing; the sixth is /live_ticks.json. It runs in guards-worker.yml,
+the lane for guards that read the worker, and never on a push.
+
 Why this exists
 ---------------
 A file that does not republish when nothing changed is healthy. A gate that measures

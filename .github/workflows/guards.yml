@@ -114,7 +114,6 @@ jobs:
         # gate on its updated_at calls a healthy quiet file dead - and a false alarm is how a real
         # one stops being read. Every file declares its life field here; a file that declares none
         # is refused, not guessed. match_stats sat 13.87 h on 2026-12-10 and nothing complained.
-        scripts/freshness_gate.py
         scripts/identity_guard.py
         scripts/lineup_coords_guard.py
         # 2026-12-10: `rows` is the one field the lineups screen reads to draw its bands, and it reads `count`
@@ -174,7 +173,6 @@ jobs:
         scripts/publish_guard.py
         # 2026-12-11: the freshness of a published file measured on the field that means alive for THAT file.
         # It runs bare, it exits 0 on today's tree, and nothing called it: a guard with no call site is a file.
-        scripts/feed_freshness_guard.py
         # 2026-12-11 (owner): `live_news.json` had not been written since 2026-12-06T15:47:41Z and nothing noticed,
         # because the workflow that writes it had `total_count: 0` - its `schedule:` block was commented out. Every
         # guard in this lane judged the files a lane produces; not one asked whether the lane had ever run, and a file

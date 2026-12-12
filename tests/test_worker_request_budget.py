@@ -69,6 +69,13 @@ def worker_budget():
             21, 'the FEEDS list plus one absent path; owner 2026-12-09 kept this one as it is'),
         'file_manifest_guard.py': (1, 'one /v1/files request'),
         'served_refs_guard.py': (1, 'one /v1/files request'),
+        # 2026-12-12 (parent): both read the worker and neither said what it cost, so the lane that spends the budget
+        # could not price them. Counted from the code, not estimated: freshness_gate reads six urls of which five are
+        # raw.githubusercontent and one is /live_ticks.json; feed_freshness_guard reads one file at its default target.
+        'freshness_gate.py': (1, 'one /live_ticks.json read; the other five registry urls are raw.githubusercontent '
+                                 'and cost the worker nothing'),
+        'feed_freshness_guard.py': (1, 'one /v1/file/match_details/index.json read at the default --target; '
+                                       '--target all would be two, and the lanes run the default'),
     }
 
 

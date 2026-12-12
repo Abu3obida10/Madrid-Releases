@@ -203,8 +203,22 @@ def main(argv):
                 '§B7 channels[] regressed: %d row(s) carried the array in the last audit, %d now' % (was, now))
 
     marked = {n: f for n, f in report['files'].items() if isinstance(f, dict) and f.get('state_contract')}
+    # The denominator (§12.3): a file that carries `state_contract` has claimed the contract, so a break in it is a
+    # verdict. A file without the marker is measured and not judged - its breaks are a to-do list, not a violation -
+    # and a guard that prints `refused N` over both is a number with no denominator, which is what the owner called
+    # a number that is not a number.
+    outside = {n: f for n, f in report['files'].items()
+               if isinstance(f, dict) and not f.get('state_contract')}
+    refused_under = sorted(n for n, f in marked.items() if f.get('breaks'))
+    refused_outside = sorted(n for n, f in outside.items() if f.get('breaks'))
     report['totals'] = {
         'files': len(report['files']),
+        'files_judged': len(report['files']),
+        'files_under_contract': len(marked),
+        'files_not_applicable': len(outside),
+        'accepted_under_contract': len(marked) - len(refused_under),
+        'refused_under_contract': len(refused_under),
+        'refused_not_applicable': len(refused_outside),
         'files_with_a_state_field': sum(1 for f in report['files'].values() if isinstance(f, dict) and f.get('distinct_state_values')),
         'marked_migrated': len(marked),
         'files_breaking_a_clause': sum(1 for f in report['files'].values() if isinstance(f, dict) and f.get('breaks')),
@@ -235,20 +249,42 @@ def main(argv):
             f = report['files'][name]
             if isinstance(f, dict) and f.get('breaks'):
                 print('  ! %s: %s' % (name, ' | '.join(f['breaks'])))
-        judged = t['files']
-        refused = t['files_breaking_a_clause']
         no_array = sum(f.get('channel_without_array', 0) for f in report['files'].values() if isinstance(f, dict))
-        print('judged %d · accepted %d · refused %d · channel_without_array %d'
-              % (judged, judged - refused, refused, no_array))
-        print('RESULT: %s' % ('CLEAN' if not refused else 'BREAKS'))
+        # Every number here carries its denominator (§12.3). `judged` alone was the defect: 79 files read, 0 of them
+        # claiming the contract, printed as `refused 48` - which reads like 48 violations and is really 48 to-dos.
+        print('judged %d · judged_under_contract %d · not_applicable %d'
+              % (t['files_judged'], t['files_under_contract'], t['files_not_applicable']))
+        if not t['files_under_contract']:
+            print('  !! judged_under_contract 0: no published file carries `state_contract`, so this guard is judging '
+                  'nothing yet. Everything below is a measurement, not a verdict (§12.1).')
+        print('under the contract: accepted %d · refused %d'
+              % (t['accepted_under_contract'], t['refused_under_contract']))
+        print('not applicable: %d file(s) · %d breaking a clause (measured, not judged: no marker, no claim)'
+              % (t['files_not_applicable'], t['refused_not_applicable']))
+        print('channel_without_array %d' % no_array)
+        if t['refused_under_contract']:
+            verdict = 'BREAKS'
+        elif t['refused_not_applicable']:
+            # Not CLEAN: nothing was violated, but 48 files are still outside the contract and saying "clean" over
+            # them is the same silence as a guard green over nothing.
+            verdict = 'NOT_MIGRATED'
+        else:
+            verdict = 'CLEAN'
+        print('RESULT: %s' % verdict)
 
-    if args.enforce:
-        bad = [n for n, f in marked.items() if f.get('breaks')]
-        if bad:
-            for name in bad:
-                print('::error::%s claims state_contract %r and breaks: %s'
-                      % (name, marked[name].get('state_contract'), ' | '.join(marked[name]['breaks'])))
-            return 1
+    # A file that claims the contract and breaks it fails at once, `--enforce` or not: it is a regression, and it is
+    # the first of the two classes in §12.2 - a regression needs nothing from anybody, so it waits for nothing.
+    if refused_under:
+        for name in refused_under:
+            print('::error::%s claims state_contract %r and breaks: %s'
+                  % (name, marked[name].get('state_contract'), ' | '.join(marked[name]['breaks'])))
+        return 1
+    if args.enforce and refused_outside:
+        # `--enforce` never covered these and does not start now: the marker is the claim (§9), and a file that has
+        # not claimed the contract cannot be refused for breaking it. The count is printed so a lane running with the
+        # flag still sees what is left outside, which is the migration's number, not this guard's verdict.
+        print('--enforce: %d file(s) with no `state_contract` marker break a clause and are not enforced '
+              '(the marker is the claim, §9)' % len(refused_outside))
     return 0
 
 

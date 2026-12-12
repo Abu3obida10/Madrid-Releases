@@ -117,3 +117,66 @@ class TheChannelsArray(unittest.TestCase):
                 self.assertTrue(any('§B7' in b for b in breaks), breaks)
             finally:
                 G.ROOT = old_root
+
+
+class TheVerdict(unittest.TestCase):
+    """§12.3: every number carries its denominator, and `CLEAN` is never printed over files outside the contract."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.mkdtemp()
+        self.old_root = G.ROOT
+        G.ROOT = self.tmp
+
+    def tearDown(self):
+        import shutil
+        G.ROOT = self.old_root
+        shutil.rmtree(self.tmp)
+
+    def write(self, name, doc):
+        import json
+        with open(os.path.join(self.tmp, name), 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh)
+
+    def run_guard(self, *args):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = G.main(list(args))
+        return code, buf.getvalue()
+
+    def test_a_file_with_no_marker_is_not_migrated_and_never_clean(self):
+        self.write('a.json', DOC)
+        code, out = self.run_guard('--file', 'a.json')
+        self.assertIn('judged 1 · judged_under_contract 0 · not_applicable 1', out)
+        self.assertIn('RESULT: NOT_MIGRATED', out)
+        self.assertNotIn('RESULT: CLEAN', out)
+        self.assertEqual(code, 0)
+
+    def test_the_guard_says_out_loud_that_it_is_judging_nothing(self):
+        self.write('a.json', DOC)
+        _code, out = self.run_guard('--file', 'a.json')
+        self.assertIn('judging nothing yet', out)
+
+    def test_a_marked_file_that_breaks_fails_without_enforce(self):
+        self.write('a.json', dict(DOC, state_contract='state-contract/1'))
+        code, out = self.run_guard('--file', 'a.json')
+        self.assertIn('judged_under_contract 1', out)
+        self.assertIn('under the contract: accepted 0 · refused 1', out)
+        self.assertIn('RESULT: BREAKS', out)
+        self.assertIn('::error::a.json claims state_contract', out)
+        self.assertEqual(code, 1)
+
+    def test_a_file_that_breaks_nothing_is_clean(self):
+        self.write('a.json', {'items': [{'title': 'a'}]})
+        code, out = self.run_guard('--file', 'a.json')
+        self.assertIn('RESULT: CLEAN', out)
+        self.assertEqual(code, 0)
+
+    def test_enforce_does_not_hold_an_unmarked_file_to_the_contract(self):
+        # the marker is the claim (§9): --enforce says how many files are still outside, and refuses none of them.
+        self.write('a.json', DOC)
+        code, out = self.run_guard('--file', 'a.json', '--enforce')
+        self.assertIn('1 file(s) with no `state_contract` marker break a clause and are not enforced', out)
+        self.assertEqual(code, 0)

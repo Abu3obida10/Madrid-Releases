@@ -1763,7 +1763,11 @@ def resolve_status(rec, now):
     a kickoff still ahead is not_started, and anything the row cannot settle stays null with its reason named, because
     a guessed not_started on a match that has ended is a card showing a kickoff time for a game that is over.
     """
-    raw = str(rec.get('status') or '').strip()
+    # 2026-12-11 (state contract §4.1b): the channels lane's corroboration axis is `kickoff_time_sources` - a
+    # `status` is the lifecycle, and this is not one. The old field name is still read for one cycle, because a
+    # row served from a file built before the rename carries the label under `status`, and dropping the read
+    # would silently stop translating those rows. It goes when the last lane has republished.
+    raw = str(rec.get('kickoff_time_sources') or rec.get('status') or '').strip()
     low = raw.lower()
     label = KICKOFF_LABELS.get(low) or rec.get('kickoff_state')
     if low in APP_STATUSES:

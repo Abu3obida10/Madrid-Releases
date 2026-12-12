@@ -106,7 +106,7 @@ def from_centre(r):
         # kickoff_sources, which every reader takes for a list of reads and every `isinstance(x, dict)` filter
         # therefore skipped. The map keeps its own name; the field holds the reads.
         'kickoff_source_times': {'match_center': kick} if kick else {},
-        'status': status,
+        'kickoff_time_sources': status,
         'status_ar': status_ar,
         # a row filled from the projection says so where the user-facing label would otherwise leave a gap
         'status_note_ar': None if status != NO_READ_WORDS[0] else

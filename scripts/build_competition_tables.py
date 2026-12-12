@@ -1045,6 +1045,11 @@ def scorers_rows(rows, source, arabic=True):
             'player_id': _pid or None,
             'player_id_source': _pid_source or None,
         })
+        # The id the row arrived with, kept on the published row. On the 365 path the athlete id is already in
+        # `player_id`; a row that reached this file through ysscores carries no 365 athlete id at all, and its
+        # ysscores id is the only identity it has - fill_photos_from_ys reads it here.
+        if r.get('ys_player_id'):
+            out[-1]['ys_player_id'] = str(r['ys_player_id'])
     correct_team_names(out)
     return out
 
@@ -3509,6 +3514,119 @@ def fill_missing_photos(doc, fetcher=None):
     return filled
 
 
+YS_PLAYER_PAGE = 'https://www.ysscores.com/ar/player/%s/x'
+YS_PLAYER_IMG = 'imgs.ysscores.com/player/'
+YS_PHOTO_CACHE = os.path.join(ROOT, 'data', 'ys_player_photos.json')
+YS_PHOTO_MISS_RETRY_S = 7 * 24 * 3600
+
+
+def ys_player_photo(pid, page=None):
+    """The photo ysscores carries for one athlete id, or None when it carries none.
+
+    The athlete page prints its own picture as og:image, keyed by the id in the url. Measured 2026-12-12 on seven ids
+    across the three competitions that reach this file through ysscores: every page's og:image answered HTTP 200
+    (23,190 to 620,432 bytes) and its <title> named the same player the row names. A placeholder is not a photo, so
+    `no_player` is refused exactly as `photo_or_none` refuses it.
+    """
+    pid = str(pid or '').strip()
+    if not pid.isdigit():
+        return None
+    if page is None:
+        try:
+            req = urllib.request.Request(quote_url(YS_PLAYER_PAGE % pid),
+                                         headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                page = r.read().decode('utf-8', 'replace')
+        except Exception:                       # noqa: BLE001  a page that does not answer fills nothing
+            return None
+    m = re.search(r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', page or '')
+    url = (m.group(1).strip() if m else '')
+    if YS_PLAYER_IMG not in url:
+        return None
+    return photo_or_none(url)
+
+
+def load_ys_photo_cache():
+    try:
+        d = json.load(open(YS_PHOTO_CACHE, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def save_ys_photo_cache(cache):
+    try:
+        os.makedirs(os.path.dirname(YS_PHOTO_CACHE), exist_ok=True)
+        tmp = YS_PHOTO_CACHE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(cache, f, ensure_ascii=False, sort_keys=True, indent=1)
+        os.replace(tmp, YS_PHOTO_CACHE)
+    except (IOError, OSError):
+        pass
+
+
+def fill_photos_from_ys(doc, fetcher=None, cache=None, now=None):
+    """Give a row the photo its own source carries, for the athlete id the row came from.
+
+    Three competitions reach this file through ysscores and carry no 365 athlete id - كأس ألمانيا, كأس العالم تحت
+    17 سنة and دوري البطولة الإنجليزي - so `fill_missing_photos` has nothing to look up on 365: measured
+    2026-12-12, stats_365(28) answers no athlete table at all and the other two answer tables whose names are spelled
+    differently from the carrier's, so a name-and-club match fills none of their 47 published rows while every one of
+    those rows carries the ysscores id it arrived with. That id's page answers with the player's own photo, so the
+    photo is read from the id rather than guessed from a name.
+
+    Nothing is invented: a row with no ysscores id, a page that does not answer, a placeholder, or an id that is not a
+    number leaves `photo` exactly as it was. A miss is remembered for a week so a player the source has no picture of
+    does not cost a request every cycle, and the cache lives beside the other build state in data/.
+    """
+    fetch = fetcher or ys_player_photo
+    cache = load_ys_photo_cache() if cache is None else cache
+    stamp = int(now if now is not None else time.time())
+    filled = 0
+    touched = False
+    for _name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        for key in ('scorers', 'assists'):
+            for r in (rec.get(key) or []):
+                if not isinstance(r, dict) or r.get('photo'):
+                    continue
+                pid = str(r.get('ys_player_id') or '').strip()
+                if not pid.isdigit():
+                    continue
+                hit = cache.get(pid)
+                if isinstance(hit, dict) and hit.get('photo'):
+                    url = photo_or_none(hit['photo'])
+                    if url:
+                        r['photo'] = url
+                        r['photo_source'] = 'ysscores athlete page, the id the row arrived with'
+                        filled += 1
+                    continue
+                if isinstance(hit, dict) and hit.get('miss_at'):
+                    if stamp - int(hit['miss_at']) < YS_PHOTO_MISS_RETRY_S:
+                        continue
+                try:
+                    url = photo_or_none(fetch(pid))
+                except Exception:               # noqa: BLE001
+                    url = None
+                touched = True
+                if url:
+                    r['photo'] = url
+                    r['photo_source'] = 'ysscores athlete page, the id the row arrived with'
+                    cache[pid] = {'photo': url, 'read_at': stamp}
+                    filled += 1
+                else:
+                    cache[pid] = {'miss_at': stamp}
+        if filled and 'scorers' in rec:
+            rec['photos_filled'] = sum(1 for x in (rec.get('scorers') or [])
+                                       if isinstance(x, dict) and x.get('photo_source'))
+    if cache is not None and touched:
+        save_ys_photo_cache(cache)
+    if filled:
+        print('photos: %d row(s) given the photo ysscores carries for the id they arrived with' % filled)
+    return filled
+
+
 def fix_unattributed_source(doc, fetcher=None):
     """A row that names a source must come from a URL of that source that names the competition.
 
@@ -3589,6 +3707,7 @@ def main():
     pref = survivor_map(st)
     annotate([sc], prefer=pref)
     fill_missing_photos(sc)
+    fill_photos_from_ys(sc)
     fix_unattributed_source(sc)
     made, filled = mirror_aliases(sc)
     print('aliases: %d spelling(s) given a competition\'s rows, %d empty entry(ies) filled' % (made, filled))

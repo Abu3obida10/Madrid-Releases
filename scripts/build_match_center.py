@@ -3332,6 +3332,42 @@ def load_referee_fill():
     return {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
 
 
+def load_referee_ar_filled(path=None):
+    """Latin referee name -> the Arabic spelling read off a live page, or {} when the file is absent.
+
+    2026-12-12 (parent): in a 72-hour window 47 fixtures carried a referee, 36 had both spellings and 11 had the Latin
+    only, so those 11 printed a Latin name inside an Arabic screen. Each entry in this file was read from a page today
+    and carries that page; nothing here is a transliteration and nothing is guessed.
+    """
+    path = path or os.path.join(ROOT, 'referee_ar_filled.json')
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return {str(k).strip(): str(v).strip() for k, v in (doc or {}).items() if k and v}
+
+
+def apply_referee_ar_lookup(rec, table):
+    """Fill an empty referee_ar from the map, keyed by the Latin name exactly as the centre carries it.
+
+    It fills an empty field and never replaces a name that is already there, and it does nothing when the Latin name is
+    not in the map - a referee named wrong is worse than one absent, because nobody can tell it is wrong.
+    """
+    if (rec.get('referee_ar') or '').strip():
+        return 0
+    latin = (rec.get('referee_latin') or '').strip()
+    if not latin:
+        return 0
+    value = table.get(latin)
+    if not value or not ARABIC_RE.search(value):
+        return 0
+    rec['referee_ar'] = value
+    rec['referee_ar_provenance'] = {'source': 'referee_ar_filled.json', 'source_label': 'referee_ar_filled.json',
+                                    'key': latin}
+    return 1
+
+
 def apply_referee_fill(rec, rf):
     """A referee read off the fixture's own page, written with the page it came from and the page's referee id.
 
@@ -5940,6 +5976,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     prev_rows = prev_doc.get('matches') or []
     idx = Index(prev_rows)
     vf_by_key = load_venue_fill()
+    _ref_ar_filled = load_referee_ar_filled()
     rf_by_key = load_referee_fill()
     ca_by_key = load_commentator_absent()
     fg_commentators = load_filgoal_commentators()
@@ -6058,6 +6095,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        apply_referee_ar_lookup(rec, _ref_ar_filled)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
@@ -6117,6 +6155,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        apply_referee_ar_lookup(rec, _ref_ar_filled)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))

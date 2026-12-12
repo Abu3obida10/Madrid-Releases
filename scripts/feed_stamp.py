@@ -166,6 +166,27 @@ def reapply_team_names_on_tables(doc):
     return changed, stamped, len(touched)
 
 
+def reapply_glyph_text(doc, name=None):
+    """Write every string in the document in the letters the UI font can draw, before it is saved.
+
+    Owner 2026-12-12 (parent): five codepoints the published data shows have no glyph in the three Tajawal
+    faces the app draws with, so Android fills each one from the platform face and the letter comes out in
+    another weight and shape inside the word. The fix he chose is normalisation in the data, not a fourth font
+    (the APK is 5.5 MB against a 5.6 MB ceiling). `glyph_text.py` owns the rules; this is where they run.
+
+    It lives here, beside `reapply_team_names`, for the reason that pass lives here: 45 writers call
+    `save_feed`, and a rule that only the writer that remembered it applies is not a rule. A lane added
+    tomorrow inherits it without knowing it exists.
+
+    It runs before the body comparison below, so a save whose only change is a folded letter moves the version
+    marker like any other content change, and a save that folds nothing keeps the marker it had.
+    """
+    if doc is None:
+        return None
+    import glyph_text  # local: this module is imported by every writer, and the rules are only needed at a save
+    return glyph_text.normalize_doc(doc, name)
+
+
 # A generated file whose rows a scope rule can drop keeps a record of what the write dropped, beside it, in the
 # same commit. Owner 2026-12-10 (parent): "one writer" was a comment in the code and the file had thirteen writers,
 # because a rule that lives in a comment is not a rule. The declaration is required where the write happens: a call
@@ -276,6 +297,13 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
         # printed on every channels write, zero included: the first time a lane writes over a decided name has to
         # show up as a line in that lane's log, not as a number found two days later by a measurement.
         print('  names from the table at save: %d value(s) changed' % named)
+    glyphs = reapply_glyph_text(doc, os.path.basename(str(path)))
+    if glyphs and glyphs.get('values'):
+        # printed on every save that folds something, and silent when it folds nothing: the count is the only
+        # record that a lane's text was rewritten on the way out.
+        print('  glyph normalisation at save: %d value(s) changed (%s)'
+              % (glyphs['values'], ', '.join('%s %d' % (rule, slot['values'])
+                                             for rule, slot in glyphs['rules'].items() if slot['values'])))
     before = _load(path)
     narrow = content or (lambda d: d)
     changed = before is None or (narrow(_without_read_clock(body(before)))

@@ -4945,6 +4945,31 @@ def apply_details_coaches(rec, dc):
 COMMENTATOR_HORIZON_DAYS = 7
 
 
+# A field that names a language is not a name. Measured on the centre at 16:31:45Z: `commentator_ar` held
+# «تعليق انجليزي» on one row - a description of the broadcast, printed in the slot where a person's name goes, so
+# the card read "commentator: English commentary". The value is a finding worth keeping, in the field that says what
+# it is; the name field goes empty and the row says no Arabic commentator was listed.
+COMMENTATOR_LANGUAGE_WORDS = ('تعليق انجليزي', 'تعليق إنجليزي', 'تعليق انجل', 'تعليق عربي', 'بدون تعليق',
+                              'لا يوجد معلق', 'غير معروف', 'english commentary', 'arabic commentary')
+
+
+def a_language_is_not_a_name(rec):
+    """Move a language description out of the name field. Returns 1 when the row changed."""
+    value = str(rec.get('commentator_ar') or '').strip()
+    if not value:
+        return 0
+    low = value.lower()
+    if not any(w in low for w in COMMENTATOR_LANGUAGE_WORDS):
+        return 0
+    rec['commentator_language_note'] = value
+    rec['commentator_ar'] = None
+    if not str(rec.get('commentator_state') or '').strip():
+        rec['commentator_state'] = 'not_listed'
+    rec['commentator_name_refused'] = ('the source named a language, not a person: kept in '
+                                       'commentator_language_note, removed from the name field')
+    return 1
+
+
 def _outside_commentator_horizon(rec, now=None):
     """Whether this fixture's kickoff is further out than the horizon the commentator lane reads."""
     k = str((rec or {}).get('kickoff_utc') or '')
@@ -8107,6 +8132,9 @@ def main(argv=None):
     # published rows, each printed with its keys:
     #   channel_lost   the row published a channel and this build publishes none
     #   state_backwards  a fixture outside the read horizon was relabelled as one the source answered about
+    _lang = sum(a_language_is_not_a_name(r) for r in (doc.get('matches') or []))
+    print('commentator name field: %d row(s) held a language instead of a name of %d walked, moved to '
+          'commentator_language_note' % (_lang, len(doc.get('matches') or [])))
     _held_ch, _held_state = carry_forward_regressions(prev_doc.get('matches'), doc.get('matches') or [])
     print('carried forward from the previous published rows: channel_ar kept on %d row(s), state kept on %d row(s)%s%s'
           % (len(_held_ch), len(_held_state),

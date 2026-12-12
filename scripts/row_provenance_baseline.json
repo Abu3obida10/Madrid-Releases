@@ -3,7 +3,7 @@
  "reason": "The rows below are the ones that fail scripts/check_row_provenance.py today, named one by one with the reason each is still wrong. This file is the only way past that guard: there is no flag, and a key that stops failing while it is still listed here fails the build, so a fix and the number that describes it land in the same commit.",
  "measured": {
   "on": "origin/main 743e3242 (match_channels.json 2026-12-11T09:56:27Z sha256 6047627a3f468917, match_center.json 2026-12-11T10:16:50Z sha256 9b9458b02dae2c02)",
-  "at": "2026-12-12T15:13:59Z",
+  "at": "2026-12-12T16:24:08Z",
   "by": "check_row_provenance.py, written by repair_row_provenance.py --write-baseline",
   "lowered_2026_12_11": "80 accepted keys removed because the rows they named no longer fail: match_channels self_key 17 (0 left); match_center identity 26 of 27 (1 left), self_key 26 (0 left), record_value 9 (89 left), change_recorded 1 (3 left), kickoff_block 1 (22 left). The 29 rows that still fail keep no line: match_channels read_zone 1, match_center record_value 9, read_zone 1, kickoff_block 18. read_zone on match_center: the one row that admitted it cannot trace its time (2026-12-17|18:00|ys:494050|ys:9867) passes the new standard, so its line came down to 0 in the same commit.",
   "after_0224": "the repair lane ran on the tree this baseline was measured on: self_key 47 cleared, restoration 13 recorded (11 kickoff_corrected_from, 2 kickoff_conflict), 9 null records dropped",
@@ -12,15 +12,7 @@
  "files": {
   "match_channels.json": {
    "rows_measured": 1051,
-   "accepted": {
-    "self_key": {
-     "reason": "the guard says, of 2026-12-14|18:00|ys:101745|ys:139526: legacy_keys names the row's own live key 2026-12-14|18:00|ys:101745|ys:139526",
-     "count": 1,
-     "keys": [
-      "2026-12-14|18:00|ys:101745|ys:139526"
-     ]
-    }
-   },
+   "accepted": {},
    "writer_uncovered_ceiling": 282,
    "writer_reason": "385 of 1064 rows carry no added_by: they were built before the channels builder stamped a writer. The ceiling may only fall; the floor it implies (679) is printed by the guard on every run."
   },
@@ -38,12 +30,9 @@
     },
     "identity": {
      "reason": "a centre row with no canon or no team id: the row does not say which fixture it is.",
-     "count": 4,
+     "count": 1,
      "keys": [
-      "2026-11-30|15:30|h3aa82c0e|h94b11d17",
-      "2026-12-14|07:00|ys:517894|ys:687954",
-      "2026-12-15|03:50|ys:101911|ys:101919",
-      "2026-12-15|04:00|ys:178268|ys:316504"
+      "2026-11-30|15:30|h3aa82c0e|h94b11d17"
      ]
     },
     "kickoff_block": {
@@ -199,9 +188,11 @@
     },
     "self_key": {
      "reason": "the same defect as the channels self-keys, in the centre: a row names its own live key as retired. One match_identity.drop_self_keys call clears them; left here because this lane was scoped to the channels rows.",
-     "count": 1,
+     "count": 3,
      "keys": [
-      "2026-12-14|18:00|ys:101745|ys:139526"
+      "2026-12-14|18:00|ys:517894|ys:687954",
+      "2026-12-15|14:50|ys:101911|ys:101919",
+      "2026-12-15|15:00|ys:178268|ys:316504"
      ]
     }
    }

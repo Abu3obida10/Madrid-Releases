@@ -365,6 +365,48 @@ def plan(rows, listings, competition_hours=None, pins=None):
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': reason, 'entry': entry})
             continue
+        # Owner 2026-12-12 (parent 17:44): one source does not replace a time that more than one source recorded.
+        # Measured today on three fixtures: Pyramids v National Bank 18:00Z -> 07:00Z, Al Hazem v Al Qadsiah
+        # 14:50Z -> 03:50Z, El Gouna v Abu Qir 15:00Z -> 04:00Z - each moved by one read with
+        # kickoff_state single_source, source_count 1, and no conflict raised. An eleven-hour move is not a
+        # correction; it is a zone read as another zone, so a gap that large is refused with its reason whether or
+        # not the counts would allow it.
+        _old_n = int(r.get('kickoff_source_count') or len(r.get('kickoff_sources') or []) or 0)
+        _new_n = 1 if str(entry.get('url') or '').strip() else 0
+        _gap = gap_minutes(r.get('kickoff_utc'), ko)
+        if not backed and _new_n < _old_n:
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got.get('read_at_utc'),
+                                   'listing': got.get('url'), 'entry': entry,
+                                   'why': ('this listing says %s and the row says %s, and the row\'s time is backed '
+                                           'by %d source(s) against this read\'s %d: one source does not replace a '
+                                           'time that more than one recorded' % (ko, r.get('kickoff_utc'), _old_n, _new_n))})
+            continue
+        # A row whose time no source backs is a seed nobody read: the comment above keeps that case correctable at
+        # any gap, because the other side is not a second source disagreeing. The gap rule is for a recorded
+        # time, which is the case that moved eleven hours today.
+        # Owner 2026-12-12 (parent 17:44, rule 1): if the page printed the same clock as last time and only the zone
+        # the reader converted it in changed, the time must not move. Measured today on three fixtures: `raw_clock`
+        # stayed "10:00 ص" through both reads while source_display_zone went America/Los_Angeles to Asia/Riyadh and
+        # value_utc went 18:00Z to 07:00Z. That is not a read; it is the same stored clock re-interpreted, and the
+        # zone came from the reader's locale rather than the page.
+        _old_clock = next((x.get('raw_clock') for x in (r.get('kickoff_sources') or [])
+                           if isinstance(x, dict) and x.get('value_utc') == r.get('kickoff_utc')), None)
+        if (not backed and _old_clock and str(entry.get('raw_clock') or '').strip() == str(_old_clock).strip()
+                and _gap is not None and _gap != 0):
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got.get('read_at_utc'),
+                                   'listing': got.get('url'), 'entry': entry,
+                                   'why': ('the page printed the same clock as the read that set this time (%s) and '
+                                           'only the zone it was converted in changed, so the time stays at %s: '
+                                           're-interpreting a stored clock in another zone is not a new reading'
+                                           % (_old_clock, r.get('kickoff_utc')))})
+            continue
+        if not backed and _old_n and _gap is not None and abs(_gap) > KICKOFF_GAP_ZONE_MINUTES:
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got.get('read_at_utc'),
+                                   'listing': got.get('url'), 'entry': entry,
+                                   'why': ('this listing says %s and the row says %s, a move of %d minutes: a gap '
+                                           'that large is a zone read as another zone, not a correction, so the time '
+                                           'stays and the reading is recorded here' % (ko, r.get('kickoff_utc'), _gap))})
+            continue
         complete = all(str(entry.get(f) or '').strip() for f in ('url', 'read_at_utc', 'value_utc'))
         if not backed and not complete:
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
@@ -388,6 +430,10 @@ def plan(rows, listings, competition_hours=None, pins=None):
         out['corrections'].append(_corr)
     return out
 
+
+# Owner 2026-12-12: past this, a move is a timezone read as another timezone. The three fixtures that
+# moved eleven hours today were 660 minutes each, all with source_count 1 against a recorded time.
+KICKOFF_GAP_ZONE_MINUTES = 360
 
 READS_KEPT = 5
 

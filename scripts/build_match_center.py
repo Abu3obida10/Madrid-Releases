@@ -3028,6 +3028,73 @@ SCORE_UNVERIFIED_ALLOWED = frozenset((
 ))
 
 
+# 2026-12-12 (parent): the channels lane owns the channel state and publishes it as an export
+# (`channel-state-export/1`). The centre copies it and never invents one. Measured on the centre at 16:55:05Z:
+# 392 of 441 rows carried a `channel_state` with no read time behind it, and 382 disagreed with the lane - so
+# `not_published_yet` sat on 369 rows that either had been read or had never been read, and a screen cannot tell
+# "not announced yet" from "nobody looked" when the row itself does not know.
+CHANNEL_STATE_EXPORT = os.path.join(ROOT, 'data', 'channel_state_export.json')
+CHANNEL_STATE_EXPORT_MAX_HOURS = 3
+CHANNEL_STATE_WORDS = ('announced', 'not_announced_yet', 'foreign_only', 'no_source_page', 'not_read', 'source_stale')
+
+
+def apply_channel_state_export(rows, now=None):
+    """Copy `channel_state` and its read stamp from the lane's export. Returns counts and the guard's failures.
+
+    A row the export does not carry is `not_read`, not whatever word it carried before: an old word is a claim
+    about a read, and this build has none for that fixture. A missing or stale export makes every row
+    `source_stale`, because the one file that can say the state is not the file we have.
+    """
+    now = now or now_utc()
+    try:
+        with open(CHANNEL_STATE_EXPORT, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        doc = None
+    age = None
+    if doc:
+        age = _hours_since(now, doc.get('generated_at_utc'))
+    stale = doc is None or age is None or age > CHANNEL_STATE_EXPORT_MAX_HOURS
+    by_key = {}
+    if doc and not stale:
+        for r in (doc.get('rows') or []):
+            if isinstance(r, dict) and r.get('match_key'):
+                by_key[r['match_key']] = r
+    counts = {'from_export': 0, 'not_read': 0, 'source_stale': 0, 'no_stamp': 0}
+    missing_stamp = []
+    for rec in rows:
+        if stale:
+            rec['channel_state'] = 'source_stale'
+            rec['channel_state_read_at'] = None
+            counts['source_stale'] += 1
+        else:
+            src = by_key.get(rec.get('match_key'))
+            word = str((src or {}).get('channel_state') or '').strip()
+            if src and word in CHANNEL_STATE_WORDS:
+                rec['channel_state'] = word
+                rec['channel_state_read_at'] = src.get('channel_state_read_at')
+                counts['from_export'] += 1
+            else:
+                rec['channel_state'] = 'not_read'
+                rec['channel_state_read_at'] = None
+                counts['not_read'] += 1
+        rec['channel_state_source'] = 'channels_lane'
+        # `not_read` is the one word that says there is no read, so it carries no stamp by design; `source_stale`
+        # means the file that would say is not the one we have. Every other word is a claim about a read and needs
+        # the time of that read beside it.
+        if rec.get('channel_state') not in ('not_read', 'source_stale') and not str(
+                rec.get('channel_state_read_at') or '').strip():
+            counts['no_stamp'] += 1
+            missing_stamp.append(rec.get('match_key'))
+    print('channel_state from the lane export (%s, %s hours old): %d row(s) of %d walked, not_read %d, '
+          'source_stale %d' % ('missing' if doc is None else 'present',
+                               ('%.1f' % age) if age is not None else '?',
+                               counts['from_export'], len(rows), counts['not_read'], counts['source_stale']))
+    print('channel_state guard: %d row(s) carry a state with no read stamp%s'
+          % (counts['no_stamp'], (' (' + ', '.join(missing_stamp[:5]) + ')') if missing_stamp else ''))
+    return counts, missing_stamp
+
+
 def annotate_score_source_state(rows):
     """score_source_state on every row: sourced | unverified | none.
 
@@ -8184,6 +8251,7 @@ def main(argv=None):
     # published rows, each printed with its keys:
     #   channel_lost   the row published a channel and this build publishes none
     #   state_backwards  a fixture outside the read horizon was relabelled as one the source answered about
+    _cs_counts, _cs_missing = apply_channel_state_export(doc.get('matches') or [])
     _lang = sum(a_language_is_not_a_name(r) for r in (doc.get('matches') or []))
     print('commentator name field: %d row(s) held a language instead of a name of %d walked, moved to '
           'commentator_language_note' % (_lang, len(doc.get('matches') or [])))

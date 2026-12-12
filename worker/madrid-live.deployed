@@ -260,12 +260,16 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T01:18Z#idle-live-freshness';
+const BUILD='2026-12-13T01:24Z#debug-computes-ticks-keys';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
 // body so an unchanged decision set does not re-serialise 8 MB on every request.
 let MCB=null, MCBAt=0, CBODY=null;
+// 2026-12-13 (parent 01:20): the key-translation audit was computed on every /live_ticks.json and thrown away.
+// A field the code builds and the diagnosis never shows is the same defect as a field the code never builds -
+// it makes a healthy payload read as an old one. The last computed audit is kept here and /debug reports it.
+let __TK=null;
 async function mcBase(now){
   if(MCB&&now-MCBAt<120e3) return MCB;
   try{ const j=await __jget(MC,now,0); if(j&&Array.isArray(j.matches)){ MCB=j; MCBAt=now; } }catch(e){}
@@ -393,7 +397,7 @@ export class Hub{
       }catch(e){
         const __m=String((e&&e.stack)||(e&&e.message)||e).slice(0,300);
         this.st.err.push({t:Date.now(),ch:'live_ticks',e:__m.slice(0,60)});
-        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,centre_skipped:(__KB&&__KB.centre_skipped)||null,ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
+        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,centre_skipped:(__KB&&__KB.centre_skipped)||null,ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
       }
     }
     if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
@@ -2180,6 +2184,7 @@ function __translateTicks(doc){
   for(const [k,v] of Object.entries(r.dst)) doc.matches[k]=v;
   if(doc.off_list&&Object.keys(doc.off_list).length){ const ro=remap(doc.off_list); for(const k of Object.keys(doc.off_list)) delete doc.off_list[k]; for(const [k,v] of Object.entries(ro.dst)) doc.off_list[k]=v; }
   doc.ticks_keys={total:Object.keys(doc.matches).length,translated:r.applied.length,collided:r.collided.length,untranslated:r.untouched,map_n:__KB.map_n,legacy_n:__KB.legacy_n,bridges_at:new Date(__KB.at).toISOString(),bridge_error:__KB.error||null,sample_applied:r.applied.slice(0,5),sample_collided:r.collided.slice(0,5),duplicate_dropped:r.dropped.length,sample_duplicate:r.dropped.slice(0,5)};
+  __TK=doc.ticks_keys;
   return doc;
 }
 

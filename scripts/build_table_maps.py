@@ -233,6 +233,49 @@ def build(files, scope_date, now):
     # an id carried by more than one distinct team name set stays; ambiguity is per NAME
     ambiguous = {shown.get((k, i), k): sorted(c) for k, c in ((k, v) for k, v in names.items()) for i in [next(iter(c))] if len(c) > 1}
 
+    # 2026-12-13 (parent 01:21): an Arabic name that reaches more than one id is not always two clubs. Two of the
+    # shapes measured on origin/main are defects in this index, not ambiguity, and neither can be settled by a guess:
+    #   * two different names sharing the same id pair (اتحاد العاصمة and ريال باماكو both listed [101628, 1426272]) -
+    #     one id cannot be two clubs;
+    #   * an id no centre row uses while the name resolves to one id in every row (الهلال السعودي listed
+    #     [102769, 2529], every row 2529).
+    # An id that is contradicted or unused is removed from the index rather than kept as a candidate, and every
+    # removal is counted. What the rows themselves settle is written to resolved_by_competition: name + the
+    # competition the row carries -> the one id those rows use. The old keys are untouched so a reader of the old
+    # shape keeps working; this only adds.
+    _centre_by_name = {}
+    for _m in (mc.get('matches') or []):
+        for _side in ('home', 'away'):
+            _n = _m.get(_side + '_ar')
+            _t = _m.get(_side + '_team_id')
+            _c = _m.get('competition_ar')
+            if _n and _t is not None and _c:
+                _centre_by_name.setdefault(_n, collections.Counter())[(str(_t), _c)] += 1
+    resolved_by_competition = {}
+    ids_removed = {}
+    for _name, _cands in ambiguous.items():
+        _used = _centre_by_name.get(_name) or collections.Counter()
+        _ids_in_rows = {_t for (_t, _c) in _used}
+        _unused = [i for i in _cands if i not in _ids_in_rows]
+        if _unused and len(_ids_in_rows) == 1:
+            ids_removed[_name] = {'removed': _unused, 'kept': sorted(_ids_in_rows),
+                                  'why': 'no match_center row uses this id for this name; every row uses the kept one'}
+        for (_t, _c), _n in _used.items():
+            resolved_by_competition.setdefault(_name, {})[_c] = {'team_id': _t, 'rows': _n}
+    # an id carried by two different names is a contradiction: it is dropped from both
+    _by_id = collections.defaultdict(set)
+    for _name, _cands in ambiguous.items():
+        for _i in _cands:
+            _by_id[_i].add(_name)
+    for _i, _ns in _by_id.items():
+        if len(_ns) > 1:
+            for _name in _ns:
+                ids_removed.setdefault(_name, {'removed': [], 'kept': [], 'why': ''})
+                if _i not in ids_removed[_name]['removed']:
+                    ids_removed[_name]['removed'].append(_i)
+                ids_removed[_name]['why'] = ('id %s is carried by %d different names (%s); one id cannot be two clubs, '
+                                             'so it is dropped rather than guessed' % (_i, len(_ns), ', '.join(sorted(_ns))))
+
     # -------- coverage on scope
     def covered(m, lmap, use_names):
         c = m.get('competition_ar'); e = lmap.get(c)
@@ -292,7 +335,17 @@ def build(files, scope_date, now):
     team_out_doc = {'schema': 1, 'generated_at': now, 'scope_date': scope_date,
                     'name_layer': 'every name match_center.json publishes, not only the scope dates',
                     'rule': 'name -> team_id when exactly one id carries that normalised name, or when match_center itself uses the name beside exactly one id (the other ids are written as refused, and the name is listed in unresolved with them). Ambiguous or unknown names with no centre use stay unresolved with their candidates. team_id is the id used by team_crests.json ys_team_id and by match_table.json rows.',
-                    'resolved': team_out, 'unresolved': unresolved, 'ambiguous_names_in_index': ambiguous, 'name_fills_for_dropped_teams': fills, 'index_teams': len(teams_idx),
+                    'resolved': team_out, 'unresolved': unresolved, 'ambiguous_names_in_index': ambiguous,
+                    'resolved_by_competition': resolved_by_competition,
+                    # the same map with the contradicted and unused ids taken out. A name whose every candidate was
+                    # removed but whose own rows settle it keeps the id those rows use - an empty list would say
+                    # "unresolved" about a name the published feed already answers.
+                    'ambiguous_names_in_index_cleaned': {
+                        _n: ([i for i in _c if i not in ((ids_removed.get(_n) or {}).get('removed') or [])]
+                             or sorted({_v['team_id'] for _v in (resolved_by_competition.get(_n) or {}).values()}))
+                        for _n, _c in ambiguous.items()},
+                    'ambiguous_ids_removed': ids_removed,
+                    'name_fills_for_dropped_teams': fills, 'index_teams': len(teams_idx),
                     'joins_refused': refused_joins,
                     'joins_refused_rule': 'a row another lane joins to the centre by match_key contributes its names only when those names fit the centre row: a name this index already ties to another team id is a contradiction and the row is refused with the reason written here, never silently dropped'}
     summary = {'scope_date': scope_date, 'matches': len(scope), 'before_ids_only': cov_before, 'after': len(proven),
@@ -302,7 +355,10 @@ def build(files, scope_date, now):
                'ids_refused_by_the_centre': sum(1 for e in unresolved if e.get('status') == 'refused_centre_use'),
                'joins_refused': len(refused_joins),
                'not_covered_reasons': dict(reasons),
-               'matches_unlocked_if_names_filled': sum(unlock.values()), 'unlock_by_table': unlock, 'dropped_teams': len(fills), 'dropped_with_one_arabic_name': sum(1 for f in fills.values() if f['proposed_name_ar']), 'competitions_resolved': sum(1 for e in league.values() if e['status'] == 'resolved'), 'competitions_total': len(league)}
+               'matches_unlocked_if_names_filled': sum(unlock.values()), 'unlock_by_table': unlock, 'dropped_teams': len(fills), 'dropped_with_one_arabic_name': sum(1 for f in fills.values() if f['proposed_name_ar']), 'competitions_resolved': sum(1 for e in league.values() if e['status'] == 'resolved'), 'competitions_total': len(league),
+               'ambiguous_names': len(ambiguous),
+               'resolved_by_competition': len(resolved_by_competition),
+               'ambiguous_ids_removed': sum(len(v.get('removed') or []) for v in ids_removed.values())}
     return team_out_doc, league_out, summary
 
 

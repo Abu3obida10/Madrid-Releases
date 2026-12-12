@@ -136,8 +136,12 @@ def main():
     if a.write and add:
         doc.setdefault('channels', []).extend(add)
         doc['channels'].sort(key=lambda c: str(c.get('channel_id') or ''))
-        doc['updated'] = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
-        json.dump(doc, open(a.registry, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        # 2026-12-13 (owner): this wrote the registry with json.dump and stamped `updated` by hand, so the commit
+        # that added M+ Vamos at 21:42:08Z moved `updated` and left `updated_at` standing at 20:30:00Z - the same
+        # file naming two instants for one write, and a reader checking `updated_at` calling a current file stale.
+        # save_feed moves every stamp name the file carries, together, and only when the body changed.
+        from feed_stamp import save_feed
+        save_feed(a.registry, doc)
         out['rows_after'] = len(doc['channels'])
     if a.json:
         print(json.dumps(out, ensure_ascii=False))

@@ -144,7 +144,10 @@ def main():
                            why='this script emits %d channels and the file holds %d' % (len(rows), len(live)))
             return 2
         write_attempt(doc, nonnull(doc), False)
-        json.dump(doc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        # 2026-12-13 (owner): one writer for the stamp. A direct json.dump here would let this script - the one that
+        # runs with --replace-registry - publish the registry with a stamp its own body did not move.
+        from feed_stamp import save_feed
+        save_feed(OUT, doc)
         print('written', OUT)
     print(' '.join('%s=%s' % (k, v) for k, v in doc['counts'].items()))
     return 0

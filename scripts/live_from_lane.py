@@ -33,6 +33,7 @@ import row_change  # value change vs shape change, two different stamps
 import score_source  # a score names its source, and a pre-seed marker goes when the row is fed
 import live_scope  # match_live publishes the matches the app shows, and nothing else
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
+from live_job import tick_minute  # one reading of "the minute as a number", shared with the lane's own writer
 import resolve_channel_ids as R
 from net_url import quote_url  # noqa: E402
 
@@ -59,6 +60,32 @@ LANE_STALE_S = 300
 # A live file whose rows did not change is still rewritten now and then, because a header left untouched for hours
 # is the same lie in slower motion. Thirty minutes bounds it without turning an idle lane into a commit every run.
 HEADER_MAX_DRIFT_S = 1800
+
+
+def check_minutes(rows):
+    """Refuses the write when any row's `minute` is not a number, and says how many rows it walked.
+
+    2026-12-12 (owner): the served file carried `"18'"` in `minute`, and the app reads that field with
+    `toIntOrNull()`. The number was in the file, written in a shape nothing could read. A warning here would ship
+    the same row again; the write stops instead, and the count is printed either way so a guard that walked
+    nothing cannot read as a guard that passed.
+    """
+    seen = bad = numbers = none = 0
+    for row in rows or []:
+        seen += 1
+        m = row.get('minute')
+        if m is None:
+            none += 1
+        elif isinstance(m, bool) or not isinstance(m, int):
+            bad += 1
+            if bad <= 10:
+                print('::error::minute is not a number on %s: %r' % (row.get('key') or row.get('id'), m))
+        else:
+            numbers += 1
+    if bad:
+        raise SystemExit('refused write: %d row(s) carry a minute that is not a number, of %d walked' % (bad, seen))
+    print('minute fields: %d rows walked, %d carry a number, %d carry none' % (seen, numbers, none))
+    return seen
 
 
 def parse_utc(s):
@@ -978,9 +1005,16 @@ def apply_lane(live, lane, now_iso):
         if st == 'FT':
             row['status'], row['minute'] = 'finished', None
         elif st in ('LIVE', 'HT'):
-            was_ht = row.get('minute') == 'HT'
+            # 2026-12-12 (owner): `minute` is a number field and the app reads it with `toIntOrNull()`, so "18'"
+            # read as null and the card lost its clock the moment the tick aged past its two-minute window. The
+            # printed text is kept beside it in `minute_text`, which is where a display value belongs.
+            was_ht = row.get('minute_text') == 'HT'
             row['status'] = 'live'
-            row['minute'] = 'HT' if st == 'HT' else (t.get('minute_text') or None)
+            if st == 'HT':
+                row['minute'], row['minute_text'] = None, 'HT'
+            else:
+                row['minute'] = tick_minute(t.get('minute_text'))
+                row['minute_text'] = t.get('minute_text')
             if st == 'HT' and not was_ht:
                 # Owner 2026-12-07 (parent): the lane reports a status, not an event, so the end of the first half
                 # has no event of its own and nothing could announce it. The mirror records the transition and says
@@ -1708,6 +1742,7 @@ def main():
           '%d (that field is not published, so this is every scored row)'
           % (live['rows_scored_without_a_read'], len(live.get('rows') or []),
              live['rows_scored_state_not_sourced']))
+    check_minutes(live.get('rows') or [])
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

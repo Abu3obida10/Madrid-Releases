@@ -15,7 +15,10 @@ class T(unittest.TestCase):
                 'confidence': {'score': 'single'}, 'status_source': '365scores'}}}
         self.assertEqual(apply_lane(live, lane, 'N'), 1)
         r = live['rows'][0]
-        self.assertEqual((r['status'], r['minute'], r['score_home'], r['score_away']), ('live', "35'", 3, 0))
+        self.assertEqual((r['status'], r['minute'], r['score_home'], r['score_away']), ('live', 35, 3, 0))
+        # 2026-12-12 (owner): `minute` is the number the app reads with `toIntOrNull()`; the source's printed
+        # form is kept beside it, where a display value belongs.
+        self.assertEqual(r['minute_text'], "35'")
         self.assertEqual((r['channel_ar'], r['commentator_ar']), ('X', 'Y'))
     def test_disputed_keeps_score(self):
         live = {'rows': [row('a', score_home=1, score_away=1)]}
@@ -280,7 +283,9 @@ class HalfTimeMarker(unittest.TestCase):
         live = {'rows': [row('a', status='live', minute="45'")]}
         apply_lane(live, self.lane('HT'), '2026-12-07T15:00:05Z')
         r = live['rows'][0]
-        self.assertEqual(r['minute'], 'HT')
+        # half time is a state, not a minute: `minute` stays a number field and `minute_text` carries the word
+        self.assertIsNone(r['minute'])
+        self.assertEqual(r['minute_text'], 'HT')
         marks = [m for m in r.get('derived_markers') or [] if m['type'] == 'half_time']
         self.assertEqual(len(marks), 1)
         m = marks[0]

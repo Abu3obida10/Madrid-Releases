@@ -3445,6 +3445,22 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
                                                   'read_at_utc': photos.get('read_at_utc')})
     if out.get('name_ar') or out.get('name_latin'):
         out['source_kind'] = coach_route(FILGOAL_PUBLISHER) if fg_name else ROUTE_TEAM_OVERVIEW
+    # Owner rule 2026-12-12 (parent): a coach read off a team overview page is whoever is in charge now, not the man
+    # who took this match. Measured on the served tree: of the 14 coach cells printing Latin only in the next 72h,
+    # 6 came off a team page and those are exactly the fixtures where filgoal's own match page named a different
+    # man. So the row says which route it came by, and when the match page did not name him the cell publishes
+    # nothing with a reason instead of a name that may be the wrong man. The dropped values stay on the row.
+    _lat = (out.get('provenance') or {}).get('name_latin') or {}
+    _lat_url = _lat.get('value_source_banned_was') or _lat.get('source_url') or ''
+    out['coach_source'] = ('match_page' if '/match/' in _lat_url else
+                           'team_page' if '/teams/' in _lat_url else 'unrecorded')
+    if out['coach_source'] == 'team_page' and not fg_name:
+        _dropped = {k: out.pop(k) for k in ('name_latin', 'name_ar', 'name_ar_source') if out.get(k)}
+        if _dropped:
+            out['coach_dropped'] = {'reason': 'coach_source_team_page', 'values': _dropped}
+        out['coach_absent'] = 'coach_source_team_page'
+        out['name_ar_absent'] = 'not_published'
+        out.pop('source_kind', None)
     return out or None
 
 

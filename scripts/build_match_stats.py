@@ -151,6 +151,28 @@ def move_state(entry, old, new):
     entry['state'] = new
 
 
+def say_why_there_is_no_id(entry, old, attempt):
+    """A row with no match id says which of two things is true: nobody asked, or the source was asked and had none.
+
+    Owner 2026-12-12 (parent): the public word for this row was one token, `no_source_id`, and it covered both. The
+    two send a reader to different places - one is a gap of ours, the other is a limit of the source - and a counter
+    that adds them answers neither question. Measured on the served file at 2026-12-12T12:37:07Z: 19 rows with no id,
+    15 of them asked on 2026-12-10 and answered `no_team_ids` (data/fotmob_id_fixes.json carries the attempt and its
+    time), 4 never attempted at all. The attempt is the record: an entry with a status is an answer, no entry is a
+    question nobody asked.
+    """
+    status = str((attempt or {}).get('status') or '').strip()
+    if status:
+        move_state(entry, old, 'no_fotmob_id')
+        entry['id_absent'] = status
+        entry['id_attempted_at_utc'] = (attempt or {}).get('attempted_at_utc')
+        return 'no_fotmob_id'
+    move_state(entry, old, 'not_attempted')
+    entry['id_absent'] = 'not_attempted'
+    entry.pop('id_attempted_at_utc', None)
+    return 'not_attempted'
+
+
 def move_row_state(row, new):
     """Record a state change on a kept row, outside the read loop.
 
@@ -1541,11 +1563,17 @@ def main():
     # and only where it replaces the id it was found for (or fills a hole): anything else is a conflict
     # and is reported, never applied.
     fixes = {}
+    id_attempts = {}
     try:
         fx = json.load(open(os.path.join(ROOT, 'data', 'fotmob_id_fixes.json'), encoding='utf-8'))
         for fk, fv in (fx.get('matches') or {}).items():
             if fv.get('status') == 'found' and fv.get('verified') and fv.get('new_id'):
                 fixes[str(fk)] = fv
+            # every attempt is kept, not only the ones that found an id: the ones that did not are the answer a
+            # row with no id has to publish (`no_team_ids`, `not_found`) together with when it was asked.
+            if fv.get('status'):
+                id_attempts[str(fk)] = {'status': fv.get('status'),
+                                        'attempted_at_utc': fv.get('attempted_at_utc')}
     except Exception as e:
         print('WARN fotmob_id_fixes.json unreadable (%s): verified ids not applied' % e)
     applied, conflicts = [], []
@@ -1818,7 +1846,7 @@ def main():
             continue
 
         if not mid:
-            move_state(entry, old, 'no_fotmob_id')
+            say_why_there_is_no_id(entry, old, id_attempts.get(key) or id_attempts.get(key_raw))
             continue
         if (old.get('state') == 'id_unverified'
                 and str(old.get('fotmob_match_id') or '') == str(mid)):

@@ -798,7 +798,7 @@ RECORDED_FILES = frozenset({
 READ_FILES = frozenset({
     "match_center.json", "match_stats.json", "live_ticks.json", "team_crests.json", "player_names_ar.json",
     "channels_frequencies.json", "news.json", "sources.json", "diagnostics.json", "quran_hafs.json",
-    "hisn_al_muslim.json", "ibtihalat.json", "radios.json", "reciters.json", "prayer_times.json",
+    "hisn_al_muslim.json", "ibtihalat.json", "radios.json", "reciters.json",
     "competition_scorers.json", "competition_standings.json", "update.json",
 })
 

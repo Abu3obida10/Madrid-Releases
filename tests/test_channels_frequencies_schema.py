@@ -12,7 +12,11 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = json.load(open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8'))
 CHANNELS = DOC['channels']
-KINDS = {'tv', 'app', 'terrestrial'}
+# Owner 2026-12-12 (parent): `discovered` is the fourth kind, and it means what it says - the guide listed the
+# channel and the registry cannot say what it is. It is not `tv` (which would claim it is television) and it is
+# not null (which would hide the channel). A discovered row is the only non-app row allowed a `platform`, and
+# that platform is always the word `unknown`, so the value states the gap instead of standing in for a fact.
+KINDS = {'tv', 'app', 'terrestrial', 'discovered'}
 POSITIONS = {'26.0E', '25.5E', '13.0E', '7.0W', '7.3W', '8.0W', '42.0E'}
 LINE_FIELDS = ('satellite', 'position', 'frequency', 'polarity', 'symbol_rate', 'fec', 'system',
                'encryption', 'sources', 'status')
@@ -23,8 +27,22 @@ class Registry(unittest.TestCase):
         self.assertEqual([c['channel_ar'] for c in CHANNELS if c.get('kind') not in KINDS], [])
 
     def test_only_a_platform_carries_a_service_name(self):
+        # an app carries the platform it runs on; a discovered row carries the word `unknown` and nothing else.
         self.assertEqual([c['channel_ar'] for c in CHANNELS
-                          if bool(c.get('platform')) != (c.get('kind') == 'app')], [])
+                          if bool(c.get('platform')) != (c.get('kind') in ('app', 'discovered'))], [])
+
+    def test_a_discovered_row_says_unknown_and_never_a_platform(self):
+        """Owner 2026-12-12 (parent): the fourth kind may carry a platform field, and the only value it may hold
+        is `unknown`. A discovered row that named a platform would be claiming a fact the listing never gave."""
+        bad = [c['channel_ar'] for c in CHANNELS
+               if c.get('kind') == 'discovered' and c.get('platform') != 'unknown']
+        self.assertEqual(bad, [], 'a discovered row named a platform instead of unknown: %s' % bad)
+
+    def test_a_discovered_row_carries_no_frequency_and_no_verification(self):
+        """A listing is not a verification: a discovered row has no satellite line and no source count."""
+        bad = [c['channel_ar'] for c in CHANNELS
+               if c.get('kind') == 'discovered' and (c.get('satellites') or c.get('source_count'))]
+        self.assertEqual(bad, [], 'a discovered row claims evidence it does not have: %s' % bad)
 
     def test_an_app_carries_no_frequency(self):
         self.assertEqual([c['channel_ar'] for c in CHANNELS

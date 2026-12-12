@@ -10262,6 +10262,13 @@ def main():
                                                           'form', 'h2h', 'stats')):
             unread += 1
             continue
+        # 2026-12-12 19:52 (parent): the index row copies `doc['absent']` here, and the pass that writes why a
+        # referee is missing runs later - at the document funnel, after the index has already been written. So the
+        # reason reached the document and never the index, `coverage_lost` read the index and saw 203 rows that lost
+        # a referee without saying anything, and refused the write: the deep dataset has not published since
+        # 12:26:50Z. The reason is written before the copy now. The funnel still calls the same pass; it returns 0
+        # on a row that already says why.
+        say_why_a_referee_block_is_missing(doc)
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),

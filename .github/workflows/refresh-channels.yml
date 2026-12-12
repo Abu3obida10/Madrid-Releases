@@ -99,8 +99,13 @@ jobs:
               rage = (now - datetime.datetime.fromisoformat(run['created_at'].replace('Z', '+00:00'))).total_seconds() / 60
               print('%-10s %-22s %-9s %-8s %s %s' % (name, last, '%.0f' % fage if fage is not None else '?', '%.0f' % rage,
                                                     run.get('conclusion') or run.get('status'), wf))
-              if rage > 3 * cadence:
-                  red.append('%s: %s last ran %.0f minutes ago, three cadences of %d' % (name, wf, rage, cadence))
+              # 2026-12-12 (parent): the stats lane's freshness is the age of match_stats.json - the file the app
+              # reads, which is what stats_age reports - so that is the verdict for it. The run is printed beside it
+              # for information. A GitHub-side refusal on the worker's debug field is not this lane's failure.
+              judge = fage if (name == 'stats' and fage is not None) else rage
+              if judge > 3 * cadence:
+                  red.append('%s: %s %s %.0f minutes ago, three cadences of %d'
+                             % (name, wf, 'file is' if judge is fage else 'last ran', judge, cadence))
               elif (run.get('conclusion') or '') not in ('success', '') and run.get('status') == 'completed':
                   red.append('%s: %s last run ended %s' % (name, wf, run.get('conclusion')))
           if red:

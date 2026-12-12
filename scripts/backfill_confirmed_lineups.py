@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import build_expected_lineups as bx  # noqa: E402  POSITION labels and the shared counts, so the two writers agree
 import name_script  # noqa: E402  which script a published name is written in
 import lineup_order  # noqa: E402  display order: goalkeeper first, never the order the source listed
+import publish_guard  # noqa: E402  a page this repo may not cite cannot be the page a sheet is published on
 
 POSITION = bx.POSITION
 SOURCE = 'lineups-shard'
@@ -144,8 +145,12 @@ def side_script(starters):
     return 'mixed'
 
 
-def side_from_shard(side, team_name_ar, read_at):
-    """One side of a shard, in the shape `expected_lineups.json` publishes, with its display order fixed."""
+def side_from_shard(side, team_name_ar, read_at, page=None):
+    """One side of a shard, in the shape `expected_lineups.json` publishes, with its display order fixed.
+
+    2026-12-13 (audit): the page is resolved by `row_from_shard` and handed in. It used to be read off the side, and a
+    shard states it once at the top, so 21 published sides carried an XI and no source_url at all.
+    """
     if not isinstance(side, dict):
         return None
     starters = [player_row(p) for p in side.get('starters') or [] if isinstance(p, dict)]
@@ -164,7 +169,7 @@ def side_from_shard(side, team_name_ar, read_at):
         'status': 'confirmed',
         'status_label_ar': 'مؤكدة',
         'source': SOURCE,
-        'source_url': side.get('source_url'),
+        'source_url': side.get('source_url') or page,
         # 2026-12-11: `normalise` returns a rounded float, so an int-only test would call a converted side
         # undrawable. A number is a position; the conversion has already refused anything else.
         'has_field_positions': all(isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
@@ -181,8 +186,20 @@ def row_from_shard(centre_row, shard, read_at):
     """The published row for one fixture, or (None, why)."""
     if str(shard.get('lineup_type') or '') != 'standard':
         return None, 'shard is %s, not an announced sheet' % shard.get('lineup_type')
-    home = side_from_shard(shard.get('home'), centre_row.get('home_ar'), read_at)
-    away = side_from_shard(shard.get('away'), centre_row.get('away_ar'), read_at)
+    # 2026-12-13 (audit): a sheet publishes with the page it was read from, or it does not publish. The page is the
+    # side's own first and the shard's second; a sheet whose only page is one this repo may not cite (FotMob) leaves
+    # the fixture with a written reason instead of eleven names nobody can point at.
+    page = shard.get('source_url')
+    pages = {}
+    for side in ('home', 'away'):
+        url = (shard.get(side) or {}).get('source_url') or page
+        if not url:
+            return None, 'no page: the shard names no source_url for %s' % side
+        if publish_guard.is_banned_source(url):
+            return None, 'not_permitted_source: %s is the only page this sheet was read from' % url
+        pages[side] = url
+    home = side_from_shard(shard.get('home'), centre_row.get('home_ar'), read_at, pages['home'])
+    away = side_from_shard(shard.get('away'), centre_row.get('away_ar'), read_at, pages['away'])
     if not (home and away):
         return None, 'shard does not hold eleven starters on both sides'
     scripts = {s['name_script'] for s in (home, away)}

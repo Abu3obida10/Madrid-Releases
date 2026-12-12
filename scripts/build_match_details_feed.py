@@ -8402,6 +8402,13 @@ def lineups_carried(lineup_entry, absent):
                 'no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state %s)'
                 % (s.get('status') or 'unknown'))
             continue
+        # 2026-12-13 (audit): 21 published documents carried a confirmed XI and no page - the lineup lane wrote the
+        # URL off the side and the shard states it once at the top. A sheet publishes with the page it was read from
+        # or it does not publish: the fixture keeps a written reason instead of eleven names nobody can point at.
+        if not s.get('source_url'):
+            absent['lineups_' + side] = (
+                'no_page: expected_lineups.json carries this XI with no source_url, so it is not published')
+            continue
         out[side] = {'team_ar': s.get('team_name_ar'), 'formation': s.get('formation'),
                      'status': s.get('status'), 'status_label_ar': s.get('status_label_ar'),
                      'source': s.get('source'), 'source_url': s.get('source_url'),

@@ -1,0 +1,39 @@
+--- /tmp/worker_live.mjs	2026-12-12 11:01:40.926895207 +0200
++++ /tmp/worker_pin2.mjs	2026-12-12 11:01:40.927673148 +0200
+@@ -637,16 +637,33 @@
+       // at the same kickoff. A near miss stays unpinned and is logged as rejected, so a missing score can be read
+       // off pinLog instead of guessed at.
+       let pinned=0; const ev=[];
++      // 2026-12-12 (parent): the pin was first-come per fixture. The first row to reach a game took it and the next
++      // row was pushed onto its neighbour - measured on 226 historical pins, exactly one pin had a rival fixture
++      // scoring the same game higher (0.92 against our 0.70), and that is the row that published Saburtalo 0-1 for
++      // Trabzonspor. Every candidate pair is now ranked together and the highest score claims its game first.
++      // PIN_NAME_MIN and PIN_NAME_MARGIN are unchanged: this changes the order of the claims, not who may claim,
++      // and a fixture whose game is taken is left unpinned and logged rather than handed a weaker one.
++      const cands=new Map();
+       for(const f of need){
+         const c=[];
+         for(const g of games){ if(MAP365[g.id]) continue; const ko=Date.parse(g.startTime||''); if(!isFinite(ko)) continue;
+           if(!(g.statusGroup===3||ko>now-10*60e3)) continue; if(Math.abs(f.ko-ko)>20*60e3) continue;
+           const h=arNameSim(f.har,g.homeCompetitor&&g.homeCompetitor.name), a=arNameSim(f.aar,g.awayCompetitor&&g.awayCompetitor.name);
+-          const sum=h+a; if(sum>0) c.push({id:g.id,sum,h,a,g}); }
+-        c.sort((p,q)=>q.sum-p.sum); if(!c.length) continue;
++          const sum=h+a; if(sum>0) c.push({id:g.id,sum,h,a,g,f}); }
++        if(!c.length) continue;
++        c.sort((p,q)=>q.sum-p.sum);
+         const best=c[0], second=c[1]?c[1].sum:0;
+         if(best.sum<PIN_NAME_MIN||best.sum-second<PIN_NAME_MARGIN){ if(ev.length<20) ev.push({key:f.key,rejected:best.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100}); continue; }
+-        const k0=f.key, g=best.g;
++        cands.set(f.key,c);
++      }
++      const queue=[]; for(const c of cands.values()) queue.push(c[0]);
++      queue.sort((p,q)=>q.sum-p.sum);
++      const claimed=new Set();
++      for(const best of queue){
++        const f=best.f, k0=f.key, g=best.g;
++        if(claimed.has(k0)) continue;
++        if(MAP365[g.id]){ claimed.add(k0); if(ev.length<20) ev.push({key:k0,rejected:best.id,sum:Math.round(best.sum*100)/100,skipped:'game_taken'}); continue; }
++        claimed.add(k0);
+         for(const [id,kk] of Object.entries(MAP365)){ if(kk===k0&&+id!==g.id){ delete MAP365[id]; if(st.dyn) delete st.dyn[k0]; } }
+         st.dyn=st.dyn||{}; st.dyn[k0]=g.id; MAP365[g.id]=k0; REV=null; pinned++;
+         if(st.mapLog) st.mapLog.pin=(st.mapLog.pin||0)+1;

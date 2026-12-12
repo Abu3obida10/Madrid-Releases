@@ -402,7 +402,13 @@ def main():
     for r in center:
         k = r['match_key']
         e = idx.get(k) or {}
-        if e.get('file'):
+        # 2026-12-12 (parent): a lineup file skipped the fixture before any attempt, so a match whose sheet was
+        # already read never got a match id - and the stats lane needs that id for a different reason than the
+        # lineup lane does. Measured on the served files: of the 4 fixtures with no fotmob_match_id whose clubs both
+        # carry an id in fotmob_team_ids.json, 2 were never attempted, both because they had a lineup file. The
+        # lineup and the id are two facts, and having one does not answer the other. A fixture that has both is
+        # still skipped, so the queue does not grow a second time for rows nothing is missing on.
+        if e.get('file') and stats.get(k):
             continue
         if e.get('error') or e.get('lineup_type') in (None, 'none') or not stats.get(k):
             row = dict(r)

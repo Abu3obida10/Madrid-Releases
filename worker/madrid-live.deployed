@@ -404,7 +404,7 @@ export class Hub{
       // release, alpha25/alpha26, preview-*, live-score-from-lane, match-details-lane, standings-wip) - so the
       // honest change is removal, not a second meaning for the same word. Freshness has its own fields: `stale`,
       // `score_read_age_s`, `read_at_utc`, and `stale` already says so for a live row past 180 s.
-      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE'}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null)}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -728,6 +728,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     try{
       const games=await this.pinGames(now);
       if(!games.length) return;
+      // 2026-12-13 (parent): the pin matched on a kickoff tolerance and a similarity between Arabic names, and that
+      // pair could not tell two fixtures in the same competition at the same minute apart - it read 365scores
+      // 4828867 (Saportalo v Red Star) for Trabzonspor v Yablonec and published 0-1 on a match that ended 2-0.
+      // The crosswalk the id path already uses is fetched here so a pin can be checked by team id before it is
+      // written. It is cached 30 minutes by xwalk(), so this costs a request, not a request per fixture.
+      const xw=await xwalk(now);
       const idsFor=new Map(); for(const [id,k] of Object.entries(MAP365)){ if(!idsFor.has(k)) idsFor.set(k,[]); idsFor.get(k).push(+id); }
       const liveIds=new Set((games||[]).filter(g=>g.statusGroup===3).map(g=>g.id));
       const need=(st.fx||[]).filter(f=>{
@@ -737,11 +743,33 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         return !ids.some(id=>liveIds.has(id));
       });
       st.pinDbg=(st.fx||[]).filter(f=>f.ko>now-4*3600e3&&f.ko<now+6*3600e3).slice(0,40).map(f=>({k:f.key,ids:(idsFor.get(f.key)||[]),live:(idsFor.get(f.key)||[]).some(id=>liveIds.has(id))}));
-      if(!need.length){ st.pinLog={t:new Date(now).toISOString(),need:0,games:0,pinned:0}; return; }
       // A pin needs a clear winner: the best pair at least PIN_MIN, and at least PIN_MARGIN clear of the runner-up
       // at the same kickoff. A near miss stays unpinned and is logged as rejected, so a missing score can be read
       // off pinLog instead of guessed at.
-      let pinned=0; const ev=[];
+      let pinned=0; const ev=[]; let teamRefused=0; let teamUnverified=0;
+      // 2026-12-13 (parent): the 101 hand-written MAP365 entries never pass through the pin - they are written into
+      // the file by hand, so nothing has ever checked them, and a wrong one reads a match's numbers for ever. They
+      // are checked here on every pin run, against the same rule and with the same verdicts as a pin: a mismatch
+      // deletes the entry and says so in pinLog.ev; a key with no team id keeps working and is marked unverified,
+      // because 98 of the 101 static keys are name slugs (`tottenham-hotspur|fulham-fc`) that carry no ys id to
+      // check at all - absent is not wrong.
+      let staticChecked=0, staticRefused=0, staticUnverified=0;
+      st.pinEv=st.pinEv||{};
+      for(const [sid,sk] of Object.entries(MAP365)){
+        if(st.dyn&&st.dyn[sk]) continue;                 // a pin wrote this one; it has its own verdict
+        const sg=(games||[]).find(x=>String(x.id)===String(sid));
+        const sev=sg?teamEvidence({key:sk},sg):{ok:false,why:'no_team_id'};
+        staticChecked++;
+        if(!sev.ok&&sev.why==='team_id_mismatch'){
+          delete MAP365[sid]; if(st.dyn) delete st.dyn[sk]; REV=null; staticRefused++;
+          if(ev.length<20) ev.push({key:sk,rejected:+sid,why:'static_team_id_mismatch'});
+          continue;
+        }
+        st.pinEv[sk]=sev.ok?{game:+sid,ok:'verified',source:'static'}
+                          :{game:+sid,ok:'unverified',why:sev.why,source:'static'};
+        if(!sev.ok) staticUnverified++;
+      }
+      if(!need.length){ st.pinLog={t:new Date(now).toISOString(),need:0,games:0,pinned:0,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,ev}; return; }
       // 2026-12-12 (parent): the pin was first-come per fixture. The first row to reach a game took it and the next
       // row was pushed onto its neighbour - measured on 226 historical pins, exactly one pin had a rival fixture
       // scoring the same game higher (0.92 against our 0.70), and that is the row that published Saburtalo 0-1 for
@@ -767,6 +795,23 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           for(const u of B){ if(ARDICE(tb,ARBI(u))>=0.8) return true; } }
         return rare?false:null; };
       const sideAgrees=(a,b)=>{ const r=rareSide(a,b); return r===null?arNameSim(a,b)>=0.99:r; };
+      // Identity is an id, not a name, and the two failures are not the same act (owner 2026-12-13):
+      //   * ids present on both sides and different -> the pin is reading another match. Refused: no score is
+      //     written, the pair is logged in pinLog.ev with `why:'team_id_mismatch'`, and the fixture stays unpinned.
+      //   * an id missing on either side -> absence of evidence, not evidence of a wrong read. Measured before this
+      //     landed: 103 of 234 lane rows have no crosswalk id on one side, and refusing them would empty 44% of the
+      //     scored rows on a doubt. The pin stands, the row carries `pin_evidence:{ok:'unverified'}` with the game
+      //     id, and pinLog counts it - so the gap is visible and the number is not presented as verified either.
+      // Names are never the reason a pin is accepted; they are only a candidate filter before this check runs.
+      const pinFixtureIds=(k)=>{ const ys=String(k||'').split('|').filter(x=>/^ys:\d+$/.test(x)).map(x=>x.slice(3));
+        return ys.length>=2?ys:[null,null]; };
+      const teamEvidence=(f,g)=>{ const [hys,ays]=pinFixtureIds(f.key);
+        const h365=(hys&&xw)?xw[hys]:null, a365=(ays&&xw)?xw[ays]:null;
+        if(!h365||!a365) return {ok:false,why:'no_team_id'};
+        const gh=(g.homeCompetitor||{}).id, ga=(g.awayCompetitor||{}).id;
+        if(gh==null||ga==null) return {ok:false,why:'no_team_id'};
+        if(String(gh)!==String(h365)||String(ga)!==String(a365)) return {ok:false,why:'team_id_mismatch'};
+        return {ok:true}; };
       const cands=new Map();
       for(const f of need){
         const c=[];
@@ -777,7 +822,9 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           const sum=h+a; if(sum<=0) continue;
           if(!(h>0&&a>0)){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'one_side_unnamed'}); continue; }
           if(!sideAgrees(f.har,hn)||!sideAgrees(f.aar,an)){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'common_token_only'}); continue; }
-          c.push({id:g.id,sum,h,a,g,f}); }
+          const evid=teamEvidence(f,g);
+          if(!evid.ok&&evid.why==='team_id_mismatch'){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'team_id_mismatch'}); teamRefused++; continue; }
+          c.push({id:g.id,sum,h,a,g,f,unverified:(!evid.ok)}); }
         if(!c.length) continue;
         c.sort((p,q)=>q.sum-p.sum);
         const best=c[0], second=c[1]?c[1].sum:0;
@@ -794,6 +841,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         claimed.add(k0);
         for(const [id,kk] of Object.entries(MAP365)){ if(kk===k0&&+id!==g.id){ delete MAP365[id]; if(st.dyn) delete st.dyn[k0]; } }
         st.dyn=st.dyn||{}; st.dyn[k0]=g.id; MAP365[g.id]=k0; REV=null; pinned++;
+        // What the pin could prove about this fixture, published on the row so a reader can tell a checked score
+        // from an unchecked one. `verified` means both team ids were in the crosswalk and matched the game's own.
+        st.pinEv=st.pinEv||{};
+        st.pinEv[k0]=best.unverified?{game:g.id,ok:'unverified',why:'no_team_id'}:{game:g.id,ok:'verified'};
+        if(best.unverified) teamUnverified++;
         if(st.mapLog) st.mapLog.pin=(st.mapLog.pin||0)+1;
         if(ev.length<20) ev.push({key:k0,game:g.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100,
           home:[f.har,(g.homeCompetitor||{}).name,Math.round(best.h*100)/100],away:[f.aar,(g.awayCompetitor||{}).name,Math.round(best.a*100)/100]});
@@ -804,7 +856,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       for(const f of (st.fx||[])){ pinNames.add(f.har); pinNames.add(f.aar); }
       for(const g of games){ pinNames.add((g.homeCompetitor||{}).name); pinNames.add((g.awayCompetitor||{}).name); }
       const foldEmpty=[...pinNames].filter(n=>n&&!ARFOLD(n).length).length;
-      st.pinLog={t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,fold_empty:foldEmpty,ev};
+      st.pinLog={t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,fold_empty:foldEmpty,team_id_mismatch:teamRefused,team_id_unverified:teamUnverified,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,ev};
       if(pinned) st.ver++;
     }catch(e){ st.err.push({t:now,ch:'pin',e:String(e).slice(0,60)}); }
   }

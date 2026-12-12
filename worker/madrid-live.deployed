@@ -248,6 +248,12 @@ function mlLiveTick(t){ if(!t) return false; const st=String(t.status||'').toUpp
 // overlay used to fall through to 'live' because 'delayed' was not in ML_FINAL, so a match that never
 // started showed as a goalless live card. Delayed is its own shape: scheduled, noted, and no scoreline.
 function mlDelayedTick(t){ if(!t) return false; return String(t.status||'').toLowerCase()==='delayed' || t.delayed===true; }
+async function __lvDerivedCentre(req,env,u){
+  const hn=u.searchParams.get('h')||'hub13'; const id=env.HUB.idFromName(hn);
+  const inner=new URL(u.toString()); inner.pathname='/derived_centre'; inner.search='';
+  try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
+  return null;
+}
 async function __lvDerivedML(req,env,u){
   const hn=u.searchParams.get('h')||'hub13'; const id=env.HUB.idFromName(hn);
   const inner=new URL(u.toString()); inner.pathname='/derived_ml'; inner.search='';
@@ -256,6 +262,16 @@ async function __lvDerivedML(req,env,u){
 }
 const BUILD='2026-12-12T15:24Z#waaz-manifest';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
+// 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
+// that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
+// body so an unchanged decision set does not re-serialise 8 MB on every request.
+let MCB=null, MCBAt=0, CBODY=null;
+async function mcBase(now){
+  if(MCB&&now-MCBAt<120e3) return MCB;
+  try{ const j=await __jget(MC,now,0); if(j&&Array.isArray(j.matches)){ MCB=j; MCBAt=now; } }catch(e){}
+  return MCB;
+}
+function __h32(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
 const RAMP=['Koortk_Goals','MEDIAYSMSPORTS1','magicoo3','OffsideOffside1'];
 const CANCEL_KEEP_MS=12*3600e3;
 function lastLive(m){ for(let i=m.events.length-1;i>=0;i--) if(m.events[i].state!=='cancelled') return m.events[i]; return undefined; }
@@ -370,6 +386,7 @@ export class Hub{
       if(req.headers.get('if-none-match')===etag) return new Response(null,{status:304,headers:{...H,etag}});
       return new Response(JSON.stringify(__translateTicks(this.ticks(oq,u.searchParams.get('detail')==='1'))),{headers:{...H,etag}});
     }
+    if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
     if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
@@ -596,6 +613,55 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       stale:(rows.length>0&&docStale),stale_ms,stale_after_ms:DIGEST_STALE_MS,
       note:'Every match in play now, six fields per row. Same tick map and same rules as match_live.json, projected: score_home/score_away are null where the source has no safe number (a shootout before the kicks are known), minute is null where the clock is frozen, stale marks a row whose score is not current. A slow score is never served as a live one.',
       matches:rows};
+  }
+  // 2026-12-13 (parent 00:14Z): the centre is a published file refreshed by an external run, and that run had not
+  // finished for 34 min at 22:14Z: six matches that were over still read live 98' there while the tick lane, which is
+  // ~50 s fresh, had FT and the final score for all six. This serves the published centre with the tick's status and
+  // score where the tick is the better evidence, and changes nothing else - scorers, channels, commentators and kickoff
+  // stay exactly as published. The published file itself is never modified.
+  // Two rules, each with its own reason:
+  //  - a TERMINAL tick (FT) beats a non-terminal centre row outright. The match key carries the date and the kickoff, so
+  //    an FT tick under this key is this fixture and no other: the fixture is over, and "live" on the same key is stale.
+  //    The tick read must fall after kickoff so a pre-match row cannot inherit an FT. Measured 22:14Z: all six live rows
+  //    in the centre were FT in the ticks; five of them also had a newer read, the sixth (ys:10171) had a tick read 22 s
+  //    older than the row's own score read, which is why read order alone left one row wrong.
+  //  - a NON-terminal tick (live/HT/delayed) needs a read newer than the row's own as_of, so an old live tick cannot
+  //    pull a finished row back to live.
+  async derivedCentre(){
+    const now=Date.now();
+    await __keyBridges();
+    const base=await mcBase(now); if(!base||!Array.isArray(base.matches)) return null;
+    const tm=(__translateTicks(this.ticks(false,false))||{}).matches||{};
+    const MAP={FT:'finished',LIVE:'live',HT:'live',DELAYED:'delayed'};
+    const dec=[]; const sig=[];
+    for(const row of base.matches){ if(!row||!row.match_key) continue;
+      if(String(row.status||'').toLowerCase()==='postponed') continue;
+      const t=tm[row.match_key]; if(!t) continue;
+      const mapped=MAP[String(t.status||'').toUpperCase()]; if(!mapped) continue;
+      const tr=Date.parse(t.read_at_utc||''); if(!isFinite(tr)) continue;
+      const cur=String(row.status||'').toLowerCase();
+      const ko=Date.parse(row.kickoff_utc||'');
+      let why=null;
+      if(mapped==='finished'){ if(cur==='finished') continue; if(isFinite(ko)&&tr<ko) continue; why='terminal_tick'; }
+      else { const asof=Date.parse((row.score&&row.score.as_of)||row.status_as_of||row.updated_at||''); if(!(isFinite(asof)&&tr>asof)) continue; why='tick_newer'; }
+      const h=(t.home_goals==null?null:t.home_goals), a=(t.away_goals==null?null:t.away_goals);
+      dec.push({row,t,mapped,tr,h,a,why}); sig.push(row.match_key+'='+mapped+':'+h+'-'+a+'@'+tr);
+    }
+    const key=(base.updated_at||'')+'|'+sig.join(';');
+    const etag='"c'+((this.st&&this.st.ver)||0)+'-'+__h32(key)+'"';
+    const CH={'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*',etag};
+    if(CBODY&&CBODY.key===key) return new Response(CBODY.text,{headers:{...CH,'x-source':'derived-centre','x-overlay-rows':String(CBODY.rows)}});
+    const ov={rows_touched:0,status_changed:0,score_changed:0,terminal_tick:0,tick_newer:0,ticks_n:Object.keys(tm).length,base_updated_at:base.updated_at||null,applied_at:new Date(now).toISOString(),
+      rule:'FT tick beats a non-terminal row (same key = same fixture); live/HT/delayed needs a tick read newer than the row as_of; the published file is not modified'};
+    for(const d of dec){ const row=d.row; ov[d.why]++;
+      if(String(row.status||'').toLowerCase()!==d.mapped){ row.status=d.mapped; row.status_source='worker-ticks'; row.status_as_of=new Date(d.tr).toISOString(); row.status_overlay_why=d.why; ov.status_changed++; }
+      if(d.h!=null&&d.a!=null){ const sc=row.score||null; if(!sc||sc.home!==d.h||sc.away!==d.a){ row.score_was=sc; row.score={home:d.h,away:d.a,source:'worker-ticks',side_basis:'tick_events',as_of:new Date(d.tr).toISOString()}; ov.score_changed++; } }
+      row.overlay_source='worker-ticks'; row.ticks_status=d.t.status||null; row.ticks_status_text=d.t.status_text||null; row.ticks_read_at_utc=d.t.read_at_utc||null; ov.rows_touched++;
+    }
+    base.overlay=ov;
+    const text=JSON.stringify(base);
+    CBODY={key,text,rows:ov.rows_touched};
+    return new Response(text,{headers:{...CH,'x-source':'derived-centre','x-overlay-rows':String(ov.rows_touched)}});
   }
   async derivedMatchLive(){
     const now=Date.now(); const t0=(typeof performance!=='undefined'?performance.now():Date.now());
@@ -2020,6 +2086,7 @@ async function __keyBridges(){
     ]);
     if(!rs.ok||!rc.ok){ __KB={...__KB,at:now,error:'http_'+rs.status+'_'+rc.status}; return __KB; }
     const st=await rs.json(), ch=await rc.json();
+    if(ch&&Array.isArray(ch.matches)&&!(MCB&&MCBAt>now-120e3)){ MCB=ch; MCBAt=now; }
     const map=(st&&st.key_map&&typeof st.key_map==='object')?st.key_map:{};
     const legacy={};
     for(const c of ((ch&&ch.matches)||[])){ if(!c||!c.match_key) continue; for(const lk of (c.legacy_keys||[])) if(lk&&lk!==c.match_key) legacy[lk]=c.match_key; }
@@ -2199,6 +2266,9 @@ async function liveRoutes(req, env, u) {
   // v8.28: match_live.json is derived at request time. The stored bytes and their hash are untouched -
   // this route returns a response built from the published base plus the worker's own live lane.
   if (p === "/v1/file/match_live.json" && req.method !== "POST") { const dv = await __lvDerivedML(req, env, u); if (dv) return dv; }
+  // 2026-12-13 (parent 00:14Z): the centre is served with the tick overlay where the tick read is newer. On a failed
+  // derive the published file is served exactly as before, so a bad tick lane can never blank the centre.
+  if (p === "/v1/file/match_center.json" && req.method !== "POST") { const dc = await __lvDerivedCentre(req, env, u); if (dc) return dc; }
   // State-changing Hub routes: gated here, before the request can reach the Durable Object.
   // Authorised requests fall through untouched, so /start, /stop and /ramp behave exactly as before.
   // /ramp only for now: nothing calls it. /start and /stop stay open until the live lane can
@@ -2212,7 +2282,7 @@ async function liveRoutes(req, env, u) {
   // /v1/ route is not a route at all. Before this, any such path fell through to the catch-all and came back 200:
   // /favicon.ico, /match_details/ and every unknown nested name all looked like a served file. 404 here also stops
   // junk requests from waking the Durable Object.
-  const __HUB_PATHS = new Set(["/", "/start", "/stop", "/ramp", "/debug", "/derived_ml", "/live_ticks.json", "/live_news.json", "/live_digest.json"]);
+  const __HUB_PATHS = new Set(["/", "/start", "/stop", "/ramp", "/debug", "/derived_ml", "/derived_centre", "/live_ticks.json", "/live_news.json", "/live_digest.json"]);
   if (!__lvMine && !p.startsWith("/v1/")) {
     if (__HUB_PATHS.has(p)) return null;
     return __lvJ({ ok: false, error: "not_found", service: "madrid-live", path: p }, 404, { "cache-control": "no-store" });

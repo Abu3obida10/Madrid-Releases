@@ -3445,14 +3445,16 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
                                                   'read_at_utc': photos.get('read_at_utc')})
     if out.get('name_ar') or out.get('name_latin'):
         out['source_kind'] = coach_route(FILGOAL_PUBLISHER) if fg_name else ROUTE_TEAM_OVERVIEW
-    # Owner rule 2026-12-12 (parent): a coach read off a team overview page is whoever is in charge now, not the man
-    # who took this match, so the row has to say which route it came by. The label is the guard - the screen reads
-    # `coach_source` and decides what it may claim - and the name stays on the row either way: a team page states a
-    # real manager, and an empty cell would throw that away. `coach_absent` is only for a cell with no name at all.
-    _lat = (out.get('provenance') or {}).get('name_latin') or {}
-    _lat_url = _lat.get('value_source_banned_was') or _lat.get('source_url') or ''
-    out['coach_source'] = ('match_page' if '/match/' in _lat_url else
-                           'team_page' if '/teams/' in _lat_url else 'unrecorded')
+        # Owner rule 2026-12-12 (parent): a coach read off a team overview page is whoever is in charge now, not the
+        # man who took this match, so the row has to say which route it came by. The label is the guard - the screen
+        # reads `coach_source` and decides what it may claim - and the name stays on the row either way: a team page
+        # states a real manager, and an empty cell would throw that away. `coach_absent` is only for a cell with no
+        # name at all. The label is written only on a cell that carries a name: a cell holding nothing but a source
+        # is a cell the guard would have to explain, and the feed refused the whole write over exactly that.
+        _lat = (out.get('provenance') or {}).get('name_latin') or {}
+        _lat_url = _lat.get('value_source_banned_was') or _lat.get('source_url') or ''
+        out['coach_source'] = ('match_page' if '/match/' in _lat_url else
+                               'team_page' if '/teams/' in _lat_url else 'unrecorded')
     return out or None
 
 

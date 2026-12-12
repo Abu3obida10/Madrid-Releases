@@ -1888,6 +1888,41 @@ def a_forbidden_source_is_recorded_not_erased(doc):
     return moved
 
 
+_BANNED_STRIPPED = {'documents': 0, 'blocks': 0, 'references': 0, 'examined': 0}
+
+
+def strip_banned_source_blocks(doc):
+    """A block whose only evidence is a page the policy forbids is not evidence: drop the block, record why.
+
+    2026-12-13 (parent 01:10): the lane refused to publish 21 documents because one of them carried two fotmob
+    references inside its coaches block. One row's defect stopped the feed for ten hours. The block goes whole -
+    a coach block with its source cut out is a claim standing on nothing - and `absent.<block>` says what was
+    removed and which host forced it, so the document publishes and the gap is named rather than silent.
+    """
+    _BANNED_STRIPPED['examined'] += 1
+    keep = {'schema', 'match_key', 'absent', 'note'}
+    removed = {}
+    for key in list(doc.keys()):
+        if key in keep:
+            continue
+        hits = publish_guard.find_banned_sources(doc[key])
+        if not hits:
+            continue
+        hosts = sorted({h['host'] for h in hits})
+        doc.pop(key, None)
+        absent = doc.get('absent')
+        if not isinstance(absent, dict):
+            absent = {}
+            doc['absent'] = absent
+        absent[key] = 'banned_source_removed: %s' % ', '.join(hosts)
+        removed[key] = hosts
+        _BANNED_STRIPPED['blocks'] += 1
+        _BANNED_STRIPPED['references'] += len(hits)
+    if removed:
+        _BANNED_STRIPPED['documents'] += 1
+    return removed
+
+
 def no_forbidden_source_survives_the_record(doc, path=None):
     """Refuse to write a document that still names a forbidden page in a shape the record did not reach.
 
@@ -11274,6 +11309,7 @@ def main():
         _stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         _wrote = set()
         _banned_refs = _banned_docs = 0
+        _dropped_docs = []
         # strip_generated_names returns four counters and this was a fixed three, so the first document raised
         # KeyError: 'marker' and the run died after every row had been built. It is counted from what the function
         # returns now, so a fifth counter cannot kill the publish the day it is added.
@@ -11395,7 +11431,15 @@ def main():
                 _goals_off_squad['rows'] += len(_off)
                 _goals_off_squad['docs'] += 1
             _name = slug(mk) + '.json'
-            no_forbidden_source_survives_the_record(doc, _name)
+            # the block is removed before the assert, so the assert only ever sees a shape the record did not
+            # reach. Whatever it still catches is this document's own problem: it is dropped and named, and the
+            # rest of the feed publishes. One row never stops the feed.
+            strip_banned_source_blocks(doc)
+            try:
+                no_forbidden_source_survives_the_record(doc, _name)
+            except publish_guard.BannedSource as _bs:
+                _dropped_docs.append({'file': _name, 'reason': str(_bs)[:300]})
+                continue
             if _moved:
                 _banned_refs += len(_moved)
                 _banned_docs += 1
@@ -11545,6 +11589,15 @@ def main():
         # it is large reads as an incident instead of a count.
         print('references to a page the policy forbids: recorded on %d row(s) across %d document(s)'
               % (_banned_refs, _banned_docs))
+        print('banned_source_stripped: %d block(s) and %d reference(s) removed across %d document(s), '
+              'out of %d document(s) examined'
+              % (_BANNED_STRIPPED['blocks'], _BANNED_STRIPPED['references'],
+                 _BANNED_STRIPPED['documents'], _BANNED_STRIPPED['examined']))
+        if _dropped_docs:
+            print('dropped_documents: %d document(s) dropped with a written reason, the rest published'
+                  % len(_dropped_docs))
+            for _d in _dropped_docs[:10]:
+                print('  %s: %s' % (_d['file'], _d['reason'][:160]))
         if _refused:
             print('refused to write %d document(s) whose key disagrees with their own kickoff_utc: %s'
                   % (len(_refused), json.dumps(_refused[:3], ensure_ascii=False)))
@@ -11573,6 +11626,11 @@ def main():
         if _moved_old:
             print('removed %d file(s) whose key moved: %s'
                   % (len(_moved_old), json.dumps(_moved_old, ensure_ascii=False)))
+        # a document this build dropped is on the record, not only in the log: the index names the file and the
+        # reason, so a reader of the published index can tell a document that was never built from one that was
+        # built and refused.
+        if _dropped_docs:
+            index['dropped_documents'] = list(_dropped_docs)
         if ghosts_dropped or ghosts_missing or ghosts_moved or ghosts_blocked:
             index['ghosts'] = {
                 'dropped': ghosts_dropped, 'centre_missing': ghosts_missing,

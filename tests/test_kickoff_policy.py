@@ -570,3 +570,66 @@ class TheSlotTableNamesItsUnit(unittest.TestCase):
                 self.assertIn('utc', rule, '%s: a rule with no stated unit' % comp)
                 for slot in rule['utc']:
                     self.assertRegex(slot, r'^\d{2}:\d{2}$', '%s: %r is not a HH:MM instant' % (comp, slot))
+
+
+class ARejectedKeyIsATimeOnlyForItsOwnFixture(unittest.TestCase):
+    """Measured 2026-12-12 16:10 Cairo on the served `match_center.json` (updated_at 14:06:44Z).
+
+    `2026-12-14|18:00|ys:101745|ys:139526` (Al Ahly Egypt x Petrol Asyut) carried `kickoff_policy =
+    corrected_from_rejected_key` with `kickoff_evidence.key = 2026-12-14|18:00|ys:101605|ys:139526`. `ys:101605` is
+    Al Ahly **Bahraini** - it is the away side of `2026-12-11|15:00|ys:1481053|ys:101605` in the Bahraini Premier
+    League. The adoption loop matched the date and the accepted hour and never compared the ids, so the time came
+    from another country's match and the row's written evidence names it.
+    """
+    RULES = [{'utc': ['18:00', '20:00'], 'evidence': {'source_url': 'https://example.test/table'}}]
+
+    def rec(self, key='2026-12-14|18:00|ys:101745|ys:139526'):
+        return {'match_key': key, 'date': '2026-12-14', 'kickoff_utc': '2026-12-14T20:00:00Z',
+                'rejected_legacy_keys': [{'key': '2026-12-14|18:00|ys:101605|ys:139526', 'why': 'legacy'}]}
+
+    def ko(self):
+        import datetime
+        return datetime.datetime(2026, 12, 14, 20, 0, tzinfo=datetime.timezone.utc)
+
+    def test_a_key_with_another_clubs_id_does_not_give_the_time(self):
+        rec = self.rec()
+        self.assertFalse(KP._adopt_accepted_candidate(rec, self.RULES, self.ko(), set()))
+        self.assertEqual(rec['kickoff_utc'], '2026-12-14T20:00:00Z')   # unchanged
+        self.assertNotEqual(rec.get('kickoff_policy'), 'corrected_from_rejected_key')
+        self.assertNotIn('kickoff_evidence', rec)
+
+    def test_a_key_with_the_same_two_ids_still_gives_the_time(self):
+        rec = self.rec()
+        rec['rejected_legacy_keys'] = [{'key': '2026-12-14|18:00|ys:101745|ys:139526', 'why': 'legacy'}]
+        self.assertTrue(KP._adopt_accepted_candidate(rec, self.RULES, self.ko(), set()))
+        self.assertEqual(rec['kickoff_utc'], '2026-12-14T18:00:00Z')
+        self.assertEqual(rec['kickoff_policy'], 'corrected_from_rejected_key')
+
+
+class AnOldRowSaysWhetherItsKeyNamesIt(unittest.TestCase):
+    """Measured 2026-12-12 16:12 Cairo on the served centre (updated_at 14:06:44Z): 8 rows carry
+    `kickoff_evidence.source = rejected_legacy_key`, 7 name their own ids, 1 (`2026-12-14|18:00|ys:101745|ys:139526`,
+    Al Ahly Egypt x Petrol Asyut) cites `ys:101605`, which is Al Ahly Bahraini. The rows are published now; the flag
+    makes the difference readable without comparing ids by hand.
+    """
+    def test_the_flag_is_written_on_both_kinds_of_row(self):
+        rows = [
+            {'match_key': '2026-12-14|18:00|ys:101745|ys:139526',
+             'kickoff_evidence': {'source': 'rejected_legacy_key', 'key': '2026-12-14|18:00|ys:101605|ys:139526'}},
+            {'match_key': '2026-12-12|17:30|ys:8456|ys:8455',
+             'kickoff_evidence': {'source': 'rejected_legacy_key', 'key': '2026-12-12|17:30|ys:8456|ys:8455'}},
+        ]
+        self.assertEqual(KP.stamp_key_ids_match(rows), 2)
+        self.assertFalse(rows[0]['kickoff_evidence']['key_ids_match'])
+        self.assertTrue(rows[1]['kickoff_evidence']['key_ids_match'])
+
+    def test_a_row_with_no_evidence_is_untouched(self):
+        rows = [{'match_key': 'a|b|c|d'}, {'kickoff_evidence': {'source': 'a_read'}}]
+        self.assertEqual(KP.stamp_key_ids_match(rows), 0)
+        self.assertNotIn('kickoff_evidence', rows[0])
+
+    def test_the_flag_does_not_rewrite_a_time(self):
+        rows = [{'match_key': '2026-12-14|18:00|ys:101745|ys:139526', 'kickoff_utc': '2026-12-14T18:00:00Z',
+                 'kickoff_evidence': {'source': 'rejected_legacy_key', 'key': '2026-12-14|18:00|ys:101605|ys:139526'}}]
+        KP.stamp_key_ids_match(rows)
+        self.assertEqual(rows[0]['kickoff_utc'], '2026-12-14T18:00:00Z')

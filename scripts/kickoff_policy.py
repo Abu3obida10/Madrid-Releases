@@ -799,6 +799,23 @@ def _key_times(rec):
     return out
 
 
+def _key_names_this_fixture(key, rec):
+    """True when a key's own two competitor ids are the row's own two.
+
+    Measured 2026-12-12 16:10 Cairo on the served centre. `2026-12-14|18:00|ys:101745|ys:139526` (Al Ahly Egypt x
+    Petrol Asyut) took 18:00Z from `2026-12-14|18:00|ys:101605|ys:139526`, and `ys:101605` is Al Ahly **Bahraini**,
+    away at عالي in the Bahraini Premier League on 2026-12-11. The loop matched the date and the hour and never
+    looked at the ids, so a time from another country's match became this row's written evidence. The value was
+    right by luck (365 game 4804786 starts 20:00+02:00); the provenance beside it named a different fixture, which
+    is the kind of evidence that makes the next reader delete a correct time.
+    """
+    parts = str(key or '').split('|')
+    own = str(rec.get('match_key') or '').split('|')
+    if len(parts) != 4 or len(own) != 4:
+        return False
+    return parts[2:] == own[2:]
+
+
 def _adopt_accepted_candidate(rec, rules, ko, taken):
     """Take the time a source already gave, when the schedule refuses the row's own time and accepts that one.
 
@@ -821,6 +838,10 @@ def _adopt_accepted_candidate(rec, rules, ko, taken):
         return False
     for kd, kt, key in _key_times(rec):
         if kd != own_date or kt not in allowed:
+            continue
+        # 2026-12-12 16:10 Cairo: a key is a time only for the fixture its ids name. A key that plays at the same
+        # hour on the same day for another club is not a candidate for this row - it is another match.
+        if not _key_names_this_fixture(key, rec):
             continue
         if ko is not None and kt == ko.strftime('%H:%M'):
             continue
@@ -1184,6 +1205,30 @@ def _drop_refusal(rec):
     return rec
 
 
+def stamp_key_ids_match(rows):
+    """Write `key_ids_match` beside every `rejected_legacy_key` evidence already on a row, and say how many changed.
+
+    2026-12-12 16:12 Cairo (owner): the rows written before the rule existed keep publishing a key that names
+    another fixture, and nothing on the row says so. Measured on the served centre at 14:06:44Z: 8 rows carry
+    `kickoff_evidence.source = rejected_legacy_key`, 7 name their own two competitor ids and 1 does not -
+    `2026-12-14|18:00|ys:101745|ys:139526` (Al Ahly Egypt x Petrol Asyut) cites `ys:101605`, which is Al Ahly
+    **Bahraini**. Preventing new ones does not clean the published ones: this stamps the difference on the row so
+    a reader sees it without comparing ids by hand.
+    """
+    changed = 0
+    for rec in rows or []:
+        if not isinstance(rec, dict):
+            continue
+        ev = rec.get('kickoff_evidence')
+        if not isinstance(ev, dict) or ev.get('source') != 'rejected_legacy_key' or not ev.get('key'):
+            continue
+        match = _key_names_this_fixture(ev.get('key'), rec)
+        if ev.get('key_ids_match') is not match:
+            ev['key_ids_match'] = match
+            changed += 1
+    return changed
+
+
 def apply(rows, slots=None, pins=None, now=None):
     """Apply corrections, then the not-announced pins, then the slot table. Mutates rows; returns the counts."""
     slots = slots or {}
@@ -1198,6 +1243,9 @@ def apply(rows, slots=None, pins=None, now=None):
               'impossible_slot': 0, 'unusual_slot': 0,
               'kept': 0, 'unchecked': 0, 'unmatched_pins': 0, 'date_moved_without_window': 0}
 
+    # before anything moves a time: the evidence already on the row gets the flag that says whether its key names
+    # this fixture, so the rows written before the rule are readable too
+    counts['key_ids_match_stamped'] = stamp_key_ids_match(rows)
     matched = set()
     for pin in pins.get('corrections') or []:
         ko = _utc(pin.get('kickoff_utc'))

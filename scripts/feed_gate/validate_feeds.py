@@ -1084,11 +1084,56 @@ def error_blocks(entry):
     return is_blocking(entry["check"])
 
 
+# A regression that is known, owned and dated. The key is "file:check" or "file:check:metric" and the value says why
+# this one may not stop a publish and the day that was accepted. Anything not on this list blocks. The four entries
+# below are the ones that cannot be a plain rejection yet; the other seven regressions measured on 2026-12-12 block
+# from the first cycle after this change, which is the point - a number written down and never acted on is a dashboard.
+REGRESSION_ALLOWED = {
+    "live_ticks.json:metric_above_target:finished_but_not_over": (
+        "2026-12-13: the two rows say FT while their own status text says Suspended, and the mapping that does it "
+        "lives in the deployed worker, not in a lane this gate can hold - blocking would stop every publish on a row "
+        "no repo script can rewrite. Cleared when the worker stops mapping a suspended match to FT, which the check "
+        "already names as the proof the fix arrived."),
+    "live_ticks.json:metric_above_target:live_score_vs_centre": (
+        "2026-12-13: one live score disagrees with a centre score that carries no verified read, so which side is "
+        "wrong is not established and the live lane cannot produce the read that settles it. This one cannot become "
+        "a rejection: the gate would block every cycle on the same row with no action available to the writer. It "
+        "clears when the centre row carries a verified page, or when the disagreement is decided as data."),
+    "expected_lineups.json:records_dropped": (
+        "2026-12-13: the classifier counts 43 played fixtures as lost, and an expected-lineups file drops a fixture "
+        "once it has been played, so blocking today would fail every cycle after a matchday. The 23 rows that are "
+        "not played fixtures can block as soon as the classifier treats played as out of scope."),
+    "match_h2h.json:records_dropped": (
+        "2026-12-13: the baseline records rows by index (#0..#573), so the 166 rows that left cannot be named and a "
+        "real drop cannot be told from a legitimate prune. Blocking an unnameable count is a guess. Cleared when the "
+        "next baseline carries the row key the file now declares."),
+}
+
+
+def regression_blocks(r):
+    """Whether this regression stops a publish. A named allowance is a decision with a reason and a date on it."""
+    key = "%s:%s" % (r.get("file"), r.get("check"))
+    if r.get("metric"):
+        key += ":%s" % r["metric"]
+    if key in REGRESSION_ALLOWED:
+        print("regression allowed: %s - %s" % (key, REGRESSION_ALLOWED[key]))
+        return False
+    return True
+
+
 def gate_verdict(results, regressions):
-    """(ok, blocking, reporting) for a whole run: only the blocking half can stop a publish."""
+    """(ok, blocking, reporting) for a whole run: a regression stops a publish exactly like a blocking check.
+
+    2026-12-13 (audit): a file could lose a field, drop 66 rows the centre still publishes, or take a defect counter
+    from 0 to 2 on every cycle and the gate stayed green, because regressions only ever added to `reporting`.
+    """
     blocking = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if error_blocks(e))
+    blocking += sum(max(1, r.get("count") or len(r.get("records") or []))
+                    for r in (regressions or []) if regression_blocks(r))
     reporting = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if not error_blocks(e))
-    return {"ok": blocking == 0, "blocking": blocking, "reporting": reporting + len(regressions)}
+    reporting += sum(max(1, r.get("count") or len(r.get("records") or []))
+                     for r in (regressions or []) if not regression_blocks(r))
+    return {"ok": blocking == 0, "blocking": blocking, "reporting": reporting}
 
 
 def unclassified_of(results, regressions):
@@ -5913,7 +5958,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                           % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, ", ".join(fell[:6]))})
                 fell = []
             if fell:
-                out.append({"check": "metric_worse",
+                out.append({"check": "metric_worse", "metric": m,
                             "detail": "%s %.1f%% -> %.1f%% over %s: %d record(s) that were present "
                                       "and fine are defective now: %s%s"
                                       % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _rows_measured(b, n), len(fell),
@@ -5956,7 +6001,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         rose = _ratio_of(n) > _ratio_of(b) + allowed
         if b_ok and n_ok < b_ok - 1:
             where = [str(x) for x in (((res.get("metrics") or {}).get(m) or {}).get("rows") or []) if x][:6]
-            out.append({"check": "metric_worse",
+            out.append({"check": "metric_worse", "metric": m,
                         "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%) over %s%s: the count of "
                                   "records without the defect fell%s"
                                   % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100,
@@ -5998,7 +6043,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         b_c = _count_of(b, b_rec)
         n_c = _count_of(now_cov["metrics"][m], n_rec)
         if n_c > b_c:
-            out.append({"check": "metric_above_target",
+            out.append({"check": "metric_above_target", "metric": m,
                         "detail": "%s %d -> %d: a defect counter rose above the accepted number %d and its target is "
                                   "zero - a fall lowers the reference, a rise never raises it"
                                   % (m, b_c, n_c, b_c)})
@@ -7497,7 +7542,7 @@ def main(argv=None):
     for r in regressions:
         reason_fields.append({"file": r["file"], "check": "REGRESSION " + r["check"],
                               "count": r.get("count") or len(r.get("records") or []) or 0,
-                              "blocking": False, "detail": r["detail"],
+                              "blocking": regression_blocks(r), "detail": r["detail"],
                               "text": "%s: REGRESSION %s - %s" % (r["file"], r["check"], r["detail"])})
 
     verdict = gate_verdict(results, regressions)

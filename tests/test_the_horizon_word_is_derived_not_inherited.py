@@ -54,29 +54,32 @@ class TheDerivedChannelKeepsItsName(unittest.TestCase):
         self.assertEqual(B.PLATFORM_AR.get(B.platform_key('تطبيق ثمانية')), 'ثمانية')
 
 
-class TheRegressionsAreCounted(unittest.TestCase):
-    def test_a_channel_that_goes_is_a_loss(self):
+class TheValueThatWasOnScreenIsKept(unittest.TestCase):
+    def test_a_channel_that_goes_is_put_back(self):
         prev = [{'match_key': 'a', 'channel_ar': 'شاهد'}]
         rows = [{'match_key': 'a', 'channel_ar': None}]
-        lost, backwards = B.channel_and_state_regressions(prev, rows)
-        self.assertEqual(lost, ['a'])
-        self.assertEqual(backwards, [])
+        held_channel, held_state = B.carry_forward_regressions(prev, rows)
+        self.assertEqual(held_channel, ['a'])
+        self.assertEqual(rows[0]['channel_ar'], 'شاهد')
+        self.assertIn('does not come off without a reason', rows[0]['channel_ar_held'])
 
-    def test_a_state_that_moves_backwards_is_a_loss(self):
+    def test_a_state_that_moves_backwards_is_put_back(self):
         prev = [{'match_key': 'b', 'commentator_state': 'beyond_source_horizon'}]
         rows = [{'match_key': 'b', 'commentator_state': 'not_announced_yet'}]
-        lost, backwards = B.channel_and_state_regressions(prev, rows)
-        self.assertEqual(lost, [])
-        self.assertEqual(backwards, ['b'])
+        held_channel, held_state = B.carry_forward_regressions(prev, rows)
+        self.assertEqual(held_state, ['b'])
+        self.assertEqual(rows[0]['commentator_state'], 'beyond_source_horizon')
 
-    def test_a_new_row_is_not_a_regression(self):
-        lost, backwards = B.channel_and_state_regressions([], [{'match_key': 'c', 'channel_ar': None}])
-        self.assertEqual((lost, backwards), ([], []))
+    def test_a_new_row_is_left_alone(self):
+        held_channel, held_state = B.carry_forward_regressions([], [{'match_key': 'c', 'channel_ar': None}])
+        self.assertEqual((held_channel, held_state), ([], []))
 
-    def test_a_row_that_gains_a_channel_is_not_a_regression(self):
+    def test_a_row_that_gains_a_channel_is_left_alone(self):
         prev = [{'match_key': 'd', 'channel_ar': None}]
         rows = [{'match_key': 'd', 'channel_ar': 'شاهد'}]
-        self.assertEqual(B.channel_and_state_regressions(prev, rows), ([], []))
+        self.assertEqual(B.carry_forward_regressions(prev, rows), ([], []))
+        self.assertEqual(rows[0]['channel_ar'], 'شاهد')
+        self.assertNotIn('channel_ar_held', rows[0])
 
 
 if __name__ == '__main__':

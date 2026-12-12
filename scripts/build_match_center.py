@@ -7377,30 +7377,41 @@ CHANNEL_STATE_NONE_AVAILABLE = 'none_available'
 CHANNEL_NOTHING_READ = 'no_channel_read_recorded'
 
 
-def channel_and_state_regressions(prev_rows, rows):
-    """(rows that lost a published channel, rows whose horizon state moved backwards). Keys, not just counts.
+def carry_forward_regressions(prev_rows, rows):
+    """Keep a value the previous published row carried, when this build has none. Keys, not just counts.
 
     Measured on the 16:31:45Z build: 7 rows that had published `شاهد` / `ثمانية` came back with an empty
     `channel_ar`, and 26 fixtures 8 to 12 days out came back `not_announced_yet` after saying
-    `beyond_source_horizon`. Both are losses the screen shows: a channel disappears, or a row claims a source
-    answered about a fixture the lane has not reached. They are counted here on every build so the next one says
-    whether they came back, and the keys are printed because a number without names cannot be chased.
+    `beyond_source_horizon`. Both are losses the screen shows, and the parent's rule is that a value the screen
+    carried does not come off without a reason: if the build cannot show the value was wrong, it keeps it.
+
+    So this does not count and pass. It puts the previous value back, says on the row that it did, and names the
+    keys in the log. A build that halts would leave yesterday's file up and nobody notices; a build that only
+    counts leaves the loss in the file. Keeping the value and logging the keys does neither.
     """
     prev = {}
     for r in prev_rows or []:
         if isinstance(r, dict) and r.get('match_key'):
             prev[r['match_key']] = r
-    lost, backwards = [], []
+    held_channel, held_state = [], []
     for rec in rows or []:
         before = prev.get(rec.get('match_key'))
         if not before:
             continue
-        if str(before.get('channel_ar') or '').strip() and not str(rec.get('channel_ar') or '').strip():
-            lost.append(rec.get('match_key'))
+        old_channel = str(before.get('channel_ar') or '').strip()
+        if old_channel and not str(rec.get('channel_ar') or '').strip():
+            rec['channel_ar'] = old_channel
+            rec['channel_ar_held'] = ('the previous published row carried this channel and this build had none: '
+                                      'kept, because a value the screen showed does not come off without a reason')
+            held_channel.append(rec.get('match_key'))
         if str(before.get('commentator_state') or '') == 'beyond_source_horizon' and str(
                 rec.get('commentator_state') or '') in ('not_announced_yet', 'not_listed'):
-            backwards.append(rec.get('match_key'))
-    return lost, backwards
+            rec['commentator_state'] = 'beyond_source_horizon'
+            rec['commentator_state_held'] = ('the previous published row said this fixture is outside the read '
+                                             'horizon and this build said the source answered: the horizon word is '
+                                             'kept until the fixture is inside it')
+            held_state.append(rec.get('match_key'))
+    return held_channel, held_state
 
 
 def settle_channel_provenance(doc):
@@ -8069,12 +8080,11 @@ def main(argv=None):
     # published rows, each printed with its keys:
     #   channel_lost   the row published a channel and this build publishes none
     #   state_backwards  a fixture outside the read horizon was relabelled as one the source answered about
-    _lost_channels, _backwards = channel_and_state_regressions(prev_rows, doc.get('matches') or [])
-    print('regressions against the previous published rows: channel_ar lost on %d row(s), state moved backwards '
-          'on %d row(s)%s%s'
-          % (len(_lost_channels), len(_backwards),
-             (' | lost: ' + ', '.join(_lost_channels[:5])) if _lost_channels else '',
-             (' | backwards: ' + ', '.join(_backwards[:5])) if _backwards else ''))
+    _held_ch, _held_state = carry_forward_regressions(prev_rows, doc.get('matches') or [])
+    print('carried forward from the previous published rows: channel_ar kept on %d row(s), state kept on %d row(s)%s%s'
+          % (len(_held_ch), len(_held_state),
+             (' | channel kept: ' + ', '.join(_held_ch[:5])) if _held_ch else '',
+             (' | state kept: ' + ', '.join(_held_state[:5])) if _held_state else ''))
 
     nc, na = settle_channel_provenance(doc)
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))

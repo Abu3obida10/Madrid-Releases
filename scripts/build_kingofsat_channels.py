@@ -29,6 +29,7 @@ import sys
 import urllib.request
 from freq_sources import measured_sources
 from net_url import quote_url  # noqa: E402
+from feed_stamp import now_z  # noqa: E402 - the one clock a writer may read
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'kingofsat_channels.json')
@@ -135,9 +136,19 @@ def parse(html):
 
 
 def fetch(pos):
+    """Read one position's directory and say when it was asked and when the answer came back.
+
+    2026-12-12 (parent): the read clock is the instant the source answered, not the instant the writer got round to
+    stamping the file. This lane fetches four positions and only then writes, so a stamp taken at the end names a read
+    that is minutes newer than the first one, and a slow network turns that into a clock that lies by a quarter of an
+    hour while still looking reasonable. Both instants are kept: the answer is the read, the ask is the evidence that
+    the read happened in this run.
+    """
     req = urllib.request.Request(quote_url(URL % pos), headers={'User-Agent': UA})
+    asked = now_z()
     with urllib.request.urlopen(req, timeout=45) as r:
-        return r.read().decode('utf-8', 'replace')
+        body = r.read().decode('utf-8', 'replace')
+    return body, asked, now_z()
 
 
 def load_operator(path=OPERATOR):
@@ -330,11 +341,15 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     directory = []
+    reads = []
     for p in POSITIONS:
         try:
-            got = parse(fetch(p))
-            print('%-4s %d channel rows' % (p, len(got)))
-            directory.extend(got)
+            got, asked, answered = fetch(p)
+            rows = parse(got)
+            print('%-4s %d channel rows (asked %s, answered %s)' % (p, len(rows), asked, answered))
+            directory.extend(rows)
+            reads.append({'position': p, 'url': quote_url(URL % p),
+                          'asked_at_utc': asked, 'answered_at_utc': answered})
         except Exception as e:  # noqa: BLE001 - a satellite that does not answer must not fake a confirmation
             print('%-4s FAILED %r' % (p, e))
     if not directory:
@@ -344,6 +359,9 @@ def main(argv=None):
     ours = json.load(open(FREQ, encoding='utf-8'))
     operator = load_operator()
     side = build(directory, ours, operator)
+    # every read this build made, with both instants, so a reader can see that the clock below is an answer and not
+    # the moment the file was written
+    side['reads'] = reads
     print('operator confirmations: %d channel(s) from %s'
           % (len(operator), os.path.relpath(OPERATOR, ROOT)))
     print('directory: %(channels)d channels on %(transponders)d transponders' % side['counts'])
@@ -372,7 +390,7 @@ def main(argv=None):
     # refreshes it had been failing on its own test step, so nobody could tell the two apart. `read_at` is the read
     # clock: save_feed writes `last_read_at` on every call and leaves `updated_at` to the content, so a run that found
     # nothing new still says "we looked". One clock read, both files, so the two never name different instants.
-    read_at = now_z()
+    read_at = max(r['answered_at_utc'] for r in reads)
     side_changed, side_stamp = save_feed(OUT, side, read_at=read_at)
     freq_changed, freq_stamp = save_feed(FREQ, new, read_at=read_at)
     print('written %s (%s, %s) and annotated %s (%s, %s, with_two_sources=%d)' % (

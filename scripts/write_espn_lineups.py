@@ -47,7 +47,58 @@ SOURCE = os.path.join(ROOT, 'data', 'espn_match_source.json')
 CONFLICTS = os.path.join(ROOT, 'data', 'espn_lineup_conflicts.json')
 INDEX = os.path.join(ROOT, 'lineups_index.json')
 LINEUP_DIR = os.path.join(ROOT, 'lineups')
+UNCOVERED = os.path.join(ROOT, 'data', 'lineups_source_not_covering.json')
 MIN_STARTERS = 11
+
+# Hosts this repo does not take data from. A shard whose own source is one of these does not stay on screen: it is
+# replaced when ESPN has both XIs, and withdrawn when it does not. The two are treated the same way because the
+# reason is the same - a sheet from a host the repo refuses cannot be the sheet that is shown.
+BANNED_HOSTS = ('fotmob.com', 'sofascore.com')
+
+# A sheet from one of these is kept. The owner's rule (2026-12-13 01:44): a permitted source that already wrote the
+# sheet stays, and ESPN does not take its place; a disagreement on the formation is recorded instead of settled.
+KEEP_SOURCES = ('365scores', 'optaSdapi', 'enetpulse', 'curated', 'expected_lineups')
+
+
+def source_hosts(doc):
+    """Every host this shard names as the place its data came from."""
+    hosts = set()
+
+    def add(value):
+        if isinstance(value, str) and '://' in value:
+            hosts.add(value.split('/')[2].lower())
+
+    add(doc.get('source_url'))
+    for side in ('home', 'away'):
+        block = doc.get(side) or {}
+        add((block.get('venue') or {}).get('source_url'))
+        for group in ('starters', 'bench'):
+            for player in block.get(group) or []:
+                add(player.get('source_url'))
+    value = doc.get('lineup_source')
+    if isinstance(value, str):
+        hosts.add(value.lower())
+    return hosts
+
+
+def banned_host(doc):
+    """The banned host this shard's data came from, or None."""
+    for host in source_hosts(doc):
+        for banned in BANNED_HOSTS:
+            if host == banned or host.endswith('.' + banned) or banned in host:
+                return banned
+    return None
+
+
+def attributable(doc):
+    """Whether this shard names a source the repo accepts. source_unknown is not a source, and neither is a
+    banned host, so neither sheet keeps its place."""
+    if banned_host(doc):
+        return False
+    source = doc.get('lineup_source')
+    if not source or source == 'source_unknown':
+        return False
+    return True
 
 
 def load(path):
@@ -84,6 +135,23 @@ def existing_shard_names():
             if key:
                 taken.setdefault(key, name)
     return taken
+
+
+def shards_from_banned_hosts(taken):
+    """match_key -> (file, host) for every shard on disk whose own data came from a banned host."""
+    out = {}
+    for key, name in taken.items():
+        path = os.path.join(LINEUP_DIR, name)
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        if doc.get('withdrawn'):
+            continue
+        host = banned_host(doc)
+        if host:
+            out[key] = (path, host)
+    return out
 
 
 def player_row(p):
@@ -143,8 +211,10 @@ def main():
     fixtures = {m['match_key']: m for m in centre.get('matches') or []}
     events = {r['match_key']: r for r in mapping.get('rows') or []}
     taken = existing_shard_names()
-    written = kept = skipped_partial = superseded = 0
+    banned_shards = shards_from_banned_hosts(taken)
+    written = kept = skipped_partial = superseded = kept_banned = 0
     conflicts = []
+    replaced = set()
     for row in source.get('rows') or []:
         key = row.get('match_key')
         fixture = fixtures.get(key)
@@ -164,16 +234,15 @@ def main():
             except (OSError, ValueError):
                 current = {}
             kept_source = current.get('lineup_source')
+            host = banned_host(current)
             if kept_source == 'espn':
                 # ours already: rewritten below with the newer read
                 pass
-            elif kept_source:
+            elif attributable(current):
+                # Owner 2026-12-13 01:44: a permitted source that already wrote this sheet keeps its place. ESPN
+                # does not take it over, and a disagreement on the formation is recorded instead of settled.
                 theirs = [((current.get(s) or {}).get('formation')) for s in ('home', 'away')]
                 if theirs != ours:
-                    # A disagreement on the shape is recorded, not hidden, and it does not stop the replacement.
-                    # Owner 2026-12-13 (parent): the sheet on disk came from the pipeline that read a banned host
-                    # and its source can no longer be attributed, so a sheet we cannot name a source for does not
-                    # stay on screen just because it was there first. The reason travels with the record.
                     conflicts.append({
                         'match_key': key,
                         'competition_ar': fixture.get('competition_ar'),
@@ -185,15 +254,40 @@ def main():
                         'kept_file': os.path.relpath(path, ROOT),
                         'espn_source_url': row.get('source_url'),
                         'espn_read_at_utc': row.get('read_at_utc'),
+                        'state': 'kept: permitted source',
+                        'reason': ('a permitted source wrote this sheet and it keeps its place; the two disagree on '
+                                   'the formation and both are recorded'),
+                    })
+                kept += 1
+                continue
+            else:
+                # No source we can name, or one this repo refuses: the sheet does not stay on screen just because it
+                # was there first. The reason travels with the record, and the old sheet is kept, not deleted.
+                reason = 'banned host' if host else 'old source could not be attributed (banned host pipeline)'
+                if host:
+                    kept_banned += 1
+                theirs = [((current.get(s) or {}).get('formation')) for s in ('home', 'away')]
+                if theirs != ours:
+                    conflicts.append({
+                        'match_key': key,
+                        'competition_ar': fixture.get('competition_ar'),
+                        'home_ar': fixture.get('home_ar'),
+                        'away_ar': fixture.get('away_ar'),
+                        'kept_source': kept_source,
+                        'kept_banned_host': host,
+                        'kept_formation': theirs,
+                        'espn_formation': ours,
+                        'kept_file': os.path.relpath(path, ROOT),
+                        'espn_source_url': row.get('source_url'),
+                        'espn_read_at_utc': row.get('read_at_utc'),
                         'state': 'resolved: espn',
-                        'reason': 'old source could not be attributed (banned host pipeline)',
+                        'reason': reason,
                     })
                 superseded += 1
                 current['superseded_by'] = 'espn'
                 current['superseded_at_utc'] = now
                 current['superseded_by_source_url'] = row.get('source_url')
-                if theirs != ours:
-                    current['superseded_reason'] = 'old source could not be attributed (banned host pipeline)'
+                current['superseded_reason'] = reason
                 if args.write:
                     with open(path, 'w', encoding='utf-8') as f:
                         json.dump(current, f, ensure_ascii=False, indent=1)
@@ -226,7 +320,41 @@ def main():
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(payload)
         written += 1
+        replaced.add(key)
         taken[key] = name
+
+    # A shard whose own data came from a banned host, on a fixture ESPN cannot fill with both XIs: it leaves the
+    # screen and the row says the source does not cover it. The document stays on disk, withdrawn, with the reason,
+    # so the removal is auditable rather than a deleted file nobody can account for.
+    withdrawn = []
+    for key, (path, host) in sorted(banned_shards.items()):
+        if key in replaced:
+            continue
+        try:
+            doc = load(path)
+        except (OSError, ValueError):
+            continue
+        doc['withdrawn'] = True
+        doc['withdrawn_at_utc'] = now
+        doc['withdrawn_reason'] = ('its data came from %s, a host this repo refuses, and no permitted source has both '
+                                   'XIs for this fixture' % host)
+        doc['withdrawn_banned_host'] = host
+        if args.write:
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False, indent=1)
+                f.write('\n')
+        withdrawn.append({
+            'match_key': key,
+            'competition_ar': (fixtures.get(key) or {}).get('competition_ar'),
+            'home_ar': (fixtures.get(key) or {}).get('home_ar'),
+            'away_ar': (fixtures.get(key) or {}).get('away_ar'),
+            'state': 'source_not_covering',
+            'withdrawn_file': os.path.relpath(path, ROOT),
+            'banned_host': host,
+            'why': ('the sheet came from a banned host and ESPN has no eleven a side for this fixture, so nothing '
+                    'permitted can be shown for it'),
+            'at_utc': now,
+        })
     if args.write:
         index = load(INDEX) if os.path.exists(INDEX) else {'schema': 'lineups-index/1', 'matches': {}}
         updates = {}
@@ -250,10 +378,23 @@ def main():
             }
         if updates:
             index['matches'] = merge_entries(index.get('matches') or {}, updates)
+        for entry in withdrawn:
+            index.get('matches', {}).pop(entry['match_key'], None)
+        if updates or withdrawn:
             index['updated_at'] = now
             with open(INDEX, 'w', encoding='utf-8') as f:
                 json.dump(index, f, ensure_ascii=False, indent=1)
                 f.write('\n')
+        with open(UNCOVERED, 'w', encoding='utf-8') as f:
+            json.dump({'schema': 'lineups-source-not-covering/1',
+                       'note': ('Fixtures whose only sheet came from a host this repo refuses. The sheet is marked '
+                                'withdrawn on disk and removed from lineups_index.json, so the match screen shows no '
+                                'lineup rather than one from a refused source, and the row says why.'),
+                       'built_at': now, 'counts': {'rows': len(withdrawn),
+                                                   'kept_permitted_source': kept},
+                       'rows': withdrawn},
+                      f, ensure_ascii=False, indent=1)
+            f.write('\n')
         with open(CONFLICTS, 'w', encoding='utf-8') as f:
             json.dump({'schema': 'espn-lineup-conflicts/1',
                        'note': ('Shards where ESPN and a sheet from another source disagree. The older sheet\'s '
@@ -263,9 +404,10 @@ def main():
                        'built_at': now, 'counts': {'conflicts': len(conflicts)}, 'rows': conflicts},
                       f, ensure_ascii=False, indent=1)
             f.write('\n')
-    print('%s: espn shards %d, superseded an older sheet %d, kept a sheet another source wrote %d, '
-          'partial sheets skipped %d, conflicts %d'
-          % ('wrote' if args.write else 'would write', written, superseded, kept, skipped_partial, len(conflicts)))
+    print('%s: espn shards %d, superseded a sheet with no usable source %d (of them banned host %d), '
+          'kept a sheet a permitted source wrote %d, partial sheets skipped %d, conflicts %d, withdrawn %d'
+          % ('wrote' if args.write else 'would write', written, superseded, kept_banned, kept, skipped_partial,
+             len(conflicts), len(withdrawn)))
     return 0
 
 

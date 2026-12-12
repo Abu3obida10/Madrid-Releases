@@ -7246,6 +7246,12 @@ def latest_read_point(kickoff, now):
 
     None means the fixture has no kickoff or has not reached its first point, and in both cases no read can be
     late yet: the caller falls back to the plain age rule, which is all a row without a clock can support.
+
+    The stamps compared here are the times THIS repo read a value (`read_at_utc` in the row's provenance), not the
+    time the source announced it. The source does not publish an announcement time, so a lead measured from these
+    stamps is "when we read the name", and a report that prints it as "when the source announced it" is wrong by
+    however long the name sat on the page before a lane visited it. Measured 2026-12-12: referee reads on future
+    fixtures sit at a median 83.8 hours before kickoff and on finished ones a median 80 hours after it.
     """
     k = str(kickoff or '').strip()
     if len(k) < 19:

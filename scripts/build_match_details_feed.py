@@ -11102,7 +11102,22 @@ def main():
         # already accounts for exactly that case (`ghosts_dropped`, "this build removed it by a written rule");
         # the drop simply never told it. The 109 referee rows carrying `no_source` passed the same guard because
         # their reason was written where it is read - same guard, same file, one field.
-        _rule_dropped = set(ghosts_dropped or ()) | set(_dropped_out_of_scope or ())
+        # 2026-12-12 (parent): a fixture that finished and has left the read window stops producing a document,
+        # so its row leaves the index and the guard read that as coverage lost. Measured on the refusal that
+        # stopped this build at 21:27Z: present fell 411 -> 202, 203 rows unexplained. Sampled the first ten of
+        # them: all ten finished, all ten kicked off 322 to 325 hours earlier, none inside the six-hour window.
+        # The rule is that narrow and no wider - a row still inside the window whose document disappeared is a
+        # builder defect and stays unexplained, which is the whole point of writing the condition down.
+        _after_window = set()
+        for _mk, _pr in ((_prev_idx.get('matches') or {}) if isinstance(_prev_idx, dict) else {}).items():
+            if str((_pr or {}).get('status') or '').strip().lower() != 'finished':
+                continue
+            if not in_refresh_window(_pr):
+                _after_window.add(_mk)
+        _rule_dropped = (set(ghosts_dropped or ()) | set(_dropped_out_of_scope or ()) | _after_window)
+        if _after_window:
+            print('coverage: %d row(s) left the index as dropped_after_the_window - finished, and outside the '
+                  '%d-hour read window' % (len(_after_window), REFRESH_WINDOW_HOURS))
         _lost = coverage_lost(_prev_idx, index, _rule_dropped)
         # its own flag, not the --only-match one: saying "I mean to rewrite the whole index" is not the same
         # as saying "I mean to lose coverage", and the first must not silence the second.

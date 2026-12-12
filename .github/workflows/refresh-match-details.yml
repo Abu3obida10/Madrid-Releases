@@ -116,7 +116,14 @@ jobs:
           # this sandbox and 200 through a browser session - so a refusal is written in the file and is never read
           # as "the EFA names no referee". Same rule as the filgoal read above: no `|| true`, because a source read
           # that fails and passes is how a gap stays invisible.
-          python3 scripts/fetch_efa_referees.py --write
+          # 2026-12-13 (parent): not run. efa.com.eg answers 403 with `cf-mitigated: challenge` to every
+          # non-browser client - measured 2026-12-12T22:42Z from the sandbox on both the apex and www, with
+          # and without a browser user agent, and `--probe` now reports cloudflare_challenge: true. A
+          # protection challenge is never worked around, and a lane that cannot pass it would record a
+          # refusal every cycle and read as "the EFA names no referee". The script stays in the repo, writes
+          # `skipped: cloudflare_challenge` when it is run, and this step comes back the day a source states
+          # the appointments without a challenge. The Egyptian referee stays on filgoal, 8-11 hours before
+          # the whistle.
           # Owner 2026-12-08 (parent 00:07): match_h2h.json had not been rebuilt since 05:28Z because nothing in
           # .github/workflows ran build_match_h2h.py at all - the ten-a-cycle cap was never the whole problem, the
           # step did not exist. It runs here, before the details build, so the index this run writes carries the

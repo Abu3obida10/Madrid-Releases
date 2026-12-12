@@ -53,6 +53,15 @@ ROLE_LABELS = (
 )
 
 
+# 2026-12-13 (parent): efa.com.eg answers a browser with 200 and every non-browser client with 403 and the
+# header `cf-mitigated: challenge` - a Cloudflare JavaScript challenge, not an IP block and not a rate limit.
+# A runner cannot execute the challenge, so the lane would record a refusal every cycle and read as "the source
+# said no". The owner's rule is that a protection challenge is never worked around, so the lane names it once,
+# writes `skipped`, and stops asking. Measured from the sandbox on 2026-12-12T22:42Z: 403, cf-mitigated challenge,
+# `<title>Just a moment...</title>`, on both www and apex, with and without a browser user agent.
+CHALLENGE = {'seen': False, 'status': None, 'url': None}
+
+
 def get(url, timeout=25):
     """(status, text). A refusal is a status, not an exception: the file records it."""
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
@@ -60,6 +69,10 @@ def get(url, timeout=25):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.read().decode('utf-8', 'replace')
     except urllib.error.HTTPError as e:
+        if str(e.headers.get('cf-mitigated') or '').lower() == 'challenge':
+            CHALLENGE['seen'] = True
+            CHALLENGE['status'] = e.code
+            CHALLENGE['url'] = url
         return e.code, ''
     except Exception:
         return None, ''
@@ -236,7 +249,10 @@ def main(argv):
                 break
     if probe:
         print(json.dumps({'index_url': index_url, 'http_status': index_status,
-                          'appointment_links': len(links)}, ensure_ascii=False))
+                          'appointment_links': len(links),
+                          'cloudflare_challenge': CHALLENGE['seen'],
+                          'skipped': 'cloudflare_challenge' if CHALLENGE['seen'] else None},
+                         ensure_ascii=False))
         return 0
 
     rows = egyptian_rows()
@@ -290,6 +306,12 @@ def main(argv):
         'index_url': index_url,
         'index_http_status': index_status,
         'counts': counts,
+        # a challenge is not a refusal: the source never answered. Saying so once is the whole point of the field,
+        # and it keeps `refused` meaning "the EFA said no" rather than "a wall stood in front of us".
+        'skipped': ('cloudflare_challenge' if CHALLENGE['seen'] else None),
+        'skipped_detail': ({'status': CHALLENGE['status'], 'url': CHALLENGE['url'],
+                            'why': 'cf-mitigated: challenge - a browser challenge this lane does not attempt'}
+                           if CHALLENGE['seen'] else None),
         'refused': refused,
         'articles': articles,
         'by_match_key': by_key,

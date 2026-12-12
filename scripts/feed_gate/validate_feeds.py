@@ -424,6 +424,11 @@ SPECS.update({
 
 # ---------------------------------------------------------------- helpers
 
+# 2026-12-13: the number measured on match_center.json at origin/main when this check landed - 12 of 326
+# finished rows with a score. The list rides in the metric payload; the gate refuses a RISE, not the debt.
+GOALS_NOT_RECORDED_BASELINE = 12
+
+
 def now_utc():
     return dt.datetime.now(dt.timezone.utc)
 
@@ -2358,6 +2363,24 @@ def check_score_read(res, rows, ctx):
         add_metric(res, "score_read_before_end", len(early), len(finished),
                    "finished rows whose score was read before minute %d: the read is kept and flagged, unchanged "
                    "against the recorded ceiling" % SCORE_READ_FLOOR_MIN_GATE, early)
+    # 2026-12-13 (parent 01:19): the check below asks whether a row CARRIES a goals_state, and `not_recorded` is a
+    # goals_state - so twelve finished rows publishing 2-1, 2-2 and 3-3 with no scorer at all passed it. A row whose
+    # state says the goals were never recorded, on a score that is not 0-0, is a card showing a score with nobody
+    # who scored it. The count is printed every build and the gate goes red when it RISES past the number measured
+    # when this check landed: the twelve are the debt, and a thirteenth is a new defect.
+    goals_not_recorded = [(k, r.get("score_home"), r.get("score_away")) for k, r in finished
+                          if r.get("goals_state") == "not_recorded"
+                          and not (r.get("score_home") == 0 and r.get("score_away") == 0)]
+    if len(goals_not_recorded) > GOALS_NOT_RECORDED_BASELINE:
+        add_error(res, "goals_not_recorded_up", len(goals_not_recorded) - GOALS_NOT_RECORDED_BASELINE,
+                  "finished rows whose goals_state says not_recorded on a score that is not 0-0 rose above the "
+                  "recorded %d (%d now): a score with no scorer and no reason a reader can see"
+                  % (GOALS_NOT_RECORDED_BASELINE, len(goals_not_recorded)), goals_not_recorded)
+    else:
+        add_metric(res, "goals_not_recorded", len(goals_not_recorded), len(finished),
+                   "finished rows whose goals_state says not_recorded on a score that is not 0-0: the recorded "
+                   "debt, unchanged against the baseline of %d" % GOALS_NOT_RECORDED_BASELINE,
+                   goals_not_recorded)
     no_state = [(k, r.get("status")) for k, r in finished if not r.get("goals_state")]
     add_error(res, "goals_state_absent", len(no_state),
               "finished row carries a result and does not say which kind of goal-list absence it has "

@@ -4782,9 +4782,24 @@ def apply_referee_source(rec, row):
     """
     if not isinstance(row, dict):
         return 0
+    if str(row.get('state') or '') == 'named_latin_only':
+        # 2026-12-13 (parent 04:18): the page named the referee in Latin letters and the Arabic cell refuses a Latin
+        # string. The man is known, so the name goes in its own field with its page behind it and the cell says
+        # `named_in_latin_only` - an empty cell would read "no referee" when the truth is "we know who, in Latin".
+        latin = (row.get('name_latin') or '').strip()
+        latin_url = (row.get('source_url') or '').strip()
+        latin_when = (row.get('read_at_utc') or '').strip()
+        if latin and latin_url and latin_when:
+            return set_latin_name(rec, 'referee_latin', latin, 'ysscores', 'data/referee_source.json',
+                                  witness={'source_url': latin_url, 'read_at_utc': latin_when})
+        return 0
     if str(row.get('state') or '') != 'present':
-        if row.get('reason'):
-            rec['referee_source_absent'] = row['reason']
+        # the writer states an absent row's reason in `why`; older rows carried `reason`. Contract 2 of the owner's
+        # nine is that the reason reaches `referee_source_absent`, so both names are read - reading only `reason`
+        # left the field empty on every row the current writer produces.
+        why = row.get('why') or row.get('reason')
+        if why:
+            rec['referee_source_absent'] = why
         return 0
     name = (row.get('referee') or '').strip()
     if not name or str(row.get('referee_source') or '') != 'ysscores':
@@ -4796,9 +4811,16 @@ def apply_referee_source(rec, row):
     prov = rec.get('referee_ar_provenance') if isinstance(rec.get('referee_ar_provenance'), dict) else {}
     cur = (rec.get('referee_ar') or '').strip()
     if cur == name:
-        if not prov:
+        # 2026-12-13 (parent 04:18): the same name is not the same evidence. Seven rows carried the right referee
+        # from `match_channels` with no page behind it, so `settle_referee_line` took the name off the card as
+        # unwitnessed while this file held that very name with the page and the read time. The witness is upgraded
+        # here; the name is not touched, so nothing is invented and nothing is replaced.
+        if not (prov.get('source_url') and prov.get('read_at_utc')):
             rec['referee_ar_provenance'] = {'source': 'ysscores', 'source_label': 'data/referee_source.json',
                                             'source_url': url, 'read_at_utc': when}
+            # contract 7 counts this row as filled: a witness was promoted even though no name changed. Returning 0
+            # left the promotion out of the printed count, so the pass that brings the seven back reported zero.
+            return 1
         return 0
     if cur:
         # 2026-12-13 (parent 03:26): a page read with both teams, the kickoff and a read time behind it outranks a
@@ -7398,6 +7420,17 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _ref_curated += apply_curated_referee_ar(rec, _ref_ar_table)
     if _ref_curated:
         print('referee_ar filled from data/referee_names_ar.json: %d row(s) of %d' % (_ref_curated, len(out)))
+
+    # 2026-12-13 (parent 04:18): the early call runs before the passes that can put another lane's name back on the
+    # row, and the cell settle then takes that name off as unwitnessed - which is how seven fixtures the referee file
+    # names ended up with an empty cell. The file is read again here, where the row is otherwise final, so the name it
+    # can prove is the name the settle sees.
+    _refsrc_late = load_referee_source()
+    _refsrc_filled = 0
+    for rec in out:
+        _refsrc_filled += apply_referee_source(rec, _refsrc_late.get(rec.get('match_key')))
+    if _refsrc_filled:
+        print('referee from data/referee_source.json, last pass: %d row(s) of %d walked' % (_refsrc_filled, len(out)))
 
     _pub = {}
     _ref_repaired = 0

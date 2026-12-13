@@ -46,6 +46,8 @@ PAGES = os.path.join(ROOT, 'ys_match_page.json')
 OUT = os.path.join(ROOT, 'data', 'referee_source.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 SOURCE_NAME = 'ysscores'
+# A name in Arabic letters is one the card can print; a Latin one is a man we know but cannot print there.
+ARABIC_RE = re.compile(r'[\u0600-\u06FF]')
 PAGE_ID = re.compile(r'/match/(\d+)/')
 
 
@@ -81,14 +83,23 @@ def build_rows(centre, pages):
             'kickoff_utc': m.get('kickoff_utc'),
             'state': None,
             'referee': None,
+            'name_latin': None,
             'referee_source': None,
             'source_url': None,
             'read_at_utc': None,
             'why': None,
         }
         if page and referee:
-            row['state'] = 'present'
-            row['referee'] = referee
+            # 2026-12-13 (parent 04:18): a name the page stated in Latin letters is a man we know, not a fixture with
+            # no referee - and it is not an Arabic name either. It gets its own state and its own field, so the
+            # counter that says "names we can print in Arabic" stops counting names that can never be printed there.
+            if ARABIC_RE.search(referee):
+                row['state'] = 'present'
+                row['referee'] = referee
+            else:
+                row['state'] = 'named_latin_only'
+                row['referee'] = None
+                row['name_latin'] = referee
             row['referee_source'] = SOURCE_NAME
             row['source_url'] = page.get('read_url')
             row['read_at_utc'] = page.get('read_at_utc')
@@ -245,6 +256,7 @@ def main():
             # this file's own rows, never subtracted from one another. `referee_with_source: 312` is gone: it counted
             # the presence of a provenance object, and a provenance object that names `live_lane` is a lane, not a
             # source. `referee_name_without_source` includes `referee_name_no_provenance`; they are not disjoint.
+            'referee_name_latin_only': sum(1 for r in rows if r['state'] == 'named_latin_only'),
             'fixtures_with_referee': _named,
             'fixtures_with_referee_source': _from_file,
             'referee_name_conflicts_with_source': _conflict,

@@ -119,7 +119,10 @@ class TheEntryReachesTheReasonBeforeItIsCleared(unittest.TestCase):
         self.assertLess(kept, cleared, 'the entry must be kept before the error entry is cleared')
 
     def test_the_reason_is_built_from_the_kept_entry(self):
-        self.assertIn('unread_followed_row(rec, comp, fg_reason)', self.src)
+        # Owner 2026-12-13: the call also carries the centre's build time, because the document this path writes now
+        # states the broadcaster the centre states. What this test holds is unchanged: the reason is built from the
+        # entry that was kept, not from the one that was cleared.
+        self.assertIn('unread_followed_row(rec, comp, fg_reason,', self.src)
 
 
 if __name__ == '__main__':

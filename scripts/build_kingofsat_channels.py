@@ -305,8 +305,21 @@ def annotate(ours, side):
     """
     by_id = {c['channel_id']: c for c in side['our_channels']}
     out = json.loads(json.dumps(ours))
+    from channel_kind import sourced_lines  # noqa: PLC0415 - one rule for what a line is
     for ch in out.get('channels') or []:
         rec = by_id.get(ch.get('channel_id'))
+        # 2026-12-13: a discovered row is a listing, not a verification - it carries no line and no count of sources.
+        # The directory match below used to hand it a source_count, and the post-write suite refused the file for
+        # claiming evidence it does not have: 207 rows, on the first run that got past the pre-write guard. A
+        # discovered row that the directory does name a sourced line for is not a discovery any more; it is a channel
+        # on a satellite, and saying so keeps the line instead of throwing it away.
+        if ch.get('kind') == 'discovered':
+            if sourced_lines(ch):
+                ch['kind'] = 'tv'
+            else:
+                ch['satellites'] = []
+                ch['source_count'] = 0
+                continue
         # a channel this directory holds no record for has no source behind it, and it was
         # handed source_count 1 - a number nothing supports, on a row that carries no line at all. The rule the lines
         # already follow applies to the channel too: no record, no count. The two family rows the book carries without

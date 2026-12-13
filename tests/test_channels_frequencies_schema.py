@@ -49,6 +49,21 @@ class Registry(unittest.TestCase):
                if c.get('kind') == 'discovered' and (c.get('satellites') or c.get('source_count'))]
         self.assertEqual(bad, [], 'a discovered row claims evidence it does not have: %s' % bad)
 
+    def test_the_builder_never_gives_a_discovered_row_evidence(self):
+        """A discovered row is a listing, not a verification. The hourly builder matched these rows against the
+        KingOfSat directory and handed each one a source_count, so the file it wrote claimed evidence for 207 rows and
+        the post-write suite refused it - the first run that ever got past the pre-write guard, 2026-12-13 02:04. The
+        rule is applied in the builder now, and this pins it there rather than only on the file it wrote."""
+        sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+        import build_kingofsat_channels as BK  # noqa: PLC0415 - the builder under test
+        ours = {'channels': [dict(c) for c in CHANNELS]}
+        side = {'our_channels': [{'channel_id': c['channel_id'], 'source_count': 2, 'entries': []}
+                                 for c in ours['channels']]}
+        out = BK.annotate(ours, side)
+        bad = [c['channel_ar'] for c in out['channels']
+               if c.get('kind') == 'discovered' and (c.get('satellites') or c.get('source_count'))]
+        self.assertEqual(bad, [], 'the builder gave a discovered row evidence: %s' % bad[:5])
+
     def test_an_app_carries_no_frequency(self):
         self.assertEqual([c['channel_ar'] for c in CHANNELS
                           if c.get('kind') == 'app' and c.get('satellites')], [])

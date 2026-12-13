@@ -901,7 +901,39 @@ def build_standings(only):
         doc['competitions'].setdefault(name, {'status': _state, 'reason': _reason,
                                               'source_url': None, 'tables': [],
                                               'attempted': False, 'attempted_at': None})
+    keep_last_table(doc, prev)
     return doc
+
+
+def keep_last_table(doc, prev):
+    """A competition this cycle read but got no table for keeps the last table it published.
+
+    Parent 2026-12-13: a build that takes a table away because one read came back empty is a build that republishes
+    a blank where a viewer was reading a table - and the blank cannot say whether the source changed or the read
+    failed. The rows stay, `stale_since` says when they were last confirmed, and `standings_lost_today` counts how many
+    competitions are in that state this cycle, so the number is visible instead of the silence.
+    """
+    kept = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if rec.get('tables'):
+            rec.pop('stale_since', None)
+            rec.pop('stale_reason', None)
+            continue
+        old = (prev.get(name) or {})
+        if not old.get('tables'):
+            continue
+        rec['tables'] = old['tables']
+        if old.get('row_count') is not None:
+            rec['row_count'] = old['row_count']
+        rec['stale_since'] = old.get('stale_since') or old.get('fetched_at') or doc.get('updated_at')
+        rec['stale_reason'] = ('the source answered with no table this cycle; the table published at %s is kept and '
+                               'this date says how long it has been unconfirmed' % rec['stale_since'])
+        rec['table_in_source'] = old.get('table_in_source')
+        kept += 1
+    doc['standings_lost_today'] = kept
+    if kept:
+        print('standings: %d competition(s) kept the last table because this cycle read none' % kept)
+    return kept
 
 
 STATS_Q = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'

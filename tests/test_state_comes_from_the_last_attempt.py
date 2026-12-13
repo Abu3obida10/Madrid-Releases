@@ -87,3 +87,34 @@ class AChangedStateNamesTheOneItReplaced(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheLastTableIsKeptRatherThanBlanked(unittest.TestCase):
+    """Parent 2026-12-13: a build that takes a table away because one read came back empty republishes a blank where
+    a viewer was reading a table, and the blank cannot say whether the source changed or the read failed."""
+
+    def test_a_lost_table_is_kept_and_dated(self):
+        doc = {'updated_at': '2026-12-13T02:00:00Z',
+               'competitions': {'د': {'status': 'no_table_in_source', 'tables': [], 'reason': 'none this cycle'}}}
+        prev = {'د': {'status': 'league', 'tables': [{'rows': [1, 2]}], 'row_count': 2,
+                      'fetched_at': '2026-12-12T22:00:00Z'}}
+        kept = B.keep_last_table(doc, prev)
+        rec = doc['competitions']['د']
+        self.assertEqual(kept, 1)
+        self.assertEqual(rec['tables'], [{'rows': [1, 2]}])
+        self.assertEqual(rec['row_count'], 2)
+        self.assertEqual(rec['stale_since'], '2026-12-12T22:00:00Z')
+        self.assertEqual(doc['standings_lost_today'], 1)
+
+    def test_a_table_that_came_back_clears_the_stale_mark(self):
+        doc = {'competitions': {'د': {'tables': [{'rows': [3]}], 'stale_since': '2026-12-12T22:00:00Z',
+                                              'stale_reason': 'kept'}}}
+        B.keep_last_table(doc, {})
+        self.assertNotIn('stale_since', doc['competitions']['د'])
+        self.assertNotIn('stale_reason', doc['competitions']['د'])
+        self.assertEqual(doc['standings_lost_today'], 0)
+
+    def test_a_competition_that_never_had_a_table_is_not_counted(self):
+        doc = {'competitions': {'د': {'tables': []}}}
+        self.assertEqual(B.keep_last_table(doc, {'د': {'tables': []}}), 0)
+        self.assertEqual(doc['standings_lost_today'], 0)

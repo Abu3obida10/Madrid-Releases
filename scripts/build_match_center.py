@@ -7316,6 +7316,31 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         doc.pop('no_team_id', None)
     doc['schema'] = prev_doc.get('schema') or 4
     doc['block'] = prev_doc.get('block') or 'match_center'
+    # Owner 2026-12-13 (parent): the published file has to say how much it withheld, in the file, not only in the
+    # run's log. Measured that night: 430 rows were deleted for being outside his 34 and the published centre
+    # carried no number for them at all, so a reader asking "is my competition here?" had to open a side file or a
+    # log line. `follow_filter.counts.not_followed` reads 0 for a reason that is true and unhelpful: it counts the
+    # rows that survived the drop, and every row that did not is already gone by the time it runs. This block is the
+    # other half, and it carries the denominator so "38 fixtures missing on 17-18 December" is a number on the file
+    # instead of a discovery.
+    _drop_by_comp = {}
+    for _d in (merged_dropped or []):
+        _c = str(_d.get('competition_ar') or _d.get('competition') or '(unnamed)')
+        _drop_by_comp[_c] = _drop_by_comp.get(_c, 0) + 1
+    doc['counts'] = {
+        'rows': len(out),
+        'scope_dropped_rows': len(merged_dropped or []),
+        'scope_dropped_competitions': len(_drop_by_comp),
+        'scope_dropped_by_competition': dict(sorted(_drop_by_comp.items(), key=lambda kv: (-kv[1], kv[0]))),
+        'scope_unresolved_strings_this_run': sorted(scope_unknown or ()),
+        'scope_rule': ('a row is deleted only when its competition is hidden in data/competition_alias_table.json '
+                       'and the fixture is not one of his three clubs (matched by team id, never by name). A string '
+                       'the table has never classified is kept and flagged, never deleted. The record of every '
+                       'dropped row is data/scope_dropped.json; follow_filter.counts counts the rows that survived '
+                       'this drop, not the ones it removed.'),
+    }
+    print('counts: rows %d · scope_dropped_rows %d across %d competition(s) · unclassified strings this run %d'
+          % (len(out), len(merged_dropped or []), len(_drop_by_comp), len(scope_unknown or ())))
     # the marker is derived from the content, not from the clock. It used to be the build
     # second, so two different files written in the same second carried the same stamp - which is how a served
     # centre with nine filled team ids and a repo centre without them both read 10:00:00Z.

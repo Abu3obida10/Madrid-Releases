@@ -10,22 +10,22 @@
  "score": {
   "home": 2,
   "away": 1,
-  "as_of": "2026-12-13T12:59:13Z",
+  "as_of": "2026-12-13T13:20:32Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
  "absent": {
   "round": "not_read: the centre withdrew this round and recorded the reason; the feed follows the centre rather than freezing the row on the copy that still carries it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "assists_leader_away": "player_not_in_scorers",
   "events": "no_events_row_for_this_fixture",
   "referee": "probed_empty",
   "stats": "probed_empty",
-  "goals": "goals_published_in_centre",
   "venue.city": "probed_empty",
   "venue_365": "not_stated_by_sources: the 365 game names النصر x الشباب, not this fixture",
   "player_stats": "the 365 game finished and states no per-player numbers for this match",
-  "h2h": "no_meetings"
+  "h2h": "no_meetings",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "goals": "goals_fewer_than_score: the goal list on this row says 1-0 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "venue": {
   "name_latin": "Al-Awwal Park",
@@ -1568,7 +1568,7 @@
   }
  ],
  "absent_reason": {
-  "goals": "the centre publishes 1 goal(s) for this fixture and this build carries no list of its own, so the block is absent here and the goals are not missing"
+  "goals": "the goal list on this row says 1-0 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "coverage": {
   "venue": {
@@ -1581,14 +1581,14 @@
      "source": "FotMob match page",
      "key": "2026-12-12|16:00|ys:101918|ys:101916",
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&gameId=4789405",
-     "read_at_utc": "2026-12-12T17:52:58.559500+00:00",
+     "read_at_utc": "2026-12-12T16:54:15.260793+00:00",
      "had": false
     },
     {
      "source": "365scores game endpoint",
      "key": 4789405,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4789405",
-     "read_at_utc": "2026-12-13T13:14:42Z",
+     "read_at_utc": "2026-12-13T13:25:30Z",
      "had": true
     }
    ],
@@ -1629,7 +1629,7 @@
  "h2h": null,
  "data_as_of": "2026-12-09T22:14:26Z",
  "data_as_of_absent": {},
- "written_at": "2026-12-13T13:15:49Z",
+ "written_at": "2026-12-13T13:26:38Z",
  "absent_dropped": {
   "players.away.stars_source": "source_not_permitted:www.fotmob.com",
   "players.away.value_source_banned_host": "source_not_permitted:www.fotmob.com",
@@ -1665,5 +1665,22 @@
  "rejected_stop_names": [
   "lineups"
  ],
- "value_changed_at": "2026-12-13T13:15:49Z"
+ "value_changed_at": "2026-12-13T13:26:38Z",
+ "goals_source": {
+  "source": "match_center.json",
+  "why": "this document read no goal list for the fixture and the centre publishes 1, so the list the card already draws is the one the details page draws",
+  "rows": 1,
+  "document_reason": "goals_published_in_centre"
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 1
+  },
+  "found": {
+   "home": 1,
+   "away": 0
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

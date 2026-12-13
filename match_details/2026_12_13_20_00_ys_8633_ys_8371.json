@@ -8,9 +8,9 @@
  "away_ar": "أوساسونا",
  "status": "live",
  "score": {
-  "home": 1,
+  "home": 2,
   "away": 0,
-  "as_of": "2026-12-13T21:09:04.532Z",
+  "as_of": "2026-12-13T21:18:59.418Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -20,7 +20,8 @@
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
   "assists_leader_away": "player_not_in_scorers",
   "channel.alt_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under alt_latin and no Arabic spelling is invented",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "goals": "goals_fewer_than_score: the goal list on this row says 1-0 and the score says 2-0, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "renderings": [
   {
@@ -1131,8 +1132,8 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-13T21:10:29Z",
- "written_at": "2026-12-13T21:10:29Z",
+ "value_changed_at": "2026-12-13T21:21:12Z",
+ "written_at": "2026-12-13T21:21:12Z",
  "absent_dropped": {
   "teams.home.next_match_absent": "not_read_this_cycle",
   "scorers": "no_scorers_table_for_competition",
@@ -1248,7 +1249,7 @@
   "teams.away.next_match.is_home": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.match_url": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) state teams but not this value, so the block is published without it",
   "stats": "probed_empty",
-  "goals": "no_goals_in_a_0_0"
+  "goals": "goals_fewer_than_score"
  },
  "channel": {
   "name_ar": "بي إن سبورت 2",
@@ -1589,8 +1590,7 @@
  },
  "data_as_of": "2026-12-09T22:14:49Z",
  "data_as_of_absent": {
-  "form": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all"
+  "form": "states_no_read_time: the block carries a value and states no read time at all"
  },
  "lineups": {
   "home": {
@@ -1920,9 +1920,11 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 27.9
+  "read_age_hours": 28.1
  },
- "absent_reason": {},
+ "absent_reason": {
+  "goals": "the goal list on this row says 1-0 and the score says 2-0, so the list is dropped and the score stands; the fixture is read again next build"
+ },
  "absent_dropped_because": {
   "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
  },
@@ -2289,25 +2291,15 @@
    "checked_at_utc": "2026-12-13T19:36:54Z"
   }
  },
- "goals": [
-  {
-   "minute": 23,
-   "team": "home",
-   "player_ar": "كيليان مبابي ",
-   "player_script": "ar",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39820",
-   "type": "goal",
-   "assist_ar": null,
-   "assist_script": null,
-   "state": "live_ticks_365",
-   "player_id": "39820",
-   "player_id_source": "365sports photo path",
-   "source_urls": []
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "score_at_validation": "1-0"
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 0
+  },
+  "found": {
+   "home": 1,
+   "away": 0
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

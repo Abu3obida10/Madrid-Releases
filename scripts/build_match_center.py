@@ -8041,9 +8041,46 @@ def settle_referee_source_contract(doc, previous_rows):
             r.pop('referee_ar_witness', None)
             r['referee_ar_absent'] = REFEREE_LATIN_ONLY if r.get('referee_latin') else REFEREE_ABSENT_REMOVED
             r['referee_ar_absent_reason'] = 'name_not_witnessed'
-    doc['referee_with_source'] = sourced
-    doc['referee_total'] = total
+    # Owner 2026-12-13 (parent): `referee_with_source` counted a row that carries a provenance *object*, and a
+    # `live_lane` provenance is not a source, so 312 was never the number of names with a source. `referee_total`
+    # counted names while the side file counted all 806 rows under the same word. Two names for two numbers is a
+    # wrong number reaching the card, so both are gone. The four counters below replace them and say what they
+    # measure in the name itself.
     return sourced, total
+
+
+REFEREE_SOURCE_LABEL = 'data/referee_source.json'
+
+
+def referee_counters(doc):
+    """How many fixtures name a referee, and how many of those names came from the file that read the page.
+
+    Owner 2026-12-13 (parent): one counter per thing measured, and the name says which thing.
+
+      centre_rows                 every row in the file, so a reader can put the others over a denominator
+      fixtures_with_referee       rows whose referee_ar holds a name, after every fill has run
+      fixtures_with_referee_source  of those, the ones whose provenance names data/referee_source.json - the reader
+                                  that reads the fixture's own page, with the page and the read time behind it
+      referee_name_without_source the rest: a name on the row that this reader did not supply, whatever lane did
+
+    Counted from the rows this build is about to write, never from a counter it inherited: a number that measures
+    the file has to be taken off the file.
+    """
+    rows = doc.get('matches') or []
+    named = sourced = 0
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if not str(r.get('referee_ar') or '').strip():
+            continue
+        named += 1
+        prov = r.get('referee_ar_provenance') or {}
+        if str(prov.get('source_label') or '') == REFEREE_SOURCE_LABEL:
+            sourced += 1
+    return {'centre_rows': len(rows),
+            'fixtures_with_referee': named,
+            'fixtures_with_referee_source': sourced,
+            'referee_name_without_source': named - sourced}
 
 
 def settle_referee_reading(doc, stamp=None):
@@ -8890,7 +8927,15 @@ def main(argv=None):
             _passed += 1
     print('kickoff passed: %d row(s) carry kickoff_passed_s' % _passed)
     _ref_src, _ref_total = settle_referee_source_contract(doc, prev_doc.get('matches'))
-    print('referee_with_source=%d referee_total=%d' % (_ref_src, _ref_total))
+    # the two words that measured the wrong thing are removed, not left behind for the next reader to trust
+    doc.pop('referee_with_source', None)
+    doc.pop('referee_total', None)
+    _rc = referee_counters(doc)
+    doc.update(_rc)
+    print('referee counters: centre_rows %d | fixtures_with_referee %d | fixtures_with_referee_source %d | '
+          'referee_name_without_source %d' % (_rc['centre_rows'], _rc['fixtures_with_referee'],
+                                              _rc['fixtures_with_referee_source'],
+                                              _rc['referee_name_without_source']))
     _vc = attach_value_ages(doc['matches'], _stamp_now)
     for _f in ('commentator', 'referee', 'stadium'):
         print('value age %-11s fresh %-3d stale %-3d stored %-3d missing %d'
@@ -8906,7 +8951,8 @@ def main(argv=None):
     # changes even if no match row did - otherwise a stale record survives every run that has no other news.
     if before == after and json.dumps(prev_doc.get('held') or [], ensure_ascii=False, sort_keys=True) == \
             json.dumps(doc.get('held') or [], ensure_ascii=False, sort_keys=True) and \
-            all(prev_doc.get(k) == doc.get(k) for k in ('referee_with_source', 'referee_total')):
+            all(prev_doc.get(k) == doc.get(k) for k in ('fixtures_with_referee', 'fixtures_with_referee_source',
+                                                        'referee_name_without_source', 'centre_rows')):
         print('no content change: file left alone')
         return 0
 

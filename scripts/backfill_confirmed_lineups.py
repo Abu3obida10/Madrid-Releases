@@ -38,8 +38,14 @@ import build_expected_lineups as bx  # noqa: E402  POSITION labels and the share
 import name_script  # noqa: E402  which script a published name is written in
 import lineup_order  # noqa: E402  display order: goalkeeper first, never the order the source listed
 import publish_guard  # noqa: E402  a page this repo may not cite cannot be the page a sheet is published on
+import player_names_rule as names_guard  # noqa: E402  the recorded spelling and its source, one loader
 
 POSITION = bx.POSITION
+ARABIC_ANY = re.compile(r'[\u0600-\u06FF]')
+
+
+def has_arabic(value):
+    return bool(isinstance(value, str) and ARABIC_ANY.search(value))
 SOURCE = 'lineups-shard'
 SCHEMA = 'expected-lineups/1'
 
@@ -95,6 +101,17 @@ def player_row(p):
         # says what it is missing instead of claiming an Arabic name it does not have.
         latin = latin or ar
         ar = None
+    if ar and (not src or src == 'missing'):
+        # Owner 2026-12-13 (parent 11:24): a sheet from a source that carries no Arabic (ESPN writes
+        # `name_ar_source: missing`) can still reach this file with an Arabic name printed beside it, because the name
+        # was filled from the map by id after the sheet was written. The row then said "missing" while the screen
+        # printed Arabic - 436 rows on the runner, and the published-file test refused every one of them because it
+        # cannot tell where the name came from. The map is the path, so the row names it, and only when the map's own
+        # spelling is the one on the row: a name that is not in the map keeps "missing" and is counted, never relabelled
+        # on a guess.
+        rec, how = (names_guard.load().resolve(latin) if latin else (None, None))
+        if rec and has_arabic(rec.get('ar')) and str(rec['ar']).strip() == ar:
+            src = rec.get('source') or 'curated'
     if ar and src and src != 'generated':
         name_ar, name_ar_source = ar, src
     else:

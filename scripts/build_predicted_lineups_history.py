@@ -151,19 +151,119 @@ def load_arabic_names(repo_dir):
     return {k: v.get('ar') for k, v in names.items() if isinstance(v, dict) and v.get('ar')}
 
 
-def collect_history(repo_dir):
-    """Every confirmed (announced) XI, per team id, from the shards the index lists as standard."""
-    index = load(os.path.join(repo_dir, 'lineups_index.json'))
-    entries = index.get('matches') or {}
+MANIFEST = os.path.join('data', 'lineups_files_manifest.json')
+
+
+def refresh_manifest(repo_dir):
+    """Keep a small record of every shard on disk, re-reading only the files that changed.
+
+    Owner 2026-12-13 (parent 11:20): the pool must be fed from `lineups/` itself, not from `lineups_index.json`,
+    which is centre-scoped - a sheet for a fixture the centre has dropped was never in the history even though it
+    was on disk. Reading 734 shards every cycle to find that out is the cost this avoids: the manifest keeps each
+    file's facts and is re-read only for a file whose size or mtime moved.
+    """
+    path = os.path.join(repo_dir, MANIFEST)
+    previous = {}
+    if os.path.exists(path):
+        try:
+            for row in (load(path).get('files') or []):
+                if row.get('file'):
+                    previous[row['file']] = row
+        except (OSError, ValueError):
+            previous = {}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    out = []
+    reread = kept = 0
+    d = os.path.join(repo_dir, 'lineups')
+    for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not fn.endswith('.json'):
+            continue
+        rel = 'lineups/' + fn
+        full = os.path.join(repo_dir, rel)
+        try:
+            st = os.stat(full)
+        except OSError:
+            continue
+        old = previous.get(rel)
+        if old and old.get('size') == st.st_size and old.get('mtime') == int(st.st_mtime):
+            out.append(old)
+            kept += 1
+            continue
+        try:
+            doc = load(full)
+        except (OSError, ValueError):
+            continue
+        row = {'file': rel, 'size': st.st_size, 'mtime': int(st.st_mtime),
+               'match_key': doc.get('match_key'),
+               'lineup_type': doc.get('lineup_type'),
+               'lineup_source': doc.get('lineup_source'),
+               'read_at_utc': doc.get('read_at_utc'),
+               'superseded_by': doc.get('superseded_by'),
+               'withdrawn': bool(doc.get('withdrawn')),
+               'home_team_id': (doc.get('home') or {}).get('team_id'),
+               'away_team_id': (doc.get('away') or {}).get('team_id'),
+               'home_starters': len((doc.get('home') or {}).get('starters') or []),
+               'away_starters': len((doc.get('away') or {}).get('starters') or [])}
+        out.append(row)
+        reread += 1
+    return {'schema': 'lineups-files-manifest/1',
+            'note': ('One row per file under lineups/, so the history reader does not parse the tree every cycle. '
+                     'A row is the file at the size and mtime recorded here; a file whose size or mtime moved is '
+                     'read again on the next run.'),
+            'counts': {'files': len(out), 'reread': reread, 'reused': kept},
+            'files': out}, path
+
+
+def history_files(repo_dir):
+    """(rows, where) for the shards the history is built from: the manifest when it is there, else the directory.
+
+    A manifest that is missing is not an error - the directory listing is the same set, just slower to read - and
+    the row it writes for a file is the same shape either way.
+    """
+    path = os.path.join(repo_dir, MANIFEST)
+    if os.path.exists(path):
+        try:
+            rows = load(path).get('files') or []
+            if rows:
+                return rows, 'data/lineups_files_manifest.json'
+        except (OSError, ValueError):
+            pass
+    rows = []
+    d = os.path.join(repo_dir, 'lineups')
+    for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if fn.endswith('.json'):
+            rows.append({'file': 'lineups/' + fn})
+    return rows, 'lineups/ directory listing'
+
+
+def collect_history(repo_dir, from_index=False, keep_teams=None):
+    """Every confirmed (announced) XI, per team id, from the shards on disk.
+
+    `from_index=True` reads only the shards lineups_index.json names, which is the old behaviour and is kept for the
+    comparison: the index is centre-scoped, so a sheet for a fixture the centre has dropped is a sheet the pool
+    never saw. The default is the tree itself.
+    """
+    if from_index:
+        index = load(os.path.join(repo_dir, 'lineups_index.json'))
+        entries = index.get('matches') or {}
+        rows = [{'file': (row or {}).get('file'), 'lineup_type': (row or {}).get('lineup_type')}
+                for row in entries.values()]
+        where = 'lineups_index.json'
+    else:
+        rows, where = history_files(repo_dir)
     hist = collections.defaultdict(list)
     skipped = collections.Counter()
     id_votes = collections.defaultdict(collections.Counter)
-    for mk, row in entries.items():
-        if row.get('lineup_type') != 'standard':
-            continue
+    seen = {}
+    for row in rows:
         rel = row.get('file')
         if not rel:
             skipped['standard_without_file'] += 1
+            continue
+        if row.get('superseded_by') or row.get('withdrawn'):
+            skipped['superseded_or_withdrawn'] += 1
+            continue
+        if row.get('lineup_type') and row.get('lineup_type') != 'standard':
             continue
         path = os.path.join(repo_dir, rel)
         if not os.path.exists(path):
@@ -173,10 +273,20 @@ def collect_history(repo_dir):
         if shard.get('lineup_type') != 'standard':
             skipped['shard_not_standard'] += 1
             continue
-        when, basis = key_when(shard.get('match_key') or mk)
+        # the manifest row says this too, but a run that fell back to the directory listing has only the file name,
+        # and a superseded shard is the record of a replacement - never history.
+        if shard.get('superseded_by') or shard.get('withdrawn'):
+            skipped['superseded_or_withdrawn'] += 1
+            continue
+        key = shard.get('match_key')
+        prev = seen.get(key)
+        if prev is not None and str(prev.get('read_at_utc') or '') >= str(shard.get('read_at_utc') or ''):
+            continue  # two live files for one fixture: the newer read is the sheet
+        when, basis = key_when(key)
         if when is None:
             skipped['shard_without_date'] += 1
             continue
+        seen[key] = shard
         for side in ('home', 'away'):
             block = shard.get(side) or {}
             tid = block.get('team_id')
@@ -184,12 +294,20 @@ def collect_history(repo_dir):
             if not tid or not starters:
                 skipped['empty_side_' + side] += 1
                 continue
+            # Owner 2026-12-13: a shard's `team_id` is only our team id when the shard was written from the centre.
+            # A sheet from a lane that used another id space carries an id that can be a DIFFERENT club's here, so a
+            # history entry whose id the centre does not hold is not this team's history - measured on the whole
+            # tree: 758 sides in the pool, 574 of them could not field a legal shape because their pool had been
+            # filled with another club's players.
+            if keep_teams is not None and tid not in keep_teams:
+                skipped['team_id_not_in_the_centre'] += 1
+                continue
             for st in starters:
                 g = group_from_position(st.get('position'))
                 if g and st.get('position_id') is not None:
                     id_votes[st['position_id']][g] += 1
             hist[tid].append({
-                'match_key': shard.get('match_key') or mk,
+                'match_key': key,
                 'when': when,
                 'when_basis': basis,
                 'file': rel,
@@ -200,7 +318,7 @@ def collect_history(repo_dir):
     for tid in hist:
         hist[tid].sort(key=lambda r: (r['when'], r['match_key']))
     pos_map = {pid: votes.most_common(1)[0][0] for pid, votes in id_votes.items()}
-    return index, hist, skipped, pos_map
+    return where, hist, skipped, pos_map
 
 
 def field_xy(starter):
@@ -423,8 +541,19 @@ def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups,
     return side, 'predicted'
 
 
+def centre_team_ids(repo_dir):
+    """Every team id match_center.json holds. A shard's side joins the pool only when its id is one of these."""
+    centre = load(os.path.join(repo_dir, 'match_center.json'))
+    ids = set()
+    for m in centre.get('matches') or []:
+        for k in ('home_team_id', 'away_team_id'):
+            if m.get(k):
+                ids.add(m[k])
+    return ids
+
+
 def build(repo_dir, limit, min_lineups, shape_locked):
-    index, hist, skipped, pos_map = collect_history(repo_dir)
+    history_source, hist, skipped, pos_map = collect_history(repo_dir, keep_teams=centre_team_ids(repo_dir))
     arabic_names = load_arabic_names(repo_dir)
     centre = load(os.path.join(repo_dir, 'match_center.json'))
     rows = centre.get('matches') or []
@@ -497,7 +626,7 @@ def build(repo_dir, limit, min_lineups, shape_locked):
         'shape_filled': counts['sides_shape_filled'],
         'one_goalkeeper': counts['sides_one_goalkeeper'],
     }
-    return (index, hist, skipped, pos_map, counts, reasons, per_comp,
+    return (history_source, hist, skipped, pos_map, counts, reasons, per_comp,
             as_of_basis, quality, out)
 
 
@@ -518,8 +647,16 @@ def main(argv=None):
     ap.add_argument('--print-position-map', action='store_true')
     args = ap.parse_args(argv)
     shape_locked = not args.no_shape_locked
+    # the manifest is what keeps the tree from being parsed again every cycle: it is refreshed here, before the
+    # history is read, and a file whose size or mtime did not move is not read again.
+    manifest, manifest_path = refresh_manifest(args.repo_dir)
+    with open(manifest_path, 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    print('lineups manifest: %d file(s), %d re-read, %d reused'
+          % (manifest['counts']['files'], manifest['counts']['reread'], manifest['counts']['reused']))
 
-    (index, hist, skipped, pos_map, counts, reasons, per_comp,
+    (history_source, hist, skipped, pos_map, counts, reasons, per_comp,
      as_of_basis, quality, matches) = build(args.repo_dir, args.limit, args.min_lineups, shape_locked)
 
     if args.print_position_map:
@@ -544,8 +681,10 @@ def main(argv=None):
             'sheet. No prediction reads the fixture it predicts or any later one.'
         ) % (args.limit, args.min_lineups),
         'method': {
-            'history_source': 'lineups/ shards with lineup_type standard, listed by lineups_index.json',
-            'history_index_updated_at': index.get('updated_at'),
+            'history_source': 'lineups/ shards with lineup_type standard, read from %s' % history_source,
+            # the history is read from the tree, not from lineups_index.json (parent 2026-12-13 11:20): the index is
+            # centre-scoped, so a sheet for a fixture the centre dropped was never in the pool.
+            'history_index_updated_at': None,
             'window': 'last %d confirmed XIs strictly before kickoff' % args.limit,
             'min_lineups': args.min_lineups,
             'player_score': 'starts in the window; ties by more recent start, then player key',

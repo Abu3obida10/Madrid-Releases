@@ -154,6 +154,39 @@ def shards_from_banned_hosts(taken):
     return out
 
 
+# ESPN names a position by where the player stands in his own formation - 'CD-L', 'AM-R', 'CF-L' - and the tree's
+# vocabulary is the four groups every reader already understands. Owner 2026-12-13 (parent 11:20): the lane wrote
+# ESPN's abbreviation straight into `position`, so every starter on an ESPN sheet had no group, the predicted-XI pool
+# could not field a legal shape from a team whose recent sheets were ESPN's, and a rebuild of
+# predicted_lineups_history.json on 2026-12-13 would have labelled 157 of 731 sides where the published file
+# labelled 720 of 721. The abbreviation is kept on the row as `position_source_value`; `position` is the group.
+POSITION_GROUP = {
+    # a row that already carries a group is its own answer, so the map is idempotent
+    'GK': 'GK', 'DF': 'DF', 'MF': 'MF', 'FW': 'FW',
+    'G': 'GK',
+    'CD': 'DF', 'CD-L': 'DF', 'CD-R': 'DF', 'SW': 'DF', 'LB': 'DF', 'RB': 'DF', 'LWB': 'DF', 'RWB': 'DF',
+    'DM': 'MF', 'CM': 'MF', 'CM-L': 'MF', 'CM-R': 'MF', 'M': 'MF', 'AM': 'MF', 'AM-L': 'MF', 'AM-R': 'MF',
+    'LM': 'MF', 'RM': 'MF',
+    'F': 'FW', 'CF': 'FW', 'CF-L': 'FW', 'CF-R': 'FW', 'LF': 'FW', 'RF': 'FW', 'RCF': 'FW', 'LCF': 'FW',
+}
+
+
+def position_group(value):
+    """The four-group position for an ESPN position string, or None when ESPN sent one this map does not know."""
+    if not value:
+        return None
+    text = str(value).strip().upper()
+    if text in POSITION_GROUP:
+        return POSITION_GROUP[text]
+    # a suffix this map does not carry is still the same place: 'CD-L' and 'CD-R' are both centre backs
+    for sep in ('-', ' '):
+        if sep in text:
+            head = text.split(sep)[0]
+            if head in POSITION_GROUP:
+                return POSITION_GROUP[head]
+    return None
+
+
 def player_row(p):
     return {
         'player_id': p.get('athlete_id'),
@@ -166,7 +199,8 @@ def player_row(p):
         'name_ar_source': 'missing',
         'name_ar_source_url': None,
         'source_url': None,
-        'position': p.get('position'),
+        'position': position_group(p.get('position')),
+        'position_source_value': p.get('position'),
         'photo': None,
         'photo_missing': True,
         'photo_fallback': None,

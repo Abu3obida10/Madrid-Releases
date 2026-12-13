@@ -344,13 +344,18 @@ jobs:
             # the sheet this cycle wrote. It reads nothing when there is nothing missing: the scope is fixtures that
             # have kicked off and have no attributable sheet, so a day with none of those makes zero requests.
             python3 scripts/backfill_played_lineups_365.py --write
+            # 2026-12-13 (parent 11:24): every player row that prints an Arabic name says where the spelling came
+            # from. Ten refresh-lineups runs refused to push because 436 rows printed an Arabic name and said
+            # `name_ar_source: missing`; `player_names_ar.json` records the source of every spelling it holds, so the
+            # row can name it, and a spelling the map cannot name stops being printed instead of claiming nothing.
+            python3 scripts/label_arabic_name_sources.py --write
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # 2026-12-11 (parent): make_state.py runs derive_match_satellite.py and writes
             # match_satellite_verified.json into the checkout. This list never staged it, so push.sh refused every
             # attempt on a dirty tree - "uncommitted: match_satellite_verified.json" - and expected_lineups.json
             # has not published since 23:23:22Z.
-            git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json
+            git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json data/lineups_files_manifest.json
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # 2026-12-11: player_id_365.py --build --write writes data/player_ids_365.json and nothing staged it,
             # so the tree was dirty at the commit and push.sh refused every attempt - the same shape as the satellite

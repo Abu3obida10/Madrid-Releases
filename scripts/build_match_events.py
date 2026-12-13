@@ -531,6 +531,56 @@ def build_score_conflict(ours, theirs, goal_events, theirs_read_at, ours_source=
     return conflict
 
 
+def verified_record(match, theirs, conflict, read_at):
+    """The corrections record that carries a disputed score to the centre.
+
+    2026-12-13 (parent): `score_conflict` lived only on match_events.json, and that file carries no score at all -
+    the card reads match_center.json, so the record changed nothing the screen showed. The centre already writes
+    `score_source_state: contradicted` plus `score_contradicted_by` from data/score_corrections.json (2026-12-12),
+    so a disputed score is written where the centre already looks instead of a new field in a new place.
+    """
+    gid = (conflict or {}).get('theirs_game_id')
+    return {
+        'match_key': match['match_key'],
+        'home': theirs[0],
+        'away': theirs[1],
+        'source': '365 webws /web/games/results/',
+        'source_url': 'https://www.365scores.com/ar/football/game/%s' % gid if gid else
+                      'https://www.365scores.com/ar/football/game/%s' % match['match_key'],
+        'read_at_utc': read_at,
+        'says': '%s: the game endpoint says %s-%s, the centre row says %s-%s'
+                % (match['match_key'], theirs[0], theirs[1], match.get('score_home'), match.get('score_away')),
+    }
+
+
+def save_verified(path, records):
+    """Upsert the disputed scores into the corrections file's `verified` list, keyed by match_key.
+
+    A record for another match is left alone; a record for the same match is replaced, so a score that stops
+    disagreeing does not leave a stale contradiction behind. Returns the number written.
+    """
+    if not records or not path:
+        return 0
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except Exception:  # noqa: BLE001
+        doc = {'schema': 'score-corrections/1', 'note': '', 'corrections': [], 'verified': []}
+    doc.setdefault('verified', [])
+    by_key = {r.get('match_key'): r for r in doc['verified'] if isinstance(r, dict)}
+    written = 0
+    for rec in records:
+        by_key[rec['match_key']] = rec
+        written += 1
+    doc['verified'] = [by_key[k] for k in sorted(by_key)]
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    os.replace(tmp, path)
+    return written
+
+
 def build_row(match, game):
     g = game.get('game') or {}
     members = {}
@@ -1059,6 +1109,9 @@ def main(argv=None):
     ap.add_argument('--cards-out', default=os.path.join(tempfile.gettempdir(), 'match_cards.json'))
     ap.add_argument('--state', default='/tmp/events_state.json')
     ap.add_argument('--skip-fresh-minutes', type=float, default=25)
+    # 2026-12-13 (parent): where a disputed score goes so the centre can say `contradicted`. Point it at an
+    # empty value to keep a run from touching another lane's input.
+    ap.add_argument('--corrections', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'score_corrections.json'))
     # a row read longer ago than this is due again even when the cursor has long passed it
     ap.add_argument('--validity-hours', type=float, default=24)
     a = ap.parse_args(argv)
@@ -1091,6 +1144,7 @@ def main(argv=None):
     todo = todo[:a.limit]
     cache = {}
     built, skipped, fresh = [], [], 0
+    verified = []
     last_attempted = None
     for m in todo:
         prev = old_rows.get(m['match_key']) or {}
@@ -1150,6 +1204,12 @@ def main(argv=None):
                 sum(1 for e in (row.get('events') or []) if e.get('type') == 'goal'),
                 feed_stamp.now_z(),
                 (m.get('score') or {}).get('source') if isinstance(m.get('score'), dict) else None)
+            row['score_conflict']['theirs_game_id'] = gid
+            # 2026-12-13 (parent): the conflict used to stop at this file, and this file carries no score at all -
+            # so it changed nothing the screen showed. The centre already has the shape for it (`contradicted` plus
+            # `score_contradicted_by`, 2026-12-12) and reads it from data/score_corrections.json, so the record is
+            # written there: the centre's own next build then says `contradicted` without a line changing in it.
+            verified.append(verified_record(m, gs, row['score_conflict'], feed_stamp.now_z()))
         prev = old_rows.get(m['match_key'])
         if prev and prev.get('events') and prev.get('events') != row['events']:
             row['events_previous'] = prev['events']
@@ -1160,6 +1220,7 @@ def main(argv=None):
     merged = dict(old_rows)
     for r in built:
         merged[r['match_key']] = r
+    disputed_written = save_verified(a.corrections, verified)
     # the cursor is the last row this run ATTEMPTED, not the last it succeeded on: a row that failed for a reason
     # of its own must not be read again on the next run before the rows behind it have had their turn.
     if last_attempted is not None:
@@ -1216,7 +1277,13 @@ def main(argv=None):
                          competition_no_centre_row=_comp['untouched'], source_urls_backfilled=_witnessed,
                          source_urls_no_page=_no_page['no_page_in_this_read'],
                          source_urls_not_recorded=_no_page['not_recorded_by_the_builder'],
-                         event_pages=_pages)
+                         event_pages=_pages,
+                         # 2026-12-13 (parent): a disputed score used to be a field on this file and nothing
+                         # else, and this file carries no score - so what matters is how many contradictions
+                         # were written where the centre reads them. Zero here is "no source disagreed this
+                         # run", not "nothing was checked": `due_by_age` beside it says how many rows were read.
+                         score_conflict_rows_this_run=len(verified),
+                         score_conflict_records_written=disputed_written)
     print('event witnesses backfilled: %d | no page in the read: %d | not recorded by the builder: %d'
           % (_witnessed, _no_page['no_page_in_this_read'], _no_page['not_recorded_by_the_builder']))
     print('player ids: %d from the photo | %d from the members block | absent %s | scorer lists rebuilt %d'

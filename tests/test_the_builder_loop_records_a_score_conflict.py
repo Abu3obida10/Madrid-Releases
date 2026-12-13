@@ -61,6 +61,9 @@ class TheLoopRecordsTheConflict(unittest.TestCase):
         self.out = os.path.join(self.dir, 'events.json')
         self.existing = os.path.join(self.dir, 'existing.json')
         self.state = os.path.join(self.dir, 'state.json')
+        self.corrections = os.path.join(self.dir, 'score_corrections.json')
+        json.dump({'schema': 'score-corrections/1', 'note': '', 'corrections': [], 'verified': []},
+                  open(self.corrections, 'w', encoding='utf-8'))
         with open(self.centre, 'w', encoding='utf-8') as fh:
             json.dump({'matches': [CENTRE_ROW]}, fh)
         json.dump({'schema': 1, 'matches': []}, open(self.existing, 'w', encoding='utf-8'))
@@ -74,6 +77,7 @@ class TheLoopRecordsTheConflict(unittest.TestCase):
             B.main(['--center', self.centre, '--out', self.out, '--existing', self.existing,
                     '--state', self.state, '--cards-out', os.path.join(self.dir, 'cards.json'),
                     '--report', os.path.join(self.dir, 'report.json'),
+                    '--corrections', self.corrections,
                     '--limit', '5', '--budget-seconds', '30', '--skip-fresh-minutes', '0'])
         finally:
             B.call, B.latin_names, B.fixture_ids = real
@@ -95,6 +99,26 @@ class TheLoopRecordsTheConflict(unittest.TestCase):
         rows = [r for r in doc.get('matches') or [] if r.get('match_key') == CENTRE_ROW['match_key']]
         self.assertEqual(len(rows), 1)
         self.assertNotIn('score_conflict', rows[0])
+
+    def test_the_conflict_is_written_where_the_centre_reads_it(self):
+        # 2026-12-13 (parent): the conflict used to live only on match_events.json, which carries no score, so it
+        # changed nothing the screen showed. The centre reads data/score_corrections.json and already writes
+        # score_source_state `contradicted` from it, so the record has to land there.
+        self._run(results_score=(0, 2), game_score=(0, 1))
+        doc = json.load(open(self.corrections, encoding='utf-8'))
+        recs = [r for r in doc.get('verified') or [] if r.get('match_key') == CENTRE_ROW['match_key']]
+        self.assertEqual(len(recs), 1, 'the disputed score must reach the corrections file')
+        rec = recs[0]
+        self.assertEqual((rec['home'], rec['away']), (0, 1), 'the record carries what 365 said')
+        self.assertIn('web/games/results', rec['source'])
+        self.assertTrue(rec['source_url'].startswith('https://www.365scores.com/'))
+        self.assertTrue(rec['read_at_utc'])
+
+    def test_an_agreeing_score_writes_nothing(self):
+        self._run(results_score=(0, 2), game_score=(0, 2))
+        doc = json.load(open(self.corrections, encoding='utf-8'))
+        self.assertEqual([r for r in doc.get('verified') or []
+                          if r.get('match_key') == CENTRE_ROW['match_key']], [])
 
     def test_the_counters_record_no_refusal_for_the_conflict(self):
         doc = self._run(results_score=(0, 2), game_score=(0, 1))
@@ -144,6 +168,7 @@ class TwoGamesPinningOneFixtureAreRecorded(unittest.TestCase):
             B.main(['--center', centre, '--out', out, '--existing', existing,
                     '--state', os.path.join(d, 'state.json'), '--cards-out', os.path.join(d, 'cards.json'),
                     '--report', os.path.join(d, 'report.json'),
+                    '--corrections', os.path.join(d, 'score_corrections.json'),
                     '--limit', '5', '--budget-seconds', '30', '--skip-fresh-minutes', '0'])
         finally:
             B.call, B.latin_names, B.fixture_ids = real

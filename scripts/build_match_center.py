@@ -8116,7 +8116,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     pass_order.ran('annotate_goals_state', reads_computed=('score',), writes=('goals_state',))
     annotate_score_verification(out)
     pass_order.ran('annotate_score_verification', reads_computed=('score',), writes=('score_verification',))
-    annotate_score_source_state(out)
+    score_source_counts = annotate_score_source_state(out)
     pass_order.ran('annotate_score_source_state',
                    reads_computed=('score', 'score_verification', 'score_read_url'),
                    writes=('score_source_state',))
@@ -8709,6 +8709,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _drop_by_comp[_c] = _drop_by_comp.get(_c, 0) + 1
     doc['counts'] = {
         'rows': len(out),
+        # 2026-12-13 (parent): `contradicted` was written on the rows and counted nowhere, so a score two sources
+        # disagree about was invisible to anyone reading the counts - and zero in a counter is a measurement only
+        # when the counter exists. The four words here are the whole field's vocabulary, so a reader can see that
+        # nothing was checked instead of reading a missing key as a clean run.
+        'score_source_state': dict(score_source_counts or {}),
+        'score_contradicted': (score_source_counts or {}).get('contradicted', 0),
         'scope_dropped_rows': len(merged_dropped or []),
         'scope_dropped_competitions': len(_drop_by_comp),
         'scope_dropped_by_competition': dict(sorted(_drop_by_comp.items(), key=lambda kv: (-kv[1], kv[0]))),

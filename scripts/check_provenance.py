@@ -171,10 +171,13 @@ def discover():
     """The newest published APK, read from the apk branch through git."""
     _run(["git", "fetch", "-q", "--filter=blob:none", "--depth", "1", "origin", "apk"])
     names = _run(["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD"]).decode().splitlines()
-    apks = [n for n in names if APK_NAME.match(n)]
-    if not apks:
+    # Owner 2026-12-13 (parent): the same selector `check_update_manifest` uses. This file sorted by versionCode
+    # alone and the other compared the version as text, so the two guards named two different "newest" APKs on the
+    # same branch - and the lane that writes `update.json` compared against one of them.
+    import newest_build as _newest
+    newest, _version, _code = _newest.newest_build([n for n in names if APK_NAME.match(n) or _newest.parse(n)])
+    if not newest:
         return None
-    newest = max(apks, key=lambda n: int(APK_NAME.match(n).group(2)))
     blob = _run(["git", "show", "FETCH_HEAD:" + newest])
     size = len(blob)
     sha = hashlib.sha256(blob).hexdigest()
@@ -225,10 +228,13 @@ def main():
         os.environ["source_apk"] = apk
         os.environ["source_sha256"] = sha
         os.environ["source_size"] = str(size)
-    m = re.match(r"arda-v([0-9.]+)-(\d+)-([0-9a-f]{7})\.apk$", apk)
-    if not m:
+    # Owner 2026-12-13 (parent): the same parse the selector uses, so a `-minified` build is read like any other
+    # instead of being refused by a second, narrower pattern.
+    import newest_build as _newest
+    parsed = _newest.parse(apk)
+    if not parsed:
         return fail("the published file name carries no version and commit: %r" % apk)
-    version, short = int(m.group(2)), m.group(3)
+    _version_name, version, short = parsed
 
     path = os.path.join(os.environ.get("PROV_WORK") or "work", "provenance.json")
     if not os.path.exists(path):

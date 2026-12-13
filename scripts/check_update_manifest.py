@@ -46,7 +46,10 @@ BRANCH = 'apk'
 # arda-v<version>-<hash>-minified.apk, and the pattern required the name to end right after the hash - so the newest
 # APK this check could see was 0.1.45, the last build without the suffix, and it reported "update.json says 0.1.71 and
 # the newest APK is 0.1.45" against a channel that was in fact correct.
-VERSIONED = re.compile(r'^arda-v(\d+)\.(\d+)\.(\d+)[-.][0-9a-f]+(-minified)?\.apk$')
+# Owner 2026-12-13 (parent): one selector for the newest build, shared with `check_provenance` and with whatever
+# writes `update.json`. Two guards read the same branch and named two different files - `arda-v0.1.71-...` here and
+# `arda-v0.1.229-329-...` there - because the version was compared as text. `newest_build` compares it as integers.
+import newest_build as _newest
 
 
 def fetch(url, timeout=90):
@@ -88,14 +91,9 @@ def code_for(version):
 
 
 def newest_apk(names):
-    best = None
-    for name in names:
-        m = VERSIONED.match(name)
-        if m:
-            key = tuple(int(x) for x in m.groups()[:3])   # groups() carries the optional -minified group
-            if best is None or key > best[0]:
-                best = (key, name, '%d.%d.%d' % key)
-    return (best[1], best[2]) if best else (None, None)
+    """The newest build on the branch, from the one selector every reader uses."""
+    name, version, _code = _newest.newest_build(names)
+    return name, version
 
 
 def check(manifest, files, apk_bytes=None, apk_version=None):

@@ -29,7 +29,7 @@ MAIN = {
     "leagues.json": "leagues", "match_channels.json": "matches", "match_live.json": "rows", "match_scorers.json": "rows", "sat_feeds.json": "matches",
     "combined_table_supplement.json": "fixtures",  # builder input: fixtures the served table does not carry (retired list is the record)
     "match_team_numbers.json": "matches",  # per-fixture season row + last five meetings (team-numbers lane, 2026-12-07)
-    "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "match_center.json": "matches", "match_stats.json": "matches", "match_table.json": "tables", "match_h2h.json": "fixtures", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "team_crests.json": "teams", "pair_overlay_v4_delta.json": "rows", "pair_overlay_v6_state.json": "rows", "pair_overlay_v10_sources.json": "rows", "pair_overlay.json": "rows", "match_events.json": "matches", "match_satellite.json": "matches", "schedule_merge_dec4_7.json": "matches", "league_scorers.json": "competitions", "league_scorers_ar.json": "competitions", "league_scorers_eg.json": "competitions", "team_stats.json": "matches", "cycle_stamp.json": "cycle_at", "live_ticks.json": "matches", "kickoff_map.json": "matches", "match_alerts.json": "alerts", "cycle_decisions.json": "cycles",
+    "ys_cards.json": "rows", "favorites_fixtures.json": "matches", "waaz.json": "scholars", "match_center.json": "matches", "match_stats.json": "matches", "match_table.json": "tables", "match_h2h.json": "fixtures", "ys_lineups.json": "rows", "ys_lineups_history.json": "rows", "ys_names.json": "teams", "team_crests.json": "teams", "pair_overlay_v4_delta.json": "rows", "pair_overlay_v6_state.json": "rows", "pair_overlay_v10_sources.json": "rows", "pair_overlay.json": "rows", "match_events.json": "matches", "match_satellite.json": "matches", "schedule_merge_dec4_7.json": "matches", "league_scorers.json": "competitions", "league_scorers_ar.json": "competitions", "league_scorers_eg.json": "competitions", "team_stats.json": "matches", "cycle_stamp.json": "cycle_at", "live_ticks.json": "matches", "kickoff_map.json": "matches", "match_alerts.json": "alerts", "cycle_decisions.json": "cycles",
     "team_country.json": "teams", "competition_country.json": "competitions",
     "crests_by_id.json": "teams",  # 2026-12-06: make_state --check failed on it and blocked every lane that runs make_state
     "team_canon.json": "teams",  # the team identity table behind the canon key (2026-12-06)
@@ -54,6 +54,7 @@ MAIN = {
     "lineups_index.json": "matches",  # per-match lineup files under lineups/ (match-details lane, 2026-12-06)
     # 2026-12-13: a predicted XI per fixture, computed from our own confirmed XIs (predicted-XI lane).
     # The collection is the fixture list, so its count is the feed's match count and a fixture cannot go uncounted.
+    "predicted_lineups_history.json": "matches",
     "team_blocks_index.json": "teams",  # per-team block files under team_blocks/ (match-details lane, 2026-12-06)
 
     "competition_standings.json": "competitions",  # per-competition standings incl. group tables (2026-12-06)

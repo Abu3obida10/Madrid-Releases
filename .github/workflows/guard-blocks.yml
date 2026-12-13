@@ -38,7 +38,13 @@ jobs:
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-live-bot"
           git config user.email "bot@madrid.local"
-          if git diff --quiet -- data/guard_blocks.json; then
+          # Owner 2026-12-13 (parent): this was `git diff --quiet -- data/guard_blocks.json`, and `git diff` does
+          # not see a file that is not tracked yet. The file has never been in this repo, so on every run the diff
+          # came back empty, the step printed "no change" and exited 0, and the file was written on the runner and
+          # thrown away: three green runs, and /debug read 404 from raw.githubusercontent for a file no commit ever
+          # carried. `git status --porcelain` sees an untracked file, so the first run commits it and every later run
+          # still commits only when the content moved.
+          if [ -z "$(git status --porcelain -- data/guard_blocks.json)" ]; then
             echo "no change since the last run; nothing to commit"
             exit 0
           fi

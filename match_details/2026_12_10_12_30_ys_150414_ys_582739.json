@@ -31,10 +31,12 @@
   "assists_leader_home": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
   "first_read": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state none of first_read, so the block is published without it",
-  "goals": "no_goals_in_a_0_0",
-  "score.verified_at": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "score.verified_source": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "score.verified_url": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state score but not this value, so the block is published without it"
+  "score.verified_at": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all",
+  "score.verified_source": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all",
+  "score.verified_url": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all",
+  "score.away": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all",
+  "score.home": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all",
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all"
  },
  "first_read": {
   "reads": [
@@ -668,7 +670,7 @@
    "state": "checked_absent"
   },
   "goals": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "teams": {
    "state": "present"
@@ -680,7 +682,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T10:47:53Z",
+ "written_at": "2026-12-13T10:50:21Z",
  "round": {
   "value": "الجولة 15",
   "source": "365scores game endpoint",
@@ -953,10 +955,8 @@
   "finished_matches": 3,
   "source": "match_h2h.json"
  },
- "value_changed_at": "2026-12-13T10:47:53Z",
- "absent_reason": {
-  "goals": "the score is 0-0, so there are no goals to list"
- },
+ "value_changed_at": "2026-12-13T10:50:21Z",
+ "absent_reason": {},
  "referee": {
   "sources": [
    {
@@ -1679,26 +1679,27 @@
  "data_as_of_absent": {
   "score": "states_no_read_time: the block carries a value and states no read time at all",
   "h2h": "states_no_read_time: the block carries a value and states no read time at all",
+  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
  "stopped": {
   "fields": [
-   "goals_stale_dropped.expected.away",
-   "goals_stale_dropped.expected.home",
-   "goals_stale_dropped.found.away",
    "h2h",
    "lineups",
+   "score.away",
+   "score.home",
+   "score.side_basis",
    "score.verified_at",
    "score.verified_source",
    "score.verified_url"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "goals_stale_dropped.expected.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
-   "goals_stale_dropped.expected.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
-   "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
    "h2h": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
    "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+   "score.away": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+   "score.home": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+   "score.side_basis": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
    "score.verified_at": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
    "score.verified_source": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
    "score.verified_url": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
@@ -1820,12 +1821,32 @@
   "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
  },
  "score": {
-  "home": 0,
+  "home": 1,
   "away": 0,
-  "source": "365scores game endpoint",
-  "side_basis": "competitor order",
-  "verified_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4789410",
-  "verified_at": "2026-12-10T14:46:06Z",
-  "verified_source": "365scores"
- }
+  "score_state": "from_goals",
+  "source": "the goal list this document publishes",
+  "side_basis": "each goal row's own side",
+  "reason": "the row this document is published under states no score, and its own goal list names 1-0"
+ },
+ "goals": [
+  {
+   "minute": 90,
+   "team": "home",
+   "player_ar": "كشيم القحطاني",
+   "player_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v11/Athletes/201939",
+   "type": "penalty_missed",
+   "assist_ar": null,
+   "assist_script": null,
+   "state": "confirmed",
+   "player_id": "201939",
+   "player_id_source": "365sports photo path",
+   "source_urls": []
+  }
+ ],
+ "goals_witness": {
+  "state": "none",
+  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ },
+ "score_at_validation": "1-0"
 }

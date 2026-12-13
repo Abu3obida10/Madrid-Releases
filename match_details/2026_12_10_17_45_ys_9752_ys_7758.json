@@ -38,9 +38,13 @@
   "player_stats.away.rows[2].name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "player_stats.away.rows[0].name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "first_read": "source_not_permitted:www.fotmob.com",
-  "score.verified_at": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "score.verified_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "score.verified_url": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state score but not this value, so the block is published without it",
+  "score.verified_at": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.verified_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.verified_url": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.away": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.home": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state none of score, so the block is published without it",
   "goals": "unverified_final_goals"
  },
  "first_read": {
@@ -941,7 +945,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T10:47:53Z",
+ "written_at": "2026-12-13T10:50:21Z",
  "h2h": null,
  "absent_dropped": {
   "coaches.away.name_latin": "source_not_permitted:www.fotmob.com",
@@ -998,7 +1002,7 @@
   "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state none of absent_dropped_because, so the block is published without it",
   "players.home.numbers_absent": "source_not_permitted:www.fotmob.com"
  },
- "value_changed_at": "2026-12-13T10:47:53Z",
+ "value_changed_at": "2026-12-13T10:50:21Z",
  "referee": {
   "name_ar": "جون بروكس",
   "name_ar_source": "source",
@@ -1650,9 +1654,7 @@
   }
  },
  "data_as_of": "2026-12-08T14:24:07Z",
- "data_as_of_absent": {
-  "score": "states_no_read_time: the block carries a value and states no read time at all"
- },
+ "data_as_of_absent": {},
  "player_stats": {
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828859",
@@ -2506,6 +2508,9 @@
  "stopped": {
   "fields": [
    "lineups",
+   "score.away",
+   "score.home",
+   "score.side_basis",
    "score.verified_at",
    "score.verified_source",
    "score.verified_url"
@@ -2513,20 +2518,15 @@
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
    "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "score.away": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "score.home": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "score.side_basis": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
    "score.verified_at": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
    "score.verified_source": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
    "score.verified_url": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
   }
  },
- "score": {
-  "home": 2,
-  "away": 0,
-  "source": "365scores game endpoint",
-  "side_basis": "competitor order",
-  "verified_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828859",
-  "verified_at": "2026-12-10T21:03:12Z",
-  "verified_source": "365scores"
- },
+ "score": null,
  "conflicts": [
   {
    "field": "score",
@@ -2568,5 +2568,6 @@
    ],
    "chosen": "365scores game endpoint"
   }
- ]
+ ],
+ "score_conflict": "published as match_center.json states it; https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828859 states \"[2, 0]\" - the two were left as they are and not merged"
 }

@@ -4241,6 +4241,46 @@ def settle_commentators_from_the_name(rows):
         print('commentators: %d row(s) carried a name and an empty list - the name is now in the list, marked '
               'derived_from_the_row' % written)
     return written
+COMMENTATOR_READ_FRESH_HOURS = 6
+COMMENTATOR_SAYS_NOBODY = ('not_announced_yet', 'not_listed', 'not_published_yet')
+
+
+def settle_commentator_read_state(rows, now=None):
+    """A row that says nobody named a commentator is closed only while its read is recent.
+
+    2026-12-13 (parent): five rows said `not_announced_yet` on a read two days old. "The source has not announced"
+    and "nobody has looked since" read the same on the card and are different work. The read age goes on the row as
+    `commentator_read_state`: `fresh` inside six hours, `stale_read` past it, `never_read` with no read at all.
+    `commentator_state` is not touched - it is the word the screens read.
+    """
+    now = now or now_utc()
+    fresh = stale = never = 0
+    for rec in rows:
+        if str(rec.get('commentator_state') or '') not in COMMENTATOR_SAYS_NOBODY:
+            rec.pop('commentator_read_state', None)
+            continue
+        at = ((rec.get('commentator_provenance') or {}).get('read_at_utc')
+              or rec.get('commentator_read_at_utc') or '')
+        age = None
+        try:
+            when = dt.datetime.strptime(str(at).strip(), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+            age = (now - when).total_seconds() / 3600.0
+        except ValueError:
+            age = None
+        if age is None:
+            state = 'never_read'
+            never += 1
+        elif age <= COMMENTATOR_READ_FRESH_HOURS:
+            state = 'fresh'
+            fresh += 1
+        else:
+            state = 'stale_read'
+            stale += 1
+        rec['commentator_read_state'] = state
+        if age is not None:
+            rec['commentator_read_age_hours'] = round(age, 1)
+    print('commentator reads: %d fresh | %d stale_read | %d never_read' % (fresh, stale, never))
+    return {'fresh': fresh, 'stale_read': stale, 'never_read': never}
 
 
 def settle_commentator_source(rows):
@@ -10049,6 +10089,7 @@ def main(argv=None):
     settle_commentator_state_from_the_name(doc.get('matches') or [])
     # and the name goes in the list the detail screen reads, so the two fields cannot name different men
     settle_commentators_from_the_name(doc.get('matches') or [])
+    settle_commentator_read_state(doc.get('matches') or [])
     _conf = [m for m in (doc.get('matches') or [])
              if (not_a_placeholder(m.get('commentator_ar'))
                  or any(not_a_placeholder((c or {}).get('commentator_ar'))

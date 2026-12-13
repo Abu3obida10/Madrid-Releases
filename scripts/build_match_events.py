@@ -20,6 +20,7 @@ Rules this builder keeps:
 
 Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--budget-seconds S]
 """
+import feed_stamp
 import arabic_fields
 import name_script
 import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
@@ -1152,6 +1153,10 @@ def main(argv=None):
     doc['goals_without_player_id'] = report['goals_without_player_id']
     # the document is written here, after the run's own numbers are known, so the published file says what the run
     # read instead of leaving that in a report only the runner can see
+    # 2026-12-13 (parent): the file is built from a run that read the sources, and its top level recorded what the
+    # run read (read_this_run) but not when. It goes through the one function that writes the age marker, so the app
+    # can tell how old the file is and a writer cannot grow its own copy of the rule.
+    feed_stamp.stamp_generated(doc)
     with open(a.out, 'w', encoding='utf8') as f:
         _glyph = arabic_fields.normalise_arabic_letters(doc)
         print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten)'

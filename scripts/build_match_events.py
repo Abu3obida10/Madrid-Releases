@@ -1183,6 +1183,11 @@ def main(argv=None):
     # 2026-12-13 (parent): the file is built from a run that read the sources, and its top level recorded what the
     # run read (read_this_run) but not when. It goes through the one function that writes the age marker, so the app
     # can tell how old the file is and a writer cannot grow its own copy of the rule.
+    # 2026-12-13 (parent): and the read clock, not only the write clock - `generated_utc` is when the file was saved,
+    # so a run that read nothing and a run that read everything looked the same. `last_read_at` is the newest read the
+    # rows in this file stand on.
+    feed_stamp.stamp_read_clock(
+        doc, max((r.get('read_at_utc') for r in doc['matches'] if r.get('read_at_utc')), default=None))
     feed_stamp.stamp_generated(doc)
     with open(a.out, 'w', encoding='utf8') as f:
         _glyph = arabic_fields.normalise_arabic_letters(doc)

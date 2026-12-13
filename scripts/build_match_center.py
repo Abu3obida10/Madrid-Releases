@@ -39,6 +39,7 @@ import strip_banned_residue  # 2026-12-13 (owner): a placeholder row does not na
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
 import carry_mark  # a carried value says which file it came from and how old its read is
+import feed_stamp  # the one owner of a feed's markers: the write clock and the read clock
 from fix_competition_names import round_shape as shape_round  # one shape for a round, one owner for the rule
 import channel_early_reads  # the page read taken days ahead: the channel and the read time, never a commentator
 import elgoal_weekly  # one aggregator's weekly table, as one source, never over a value a window read produced
@@ -8457,6 +8458,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     }
     print('counts: rows %d · scope_dropped_rows %d across %d competition(s) · unclassified strings this run %d'
           % (len(out), len(merged_dropped or []), len(_drop_by_comp), len(scope_unknown or ())))
+    # 2026-12-13 (parent): the file is written from source reads and carried only `updated_at`, which is derived
+    # from the content and can stand still for hours while nothing new is read. `last_read_at` is the newest read a
+    # row in this file stands on, written by the one function that owns the read clock.
+    feed_stamp.stamp_read_clock(doc, newest_read(out))
     # the marker is derived from the content, not from the clock. It used to be the build
     # second, so two different files written in the same second carried the same stamp - which is how a served
     # centre with nine filled team ids and a repo centre without them both read 10:00:00Z.

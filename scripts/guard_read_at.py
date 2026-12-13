@@ -36,8 +36,12 @@ import urllib.error
 import urllib.request
 
 # The spellings in use for "when the source behind this file was read". One fact, four names.
-READ_KEYS = ("last_read_utc", "read_at_utc", "last_read_at", "read_at", "generated_utc",
-             "generated_at_utc", "cycle_at")
+# 2026-12-13 (parent): `generated_utc`, `generated_at_utc` and `cycle_at` came off this list. They are the clock of
+# the WRITE, not of the read: a build that read nothing still writes them, so accepting them let a file pass a guard
+# named after the read while carrying no read at all - which is exactly how team_crests.json passed for weeks. A file
+# written from a source read writes `last_read_at`; a file derived from other files carries no read and goes in
+# scripts/read_at_baseline.json with a written reason.
+READ_KEYS = ("last_read_utc", "read_at_utc", "last_read_at", "read_at", "source_read_utc")
 
 # Built from other files. A read stamp on one of these would claim a read that never happened.
 DERIVED_FROM_FILES = ("match_satellite_verified.json",)

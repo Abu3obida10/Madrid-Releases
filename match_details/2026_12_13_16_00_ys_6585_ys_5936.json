@@ -9,11 +9,12 @@
  "status": "live",
  "score": {
   "home": 1,
-  "away": 1,
-  "score_state": "from_goals",
-  "source": "the goal list this document publishes",
-  "side_basis": "each goal row's own side",
-  "reason": "the row this document is published under states no score, and its own goal list names 1-1"
+  "away": 2,
+  "source": "365scores game endpoint",
+  "side_basis": "competitor order",
+  "verified_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4918988",
+  "verified_at": "2026-12-13T16:50:02Z",
+  "verified_source": "365scores"
  },
  "absent": {
   "lineups_home": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
@@ -32,11 +33,9 @@
   "broadcasts": "no_channel_for_this_fixture: match_satellite_verified.json carries no row for this fixture, so no broadcast is published here",
   "lineups": "not_read_this_cycle",
   "first_read": "source_not_permitted:www.fotmob.com",
+  "score.score_state": "not_stated_by_sources: the sources read this cycle (365 page) state score but not this value, so the block is published without it",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
-  "score.away": "not_stated_by_sources: the sources read this cycle (365 page) do not state score at all",
-  "score.home": "not_stated_by_sources: the sources read this cycle (365 page) do not state score at all",
-  "score.score_state": "not_stated_by_sources: the sources read this cycle (365 page) do not state score at all",
-  "score.side_basis": "not_stated_by_sources: the sources read this cycle (365 page) do not state score at all"
+  "goals": "goals_fewer_than_score: the goal list on this row says 1-1 and the score says 1-2, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -1150,10 +1149,9 @@
  "data_as_of_absent": {
   "score": "states_no_read_time: the block carries a value and states no read time at all",
   "form": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-13T16:44:30Z",
+ "written_at": "2026-12-13T16:50:04Z",
  "absent_dropped": {
   "venue.capacity": "not_stated_by_sources: the sources read this cycle (365 page) state venue but not this value, so the block is published without it",
   "venue.country_code": "not_stated_by_sources: the sources read this cycle (365 page) state venue but not this value, so the block is published without it",
@@ -1197,10 +1195,14 @@
   "referee.read_age_hours": "not_stated_by_sources: the sources read this cycle (365 page) state referee but not this value, so the block is published without it",
   "referee.stale_reading": "not_stated_by_sources: the sources read this cycle (365 page) state referee but not this value, so the block is published without it",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
-  "goals": "not_started_has_no_goals",
-  "stats": "probed_empty"
+  "goals": "goals_fewer_than_score",
+  "stats": "probed_empty",
+  "score": "not_stated_by_sources: the sources read this cycle (365 page) state none of score, so the block is published without it",
+  "score.away": "not_stated_by_sources: the sources read this cycle (365 page) do not state score at all",
+  "score.home": "not_stated_by_sources: the sources read this cycle (365 page) do not state score at all",
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (365 page) do not state score at all"
  },
- "value_changed_at": "2026-12-13T16:44:30Z",
+ "value_changed_at": "2026-12-13T16:50:04Z",
  "round": {
   "value": "النهائي",
   "source": "ysscores match page",
@@ -1355,9 +1357,11 @@
   ],
   "name_latin": "Sebastían Zunino",
   "stale_reading": true,
-  "read_age_hours": 23.5
+  "read_age_hours": 23.6
  },
- "absent_reason": {},
+ "absent_reason": {
+  "goals": "the goal list on this row says 1-1 and the score says 1-2, so the list is dropped and the score stands; the fixture is read again next build"
+ },
  "player_stats": {
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4918988",
@@ -1673,43 +1677,6 @@
    ]
   }
  },
- "goals": [
-  {
-   "minute": 2,
-   "team": "away",
-   "player_ar": "ياكوبو لاندي",
-   "player_script": "ar",
-   "assist_script": null,
-   "player_photo": null,
-   "type": "goal",
-   "assist_ar": null,
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/schedule",
-   "player_id": null,
-   "player_id_source": null
-  },
-  {
-   "minute": 6,
-   "team": "home",
-   "player_ar": "إبريما تونكارا [P]",
-   "player_script": "ar",
-   "assist_script": null,
-   "player_photo": null,
-   "type": "goal",
-   "assist_ar": null,
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/schedule",
-   "player_id": null,
-   "player_id_source": null
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "score_at_validation": "1-1",
  "stats": {
   "rows": [
    {
@@ -1997,17 +1964,24 @@
  },
  "stopped": {
   "fields": [
-   "score.away",
-   "score.home",
-   "score.score_state",
-   "score.side_basis"
+   "goals",
+   "score.score_state"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "score.away": "this build rebuilt score and had no value at this path; the sources read this cycle (365 page) do not state it",
-   "score.home": "this build rebuilt score and had no value at this path; the sources read this cycle (365 page) do not state it",
-   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (365 page) do not state it",
-   "score.side_basis": "this build rebuilt score and had no value at this path; the sources read this cycle (365 page) do not state it"
+   "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (365 page) do not state it",
+   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (365 page) do not state it"
   }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 1,
+   "away": 2
+  },
+  "found": {
+   "home": 1,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

@@ -207,6 +207,31 @@ def channel_note_for(row, ch=''):
 
 
 COMMENTATOR_NOT_ANNOUNCED = 'لم يُعلن المعلق بعد'
+# 2026-12-13 (parent): three findings the page can make, and they are not one finding. A page that was never read for
+# a date did not say "not announced yet"; a page that was read and listed nobody did not say that either. Serving
+# either as «لم يُعلن المعلق بعد» is a claim the source never made, and it is the same distinction the whole day was
+# about: not asked is not asked-and-empty, and asked-and-empty is not pending.
+COMMENTATOR_NOT_LISTED = 'مفيش معلق مدرج على الصفحة'
+COMMENTATOR_STATES = ('announced', 'not_announced_yet', 'not_listed', 'beyond_source_horizon')
+
+
+def _row_has_a_name(m):
+    """True when the centre row already carries a commentator name, on the row or on any pair."""
+    if str(m.get('commentator_ar') or '').strip():
+        return True
+    return any(str(p.get('commentator') or '').strip() for p in (m.get('pairs') or []))
+
+
+def _record_suppressed_status(m, r, url, read_at, state):
+    """Keep the finding in data when the screen may not print it: a name and a status sentence fight."""
+    m.setdefault('read_evidence', {})
+    ev = m['read_evidence']
+    ev['commentator_named'] = True
+    ev['lane_page_printed_no_name'] = True
+    ev['lane_status_withheld'] = state
+    ev['lane_status_withheld_reason'] = 'a row that carries a name does not print a status sentence under it'
+    ev['lane_source_url'] = url
+    ev['lane_read_at_utc'] = read_at
 
 
 def merge_commentator_fill_row(m, r):
@@ -221,7 +246,13 @@ def merge_commentator_fill_row(m, r):
         both forbidden, and a page that carries no channel block at all says that too.
     """
     wrote = []
-    state = str(r.get('state') or r.get('note_state') or '').strip().lower()
+    # 2026-12-13 (parent): the commentators lane writes the finer verdict in `commentator_state` and keeps `state`
+    # as the coarse announced/not_published_yet pair. Reading `state` alone folded 296 rows the lane never read and
+    # 26 rows whose page listed nobody into «لم يُعلن المعلق بعد». The finer field wins when it is there.
+    state = str(r.get('commentator_state') or r.get('state') or r.get('note_state') or '').strip().lower()
+    if state and state not in COMMENTATOR_STATES and state != 'not_published_yet':
+        raise ValueError('merge_commentator_fill_row: unknown commentator state %r on %s - an unknown state folded '
+                         'into a known one is how a wrong answer stops showing' % (state, r.get('match_key')))
     srcs = [x for x in (r.get('sources') or []) if isinstance(x, dict)]
     url = r.get('page_url') or (srcs[0].get('url') if srcs else None)
     read_at = r.get('read_at') or (srcs[0].get('read_at') if srcs else None)
@@ -253,11 +284,27 @@ def merge_commentator_fill_row(m, r):
                         p['commentator_source'] = 'commentators lane'
                         p['commentator_read_at_utc'] = read_at
             wrote.append('secondary')
-    elif state == 'not_published_yet':
-        named = str(m.get('commentator_ar') or '').strip() or any(
-            str(p.get('commentator') or '').strip() for p in (m.get('pairs') or []))
+    elif state == 'beyond_source_horizon':
+        # the page does not reach this date: nothing was read, so nothing is claimed and no state is written
+        pass
+    elif state == 'not_listed':
+        # 2026-12-13 (parent): a status sentence is forbidden on a row that carries a name - not outweighed by the
+        # name, forbidden. The card prints the name and the sentence under it, and the reader takes the sentence.
+        # Four centre rows carry a name from the weekly page while their own match page printed "not listed"; the
+        # finding is kept in data for whoever asks, and nothing is printed over the name.
+        if not _row_has_a_name(m):
+            m['commentator_state'] = 'not_listed'
+            m['commentator_note_ar'] = str(r.get('display') or r.get('note_ar') or '').strip() or COMMENTATOR_NOT_LISTED
+            m['commentator_source_url'] = url
+            m['commentator_read_at_utc'] = read_at
+            wrote.append('not_listed')
+        else:
+            _record_suppressed_status(m, r, url, read_at, 'not_listed')
+    elif state in ('not_published_yet', 'not_announced_yet'):
+        named = _row_has_a_name(m)
         if not named:
-            note = str(r.get('note_ar') or '').strip() or COMMENTATOR_NOT_ANNOUNCED
+            # `display` first: merge takes display or note_ar, and display is what reaches the card
+            note = str(r.get('display') or r.get('note_ar') or '').strip() or COMMENTATOR_NOT_ANNOUNCED
             ev = r.get('read_evidence') or {}
             if ev.get('channel_rows') == 0:
                 note += ' (والصفحة نفسها مفيهاش بلوك قناة)'
@@ -266,6 +313,8 @@ def merge_commentator_fill_row(m, r):
             m['commentator_source_url'] = url
             m['commentator_read_at_utc'] = read_at
             wrote.append('pending')
+        else:
+            _record_suppressed_status(m, r, url, read_at, 'not_announced_yet')
     # the name the fill itself recorded as replaced travels with the row even when this row already moved on
     if r.get('commentator_previous') and not m.get('commentator_previous'):
         m['commentator_previous'] = r['commentator_previous']

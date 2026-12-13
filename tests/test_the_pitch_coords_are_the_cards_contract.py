@@ -26,6 +26,17 @@ class TheCardsContract(unittest.TestCase):
         self.assertEqual(P.normalise(0.1, 0.5), (50.0, 10.0))
         self.assertEqual(P.normalise(0.89, 0.11), (11.0, 89.0))
 
+    def test_the_edges_of_the_unit_square_land_on_the_edges_of_the_card(self):
+        """0 stays 0 and 1 becomes 100 - the pair the decimal multiplication is most likely to break.
+
+        Owner 2026-12-13 (parent 03:49Z). A coordinate of exactly 0 must not drift above the touchline and exactly 1
+        must reach the far one; `round(x * 100, 2)` on 0 and 1 is where a scale gets that wrong.
+        """
+        self.assertEqual(P.normalise(1, 0), (0.0, 100.0))
+        self.assertEqual(P.normalise(0, 1), (100.0, 0.0))
+        self.assertEqual(P.normalise(1, 1), (100.0, 100.0))
+        self.assertEqual(P.normalise(0, 0), (0.0, 0.0))
+
     def test_a_pitch_already_on_0_to_100_is_left_alone(self):
         self.assertEqual(P.normalise(20, 40), (20, 40))
         self.assertEqual(P.normalise(0, 0), (0, 0))

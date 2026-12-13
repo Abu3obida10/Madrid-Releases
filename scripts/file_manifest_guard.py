@@ -25,6 +25,7 @@ committed manifest.json is the fallback for a caller outside a checkout, and the
 usage: file_manifest_guard.py [--base URL] [--repo OWNER/NAME] [--ref main] [--repo-dir DIR]
 """
 import argparse
+import datetime as dt
 import json
 import os
 import sys
@@ -118,6 +119,14 @@ def main():
     ap.add_argument('--repo', default=DEFAULT_REPO)
     ap.add_argument('--ref', default='main')
     ap.add_argument('--repo-dir', default='.', help='the checkout to read the repo files from (default: .)')
+    # Owner 2026-12-13 (parent): a guard that halts the whole lane over one file another lane writes is itself the
+    # defect. With this flag the missing files are recorded on the run and the cycle carries on: the failure lands on
+    # the file, not on match_stats.json standing still for fifty minutes behind it. Measured twice today
+    # (06:55Z and 07:13Z) on competition_standings.refused.json, a file the standings lane writes and the worker does
+    # not serve. Without the flag the verdict and the exit code are exactly what they were.
+    ap.add_argument('--record-unserved', default=None,
+                    help='write the files the worker does not serve to this path and exit 0, so the lane publishes '
+                         'the rest')
     a = ap.parse_args()
 
     served, why = read_served(a.base)
@@ -171,6 +180,19 @@ def main():
             print('  %s: %s' % (f, 'the worker already lists it as repo_missing'
                                 if f in rm else 'the worker does not name it at all'))
         print('  verdict: %s - a repo data file the worker does not serve' % VERDICT_MISMATCH)
+        if a.record_unserved:
+            record = {'at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+                      'skipped_missing_from_worker': list(missing),
+                      'why': ('the worker does not serve these files; the lane records them here and publishes the '
+                              'rest. A file a lane publishes and the worker does not serve is that lane and the '
+                              'worker, not a reason to hold every other file in this cycle.'),
+                      'worker_serves': len(registered), 'repo_files': len(repo_files)}
+            with open(a.record_unserved, 'w', encoding='utf-8') as fh:
+                json.dump(record, fh, ensure_ascii=False, indent=1)
+            print('  recorded %d file(s) as skipped_missing_from_worker in %s; the cycle continues'
+                  % (len(missing), a.record_unserved))
+            print('  verdict: %s (recorded, not fatal)' % VERDICT_MISMATCH)
+            return 0
         return 1
     if archived_missing:
         print('  OK: every repo data file a lane writes is served (%d repo files, the worker sees %s; %d archived)'

@@ -37,7 +37,7 @@ def http_error(code, body):
 
 class ManifestGuard(unittest.TestCase):
     def run_guard(self, served_files, repo_missing=None, repo_file_count=None, worker_raises=None,
-                  repo_json=('a.json', 'b.json', 'c.json'), checkout=True):
+                  repo_json=('a.json', 'b.json', 'c.json'), checkout=True, record_path=None):
         mod = load()
         served = {'files': [{'file': f} for f in served_files], 'repo_missing': repo_missing or []}
         if repo_file_count is not None:
@@ -60,7 +60,9 @@ class ManifestGuard(unittest.TestCase):
 
             out = io.StringIO()
             with mock.patch.object(mod, 'get', fake_get), \
-                    mock.patch.object(sys, 'argv', ['x', '--repo-dir', repo_dir]), redirect_stdout(out):
+                    mock.patch.object(sys, 'argv', (['x', '--repo-dir', repo_dir] +
+                                                    (['--record-unserved', record_path] if record_path else []))), \
+                    redirect_stdout(out):
                 rc = mod.main()
         return rc, out.getvalue(), calls
 
@@ -87,6 +89,31 @@ class ManifestGuard(unittest.TestCase):
         # the names, not just the number
         self.assertIn('FAIL not served by the worker: c.json', out)
         self.assertIn('the worker reports 2 servable files: a.json, b.json', out)
+        self.assertIn('verdict: manifest_mismatch', out)
+
+    def test_an_unserved_file_is_recorded_and_the_cycle_continues(self):
+        """Owner 2026-12-13 (parent): the failure lands on the file, not on the whole lane.
+
+        Measured twice today (06:55Z and 07:13Z): competition_standings.refused.json is written by the standings lane
+        and the worker does not serve it, and refresh-stats died before publishing anything - match_stats.json stood
+        still for fifty minutes behind a file that is not its own. With --record-unserved the run records the file and
+        publishes the rest; the verdict still says the file is not served.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            record = os.path.join(d, 'skipped.json')
+            rc, out, _ = self.run_guard(['a.json', 'b.json'], repo_missing=['c.json'], record_path=record)
+            self.assertEqual(rc, 0, out)
+            self.assertIn('skipped_missing_from_worker', out)
+            self.assertIn('the cycle continues', out)
+            self.assertIn('manifest_mismatch', out, 'the verdict still names the file it could not publish')
+            with open(record, encoding='utf-8') as fh:
+                data = json.load(fh)
+        self.assertEqual(['c.json'], data['skipped_missing_from_worker'])
+        self.assertEqual(3, data['repo_files'])
+
+    def test_without_the_flag_the_verdict_and_the_code_are_unchanged(self):
+        rc, out, _ = self.run_guard(['a.json', 'b.json'], repo_missing=['c.json'])
+        self.assertEqual(rc, 1, out)
         self.assertIn('verdict: manifest_mismatch', out)
 
     def test_the_repo_side_comes_from_the_checkout_and_costs_no_call(self):

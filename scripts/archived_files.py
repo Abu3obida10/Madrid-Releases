@@ -12,6 +12,10 @@ Four states, and they are not the same state:
   not-run  the builder is in the repo and no workflow runs it.
   hidden   the worker hides it on purpose: it has no reader the worker could measure, and no producer has run
            since a recorded date. The file stays in the tree and comes back to the served set when both exist.
+  retired_input
+           the producer is retired and the file is still READ - a live script opens it as its input. "No writer"
+           does not mean "no use": removing it would break the script that reads it, so the record says which
+           script reads it and since when it has had no producer. The file stays on disk and is never deleted.
 
 This table is read, not regenerated. file_manifest_guard.py uses it so that a worker which stops serving one of
 these cannot fail a lane that protects nothing; publish_integrity.py uses it so a file with no writer is reported
@@ -76,7 +80,16 @@ ARCHIVED = {
     # the owner's own comment on that lane records. Serving it would hand the app a file no screen asks for; leaving
     # it unrecorded made refresh-stats red on every run with `FAIL not served by the worker`.
     'predicted_lineups_history.json': ('hidden', 'the worker does not serve it: it is the input merge_predicted_lineups.py reads in the lineups lane, and the app reads expected_lineups.json. It returns to the served set when a screen asks for it.'),
-    'match_satellite.json': ('hidden', 'the app does not read it (checked in the launcher tree: no reference in any .kt, .java or .json) and no lane writes it since its source, live-feed.net/tv-guide, closed. It comes back when a reader and a producer exist together.'),
+    # 2026-12-13 (parent): not `hidden`. The app does not read it, but a live script does:
+    # build_match_satellite.py:139 opens it as its INPUT (`ms, sf, mc = load("match_satellite.json"), ...`) and :216
+    # writes it back. Its producer stopped on 2026-12-11 when the listing page it read was retired (the workflow's
+    # own header says so), so the copy in the tree is frozen and is the reference the script still builds from.
+    # "No writer" is not "no use": removing the file would break the script, and the script is what feeds
+    # match_satellite_verified.json, which the app does read.
+    'match_satellite.json': ('retired_input', 'no producer since 2026-12-11 (the workflow says the listing page it '
+                                              'read was retired), and build_match_satellite.py still opens it as its '
+                                              'input; the frozen copy is the reference. It leaves this table when a '
+                                              'producer returns or the script that reads it goes.'),
 }
 
 

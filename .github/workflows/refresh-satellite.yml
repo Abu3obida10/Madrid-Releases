@@ -10,8 +10,12 @@ on:
     branches: [satellite-refresh, main]
     paths: ['.github/workflows/refresh-satellite.yml', 'scripts/build_match_satellite.py']
 concurrency:
+  # Owner 2026-12-13 (parent): this lane has three triggers - a 30-minute schedule, workflow_dispatch, and a push
+  # to main that touches this file or build_match_satellite.py - and `cancel-in-progress: true` meant every such
+  # push killed the run that was in flight. Measured on the last ten runs: 3 cancelled, and the file had not been
+  # rebuilt for three days. A run that waits its turn is late; a run that is cancelled never happened.
   group: refresh-satellite
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

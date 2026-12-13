@@ -36,9 +36,16 @@ class TheArchivedFiles(unittest.TestCase):
         # worker does not serve it, and the launcher computes prayer times on the device from the selected
         # location, so nothing fetches it. The count is bumped here rather than the file being filed under a state
         # that is not true of it.
-        assert len(A.ARCHIVED) == 29, len(A.ARCHIVED)
+        # 2026-12-13: 29 -> 30. `predicted_lineups_history.json` was recorded as `hidden` in 965ff2da3 (04:13Z)
+        # and this count was not moved with it, so the guard was red on main for a row that was added on
+        # purpose. The row is named here: a count that moves without a name is a count nobody can audit.
+        assert len(A.ARCHIVED) == 30, len(A.ARCHIVED)
         for name, (state, why) in A.ARCHIVED.items():
-            assert state in ('none', 'manual', 'not-run', 'hidden'), (name, state)
+            assert state in ('none', 'manual', 'not-run', 'hidden', 'retired_input'), (name, state)
+            if state == 'retired_input':
+                # a retired producer is only safe to record if the file is still read: the reason has to
+                # say by what, or the row is a claim nobody can check.
+                assert 'still opens it as its' in A.ARCHIVED[name][1] or 'reads it' in A.ARCHIVED[name][1], name
             assert why and len(why) > 20, (name, why)
 
     # 2026-12-10: combined_match_table.json left the served root for data/ by the owner's decision. This test now

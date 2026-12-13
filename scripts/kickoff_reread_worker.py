@@ -1045,8 +1045,16 @@ def main(argv=None):
     # came of it and why. A row nothing was read for gets no entry at all, and the queue writes null for it.
     def _reading(entry, outcome, why):
         e = entry or {}
-        return {'at': e.get('read_at_utc') or now_z(now), 'by': e.get('feed') or e.get('source') or 'ys_day',
-                'outcome': outcome, 'why': why}
+        reading = {'at': e.get('read_at_utc') or now_z(now), 'by': e.get('feed') or e.get('source') or 'ys_day',
+                   'outcome': outcome, 'why': why}
+        # Owner 2026-12-13 (parent): the offset the read was converted in, and the rows it rested on, are written here
+        # too. A recorded read lands on match_channels, which this lane puts back on purpose, so without this the
+        # measurement that decided the conversion would leave no trace in any file that is published.
+        if e.get('zone_offsets'):
+            reading['zone_offsets'] = dict(e['zone_offsets'])
+        if e.get('source_display_zone'):
+            reading['source_display_zone'] = e.get('source_display_zone')
+        return reading
     for r in plan_out['recorded']:
         state.setdefault('reads', {})[r['match_key']] = _reading(
             r.get('entry'), 'read', 'the listing states the time the row already carries')

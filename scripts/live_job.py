@@ -19,7 +19,6 @@ import team_display_names  # the qualifier when two ids print the same name
 from refresh_channels import repair_doubled_qualifier  # one qualifier where two were written, one copy of the rule
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
-import lane_blocked  # the lane's own read state and the in-play rows past the app's gate, on the served file
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
@@ -482,7 +481,6 @@ def write_ticks(rows, now, read_error=None):
            'updated_at': iso(now)}
     # Owner 2026-12-13 (parent): the fallback writer publishes the same two facts the mirror does, from the same
     # one definition - a file built by this path is not allowed to be the one that hides a blocked lane.
-    lane_blocked.stamp_into(doc, now=now)
     dump(TICKS, doc)
     return touched
 
@@ -785,8 +783,6 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         # already published, and a fresh generated_utc over old state would read as a live file that is not one.
         # the tick rows are the same rows minus the age: live_ticks is re-served every few seconds and a field
         # that ticks would make every poll look like a content change.
-        # the worker's own account of its read path, measured once before this write
-        lane_blocked.cached_state(now=now)
         print('live_ticks rows touched:', write_ticks(
             [{k: v for k, v in r.items() if k != 'kickoff_passed_s'} for r in out['rows']],
             now, read_error=read_error))

@@ -3312,7 +3312,11 @@ def apply_channel_state_export(rows, now=None):
           'outside_window %d, source_stale %d'
           % (lane_at or 'at no stated time', counts['from_lane_file'], len(rows), counts['not_read'],
              counts['outside_window'], counts['source_stale']))
-    print('channel_state distribution: ' + ', '.join('%s %d' % (k, v) for k, v in sorted(dist.items())))
+    # 2026-12-13 (parent): a counter names the file and the full field path, so no reader has to guess which field a
+    # number belongs to. Three "contradictions" tonight were two similarly named fields counted by two readers.
+    import field_path  # noqa: PLC0415 - one rule for naming a counted field
+    print('%s: ' % field_path.path('match_center.json', 'matches[].channel_state')
+          + ', '.join('%s %d' % (k, v) for k, v in sorted(dist.items())))
     print('channel_state guard: %d row(s) carry a state with no read stamp%s'
           % (counts['no_stamp'], (' (' + ', '.join(missing_stamp[:5]) + ')') if missing_stamp else ''))
     return counts, missing_stamp

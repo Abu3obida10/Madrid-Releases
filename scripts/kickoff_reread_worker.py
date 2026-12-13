@@ -154,7 +154,7 @@ def find_listed(day_rows, match_key):
     return None
 
 
-def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None, match_id=None):
+def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None, match_id=None, zone_offsets=None):
     """The record a listing read leaves behind: the page, the moment, the value, and the two things that make the
     value checkable - the zone it was converted in and the clock the page printed.
 
@@ -185,6 +185,10 @@ def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None, match_i
         out['raw_clock'] = '%s:%s %s' % tuple(clock) if isinstance(clock, (tuple, list)) else str(clock)
     if day:
         out['listing_day'] = day if isinstance(day, str) else day.isoformat()
+    # Owner 2026-12-13 (parent): the offset a read was converted in, and how many rows it rested on, travel with the
+    # read. A zone nobody can re-check is the thing that hid eight hours of drift for five days.
+    if zone_offsets:
+        out['zone_offsets'] = dict(zone_offsets)
     return out
 
 
@@ -253,14 +257,24 @@ def attach_source_history(rows, channels):
     return hydrated
 
 
-def plan(rows, listings, competition_hours=None, pins=None):
+def plan(rows, listings, competition_hours=None, pins=None, published=None):
     """What this run would do with each row, decided before anything is written.
 
     `listings` maps a date to {'rows', 'url', 'read_at_utc', 'zone'} for the day listing that was read. `zone` is
     the zone the page itself printed for that session; a listing whose page named none carries None and every
     correction from it is refused, because a clock with no zone is a number, not a time.
     """
-    out = {'recorded': [], 'conflicts': [], 'corrections': [], 'refused': [], 'unread': []}
+    out = {'recorded': [], 'conflicts': [], 'corrections': [], 'refused': [], 'unread': [], 'zone_unknown': []}
+    # Owner 2026-12-13 (parent): one measurement per read, not one per row. A read is the page as one session saw it,
+    # so its clocks share one zone; the rows whose time another source already fixes are the anchors that measure it.
+    measured = {}
+    anchor_rows = published if published is not None else rows
+    for day in sorted({d for d in (listing_day(r) for r in rows) if d}):
+        got_day = listings.get(day)
+        if not got_day:
+            continue
+        measured[day] = read_zone_of(got_day['rows'], [r for r in anchor_rows if listing_day(r) == day],
+                                     dt.date.fromisoformat(day))
     for r in rows:
         day = listing_day(r)
         got = listings.get(day) if day else None
@@ -274,29 +288,49 @@ def plan(rows, listings, competition_hours=None, pins=None):
                                    'why': 'not on the day listing for %s' % day})
             continue
         zone = got.get('zone')
-        # 2026-12-12 22:17 (parent): a listing that does not print its zone used to stop the read entirely, so the
-        # worker recorded 0 reads every cycle and the queue showed no read for any row - "no read happened" and "no
-        # read was recorded" looked the same for two days. The read is recorded now with the zone this project keeps
-        # its own clocks in, marked as assumed on the entry and on the row, and a time it would move is NOT applied:
-        # an assumed zone can witness a read, it cannot move a published time.
-        assumed_zone = None
-        if not zone:
-            zone = ASSUMED_DISPLAY_ZONE
-            assumed_zone = ('the listing does not print the zone it writes its clocks in (منطقتك الزمنية), so %s '
-                            'is assumed for the conversion and the read is recorded, not applied' % zone)
+        # Owner 2026-12-13 (parent): the zone is measured, not declared. The page's own label said Asia/Riyadh while
+        # its clocks were printed eight hours away from it, so a declared zone is only used when the measurement
+        # agrees with it; otherwise the measurement is the zone and the entry says which one it was.
+        declared_utc = str(zone or '').strip().upper() in ('UTC', 'GMT')
+        offsets = ({'offset_hours': 0, 'anchors': 0, 'agree': 0, 'rule': 'page_declared_utc'} if declared_utc
+                   else dict(measured[day]) if measured.get(day)
+                   else {'offset_hours': None, 'anchors': 0, 'agree': 0, 'rule': 'declared_zone_no_measurement'}
+                   if zone else None)
+        if offsets is None:
+            why = ('this read carries no zone that can be measured: %d row(s) of the day carry a time another source '
+                   'fixes, and no single offset holds for more than half of them, so the read is recorded as '
+                   'zone_unknown and no time is taken from it'
+                   % len([x for x in anchor_rows if listing_day(x) == day and x.get('kickoff_utc')
+                          and has_a_source(x)]))
+            entry = read_entry(got['url'], got['read_at_utc'], None, zone=zone, clock=hit.get('clock'), day=day,
+                               match_id=hit.get('match_id'),
+                               zone_offsets={'rule': 'zone_unknown', 'anchors': 0, 'agree': 0})
+            entry['source_display_zone_kind'] = 'zone_unknown'
+            entry['zone_unknown_why'] = why
+            out['zone_unknown'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                        'listing': got.get('url'), 'entry': entry, 'why': why})
+            continue
         try:
-            ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], zone).strftime('%Y-%m-%dT%H:%M:%SZ')
+            if declared_utc:
+                ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], 'UTC').strftime('%Y-%m-%dT%H:%M:%SZ')
+            elif offsets['offset_hours'] is None:
+                ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], zone).strftime('%Y-%m-%dT%H:%M:%SZ')
+            else:
+                ko = clock_to_utc(dt.date.fromisoformat(day), hit['clock'],
+                                  offsets['offset_hours']).strftime('%Y-%m-%dT%H:%M:%SZ')
         except Exception as e:                       # noqa: BLE001 - a page that will not parse is a refusal
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': 'the listing clock could not be read: %s' % e})
             continue
         entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day,
-                           match_id=hit.get('match_id'))
-        if assumed_zone:
-            entry['source_display_zone_kind'] = 'assumed'
-            entry['assumed_zone_why'] = assumed_zone
-            out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry, 'assumed_zone': assumed_zone})
-            continue
+                           match_id=hit.get('match_id'), zone_offsets=offsets)
+        if not declared_utc and offsets['offset_hours'] is not None \
+                and not zone_matches_offset(dt.date.fromisoformat(day), zone, offsets['offset_hours']):
+            # The page's label and its clocks disagree: the clocks are the reading, the label was the guess.
+            entry['source_display_zone'] = offset_label(offsets['offset_hours'])
+            entry['source_display_zone_kind'] = 'measured_offset'
+            if zone:
+                entry['declared_zone_disagreed'] = str(zone)
         if ko == r.get('kickoff_utc'):
             out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
             continue
@@ -463,10 +497,105 @@ def plan(rows, listings, competition_hours=None, pins=None):
 
 # Owner 2026-12-12: past this, a move is a timezone read as another timezone. The three fixtures that
 # moved eleven hours today were 660 minutes each, all with source_count 1 against a recorded time.
-# 2026-12-12 22:17 (parent): the zone used when a listing prints clocks without saying which zone they are in.
-# It is the zone this project keeps its own clocks in, it is written on the entry as assumed, and a read that used
-# it never moves a published time.
-ASSUMED_DISPLAY_ZONE = 'Africa/Cairo'
+# Owner 2026-12-13 (parent): the display zone is a property of the READ, not of the site. Measured on 462 published
+# entries: the same listing printed its clocks in UTC-8 on 2026-12-08, UTC-6 on 2026-12-10 and UTC-5 on 2026-12-13,
+# and all 21 entries converted in the declared Asia/Riyadh sat 4-8 hours from the time the centre holds for the same
+# fixture. So the zone is measured per read, on the rows whose time another source already fixes: the median offset,
+# kept only when more than half the anchors agree within half an hour. No majority -> the read is recorded as
+# zone_unknown and nothing is applied. A zone the page itself declares as GMT/UTC is taken as it stands.
+ZONE_AGREEMENT_MINUTES = 30
+ZONE_MIN_ANCHORS = 2
+
+
+def clock_offset_hours(published_utc, day, clock):
+    """The hours between a listing's printed clock and the time another source already fixes for that fixture.
+
+    Positive means the printed clock is that many hours behind UTC, which is the zone the page wrote it in.
+    """
+    try:
+        published = dt.datetime.strptime(str(published_utc)[:19], '%Y-%m-%dT%H:%M:%S')
+        hh, mm, meridiem = clock
+        hour = int(hh) % 12
+        if meridiem == '\u0645':
+            hour += 12
+        printed = dt.datetime.combine(day, dt.time(hour, int(mm)))
+    except Exception:                              # noqa: BLE001 - a clock that will not parse is not an anchor
+        return None
+    off = (published - printed).total_seconds() / 3600.0
+    while off > 12:
+        off -= 24
+    while off < -12:
+        off += 24
+    return off
+
+
+def majority_offset(offsets):
+    """The one offset more than half the anchors agree on, or None.
+
+    The median, not the mean: a handful of rows whose published time is itself wrong must not pull the zone. Half
+    hours are allowed because two of the zones this page has printed sit on a half-hour boundary.
+    """
+    if len(offsets) < ZONE_MIN_ANCHORS:
+        return None
+    ordered = sorted(offsets)
+    middle = len(ordered) // 2
+    median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2.0
+    median = round(median * 4) / 4.0
+    agree = len([x for x in ordered if abs(x - median) * 60 <= ZONE_AGREEMENT_MINUTES])
+    if agree * 2 <= len(ordered):
+        return None
+    return {'offset_hours': median, 'anchors': len(ordered), 'agree': agree,
+            'rule': 'median_of_rows_whose_time_another_source_fixes'}
+
+
+def offset_label(offset_hours):
+    """A measured offset written the way a zone is written, for a page whose own label does not fit the clocks."""
+    sign = '-' if offset_hours > 0 else '+'
+    size = abs(offset_hours)
+    whole = int(size)
+    minutes = int(round((size - whole) * 60))
+    return 'UTC%s%02d:%02d' % (sign, whole, minutes)
+
+
+def zone_matches_offset(day, zone, offset_hours):
+    """True when the zone the page declares is the offset the anchors measured on that day."""
+    try:
+        from zoneinfo import ZoneInfo
+        local = dt.datetime.combine(day, dt.time(12), tzinfo=ZoneInfo(zone))
+        return local.utcoffset() == dt.timedelta(hours=-offset_hours)
+    except Exception:                              # noqa: BLE001 - a zone that will not load confirms nothing
+        return False
+
+
+def clock_to_utc(day, clock, offset_hours):
+    """The printed clock read in a measured offset -> the UTC instant."""
+    hh, mm, meridiem = clock
+    hour = int(hh) % 12
+    if meridiem == '\u0645':
+        hour += 12
+    local = dt.datetime.combine(day, dt.time(hour, int(mm)),
+                                tzinfo=dt.timezone(dt.timedelta(hours=-offset_hours)))
+    return local.astimezone(dt.timezone.utc)
+
+
+def read_zone_of(listed, day_rows, day):
+    """The offset one read's clocks were printed in, measured on the rows whose time another source fixes.
+
+    Only a row whose published time has a source behind it is an anchor: a time nothing was ever read for is the
+    very thing this lane exists to correct, and letting it measure the zone would make the read agree with itself.
+    """
+    offsets = []
+    for r in day_rows:
+        published = r.get('kickoff_utc')
+        if not published or not has_a_source(r):
+            continue
+        hit = find_listed(listed, r.get('match_key'))
+        if hit is None or not hit.get('clock'):
+            continue
+        off = clock_offset_hours(published, day, hit['clock'])
+        if off is not None:
+            offsets.append(off)
+    return majority_offset(offsets)
 
 KICKOFF_GAP_ZONE_MINUTES = 360
 
@@ -872,7 +1001,8 @@ def main(argv=None):
     pins = kp.load_pins(os.path.join(a.root, 'data', 'kickoff_pins.json'))
     hours = ydf.centre_hours(os.path.join(a.root, 'match_center.json'))
     repaired = repair_zone_shifted(channels, now=now, pins=pins)
-    plan_out = plan(attach_source_history(rows, channels), listings, competition_hours=hours, pins=pins)
+    plan_out = plan(attach_source_history(rows, channels), listings, competition_hours=hours, pins=pins,
+                    published=channels.get('matches') or [])
     if a.dry_run:
         print(json.dumps({'rows': len(rows), 'due_total': due_total, 'days_read': len(listings),
                           'planned': {k: len(v) for k, v in plan_out.items()},
@@ -882,6 +1012,9 @@ def main(argv=None):
     layer = json.load(open(os.path.join(a.root, LAYER), encoding='utf-8'))
     counts, refusals, landed = apply_plan(plan_out, channels, layer, now=now)
     counts['repaired_zone_shifted'] = len(repaired)
+    # Owner 2026-12-13 (parent): a read whose zone could not be measured is still a read that happened. It is
+    # recorded on the queue and in the state, and no time is taken from it.
+    counts['zone_unknown'] = len(plan_out.get('zone_unknown') or [])
     if repaired:
         print('restored %d rows a display zone had moved (%s)'
               % (len(repaired), ', '.join(p['corrections'][0]['new_key'] for p in repaired[:5])), file=sys.stderr)
@@ -907,6 +1040,9 @@ def main(argv=None):
     for r in plan_out['recorded']:
         state.setdefault('reads', {})[r['match_key']] = _reading(
             r.get('entry'), 'read', 'the listing states the time the row already carries')
+    for r in plan_out.get('zone_unknown') or []:
+        state.setdefault('reads', {})[r['match_key']] = _reading(
+            r.get('entry'), 'zone_unknown', r.get('why'))
     for c in plan_out['corrections']:
         state.setdefault('reads', {})[c.get('retired_key')] = _reading(
             c.get('entry'), 'corrected', c.get('reason') or 'the listing states another time')

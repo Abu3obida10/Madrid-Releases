@@ -117,14 +117,18 @@ class Decide(unittest.TestCase):
         self.assertEqual('2026-12-10', entry['listing_day'])
         self.assertEqual('2026-12-11T01:45:00Z', entry['value_utc'])
 
-    def test_a_listing_that_names_no_zone_moves_nothing(self):
-        """The POST that prints the clocks is a fragment and names no zone; the zone comes from the session page.
+    def test_a_listing_that_names_no_zone_is_recorded_as_zone_unknown(self):
+        """A listing with no zone at all is a read that happened and a time nobody can convert.
 
         Owner 2026-12-12 (parent 22:17): a listing with no zone used to stop the read entirely, so the worker
         recorded 0 reads every cycle and the queue showed no read on any row - "no read happened" and "no read was
-        recorded" looked the same for two days. The read is recorded now, with the zone this project keeps its own
-        clocks in written on the entry as assumed, and the time still does not move: an assumed zone can witness a
-        read, it cannot move a published time. What this test holds is unchanged - nothing is converted onto the row.
+        recorded" looked the same for two days.
+
+        Owner 2026-12-13 (parent): the zone is measured on the read, not assumed. A zone this project kept in its own
+        clocks (Africa/Cairo) was written on such a read for one day, and the measurement showed it described nothing
+        the page printed. A read with no zone and no rows to measure one on is now recorded as `zone_unknown`: it is
+        a read that happened, it is on the queue and in the state, and no time is taken from it. What this test holds
+        is unchanged - nothing is converted onto the row.
         """
         html = day_html([dict(mid='1', hh='20', mm='00', mer='\u0645', ids=['1', '2'])], zone=None)
         listings = {'2026-12-10': {'rows': w.ydf.parse_day(html), 'url': DAY_URL,
@@ -132,11 +136,13 @@ class Decide(unittest.TestCase):
         rows = [qrow('2026-12-10|18:00|ys:1|ys:2', '2026-12-10T18:00:00Z', -1)]
         out = w.plan(rows, listings)
         self.assertEqual(out['corrections'], [], 'nothing is converted onto the row')
-        self.assertEqual(len(out['recorded']), 1, 'the read is recorded, and says the zone was assumed')
-        entry = out['recorded'][0]['entry']
-        self.assertEqual('assumed', entry['source_display_zone_kind'])
-        self.assertEqual(w.ASSUMED_DISPLAY_ZONE, entry['source_display_zone'])
-        self.assertIn('does not print the zone', entry['assumed_zone_why'])
+        self.assertEqual(out['recorded'], [], 'a read with no zone is not a recorded time')
+        self.assertEqual(len(out['zone_unknown']), 1, 'the read is recorded, and says why it carried no zone')
+        entry = out['zone_unknown'][0]['entry']
+        self.assertEqual('zone_unknown', entry['source_display_zone_kind'])
+        self.assertIsNone(entry['value_utc'], 'a clock with no zone is a number, not a time')
+        self.assertEqual('20:00 \u0645', entry['raw_clock'], 'the clock the page printed is still recorded')
+        self.assertIn('no zone that can be measured', entry['zone_unknown_why'])
 
     def test_a_day_that_was_not_read_is_not_a_refusal(self):
         rows = [qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1)]
@@ -488,6 +494,78 @@ class AnNAKeyStillNamesItsFixture(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheZoneIsMeasuredPerRead(unittest.TestCase):
+    """Owner 2026-12-13 (parent): the display zone is a property of the read, not of the site.
+
+    Measured on the published file: the same listing printed its clocks in UTC-8 on 2026-12-08, UTC-6 on 2026-12-10
+    and UTC-5 on 2026-12-13, while the zone it declared was Asia/Riyadh - so all 21 entries converted in the declared
+    zone sat 4-8 hours from the time the centre holds for the same fixture. The zone is now measured on the rows whose
+    time another source already fixes: the median offset, kept only when more than half the anchors agree within half
+    an hour. No majority -> the read is recorded as zone_unknown and no time is taken from it.
+    """
+    day = dt.date(2026, 12, 13)
+
+    def listing(self, clocks, zone='Asia/Riyadh'):
+        fixtures = [dict(mid=str(n), hh=hh, mm=mm, mer=mer, ids=ids)
+                    for n, ((hh, mm, mer), ids) in enumerate(clocks)]
+        html = day_html(fixtures, zone=zone)
+        return {'2026-12-13': {'rows': w.ydf.parse_day(html), 'url': DAY_URL,
+                               'read_at_utc': '2026-12-13T02:55:17Z', 'zone': w.ydf.listing_zone(html)}}
+
+    def anchor(self, key, utc):
+        return {'match_key': key, 'kickoff_utc': utc,
+                'kickoff_sources': [{'kind': 'listing_read', 'url': 'u0', 'read_at_utc': '2026-12-08T00:00:00Z',
+                                     'value_utc': utc}]}
+
+    def test_four_rows_printed_in_utc_minus_five_are_read_in_utc_minus_five(self):
+        clocks = [(('06', '30', '\u0635'), ['8543', '8686']),
+                  (('07', '30', '\u0635'), ['1068865', '74659']),
+                  (('08', '00', '\u0635'), ['9906', '10267']),
+                  (('09', '00', '\u0635'), ['10204', '8668'])]
+        rows = [qrow('2026-12-13|11:30|ys:8543|ys:8686', '2026-12-13T11:30:00Z', 0),
+                qrow('2026-12-13|12:30|ys:1068865|ys:74659', '2026-12-13T12:30:00Z', 0),
+                qrow('2026-12-13|13:00|ys:9906|ys:10267', '2026-12-13T13:00:00Z', 0),
+                qrow('2026-12-13|14:00|ys:10204|ys:8668', '2026-12-13T14:00:00Z', 0)]
+        published = [self.anchor(r['match_key'], r['kickoff_utc']) for r in rows]
+        out = w.plan(rows, self.listing(clocks), published=published)
+        self.assertEqual([], out['refused'], 'the four clocks convert to the time the centre already holds')
+        self.assertEqual([], out['corrections'], 'a read that agrees with the published time moves nothing')
+        self.assertEqual(sorted(r['match_key'] for r in out['recorded']), sorted(r['match_key'] for r in rows))
+        entry = out['recorded'][0]['entry']
+        self.assertEqual(5.0, entry['zone_offsets']['offset_hours'],
+                         'the median of the four anchors: hours the printed clock is behind UTC')
+        self.assertEqual(4, entry['zone_offsets']['anchors'])
+        self.assertEqual(4, entry['zone_offsets']['agree'])
+        self.assertEqual('UTC-05:00', entry['source_display_zone'], 'the clocks win over the declared label')
+        self.assertEqual('measured_offset', entry['source_display_zone_kind'])
+        self.assertEqual('Asia/Riyadh', entry['declared_zone_disagreed'])
+        self.assertEqual({'2026-12-13T11:30:00Z', '2026-12-13T12:30:00Z', '2026-12-13T13:00:00Z',
+                          '2026-12-13T14:00:00Z'}, {r['entry']['value_utc'] for r in out['recorded']})
+
+    def test_no_offset_holds_for_more_than_half_the_anchors_so_the_read_carries_no_time(self):
+        clocks = [(('06', '30', '\u0635'), ['8543', '8686']),
+                  (('07', '30', '\u0635'), ['1068865', '74659']),
+                  (('08', '00', '\u0635'), ['9906', '10267'])]
+        rows = [qrow('2026-12-13|11:30|ys:8543|ys:8686', '2026-12-13T11:30:00Z', 0),
+                qrow('2026-12-13|12:30|ys:1068865|ys:74659', '2026-12-13T14:30:00Z', 0),
+                qrow('2026-12-13|13:00|ys:9906|ys:10267', '2026-12-13T09:00:00Z', 0)]
+        published = [self.anchor(r['match_key'], r['kickoff_utc']) for r in rows]
+        out = w.plan(rows, self.listing(clocks, zone=None), published=published)
+        self.assertEqual([], out['corrections'])
+        self.assertEqual([], out['recorded'])
+        self.assertEqual(3, len(out['zone_unknown']))
+        self.assertIn('no single offset holds for more than half', out['zone_unknown'][0]['why'])
+
+    def test_a_page_that_declares_gmt_is_taken_as_it_stands(self):
+        clocks = [(('07', '00', '\u0645'), ['9826', '10260'])]
+        rows = [qrow('2026-12-13|19:00|ys:9826|ys:10260', '2026-12-13T19:00:00Z', 0)]
+        out = w.plan(rows, self.listing(clocks, zone='UTC'), published=[self.anchor(rows[0]['match_key'], rows[0]['kickoff_utc'])])
+        self.assertEqual(1, len(out['recorded']))
+        entry = out['recorded'][0]['entry']
+        self.assertEqual('2026-12-13T19:00:00Z', entry['value_utc'])
+        self.assertEqual('page_declared_utc', entry['zone_offsets']['rule'])
 
 
 class AZoneThatChangedWithTheSameClock(unittest.TestCase):

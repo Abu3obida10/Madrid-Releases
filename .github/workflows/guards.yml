@@ -154,6 +154,11 @@ jobs:
         # anyway; the red became part of the log. This names every count-returning check in scripts/ and fails on
         # the one nothing stops on - a new one nobody recorded fails too.
         scripts/check_count_is_read.py
+        # 2026-12-13 (parent): a function that stops the build and is never called stops nothing. The pass that
+        # gives every empty stadium and referee cell a state ran inside build() and was overwritten by the passes in
+        # main(); 39 stadium and 58 referee rows shipped with no state and no guard said anything, because the pass
+        # ran - where its work was thrown away. Every refuse_/stop_/raise_if_ function must have a call site.
+        scripts/check_a_refusal_is_called.py
         # 2026-12-11 (state contract §13, one level down): every published lineup shard is named by the index. 232
         # entries named a file whose own match_key was the old slug form, and 3 shards no entry named at all - a
         # shard the index does not name is a shard no screen can open. Prints claimed / verified / not_read.

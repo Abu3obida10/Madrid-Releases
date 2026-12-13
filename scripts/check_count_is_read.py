@@ -26,8 +26,9 @@ SELF = os.path.basename(__file__)
 # Readers a person named, for the counts the shapes above cannot see: (module, function, reader module, reader
 # function, why). The reader must exist and must stop on the number.
 REGISTRY = [
-    ('derived_fields', 'check', 'derived_fields', 'stop_if_it_grew',
-     'raises SystemExit before build_match_center writes the file'),
+    # 2026-12-13 (parent 21:37 Cairo): `derived_fields.check` left this registry because it no longer returns a
+    # count - it returns the rows, and the caller acts per row (`mark`, `stop_on_new`, `record`). A count was the
+    # reason a known backlog and a new defect read the same: 40 values stopped 766 sound rows.
     ('guard_commentator_attempts', 'check', 'guard_commentator_attempts', '__main__',
      'main returns the count and the module exits with it'),
 ]

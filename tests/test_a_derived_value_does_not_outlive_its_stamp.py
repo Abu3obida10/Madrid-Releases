@@ -64,16 +64,18 @@ class TheDerivedValueFollowsItsStamp(unittest.TestCase):
         self.assertEqual(D.unreadable([{'field': 'x'}]), [0])
 
     def test_check_reports_a_bad_registry_as_an_error(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            original = D.DERIVED_FIELDS
-            D.DERIVED_FIELDS = ({'field': '', 'stamp': '', 'rule': ''},)
-            try:
-                rc = D.check(doc(), doc())
-            finally:
-                D.DERIVED_FIELDS = original
-        self.assertEqual(rc, -1)
-        self.assertIn('::error::', buf.getvalue())
+        # 2026-12-13 (parent 21:37 Cairo): this used to assert a return value of -1, which was a number nothing read:
+        # the build went on and wrote the file. An unreadable registry now stops the build where it stands, so the
+        # assertion is on the stop, not on a sentinel.
+        original = D.DERIVED_FIELDS
+        D.DERIVED_FIELDS = ({'field': '', 'stamp': '', 'rule': ''},)
+        try:
+            with self.assertRaises(SystemExit) as ctx:
+                D.check(doc(), doc())
+        finally:
+            D.DERIVED_FIELDS = original
+        self.assertIn('unreadable', str(ctx.exception))
+        self.assertIn('::error::', str(ctx.exception))
 
     def test_the_credit_must_match_the_pair_that_named_the_source(self):
         ch = {'k': {'pairs': [{'commentator': 'محمد بركات', 'commentator_source': 'btolat'}]}}

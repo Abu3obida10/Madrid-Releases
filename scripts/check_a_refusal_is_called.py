@@ -29,8 +29,8 @@ NAME = re.compile(r'^def\s+((?:refuse_|stop_|raise_if_)\w*)\s*\(')
 REGISTRY = [
     ('pass_order', 'refuse_a_read_before_the_write', 'build_match_center.main', 'the write, when a pass read a field '
      'this build computes later'),
-    ('derived_fields', 'stop_if_it_grew', 'build_match_center.main', 'the write, when a derived value outlived the '
-     'stamp it derives from'),
+    ('derived_fields', 'stop_on_new', 'build_match_center.main', 'the write, when a derived value that outlived its '
+     'stamp is one the record does not already know'),
     ('build_match_center', 'refuse_an_absence_that_contradicts_the_attempt_record', 'build_match_center.main',
      'the write, when an absence contradicts the read attempt recorded beside it'),
 ]

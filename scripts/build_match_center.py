@@ -10233,9 +10233,16 @@ def main(argv=None):
     doc.setdefault('counts', {})['absence_conflicts'] = _absence_conflicts
     pass_order.refuse_a_read_before_the_write()
     # القيم بعد البنية: الحارس بيقيس الوثيقة اللي كل الـpasses خلصت تعدّلها، مش وثيقة هتتغيّر بعده.
-    summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
-    # والحاجز آخر حاجة قبل الكتابة: أي حاجة بعده بتعدّي.
-    derived_fields.stop_if_it_grew(summary['derived_stuck'])
+    _stuck = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
+    summary['derived_stuck'] = len(_stuck)
+    # Owner 2026-12-13 (parent 21:37 Cairo): the 40 stale values stopped the whole centre for 63 minutes and held
+    # back 766 sound rows. A known value now publishes with its mark; only a value the record does not already know
+    # stops the build. Order matters and is the guard: mark -> stop on new -> record -> write. Recording before the
+    # check would teach the guard the value it just refused.
+    summary['derived_stale_marked'] = derived_fields.mark(doc, _stuck)
+    _recorded = derived_fields.read_record()
+    derived_fields.stop_on_new(_stuck, _recorded)
+    summary['derived_stale_recorded'] = (derived_fields.record(doc, _stuck) or {}).get('count')
     write_attempt(doc, nonnull(doc), False, path=CENTER)
     # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
     # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write

@@ -12,6 +12,15 @@ moved" means for that field. A rule that is missing from this list is not guarde
 when the list is empty rather than passing quietly.
 """
 import datetime as dt
+import io
+import json
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The record of every stuck value the build has already published, so "known" and "new" are two states and not one
+# number. Owner 2026-12-13 (parent 21:37 Cairo): a guard that stops the whole lane on a count of rows is the defect -
+# the 40 stale values held back 766 sound rows and the centre did not publish for 63 minutes.
+STALE_PATH = os.path.join(ROOT, 'data', 'derived_stale_rows.json')
 
 NAME_APPEARED = 'name_appeared'        # a row that had no name now has one
 CROSSED_HORIZON = 'crossed_horizon'    # the kickoff moved from outside the read horizon to inside it
@@ -156,12 +165,15 @@ def stuck(prev_doc, doc, horizon_days=7, now=None, channels=None):
 
 
 def check(prev_doc, doc, horizon_days=7, now=None, limit=10, channels=None):
-    """Print the stuck derived values and return how many there are."""
+    """Print the stuck derived values and return the rows: [(match_key, field, stamp, value, why)].
+
+    It returned a count until 2026-12-13. A count cannot say which row is known and which is new, and that is the
+    difference the caller has to act on: the known backlog publishes with a mark, a new value stops the build.
+    """
     bad = unreadable()
     if bad:
-        print('::error:: derived_fields: %d registry entr(y|ies) unreadable at %s - the guard cannot say what it '
-              'checked' % (len(bad), bad))
-        return -1
+        raise SystemExit('::error:: derived_fields: %d registry entr(y|ies) unreadable at %s - the guard cannot say '
+                         'what it checked, so it cannot pass' % (len(bad), bad))
     ch = _channels_index(channels)
     rows = stuck(prev_doc, doc, horizon_days=horizon_days, now=now, channels=ch)
     print('derived fields: %d field(s) guarded by %d rule(s) | %d value(s) stayed behind their stamp'
@@ -171,23 +183,109 @@ def check(prev_doc, doc, horizon_days=7, now=None, limit=10, channels=None):
     if rows:
         print('::error:: %d derived value(s) outlived the stamp they derive from: %s'
               % (len(rows), ', '.join('%s %s' % (r[0], r[1]) for r in rows[:5])))
-    return len(rows)
+    return rows
 
 
-def stop_if_it_grew(count, guard_file=None):
-    """Stop the build before it writes when the count passed the number in scripts/derived_fields.baseline.
+def mark(doc, rows):
+    """Mark every row a stuck value sits on: `derived_stale: true` and the names of the fields that are stale.
 
-    A guard that prints `::error::` and lets the write happen is not a guard: it teaches everyone that red is
-    normal, and the next defect is read as more of the same. The caller calls this before `save`, so a growing
-    number leaves the published file as it was.
-
-    `moving=True`: a fall is a row fixed, and the recorded number is a backlog, not a floor. A rise is the only
-    failure - see the header of the baseline file for why the number reads 38 on a first run and 30 after it.
+    The row still publishes. The mark is what a reader - and the app's own diagnostics - can act on, and a row that
+    carried a mark and no longer has one has its marks removed, so the field never outlives the condition it names.
     """
-    import guard_baseline
-    path = guard_baseline.path_for(guard_file or __file__)
-    if guard_baseline.compare('derived_fields', {'stuck': count}, path, moving=True):
-        return
-    raise SystemExit(
-        '::error:: derived_fields: the build stopped before writing match_center.json - %d derived value(s) '
-        'outlived their stamp and %s records the number to stay under' % (count, path))
+    by_key = {}
+    for row in rows or []:
+        by_key.setdefault(row[0], set()).add(row[1])
+    marked = 0
+    for rec in (doc or {}).get('matches') or []:
+        fields = by_key.get(rec.get('match_key'))
+        if not fields:
+            if 'derived_stale' in rec or 'derived_stale_fields' in rec:
+                rec.pop('derived_stale', None)
+                rec.pop('derived_stale_fields', None)
+            continue
+        rec['derived_stale'] = True
+        rec['derived_stale_fields'] = sorted(fields)
+        marked += 1
+    return marked
+
+
+def read_record(path=None):
+    """The record, or None when there is none yet. A record that exists and cannot be read is not "no record"."""
+    path = path or STALE_PATH
+    if not os.path.exists(path):
+        return None
+    with io.open(path, encoding='utf-8') as fh:
+        return json.load(fh) or {}
+
+
+def _age_hours(rec, now):
+    for key in ('commentator_read_at_utc', 'read_at_utc', 'last_read_at', 'updated_at'):
+        raw = str(rec.get(key) or '').strip()
+        if not raw:
+            continue
+        try:
+            when = dt.datetime.fromisoformat(raw.replace('Z', '+00:00'))
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        return round((now - when).total_seconds() / 3600, 1)
+    return None
+
+
+def record(doc, rows, path=None, now=None):
+    """Write `data/derived_stale_rows.json`: every stuck value, the row it is on, and how old that row's clock is.
+
+    Written AFTER `stop_on_new`, so a value that stopped the build is never recorded as known by the run that
+    refused it. That order is the whole point: a guard that learns the value it just refused accepts it next time.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    path = path or STALE_PATH
+    by_key = {}
+    for key, field, stamp, value, why in rows or []:
+        by_key.setdefault(key, []).append({'field': field, 'stamp': stamp, 'value': value, 'why': why})
+    doc_rows = {r.get('match_key'): r for r in (doc or {}).get('matches') or []}
+    out = {'_note': 'Every value the derived-fields guard found staying behind the stamp it derives from, at the last '
+                    'build that published. A value here is KNOWN: the row publishes with derived_stale and its field '
+                    'names. A value that is not here is NEW and stops the build before the write. The count is a '
+                    'backlog to burn down, not a floor: the entry leaves when the row is fixed.',
+           'measured_at': now.isoformat().replace('+00:00', 'Z'), 'count': len(rows or []), 'rows': {}}
+    for key, items in sorted(by_key.items()):
+        rec = doc_rows.get(key) or {}
+        out['rows'][key] = {'fields': sorted({i['field'] for i in items}), 'values': items,
+                            'age_hours': _age_hours(rec, now), 'kickoff_utc': rec.get('kickoff_utc')}
+    directory = os.path.dirname(path)
+    if directory and not os.path.isdir(directory):
+        os.makedirs(directory)
+    with io.open(path, 'w', encoding='utf-8') as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    return out
+
+
+def stop_on_new(rows, recorded=None, path=None):
+    """Stop the build only for a (row, field) pair the record does not already know.
+
+    Per pair and not per row (parent 2026-12-13 21:38 Cairo): a row with two stale fields, one of them fixed, is a
+    row with one stale field - failing it again would be a false alarm on every run after a partial fix.
+
+    No record at all is the first run on a fresh checkout: the backlog it finds is recorded and published, and the
+    run says so. A record that exists and cannot be read is a broken guard, and it stops.
+    """
+    if recorded is None:
+        recorded = read_record(path)
+    if recorded is None:
+        print('derived_fields: no record yet at %s - this build records the %d known value(s) and publishes them; '
+              'a value that appears after this run stops the build' % (path or STALE_PATH, len(rows or [])))
+        return []
+    known = set()
+    for key, info in (recorded.get('rows') or {}).items():
+        for field in (info or {}).get('fields') or []:
+            known.add((key, field))
+    new = [r for r in (rows or []) if (r[0], r[1]) not in known]
+    if new:
+        raise SystemExit('::error:: derived_fields: the build stopped before writing match_center.json - %d derived '
+                         'value(s) are NEW, not in %s: %s'
+                         % (len(new), path or STALE_PATH,
+                            ', '.join('%s %s' % (r[0], r[1]) for r in new[:5])))
+    return new

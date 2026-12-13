@@ -2458,13 +2458,6 @@ def main():
     # 2026-12-11T10:46Z carried no stats_absent and no reason: a state is not a reason, and `stats_empty_unrecorded`
     # counted them as silent. The reason is derived from the state the row already has, so nothing new is measured -
     # a reader can tell "not started yet" from "nothing to read" without opening the lane's log.
-    for _m in kept.values():
-        if _m.get('state') == 'id_unverified' or _m.get('stats'):
-            continue
-        if not _m.get('stats_absent') and not _m.get('reason'):
-            _why = EMPTY_STATS_REASON.get(_m.get('state')) or (
-                'no stats for this fixture and the row records no reason beyond its state')
-            _m['stats_absent'] = {'state': _m.get('state'), 'reason': _why}
     # The two numbers that did not agree on the served file at 2026-12-11T10:46Z: counts.stats_empty said 86 while
     # the published rows carried 41 with no stats. Both are read from kept.values() with the same predicate, so the
     # difference is something between the two - a row counted and then not shipped. Printed side by side, because a
@@ -2510,6 +2503,16 @@ def main():
         print('  DUP %s | dropped %s | kept %s' % (_d['match_key'], _d['dropped'], _d['kept']))
     _shipping_rows = sorted([m for m in _by_key.values() if m.get('state') != 'id_unverified'],
                             key=lambda m: (m.get('match_key') or ''))
+    # 2026-12-13 (parent): this pass ran over `kept` while the document ships `_shipping_rows`, and a row that
+    # reached the file through `_by_key` kept no reason at all - one row, 2026-12-07|16:00|ys:6585|ys:78789, on the
+    # served file. A row that ships with no stats says why, in the row itself, and the pass runs on what ships.
+    for _m in _shipping_rows:
+        if _m.get('stats'):
+            continue
+        if not _m.get('stats_absent') and not _m.get('reason'):
+            _why = EMPTY_STATS_REASON.get(_m.get('state')) or (
+                'no stats for this fixture and the row records no reason beyond its state')
+            _m['stats_absent'] = {'state': _m.get('state'), 'reason': _why}
     # The count is taken by a function so it can run on the list that actually ships. It has to: the merge below
     # replaces doc['matches'] with the disk's rows carried in, and that pass is what took the shipped list from 396
     # rows to 398 with one repeated key while this print, taken before it, still said 396 and no duplicates.

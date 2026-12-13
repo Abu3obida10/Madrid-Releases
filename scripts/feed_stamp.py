@@ -361,6 +361,14 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
             doc.pop(f, None)
         for f in stamp_fields:
             doc[f] = stamp
+        # 2026-12-13 (parent): a file that names this instant `generated_at` had that name frozen. save_feed's
+        # default moves the marker and not the mirror, and 56 of the 57 call sites pass no `fields`, so
+        # channels_frequencies.json carried generated_at 2026-12-11 beside updated_at today - every reader asking
+        # "is this file old" got the wrong answer, and the freshness guard measured a stamp that could not move.
+        # The mirror moves with the marker on the write that moved the body, and only on a file that already has the
+        # name: adding a field to fifty-six writers' documents is a schema change, not this fix.
+        if isinstance(before, dict) and MIRROR_FIELDS[0] in before:
+            doc[MIRROR_FIELDS[0]] = stamp.split('#', 1)[0]
         # 2026-12-13 (owner 03:38): a body change moves `content_updated_at` with the other stamps, in the same
         # branch. It was only ever added by the no-op branch below, so a fresh file was written without it and the
         # next quiet run added it - the same body, two different files, and `test_a_second_run_changes_nothing`

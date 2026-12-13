@@ -199,3 +199,41 @@ class TheReadClockSaysWhenTheSourceWasRead(unittest.TestCase):
 
     def test_a_non_dict_is_returned_untouched(self):
         self.assertEqual(feed_stamp.stamp_read_clock([], "2026-12-13T16:40:00Z"), [])
+
+
+class TheMirrorMovesWithTheMarker(unittest.TestCase):
+    """2026-12-13 (parent): channels_frequencies.json carried generated_at 2026-12-11 beside updated_at today.
+
+    save_feed's default moved the marker and not the mirror, and 56 of the 57 call sites pass no `fields`, so the
+    file's own answer to "is this old" was three days behind the bytes. The mirror moves on the write that moved
+    the body, and only on a file that already has the name.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "f.json")
+
+    def _write(self, doc, when):
+        feed_stamp.save_feed(self.path, doc, now=dt.datetime(*when))
+        return json.load(open(self.path))
+
+    def test_a_content_change_moves_generated_at_with_the_marker(self):
+        write(self.path, {"generated_at": "2026-12-11T06:05:48Z", "updated_at": "2026-12-11T06:05:48Z",
+                          "rows": [1]})
+        after = self._write({"generated_at": "2026-12-11T06:05:48Z", "updated_at": "2026-12-11T06:05:48Z",
+                             "rows": [1, 2]}, (2026, 12, 13, 10, 46, 48))
+        self.assertEqual(after["generated_at"], "2026-12-13T10:46:48Z")
+        self.assertEqual(after["updated_at"], "2026-12-13T10:46:48Z")
+
+    def test_a_write_that_changed_nothing_leaves_generated_at_alone(self):
+        write(self.path, {"generated_at": "2026-12-11T06:05:48Z", "updated_at": "2026-12-11T06:05:48Z",
+                          "rows": [1]})
+        first = self._write({"generated_at": "2026-12-11T06:05:48Z", "updated_at": "2026-12-11T06:05:48Z",
+                             "rows": [1, 2]}, (2026, 12, 13, 10, 46, 48))
+        second = self._write(dict(first), (2026, 12, 13, 11, 0, 0))
+        self.assertEqual(second["generated_at"], first["generated_at"])
+
+    def test_a_file_without_generated_at_does_not_gain_one(self):
+        write(self.path, {"updated_at": "2026-12-13T00:00:00Z", "rows": []})
+        after = self._write({"updated_at": "2026-12-13T00:00:00Z", "rows": [1]}, (2026, 12, 13, 12, 0, 0))
+        self.assertNotIn("generated_at", after)

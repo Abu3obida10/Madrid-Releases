@@ -130,12 +130,18 @@ class RowNamedAndPageVerified(unittest.TestCase):
         self.assertEqual(doc['absent']['attendance'], 'not_published')
         self.assertEqual(doc['absent_provenance']['attendance']['read_at_utc'], self.READ)
 
-    def test_witnessed_arabic_venue_replaces_only_excluded_latin(self):
+    def test_witnessed_arabic_venue_keeps_the_latin_name_and_names_its_page(self):
+        # Owner 2026-12-13: no source is excluded any more (the owner's 11 Dec rule - carry every source, no
+        # conditions), so the Latin name a club page gave is carried instead of dropped, and the provenance says
+        # which page it came from. What this asserted before was "the excluded host's name is gone"; what it
+        # asserts now is "the name stays and the source is written down", which is the same fact about the row
+        # under the policy that replaced it.
         rec = self.fixture()
         club_page = {'name': 'Al-Awwal Park', 'source_url': 'https://www.fotmob.com/match/1'}
         venue = B.build_venue(rec, {}, club_page, {})
         self.assertEqual(venue['name_ar'], 'الأول بارك')
-        self.assertNotIn('name_latin', venue)
+        self.assertEqual(venue.get('name_latin'), 'Al-Awwal Park')
+        self.assertEqual(venue['provenance']['name_latin']['source_url'], 'https://www.fotmob.com/match/1')
         club_page['source_url'] = self.URL
         self.assertEqual(B.build_venue(rec, {}, club_page, {})['name_latin'], 'Al-Awwal Park')
 

@@ -34,9 +34,16 @@ class TheRecordedNumber(unittest.TestCase):
         self._real = gate.add_error
         gate.add_error = lambda res, check, count, detail, sample=None, blocking=None: self.calls.append(
             (check, count))
+        # Owner 2026-12-13: the shipped policy bans no host, so check_source_banned can find nothing and this
+        # file's two directions - the recorded number passes, one more does not - would both read empty. The host
+        # is armed for the length of the test so the ratchet itself stays exercised; what the shipped policy says
+        # is asserted in tests/test_source_policy.py, on the real constant.
+        self._shipped_hosts = gate.publish_guard.BANNED_HOSTS
+        gate.publish_guard.BANNED_HOSTS = ('fotmob.com',)
 
     def tearDown(self):
         gate.add_error = self._real
+        gate.publish_guard.BANNED_HOSTS = self._shipped_hosts
 
     def test_the_baseline_is_loaded_and_names_one_file(self):
         self.assertEqual(list(gate.SOURCE_BANNED_BASELINE), [BASELINED],

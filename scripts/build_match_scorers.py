@@ -2601,9 +2601,14 @@ def main():
             continue
         _gc_checked += 1
         _lst = _r.get('scorers') or []
-        _from_events = [sum(1 for g in _lst if (g.get('side') or '') == 'home'),
-                        sum(1 for g in _lst if (g.get('side') or '') == 'away')]
+        # Owner 2026-12-13: the check counted every entry on the row, including a goal the page marked `disallowed`,
+        # while the canonical counter below (`goal_count`) counts only GOAL_ENTRY_TYPES. Measured on the published
+        # file: 33 rows read as a mismatch for that reason alone, and every one of them matched once the non-goals
+        # were excluded - a disallowed goal is an event on the card, not a goal in the score. One counter, or the
+        # number that measures the file disagrees with the number the file publishes.
+        _from_events = [goal_count(_lst, 'home'), goal_count(_lst, 'away')]
         _r['count_from_events'] = _from_events
+
         _r['score_from_centre'] = [_centre[0], _centre[1]]
         if _from_events == [_centre[0], _centre[1]]:
             _gc_matched += 1

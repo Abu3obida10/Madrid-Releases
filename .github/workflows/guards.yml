@@ -34,6 +34,9 @@ on:
       - 'team_blocks/**'
       - 'lineups/**'
       - 'lineups_orphan/**'
+      # 2026-12-13: resolved detail duplicates are archived here rather than deleted, so this lane ignores it the
+      # same way it ignores the lineup quarantine (tests/test_worker_request_budget.py walks the top level).
+      - 'match_details_orphan/**'
       - 'player_stats/**'
       - 'data/**'
       - 'pipeline/**'
@@ -152,6 +155,11 @@ jobs:
         scripts/check_every_lineup_file_is_indexed.py
         scripts/canon_writer_guard.py
         scripts/centre_guard.py
+        # 2026-12-13 (parent): match_key carries the kickoff time, so a corrected kickoff mints a new key and the
+        # detail file stays behind on the old one. 619 of 1,425 files in match_details/ carried a key the centre does
+        # not have and nothing failed when that number grew: 62 are one fixture the centre serves under another key,
+        # 555 are fixtures outside the 34 competitions, and `placeable` is the one that means a blank details screen.
+        scripts/orphan_details_guard.py
         # 2026-12-11: every channel the centre carries has to be in the channel file the app reads. A published
         # channel with no entry there is a name on a card the app cannot resolve, and nothing else measures it.
         scripts/check_centre_channels_are_in_the_channel_file.py

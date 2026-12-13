@@ -188,6 +188,28 @@ jobs:
           if [ "$TEAM_RESULTS_RC" -ne 0 ]; then
             echo "::warning::team results: exit $TEAM_RESULTS_RC - the file says partial; see /tmp/team_results_365.log"
           fi
+          # 2026-12-13 (parent): a match key is `date|HH:MM|home|away`, so a corrected kickoff mints a new key and
+          # the detail file stays behind on the old one - the fixture is on the centre, the index names a document
+          # nobody wrote, and the file that holds the read sits beside it under a key nothing asks for. This moves
+          # such a file to the centre's key BEFORE the build reads it, and refuses to move one whose centre key
+          # already has a document: two documents of one fixture is a merge to decide, not a rename to make (62 on
+          # the tree of 2026-12-13, 11 of them holding more than the served file). Every rename is written into the
+          # document (`rekeyed_from`, `kickoff_utc_was`) and into pipeline/rekey_details_log.json. A refusal warns
+          # here and does not take the run down: it is a standing state, and scripts/orphan_details_guard.py holds
+          # its number.
+          if python3 scripts/rekey_orphan_match_details.py --write --from-archive; then
+            :
+          else
+            echo "::warning::rekey_orphan_match_details exited $? - the blocked lines above are files it did not move; scripts/orphan_details_guard.py counts them"
+          fi
+          # 2026-12-13 (parent): one fixture, two documents. The served document is the newer read and always wins;
+          # a field it is missing and the older file states is filled from it and named in `from_orphan` with the
+          # file and the time that file was written, and then the older file is deleted so one fixture is one
+          # document. Measured on the tree of 13:08Z: 62 fixtures filed twice, 5,295 fields carried, 462 empty in
+          # both and left empty. Nothing served is overwritten and nothing is invented to fill a gap.
+          python3 scripts/resolve_duplicate_details.py --write
+          # the archive this run wrote is a record, and a record that stays in the runner says nothing.
+          if [ -d match_details_orphan ]; then git add match_details_orphan; fi
           python3 scripts/build_match_details_feed.py --write
           # 2026-12-12 (parent 01:13): the feed rebuilds the fixtures it is in scope for, and the served tree also
           # holds 464 documents it leaves alone - measured that night, 128 of the 552 coach rows still in Latin sat
@@ -273,7 +295,7 @@ jobs:
             # and read by the builder in this same job, and it was not in this list - so no cycle ever committed it,
             # every cycle re-fetched 51 competition plus up to 256 club requests, and a partial run could not be
             # detected because there was no previous full copy to compare it with.
-            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json data/team_results_365.json
+            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json data/team_results_365.json pipeline/rekey_details_log.json
             # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # the blocks this cycle could not read are a record, and a record that stays in the runner says nothing.

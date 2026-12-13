@@ -1,0 +1,14 @@
+# orphan_details_guard, measured on match_center.json and match_details/ at 2026-12-13T13:08Z (main d63e86e).
+# The guard fails when a number grows. All three defect counts read 0 once the two lane steps have run over a tree:
+#   placeable                an orphan whose centre key has NO document - scripts/rekey_orphan_match_details.py
+#                            moves it before the build. A number above 0 is that step not having run.
+#   duplicate_of_served      one fixture filed twice - scripts/resolve_duplicate_details.py carries what the served
+#                            document is missing into it, then archives the file. Measured 62 on 2026-12-13.
+#   index_rows_without_file  an index row pointing at a detail file that is not there.
+# `archived` is NOT a defect and has no line here on purpose: it counts the resolved duplicates kept in
+# match_details_orphan/, which is a record of what was resolved. The guard prints it every run and does not judge it;
+# a number that only grows because the resolver did its job would turn this guard red for working. Measured 62 files
+# on 2026-12-13.
+placeable 0
+duplicate_of_served 0
+index_rows_without_file 0

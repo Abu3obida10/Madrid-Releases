@@ -49,6 +49,44 @@ def fixture_key_of(row, date_field='date', kickoff_field='kickoff_utc',
     return fixture_key(date, first(home_fields), first(away_fields))
 
 
+def fixture_key_no_time(date, home, away, competition):
+    """One fixture, with the kickoff time left out: (date, home, away, competition), normalised.
+
+    Owner 2026-12-13 (parent): a match key is `date|HH:MM|home|away`, so a corrected kickoff mints a new key. Every
+    file filed under the old one is then a fixture the centre carries and no reader can reach: measured on the tree
+    of that morning, 62 detail files were in exactly that state, each one a match whose details screen is blank
+    while the file holding them sits beside it under a key nothing asks for. The date and the two sides do not move
+    when the time does, and the competition is what keeps two fixtures between the same clubs on the same day
+    apart, so this is the identity a file is found by when the time it was filed under is no longer the time the
+    centre publishes.
+
+    The sides are the identities the key already carries - a source id (`ys:101628`) or, for a row with no id, the
+    name placeholder. A file keyed by club slug and a centre row keyed by id do NOT meet here: that is the other
+    defect (two shapes of key, not a time that moved), and build_match_details_feed.details_reachability names it
+    on its own. Nor does a swap of the two sides meet here: home and away are not interchangeable, and a rule that
+    swapped them would put one club's goals on the other's card.
+
+        fixture_key_no_time('2026-11-29', 'ys:101628', 'ys:1426272', 'كأس الكونفيدرالية')
+            -> ('2026-11-29', 'ys101628', 'ys1426272', 'كاسالكونفيدراليه')
+    """
+    d = (date or '')[:10]
+    h, a = norm_team(home), norm_team(away)
+    return (d, h, a, norm_team(competition)) if d and h and a else None
+
+
+def fixture_key_no_time_of(row, competition_field='competition_ar'):
+    """The same key read off a row: the date and the two sides from its own match key, the competition from the row.
+
+    A row with no key parts has no identity here: the key is where a row states the date and the sides it was filed
+    under, and a row that states neither is not a fixture this rule can place. The time half is read and dropped -
+    that is the whole point - and `NA` in it (a fixture with no announced kickoff) drops the same way.
+    """
+    parts = key_parts((row or {}).get('match_key'))
+    if not parts:
+        return None
+    return fixture_key_no_time(parts[0], parts[2], parts[3], (row or {}).get(competition_field))
+
+
 def app_stats_key(centre_row):
     """The key the app computes for a match_stats row, or None when it cannot compute one.
 

@@ -161,6 +161,11 @@ jobs:
         # served, and the owner judges the pipeline by exactly that number. Measured at 20:47Z: the oldest of seven
         # live rows was 145 s old against the app's 120 s gate. This reads the served document and names the row.
         scripts/check_a_live_row_is_read_within_120s.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
+        # 2026-12-13 (parent 23:08): the details screen's team block was read off FotMob team pages, an excluded
+        # source, and survived on 1 of 424 rows for eight days because nothing wrote it and nothing checked it.
+        # The block is built again from the centre's own results and our competition lists; this fails on any
+        # teamInfo value that still names not_permitted_source or FotMob, by match_key.
+        scripts/check_team_info_names_a_permitted_source.py match_stats.json 'match_details/*.json'
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

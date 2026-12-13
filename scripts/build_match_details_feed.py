@@ -8965,6 +8965,50 @@ def lineups_carried(lineup_entry, absent):
     return out or None
 
 
+def team_numbers_block(doc, absent):
+    """The club-information block, assembled only from sources this project is allowed to publish.
+
+    Owner 2026-12-13 (parent 23:08): the block the details screen draws its "team numbers" from was `teamInfo` in
+    `match_stats.json`, and it existed on 1 of 424 rows - not because the data was thin but because its only writer
+    read FotMob team pages, which the owner excludes (`not_permitted_source`). The block is rebuilt here from the
+    two things this document already computes:
+
+      * `form` - the side's last five results, derived from the centre's own finished matches. Present on 787 of
+        806 rows; the rest say `insufficient_history`.
+      * `in_competition_top20` - the competition's scorer and assist lists with this side's players marked inside
+        them. The name says what the number is. The old block called one player `top_scorer`, which is a different
+        claim and a false one when the club's best man is ninth in the league: the field is not published under
+        that name at all.
+      * `team_rating` - no permitted source publishes a rating, so the block carries no number and the reason is
+        written once under `absent_global`. A zero or an estimate would be a number nothing stands behind.
+    """
+    sides = {}
+    for side in ('home', 'away'):
+        team = (doc.get('teams') or {}).get(side) or {}
+        block = {}
+        form = (doc.get('form') or {}).get(side)
+        if isinstance(form, dict) and form.get('last5'):
+            block['form'] = {'last5': form['last5'], 'count': form.get('count', form.get('available')),
+                             'derived': True, 'source': form.get('source') or 'match_center',
+                             'note': 'the last results from the centre, not from a team page'}
+        top = {}
+        for key, field in (('scorers', 'top_scorer'), ('assists', 'assists_leader')):
+            entry = team.get(field)
+            if isinstance(entry, dict):
+                top[key] = entry
+        if top:
+            block['in_competition_top20'] = top
+        if block:
+            sides[side] = block
+    if not sides:
+        return None
+    out = dict(sides)
+    out['absent_global'] = {'team_rating': TEAM_RATING_ABSENT}
+    out['note'] = ("built here from the centre's own results and our competition lists; the competition list is "
+                   "named as a competition list, never as the club's own scorer")
+    return out
+
+
 def stats_carried(rec, srow, absent):
     """Nothing is carried out of `match_stats.json` any more.
 
@@ -10598,6 +10642,12 @@ def main():
                 _team.setdefault('provenance', {})[_key] = pv('competition_scorers', None, None, computed=True)
         for _key, _why in _sc_why.items():
             _absent[_key] = _why
+        # 2026-12-13 (parent 23:08): the block the details screen draws its team numbers from, built from what this
+        # document already computes. Nothing is carried out of match_stats.json's teamInfo: that block's only writer
+        # read an excluded source and it survived on one row of 424.
+        _ti = team_numbers_block(doc, _absent)
+        if _ti:
+            doc['teamInfo'] = _ti
         # the scorers table's rows for these two sides, or the reason the document cannot say: the league's list
         # is published with the two sides named inside it, never as if its twenty men played this match
         _scorers, _scorers_why = scorers_sides(rec, scorers_doc)

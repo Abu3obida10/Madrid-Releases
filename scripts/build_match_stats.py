@@ -2506,6 +2506,18 @@ def main():
     # 2026-12-13 (parent): this pass ran over `kept` while the document ships `_shipping_rows`, and a row that
     # reached the file through `_by_key` kept no reason at all - one row, 2026-12-07|16:00|ys:6585|ys:78789, on the
     # served file. A row that ships with no stats says why, in the row itself, and the pass runs on what ships.
+    # 2026-12-13 (parent 23:08): `teamInfo` was read from FotMob team pages, which the owner excludes, and nothing
+    # writes it any more - but one row, 2026-12-04|14:00|ys:201142|ys:1068865, still carried a block read on
+    # 2026-12-04T22:43 because that row has not been rebuilt since. A value still on screen from a writer that no
+    # longer runs is worse than a missing one: it is dropped here, by name, and counted so the drop is visible.
+    _banned_block = [m.get('match_key') for m in _shipping_rows
+                     if str(((m.get('teamInfo') or {}).get('home') or {}).get('source_url') or '') ==
+                     'not_permitted_source']
+    for _m in _shipping_rows:
+        _m.pop('teamInfo', None)
+    if _banned_block:
+        print('teamInfo dropped from %d row(s) read off an excluded source: %s'
+              % (len(_banned_block), ', '.join(str(k) for k in _banned_block[:5])))
     for _m in _shipping_rows:
         if _m.get('stats'):
             continue

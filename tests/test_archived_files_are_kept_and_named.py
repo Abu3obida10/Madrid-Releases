@@ -39,7 +39,8 @@ class TheArchivedFiles(unittest.TestCase):
         # 2026-12-13: 29 -> 30. `predicted_lineups_history.json` was recorded as `hidden` in 965ff2da3 (04:13Z)
         # and this count was not moved with it, so the guard was red on main for a row that was added on
         # purpose. The row is named here: a count that moves without a name is a count nobody can audit.
-        assert len(A.ARCHIVED) == 30, len(A.ARCHIVED)
+        assert len(A.ARCHIVED) == 29, len(A.ARCHIVED)  # 2026-12-13 (parent 20:43Z): 30 -> 29, `ys_cards.json` left the
+        # table because it left the tree: the writer stopped in 0cd1e541e and the file was deleted from the repo.
         for name, (state, why) in A.ARCHIVED.items():
             assert state in ('none', 'manual', 'not-run', 'hidden', 'retired_input'), (name, state)
             if state == 'retired_input':

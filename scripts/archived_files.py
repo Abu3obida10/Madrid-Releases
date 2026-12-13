@@ -71,7 +71,10 @@ ARCHIVED = {
     # doc comments in Published.kt, never as a load() or a URL), and the last write was 2026-12-08T22:17:12Z. Serving
     # it again would hand the app a four-day-old file as if it were current. It comes back when it has a producer and
     # a reader at the same time; the record leaves with it.
-    'ys_cards.json': ('hidden', 'the worker hides it by decision (`__LV_HIDDEN`) because no reader was measured on the app - the name appears only in doc comments in Published.kt, never as a load() or a URL. 2026-12-13 (parent): the writer was still running every cycle after that measurement, so `scripts/live_job.py` no longer writes it; the copy in the tree is kept as the record this table exists for. It returns to the served set when a producer and a reader exist together.'),
+    # 2026-12-13 (parent 20:43Z): `ys_cards.json` left this table because it left the tree. `0cd1e541e` stopped
+    # the writer; the parent then had the file deleted from the repo, and this table is files that STAY in the
+    # tree. A `hidden` record for a deleted file is a claim nobody can check, and the name stays in the
+    # worker's `__LV_HIDDEN` so the decision is still recorded where it is enforced.
     # 2026-12-12 (parent): checked the launcher tree - zero references to this name in any .kt, .java or
     # .json file, and no lane writes it any more; its source (live-feed.net/tv-guide) is closed. The app does
     # not read it, so a lane failing because the worker stopped serving it protects nothing.

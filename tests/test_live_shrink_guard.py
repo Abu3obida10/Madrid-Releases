@@ -16,7 +16,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 NEEDED_SCRIPTS = ('live_job.py', 'feed_stamp.py', 'live_identity.py', 'resolve_channel_ids.py', 'team_identity.py')
-NEEDED_DATA = ('match_channels.json', 'match_live.json', 'ys_cards.json', 'channels_frequencies.json')
+NEEDED_DATA = ('match_channels.json', 'match_live.json', 'channels_frequencies.json')
 
 
 class LiveShrinkGuard(unittest.TestCase):

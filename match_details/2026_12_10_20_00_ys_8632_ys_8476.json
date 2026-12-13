@@ -28,7 +28,9 @@
   "top_scorer_away": "player_not_in_scorers",
   "assists_leader_home": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "score.score_state": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state score but not this value, so the block is published without it",
+  "score": "score_unverified: the row carries a score and names no page it was read from, so nothing can check it; a score nobody can prove is not published"
  },
  "conflicts": [],
  "renderings": [],
@@ -55,11 +57,11 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 85.0
+  "read_age_hours": 85.1
  },
- "value_changed_at": "2026-12-13T13:36:08Z",
+ "value_changed_at": "2026-12-13T13:43:38Z",
  "h2h": null,
- "written_at": "2026-12-13T13:36:08Z",
+ "written_at": "2026-12-13T13:43:38Z",
  "venue": {
   "name_latin": null,
   "name_ar": "ملعب فاسيل ليفسكي الوطني",
@@ -630,7 +632,7 @@
    "state": "checked_absent"
   },
   "goals": {
-   "state": "not_probed"
+   "state": "present"
   },
   "teams": {
    "state": "present"
@@ -678,7 +680,11 @@
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "teams.home.city_ar": "source_not_permitted:www.fotmob.com",
   "teams.home.city_ar_source": "source_not_permitted:www.fotmob.com",
-  "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state none of absent_dropped_because, so the block is published without it"
+  "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state none of absent_dropped_because, so the block is published without it",
+  "goals_source": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state none of goals_source, so the block is published without it",
+  "goals_source.document_reason": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state goals_source at all",
+  "goals_source.rows": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state goals_source at all",
+  "goals_source.why": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state goals_source at all"
  },
  "standings": {
   "competition_ar": "الدوري الأوروبي",
@@ -936,7 +942,6 @@
  },
  "data_as_of": "2026-12-08T21:22:14.983783+00:00",
  "data_as_of_absent": {
-  "score": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all"
  },
  "player_stats": {
@@ -1879,21 +1884,15 @@
  "stopped": {
   "fields": [
    "lineups",
-   "players"
+   "players",
+   "score.score_state"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
    "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
-   "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
+   "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
   }
- },
- "score": {
-  "home": 3,
-  "away": 3,
-  "score_state": "from_goals",
-  "source": "the goal list this document publishes",
-  "side_basis": "each goal row's own side",
-  "reason": "the row this document is published under states no score, and its own goal list names 3-3"
  },
  "goals": [
   {
@@ -1975,5 +1974,8 @@
   "rows": 6,
   "document_reason": "unverified_final_goals"
  },
- "score_at_validation": "3-3"
+ "goals_witness": {
+  "state": "none",
+  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ }
 }

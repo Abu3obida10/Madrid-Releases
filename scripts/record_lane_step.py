@@ -26,7 +26,7 @@ def _tail(path, lines=8):
     return [ln[:400] for ln in got[-lines:]]
 
 
-def record(step, code, log, now=None, out_dir=None):
+def record(step, code, log, now=None, out_dir=None, extra=None):
     if not re.match(r'^[a-z0-9_]+$', step):
         raise ValueError('step name must be [a-z0-9_]+: %r' % step)
     now = now or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -34,6 +34,11 @@ def record(step, code, log, now=None, out_dir=None):
     os.makedirs(out_dir, exist_ok=True)
     doc = {'schema': 'lane-step-last-run/1', 'step': step, 'ran_at': now, 'last_run_at': now,
            'exit_code': code, 'ok': code == 0, 'log_tail': _tail(log)}
+    # 2026-12-13 (parent 21:10Z): a lane that decides not to build has to say what it decided and on what numbers.
+    # The log tail says what the step printed; `extra` is for the numbers a reader will want to compare across runs
+    # without parsing prose - the window it judged, the count it found, the run it was.
+    if extra:
+        doc['extra'] = extra
     path = os.path.join(out_dir, step + '.json')
     # Owner 2026-12-13 (parent 03:43Z, the channels lane failing on "unreadable" step records): two runs of the lane
     # overlapped - one at 01:38Z, one at 01:40Z - and each wrote the same step file. A reader that opened it between
@@ -55,8 +60,15 @@ def main(argv):
     ap.add_argument('--exit-code', type=int, required=True)
     ap.add_argument('--log', required=True)
     ap.add_argument('--now', default=None)
+    ap.add_argument('--extra', default=None, help='JSON object of numbers this step decided on')
     a = ap.parse_args(argv)
-    doc = record(a.step, a.exit_code, a.log, a.now)
+    extra = None
+    if a.extra:
+        try:
+            extra = json.loads(a.extra)
+        except ValueError as e:
+            print('record_lane_step: --extra is not JSON (%s); recording without it' % e)
+    doc = record(a.step, a.exit_code, a.log, a.now, extra=extra)
     print('lane_step %s: exit_code %d' % (doc['step'], doc['exit_code']))
     return 0
 

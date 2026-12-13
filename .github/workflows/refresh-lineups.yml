@@ -129,8 +129,21 @@ jobs:
           HOURS="${{ github.event.inputs.hours || '12' }}"
           MAX="${{ github.event.inputs.max || '40' }}"
           echo "lineups gate: window ${HOURS}h cap ${MAX} fixtures"
+          # 2026-12-13 (parent 21:10Z): the gate's decision now lands in the repository, in the same place every
+          # other lane records its steps. Measured that evening: expected_lineups.json had not been written for 21
+          # hours while this lane reported success every few minutes, and nothing anywhere said whether the lane ran,
+          # what window it judged, or what it counted - so the question could only be answered by guessing. The
+          # count, the window and the run id are written as numbers beside the log line, not only as prose in a log
+          # nobody can open from here.
           python3 scripts/lineups_near_kickoff.py --hours "$HOURS" --max "$MAX" \
-            --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
+            --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT" 2>&1 | tee /tmp/lineups_gate.log
+          GATE_RC=${PIPESTATUS[0]}
+          # the count is read from the step output the next step consumes, not from the prose: the number that
+          # decides the build is the number recorded, so a record cannot disagree with the decision it explains.
+          COUNT="$(grep -E '^count=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2 || true)"
+          python3 scripts/record_lane_step.py --step refresh_lineups_gate --exit-code "$GATE_RC" \
+            --log /tmp/lineups_gate.log \
+            --extra "{\"count\": ${COUNT:-null}, \"hours\": $HOURS, \"max\": $MAX, \"run_id\": \"${{ github.run_id }}\", \"event\": \"${{ github.event_name }}\"}"
           # 2026-12-09: a full rebuild is not a cost question - it re-reads nothing and answers the
           # whole centre - so the near-kickoff gate does not decide it. The gate still prints its line above.
           if [ "${{ github.event.inputs.full || 'false' }}" = "true" ]; then
@@ -342,7 +355,7 @@ jobs:
             # attempt on a dirty tree - "uncommitted: match_satellite_verified.json" - and expected_lineups.json
             # has not published since 23:23:22Z.
             git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json data/lineups_files_manifest.json
-            git add health/write_attempts
+            git add health/write_attempts data/lane_steps/refresh_lineups_gate.json
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # 2026-12-11: player_id_365.py --build --write writes data/player_ids_365.json and nothing staged it,
             # so the tree was dirty at the commit and push.sh refused every attempt - the same shape as the satellite

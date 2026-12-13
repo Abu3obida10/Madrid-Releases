@@ -76,6 +76,11 @@ jobs:
       # that publishes.
       GUARDS: |
         scripts/guard_callers.py --lane .github/workflows/guards.yml --lane .github/workflows/guards-worker.yml
+        # 2026-12-13 (parent 21:10Z): data/lane_steps/ was a convention 48 of 53 lanes did not follow, and nothing
+        # asked. refresh-lineups was one of them: it skipped its build for 21 hours and left no record, so "the lane
+        # is quiet" and "the lane never ran" were the same picture. This guard asks the question statically, and
+        # fails only for the lanes this repo has decided must record - the rest are counted, not condemned.
+        scripts/guard_every_lane_records_its_steps.py
         # 2026-12-11 (state contract §10, first of its guards): a guard that writes is a build step with a verdict
         # attached. check_match_satellite.py wrote data/satellite_coverage.json on every run inside make_state.py,
         # so every lane started dirty, push.sh refused, and publishing stopped for 27 minutes. This line answers

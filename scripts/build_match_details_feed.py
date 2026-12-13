@@ -1269,6 +1269,16 @@ def drop_an_unverified_score(doc, centre_row):
     return 'dropped'
 
 
+GOAL_TYPES = frozenset(('goal', 'own_goal', 'penalty', 'penalty_goal'))
+"""The goal rows a score may be read from. Owner 2026-12-13 (parent): `goal`, `own_goal`, and `penalty` where the
+source states a scored penalty as its own type. Everything else - `penalty_missed`, `goal_disallowed`, cards,
+substitutions, and any type the source invents next - is not a goal, is not counted, and is named on the score in
+`score_ignored_types` so an ignored row is visible instead of silent. Measured before this line: the document
+`2026-12-10|12:30|ys:150414|ys:582739` (أبها x الرياض) carried one `penalty_missed` at 90' and published 1-0 over
+the 0-0 the centre holds.
+"""
+
+
 def score_from_the_goals(doc, centre_row):
     """The score the document's own goal list states, when the row it is published under states none.
 
@@ -1306,21 +1316,48 @@ def score_from_the_goals(doc, centre_row):
     if not isinstance(absent, dict):
         absent = {}
         doc['absent'] = absent
-    sides = [str(g.get('team') or '').strip().lower() for g in goals]
+    counted, ignored = [], {}
+    for g in goals:
+        _type = str(g.get('type') or '').strip().lower()
+        if _type in GOAL_TYPES:
+            counted.append(g)
+        else:
+            ignored[_type or 'untyped'] = ignored.get(_type or 'untyped', 0) + 1
+    sides = [str(g.get('team') or '').strip().lower() for g in counted]
     unknown = sum(1 for x in sides if x not in ('home', 'away'))
     if unknown:
         absent['score'] = ('the goal list names %d goal(s) and %d of them do not say which side scored, so no score '
                            'is read from it: a goal whose side is unknown cannot be counted for either team'
-                           % (len(goals), unknown))
+                           % (len(counted), unknown))
         absent['score_state'] = 'from_goals_incomplete'
         return 'incomplete'
     home = sum(1 for x in sides if x == 'home')
     away = sum(1 for x in sides if x == 'away')
+    known = None
+    if isinstance(centre_row, dict):
+        _was = centre_row.get('score_was')
+        if isinstance(_was, dict) and _was.get('home') is not None and _was.get('away') is not None:
+            known = (_was.get('home'), _was.get('away'))
+    if known is not None and tuple(known) != (home, away):
+        absent['score'] = ('the goal list this document publishes names %d-%d and the score the centre last held '
+                           'for this fixture is %d-%d, so the list is missing goals and no score is read from it'
+                           % (home, away, known[0], known[1]))
+        absent['score_state'] = 'from_goals_incomplete'
+        return 'incomplete'
+    if not counted and known is None:
+        # Nothing in the list is a goal and nothing else states a score: the list is not evidence of a 0-0.
+        absent['score'] = ('the goal list names %d row(s) and none of them is a goal (%s), and the row this document '
+                           'is published under states no score either, so no score is read from it'
+                           % (len(goals), ', '.join('%s x%d' % (k, v) for k, v in sorted(ignored.items()))))
+        absent['score_state'] = 'from_goals_incomplete'
+        return 'incomplete'
     doc['score'] = {'home': home, 'away': away, 'score_state': 'from_goals',
                     'source': 'the goal list this document publishes',
                     'side_basis': "each goal row's own side",
                     'reason': ('the row this document is published under states no score, and its own goal list '
                                'names %d-%d' % (home, away))}
+    if ignored:
+        doc['score']['score_ignored_types'] = ignored
     absent.pop('score', None)
     absent.pop('score_state', None)
     return 'filled'

@@ -85,6 +85,58 @@ class ScoreFromTheGoals(unittest.TestCase):
         self.assertEqual(f.score_from_the_goals(doc, {}), 0)
         self.assertNotIn('score', doc)
 
+    def test_a_missed_penalty_is_not_a_goal(self):
+        # 2026-12-10|12:30|ys:150414|ys:582739 (أبها x الرياض): one `penalty_missed` at 90' published 1-0 over the
+        # 0-0 the centre holds. The row is not a goal, it is not counted, and it is named on the score.
+        doc = {'match_key': 'k', 'status': 'finished',
+               'goals': [goal('home', 40), {'minute': 90, 'team': 'home', 'player_ar': 'لاعب',
+                                            'type': 'penalty_missed'}]}
+        self.assertEqual(f.score_from_the_goals(doc, {'score_home': None, 'score_away': None}), 'filled')
+        self.assertEqual((doc['score']['home'], doc['score']['away']), (1, 0))
+        self.assertEqual(doc['score']['score_ignored_types'], {'penalty_missed': 1})
+
+    def test_a_list_of_nothing_but_a_missed_penalty_is_the_centres_0_0(self):
+        # أبها x الرياض: the only row is a missed penalty and the centre last held 0-0, so 0-0 is what the document
+        # states - and the row it ignored is named.
+        doc = {'match_key': 'k', 'status': 'finished',
+               'goals': [{'minute': 90, 'team': 'home', 'type': 'penalty_missed'}]}
+        self.assertEqual(f.score_from_the_goals(doc, {'score_home': None, 'score_away': None,
+                                                     'score_was': {'home': 0, 'away': 0}}), 'filled')
+        self.assertEqual((doc['score']['home'], doc['score']['away']), (0, 0))
+        self.assertEqual(doc['score']['score_ignored_types'], {'penalty_missed': 1})
+
+    def test_a_list_of_nothing_but_a_missed_penalty_with_no_score_anywhere_makes_no_score(self):
+        doc = {'match_key': 'k', 'status': 'finished',
+               'goals': [{'minute': 90, 'team': 'home', 'type': 'penalty_missed'}]}
+        self.assertEqual(f.score_from_the_goals(doc, {'score_home': None, 'score_away': None}), 'incomplete')
+        self.assertNotIn('score', doc)
+        self.assertEqual(doc['absent']['score_state'], 'from_goals_incomplete')
+        self.assertIn('penalty_missed', doc['absent']['score'])
+
+    def test_a_disallowed_goal_is_not_a_goal(self):
+        doc = {'match_key': 'k', 'status': 'finished',
+               'goals': [{'minute': 12, 'team': 'away', 'type': 'goal_disallowed'}]}
+        self.assertEqual(f.score_from_the_goals(doc, {}), 'incomplete')
+        self.assertNotIn('score', doc)
+
+    def test_a_list_that_cannot_account_for_the_centres_score_makes_no_score(self):
+        # 2026-12-11|14:50|ys:1523706|ys:2529 (الخلود x الهلال): one goal row, the centre last held 2-2, and the
+        # document published 1-0. A partial list is not a score.
+        doc = {'match_key': 'k', 'status': 'finished', 'goals': [goal('home', 33)]}
+        self.assertEqual(f.score_from_the_goals(doc, {'score_home': None, 'score_away': None,
+                                                     'score_was': {'home': 2, 'away': 2}}), 'incomplete')
+        self.assertNotIn('score', doc)
+        self.assertEqual(doc['absent']['score_state'], 'from_goals_incomplete')
+        self.assertIn('1-0', doc['absent']['score'])
+        self.assertIn('2-2', doc['absent']['score'])
+
+    def test_a_list_that_matches_the_centres_last_score_publishes(self):
+        doc = {'match_key': 'k', 'status': 'finished', 'goals': [goal('home', 33), goal('away', 51)]}
+        self.assertEqual(f.score_from_the_goals(doc, {'score_home': None, 'score_away': None,
+                                                     'score_was': {'home': 1, 'away': 1}}), 'filled')
+        self.assertEqual((doc['score']['home'], doc['score']['away']), (1, 1))
+        self.assertNotIn('score_ignored_types', doc['score'])
+
     def test_no_goals_is_not_a_score(self):
         doc = {'match_key': 'k', 'goals': []}
         self.assertEqual(f.score_from_the_goals(doc, {}), 0)

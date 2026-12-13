@@ -17,8 +17,18 @@ class RefereeSourceContract(unittest.TestCase):
                'referee_ar_provenance': {'source': 'label', 'read_at_utc': '2026-12-12T17:13:34Z'}}
         rows = [copy.deepcopy(old), fresh, new]
         doc = {'matches': rows}
+        # 2026-12-13 (parent 04:21): this read `doc['referee_with_source']` and `doc['referee_total']`, and both were
+        # REMOVED ON PURPOSE by the same commit that wrote this line's subject: `referee_with_source` counted a row
+        # that carries a provenance *object*, and a provenance naming `live_lane` is a lane, not a source, so 312 was
+        # never the number of names with a source; `referee_total` counted names while the side file counted all 806
+        # rows under the same word. Two names for two numbers is a wrong number reaching the card. The function
+        # returns the pair now, and the writer publishes four counters that each say what they measure
+        # (`referee_name_without_source`, `referee_name_no_provenance`, `referee_name_conflicts_with_source`,
+        # `referee_name_latin_only`). This test reads the return value, and asserts the removed keys stay gone so the
+        # old shape cannot creep back.
         self.assertEqual(B.settle_referee_source_contract(doc, [old]), (1, 2))
-        self.assertEqual((doc['referee_with_source'], doc['referee_total']), (1, 2))
+        self.assertNotIn('referee_with_source', doc)
+        self.assertNotIn('referee_total', doc)
         self.assertEqual(rows[0]['referee_ar'], old['referee_ar'])
         self.assertIsNone(rows[0]['referee_ar_provenance']['source'])
         self.assertNotIn('read_at_utc', rows[0]['referee_ar_provenance'])

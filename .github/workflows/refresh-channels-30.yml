@@ -128,6 +128,10 @@ jobs:
           # writing the reason in kickoff_refused. It ran only in refresh-channels-live (13 runs, 13 cancelled)
           # and in refresh-channels.yml (last run 2026-12-06 04:24Z), so no running lane applied it.
           python3 scripts/lane_run_step.py --step apply_kickoff_contract -- python3 scripts/apply_kickoff_contract.py --write
+          # 2026-12-13 (parent): the normaliser ran in the middle of the build and a later merge put the
+          # second spelling back - the published file had 0 keys with two spellings, a rebuilt one had 2.
+          # It runs last now, in both lanes that write this file, so nothing after it can undo it.
+          python3 scripts/one_spelling_last.py --write
           # Owner 2026-12-08 (parent): 331 fixtures sat in pipeline/ys_day_layer.json and 0 of them were in
           # match_channels.json, through six green runs. The line names that number and --require-day-layer-merge
           # fails the step when the layer holds rows and none of them landed.
@@ -236,6 +240,10 @@ jobs:
               python3 scripts/merge_channel_fill.py --reconcile-only --write
               python3 scripts/channels_side_order.py --write
               python3 scripts/apply_kickoff_contract.py --write
+              # 2026-12-13 (parent): this lane has a second pass over the writers, so the normaliser has to
+              # run after THAT one too - it was added after the first block and the retry block put the second
+              # spelling back before the commit.
+              python3 scripts/one_spelling_last.py --write
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check

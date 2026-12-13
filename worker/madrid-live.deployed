@@ -260,7 +260,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T02:22Z#idle-flag-persists';
+const BUILD='2026-12-13T02:51Z#live-news-hidden';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
@@ -379,11 +379,12 @@ export class Hub{
       if(req.headers.get('if-none-match')===etag) return new Response(null,{status:304,headers:DH});
       return new Response(JSON.stringify(d),{headers:DH});
     }
-    if(u.pathname==='/live_ticks.json'||u.pathname==='/live_news.json'){
+    // Owner 2026-12-13: live_news.json had no reader in the app - NewsRepository.kt fetches news.json - and had
+    // not been written since 2026-12-12T10:04:24Z. The lane and the file are gone from the repo; this stops the
+    // route answering from the Durable Object's own state. The stored copy is kept: it is a record, not a file.
+    if(u.pathname==='/live_news.json') return new Response(JSON.stringify({ok:false,error:'removed',service:'madrid-live',path:u.pathname,note:'no reader in the app; the ticker reads news.json'}),{status:404,headers:H});
+    if(u.pathname==='/live_ticks.json'){
       const oq=u.searchParams.get('off_list')==='1';
-      if(u.pathname==='/live_news.json'){ const etag='"'+this.st.ver+'n'+(oq?'o':'')+'"';
-        if(req.headers.get('if-none-match')===etag) return new Response(null,{status:304,headers:{...H,etag}});
-        return new Response(JSON.stringify(this.newsOut()),{headers:{...H,etag}}); }
       // The bridges are read once per 120 s and never block a tick: an empty cache serves the worker's own keys.
       await __keyBridges();
       const etag='"'+this.st.ver+'t'+(oq?'o':'')+(u.searchParams.get('detail')==='1'?'d':'')+'k'+__KB.map_n+'.'+__KB.legacy_n+'"';
@@ -1788,7 +1789,11 @@ async function __xWireTick(env) {
   return await __xWireRound(env, X_WIRE_HANDLES);
 }
 
-export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ const url=new URL(req.url); const _rip = req.headers.get("cf-connecting-ip") || "?";
+export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ const url=new URL(req.url);
+    // Owner 2026-12-13: live_news.json is deleted - no reader in the app, and the stored copy still has bytes, so
+    // the store would keep serving it. Both /live_news.json and /v1/file/live_news.json answer 404 here, before any
+    // rewrite or store read. The KV copy is left where it is: it is a record, not a published file.
+    if(/(^|\/)live_news\.json$/.test(url.pathname)) return new Response(JSON.stringify({ok:false,error:"removed",service:"madrid-live",path:url.pathname,note:"no reader in the app; the ticker reads news.json"}),{status:404,headers:{"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"*"}}); const _rip = req.headers.get("cf-connecting-ip") || "?";
   try{ const __u=(req.headers.get('user-agent')||'none').slice(0,48); __UAC.n++; __UAC.ua[__u]=(__UAC.ua[__u]||0)+1; __UAC.p[url.pathname]=(__UAC.p[url.pathname]||0)+1; __UAC.ips[_rip]=(__UAC.ips[_rip]||0)+1; }catch(e){}
   // 2026-12-11 (parent): the X wire. Two public reads and one locked trigger, all here so the build never asks
   // x.com and never holds a key. /x_wire.json is the pages this worker read; /x_wire_status.json is the counters
@@ -1816,7 +1821,7 @@ export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName(
   if(url.pathname==='/selfheal'){ if(req.headers.get('x-heal-key')!==env.PUBLISH_KEY) return new Response(JSON.stringify({ok:false,error:'not_found',service:'madrid-live',path:'/selfheal'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store'}}); const __fo=url.searchParams.get('force')==='1'?'?force=1':''; const __r=await env.HUB.get(env.HUB.idFromName('hub13')).fetch('https://do/selfheal'+__fo); const __b=await __r.text(); return new Response(__b,{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}}); }
   if(url.pathname==='/v1/ua'){ let __du={since:null,n:0,ua:{},paths:{},error:'do_unavailable'}; try{ const __ur=await env.HUB.get(env.HUB.idFromName('hub13')).fetch('https://do/uac'); __du=await __ur.json(); }catch(e){} return new Response(JSON.stringify({scope:'durable_object',caveat:'counts only requests forwarded to the DO; anything answered from the worker cache never reaches it',do:__du,isolate:{since:__UAC.since,n:__UAC.n,ua:__UAC.ua,paths:__UAC.p,ips:__UAC.ips}}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}}); } if (!__rlOk(_rip)) return new Response(JSON.stringify({ ok: false, error: "rate_limited", limit: 300, window: "60s" }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "60", "access-control-allow-origin": "*" } }); const _lr=await liveRoutes(req,env,url); if(_lr) return _lr; const hn=url.searchParams.get('h')||'hub13'; const id=env.HUB.idFromName(hn);
   if(!__healT||Date.now()-__healT>60000){ __healT=Date.now(); try{ ctx.waitUntil(env.HUB.get(id).fetch('https://do/selfheal').then(function(r){return r.text();}).catch(function(){})); }catch(e){} }
-  const cacheable=req.method==='GET'&&(url.pathname==='/live_ticks.json'||url.pathname==='/live_news.json'||url.pathname==='/live_digest.json');
+  const cacheable=req.method==='GET'&&(url.pathname==='/live_ticks.json'||url.pathname==='/live_digest.json');
   if(!cacheable) return env.HUB.get(id).fetch(req);
   const cache=caches.default; const ck=new Request(url.toString(),{method:'GET'});
   let r=await cache.match(ck);
@@ -1829,7 +1834,7 @@ export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName(
 // Appended to madrid-live. Existing routes (/live_ticks.json, /live_news.json, /start, /stop,
 // /ramp, /debug) and the Hub durable object are untouched: liveRoutes returns null for any
 // path it does not own, and the default fetch continues exactly as before.
-const __LV_FILES = new Set(["player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_alerts.json","match_live.json","live_ticks.json","match_scorers.json","match_center.json","match_channels.json","cycle_stamp.json","live_news.json","league_scorers.json","team_crests.json","match_events.json","match_stats.json","favorites_fixtures.json","state.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","crests_by_id.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json","sources.json","waaz.json"]);
+const __LV_FILES = new Set(["player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_alerts.json","match_live.json","live_ticks.json","match_scorers.json","match_center.json","match_channels.json","cycle_stamp.json","league_scorers.json","team_crests.json","match_events.json","match_stats.json","favorites_fixtures.json","state.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","crests_by_id.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json","sources.json","waaz.json"]);
 const __LV_REPO_FILES = new Set(["player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json","waaz.json"]);
 const __LV_MAX = 5 * 1024 * 1024;
 const __lvExpose = { "access-control-expose-headers": "x-file, x-published-at, x-content-sha256, x-cycle-at, x-kv-error, x-api-calls, x-files-cached, etag, cache-control" };
@@ -1998,7 +2003,10 @@ function __lvDirFile(file) {
 // file stays in the repo and the lane that writes it is unchanged.
 // The live card and the channel/studio switches on it are what will need this file (todo-01M98FNTRA1N16KJDZ0CFWZYMB),
 // so this is a hide, not a retirement: it comes back to the served set when it has a producer and a reader at the same time.
-const __LV_HIDDEN = new Set(["ys_cards.json"]);
+// Owner 2026-12-13: live_news.json is deleted from the repo - no reader in the app, and nothing had written it
+// since 2026-12-12T10:04:24Z. The stored copy is kept as a record, and a hidden file must not be advertised:
+// /v1/files lists what a request returns, and both its routes answer 404.
+const __LV_HIDDEN = new Set(["ys_cards.json", "live_news.json"]);
 // cycle_decisions.json (parent 2026-12-08 06:29Z): the retired publisher lane's decision log. The app lane
 // measured 0 hits in launcher/src/main and 0 in the tests; nothing reads it. It is deliberately NOT hidden from
 // /v1/publish, so scripts/publish/pub_api.py still fails loudly (400 unknown_file) if that dead lane is ever run
@@ -2338,7 +2346,7 @@ async function liveRoutes(req, env, u) {
   // looked served to anything reading the status code: the details lane could not measure the served index at all
   // and fell back to the committed copy. Any path ending in .json that is not one of the three Hub routes is a
   // published file, at any depth. /v1/ paths are excluded or they would be rewritten onto themselves.
-  if (!p.startsWith("/v1/") && /^\/[A-Za-z0-9_.\/-]+\.json$/.test(p) && p !== "/live_ticks.json" && p !== "/live_news.json" && p !== "/live_digest.json") p = "/v1/file" + p;
+  if (!p.startsWith("/v1/") && /^\/[A-Za-z0-9_.\/-]+\.json$/.test(p) && p !== "/live_ticks.json" && p !== "/live_digest.json") p = "/v1/file" + p;
   // v114: live_digest.json is a Hub route, not a published file. Without the exception above the bare name was
   // rewritten to /v1/file/live_digest.json and answered unknown_file before the Hub ever saw it (measured 04:22Z).
   // v8.28: match_live.json is derived at request time. The stored bytes and their hash are untouched -
@@ -2360,7 +2368,7 @@ async function liveRoutes(req, env, u) {
   // /v1/ route is not a route at all. Before this, any such path fell through to the catch-all and came back 200:
   // /favicon.ico, /match_details/ and every unknown nested name all looked like a served file. 404 here also stops
   // junk requests from waking the Durable Object.
-  const __HUB_PATHS = new Set(["/", "/start", "/stop", "/ramp", "/debug", "/derived_ml", "/derived_centre", "/live_ticks.json", "/live_news.json", "/live_digest.json"]);
+  const __HUB_PATHS = new Set(["/", "/start", "/stop", "/ramp", "/debug", "/derived_ml", "/derived_centre", "/live_ticks.json", "/live_digest.json"]);
   if (!__lvMine && !p.startsWith("/v1/")) {
     if (__HUB_PATHS.has(p)) return null;
     return __lvJ({ ok: false, error: "not_found", service: "madrid-live", path: p }, 404, { "cache-control": "no-store" });
@@ -2427,7 +2435,7 @@ async function liveRoutes(req, env, u) {
       // happens to hold. match_live.json sat in the store at a two-day-old 150,350 bytes while /v1/file served
       // the repo copy; anyone measuring this list got the wrong answer about the wrong file.
       const served = f === "match_stats.json" ? "repo-passthrough"
-        : (f === "live_ticks.json" || f === "live_news.json") ? "live-route"
+        : (f === "live_ticks.json") ? "live-route"
         : __REPO_FRESH.has(f) ? "repo-fresh"
         : r ? "kv" : "repo";
       out.push({ file: f, served,

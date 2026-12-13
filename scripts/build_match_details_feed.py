@@ -4036,6 +4036,28 @@ def player_identity_of(row, photo_key='player_photo'):
     return None, None
 
 
+PLACEHOLDER_PHOTO = re.compile(
+    r'(default|no_player|no-player|placeholder|silhouette|unknown|blank|avatar|generic|missing)\.(png|jpe?g|webp)$',
+    re.I)
+PHOTO_ABSENT_PLACEHOLDER = ('placeholder_not_a_photo: the source answers a generic image for a player it has no '
+                            'photo for, so the row states no photo and the screen draws its own')
+
+
+def real_photo(url):
+    """The photo URL, or None when what the source sent is a placeholder.
+
+    Owner 2026-12-13 (parent): a placeholder is not a photo. Measured on the 1,423 served documents at
+    2026-12-13T13:00Z across every photo field (goals, lineups, scorers): 4,501 photo URLs, 20 of them placeholders,
+    all on goal rows - `imgs.ysscores.com/player/48/default.png` (14) and `.../no_player.png` (6), the same image on
+    seven and five different players. The card builds `Triple(name, photo, cancelled)`, so a placeholder is drawn as
+    that player's face. The row keeps its name, states no photo, and says why; the screen draws its own fallback.
+    """
+    u = str(url or '').strip()
+    if not u:
+        return None
+    return None if PLACEHOLDER_PHOTO.search(u) else u
+
+
 def goals_block(events, scorers, match_key=None):
     out = []
     witness = goals_page_witness(match_key)
@@ -4043,14 +4065,18 @@ def goals_block(events, scorers, match_key=None):
         if (e.get('type') or '') not in ('goal', 'penalty_goal', 'own_goal'):
             continue
         _pid, _pid_src = player_identity_of(e)
-        out.append({'minute': e.get('minute'), 'team': e.get('team'), 'player_ar': e.get('player_ar'),
-                    'player_script': name_script.script_of(e.get('player_ar')),
-                    'player_photo': e.get('player_photo'), 'type': e.get('type'),
-                    'assist_ar': e.get('assist_ar'),
-                    'assist_script': name_script.script_of(e.get('assist_ar')), 'state': e.get('state'),
-                    # 2026-12-12: the identity the photo path already held, now a field of its own
-                    'player_id': _pid, 'player_id_source': _pid_src,
-                    'source_urls': e.get('source_urls') or []})
+        _photo = real_photo(e.get('player_photo'))
+        _row = {'minute': e.get('minute'), 'team': e.get('team'), 'player_ar': e.get('player_ar'),
+                'player_script': name_script.script_of(e.get('player_ar')),
+                'player_photo': _photo, 'type': e.get('type'),
+                'assist_ar': e.get('assist_ar'),
+                'assist_script': name_script.script_of(e.get('assist_ar')), 'state': e.get('state'),
+                # 2026-12-12: the identity the photo path already held, now a field of its own
+                'player_id': _pid, 'player_id_source': _pid_src,
+                'source_urls': e.get('source_urls') or []}
+        if e.get('player_photo') and not _photo:
+            _row['player_photo_absent'] = PHOTO_ABSENT_PLACEHOLDER
+        out.append(_row)
     if out:
         return out
     for side in ('home', 'away'):
@@ -4060,12 +4086,16 @@ def goals_block(events, scorers, match_key=None):
             # A fixture-level read need not have reported this single-source goal.
             if not cited and witness and not str(s.get('state') or '').startswith(('single_source', 'single-source')):
                 cited = [witness['url']]
-            out.append({'minute': s.get('minute'), 'team': side, 'player_ar': s.get('player'),
-                        'player_script': name_script.script_of(s.get('player')),
-                        'player_photo': s.get('photo'), 'type': s.get('type'), 'assist_ar': None,
-                        'assist_script': None, 'state': s.get('state'),
-                        'player_id': _pid, 'player_id_source': _pid_src,
-                        'source_urls': cited})
+            _photo = real_photo(s.get('photo'))
+            _row = {'minute': s.get('minute'), 'team': side, 'player_ar': s.get('player'),
+                    'player_script': name_script.script_of(s.get('player')),
+                    'player_photo': _photo, 'type': s.get('type'), 'assist_ar': None,
+                    'assist_script': None, 'state': s.get('state'),
+                    'player_id': _pid, 'player_id_source': _pid_src,
+                    'source_urls': cited}
+            if s.get('photo') and not _photo:
+                _row['player_photo_absent'] = PHOTO_ABSENT_PLACEHOLDER
+            out.append(_row)
     return out or None
 
 
@@ -8703,6 +8733,15 @@ def lineups_carried(lineup_entry, absent):
             if _pid and not row.get('player_id'):
                 row['player_id'] = _pid
                 row['player_id_source'] = _pid_src
+            # 2026-12-13 (parent): a placeholder is not a photo here either. Measured 0 such rows today, and the
+            # guard is here so the class cannot arrive through the lineup lane unnoticed.
+            if row.get('photo'):
+                _real = real_photo(row['photo'])
+                if _real is None:
+                    row.pop('photo', None)
+                    row['photo_absent'] = PHOTO_ABSENT_PLACEHOLDER
+                else:
+                    row['photo'] = _real
             # owner rule 2026-12-11: a field named `_ar` never carries a Latin spelling. The lineup lane wrote the
             # Latin original into `name_ar` for a player it had no Arabic for (260 rows in expected_lineups.json on
             # this date), and the screen prints what it is handed, so the field read Latin while claiming Arabic.

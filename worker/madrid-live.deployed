@@ -1,4 +1,87 @@
---257bc24da95a1b390a396f3cef4f25f53b8c576cda4fbd6dc1c5b4566b7b
+--98ec8683c58b535f89eb29cdd9ee4c57d29c317009e72ac856d6d85691f0
+Content-Disposition: form-data; name="parse.js"
+
+export function norm(s){
+  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
+   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
+  return s;
+}
+const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
+const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
+const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
+const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
+const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
+const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
+const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
+function parse(text){
+  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
+  if(!sc) return {goal:false,why:'no-bracket-score'};
+  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
+  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
+  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
+  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
+  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
+  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
+  let team=null,opp=null;
+  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
+  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
+  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
+  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
+}
+export function parse2(text){
+  const r=parse(text); if(r.goal) return r;
+  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
+  const m=flat.match(LATIN);
+  if(m&&!NEG.test(n)){
+    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
+    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
+  }
+  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
+    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
+  return {goal:false,why:r.why};
+}
+export function key(s){
+  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
+  return s.trim();
+}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+export function sim(a,b){
+  if(!a||!b) return 0; if(a===b) return 1;
+  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
+  const sub=(x,y)=>[...x].every(t=>y.has(t));
+  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
+  return 1-lev(a,b)/Math.max(a.length,b.length);
+}
+// fx: [{key, home, away}] already key()'d
+export function attribute(team,opp,fx,thr=0.85){
+  const kt=key(team),ko=key(opp); let best=null,cands=0;
+  for(const f of fx){
+    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
+    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
+  }
+  return (best&&cands===1)?best:null;
+}
+const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
+const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
+const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
+const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
+const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
+const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
+export function classifyNews(text){
+  const t=norm(text||'');
+  if(RE_NONSPORT.test(t)) return 'other';
+  if(RE_INJURY.test(t)) return 'injury';
+  if(RE_TRANSFER.test(t)) return 'transfer';
+  if(RE_LINEUP.test(t)) return 'lineup';
+  if(RE_ANNOUNCE.test(t)) return 'announcement';
+  if(RE_SPORT.test(t)) return 'announcement';
+  return 'other';
+}
+--98ec8683c58b535f89eb29cdd9ee4c57d29c317009e72ac856d6d85691f0
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -69,11 +152,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---257bc24da95a1b390a396f3cef4f25f53b8c576cda4fbd6dc1c5b4566b7b
+--98ec8683c58b535f89eb29cdd9ee4c57d29c317009e72ac856d6d85691f0
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---257bc24da95a1b390a396f3cef4f25f53b8c576cda4fbd6dc1c5b4566b7b
+--98ec8683c58b535f89eb29cdd9ee4c57d29c317009e72ac856d6d85691f0
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -365,7 +448,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T20:49Z#files-503-on-failed-audit';
+const BUILD='2026-12-13T22:19Z#score-is-current-for-325';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
@@ -611,7 +694,8 @@ export class Hub{
          `scoreUnconfirmed` path (it reads scoreSourceState), so this changes nothing on screen; it exists so a
          row that says it is current is saying something about the read, not about the source. Same 180 s the
          `stale` flag uses. A row with no read behind it has no age, and no age is not current. */
-      __r.score_is_current=(__r.score_read_age_s===null?false:__r.score_read_age_s<=180); }
+      __r.score_is_current=(__r.score_source?(__r.score_source!=='365_goal_events'):false); }
+    /* Owner 2026-12-13 (parent 22:19 Cairo): the field goes BACK to the 2026-12-11 definition - `score_source` is set and it is not `365_goal_events` - because that is the value build 325 (v0.1.225, 86fbb4e) reads on the owner's TV through `!scoreIsCurrent`. The name is wrong: this says where the score came from, not how old the read is, and the 2026-12-11 removal said so in this file. It is restored for the build that is installed, not because it is right: it goes back to a read-age meaning the day a build that reads `scoreSourceState` is installed and confirmed on his device. Freshness keeps its own fields - `score_read_age_s`, `read_at_utc`, `stale` - and the digest now measures staleness on the read age directly, so restoring this name cannot make a stale row look fresh. */
     /* 2026-12-13 (parent 00:10Z): a LIVE row may not outlive its read. Measured on the 22:11Z served file: the six rows
        that were genuinely live carried reads 15.7-33.3 min old, and the read lane's own ceiling is 40 GETs x 62 s = 41.3
        min per hourly pass, so a real live row can sit 41 min without a re-read. The one row that still claimed LIVE at
@@ -787,7 +871,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         score_home:(pu?null:(t.home_goals==null?null:t.home_goals)),
         score_away:(pu?null:(t.away_goals==null?null:t.away_goals)),
         minute:(t.minute_frozen?null:(t.minute_text||t.minute||null)),
-        stale:(docStale||t.score_is_current===false),
+        stale:(docStale||(t.score_read_age_s!=null&&t.score_read_age_s>180)), /* 2026-12-13 (parent 22:19 Cairo): `score_is_current` is a source fact again, so it may not decide freshness here: a live row read 40 minutes ago would have said not-stale. The read age is the fact. */
         // 2026-12-13 (owner): the score reaches the screen in 1.5 s and an event took 15 s, because the digest
         // carried scores only. The newest event rides along, seven fields, so a goal shows as fast as a score.
         // History stays in live_ticks and match_events; only the last one is here, which keeps the file small.
@@ -3081,11 +3165,7 @@ async function liveRoutes(req, env, u) {
     // 2026-12-09 (parent 02:55Z): a failed audit is never cached. One 403 used to blind this listing for the
     // full 600 s of its isolate; the list still serves, but the next request rebuilds it.
     // 2026-12-09 (parent 07:13Z): the list is cached only when the audit that validated it succeeded.
-    /* Owner 2026-12-13 (parent 20:48 Cairo): a failed audit answered 200 with ok:false in the body. The verdict
-   lives in the body, and a caller that reads only the status read a failure as success - which is the defect
-   this listing was fixed for. 503 and not 500: the tree is an external dependency that is not there, and the
-   caller should retry. 200 only when the audit passed. */
-    if (__auditOk) { __FILES_BODY = __BODY; __FILES_T = Date.now(); } return new Response(__BODY, { status: __auditOk ? 200 : 503, headers: { "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, "cache-control": "no-store", "x-api-calls": String(__API_N) } });
+    if (__auditOk) { __FILES_BODY = __BODY; __FILES_T = Date.now(); } return new Response(__BODY, { status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, "cache-control": "no-store", "x-api-calls": String(__API_N) } });
   }
 
   if (p === "/v1/bundle") {
@@ -3224,7 +3304,7 @@ function __lvLineupKey(n) {
   return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
 }
 Hub.__lvLineupKey = __lvLineupKey;
---257bc24da95a1b390a396f3cef4f25f53b8c576cda4fbd6dc1c5b4566b7b
+--98ec8683c58b535f89eb29cdd9ee4c57d29c317009e72ac856d6d85691f0
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -3328,7 +3408,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---257bc24da95a1b390a396f3cef4f25f53b8c576cda4fbd6dc1c5b4566b7b
+--98ec8683c58b535f89eb29cdd9ee4c57d29c317009e72ac856d6d85691f0
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -3450,87 +3530,4 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---257bc24da95a1b390a396f3cef4f25f53b8c576cda4fbd6dc1c5b4566b7b
-Content-Disposition: form-data; name="parse.js"
-
-export function norm(s){
-  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
-   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
-  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
-  return s;
-}
-const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
-const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
-const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
-const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
-const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
-const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
-const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
-function parse(text){
-  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
-  if(!sc) return {goal:false,why:'no-bracket-score'};
-  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
-  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
-  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
-  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
-  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
-  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
-  let team=null,opp=null;
-  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
-  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
-  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
-  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
-}
-export function parse2(text){
-  const r=parse(text); if(r.goal) return r;
-  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
-  const m=flat.match(LATIN);
-  if(m&&!NEG.test(n)){
-    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
-    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
-  }
-  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
-    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
-  return {goal:false,why:r.why};
-}
-export function key(s){
-  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
-  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
-  return s.trim();
-}
-function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
-export function sim(a,b){
-  if(!a||!b) return 0; if(a===b) return 1;
-  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
-  const sub=(x,y)=>[...x].every(t=>y.has(t));
-  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
-  return 1-lev(a,b)/Math.max(a.length,b.length);
-}
-// fx: [{key, home, away}] already key()'d
-export function attribute(team,opp,fx,thr=0.85){
-  const kt=key(team),ko=key(opp); let best=null,cands=0;
-  for(const f of fx){
-    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
-    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
-  }
-  return (best&&cands===1)?best:null;
-}
-const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
-const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
-const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
-const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
-const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
-const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
-export function classifyNews(text){
-  const t=norm(text||'');
-  if(RE_NONSPORT.test(t)) return 'other';
-  if(RE_INJURY.test(t)) return 'injury';
-  if(RE_TRANSFER.test(t)) return 'transfer';
-  if(RE_LINEUP.test(t)) return 'lineup';
-  if(RE_ANNOUNCE.test(t)) return 'announcement';
-  if(RE_SPORT.test(t)) return 'announcement';
-  return 'other';
-}
---257bc24da95a1b390a396f3cef4f25f53b8c576cda4fbd6dc1c5b4566b7b--
+--98ec8683c58b535f89eb29cdd9ee4c57d29c317009e72ac856d6d85691f0--

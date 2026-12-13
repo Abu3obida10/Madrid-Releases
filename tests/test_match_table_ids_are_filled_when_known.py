@@ -28,23 +28,55 @@ def _rows():
             yield t.get('league_name_ar') or t.get('league_name_latin'), r
 
 
+def _a_declared_withdrawal(row):
+    """True when the row lost its id to the enforcement rule and the record says which row kept it."""
+    d = row.get('ys_team_id_dropped') or {}
+    return bool(d.get('id_was') and d.get('claimants') and d.get('rule') and 'kept_by' in d)
+
+
 class MatchTableIdsAreFilledWhenKnown(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.fill, cls.ambiguous = team_id_fill.load_fill_map(ROOT)
 
     def test_a_row_whose_club_the_repo_binds_to_one_id_carries_that_id(self):
+        """Owner 2026-12-13 (parent 04:26): the invariant is not "a row whose name is bound must carry the id".
+
+        `enforce_one_cid_per_ys_id` breaks that on purpose when a stronger claimant holds the same ys id, and the row it
+        emptied says so on itself. So the rule is: a row whose name the repo binds carries `ys_team_id`, **or** carries
+        `ys_team_id_dropped` with the id it lost, who kept it, who claimed it and the rule that decided. A row with
+        neither is the defect - the join falls back to the name, and two clubs with one name end up sharing a page.
+        """
         empty = []
         for league, r in _rows():
             name = r.get('name_ar')
             if r.get('ys_team_id') or not name:
                 continue
+            if _a_declared_withdrawal(r):
+                continue
             hit = team_id_fill.lookup(self.fill, name)
             if hit:
                 empty.append('%s: %s -> %s (bound by %s)'
                              % (league, name, hit['team_id'], ', '.join(hit['bound_by'])))
-        self.assertFalse(empty, '%d row(s) could carry an id the repo already holds and do not:\n  %s'
-                         % (len(empty), '\n  '.join(empty[:25])))
+        self.assertFalse(empty, '%d row(s) could carry an id the repo already holds and do not, and do not say who '
+                                'kept it either:\n  %s' % (len(empty), '\n  '.join(empty[:25])))
+
+    def test_a_row_that_lost_its_id_says_which_row_kept_it(self):
+        """A withdrawal is a decision only if the record is complete: the id, the claimants, who kept it, and why.
+
+        A half-written record reads as an absence with a reason when it is an absence with a form - the same way a
+        provenance object naming a lane read as a source for a whole night.
+        """
+        incomplete = []
+        for league, r in _rows():
+            d = r.get('ys_team_id_dropped')
+            if not d:
+                continue
+            missing = [k for k in ('id_was', 'kept_by', 'claimants', 'rule') if k not in d]
+            if missing or not d.get('id_was') or not d.get('claimants') or not d.get('rule'):
+                incomplete.append('%s: %s is missing %s' % (league, r.get('name_ar'), ', '.join(missing) or 'a value'))
+        self.assertFalse(incomplete, 'row(s) record a lost id without saying what was decided:\n  %s'
+                         % '\n  '.join(incomplete[:25]))
 
     def test_a_row_never_contradicts_the_id_the_repo_binds_its_name_to(self):
         bad = []

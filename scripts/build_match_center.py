@@ -5049,10 +5049,22 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
         else:
             prov.pop('source_kind', None)
         changed += 1
-    # 2026-12-13: the source credited with the name and the page the name rests on are two fields, and on 14
-    # served rows they named different sites - `said_by: ysscores` beside a page on btolat, elgoal, goal.com or
-    # live-feed. Neither field is wrong alone; the pair is a contradiction a reader cannot see, because both look
-    # like provenance. The host goes on the row beside the credit, and the row says the two do not match.
+    # 2026-12-13: the source credited with the name and the page the name rests on are two fields, and they
+    # disagree on 40 served rows. Neither field is wrong alone; the pair is a contradiction a reader cannot see,
+    # because both look like provenance. The host goes on the row beside the credit, and the row says the two do
+    # not match. The counter reads 40 and is NOT narrowed to a slice - a narrow number hides the rest of the defect.
+    #
+    # The 40 are two different things, and only the first is the contradiction this flag exists for:
+    #   15  a credited SITE that is not the page host. `ysscores` 14 (elgoal.net 7, api.madplay.app 3,
+    #       btolat.com 2, goal.com 1, live-feed.net 1) and `btolat` 1 (goal.com). Read these as "the name is
+    #       credited to one site and rests on another".
+    #   25  `tvguide`, which is not a site name at all: it is the lane label whose page is
+    #       `live-feed.net/tv-guide` (channel_listing_layer.SOURCE_NAME), written into `said_by` as a lane and
+    #       not as a credit. 22 of the 25 sit on a ysscores.com page the label says nothing about, so the
+    #       comparison flags them by construction, not by a contradiction. They stay in the count because the
+    #       count is the count; what they are is written here so nobody reads 40 as 40 contradictions.
+    # By page host the 40 are: ysscores.com 22, elgoal.net 9, api.madplay.app 3, goal.com 2, btolat.com 2,
+    # live-feed.net 2.
     _said = str(prov.get('said_by') or '').strip().lower()
     _host = _host_of(prov.get('source_url') or '')
     _mismatch = bool(_said and _host and _said not in _host)

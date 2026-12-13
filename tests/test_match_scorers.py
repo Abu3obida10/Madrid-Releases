@@ -315,7 +315,15 @@ class PublishedFile(unittest.TestCase):
                 continue
             total += 1
             s = c.get('scorers') or {}
-            if len(s.get('home') or []) == sc['home'] and len(s.get('away') or []) == sc['away']:
+            # Owner 2026-12-13 (parent): this counted the raw list length, so an event the centre publishes with
+            # `type: disallowed` (or a missed penalty) was measured as a goal. The centre's own `counts_as_a_goal`
+            # says "a disallowed goal is an event, not a goal, so no count may include it", and the scorers builder's
+            # GOAL_ENTRY_TYPES says the same - this was the one counter in the repo that disagreed with both. It now
+            # counts goals, which is what its own name says it measures, and the builder counts the same rows.
+            def _goals(entries):
+                return sum(1 for e in (entries or [])
+                           if str((e or {}).get('type') or 'goal') not in ('disallowed', 'penalty_missed'))
+            if _goals(s.get('home')) == sc['home'] and _goals(s.get('away')) == sc['away']:
                 exact += 1
         self.assertGreater(total, 0, 'no finished row carries a scorer list at all: that is the one case that '
                                      'still refuses the write, and this file was written anyway')

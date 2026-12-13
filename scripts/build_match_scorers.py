@@ -2588,7 +2588,13 @@ def main():
                 _sc = _c.get('score') or {}
                 if (_c.get('match_key') and isinstance(_sc.get('home'), int)
                         and isinstance(_sc.get('away'), int)):
-                    _score_by_key[str(_c['match_key'])] = (_sc['home'], _sc['away'])
+                    # Owner 2026-12-13 (parent): the ratio and the test that reads it must count the same rows.
+                    # The test measures the centre's finished rows that carry a scorers object - "an unknown
+                    # scorer list is not a lost goal" - so this carries that same flag and skips the same rows,
+                    # otherwise the file publishes one denominator and the gate measures another and they disagree
+                    # forever. Third element: the centre row has a scorer list.
+                    _score_by_key[str(_c['match_key'])] = (_sc['home'], _sc['away'],
+                                                           _c.get('scorers') is not None)
     except (OSError, ValueError):
         _score_by_key = {}
     _gc_matched = _gc_mismatch = _gc_checked = 0
@@ -2597,7 +2603,7 @@ def main():
         if not (isinstance(_fs, list) and len(_fs) == 2 and all(isinstance(x, int) for x in _fs)):
             continue
         _centre = _score_by_key.get(str(_r.get('match_key')))
-        if _centre is None:
+        if _centre is None or not _centre[2]:
             continue
         _gc_checked += 1
         _lst = _r.get('scorers') or []

@@ -35,9 +35,17 @@ def record(step, code, log, now=None, out_dir=None):
     doc = {'schema': 'lane-step-last-run/1', 'step': step, 'ran_at': now, 'last_run_at': now,
            'exit_code': code, 'ok': code == 0, 'log_tail': _tail(log)}
     path = os.path.join(out_dir, step + '.json')
-    with open(path, 'w', encoding='utf-8') as fh:
+    # Owner 2026-12-13 (parent 03:43Z, the channels lane failing on "unreadable" step records): two runs of the lane
+    # overlapped - one at 01:38Z, one at 01:40Z - and each wrote the same step file. A reader that opened it between
+    # the truncate and the last byte got `Expecting property name enclosed in double quotes: line 4 column 1`, so a
+    # record of a step that ran fine read as a step that never ran, and the lane failed on its own bookkeeping.
+    # The write is now a whole file swapped into place, so a concurrent reader sees the old record or the new one and
+    # never half of either.
+    tmp = path + '.tmp%d' % os.getpid()
+    with open(tmp, 'w', encoding='utf-8') as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
         fh.write('\n')
+    os.replace(tmp, path)
     return doc
 
 

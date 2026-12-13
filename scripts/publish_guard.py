@@ -179,30 +179,36 @@ def restore_banned_source_urls(doc):
     out = {'restored': 0, 'kept': 0, 'unrestorable': 0}
 
     def url_for(node):
-        host = str(node.get('value_source_banned_host') or '').strip()
+        # 2026-12-13 (parent): only a value that is already a URL is put back. 601 rows carried
+        # `value_source_banned_was = not_permitted_source` - the placeholder itself recorded as if it were the value
+        # that was removed - and rebuilding from host + placeholder produced a URL that never existed
+        # (https://www.fotmob.com/not_permitted_source). A link like that is checkable and false, which is worse than
+        # a value that stays missing: the evidence has to be the URL, not something to assemble a URL out of.
         path = str(node.get('value_source_banned_was') or '').strip()
-        if not host:
-            return None
         if path.startswith('http://') or path.startswith('https://'):
             return path
-        if not path.startswith('/'):
-            path = '/' + path
-        return 'https://' + host.replace('https://', '').replace('http://', '').strip('/') + path
+        return None
 
     def walk(node):
         if isinstance(node, dict):
             if any(k in node for k in BANNED_RESIDUE):
                 rebuilt = url_for(node)
                 current = str(node.get('source_url') or '')
-                if rebuilt and (not current or current == NOT_PERMITTED_SOURCE):
+                if current and current != NOT_PERMITTED_SOURCE:
+                    # The row already names a page: it is the value, the residue is only a note about a removal
+                    # that no longer describes this field.
+                    out['kept'] += 1
+                    for k in BANNED_RESIDUE:
+                        node.pop(k, None)
+                elif rebuilt:
                     node['source_url'] = rebuilt
                     out['restored'] += 1
-                elif current and current != NOT_PERMITTED_SOURCE:
-                    out['kept'] += 1
+                    for k in BANNED_RESIDUE:
+                        node.pop(k, None)
                 else:
+                    # Nothing to restore from: the row keeps the placeholder AND the record of why, so a reader sees
+                    # a value that is missing on purpose rather than a value that was quietly invented.
                     out['unrestorable'] += 1
-                for k in BANNED_RESIDUE:
-                    node.pop(k, None)
             for v in list(node.values()):
                 walk(v)
         elif isinstance(node, list):

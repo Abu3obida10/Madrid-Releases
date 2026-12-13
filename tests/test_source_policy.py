@@ -145,14 +145,31 @@ class TheShippedPolicyHasNoBannedHost(unittest.TestCase):
     def test_the_url_the_old_policy_removed_is_rebuilt_from_the_row(self):
         doc = {'matches': [{'match_key': 'k', 'source_url': pg.NOT_PERMITTED_SOURCE,
                             'value_source_banned_host': 'www.fotmob.com',
-                            'value_source_banned_was': '/match/5996784'}]}
+                            'value_source_banned_was': 'https://www.fotmob.com/match/5996784'}]}
         out = pg.restore_banned_source_urls(doc)
         row = doc['matches'][0]
         self.assertEqual(row['source_url'], 'https://www.fotmob.com/match/5996784',
-                         'the URL the old policy replaced was not rebuilt from the row own evidence')
+                         'the URL the old policy replaced was not put back from the row own evidence')
         self.assertEqual(out['restored'], 1)
         for k in pg.BANNED_RESIDUE:
             self.assertNotIn(k, row, 'a field recording a rule that no longer exists stayed on the row')
+
+    def test_a_row_that_recorded_the_placeholder_as_its_value_is_not_given_an_invented_url(self):
+        # Owner 2026-12-13 (parent): 601 published rows carried `value_source_banned_was = not_permitted_source` -
+        # the placeholder recorded as if it were the value that was removed - and rebuilding host + path turned that
+        # into `https://www.fotmob.com/not_permitted_source`, a URL that never existed. A link that is checkable and
+        # false is worse than a value that stays missing, so the row keeps its placeholder and its evidence.
+        doc = {'matches': [{'match_key': 'k', 'source_url': pg.NOT_PERMITTED_SOURCE,
+                            'value_source_banned_host': 'www.fotmob.com',
+                            'value_source_banned_was': pg.NOT_PERMITTED_SOURCE}]}
+        out = pg.restore_banned_source_urls(doc)
+        row = doc['matches'][0]
+        self.assertEqual(out['unrestorable'], 1, 'the row was not counted as unrestorable')
+        self.assertEqual(out['restored'], 0, 'a URL was built out of a placeholder')
+        self.assertEqual(row['source_url'], pg.NOT_PERMITTED_SOURCE,
+                         'the placeholder was replaced by a URL invented from a placeholder')
+        self.assertEqual(row.get('value_source_banned_host'), 'www.fotmob.com',
+                         'the evidence was deleted from a row it could not restore')
 
     def test_a_url_that_already_names_a_page_is_not_overwritten(self):
         doc = {'matches': [{'source_url': 'https://www.filgoal.com/matches/1',

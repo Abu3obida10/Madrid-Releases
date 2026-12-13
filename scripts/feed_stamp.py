@@ -331,6 +331,12 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
                 doc.pop(f, None)
         if kept:
             stamp = kept
+        # 2026-12-13 (owner 03:00): `content_updated_at` names the instant of the last content change. A file written
+        # before that name existed carries the same instant under `updated`/`updated_at`, so a no-op write can state
+        # it without inventing a change: the field is filled from the stamp the file already holds, and the body is
+        # untouched because a stamp field is stripped before the comparison.
+        if kept and not doc.get(CONTENT_STAMP_FIELD):
+            doc[CONTENT_STAMP_FIELD] = kept
     else:
         for f in stamp_fields:
             doc.pop(f, None)

@@ -1149,8 +1149,18 @@ def main(argv=None):
               'built_detail': [{'match_key': r['match_key'], 'home': r['home_name_ar'],
                                 'away': r['away_name_ar'], **r['counts']} for r in built]}
     report['skipped_budget'] = sum(item['reason'] == 'budget' for item in skipped)
+    # 2026-12-13 (parent): every refused row carried a reason and only `skipped_budget` was published, so the
+    # guard could say "no event row built" and nothing else. Measured on run 49132885583: candidates=45 built=0
+    # skipped=11 skipped_budget=0 fresh=34 due_by_age=7, and the eleven reasons lived in a report file nobody
+    # serves. The reasons are a count now, on the file the guard reads, next to the numbers it already trusts.
+    _reasons = {}
+    for _item in skipped:
+        _r = str(_item.get('reason') or 'unstated')
+        _reasons[_r] = _reasons.get(_r, 0) + 1
+    report['skipped_reasons'] = _reasons
     doc['counts'].update(candidates=report['candidates'], built_this_run=report['built'],
-                         skipped_budget=report['skipped_budget'])
+                         skipped_budget=report['skipped_budget'], skipped=len(skipped),
+                         skipped_reasons=_reasons, fresh=fresh, due_by_age=due_by_age)
     report['skipped_fresh'] = fresh
     report['cursor'] = state.get('cursor')
     report['cursor_saved'] = state_saved

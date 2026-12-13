@@ -66,7 +66,7 @@ class Run(unittest.TestCase):
 
     def test_a_unit_pitch_is_a_defect_and_its_axes_are_named(self):
         # enetpulse and optaSdapi: 0..1, depth in x, width in y
-        findings, _, _, _, _ = G.collect([self.write(doc(source='enetpulse', home=transposed(side())))])
+        findings, _, _, _, _, _ = G.collect([self.write(doc(source='enetpulse', home=transposed(side())))])
         self.assertEqual(sorted(f[2] for f in findings), ['coords_axis', 'coords_scale'])
 
     def test_a_transposed_pitch_on_the_right_scale_is_still_a_defect(self):
@@ -74,30 +74,30 @@ class Run(unittest.TestCase):
         s = side()
         for p in s['starters']:
             p['x'], p['y'] = p['y'], p['x']
-        findings, _, _, _, _ = G.collect([self.write(doc(home=s))])
+        findings, _, _, _, _, _ = G.collect([self.write(doc(home=s))])
         self.assertEqual([f[2] for f in findings], ['coords_axis'])
 
     def test_coordinates_that_do_not_form_the_formation_rows_are_a_defect(self):
         # eleven y values for a formation that asks for four rows, with the width spread wide enough that x is
         # not mistaken for the depth axis
         ys = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95]
-        findings, _, _, _, _ = G.collect([self.write(doc(home=side('4-4-2', ys)))])
+        findings, _, _, _, _, _ = G.collect([self.write(doc(home=side('4-4-2', ys)))])
         self.assertEqual([f[2] for f in findings], ['coords_rows'])
 
     def test_a_missing_formation_is_named(self):
-        findings, _, _, _, _ = G.collect([self.write(doc(home=side(None)))])
+        findings, _, _, _, _, _ = G.collect([self.write(doc(home=side(None)))])
         self.assertEqual([f[2] for f in findings], ['no_formation'])
 
     def test_a_starter_with_no_coordinates_is_named(self):
         d = doc()
         d['home']['starters'][3] = {'position': 'CB'}
-        findings, _, _, _, _ = G.collect([self.write(d)])
+        findings, _, _, _, _, _ = G.collect([self.write(d)])
         self.assertIn('coords_missing', [f[2] for f in findings])
 
     def test_position_is_counted_and_never_a_finding(self):
         # 2859 of 6314 served players carry more than one role and 390 carry none: a field with several meanings
         # cannot place a player, and the guard reports the count instead of pretending to check it
-        findings, multi, empty, _, _ = G.collect([self.write(doc(home=side(position='CDM,CM')))])
+        findings, multi, empty, _, _, _ = G.collect([self.write(doc(home=side(position='CDM,CM')))])
         self.assertEqual(findings, [])
         self.assertEqual(multi, 11)
         self.assertEqual(empty, 0)
@@ -112,7 +112,7 @@ class Shapes(unittest.TestCase):
         p = os.path.join(tempfile.mkdtemp(), 'lineups_20261209.json')
         with open(p, 'w', encoding='utf-8') as f:
             json.dump(shard, f)
-        findings, _, _, sides, per_source = G.collect([p])
+        findings, _, _, sides, per_source, _ = G.collect([p])
         self.assertEqual(sides, 1)
         self.assertEqual(findings, [])
 

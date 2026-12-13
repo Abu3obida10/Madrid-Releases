@@ -39,6 +39,7 @@ def eleven(pos_id=32, src='curated', prefix='لاعب', latin='Player', measured
 
 def shard(lineup_type='standard', home=None, away=None):
     return {'schema': 'match-lineup/1', 'lineup_type': lineup_type, 'read_at_utc': READ_AT,
+            'source_url': 'https://www.ysscores.com/ar/match/12345/x',
             'home': {'team_id': 1, 'formation': '4-3-3', 'starters': home if home is not None else eleven(),
                      'bench': []},
             'away': {'team_id': 2, 'formation': '4-3-3', 'starters': away if away is not None else eleven(),
@@ -118,8 +119,8 @@ class Backfill(unittest.TestCase):
                  shard(home=eleven(src='generated', prefix='مولّد', latin='Hugo')))
         rows, _ = self.run_backfill()
         first = rows[0]['home']['starters'][0]
-        self.assertEqual(first['name_ar'], 'Hugo 0')
-        self.assertEqual(first['name_ar_source'], 'latin')
+        self.assertIsNone(first['name_ar'])
+        self.assertEqual(first['name_ar_source'], 'missing')
         self.assertEqual(first['name_latin'], 'Hugo 0')
         self.assertEqual(rows[0]['home']['name_script'], 'latin')
 

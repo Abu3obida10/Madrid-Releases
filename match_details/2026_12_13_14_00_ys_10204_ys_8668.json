@@ -6,16 +6,15 @@
  "competition_full_ar": null,
  "home_ar": "برايتون",
  "away_ar": "إيفرتون",
- "status": "live",
+ "status": "finished",
  "score": {
   "home": 2,
-  "away": 0,
-  "as_of": "2026-12-13T15:29:39.565Z",
+  "away": 1,
+  "as_of": "2026-12-13T16:17:15Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
  "absent": {
-  "goals": "scored_match_without_goal_list",
   "venue.city": "probed_empty",
   "referee.name_latin": "not_stated_by_sources: the source states the referee in Arabic only; no Latin spelling is invented",
   "events": "no_events_row_for_this_fixture",
@@ -34,7 +33,8 @@
   "top_scorer_home": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
   "channel.alt_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under alt_latin and no Arabic spelling is invented",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "goals": "goals_fewer_than_score: the goal list on this row says 0-1 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "renderings": [
   {
@@ -887,7 +887,7 @@
    }
   },
   "stale_reading": true,
-  "read_age_hours": 121.8
+  "read_age_hours": 121.9
  },
  "status_365": {
   "source": "365scores game endpoint",
@@ -931,7 +931,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T16:14:38Z",
+ "written_at": "2026-12-13T16:21:00Z",
  "absent_dropped": {
   "status_365.status_id": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state status_365 at all",
   "status_365.value": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state status_365 at all",
@@ -1100,7 +1100,7 @@
   },
   "value_source_banned_host": "www.fotmob.com"
  },
- "value_changed_at": "2026-12-13T15:30:43Z",
+ "value_changed_at": "2026-12-13T16:21:00Z",
  "name_language_fixes": {
   "moved": [],
   "removed": [
@@ -1733,7 +1733,7 @@
   ]
  },
  "absent_reason": {
-  "goals": "the score says 2-0 and no page read for this fixture states the goal list, so the block is absent and the gap is ours"
+  "goals": "the goal list on this row says 0-1 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "player_stats": {
   "source": "365scores game endpoint",
@@ -2398,5 +2398,22 @@
    "page_away": null,
    "checked_at_utc": "2026-12-13T08:44:11Z"
   }
+ },
+ "goals_source": {
+  "source": "match_center.json",
+  "why": "this document read no goal list for the fixture and the centre publishes 1, so the list the card already draws is the one the details page draws",
+  "rows": 1,
+  "document_reason": "goals_published_in_centre"
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 1
+  },
+  "found": {
+   "home": 0,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

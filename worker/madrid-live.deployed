@@ -556,7 +556,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T02:12Z#channel-aging';
+const BUILD='2026-12-13T09:05Z#challenge-live-window';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
@@ -875,8 +875,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           (res.headers&&res.headers.get&&/challenge/i.test(String(res.headers.get('cf-mitigated')||'')));
         if(_chal){
           st.ysBlock=0;
-          st.ysPause=now+12*3600e3;
-          if(!st.ysChallenge){ st.ysChallenge=1; st.err.push({t:now,ch:'ys_url',e:'challenge_detected: Cloudflare challenge on the worker egress, ys verification paused 12 h and not retried until then | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')}); }
+          /* 2026-12-13 (parent 04:57Z, approved): the live-window exception lived on the ladder below and not on this
+             branch, so a challenge during a followed club's match paused the link for twelve hours - the rule existed
+             to protect exactly that case, and it did not apply to the most important one. Inside a live window the
+             challenge pauses 5 minutes like the ladder; outside it the 12 hours stands, because asking again from the
+             same egress is what keeps the bot layer classifying it. */
+          const _chalLive=!!st.active;
+          st.ysPause=now+(_chalLive?5*60e3:12*3600e3);
+          if(!st.ysChallenge){ st.ysChallenge=1; st.err.push({t:now,ch:'ys_url',e:'challenge_detected: Cloudflare challenge on the worker egress, ys verification paused '+(_chalLive?'5 min (a tracked fixture is in its live window)':'12 h')+' and not retried until then | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')}); }
           return;
         }
         st.ysBlock=(st.ysBlock||0)+1;

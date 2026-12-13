@@ -101,6 +101,9 @@ jobs:
         # 2026-12-13 (parent 03:54Z): a counter that matches a word answers a different question from one that matches
         # a value - "Badr 4 = 0" and 63 rows containing "Badr" were both true, and the 63 were all `Arabsat Badr 8`.
         scripts/check_no_badr4_rows.py --enforce
+        # 2026-12-13 (parent 03:55Z): the card matches by id and the ticker by name, so a row with names and no ids
+        # shows in the strip and not on the card. A gap is allowed; a gap with no refusal record on the row is not.
+        scripts/check_team_ids.py --enforce
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

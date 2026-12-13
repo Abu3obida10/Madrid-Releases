@@ -207,7 +207,13 @@ F365_CACHE = {}
 
 
 def fixture_ids():
-    """A 365 game id the repo already pinned for this fixture, before any search is done."""
+    """A 365 game id the repo already pinned for this fixture, before any search is done.
+
+    2026-12-13 (parent): the pin file writes the id under `game_365_id` and this read `game_id`, so every entry was
+    dropped and the cache stayed empty. 778 pinned fixtures were searched for from scratch on every run, and the
+    four rows the run refused at 17:23Z (لاتسيو-روما، ليتشي-ساسولو، باريس-نادي باريس، دورتموند-أوغسبورغ) were all
+    already pinned in this file. A field name is read out of the row, never assumed.
+    """
     if F365_CACHE:
         return F365_CACHE
     try:
@@ -215,8 +221,11 @@ def fixture_ids():
     except RuntimeError:
         return F365_CACHE
     for k, v in (doc.get('fixtures') or {}).items():
-        if isinstance(v, dict) and v.get('game_id'):
-            F365_CACHE[k] = v['game_id']
+        if not isinstance(v, dict):
+            continue
+        game = v.get('game_365_id') or v.get('game_id')
+        if game:
+            F365_CACHE[k] = game
     return F365_CACHE
 
 
@@ -240,7 +249,14 @@ def alias_for(name):
 
 
 def find_game(match, cache):
-    """Return (game_id, competitor_id, evidence) for a centre fixture, or (None, None, reason)."""
+    """Return (game_id, competitor_id, evidence) for a centre fixture, or (None, None, reason).
+
+    2026-12-13 (parent): the score was part of the matching key - a game whose score disagreed with the centre was
+    dropped - so a wrong centre score hid the game that would have corrected it, and `score_conflict` could never
+    fire: the row never reached the comparison. The key is the kickoff and both team names; the score is recorded
+    in the evidence as `score_agrees` and used only to choose between two games at the same kickoff. A
+    disagreement is a fact about the row, not a reason to refuse it.
+    """
     pinned = fixture_ids().get(match['match_key'])
     if pinned:
         return pinned, None, {'via': 'data/fixture_365_ids.json'}
@@ -295,27 +311,33 @@ def find_game(match, cache):
                 # 0-0 game), so on a shootout the competitor scores are not the score and the real one is
                 # rebuilt from the goal events below.
                 shootout = is_shootout(g.get('statusText'))
-                if not shootout and (want[0] is None or (gs[0], gs[1]) != (want[0], want[1])):
-                    continue
                 opp_ok = (similar_team(away, ga.get('name'), eg) >= 0.82) if side == 'home' else \
                          (similar_team(home, gh.get('name'), eg) >= 0.82)
                 if not opp_ok:
                     continue
+                # the score is compared, never required: a shootout score and a row with no score both have
+                # nothing to compare, and a disagreement is the finding this path exists to produce.
+                agrees = None if (shootout or want[0] is None) else (gs == (want[0], want[1]))
                 hits.append((g.get('id'), c['id'], {'startTime': st, 'score': gs, 'shootout': shootout,
-                                                    'home': gh.get('name'), 'away': ga.get('name')}))
+                                                    'home': gh.get('name'), 'away': ga.get('name'),
+                                                    'score_agrees': agrees}))
             uniq = {h[0]: h for h in hits}
             if uniq:
                 # 2026-12-13 (parent): two games pinning to one fixture used to refuse the row outright. The row
                 # publishes now and says so - the same rule as a disputed score: a recorded ambiguity beats a
                 # fixture with no events. `candidates_considered` is how many names were queried before the pin;
                 # more than one with exactly one pin is a successful choice, more than one pin is the ambiguity.
-                gid, cid, ev = sorted(uniq.values(), key=lambda h: str(h[0]))[0]
+                # The score decides which game when exactly one of them agrees with the centre; it never decides
+                # whether a game may be returned at all.
+                agreeing = [h for h in uniq.values() if h[2].get('score_agrees')]
+                gid, cid, ev = (agreeing[0] if len(agreeing) == 1
+                                else sorted(uniq.values(), key=lambda h: str(h[0]))[0])
                 ev['candidates_considered'] = considered
                 ev['ambiguous_match'] = len(uniq) > 1
                 if len(uniq) > 1:
                     ev['ambiguous_games'] = sorted(str(h[0]) for h in uniq.values())
                 return gid, cid, ev
-    return None, None, 'no 365 game matched date+score+opponent'
+    return None, None, 'no 365 game matched date+opponent'
 
 
 def scorer_list(events):

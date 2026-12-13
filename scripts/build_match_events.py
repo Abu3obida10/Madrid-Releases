@@ -897,6 +897,50 @@ def order_candidates(todo, old_rows, state, now, validity_hours):
     return due + rest, len(due)
 
 
+CARD_TYPE = {'yellow_card': 'yellow', 'red_card': 'red', 'second_yellow': 'second_yellow'}
+
+
+def _write_cards(doc, out_path):
+    """match_cards.json: the cards from this document, keyed by match_key, small enough to fetch every cycle.
+
+    2026-12-13 (parent): the worker read 365's detail endpoint for cards and took a Cloudflare challenge, so the
+    served live_ticks.json carried zero cards. This file is the same information from the file we already write, and
+    it carries the player photo with it - 1098 of 1143 goal-type events in match_events.json have one, while the 365
+    detail payload carries no imageVersion at all, so photoUrl() returned null for every player.
+
+    The type comes from the event type name in this document, which is decided by id upstream (2 yellow, 3 red).
+    A second booking arrives as a red upstream and is published as one: the difference between a second yellow and a
+    straight red is visual only, and nothing in this document can tell them apart.
+    """
+    cards = {}
+    n = with_photo = with_assist = 0
+    for m in doc.get('matches') or []:
+        key = m.get('match_key')
+        if not key:
+            continue
+        rows = []
+        for e in (m.get('events') or []):
+            t = CARD_TYPE.get(str(e.get('type') or ''))
+            if not t:
+                continue
+            rows.append({'minute': e.get('minute'), 'added': e.get('added'), 'type': t,
+                         'team': e.get('team'), 'player_id': e.get('player_id'),
+                         'player_name_ar': e.get('player_name_ar'), 'photo': e.get('player_photo'),
+                         'assist_id': e.get('assist_id'), 'assist_name_ar': e.get('assist_ar')})
+            n += 1
+            with_photo += 1 if e.get('player_photo') else 0
+            with_assist += 1 if e.get('assist_ar') else 0
+        if rows:
+            cards[key] = rows
+    out = {'schema': 'match-cards/1', 'updated_at': doc.get('updated_at'), 'counts': {
+        'cards': n, 'with_photo': with_photo, 'with_assist': with_assist, 'fixtures': len(cards)}, 'cards': cards}
+    with open(out_path, 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    print('match_cards.json: %d card(s) on %d fixture(s), %d with a photo, %d with an assist' % (
+        n, len(cards), with_photo, with_assist))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--hours-back', type=float, default=48)
@@ -907,6 +951,11 @@ def main(argv=None):
     ap.add_argument('--existing', default='/tmp/srv_match_events.json')
     ap.add_argument('--out', default='/downloads/out/match_events.json')
     ap.add_argument('--report', default='/downloads/out/match_events_report.json')
+    # 2026-12-13 (parent): the worker cannot read 365's detail endpoint - its egress is challenged and the
+    # detail reader takes 403, so the served live_ticks.json carried zero cards on 226 fixtures this file
+    # records 784 cards for. match_events.json is 5.6 MB, too much to parse every cycle, so the cards ride
+    # in a small file of their own, written here in the same run and the same commit.
+    ap.add_argument('--cards-out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'match_cards.json'))
     ap.add_argument('--state', default='/tmp/events_state.json')
     ap.add_argument('--skip-fresh-minutes', type=float, default=25)
     # a row read longer ago than this is due again even when the cursor has long passed it
@@ -1111,6 +1160,7 @@ def main(argv=None):
         json.dump(doc, f, ensure_ascii=False, indent=1)
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
+    _write_cards(doc, a.cards_out)
     print('candidates=%d built=%d skipped=%d skipped_budget=%d fresh=%d rows_total=%d with_events=%d' %
           (len(todo), len(built), len(skipped), report['skipped_budget'], fresh, len(doc['matches']),
            report['with_events']))

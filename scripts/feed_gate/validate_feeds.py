@@ -4138,6 +4138,11 @@ def check_banned_source_coverage(directory):
             published += 1
             hits = publish_guard.find_banned_sources(doc)
             if not hits:
+                # An image field is skipped by that walk, so a file whose only forbidden URLs are crests and photos
+                # came back empty and was dropped before the bucket below could count it: the number printed 0 on a
+                # file full of pictures. The image walk is the one that sees them.
+                if publish_guard.find_banned_images(doc):
+                    image_only += 1
                 continue
             claims = [h for h in hits if not _is_an_image(h['path'], h['was'])]
             if not claims:
@@ -4169,7 +4174,10 @@ def check_crest_hotlinked(res, rows, ctx):
     """
     hits = []
     for key, m in rows:
-        for hit in publish_guard.find_banned_sources(m):
+        # `find_banned_sources` skips every image field, so it could never return a crest and this warning could
+        # never fire: the list the migration works from was permanently empty. The image walk is the one that sees
+        # the pictures, and the path filter below keeps this to the crests.
+        for hit in publish_guard.find_banned_images(m):
             path = str(hit.get('path') or '')
             if '_crest' not in path:
                 continue

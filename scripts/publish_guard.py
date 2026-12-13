@@ -98,6 +98,30 @@ def _walk(node, path, hits):
         hits.append({'path': path, 'host': _host(node), 'was': node})
 
 
+def find_banned_images(doc):
+    """Every path in the document that holds a URL on a banned host inside an image field, as `a.b[0].c`.
+
+    `find_banned_sources` skips image fields on purpose (the crest exception above), so a caller that needs to count
+    the pictures - the crest list the migration works from, the "image urls only" bucket of the coverage number -
+    cannot ask it and cannot get an answer out of it. This is the same walk with that skip inverted: the two answer
+    different questions about the same document, and neither can drift into the other.
+    """
+    hits = []
+
+    def walk(node, path, in_image):
+        if isinstance(node, dict):
+            for k, v in list(node.items()):
+                walk(v, '%s.%s' % (path, k) if path else str(k), is_image_field(k) or in_image)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, '%s[%d]' % (path, i), in_image)
+        elif in_image and is_banned_source(node):
+            hits.append({'path': path, 'host': _host(node), 'was': node})
+
+    walk(doc, '', False)
+    return hits
+
+
 def find_banned_sources(doc):
     """Every path in the document that holds a URL on a banned host, as `a.b[0].c`."""
     hits = []

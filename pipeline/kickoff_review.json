@@ -1,0 +1,85 @@
+{
+ "schema": "kickoff-review/1",
+ "reviewed_at": "2026-12-13T07:36:00Z",
+ "produced_by": "fixtures review lane + main agent decision",
+ "rule": "Two independent hosts (different domains) agreeing on a kickoff that differs from the published value -> take their value, keep ours in kickoff_replaced_from. A single other source disagreeing -> do not change; record the alternative. `build_match_center.py` applies it on every build: a row listed here publishes the time two independent hosts state, keeps the time it published before in `kickoff_replaced_from`, and re-keys to the corrected time. A row in `recorded_only_not_applied` is NOT changed: the alternative is written beside the published time as `kickoff_alternative`, because one other source disagreeing is not a decision.",
+ "evidence_ledger": "madrid-fixtures-ledger-f16481eb.json (same message attachment)",
+ "rows": [
+  {
+   "match_key": "2027-01-09|15:00|ys:8472|ys:8549",
+   "home_ar": "سندرلاند",
+   "away_ar": "ميدلزبره",
+   "competition_ar": "كأس الاتحاد الإنجليزي",
+   "published_kickoff_utc": "2027-01-09T15:00:00Z",
+   "corrected_kickoff_utc": "2027-01-09T12:15:00Z",
+   "new_key": "2027-01-09|12:15|ys:8472|ys:8549",
+   "independent_sources": [
+    {
+     "source": "365scores",
+     "id": "365:4908071"
+    },
+    {
+     "source": "btolat",
+     "id": "bt:3965432"
+    }
+   ],
+   "reason": "two_independent_sources_agree"
+  },
+  {
+   "match_key": "2027-01-09|15:00|ys:10203|ys:8650",
+   "home_ar": "نوتنجهام فورست",
+   "away_ar": "ليفربول",
+   "competition_ar": "كأس الاتحاد الإنجليزي",
+   "published_kickoff_utc": "2027-01-09T15:00:00Z",
+   "corrected_kickoff_utc": "2027-01-09T17:15:00Z",
+   "new_key": "2027-01-09|17:15|ys:10203|ys:8650",
+   "independent_sources": [
+    {
+     "source": "365scores",
+     "id": "365:4908072"
+    },
+    {
+     "source": "btolat",
+     "id": "bt:3965427"
+    }
+   ],
+   "reason": "two_independent_sources_agree"
+  },
+  {
+   "match_key": "2027-01-09|15:00|ys:9833|ys:8456",
+   "home_ar": "إكستر سيتي",
+   "away_ar": "مانشستر سيتي",
+   "competition_ar": "كأس الاتحاد الإنجليزي",
+   "published_kickoff_utc": "2027-01-09T15:00:00Z",
+   "corrected_kickoff_utc": "2027-01-09T20:00:00Z",
+   "new_key": "2027-01-09|20:00|ys:9833|ys:8456",
+   "independent_sources": [
+    {
+     "source": "365scores",
+     "id": "365:4908095"
+    },
+    {
+     "source": "btolat",
+     "id": "bt:3965415"
+    }
+   ],
+   "reason": "two_independent_sources_agree"
+  }
+ ],
+ "recorded_only_not_applied": [
+  {
+   "match_key": "2026-12-09|19:00|ys:8370|ys:8315",
+   "home_ar": "رايو فاييكانو",
+   "away_ar": "أتلتيك بلباو",
+   "published_kickoff_utc": "2026-12-09T19:00:00Z",
+   "alternative_kickoff_utc": "2026-12-09T20:00:00Z",
+   "independent_sources": [
+    {
+     "source": "365scores",
+     "id": "365:4750833"
+    }
+   ],
+   "reason": "single_other_source_only_do_not_change"
+  }
+ ]
+}

@@ -33,6 +33,57 @@ from net_url import quote_url  # a url that carries text is quoted before it rea
 from placeholder_values import not_a_placeholder  # a word for having nothing is not a name
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# The review's spelling corrections, read from the file both builders read. Owner 2026-12-13 (parent): one source of
+# truth - `pipeline/commentator_review.json` - and no copy of the table in this file's code.
+COMMENTATOR_REVIEW = os.path.join(ROOT, 'pipeline', 'commentator_review.json')
+
+
+def load_commentator_spellings():
+    """{from: (to, evidence)} from the review file, or {} when it is absent."""
+    try:
+        with open(COMMENTATOR_REVIEW, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for s in doc.get('spellings') or []:
+        if not isinstance(s, dict):
+            continue
+        a = str(s.get('from') or '').strip()
+        b = str(s.get('to') or '').strip()
+        if a and b and a != b:
+            out[a] = (b, str(s.get('evidence') or ''))
+    return out
+
+
+def normalise_commentator_spellings(rows, spellings=None):
+    """A name is written the way the page that prints it writes it, on every pair and every broadcast.
+
+    Measured on the served channels file: six rows carried a spelling the pages do not print (سعيد الكعبي,
+    أحمد خير, عيسى الحربين). The correction is the same man, so nothing is removed: the value is rewritten and the
+    pair keeps the row it belongs to. A name that is not in the review's table is never touched.
+    """
+    spellings = load_commentator_spellings() if spellings is None else spellings
+    changed = walked = 0
+    for r in rows or ():
+        if not isinstance(r, dict):
+            continue
+        for field in ('pairs', 'broadcasts'):
+            for e in r.get(field) or []:
+                if not isinstance(e, dict):
+                    continue
+                cur = str(e.get('commentator') or '').strip()
+                if not cur:
+                    continue
+                walked += 1
+                to = spellings.get(cur, (cur,))[0]
+                if to != cur:
+                    e['commentator'] = to
+                    changed += 1
+    print('commentator spelling in the channels file: %d name(s) walked, %d rewritten' % (walked, changed))
+    return changed
+
 MC = os.path.join(ROOT, 'match_channels.json')
 LOG = os.path.join(ROOT, 'channel_merge_log.json')
 ALIAS = os.path.join(ROOT, 'channel_alias_ar.json')
@@ -2178,6 +2229,7 @@ def main():
               'commentator the row does not carry | %d verdict(s) with no read time, not written'
               % (_box_health.get('commentator_reads', 0), _comm['took_the_box'],
                  _comm['named_not_carried'], _box_health.get('verdict_with_no_time', 0)))
+    normalise_commentator_spellings(file_rows)
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',

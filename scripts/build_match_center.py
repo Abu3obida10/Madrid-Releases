@@ -74,6 +74,9 @@ COMMENTATOR_ABSENT = os.path.join(ROOT, 'pipeline', 'commentator_absent.json')
 # them every cycle, so a rebuild cannot put a name back that a read took off: see
 # `settle_commentator_against_its_own_page`.
 COMMENTATOR_REVIEW = os.path.join(ROOT, 'pipeline', 'commentator_review.json')
+# the fixtures review's own kickoff decisions: two independent hosts agreeing on a time the row does not
+# publish. Applied on every build - see `settle_kickoff_against_the_review`.
+KICKOFF_REVIEW = os.path.join(ROOT, 'pipeline', 'kickoff_review.json')
 # `read_not_delivered` is our own gap - a page this repo read printed a name the row
 # does not carry. It says nothing about the commentator, so it never becomes the card's sentence: a card reading
 # "not announced yet" while a page in this repo names him is a lie the file itself disproves.
@@ -4042,6 +4045,96 @@ def apply_commentator_absent(rec, ca):
     return 1
 
 
+def load_kickoff_review():
+    """({'match_key': decision}, {'match_key': alternative}, reviewed_at) from the review file, or empty."""
+    try:
+        with open(KICKOFF_REVIEW, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}, {}, ''
+    rows = {r['match_key']: r for r in (doc.get('rows') or []) if isinstance(r, dict) and r.get('match_key')}
+    rec = {r['match_key']: r for r in (doc.get('recorded_only_not_applied') or [])
+           if isinstance(r, dict) and r.get('match_key')}
+    return rows, rec, str(doc.get('reviewed_at') or '')
+
+
+def settle_kickoff_against_the_review(rows, review, recorded, reviewed_at):
+    """The time two independent hosts state, where the review found the row publishing another.
+
+    Owner 2026-12-13 (parent): three FA Cup third-round ties were published at 15:00Z from one read of one day
+    listing while 365scores and btolat agree on 12:15Z, 17:15Z and 20:00Z for them. The pipeline holds neither of
+    those two pages, so the review is the evidence, and it is applied by the build on every cycle - a patch to the
+    published file is undone by the next one.
+
+    What the row keeps: the time it published before, in `kickoff_replaced_from` with the two sources that
+    outvoted it; the key it carried, in `legacy_keys`. What it does not do: touch a row the review did not name, or
+    a row whose time already equals the corrected one, so a second build changes nothing.
+
+    `recorded_only_not_applied` is the case the parent kept deliberately: one other source disagreeing is not two
+    sources agreeing, and a fixture that has already been played is not made unknown to satisfy a rule. The
+    alternative is written beside the published time as `kickoff_alternative`, with the source that states it.
+    """
+    changed = recorded_n = 0
+    by_legacy = {}
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        for k in rec.get('legacy_keys') or []:
+            by_legacy.setdefault(k, rec)
+    for key, decision in sorted((review or {}).items()):
+        rec = next((r for r in rows or () if isinstance(r, dict) and r.get('match_key') == key), None) or by_legacy.get(key)
+        if rec is None:
+            continue
+        want = str(decision.get('corrected_kickoff_utc') or '')
+        published = str(decision.get('published_kickoff_utc') or '')
+        have = str(rec.get('kickoff_utc') or '')
+        if not want:
+            continue
+        if have == want:
+            continue
+        if published and have and have != published:
+            # the row has moved since the review (another lane read it again): the decision was about the time the
+            # review saw, and this row no longer publishes it
+            rec['kickoff_review_not_applied'] = {'why': 'the row no longer publishes the time the review judged',
+                                                 'reviewed': published, 'found': have, 'at': reviewed_at}
+            continue
+        rec['kickoff_replaced_from'] = {
+            'value_utc': have or published,
+            'why': 'two independent hosts state another time for this fixture',
+            'at': reviewed_at,
+            'sources': decision.get('independent_sources') or [],
+            'reviewed_in': 'pipeline/kickoff_review.json',
+        }
+        rec['kickoff_utc'] = want
+        rec['kickoff_source_count'] = len(decision.get('independent_sources') or [])
+        rec['kickoff_source_agreement'] = 'two_independent_sources'
+        rec['kickoff_source_kind'] = 'two_sources'
+        rec['kickoff_source_time'] = want
+        rec['kickoff_time_unknown'] = False
+        rec['kickoff_state'] = 'recorded'
+        rec.pop('kickoff_reason_ar', None)
+        rekey(rec, want)
+        changed += 1
+    for key, alt in sorted((recorded or {}).items()):
+        rec = next((r for r in rows or () if isinstance(r, dict) and r.get('match_key') == key), None) or by_legacy.get(key)
+        if rec is None:
+            continue
+        if str(rec.get('kickoff_utc') or '') == str(alt.get('alternative_kickoff_utc') or ''):
+            continue
+        rec['kickoff_alternative'] = {
+            'value_utc': alt.get('alternative_kickoff_utc'),
+            'sources': alt.get('independent_sources') or [],
+            'why': 'one other source states another time; one source against one is not a decision, so the '
+                   'published time stands and the alternative is written beside it',
+            'at': reviewed_at,
+            'reviewed_in': 'pipeline/kickoff_review.json',
+        }
+        recorded_n += 1
+    print('kickoff review: %d row(s) walked, %d took the time two sources state, %d kept their time with the '
+          'alternative recorded beside it' % (len(rows or ()), changed, recorded_n))
+    return changed, recorded_n
+
+
 def load_commentator_review():
     """(match_key -> the review's decision, the review's own timestamp), or ({}, '') when the file is absent."""
     try:
@@ -4149,20 +4242,32 @@ def settle_commentator_joined_by_middle_dot(rows, reviewed_at):
     return split
 
 
-# The spellings the review checked against the pages that print the name. One man written two ways is not two
-# men, and the wrong spelling is the one that never appears on a page. `محمد المبروكي`, `نوفل باشي` and
-# `عبدالله الغامدي` are not here: the review found nothing to correct on them, and a name that is not in this
-# table is never touched.
-COMMENTATOR_SPELLINGS = {
-    'سعيد الكعبي': ('علي سعيد الكعبي',
-                    'filgoal.com/matches/375605 and the goal.com daily table of 29 Nov print the full name'),
-    'أحمد خير': ('أحمد الخير', 'the goal.com daily tables 1-13 Dec print «أحمد الخير»'),
-    'عيسى الحربين': ('عيسى الحربي',
-                     'the goal.com daily table of 4 Dec printed «عيسى الحربي»; one of the two spellings is a typo'),
-}
+def load_commentator_spellings():
+    """{from: (to, evidence)} from the review file - the one place a spelling correction is written.
+
+    Owner 2026-12-13 (parent): "مصدر واحد للحقيقة" - `pipeline/commentator_review.json` is read by the centre
+    builder and by the channels builder, and neither keeps a copy of the table in its own code. A spelling that
+    lives in two files is two answers to one question, and the day one is corrected the other keeps publishing the
+    old name. `محمد المبروكي`, `نوفل باشي` and `عبدالله الغامدي` are not in the file: the review found nothing to
+    correct on them, and a name that is not in the table is never rewritten.
+    """
+    try:
+        with open(COMMENTATOR_REVIEW, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for s in doc.get('spellings') or []:
+        if not isinstance(s, dict):
+            continue
+        a = str(s.get('from') or '').strip()
+        b = str(s.get('to') or '').strip()
+        if a and b and a != b:
+            out[a] = (b, str(s.get('evidence') or ''))
+    return out
 
 
-def settle_commentator_spelling(rows, reviewed_at):
+def settle_commentator_spelling(rows, reviewed_at, spellings=None):
     """A name is written the way the page that prints it writes it.
 
     Owner 2026-12-13 (parent): six rows carried a spelling the pages do not print. The correction changes the
@@ -4170,6 +4275,7 @@ def settle_commentator_spelling(rows, reviewed_at):
     page behind the correction, and no name leaves a card here.
     """
     walked = len(rows or ())
+    spellings = load_commentator_spellings() if spellings is None else spellings
     renamed = 0
     for rec in rows or ():
         if not isinstance(rec, dict):
@@ -4178,7 +4284,7 @@ def settle_commentator_spelling(rows, reviewed_at):
         key = cur.strip()
         if not key:
             continue
-        to, why = COMMENTATOR_SPELLINGS.get(key, (key, ''))
+        to, why = spellings.get(key, (key, ''))
         if to == key:
             continue
         rec['commentator_normalized'] = {'from': cur, 'to': to, 'kind': 'normalized_typo',
@@ -4186,10 +4292,11 @@ def settle_commentator_spelling(rows, reviewed_at):
         rec['commentator_ar'] = to
         for c in (rec.get('commentators') or []):
             if isinstance(c, dict) and (c.get('commentator_ar') or '').strip():
-                c['commentator_ar'] = COMMENTATOR_SPELLINGS.get(c['commentator_ar'].strip(),
-                                                                (c['commentator_ar'],))[0]
+                c['commentator_ar'] = spellings.get(c['commentator_ar'].strip(),
+                                                    (c['commentator_ar'],))[0]
         renamed += 1
-    print('commentator_spelling: %d row(s) walked, %d renamed' % (walked, renamed))
+    print('commentator_spelling: %d row(s) walked, %d renamed, %d spelling(s) in the review'
+          % (walked, renamed, len(spellings)))
     return renamed
 
 
@@ -9002,6 +9109,9 @@ def main(argv=None):
     # independent sources state outranks a time one listing read printed, and a row where nothing agrees publishes
     # no time instead of the one a single read printed.
     kickoff_policy.prefer_two_sources_over_one_listing(doc['matches'])
+    # 2026-12-13 (parent): the fixtures review's three corrections, applied here on every build. The pipeline does
+    # not hold the two pages that outvote our listing read, so the review is the evidence and this is where it lands.
+    settle_kickoff_against_the_review(doc['matches'], *load_kickoff_review())
     # 2026-12-10: every row leaves this build with the whole kickoff block, whether or not a branch of apply()
     # touched it and whether or not it was carried in from the published file. The defaulted ones are counted, so
     # a row that no path claimed is a number in the log instead of a key that is simply not there.

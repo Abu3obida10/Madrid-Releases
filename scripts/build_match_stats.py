@@ -2633,6 +2633,29 @@ def main():
             print('STATS_DUPLICATE_KEYS dropped %d row(s) from the shipping list: %d keyless, %d second-of-a-pair'
                   % (len(_drop), sum(1 for k, _a, _b in _dups if not k),
                      sum(1 for k, _a, _b in _dups if k)))
+        # 2026-12-13 (owner): the merge above replaces doc['matches'] with the previous file's rows carried in, and
+        # it runs *after* the rekey pass, so a row the centre rekeyed comes back from the disk under the key it had
+        # before the centre moved the kickoff. Measured on run 49043899633: REKEY_BY_IDS moved 0 and
+        # REKEY_BY_IDS_STUCK looked at 499 keyed rows and left 0, while the shipped list carried
+        # `2026-12-12|17:30|ys:101918|ys:101916` beside the centre's `16:00` and `2026-12-14|09:00|ys:101745|
+        # ys:139526` beside the centre's `18:00`. The counter was right about the list it was handed and blind to
+        # the list that ships: it reads `kept`, and the merge adds rows after it. A counter that cannot see the case
+        # is a defect in the counter, so the reconciliation runs again on the merged list and reports the rows it
+        # looked at, the rows it moved and the rows it dropped - a row already on the centre key is left alone.
+        _merged, _unkeyed = {}, []
+        for _m in doc['matches']:
+            _mk = _m.get('match_key')
+            if _mk and _mk not in _merged:
+                _merged[_mk] = _m
+            else:
+                _unkeyed.append(_m)
+        _after = rekey_to_centre_by_ids(_merged, _centre_rows)
+        doc['matches'] = sorted(list(_merged.values()) + _unkeyed, key=lambda m: (m.get('match_key') or ''))
+        doc['counts']['rekeyed_after_merge'] = _after['moved']
+        doc['counts']['dropped_after_merge'] = _after['dropped']
+        print('REKEY_AFTER_MERGE looked at %d shipped row(s) (%d keyless kept as they are) · moved onto the centre '
+              'key %d · dropped as a second row for a key the centre already carries %d · unkeyable %d'
+              % (len(_merged), len(_unkeyed), _after['moved'], _after['dropped'], _after['unkeyable']))
         # the merge is the last writer of a row's fields, so the labels are applied to the rows that ship: a row
         # this run did not touch comes back from the disk with the label the file carries, and it is the same rule.
         _shipped = label_ys_ids(doc['matches'], quiet=True)

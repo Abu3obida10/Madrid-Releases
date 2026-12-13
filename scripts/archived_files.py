@@ -71,6 +71,11 @@ ARCHIVED = {
     # 2026-12-12 (parent): checked the launcher tree - zero references to this name in any .kt, .java or
     # .json file, and no lane writes it any more; its source (live-feed.net/tv-guide) is closed. The app does
     # not read it, so a lane failing because the worker stopped serving it protects nothing.
+    # 2026-12-13 (parent): the predicted-XI history the lineups lane writes. It is a build input, not an app file -
+    # `merge_predicted_lineups.py` reads it in the same cycle and the screen reads `expected_lineups.json` only, which
+    # the owner's own comment on that lane records. Serving it would hand the app a file no screen asks for; leaving
+    # it unrecorded made refresh-stats red on every run with `FAIL not served by the worker`.
+    'predicted_lineups_history.json': ('hidden', 'the worker does not serve it: it is the input merge_predicted_lineups.py reads in the lineups lane, and the app reads expected_lineups.json. It returns to the served set when a screen asks for it.'),
     'match_satellite.json': ('hidden', 'the app does not read it (checked in the launcher tree: no reference in any .kt, .java or .json) and no lane writes it since its source, live-feed.net/tv-guide, closed. It comes back when a reader and a producer exist together.'),
 }
 

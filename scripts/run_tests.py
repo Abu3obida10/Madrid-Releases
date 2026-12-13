@@ -13,6 +13,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+from test_loader import RepoTestLoader, canonical_test_id
+
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -44,15 +46,23 @@ class Collect(unittest.TestResult):
         # without going through addFailure, so a harness that overrides only addFailure counts a red subtest
         # as a pass. A green number that covers fewer tests than failed is worse than a red one.
         self.subfailed, self.sub_parents = [], set()
+        self.test_ids = []
+        self.failed_test_ids, self.errored_test_ids, self.sub_parent_test_ids = set(), set(), set()
+
+    def startTest(self, test):
+        super().startTest(test)
+        self.test_ids.append(canonical_test_id(test))
 
     def addFailure(self, test, err):
         super().addFailure(test, err)
         self.failed.append(test.id())
+        self.failed_test_ids.add(canonical_test_id(test))
         self.trace[test.id()] = self._exc_info_to_string(err, test)
 
     def addError(self, test, err):
         super().addError(test, err)
         self.errored.append(test.id())
+        self.errored_test_ids.add(canonical_test_id(test))
         self.trace[test.id()] = self._exc_info_to_string(err, test)
 
     def addSubTest(self, test, subtest, err):
@@ -63,6 +73,7 @@ class Collect(unittest.TestResult):
         ident = subtest.id()
         self.subfailed.append(ident)
         self.sub_parents.add(test.id())
+        self.sub_parent_test_ids.add(canonical_test_id(test))
         self.trace[ident] = self._exc_info_to_string(err, test)
 
 
@@ -115,7 +126,7 @@ def main(argv):
     # created are removed either way - cleaning is not judging, and a step that runs one module still leaves its own.
     temp_before = _temp_dirs()
     judge_temp = not argv
-    loader = unittest.TestLoader()
+    loader = RepoTestLoader()
     suite = unittest.TestSuite()
     # Pipeline parent 2026-12-10: a module that collects nothing is not a pass. Nineteen tests in three files were
     # written as module-level functions, so the loader took none of them and the run printed `0 passed, 0 failed,
@@ -145,17 +156,17 @@ def main(argv):
     broke_bases = set(t.split(' (', 1)[0] for t in broken)
     stale = sorted(k for k in known_ids if k.startswith(prefixes) and k not in broke_bases)
     # A test whose subtest failed is not a pass: count the tests that broke, top-level and subtest owners alike.
-    broke_tests = set(result.failed) | set(result.errored) | result.sub_parents
+    broken_test_ids = result.failed_test_ids | result.errored_test_ids | result.sub_parent_test_ids
     # Pipeline parent 2026-12-11: a skipped test was counted as a pass, so `N passed` covered tests that asserted
     # nothing on this run - and a skip that only shows up in verbose output is a skip nobody sees. The count is by
     # test, not by skip event (a loop of subtests can skip many times in one test), and the summary line carries it
     # so the number a reader looks at every run says how many tests did not judge anything this time.
     skipped_tests = set()
     for test, reason in result.skipped:
-        ident = test.id() if hasattr(test, 'id') else str(test)
-        skipped_tests.add(ident.split(' (', 1)[0])
-    skipped_tests -= broke_tests
-    passed = suite.countTestCases() - len(broke_tests) - len(skipped_tests)
+        ident = canonical_test_id(test) if hasattr(test, 'id') else str(test)
+        skipped_tests.add(ident)
+    skipped_tests -= broken_test_ids
+    passed = len(set(result.test_ids)) - len(broken_test_ids) - len(skipped_tests)
 
     print('tests: %d passed, %d skipped, %d failed, %d errors'
           % (passed, len(skipped_tests), len(result.failed), len(result.errored)))

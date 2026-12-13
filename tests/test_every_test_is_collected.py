@@ -13,6 +13,7 @@ import ast
 import importlib
 import os
 import unittest
+from scripts.test_loader import RepoTestLoader, canonical_test_id
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -33,25 +34,22 @@ def declared(path):
     return out
 
 
+def _walk_cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from _walk_cases(item)
+        else:
+            yield item
+
+
 def collected(module):
     """What the gate's loader sees in that module, as bare names relative to the module."""
-    loader = unittest.TestLoader()
+    loader = RepoTestLoader()
     suite = loader.loadTestsFromName(module)
 
-    def walk(s):
-        for t in s:
-            if isinstance(t, unittest.TestSuite):
-                yield from walk(t)
-            else:
-                yield t
-
     names = set()
-    for test in walk(suite):
-        ident = test.id()
-        for suffix in (' (__main__)',):
-            ident = ident.replace(suffix, '')
-        head = module + '.'
-        names.add(ident[len(head):] if ident.startswith(head) else ident)
+    for test in _walk_cases(suite):
+        names.add(canonical_test_id(test))
     return names
 
 
@@ -82,22 +80,93 @@ class TheGateRunsEveryTestTheRepoDeclares(unittest.TestCase):
             module = 'tests.' + rel[:-3]
             seen = collected(module)
             for name, (line, shape) in declared(os.path.join(HERE, rel)).items():
-                if name not in seen:
+                test_id = module + '.' + name
+                if test_id not in seen:
                     missing.append('%s:%d %s (%s)' % (rel, line, name, shape))
         self.assertEqual(missing, [],
                          'these tests are declared but the gate cannot collect them, so they run nowhere: %s'
                          % '; '.join(missing))
 
-    def test_the_counts_agree_rather_than_only_the_names(self):
-        # a name can be collected twice by a bad mixin and the name comparison above would not notice
-        total_declared, total_collected = 0, 0
+    def test_the_counts_use_unique_declared_and_collected_ids(self):
+        # The reused loader collects inherited methods under the subclass too, but those are
+        # repetitions of the base declarations and must not inflate a unique-test count.
+        module = 'tests.test_a_lane_that_discards_the_served_file_does_not_move_the_log'
+        path = os.path.join(HERE, 'test_a_lane_that_discards_the_served_file_does_not_move_the_log.py')
+        declarations = declared(path)
+        collected_ids = collected(module)
+        self.assertEqual(len(declarations), 6)
+        loaded = RepoTestLoader().loadTestsFromName(module)
+        cases = list(_walk_cases(loaded))
+        self.assertEqual(len(cases), 9)
+        self.assertEqual({canonical_test_id(test) for test in cases},
+                         {module + '.' + name for name in declarations})
+
+    def test_the_existing_module_level_tests_are_wrapped_and_collected(self):
+        for rel in ('test_apply_coach_photos.py', 'test_coach_names_from_blocks.py'):
+            with self.subTest(file=rel):
+                module = 'tests.' + rel[:-3]
+                declarations = declared(os.path.join(HERE, rel))
+                seen = collected(module)
+                self.assertEqual({module + '.' + name for name in declarations}, seen)
+
+    def test_tmp_path_parameter_is_supported_for_module_functions(self):
+        from scripts.test_loader import _module_function_method
+
+        called = []
+        def test_uses_pytest_style_tmp_path(tmp_path):
+            called.append(tmp_path)
+            self.assertTrue(tmp_path.is_dir())
+        wrapper = _module_function_method(test_uses_pytest_style_tmp_path, __name__)
+        case_type = type('TmpPathCase', (unittest.TestCase,), {wrapper.__name__: wrapper})
+        result = unittest.TestResult()
+        case_type(wrapper.__name__).run(result)
+        self.assertTrue(result.wasSuccessful())
+        self.assertEqual(len(called), 1)
+
+    def test_every_declaration_id_is_collected_exactly_once(self):
+        total_declared, declared_ids, collected_ids = 0, set(), set()
+        duplicate_declarations = []
+        duplicate_collections = []
         for rel in _test_files():
             if '/' in rel:
                 continue
-            total_declared += len(declared(os.path.join(HERE, rel)))
-            total_collected += len(collected('tests.' + rel[:-3]))
-        self.assertEqual(total_declared, total_collected,
-                         'declared %d tests, the gate collects %d' % (total_declared, total_collected))
+            path = os.path.join(HERE, rel)
+            module = 'tests.' + rel[:-3]
+            declarations = declared(path)
+            total_declared += len(declarations)
+            for name in declarations:
+                test_id = module + '.' + name
+                if test_id in declared_ids:
+                    duplicate_declarations.append(test_id)
+                declared_ids.add(test_id)
+            for test_id in collected(module):
+                if test_id in collected_ids:
+                    duplicate_collections.append(test_id)
+                collected_ids.add(test_id)
+        self.assertEqual(duplicate_declarations, [], 'duplicate declared IDs: %r' % duplicate_declarations)
+        self.assertEqual(duplicate_collections, [], 'duplicate collected IDs: %r' % duplicate_collections)
+        self.assertEqual(declared_ids, collected_ids,
+                         'declared IDs missing from collection: %r; collected IDs not declared: %r'
+                         % (sorted(declared_ids - collected_ids), sorted(collected_ids - declared_ids)))
+        self.assertEqual(len(declared_ids), total_declared,
+                         'declared %d test functions but only %d unique IDs' % (total_declared, len(declared_ids)))
+
+    def test_raw_count_exposes_inherited_duplicates_but_unique_ids_agree(self):
+        raw_case_count = 0
+        declared_ids, collected_ids = set(), set()
+        for rel in _test_files():
+            if '/' in rel:
+                continue
+            path = os.path.join(HERE, rel)
+            module = 'tests.' + rel[:-3]
+            declarations = declared(path)
+            declared_ids.update(module + '.' + name for name in declarations)
+            collected_ids.update(collected(module))
+            loaded = RepoTestLoader().loadTestsFromName(module)
+            raw_case_count += sum(1 for _ in _walk_cases(loaded))
+        self.assertGreater(raw_case_count, len(declared_ids),
+                           'inherited TestCase methods should show the raw overcount')
+        self.assertEqual(declared_ids, collected_ids)
 
 
 if __name__ == '__main__':

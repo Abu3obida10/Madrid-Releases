@@ -219,6 +219,25 @@ def fixture_ids():
     return F365_CACHE
 
 
+QUALIFIED_LATIN = {
+    # 2026-12-13 (parent): the centre qualifies a club with its country («الأهلي السعودي») to keep it apart from
+    # the Egyptian one, and `ys_names.json` keys the unqualified spelling («الأهلي» -> Al Ahli, the Saudi club). So
+    # the lookup missed and 365 was searched in Arabic only, which returned nothing for all four. This table is
+    # explicit on purpose: stripping the country word instead would send «الأهلي المصري» to the Saudi club, and a
+    # wrong club is worse than a refused row. Only a full qualified name is a key - a club added later is added
+    # with its qualifier, never as a bare name.
+    'الأهلي السعودي': 'Al Ahli',
+    'النصر السعودي': 'Al Nassr FC',
+    'الاتحاد السعودي': 'Al Ittihad',
+    'الشباب السعودي': 'Al Shabab',
+}
+
+
+def alias_for(name):
+    """The explicit Latin alias for a fully qualified Arabic club name, or None. No stripping, no guessing."""
+    return QUALIFIED_LATIN.get(str(name or '').strip())
+
+
 def find_game(match, cache):
     """Return (game_id, competitor_id, evidence) for a centre fixture, or (None, None, reason)."""
     pinned = fixture_ids().get(match['match_key'])
@@ -228,11 +247,15 @@ def find_game(match, cache):
     eg = grade(match.get('competition_ar'))
     kick = parse_utc(match['kickoff_utc'])
     want = (match.get('score_home'), match.get('score_away'))
+    considered = 0
     for side, name in (('home', home), ('away', away)):
         queries = [name]
         alt = latin_names().get(norm(name))
         if alt:
             queries.append(alt)
+        qualified = alias_for(name)
+        if qualified and qualified not in queries:
+            queries.append(qualified)
         cands = []
         for q in queries:
             key = norm(q)
@@ -250,6 +273,7 @@ def find_game(match, cache):
             if similar_team(name, c.get('name'), eg) < 0.82 and \
                     similar_team(name, c.get('nameForURL') or '', eg) < 0.82:
                 continue
+            considered += 1
             res = call('/web/games/results/', competitors=c['id'], sportTypeId=1)
             time.sleep(0.4)
             hits = []
@@ -279,11 +303,17 @@ def find_game(match, cache):
                 hits.append((g.get('id'), c['id'], {'startTime': st, 'score': gs, 'shootout': shootout,
                                                     'home': gh.get('name'), 'away': ga.get('name')}))
             uniq = {h[0]: h for h in hits}
-            if len(uniq) == 1:
-                gid, cid, ev = list(uniq.values())[0]
+            if uniq:
+                # 2026-12-13 (parent): two games pinning to one fixture used to refuse the row outright. The row
+                # publishes now and says so - the same rule as a disputed score: a recorded ambiguity beats a
+                # fixture with no events. `candidates_considered` is how many names were queried before the pin;
+                # more than one with exactly one pin is a successful choice, more than one pin is the ambiguity.
+                gid, cid, ev = sorted(uniq.values(), key=lambda h: str(h[0]))[0]
+                ev['candidates_considered'] = considered
+                ev['ambiguous_match'] = len(uniq) > 1
+                if len(uniq) > 1:
+                    ev['ambiguous_games'] = sorted(str(h[0]) for h in uniq.values())
                 return gid, cid, ev
-            if len(uniq) > 1:
-                return None, None, 'ambiguous: %d games pin to this fixture' % len(uniq)
     return None, None, 'no 365 game matched date+score+opponent'
 
 
@@ -1087,6 +1117,10 @@ def main(argv=None):
         if gs != (m['score_home'], m['score_away']):
             conflict = (m, gs)
         row = build_row(m, game)
+        if isinstance(ev, dict):
+            # 2026-12-13 (parent): how many candidates the pin considered, and whether more than one game fitted.
+            # A row that pinned on the first of three is a successful choice; a row where two games fitted says so.
+            row['match_candidates'] = dict(ev)
         if conflict:
             row['score_conflict'] = build_score_conflict(
                 [m.get('score_home'), m.get('score_away')], [gs[0], gs[1]],

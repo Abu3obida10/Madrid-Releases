@@ -81,8 +81,13 @@ jobs:
       - name: Guard snapshot the checkout
         run: python3 scripts/stage_guard.py --snapshot
       - name: Build the tables
-        run: python3 scripts/build_match_table.py --write
+        # Parent 2026-12-13: run 49055568262 sat in this step from 02:17:56Z with the job's `timeout-minutes: 30`
+        # not firing - the same silent runner death that held refresh-centre for two hours. The step timeout turns
+        # the hang into a failure, and a failure releases the concurrency group.
+        timeout-minutes: 12
+        run: timeout 420 python3 scripts/build_match_table.py --write
       - name: State, check, commit, push
+        timeout-minutes: 10
         run: |
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check

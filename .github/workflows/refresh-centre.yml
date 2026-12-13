@@ -130,6 +130,11 @@ jobs:
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
+        # Parent 2026-12-13: this step hung for two hours with the job's own `timeout-minutes: 15` never firing,
+        # which is what a silently dead runner looks like. A step timeout does not prevent that death; it turns it
+        # into a failure, and a failure releases the concurrency group that a hang holds for hours. The build
+        # command also carries its own `timeout` for the same reason one level down.
+        timeout-minutes: 12
         env:
           REBUILD_KEYS: ${{ inputs.rebuild_keys }}
         run: |
@@ -160,7 +165,9 @@ jobs:
             else
               echo "::error::CENTRE LANE: elgoal fetch FAILED at $(date -u +%H:%M:%SZ); the snapshot states its own age and channels_age_guard will fail on it"
             fi
-            python3 scripts/build_match_center.py
+            # 2026-12-13 (parent): the build gets a wall clock of its own. A step timeout kills the step; this kills
+            # the command and leaves the rest of the attempt (the retry loop, the state writes) able to say why.
+            timeout 420 python3 scripts/build_match_center.py
             # pipeline/commentator_absent.json stopped at 2026-12-09T00:33
             # because nothing in this repo wrote it, and a match missing from it reads as "nobody asked" -
             # the worst state, not the quietest. It now carries one state for every match the centre just

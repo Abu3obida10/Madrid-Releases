@@ -23,9 +23,12 @@ on:
   # workflow_run is the trigger this repo already relies on for the competition tables, so a finished centre run
   # also starts this lane. The gate below keeps it cheap: a workflow_run fire exits at once when a run of this
   # lane succeeded in the last eight minutes, and the window gate still decides whether anything is read.
-  workflow_run:
-    workflows: [refresh-centre]
-    types: [completed]
+  # 2026-12-13 (parent): the workflow_run trigger is gone. It fired this lane on every centre completion (~10 min)
+  # on top of the cron, and `cancel-in-progress: false` does not protect a queued run: GitHub cancels a PENDING run
+  # in the same concurrency group the moment a newer one is queued. Measured: 49137157520 (16:55:50Z) was cancelled
+  # 21 s later when 49137193283 (16:56:11Z) queued, and that one went the same way at 16:58:14Z - every fire behind
+  # the running one was superseded before its first step, so the lane looked idle while it was being restarted.
+  # The cron is the only clock now, and a human can still dispatch one run.
   workflow_dispatch:
     # 2026-12-08: a dispatch may widen the window and the cap. The gate is a cost gate - read only
     # the fixtures whose XI can change in the next quarter of an hour - and it skipped the cycle while XIs were

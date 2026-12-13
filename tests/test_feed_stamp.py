@@ -237,3 +237,33 @@ class TheMirrorMovesWithTheMarker(unittest.TestCase):
         write(self.path, {"updated_at": "2026-12-13T00:00:00Z", "rows": []})
         after = self._write({"updated_at": "2026-12-13T00:00:00Z", "rows": [1]}, (2026, 12, 13, 12, 0, 0))
         self.assertNotIn("generated_at", after)
+
+
+class TheGateRefusesAFrozenMirror(unittest.TestCase):
+    """2026-12-13 (parent): the gate checked the content stamp and not the mirror.
+
+    One rule for every published file: a body that moved while the name the file uses for that instant stood still
+    is refused, whichever of the names the file carries.
+    """
+
+    BEFORE = {"generated_at": "2026-12-11T06:05:48Z", "updated_at": "2026-12-11T06:05:48Z",
+              "content_updated_at": "2026-12-11T06:05:48Z", "rows": [1]}
+    MOVED = {"generated_at": "2026-12-11T06:05:48Z", "updated_at": "2026-12-13T10:46:48Z",
+             "content_updated_at": "2026-12-13T10:46:48Z", "rows": [1, 2]}
+
+    def test_a_body_that_moved_under_a_frozen_generated_at_is_refused(self):
+        with self.assertRaises(AssertionError) as caught:
+            feed_stamp.stamp_gate(self.BEFORE, self.MOVED)
+        self.assertIn("generated_at", str(caught.exception))
+
+    def test_a_body_that_moved_with_generated_at_is_allowed(self):
+        after = dict(self.MOVED, generated_at="2026-12-13T10:46:48Z")
+        self.assertTrue(feed_stamp.stamp_gate(self.BEFORE, after))
+
+    def test_a_file_that_never_carried_generated_at_is_not_refused_for_missing_it(self):
+        before = {k: v for k, v in self.BEFORE.items() if k != "generated_at"}
+        after = {k: v for k, v in self.MOVED.items() if k != "generated_at"}
+        self.assertTrue(feed_stamp.stamp_gate(before, after))
+
+    def test_an_unchanged_body_is_allowed(self):
+        self.assertTrue(feed_stamp.stamp_gate(self.BEFORE, dict(self.BEFORE)))

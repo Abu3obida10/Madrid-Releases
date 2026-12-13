@@ -122,6 +122,15 @@ def stamp_gate(before, after, content=None):
         raise AssertionError(
             'content changed but %s did not move (still %s): a stamp that stands still while the rows move is a '
             'stamp that lies' % (CONTENT_STAMP_FIELD, a))
+    # 2026-12-13 (parent): the same rule for the mirror. A file that names this instant `generated_at` and leaves
+    # that name behind while its rows move answers "is this old?" with a date days behind its own bytes - which is
+    # exactly what channels_frequencies.json did (generated_at 2026-12-11 beside updated_at 2026-12-13). Only a
+    # document that carries the name on both sides is checked: a file that never had it is not missing it.
+    for mirror in MIRROR_FIELDS:
+        if mirror in before and mirror in after and after.get(mirror) == before.get(mirror):
+            raise AssertionError(
+                'content changed but %s did not move (still %s): a mirror that stands still while the rows move '
+                'reads as an old file' % (mirror, after.get(mirror)))
     return True
 
 

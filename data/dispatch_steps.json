@@ -1,0 +1,771 @@
+{
+ "schema": "dispatch-steps/1",
+ "updated_at": "2026-12-13T01:28:24Z",
+ "note": "The one place that says what runs, when, and whether it is working. The worker dispatch list is NOT in this repo: no file in the tree names a worker-side step, so `worker_steps` records that gap instead of pretending to list them. A workflow on GitHub that this file does not name, or a step here with no workflow, is drift and is printed by scripts/dispatch_steps_agree.py - never repaired in silence.",
+ "counts": {
+  "alive": 28,
+  "failing": 17,
+  "never_ran": 2,
+  "manual": 10,
+  "schedule": 40,
+  "steps": 57
+ },
+ "worker_steps": {
+  "known": [],
+  "why_empty": "The Cloudflare-side dispatch list is not in the repository and not in the deployed payload (worker/madrid-live.deployed has no dueAt and no dispatch table). Every patch that says \"this lane now runs on the dispatcher\" is documentation without an effect until the step exists there."
+ },
+ "steps": [
+  {
+   "id": "build-release-apk",
+   "workflow_id": 446634287,
+   "workflow": ".github/workflows/build-release-apk.yml",
+   "schedule": null,
+   "manual_only": false,
+   "in_the_repo": false,
+   "last_run_utc": "2026-12-09T08:28:09Z",
+   "last_conclusion": "failure",
+   "runs": 1,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "freshness-gate",
+   "workflow_id": 449095923,
+   "workflow": ".github/workflows/freshness-gate.yml",
+   "schedule": "*/30 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:05:14Z",
+   "last_conclusion": "failure",
+   "runs": 33,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "guards-worker",
+   "workflow_id": 446528593,
+   "workflow": ".github/workflows/guards-worker.yml",
+   "schedule": "*/30 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T23:58:06Z",
+   "last_conclusion": "failure",
+   "runs": 54,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "match-channels-file",
+   "workflow_id": 447223269,
+   "workflow": ".github/workflows/match-channels-file.yml",
+   "schedule": "5,35 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:01:32Z",
+   "last_conclusion": "failure",
+   "runs": 142,
+   "state": "failing",
+   "failure": {
+    "code": "expected_bytes_stale",
+    "detail": "a test pinned the bytes of a file that now carries content_updated_at; green on the tip when run here, and the next run confirms."
+   }
+  },
+  {
+   "id": "publish-integrity",
+   "workflow_id": 443804215,
+   "workflow": ".github/workflows/publish-integrity.yml",
+   "schedule": "20 3 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T04:47:38Z",
+   "last_conclusion": "failure",
+   "runs": 5,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "read-ys-match-pages",
+   "workflow_id": 448419892,
+   "workflow": ".github/workflows/read-ys-match-pages.yml",
+   "schedule": "0 */12 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:11:19Z",
+   "last_conclusion": "failure",
+   "runs": 5,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "refresh-channels",
+   "workflow_id": 442216511,
+   "workflow": ".github/workflows/refresh-channels.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-06T04:24:43Z",
+   "last_conclusion": "failure",
+   "runs": 10,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "refresh-channels-frequencies",
+   "workflow_id": 444038676,
+   "workflow": ".github/workflows/refresh-channels-frequencies.yml",
+   "schedule": "23 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T00:26:57Z",
+   "last_conclusion": "failure",
+   "runs": 74,
+   "state": "failing",
+   "failure": {
+    "code": "terrestrial_row_carries_a_transponder",
+    "detail": "three Algerian channels are terrestrial in the registry and carry a real transponder; the schema test refuses that pair, and the kind/also_terrestrial decision is still open."
+   }
+  },
+  {
+   "id": "refresh-lane-watch",
+   "workflow_id": 447337079,
+   "workflow": ".github/workflows/refresh-lane-watch.yml",
+   "schedule": "*/10 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T00:43:54Z",
+   "last_conclusion": "failure",
+   "runs": 56,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "refresh-match-details",
+   "workflow_id": 443536430,
+   "workflow": ".github/workflows/refresh-match-details.yml",
+   "schedule": "12,42 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:12:30Z",
+   "last_conclusion": "in_progress",
+   "runs": 278,
+   "state": "failing",
+   "failure": {
+    "code": "banned_domain_in_dropped_field",
+    "detail": "a forbidden host survived inside the record of a dropped value; the publish guard refused the write. Fixed in dd01431ba - the first run after it decides whether the lane publishes again."
+   }
+  },
+  {
+   "id": "refresh-match-scorers",
+   "workflow_id": 443534232,
+   "workflow": ".github/workflows/refresh-match-scorers.yml",
+   "schedule": "23 */2 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T23:24:39Z",
+   "last_conclusion": "failure",
+   "runs": 69,
+   "state": "failing",
+   "failure": {
+    "code": "coverage_below_floor",
+    "detail": "the 84% floor held and the file was not published; the count now uses one counter (41ac79be4), and the remaining mismatches are rows with fewer goals than the score."
+   }
+  },
+  {
+   "id": "renders",
+   "workflow_id": 446634286,
+   "workflow": ".github/workflows/renders.yml",
+   "schedule": null,
+   "manual_only": false,
+   "in_the_repo": false,
+   "last_run_utc": "2026-12-09T08:28:09Z",
+   "last_conclusion": "failure",
+   "runs": 1,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "screens",
+   "workflow_id": 446479720,
+   "workflow": ".github/workflows/screens.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T10:03:34Z",
+   "last_conclusion": "failure",
+   "runs": 17,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "served-vs-committed-full",
+   "workflow_id": 446528594,
+   "workflow": ".github/workflows/served-vs-committed-full.yml",
+   "schedule": "0 3 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T04:33:14Z",
+   "last_conclusion": "failure",
+   "runs": 3,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "stamp-full-audit",
+   "workflow_id": 446363023,
+   "workflow": ".github/workflows/stamp-full-audit.yml",
+   "schedule": "*/30 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:06:35Z",
+   "last_conclusion": "failure",
+   "runs": 186,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "suite",
+   "workflow_id": 446402515,
+   "workflow": ".github/workflows/suite.yml",
+   "schedule": "0 2 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T03:13:34Z",
+   "last_conclusion": "failure",
+   "runs": 3,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "suite-on-branch",
+   "workflow_id": 450910392,
+   "workflow": ".github/workflows/suite-on-branch.yml",
+   "schedule": null,
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T09:14:03Z",
+   "last_conclusion": "failure",
+   "runs": 3,
+   "state": "failing",
+   "failure": {
+    "code": "last_run_failed",
+    "detail": "the latest run failed; see that run log"
+   }
+  },
+  {
+   "id": "backfill-channel-layer",
+   "workflow_id": 443547974,
+   "workflow": ".github/workflows/backfill-channel-layer.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": null,
+   "last_conclusion": null,
+   "runs": 0,
+   "state": "manual"
+  },
+  {
+   "id": "compile-gate",
+   "workflow_id": 446612532,
+   "workflow": ".github/workflows/compile-gate.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": null,
+   "last_conclusion": null,
+   "runs": 0,
+   "state": "manual"
+  },
+  {
+   "id": "cycle-stamp",
+   "workflow_id": 441747763,
+   "workflow": ".github/workflows/cycle-stamp.yml",
+   "schedule": "*/10 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:46Z",
+   "last_conclusion": "pending",
+   "runs": 2440,
+   "state": "alive"
+  },
+  {
+   "id": "dynamic/pages/pages-build-deployment",
+   "workflow_id": 442012913,
+   "workflow": "dynamic/pages/pages-build-deployment",
+   "schedule": null,
+   "manual_only": false,
+   "in_the_repo": false,
+   "last_run_utc": "2026-12-13T01:28:12Z",
+   "last_conclusion": "in_progress",
+   "runs": 17762,
+   "state": "alive"
+  },
+  {
+   "id": "feed-gate",
+   "workflow_id": 443540550,
+   "workflow": ".github/workflows/feed-gate.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:01Z",
+   "last_conclusion": "in_progress",
+   "runs": 2744,
+   "state": "manual"
+  },
+  {
+   "id": "fetch-espn-summary",
+   "workflow_id": 451598568,
+   "workflow": ".github/workflows/fetch-espn-summary.yml",
+   "schedule": "23 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T00:23:16Z",
+   "last_conclusion": "success",
+   "runs": 1,
+   "state": "alive"
+  },
+  {
+   "id": "fetch-fifa-officials",
+   "workflow_id": 451652908,
+   "workflow": ".github/workflows/fetch-fifa-officials.yml",
+   "schedule": "41 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": null,
+   "last_conclusion": null,
+   "runs": 0,
+   "state": "never_ran"
+  },
+  {
+   "id": "guards",
+   "workflow_id": 445127444,
+   "workflow": ".github/workflows/guards.yml",
+   "schedule": "0 */6 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:46Z",
+   "last_conclusion": "pending",
+   "runs": 1444,
+   "state": "alive"
+  },
+  {
+   "id": "identity-rule",
+   "workflow_id": 442573323,
+   "workflow": ".github/workflows/identity-rule.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T08:55:00Z",
+   "last_conclusion": "success",
+   "runs": 14,
+   "state": "manual"
+  },
+  {
+   "id": "kickoff-map",
+   "workflow_id": 442482573,
+   "workflow": ".github/workflows/kickoff-map.yml",
+   "schedule": "37 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:20:55Z",
+   "last_conclusion": "success",
+   "runs": 872,
+   "state": "alive"
+  },
+  {
+   "id": "kickoff-reread",
+   "workflow_id": 446328235,
+   "workflow": ".github/workflows/kickoff-reread.yml",
+   "schedule": "11,41 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T00:46:14Z",
+   "last_conclusion": "success",
+   "runs": 61,
+   "state": "alive"
+  },
+  {
+   "id": "lineups-index-guard",
+   "workflow_id": 451651967,
+   "workflow": ".github/workflows/lineups-index-guard.yml",
+   "schedule": "47 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T00:26:09Z",
+   "last_conclusion": "success",
+   "runs": 2,
+   "state": "alive"
+  },
+  {
+   "id": "link-ys-pages",
+   "workflow_id": 451717431,
+   "workflow": ".github/workflows/link-ys-pages.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": null,
+   "last_conclusion": null,
+   "runs": 0,
+   "state": "manual"
+  },
+  {
+   "id": "live-lane-mirror",
+   "workflow_id": 442216785,
+   "workflow": ".github/workflows/live-lane-mirror.yml",
+   "schedule": "*/5 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:55Z",
+   "last_conclusion": "cancelled",
+   "runs": 2651,
+   "state": "alive"
+  },
+  {
+   "id": "mirror-alerts",
+   "workflow_id": 444827816,
+   "workflow": ".github/workflows/mirror-alerts.yml",
+   "schedule": "*/10 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T00:59:57Z",
+   "last_conclusion": "success",
+   "runs": 88,
+   "state": "alive"
+  },
+  {
+   "id": "referee-from-ys",
+   "workflow_id": 451728303,
+   "workflow": ".github/workflows/referee-from-ys.yml",
+   "schedule": "53 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": null,
+   "last_conclusion": null,
+   "runs": 0,
+   "state": "never_ran"
+  },
+  {
+   "id": "refresh-centre",
+   "workflow_id": 443150988,
+   "workflow": ".github/workflows/refresh-centre.yml",
+   "schedule": "*/10 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:55Z",
+   "last_conclusion": "in_progress",
+   "runs": 2567,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-channels-30",
+   "workflow_id": 443416695,
+   "workflow": ".github/workflows/refresh-channels-30.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:05:56Z",
+   "last_conclusion": "in_progress",
+   "runs": 329,
+   "state": "manual"
+  },
+  {
+   "id": "refresh-channels-live",
+   "workflow_id": 443993938,
+   "workflow": ".github/workflows/refresh-channels-live.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-09T03:16:46Z",
+   "last_conclusion": "cancelled",
+   "runs": 29,
+   "state": "manual"
+  },
+  {
+   "id": "refresh-club-profile",
+   "workflow_id": 444566759,
+   "workflow": ".github/workflows/refresh-club-profile.yml",
+   "schedule": "20 3 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T04:52:09Z",
+   "last_conclusion": "success",
+   "runs": 5,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-commentators",
+   "workflow_id": 442216354,
+   "workflow": ".github/workflows/refresh-commentators.yml",
+   "schedule": "57 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T23:54:41Z",
+   "last_conclusion": "success",
+   "runs": 119,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-competition-tables",
+   "workflow_id": 443317620,
+   "workflow": ".github/workflows/refresh-competition-tables.yml",
+   "schedule": "23 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:01Z",
+   "last_conclusion": "success",
+   "runs": 2504,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-favorites",
+   "workflow_id": 448583383,
+   "workflow": ".github/workflows/refresh-favorites.yml",
+   "schedule": "23 */6 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T19:43:21Z",
+   "last_conclusion": "success",
+   "runs": 9,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-league-scorers-ar",
+   "workflow_id": 442535873,
+   "workflow": ".github/workflows/refresh-league-scorers-ar.yml",
+   "schedule": "51 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:02:03Z",
+   "last_conclusion": "success",
+   "runs": 107,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-league-scorers-eg",
+   "workflow_id": 442532197,
+   "workflow": ".github/workflows/refresh-league-scorers-eg.yml",
+   "schedule": "53 */3 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T22:46:47Z",
+   "last_conclusion": "success",
+   "runs": 56,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-lineups",
+   "workflow_id": 444154683,
+   "workflow": ".github/workflows/refresh-lineups.yml",
+   "schedule": "*/15 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:01Z",
+   "last_conclusion": "pending",
+   "runs": 2276,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-match-table",
+   "workflow_id": 442534294,
+   "workflow": ".github/workflows/refresh-match-table.yml",
+   "schedule": "19 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:46Z",
+   "last_conclusion": "in_progress",
+   "runs": 1341,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-news-ticker",
+   "workflow_id": 443425274,
+   "workflow": ".github/workflows/refresh-news-ticker.yml",
+   "schedule": "*/5 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:59Z",
+   "last_conclusion": "in_progress",
+   "runs": 3349,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-player-stats",
+   "workflow_id": 444567015,
+   "workflow": ".github/workflows/refresh-player-stats.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-09T13:09:21Z",
+   "last_conclusion": "success",
+   "runs": 33,
+   "state": "manual"
+  },
+  {
+   "id": "refresh-prayer-times",
+   "workflow_id": 451050171,
+   "workflow": ".github/workflows/refresh-prayer-times.yml",
+   "schedule": "17 */12 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T13:30:01Z",
+   "last_conclusion": "success",
+   "runs": 2,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-satellite",
+   "workflow_id": 442216863,
+   "workflow": ".github/workflows/refresh-satellite.yml",
+   "schedule": "13,43 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T00:46:16Z",
+   "last_conclusion": "success",
+   "runs": 142,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-stats",
+   "workflow_id": 442459351,
+   "workflow": ".github/workflows/refresh-stats.yml",
+   "schedule": "17,47 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:24:26Z",
+   "last_conclusion": "success",
+   "runs": 456,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-table-maps",
+   "workflow_id": 442530707,
+   "workflow": ".github/workflows/refresh-table-maps.yml",
+   "schedule": "11 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:28:07Z",
+   "last_conclusion": "in_progress",
+   "runs": 1562,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-team-crests",
+   "workflow_id": 446430682,
+   "workflow": ".github/workflows/refresh-team-crests.yml",
+   "schedule": "37 2 * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T04:02:25Z",
+   "last_conclusion": "cancelled",
+   "runs": 4,
+   "state": "alive"
+  },
+  {
+   "id": "refresh-team-numbers",
+   "workflow_id": 444567017,
+   "workflow": ".github/workflows/refresh-team-numbers.yml",
+   "schedule": "23,53 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:07:49Z",
+   "last_conclusion": "success",
+   "runs": 242,
+   "state": "alive"
+  },
+  {
+   "id": "served-vs-committed",
+   "workflow_id": 445025167,
+   "workflow": ".github/workflows/served-vs-committed.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-09T05:42:53Z",
+   "last_conclusion": "success",
+   "runs": 18,
+   "state": "manual"
+  },
+  {
+   "id": "source-probe",
+   "workflow_id": 442474830,
+   "workflow": ".github/workflows/source-probe.yml",
+   "schedule": null,
+   "manual_only": true,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T09:13:07Z",
+   "last_conclusion": "success",
+   "runs": 4,
+   "state": "manual"
+  },
+  {
+   "id": "state-check",
+   "workflow_id": 436630768,
+   "workflow": ".github/workflows/state-check.yml",
+   "schedule": null,
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-13T01:27:46Z",
+   "last_conclusion": "in_progress",
+   "runs": 3980,
+   "state": "alive"
+  },
+  {
+   "id": "telegram-ocr",
+   "workflow_id": 443420037,
+   "workflow": ".github/workflows/telegram-ocr.yml",
+   "schedule": "25 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T23:25:04Z",
+   "last_conclusion": "success",
+   "runs": 80,
+   "state": "alive"
+  },
+  {
+   "id": "ys-backfill",
+   "workflow_id": 443425585,
+   "workflow": ".github/workflows/ys-backfill.yml",
+   "schedule": "20 * * * *",
+   "manual_only": false,
+   "in_the_repo": true,
+   "last_run_utc": "2026-12-12T23:20:26Z",
+   "last_conclusion": "success",
+   "runs": 74,
+   "state": "alive"
+  }
+ ]
+}

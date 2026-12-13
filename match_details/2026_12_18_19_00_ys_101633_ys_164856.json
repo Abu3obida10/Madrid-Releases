@@ -15,7 +15,6 @@
   "goals": "not_played",
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
-  "scorers": "neither_side_has_a_row_in_the_top_scorers",
   "events": "no_events_row_for_this_fixture",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
@@ -24,11 +23,11 @@
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "top_scorer_home": "player_not_in_scorers",
   "top_scorer_away": "player_not_in_scorers",
-  "assists_leader_home": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
   "broadcasts": "no_channel_for_this_fixture: match_satellite_verified.json carries no row for this fixture, so no broadcast is published here",
+  "lineups_home": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
+  "lineups_away": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
   "players.home.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it",
   "players.away.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it"
  },
@@ -260,21 +259,6 @@
     "avg_age": 26.6,
     "market_value_total": 3169824
    },
-   "next_match": {
-    "date": "2026-12-12T19:00:00.000Z",
-    "competition": "CAF Confed Cup",
-    "home": "CR Bélouizdad",
-    "away": "Red Arrows",
-    "is_home": true,
-    "match_url": "not_permitted_source",
-    "value_source_banned_was": {
-     "was": "/matches/cr-belouizdad-vs-red-arrows/9jcdtzu#1000022908",
-     "host_removed": true,
-     "reason": "banned_domain",
-     "at": "2026-12-13T01:26:10Z"
-    },
-    "value_source_banned_host": "www.fotmob.com"
-   },
    "crest": "https://images.fotmob.com/image_resources/logo/teamlogo/101633.png",
    "provenance": {
     "name_latin": {
@@ -385,18 +369,6 @@
      },
      "value_source_banned_host": "www.fotmob.com"
     },
-    "next_match": {
-     "source": "team_blocks/<team id>.json (FotMob team page)",
-     "source_url": "not_permitted_source",
-     "read_at_utc": "2026-12-06T21:36:31Z",
-     "value_source_banned_was": {
-      "was": "/teams/101633/overview",
-      "host_removed": true,
-      "reason": "banned_domain",
-      "at": "2026-12-13T01:26:10Z"
-     },
-     "value_source_banned_host": "www.fotmob.com"
-    },
     "crest": {
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
@@ -412,6 +384,18 @@
      "source": "ar.wikipedia article title",
      "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%AC%D8%B2%D8%A7%D8%A6%D8%B1_%28%D9%85%D8%AF%D9%8A%D9%86%D8%A9%29",
      "read_at_utc": "2026-12-11T02:34:33Z"
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
    },
    "table_full": {
@@ -431,7 +415,78 @@
     "derived": true
    },
    "city_ar": "الجزائر (مدينة)",
-   "city_ar_source": "source"
+   "city_ar_source": "source",
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "ريان أقاسم",
+    "player_latin": "أقاسم",
+    "rank": 6,
+    "value": 1,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "أحمد خالدي",
+      "player_en": "خالدي",
+      "team_ar": "اتحاد العاصمة",
+      "value": 3
+     },
+     {
+      "rank": 2,
+      "player_ar": "أحمد حمودان",
+      "player_en": "حمودان",
+      "team_ar": "الجيش الملكي",
+      "value": 2
+     },
+     {
+      "rank": 2,
+      "player_ar": "جوناثان سواه",
+      "player_en": "سواه",
+      "team_ar": "سينجيدا بلاك ستارز",
+      "value": 2
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-13T01:42:09Z",
+    "derived": true
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "عبد المالك قلالش",
+    "player_latin": "قلالش",
+    "rank": 2,
+    "value": 1,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "مؤيد اللافي",
+      "player_en": "اللافي",
+      "team_ar": "الأهلي طرابلس",
+      "value": 2
+     },
+     {
+      "rank": 2,
+      "player_ar": "آدم النفاتي",
+      "player_en": "النفاتي",
+      "team_ar": "الرجاء البيضاوي",
+      "value": 1
+     },
+     {
+      "rank": 2,
+      "player_ar": "أشرف بنشرقي",
+      "player_en": "بنشرقي",
+      "team_ar": "الأهلي",
+      "value": 1
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-13T01:42:09Z",
+    "derived": true
+   },
+   "next_match_absent": "kickoff_passed"
   },
   "away": {
    "name_latin": "Maniema Union",
@@ -666,7 +721,7 @@
      "source": "365scores game endpoint",
      "key": 4904316,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4904316",
-     "read_at_utc": "2026-12-12T12:26:13Z",
+     "read_at_utc": "2026-12-13T02:11:10Z",
      "had": false
     }
    ],
@@ -703,7 +758,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-12T12:26:52Z",
+ "written_at": "2026-12-13T02:11:24Z",
  "absent_dropped": {
   "status_365.status_id": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) do not state status_365 at all",
   "status_365.value": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) do not state status_365 at all",
@@ -714,13 +769,13 @@
   "data_as_of_absent.channel": "not_stated_by_sources: the sources read this cycle (filgoal page) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "not_stated_by_sources: the sources read this cycle (filgoal page) do not state stopped_removed at all",
   "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
-  "teams.away.next_match.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "teams.away.next_match.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
-  "teams.home.next_match.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "teams.home.next_match.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
   "teams.away.city_ar_absent": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.home.city_ar_source": "source_not_permitted:www.fotmob.com",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "absent_dropped_because.table_full": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) do not state absent_dropped_because at all",
   "form.away.archive.partial": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state form but not this value, so the block is published without it",
@@ -732,10 +787,27 @@
   "players": "probed_empty",
   "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) do not state players at all",
   "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) do not state players at all",
-  "teams.away.city_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
-  "teams.away.city_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it"
+  "teams.away.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.away.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "coaches.home.photo": "source_not_permitted:www.fotmob.com",
+  "scorers": "neither_side_has_a_row_in_the_top_scorers",
+  "status_365": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state none of status_365, so the block is published without it",
+  "teams.away.next_match.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.away": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.competition": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.date": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.home": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.is_home": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.match_url": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state none of absent_dropped_because, so the block is published without it"
  },
- "value_changed_at": "2026-12-12T12:26:52Z",
+ "value_changed_at": "2026-12-13T02:11:24Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -1054,5 +1126,155 @@
     "read_at_utc": "2026-12-11T15:54:42Z"
    }
   ]
+ },
+ "scorers": {
+  "competition_ar": "كأس الكونفيدرالية",
+  "table_size": 20,
+  "table": [
+   {
+    "rank": 1,
+    "player_ar": "أحمد خالدي",
+    "team_ar": "اتحاد العاصمة",
+    "goals": 3
+   },
+   {
+    "rank": 2,
+    "player_ar": "أحمد حمودان",
+    "team_ar": "الجيش الملكي",
+    "goals": 2
+   },
+   {
+    "rank": 2,
+    "player_ar": "جوناثان سواه",
+    "team_ar": "سينجيدا بلاك ستارز",
+    "goals": 2
+   },
+   {
+    "rank": 2,
+    "player_ar": "طاهر محمد طاهر",
+    "team_ar": "الأهلي",
+    "goals": 2
+   },
+   {
+    "rank": 2,
+    "player_ar": "علي معلول",
+    "team_ar": "الصفاقسي",
+    "goals": 2
+   },
+   {
+    "rank": 6,
+    "player_ar": "آدم يوسف",
+    "team_ar": "سينجيدا بلاك ستارز",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "أشرف بنشرقي",
+    "team_ar": "الأهلي",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "أقطاي عبدالله",
+    "team_ar": "الأهلي",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "ألو دومبيا",
+    "team_ar": "ديربان سيتي",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "إدوارد أباتاكي",
+    "team_ar": "مانييما يونيون",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "بني نامبوكا",
+    "team_ar": "مانييما يونيون",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "بوارا ديارا",
+    "team_ar": "الصفاقسي",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "جان كلود",
+    "team_ar": "الأهلي طرابلس",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "جوسنا إبيفاني",
+    "team_ar": "الصفاقسي",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "حمدو الهوني",
+    "team_ar": "الأهلي طرابلس",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "خضر جاي",
+    "team_ar": "بلاك بولز مابوتو",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "داغو تشيبامبا",
+    "team_ar": "بريميرو دي اوجوستو",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "ريان أقاسم",
+    "team_ar": "شباب بلوزداد",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "ريكي باندا",
+    "team_ar": "ريد أروس",
+    "goals": 1
+   },
+   {
+    "rank": 6,
+    "player_ar": "زيدان آلي سيريري",
+    "team_ar": "عزام يونايتد",
+    "goals": 1
+   }
+  ],
+  "sides": {
+   "home": {
+    "team_ar": "شباب بلوزداد",
+    "matched_by": "name",
+    "players": [
+     {
+      "rank": 6,
+      "player_ar": "ريان أقاسم",
+      "goals": 1,
+      "read_at_utc": "2026-12-13T01:42:09Z"
+     }
+    ]
+   },
+   "away": {
+    "team_ar": "مانيما",
+    "matched_by": "name",
+    "players": []
+   }
+  },
+  "detail_source": {
+   "file": "competition_scorers.json",
+   "file_updated_at": "2026-12-13T01:42:08Z",
+   "value_read_at_utc": "2026-12-13T01:42:09Z"
+  }
  }
 }

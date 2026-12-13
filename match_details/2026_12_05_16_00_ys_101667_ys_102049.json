@@ -36,7 +36,9 @@
   "table_full_away": "team_not_in_the_table",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer_away": "player_not_in_scorers",
-  "assists_leader_away": "player_not_in_scorers"
+  "assists_leader_away": "player_not_in_scorers",
+  "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
+  "referee": "source_not_permitted:www.fotmob.com"
  },
  "venue": {
   "name_latin": "Estádio 11 de Novembro",
@@ -801,21 +803,6 @@
     "avg_age": 26.8,
     "market_value_total": 11073497
    },
-   "next_match": {
-    "date": "2026-12-12T20:00:00.000Z",
-    "competition": "Botola Pro",
-    "home": "CODM Meknès",
-    "away": "Raja Casablanca",
-    "is_home": false,
-    "match_url": "not_permitted_source",
-    "value_source_banned_was": {
-     "was": "/matches/codm-meknes-vs-raja-casablanca/9kei9ka#6813268",
-     "host_removed": true,
-     "reason": "banned_domain",
-     "at": "2026-12-13T01:26:09Z"
-    },
-    "value_source_banned_host": "www.fotmob.com"
-   },
    "crest": "https://imgs.ysscores.com/teams/150/6421692794445.png",
    "provenance": {
     "name_latin": {
@@ -926,18 +913,6 @@
      },
      "value_source_banned_host": "www.fotmob.com"
     },
-    "next_match": {
-     "source": "team_blocks/<team id>.json (FotMob team page)",
-     "source_url": "not_permitted_source",
-     "read_at_utc": "2026-12-06T21:36:34Z",
-     "value_source_banned_was": {
-      "was": "/teams/102049/overview",
-      "host_removed": true,
-      "reason": "banned_domain",
-      "at": "2026-12-13T01:26:09Z"
-     },
-     "value_source_banned_host": "www.fotmob.com"
-    },
     "crest": {
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
@@ -1013,7 +988,8 @@
     "computed": false
    },
    "city_ar": "الدار البيضاء",
-   "city_ar_source": "source"
+   "city_ar_source": "source",
+   "next_match_absent": "kickoff_passed"
   }
  },
  "coverage": {
@@ -1021,7 +997,28 @@
    "state": "present"
   },
   "referee": {
-   "state": "present"
+   "state": "checked_absent",
+   "sources": [
+    {
+     "source": "FotMob match page",
+     "key": "2026-12-05|16:00|ys:101667|ys:102049",
+     "url": null,
+     "read_at_utc": "2026-12-06T21:36:55Z",
+     "had": true
+    },
+    {
+     "source": "365scores game endpoint",
+     "key": 4886727,
+     "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4886727",
+     "read_at_utc": "2026-12-13T02:07:28Z",
+     "had": true
+    }
+   ],
+   "not_read": [
+    "filgoal match page",
+    "ysscores match page"
+   ],
+   "reason": "source_not_permitted:www.fotmob.com"
   },
   "round": {
    "state": "present"
@@ -1055,14 +1052,13 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "written_at": "2026-12-12T12:26:52Z",
+ "written_at": "2026-12-13T02:11:24Z",
  "stopped": {
   "fields": [
    "goals",
    "players",
    "teams.away.assists_leader.computed",
    "teams.away.assists_leader.player_is_arabic",
-   "teams.away.table_full.computed",
    "teams.away.top_scorer.computed",
    "teams.away.top_scorer.player_is_arabic"
   ],
@@ -1072,7 +1068,6 @@
    "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
    "teams.away.assists_leader.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
    "teams.away.assists_leader.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-   "teams.away.table_full.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
    "teams.away.top_scorer.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
    "teams.away.top_scorer.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
   }
@@ -1090,11 +1085,10 @@
   "data_as_of_absent.goals": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
   "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)",
-  "teams.away.next_match.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "teams.away.next_match.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.home.next_match.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "teams.home.next_match.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "round": "not_read_this_cycle",
   "player_stats": "outside_resolver_days: the id resolver carries no fixture for 2026-12-05 at all, so no 365 game was proved for this match and its per-player numbers were never asked for",
   "teams.away.assists_leader.assists": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.assists_leader.competition": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
@@ -1105,18 +1099,18 @@
   "teams.away.assists_leader.player_is_arabic": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.assists_leader.player_latin": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.assists_leader.stated_by": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.competition": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.computed": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.draws": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.goal_difference": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.goals_against": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.goals_for": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.losses": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.played": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.points": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.position": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.stated_by": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.table_full.wins": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
+  "teams.away.table_full.competition": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.computed": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.draws": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.goal_difference": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.goals_against": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.goals_for": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.losses": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.played": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.points": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.position": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.stated_by": "source_not_permitted:www.fotmob.com",
+  "teams.away.table_full.wins": "source_not_permitted:www.fotmob.com",
   "teams.away.top_scorer.competition": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.top_scorer.competition_latin": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.top_scorer.computed": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
@@ -1126,29 +1120,50 @@
   "teams.away.top_scorer.player_is_arabic": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.top_scorer.player_latin": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.top_scorer.stated_by": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "referee.country_ar": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state referee but not this value, so the block is published without it",
-  "referee.country_ar_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state referee but not this value, so the block is published without it",
+  "referee.country_ar": "source_not_permitted:www.fotmob.com",
+  "referee.country_ar_source": "source_not_permitted:www.fotmob.com",
   "teams.away.city_ar_absent": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "venue.city_ar": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it",
-  "venue.city_ar_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it",
-  "venue.country_ar": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it",
-  "venue.country_ar_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it",
+  "teams.home.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.home.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "venue.city_ar": "source_not_permitted:www.fotmob.com",
+  "venue.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "venue.country_ar": "source_not_permitted:www.fotmob.com",
+  "venue.country_ar_source": "source_not_permitted:www.fotmob.com",
   "table_full": "team_not_in_the_table",
   "absent_dropped_because.table_full": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state absent_dropped_because at all",
   "players": "not_stated_by_sources: the sources read this cycle state no players for this fixture, so the value the previous build published is not restated without a source that states it",
   "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state players at all",
   "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state players at all",
   "coaches.away.name_ar": "not_stated_by_sources: the match page names the coach in Latin script only; no Arabic name is invented",
-  "coaches.away.name_ar_source_url": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state coaches but not this value, so the block is published without it",
-  "coaches.away.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state coaches but not this value, so the block is published without it",
+  "coaches.away.name_ar_source_url": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "coaches.away.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state coaches but not this value, so the block is published without it",
-  "teams.away.city_ar": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.city_ar_source": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state teams but not this value, so the block is published without it"
+  "teams.away.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.away.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "coaches.home.photo": "source_not_permitted:www.fotmob.com",
+  "coaches.home.superseded": "source_not_permitted:www.fotmob.com",
+  "coaches.home.superseded.name_latin": "source_not_permitted:www.fotmob.com",
+  "coaches.home.superseded.source_kind": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.away": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.competition": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.date": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.home": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.is_home": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.match_url": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "teams.home.next_match.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state none of absent_dropped_because, so the block is published without it"
  },
  "h2h": null,
- "value_changed_at": "2026-12-12T00:48:29Z",
+ "value_changed_at": "2026-12-13T02:11:24Z",
  "score_at_validation": "2-1",
  "channel": {
   "name_ar": "بي إن سبورت 9",
@@ -1350,7 +1365,7 @@
   "value": "الجولة 2",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4886727",
-  "read_at_utc": "2026-12-11T02:37:11Z",
+  "read_at_utc": "2026-12-13T02:07:28Z",
   "note": "composed from the source's roundName and roundNum"
  },
  "player_stats": {

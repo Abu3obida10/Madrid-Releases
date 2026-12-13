@@ -28,6 +28,11 @@
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "broadcasts": "no_channel_for_this_fixture: match_satellite_verified.json carries no row for this fixture, so no broadcast is published here",
+  "lineups_home": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
+  "lineups_away": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
+  "players.away.stars.0.numbers": "not_permitted_source: the numbers beside this name were read from a page this project refuses to publish, and the permitted source states no rating for any player",
+  "players.away.stars.1.numbers": "not_permitted_source: the numbers beside this name were read from a page this project refuses to publish, and the permitted source states no rating for any player",
+  "players.away.stars.2.numbers": "not_permitted_source: the numbers beside this name were read from a page this project refuses to publish, and the permitted source states no rating for any player",
   "players.home.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it",
   "form": "no_block_for_home_side"
  },
@@ -436,12 +441,6 @@
      "photo": "https://images.fotmob.com/image_resources/playerimages/303912.png",
      "country": "Germany",
      "player_id": 303912,
-     "numbers": {
-      "goals": 0,
-      "assists": 3,
-      "contributions": 3,
-      "rating": 7.61
-     },
      "source": "team_blocks/<team id>.json (FotMob team page)",
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
@@ -472,12 +471,6 @@
      "photo": "https://images.fotmob.com/image_resources/playerimages/1210893.png",
      "country": "Croatia",
      "player_id": 1210893,
-     "numbers": {
-      "goals": 6,
-      "assists": 0,
-      "contributions": 6,
-      "rating": 7.38
-     },
      "source": "team_blocks/<team id>.json (FotMob team page)",
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
@@ -500,12 +493,6 @@
      "photo": "https://images.fotmob.com/image_resources/playerimages/602523.png",
      "country": "Germany",
      "player_id": 602523,
-     "numbers": {
-      "goals": 4,
-      "assists": 0,
-      "contributions": 4,
-      "rating": 7.38
-     },
      "source": "team_blocks/<team id>.json (FotMob team page)",
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
@@ -537,7 +524,8 @@
     "at": "2026-12-13T01:26:10Z"
    },
    "value_source_banned_host": "www.fotmob.com",
-   "stars_source": "team block (the source that carries this fixture normally)"
+   "stars_source": "team block (the source that carries this fixture normally)",
+   "numbers_absent": "not_permitted_source: the permitted source publishes no rating, and the page that carried one is excluded"
   },
   "home": {
    "stars_source": "no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it"
@@ -824,7 +812,7 @@
      "source": "365scores game endpoint",
      "key": 4828841,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828841",
-     "read_at_utc": "2026-12-12T12:26:11Z",
+     "read_at_utc": "2026-12-13T02:11:09Z",
      "had": false
     }
    ],
@@ -862,19 +850,19 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-12T12:26:52Z",
+ "value_changed_at": "2026-12-13T02:11:24Z",
  "h2h": null,
  "data_as_of": "2026-12-10T14:10:01Z",
  "data_as_of_absent": {
   "form": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-12T12:26:52Z",
+ "written_at": "2026-12-13T02:11:24Z",
  "absent_dropped": {
-  "players.away.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
+  "players.away.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "players.away.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
-  "teams.away.city_ar": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-  "teams.away.city_ar_source": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "teams.away.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.away.city_ar_source": "source_not_permitted:www.fotmob.com",
   "teams.home.city_ar_absent": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -882,13 +870,21 @@
   "absent_dropped_because.table_full": "not_stated_by_sources: the sources read this cycle (365 page) do not state absent_dropped_because at all",
   "venue.capacity": "not_stated_by_sources: the sources read this cycle (365 page) state venue but not this value, so the block is published without it",
   "venue.country_code": "not_stated_by_sources: the sources read this cycle (365 page) state venue but not this value, so the block is published without it",
-  "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
+  "players.away.stars_source": "source_not_permitted:www.fotmob.com",
   "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
-  "coaches.away.name_ar_source_url": "not_stated_by_sources: the sources read this cycle (365 page) state coaches but not this value, so the block is published without it",
-  "coaches.away.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (365 page) state coaches but not this value, so the block is published without it",
+  "coaches.away.name_ar_source_url": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "coaches.away.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (365 page) state coaches but not this value, so the block is published without it",
-  "teams.home.city_ar": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
+  "teams.home.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.home.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "coaches.away.photo": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "coaches.away.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "players.away.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "players.away.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "players.away.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (365 page) state none of absent_dropped_because, so the block is published without it"
  },
  "form": {
   "away": {

@@ -41,6 +41,10 @@
   "player_stats": "the 365 game finished and states no per-player numbers for this match",
   "venue_365": "not_stated_by_sources: the 365 game names جوهور x دايجيون سيتيزن, not this fixture",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "referee": "source_not_permitted:www.fotmob.com",
+  "players.away.stars.0.numbers": "not_permitted_source: the numbers beside this name were read from a page this project refuses to publish, and the permitted source states no rating for any player",
+  "players.away.stars.1.numbers": "not_permitted_source: the numbers beside this name were read from a page this project refuses to publish, and the permitted source states no rating for any player",
+  "players.away.stars.2.numbers": "not_permitted_source: the numbers beside this name were read from a page this project refuses to publish, and the permitted source states no rating for any player",
   "players.home.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it"
  },
  "renderings": [
@@ -1246,12 +1250,6 @@
      "photo": "https://images.fotmob.com/image_resources/playerimages/523732.png",
      "country": "Korea Republic",
      "player_id": 523732,
-     "numbers": {
-      "goals": 1,
-      "assists": 10,
-      "contributions": 11,
-      "rating": 7.34
-     },
      "source": "team_blocks/<team id>.json (FotMob team page)",
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:36:37Z",
@@ -1274,12 +1272,6 @@
      "photo": "https://images.fotmob.com/image_resources/playerimages/1232490.png",
      "country": "Korea Republic",
      "player_id": 1232490,
-     "numbers": {
-      "goals": 0,
-      "assists": 1,
-      "contributions": 1,
-      "rating": 7.23
-     },
      "source": "team_blocks/<team id>.json (FotMob team page)",
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:36:37Z",
@@ -1302,12 +1294,6 @@
      "photo": "https://images.fotmob.com/image_resources/playerimages/932282.png",
      "country": "Sweden",
      "player_id": 932282,
-     "numbers": {
-      "goals": 2,
-      "assists": 6,
-      "contributions": 8,
-      "rating": 7.08
-     },
      "source": "team_blocks/<team id>.json (FotMob team page)",
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:36:37Z",
@@ -1331,7 +1317,8 @@
     "at": "2026-12-13T01:26:09Z"
    },
    "value_source_banned_host": "www.fotmob.com",
-   "stars_source": "team block (the source that carries this fixture normally)"
+   "stars_source": "team block (the source that carries this fixture normally)",
+   "numbers_absent": "not_permitted_source: the permitted source publishes no rating, and the page that carried one is excluded"
   },
   "home": {
    "stars_source": "no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it"
@@ -1342,7 +1329,34 @@
    "state": "present"
   },
   "referee": {
-   "state": "present"
+   "state": "checked_absent",
+   "sources": [
+    {
+     "source": "FotMob match page",
+     "key": "2026-12-01|12:15|ys:165228|ys:133900",
+     "url": null,
+     "read_at_utc": "2026-12-06T21:36:55Z",
+     "had": true
+    },
+    {
+     "source": "filgoal match page",
+     "key": "2026-12-01|12:15|ys:165228|ys:133900",
+     "url": "https://www.filgoal.com/matches/376740",
+     "read_at_utc": "2026-12-10T13:32:05Z",
+     "had": false
+    },
+    {
+     "source": "365scores game endpoint",
+     "key": 4818581,
+     "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4818581",
+     "read_at_utc": "2026-12-13T02:07:12Z",
+     "had": true
+    }
+   ],
+   "not_read": [
+    "ysscores match page"
+   ],
+   "reason": "source_not_permitted:www.fotmob.com"
   },
   "round": {
    "state": "present"
@@ -1376,7 +1390,7 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "written_at": "2026-12-12T12:26:52Z",
+ "written_at": "2026-12-13T02:11:24Z",
  "absent_dropped": {
   "goals_witness.rule": "not_read_this_cycle",
   "goals_witness.state": "not_read_this_cycle",
@@ -1396,26 +1410,38 @@
   "data_as_of_absent.goals": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
   "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
-  "players.away.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
+  "players.away.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "players.away.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
-  "teams.away.next_match.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.value_source_banned_host": "source_not_permitted:www.fotmob.com",
   "teams.away.next_match.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "referee.country_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it",
   "referee.country_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it",
   "teams.away.city_ar_absent": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "venue.city_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it",
-  "venue.city_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it",
-  "venue.country_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it",
-  "venue.country_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it",
-  "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
+  "teams.home.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.home.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "venue.city_ar": "source_not_permitted:www.fotmob.com",
+  "venue.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "venue.country_ar": "source_not_permitted:www.fotmob.com",
+  "venue.country_ar_source": "source_not_permitted:www.fotmob.com",
+  "players.away.stars_source": "source_not_permitted:www.fotmob.com",
   "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
-  "teams.away.city_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.away.city_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it"
+  "teams.away.city_ar": "source_not_permitted:www.fotmob.com",
+  "teams.away.city_ar_source": "source_not_permitted:www.fotmob.com",
+  "coaches.away.photo": "source_not_permitted:www.fotmob.com",
+  "coaches.away.superseded": "source_not_permitted:www.fotmob.com",
+  "coaches.away.superseded.name_latin": "source_not_permitted:www.fotmob.com",
+  "coaches.away.superseded.source_kind": "source_not_permitted:www.fotmob.com",
+  "coaches.home.photo": "source_not_permitted:www.fotmob.com",
+  "players.away.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "players.away.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "players.away.value_source_banned_was.was": "source_not_permitted:www.fotmob.com",
+  "stats.verified_by_map": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.at": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.host_removed": "source_not_permitted:www.fotmob.com",
+  "teams.away.next_match.value_source_banned_was.was": "source_not_permitted:www.fotmob.com"
  },
  "h2h": null,
- "value_changed_at": "2026-12-12T12:26:52Z",
+ "value_changed_at": "2026-12-13T02:11:24Z",
  "score_at_validation": "3-1",
  "channel": {
   "name_ar": "بي إن سبورت 5",
@@ -1835,5 +1861,14 @@
  },
  "rejected_stop_names": [
   "lineups"
- ]
+ ],
+ "stopped": {
+  "fields": [
+   "referee"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "referee": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+  }
+ }
 }

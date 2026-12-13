@@ -9,6 +9,11 @@ while 41 sampled files all answered 200.
 The proof runs the shipped payload itself, out of worker/madrid-live.deployed, against a stubbed KV and a stubbed
 GitHub - see tests/v1_files_missing_tree.test.mjs for the three states and the assertions. This wrapper is here so
 the repo's test run reaches it; the node test is where the assertions live.
+
+Owner 2026-12-13 (parent 20:48 Cairo): a failed audit answered 200 with ok:false in the body, and a caller that reads
+only the status read a failure as success. The route now answers 503 when the audit failed (503, not 500: the tree is
+an external dependency that is not there, and the caller should retry) and 200 only when it passed. The node test
+asserts the status in all three states.
 """
 import os
 import shutil

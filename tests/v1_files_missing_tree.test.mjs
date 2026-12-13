@@ -14,7 +14,7 @@
 //   C  a fresh tree in KV
 //
 // The assertions are the three things the parent asked about: the verdict, the reason, and whether the unmeasured
-// count is sent at all.
+// count is sent at all - plus the status, after the parent's 20:48Z decision that a failure must not answer 200.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -124,7 +124,7 @@ async function call(tree) {
 {
   stubGitHub(true);
   const { status, body, kv } = await call(null);
-  assert.equal(status, 200, 'the list itself is real and still serves: the status stays 200');
+  assert.equal(status, 503, 'a failed audit is 503: the tree is an external dependency that is not there, and the caller should retry');
   assert.equal(body.ok, false, 'a listing that could not count must not say ok');
   assert.equal(body.complete, false);
   assert.equal(body.audit_ok, false);

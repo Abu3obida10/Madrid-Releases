@@ -84,3 +84,4 @@ commits on `main`, not worker patches, and do not belong in `worker/pending/`.
 It cannot be deleted - `scripts/feed_gate/validate_feeds.py` measures the payload against it and
 `scripts/verify_worker_build.py` reads its build tag - so the answer to a stale meta is to regenerate it, not to
 remove it.
+| 2026-12-13T18:49:29Z | publisher | files-503-on-failed-audit: `/v1/files` answered 200 with `ok:false` in the body when the audit could not read the repo tree, so a caller that reads only the status read a failure as success. 503 (not 500: the tree is an external dependency that is not there, and the caller should retry) whenever the audit failed, 200 only when it passed. The only in-repo caller, `check_served_matches_committed.py`, already catches every exception from this route and reports `could_not_read` - nothing compared, nothing claimed - so it needed no change. Only `worker.js` changed | `2df15bf67a8384ba` |

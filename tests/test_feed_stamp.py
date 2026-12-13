@@ -168,3 +168,34 @@ class WhichCodeWroteIt(unittest.TestCase):
         write(path, {"updated_at": "2026-12-09T00:00:00Z", "rows": []})
         changed, _stamp = feed_stamp.save_feed(path, json.load(open(path)))
         self.assertNotIn("built_from_sha", json.load(open(path)))
+
+
+class TheReadClockSaysWhenTheSourceWasRead(unittest.TestCase):
+    """2026-12-13 (parent): team_crests.json fetched ysscores pages and published only `generated_utc`, which is
+    when the file was written. The read-at guard accepts that spelling, so the file passed a check it should have
+    failed. The clock now comes from the read, and a run that read nothing keeps the clock of the read it still
+    carries instead of moving it forward."""
+
+    def test_the_clock_is_the_read_not_the_build(self):
+        doc = feed_stamp.stamp_read_clock({}, "2026-12-13T16:40:00Z")
+        self.assertEqual(doc[feed_stamp.READ_CLOCK_FIELD], "2026-12-13T16:40:00Z")
+
+    def test_a_run_that_read_nothing_keeps_the_previous_read_clock(self):
+        doc = feed_stamp.stamp_read_clock({}, None, previous="2026-12-13T15:00:00Z")
+        self.assertEqual(doc[feed_stamp.READ_CLOCK_FIELD], "2026-12-13T15:00:00Z")
+
+    def test_no_read_and_no_previous_is_null_never_the_build_clock(self):
+        doc = feed_stamp.stamp_read_clock({}, None)
+        self.assertIn(feed_stamp.READ_CLOCK_FIELD, doc)
+        self.assertIsNone(doc[feed_stamp.READ_CLOCK_FIELD])
+
+    def test_the_reads_and_the_failures_are_carried(self):
+        doc = feed_stamp.stamp_read_clock(
+            {}, "2026-12-13T16:40:00Z",
+            reads={'ok': 3, 'failed': 1},
+            failures=[{'url': 'https://example.invalid/t/1/', 'reason': 'HTTP Error 403: Forbidden'}])
+        self.assertEqual(doc['reads_this_run'], {'ok': 3, 'failed': 1})
+        self.assertEqual(doc['read_failures'][0]['reason'], 'HTTP Error 403: Forbidden')
+
+    def test_a_non_dict_is_returned_untouched(self):
+        self.assertEqual(feed_stamp.stamp_read_clock([], "2026-12-13T16:40:00Z"), [])

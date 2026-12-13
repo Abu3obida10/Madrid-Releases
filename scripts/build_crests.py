@@ -29,22 +29,41 @@ T0 = time.time()
 BUDGET = int(os.environ.get('CRESTS_BUDGET', '75'))  # seconds of network time per run; past it no new fetches start, the build finalizes with what it has (cached crests stay, the rest resume next cycle)
 OVER = False
 
+# 2026-12-13 (parent): this file is written from network reads (ysscores team pages) and published with only
+# `generated_utc`, which is when the file was WRITTEN. Every attempt now lands in READS - how many answered, when
+# the last one did, and why the ones that did not answer failed - so the file can say which read produced it.
+READS = {'ok': 0, 'failed': 0, 'last_ok': None, 'errors': {}}
+
+
+def _z():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
 def fetch(url):
     global OVER
+    orig = url
     if time.time() - T0 > BUDGET:
         OVER = True
+        READS['errors'][orig] = 'budget_exhausted'
         return None
     url = urllib.parse.quote(url, safe=":/?#[]@!$&'()*+,;=%")
     req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
-            return r.read().decode('utf-8', 'replace')
-    except Exception:
+            body = r.read().decode('utf-8', 'replace')
+        READS['ok'] += 1
+        READS['last_ok'] = _z()
+        return body
+    except Exception as e:  # noqa: BLE001 - a failed read is a fact to publish, not a crash
+        READS['failed'] += 1
+        READS['errors'][orig] = (str(e) or e.__class__.__name__)[:120]
         return None
 
 teams = {}  # ys_id -> {name_ar, name_latin, crest, crest_source}
+PREV = {}
 try:  # previous map as the base: ids/crests are stable, harvests only fill gaps
-    for pt in json.load(open(OUT)).get('teams', []):
+    PREV = json.load(open(OUT))
+    for pt in (PREV.get('teams') or []):
         if pt.get('ys_team_id'):
             teams[pt['ys_team_id']] = dict(pt)
 except Exception:
@@ -153,11 +172,16 @@ for tid, t in teams.items():
     if time.time() - T0 > BUDGET:
         OVER = True
         break
-    html = fetch(f'https://www.ysscores.com/ar/team/{tid}/')
+    _team_url = f'https://www.ysscores.com/ar/team/{tid}/'
+    html = fetch(_team_url)
     time.sleep(5.0)  # ysscores pace: >= 5s between requests, stop the day on 403/429
     fetched += 1
     if not html:
         nologo[tid] = now_epoch
+        # the row keeps the crest it had, and says which read failed for it: a row that was read and answered
+        # nothing must not look like a row nobody asked about.
+        if READS['errors'].get(_team_url):
+            t['crest_read_error'] = READS['errors'][_team_url]
         continue
     m = re.search(r'<meta property="og:image" content="([^"]+)"', html)
     if m and 'imgs.ysscores.com' in m.group(1):
@@ -348,6 +372,16 @@ doc = {
 # marker, not a line of its own here - two writers with their own copy of a rule is how one definition becomes
 # three that disagree.
 feed_stamp.stamp_generated(doc)
+# 2026-12-13 (parent): and the stamp of the READ, not of the write. The guard accepts `generated_utc` as a stand-in,
+# which is how this file passed a check it should have failed. When this run read nothing, the clock stays at the
+# read that produced the data still carried here; the failures say which reads were attempted and answered nothing.
+feed_stamp.stamp_read_clock(
+    doc,
+    READS['last_ok'],
+    reads={'ok': READS['ok'], 'failed': READS['failed'], 'budget_seconds': BUDGET, 'over_budget': OVER},
+    failures=[{'url': u, 'reason': r} for u, r in list(READS['errors'].items())[:20]],
+    previous=(PREV.get(feed_stamp.READ_CLOCK_FIELD) if isinstance(PREV, dict) else None),
+)
 with open(OUT, 'w', encoding='utf-8') as f:
     json.dump(doc, f, ensure_ascii=False, indent=1)
 

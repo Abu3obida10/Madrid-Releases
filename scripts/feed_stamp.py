@@ -47,6 +47,29 @@ def stamp_generated(doc):
     return doc
 
 
+def stamp_read_clock(doc, read_at, reads=None, failures=None, previous=None):
+    """Write when the source behind this file was last read, and what this run's reads returned.
+
+    Owner 2026-12-13 (parent): `team_crests.json` fetches ysscores team pages over the network and published with
+    only `generated_utc`, which is when the file was WRITTEN. The read-at guard accepts that spelling, so the file
+    passed a check it should have failed: a build stamp standing in for a read stamp says the source was read when
+    only the file was saved.
+
+    `read_at` is the last successful source read in this run. A run that read nothing keeps the clock of the read
+    that produced the data it still carries (`previous`) - never the build clock, because that would move the read
+    stamp forward without a read. `failures` are the reads that were attempted and answered nothing, each with its
+    reason, so a file that keeps an old value says which read failed instead of looking quiet.
+    """
+    if not isinstance(doc, dict):
+        return doc
+    doc[READ_CLOCK_FIELD] = read_at or previous or None
+    if reads is not None:
+        doc['reads_this_run'] = dict(reads)
+    if failures is not None:
+        doc['read_failures'] = list(failures)
+    return doc
+
+
 def _without_read_clock(doc):
     """The document without its read clock. `save_feed` compares this, so a read that found nothing new does not move
     the marker; `body()` keeps the clock, so a commit that moves only it is still a commit worth making."""

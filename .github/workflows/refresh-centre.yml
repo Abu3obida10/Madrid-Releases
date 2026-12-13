@@ -134,7 +134,7 @@ jobs:
         # which is what a silently dead runner looks like. A step timeout does not prevent that death; it turns it
         # into a failure, and a failure releases the concurrency group that a hang holds for hours. The build
         # command also carries its own `timeout` for the same reason one level down.
-        timeout-minutes: 12
+        timeout-minutes: 6
         env:
           REBUILD_KEYS: ${{ inputs.rebuild_keys }}
         run: |
@@ -142,13 +142,13 @@ jobs:
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          # 2026-12-07 17:01Z: three attempts at 5s and 20s all lost, every one to "fetch first" - other
-          # lanes pushed inside the same minute (news, lineups, the publisher) and the centre went stale with
-          # fixtures inside the hour. The build takes about 40 seconds, so a lane that rebuilds once per
-          # attempt cannot win by trying more often: the budget is six attempts and the backoff outlasts a
-          # five-minute news burst, the last one waiting a full minute.
-          for i in 1 2 3 4 5 6; do
-            if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
+          # Owner 2026-12-13 (parent): fail fast. Six attempts with a one-minute tail is twelve minutes of rebuilding
+          # into a tip four lanes are pushing to every few seconds - measured today: run 49078548299 spent 12
+          # minutes here and was killed by the step timeout having published nothing, and the next scheduled run
+          # four minutes later takes the new tip anyway. Two attempts, one short wait, then fail and let the next
+          # run have it. The cost of a lost race is now one cycle, not twelve minutes of a dead run.
+          for i in 1 2; do
+            if [ "$i" -gt 1 ]; then sleep 5; fi
             git fetch -q origin main && git reset -q --hard origin/main
             # 2026-12-11 (parent): the `|| echo` came off. A reader that fails and prints a sentence is a reader
             # nobody can see failing: this lane published nothing for three hours behind a green run, and the
@@ -277,5 +277,5 @@ jobs:
             git reset -q --hard HEAD^
             sleep 5
           done
-          echo "::error::centre could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          echo "::error::centre could not push after 2 attempts (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1

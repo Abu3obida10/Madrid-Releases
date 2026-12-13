@@ -3102,6 +3102,95 @@ can read is the same as no number. The leaves stay in the document; they are onl
 """
 
 
+DIAGNOSTIC_LEAF = re.compile(r'/(cross_check|conflict|published_table)(/|$)')
+"""Paths under this branch are the builder's own cross-check record, not the competition's table.
+
+2026-12-13: `competition_standings.json` was refused for 51 consecutive attempts (02:31:55Z-09:18:51Z) with
+`non_null` 31833 against a published 32068, and every one of the 235 leaves it would have lost was under this
+branch: the 365-to-ys conflict records and the cross-check detail. The standings rows were intact - 1270 rows on
+both sides, 1244 identical, 26 differing, 0 lost - and the read was fresher than the published file, so the guard
+held back the better copy for seven hours while the screen showed older numbers. A count that mixes a diagnostic
+record with a table row cannot tell a lost cross-check from a lost club.
+"""
+
+
+HEALTH_REFUSED = os.path.join(ROOT, 'health', 'refused')
+"""Where a build's own lost cross-check is recorded. A module name, not a literal, so a test writes to a temp dir."""
+
+
+def diagnostic_paths(doc):
+    """Every non-null leaf path that sits under the builder's own cross-check record."""
+    out = set()
+
+    def walk(o, prefix=''):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if prefix == '' and k == 'write_attempt':
+                    continue
+                walk(v, prefix + '/' + str(k))
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, prefix + '/' + str(i))
+        elif o is not None and DIAGNOSTIC_LEAF.search(prefix):
+            out.add(prefix)
+    walk(doc)
+    return out
+
+
+def note_diagnostic_loss(path, lost, doc):
+    """Record a lost cross-check on its own file, so the guard can publish the table and still not be silent.
+
+    The tables are the data; the cross-check is how they were verified. Losing the second is a failure and is
+    written down as one - but it is not a reason to hold back rows the source just answered with. The record lands
+    beside the refusal copy in `health/refused/`, so a run that lost its cross-check leaves a file a person can read
+    instead of one line in a log.
+    """
+    out_dir = HEALTH_REFUSED
+    out_path = os.path.join(out_dir, os.path.basename(path) + '.diagnostics.json')
+    at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    # 2026-12-13 (parent): one lost cross-check is an odd cycle; three in a row is the cross-check itself being
+    # broken, and by then nothing is verifying the tables at all. The record carries the streak so the difference
+    # is a number on a file, not a memory: the same run that publishes the rows raises ::error:: on the third.
+    previous = {}
+    try:
+        with open(out_path, encoding='utf-8') as f:
+            previous = json.load(f) or {}
+    except (OSError, ValueError):
+        previous = {}
+    streak = int(previous.get('lost_in_consecutive_runs') or 0) + 1
+    rec = {'at': at,
+           'file': os.path.basename(path),
+           'leaves_lost': len(lost),
+           'first_lost_at': previous.get('first_lost_at') or at,
+           'lost_in_consecutive_runs': streak,
+           'paths': lost[:40],
+           'note': ('this build lost the cross-check record below and published the table anyway; the leaves are '
+                    'counted here instead of refusing the file, because the table rows were not what went missing. '
+                    'Three runs in a row is the cross-check itself being broken, and is reported as an error')}
+    level = 'error' if streak >= 3 else 'warning'
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(out_path, 'w', encoding='utf-8') as f:
+            json.dump(rec, f, ensure_ascii=False, indent=1, sort_keys=False)
+        print('::%s::%s lost %d cross-check leaf/leaves and published the table; %d run(s) in a row since %s, '
+              'recorded in %s' % (level, os.path.basename(path), len(lost), streak, rec['first_lost_at'], out_path))
+    except OSError as e:                            # noqa: BLE001
+        print('::%s::%s lost %d cross-check leaf/leaves; the record could not be written: %s'
+              % (level, os.path.basename(path), len(lost), e))
+    return rec
+
+
+def clear_diagnostic_loss(path):
+    """A run that lost no cross-check ends the streak: the record goes, so the next loss starts at one again."""
+    out_path = os.path.join(HEALTH_REFUSED, os.path.basename(path) + '.diagnostics.json')
+    try:
+        os.remove(out_path)
+        print('%s: the cross-check record came back whole; the streak record is cleared'
+              % os.path.basename(path))
+    except OSError:
+        pass
+
+
 def data_leaves_only(paths, churn_pairs=(), on_disk=None):
     """The undeclared leaves that are the competition's data, with the builder's own bookkeeping left out.
 
@@ -3456,6 +3545,7 @@ def write(path, doc, guard=True):
     # generated_utc. The stamp is written here, once, for every output rather than beside each json.dump.
     feed_stamp.stamp_generated(doc)
     on_disk = None
+    diag_lost = []                  # guard=False (a test seeding a file) has no on-disk copy to lose a leaf from
     if guard and os.path.exists(path):
         on_disk = json.load(open(path, encoding='utf-8'))
         # 2026-12-13 (parent): the stamp is a leaf like any other, so it has to be on both sides of the comparison or
@@ -3519,6 +3609,14 @@ def write(path, doc, guard=True):
             record_refusal(path, doc, raw_before, after)
             return False
         before = nonnull(on_disk)
+        # 2026-12-13: the totals above are recorded, but the refusal is decided on the table rows alone. The
+        # cross-check leaves are counted and reported by note_diagnostic_loss below; counting them here refused a
+        # build whose standings rows were all present because its verification record came back thinner.
+        diag_before = diagnostic_paths(on_disk)
+        diag_after = diagnostic_paths(doc)
+        data_before = before - len(diag_before)
+        data_after = after - len(diag_after)
+        diag_lost = sorted(diag_before - diag_after)
         if folds:
             print('%s: %d folded key(s) resolved into the key that carries their rows before the guard counted '
                   '(%d -> %d leaves)' % (os.path.basename(path), folds, raw_before, before))
@@ -3533,7 +3631,9 @@ def write(path, doc, guard=True):
             print('REFUSING to write %s: %s' % (os.path.basename(path), _drops['reason']))
             record_refusal(path, doc, before, after, drops=_drops)
             return False
-        print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
+        print('%s non-null %d -> %d (%+d); table rows %d -> %d (%+d), cross-check %d -> %d'
+              % (os.path.basename(path), before, after, after - before,
+                 data_before, data_after, data_after - data_before, len(diag_before), len(diag_after)))
         # a shorter list or a row that lost its Arabic name is a loss; a list that only changed members is churn
         # Pipeline parent 2026-12-11: churn is measured BEFORE the refusal decision, not in the branch that runs
         # once nothing was lost. It used to run only in the else, so a list that kept its length while three named
@@ -3548,7 +3648,7 @@ def write(path, doc, guard=True):
         if lost:
             saved = (identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
                      + _drops['declared_leaves'])
-            if saved and after + saved >= before:
+            if saved and data_after + saved >= data_before:
                 print('%s: %d leaf/leaves lighter (%d -> %d), and %d of those belong to rows that are byte-identical '
                       'to a row the surviving entry still carries, so this is not a thinning'
                       % (os.path.basename(path), before - after, before, after, min(saved, before - after)))
@@ -3561,12 +3661,14 @@ def write(path, doc, guard=True):
         else:
             for line in churn_lines + conflict_lines:
                 print('%s: %s' % (os.path.basename(path), line))
-            if (after < before and after + churn_leaves_allowed + churn_records_retired + conflicts_retired
+            if (data_after < data_before
+                    and data_after + churn_leaves_allowed + churn_records_retired + conflicts_retired
                     + identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
-                    + _drops['declared_leaves'] < before):
+                    + _drops['declared_leaves'] < data_before):
                 print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn, '
                       '%d by a retired churn record, %d by a retired conflict record'
-                      % (before, after, churn_leaves_allowed, churn_records_retired, conflicts_retired))
+                      % (data_before, data_after, churn_leaves_allowed, churn_records_retired,
+                         conflicts_retired))
                 name_undeclared(_drops)
                 record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
                 return False
@@ -3574,6 +3676,10 @@ def write(path, doc, guard=True):
                 named = record_list_churn(doc, on_disk)
                 print('%s: %d list(s) kept their length and changed members (%d leaf/leaves accounted for); '
                       'named in list_churn' % (os.path.basename(path), churn_lists, churn_leaves_allowed))
+    if diag_lost:
+        note_diagnostic_loss(path, diag_lost, doc)
+    elif on_disk is not None:
+        clear_diagnostic_loss(path)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)

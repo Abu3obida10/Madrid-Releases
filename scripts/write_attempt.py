@@ -41,21 +41,11 @@ import json
 import os
 import time
 
-# 2026-12-13 (parent): `record_refusal` has written the refused document to `health/refused/` since this morning and
-# named the repository root as `ROOT`, which this module never defined. Every refusal therefore raised
-# `NameError: name 'ROOT' is not defined` instead of recording itself - and because the first step of the competition
-# lane is its guard tests, that one name stopped the whole lane before the build: `competition_standings.json` sat
-# seven hours old on the app's standings screen while every run after it was skipped. A refusal recorder that cannot
-# record is worse than no recorder: it freezes the file and the log blames a test.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-# 2026-12-13 (parent): `record_refusal` has written the refused document to `health/refused/` since this morning and
-# named the repository root as `ROOT`, which this module never defined. Every refusal therefore raised
-# `NameError: name 'ROOT' is not defined` instead of recording itself - and because the first step of the competition
-# lane is its guard tests, that one name stopped the whole lane before the build: `competition_standings.json` sat
-# seven hours old on the app's standings screen while every run after it was skipped. A refusal recorder that cannot
-# record is worse than no recorder: it freezes the file and the log blames a test.
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 2026-12-13: `record_refusal` wrote the refused document under `health/refused/` through a name this module never
+# defined, so the copy raised NameError after the refusal block had already landed: the counter climbed on the file
+# while the evidence the block points at was never refreshed (the kept copy on main was from 06:33Z while the file
+# carried 51 refusals), and `except OSError` did not catch it. The path belongs to the module that writes it.
 
 KEY = 'write_attempt'
 # The keys a reader may rely on being present, in the order they read them. `before` and `refusals` are written only

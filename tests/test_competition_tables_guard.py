@@ -78,10 +78,21 @@ class Write(unittest.TestCase):
         new = {'competitions': {'c': comp([row('أ', crest=None), row('ب')])}}
         self.assertFalse(bct.write(self.path, new))
 
-    def test_an_emptied_diagnostic_list_is_refused_too(self):
-        # the guard has no exceptions: a build that loses the diff list is refused like any other loss
+    def test_an_emptied_diagnostic_list_publishes_and_records_its_loss(self):
+        # 2026-12-13 (parent): the diff and cross-check branches are how the table was verified, not the table. This
+        # replaces the 2026-12-07 rule that the guard carries no field exceptions: the exception is the diagnostic
+        # branch and it is not silent - the table publishes and the lost leaves are written to health/refused/.
+        # Measured cause: `competition_standings.json` was refused 51 times between 02:31:55Z and 09:18:51Z over
+        # 235 lost cross-check leaves while all 1270 table rows were present, so the screen showed a 7-hour-old copy.
         self.put({'competitions': {'c': comp([row('أ')], diff=['أ: points published 9, 365 now 10'] * 3)}})
-        self.assertFalse(bct.write(self.path, {'competitions': {'c': comp([row('أ')])}}))
+        kept = tempfile.mkdtemp()
+        bct.HEALTH_REFUSED = kept
+        self.assertTrue(bct.write(self.path, {'competitions': {'c': comp([row('أ')])}}))
+        rec = json.load(open(os.path.join(kept, 'competition_standings.json.diagnostics.json'), encoding='utf-8'))
+        self.assertEqual(rec['leaves_lost'], 3)
+        self.assertEqual(rec['lost_in_consecutive_runs'], 1)
+        self.assertEqual(rec['first_lost_at'], rec['at'])
+        self.assertTrue(all('published_table/diff' in p for p in rec['paths']))
 
     def test_a_lost_stat_cell_is_still_refused(self):
         self.put({'competitions': {'c': comp([row('أ', points=10)])}})

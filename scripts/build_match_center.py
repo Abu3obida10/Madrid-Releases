@@ -2268,7 +2268,17 @@ def merge_scope_dropped(prev_rows, dropped, centre_keys):
         key = row.get('match_key')
         if not key or key in (centre_keys or ()):
             continue
-        merged[key] = row
+        # Owner 2026-12-13 (parent 03:39): `at_utc` is when the row was dropped, not when this cycle ran. The row is
+        # re-dropped every cycle, so taking the new row wholesale moved 246 timestamps and `generated_at` on every
+        # build - the file changed on every run while nothing about it had changed, which leaves the tree dirty and
+        # makes every diff noise. The first drop time stands; the rest of the row still comes from this cycle, so a
+        # corrected reason or competition name still lands.
+        fresh = row
+        kept_at = (merged.get(key) or {}).get('at_utc')
+        if kept_at and fresh.get('at_utc') != kept_at:
+            fresh = dict(fresh)
+            fresh['at_utc'] = kept_at
+        merged[key] = fresh
     return [merged[k] for k in sorted(merged)]
 
 

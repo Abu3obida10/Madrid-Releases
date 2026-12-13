@@ -241,10 +241,29 @@ while : ; do
         # cleanly the built file survives and nothing is rebuilt. Only a rebase that actually conflicts sends the
         # caller back to a rebuild (exit 4), which is the case PUSH_NO_REBASE was written for.
         if ! git rebase -q origin/main 2>/tmp/push-rebase.err; then
-          git rebase --abort 2>/dev/null || true
-          echo "rebuild needed: the rebase onto origin/main conflicted, so the caller rebuilds on the new tip" >&2
-          echo "rebuild needed: origin/main is $(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?') commit(s) ahead" >&2
-          exit 4
+          # Owner 2026-12-13 (parent): a conflict in `state.json` alone is not a conflict in the build. That file is
+          # the lane's own bookkeeping, rewritten by this build beside the file it is pushing, so a rebase that stops
+          # only on it can be finished by keeping the copy this build wrote (`--theirs` is the commit being replayed)
+          # and continuing. Measured on refresh-centre run 49082101641: two attempts thrown away over a state.json
+          # conflict and the centre stayed at 06:43:45Z while every rebuild lost the same race. Any other conflicted
+          # path is a real conflict in something a rebuild cannot redo by itself, and still sends the caller back.
+          _conflicted=$(git diff --name-only --diff-filter=U 2>/dev/null | tr '\n' ' ')
+          if [ "$(echo $_conflicted | tr -d ' ')" = "state.json" ]; then
+            git checkout --theirs -- state.json 2>/dev/null || git checkout --theirs state.json
+            git add -- state.json
+            if GIT_EDITOR=true git rebase --continue >/dev/null 2>&1; then
+              echo "push: resolved a state.json-only conflict on the copy this build wrote and continued the rebase" >&2
+            else
+              git rebase --abort 2>/dev/null || true
+              echo "rebuild needed: the rebase onto origin/main conflicted again after state.json was resolved" >&2
+              exit 4
+            fi
+          else
+            git rebase --abort 2>/dev/null || true
+            echo "rebuild needed: the rebase onto origin/main conflicted in ${_conflicted:-an unnamed path}, so the caller rebuilds on the new tip" >&2
+            echo "rebuild needed: origin/main is $(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?') commit(s) ahead" >&2
+            exit 4
+          fi
         fi
       fi
     elif ! git rebase -q origin/main 2>/tmp/push-rebase.err; then

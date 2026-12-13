@@ -147,7 +147,7 @@ jobs:
           # minutes here and was killed by the step timeout having published nothing, and the next scheduled run
           # four minutes later takes the new tip anyway. Two attempts, one short wait, then fail and let the next
           # run have it. The cost of a lost race is now one cycle, not twelve minutes of a dead run.
-          for i in 1 2; do
+          for i in 1 2 3; do
             if [ "$i" -gt 1 ]; then sleep 5; fi
             git fetch -q origin main && git reset -q --hard origin/main
             # 2026-12-11 (parent): the `|| echo` came off. A reader that fails and prints a sentence is a reader
@@ -277,5 +277,5 @@ jobs:
             git reset -q --hard HEAD^
             sleep 5
           done
-          echo "::error::centre could not push after 2 attempts (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          echo "::error::centre could not push after 3 attempts (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1

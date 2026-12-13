@@ -104,6 +104,11 @@ jobs:
         # 2026-12-13 (parent 03:55Z): the card matches by id and the ticker by name, so a row with names and no ids
         # shows in the strip and not on the card. A gap is allowed; a gap with no refusal record on the row is not.
         scripts/check_team_ids.py --enforce
+        # 2026-12-13 (parent 03:42): the events lane's own cycle counters. A big carried file says nothing about what
+        # this run read: candidates, built_this_run and skipped_budget have to account for the rows the run actually
+        # read, or the file is being republished rather than rebuilt. It takes the file as an argument, so it needs a
+        # line of its own rather than a bare name - which is why it sat unwired until now.
+        scripts/check_match_events_cycle.py match_events.json
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

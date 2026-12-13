@@ -73,6 +73,13 @@ jobs:
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:
+      # 2026-12-13 (parent): the gate had no checkout, so the rule it calls was never on disk: python printed
+      # "can't open file .../one_build_at_a_time.py", the `!` read that as "an older run is building", and every
+      # run from 49130357574 on left without building while reporting success. A guard that cannot find its own
+      # rule is not a guard; it is a skip with a green tick.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,11 +100,16 @@ jobs:
             # heredoc terminator to satisfy YAML and bash never saw it, so the gate itself failed and the lane
             # went red every three minutes (runs 49128783579 to 49130037299). scripts/one_build_at_a_time.py is
             # the same rule, under test, and it exits 1 when an older run is building.
-            if ! older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json); then
+            rc=0
+            older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json) || rc=$?
+            if [ "$rc" = "1" ]; then
               echo "$older"
               echo "an older run of this workflow is already building this file - this run leaves without building"
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
+            fi
+            if [ "$rc" != "0" ]; then
+              echo "::warning::the older-run check exited $rc - building anyway rather than skipping on a broken check"
             fi
             echo "$older"
           else

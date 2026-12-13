@@ -149,6 +149,11 @@ jobs:
         # reported as switched off today because it was measured through a pipe, and a false alarm about a
         # guard costs the same trust as a missed one. Names the file and the line, and fails.
         scripts/exit_after_pipe.py
+        # 2026-12-13 (parent): a `check()` that returns a count and has no reader that stops is a guard that is
+        # off. `derived_fields.check()` printed `::error::` on every build and `build_match_center` wrote the file
+        # anyway; the red became part of the log. This names every count-returning check in scripts/ and fails on
+        # the one nothing stops on - a new one nobody recorded fails too.
+        scripts/check_count_is_read.py
         # 2026-12-11 (state contract §13, one level down): every published lineup shard is named by the index. 232
         # entries named a file whose own match_key was the old slug form, and 3 shards no entry named at all - a
         # shard the index does not name is a shard no screen can open. Prints claimed / verified / not_read.

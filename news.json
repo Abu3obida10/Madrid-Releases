@@ -1,12 +1,12 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-13T12:58:03Z",
- "refreshed_at": "2026-12-13T12:58:03Z",
- "built_from_sha": "0abaf53334b8efa6d95bd1f12c0a3e32ace1ec64",
- "newest_item_at": "2026-12-13T12:55:25Z",
- "oldest_item_at": "2026-12-13T10:58:00Z",
- "oldest_item_age_minutes": 120,
+ "updated_at": "2026-12-13T13:01:32Z",
+ "refreshed_at": "2026-12-13T13:01:32Z",
+ "built_from_sha": "c221daf9f0830ff4e3e590c640f38c1857b4d6c8",
+ "newest_item_at": "2026-12-13T13:00:19Z",
+ "oldest_item_at": "2026-12-13T11:02:00Z",
+ "oldest_item_age_minutes": 119,
  "displayed_past_window": 0,
  "displayed_outside_fresh": 0,
  "fresh_window_minutes": 240,
@@ -30,42 +30,30 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-13T12:58:03Z",
+  "checked_at": "2026-12-13T13:01:32Z",
   "mirror_cache": {
-   "elwatannews": {
-    "checked_at": "2026-12-13T12:29:57Z",
-    "newest": "2026-12-13T09:36:33Z",
-    "publishable_newest": null,
-    "builds_since": 5
-   },
    "yallakora": {
     "checked_at": "2026-12-13T12:41:24Z",
     "newest": "2026-12-13T11:19:00Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "kooora": {
     "checked_at": "2026-12-13T12:41:24Z",
     "newest": "2026-12-13T11:46:12Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "btolat": {
     "checked_at": "2026-12-13T12:41:24Z",
     "newest": "2026-12-13T12:08:26Z",
     "publishable_newest": null,
-    "builds_since": 3
-   },
-   "alarabiya_sport": {
-    "checked_at": "2026-12-13T12:58:03Z",
-    "newest": "2026-12-13T11:33:00Z",
-    "publishable_newest": null,
-    "builds_since": 0
+    "builds_since": 4
    }
   },
   "x_cache": {
    "checked_at": "2026-12-13T12:35:31Z",
-   "builds_since": 4,
+   "builds_since": 5,
    "attempts": 8,
    "first_seen": "2026-12-13T09:31:24Z",
    "last_seen": "2026-12-13T12:35:31Z",
@@ -78,10 +66,10 @@
    "accounts_refused": 0,
    "refused": {},
    "error": "HTTPError: HTTP Error 404: Not Found",
-   "counters_at": "2026-12-13T12:58:03Z",
+   "counters_at": "2026-12-13T13:01:32Z",
    "counted_by": "build"
   },
-  "ok": true,
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 0,
@@ -92,29 +80,42 @@
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 1,
-   "not_publishable": 1,
+   "not_publishable": 0,
    "channel_silent": 11,
    "paused": 1
   },
   "body_counts": {
    "no_body_posts": 1,
-   "no_body_articles": 3,
-   "no_body_unreachable": 0,
-   "articles_with_body": 56,
-   "body_summary": 8,
-   "body_ratio": 94.9
+   "no_body_articles": 0,
+   "no_body_unreachable": 3,
+   "articles_with_body": 61,
+   "body_summary": 10,
+   "body_ratio": 100.0
   },
   "content": {
-   "items_in_window": 93,
-   "newest_item_age_min": 2,
+   "items_in_window": 99,
+   "newest_item_age_min": 1,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
+  "failed": [
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   }
+  ],
   "not_carried": [],
   "dead_sources": [],
   "not_read": [
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   },
    {
     "name": "aljazeera_sport",
     "kind": "feed",
@@ -150,22 +151,11 @@
   ],
   "quiet_on_display": [],
   "cadence_unknown": [],
-  "mirror_only": [
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "not_publishable",
-    "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
-    "mirror_rows": 30,
-    "since": "2026-12-13T12:58:03Z"
-   }
-  ],
+  "mirror_only": [],
   "mirror_only_desks": {
-   "count": 1,
-   "names": [
-    "alarabiya_sport"
-   ],
-   "line": "mirror_only_desks: 1 (alarabiya_sport)"
+   "count": 0,
+   "names": [],
+   "line": "mirror_only_desks: 0"
   },
   "channel_silent": [
    {
@@ -174,7 +164,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-12T22:34:15Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "Koortk_Goals",
@@ -182,7 +172,7 @@
     "state": "channel_silent",
     "posts_24h": 12,
     "last_post_at": "2026-12-12T18:57:50Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "Milan_Arabic",
@@ -190,7 +180,7 @@
     "state": "channel_silent",
     "posts_24h": 5,
     "last_post_at": "2026-12-12T21:19:35Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "OffsideOffside1",
@@ -198,7 +188,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-12T21:45:11Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "ReallMadridNews",
@@ -206,7 +196,7 @@
     "state": "channel_silent",
     "posts_24h": 3,
     "last_post_at": "2026-12-12T18:53:10Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "SPLHD0",
@@ -214,7 +204,7 @@
     "state": "channel_silent",
     "posts_24h": 7,
     "last_post_at": "2026-12-12T17:57:50Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "d_s29",
@@ -222,7 +212,7 @@
     "state": "channel_silent",
     "posts_24h": 9,
     "last_post_at": "2026-12-12T22:48:15Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "fastergoal30",
@@ -230,7 +220,7 @@
     "state": "channel_silent",
     "posts_24h": 11,
     "last_post_at": "2026-12-13T03:29:02Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "infosat44",
@@ -238,7 +228,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-12T20:40:29Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "live134e",
@@ -246,7 +236,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-12T22:43:50Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    },
    {
     "name": "mbar181",
@@ -254,7 +244,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-13T06:16:34Z",
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    }
   ],
   "paused": [
@@ -265,10 +255,10 @@
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
     "silent_hours": 352.3,
-    "since": "2026-12-13T12:58:03Z"
+    "since": "2026-12-13T13:01:32Z"
    }
   ],
-  "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
+  "mirror_only_note": null,
   "redirected": [],
   "channels": {
    "declared": 30,
@@ -305,7 +295,7 @@
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 0,
    "stale": 1,
    "empty": 0,
@@ -554,7 +544,7 @@
     "blocked_streak": 8
    }
   ],
-  "carried": 7,
+  "carried": 8,
   "graphic": {
    "attempted": 12,
    "tried": [
@@ -652,62 +642,65 @@
   },
   "articles": {
    "no_container_desk": 47,
-   "in_window_with_container": 46,
+   "in_window_with_container": 50,
    "attempted": 40,
-   "with_body": 40,
-   "backfilled": 4,
-   "backfill_attempted": 4,
+   "with_body": 39,
+   "errors": 1,
+   "backfilled": 7,
+   "backfill_attempted": 7,
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-13T12:58:03Z"
+     "checked_at": "2026-12-13T13:01:32Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-13T12:58:03Z"
+     "checked_at": "2026-12-13T13:01:32Z"
     },
     "yallakora": {
-     "code": 200,
-     "checked_at": "2026-12-13T12:58:03Z"
+     "code": 403,
+     "checked_at": "2026-12-13T13:01:32Z",
+     "article_unreachable": true
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-13T12:58:03Z",
+     "checked_at": "2026-12-13T13:01:32Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-13T12:58:03Z"
+     "checked_at": "2026-12-13T13:01:32Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-13T12:58:03Z",
+     "checked_at": "2026-12-13T13:01:32Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-13T12:58:03Z"
+     "checked_at": "2026-12-13T13:01:32Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-13T12:58:03Z"
+     "checked_at": "2026-12-13T13:01:32Z"
     }
    },
    "no_body_posts": 1,
-   "no_body_articles": 3,
-   "no_body_unreachable": 0,
-   "articles_with_body": 56,
-   "body_summary": 8,
+   "no_body_articles": 0,
+   "no_body_unreachable": 3,
+   "articles_with_body": 61,
+   "body_summary": 10,
    "publisher_list": {
     "filgoal": 18,
     "shorouknews": 12
    },
    "publisher_list_unprobed": {
     "btolat": 12,
-    "almasryalyoum": 16
+    "almasryalyoum": 16,
+    "yallakora": 6
    },
-   "body_ratio_base": 59,
-   "body_ratio": 94.9,
+   "body_ratio_base": 61,
+   "body_ratio": 100.0,
    "sitemap_matched": 0,
    "sitemap_missing": 1,
    "sitemap_ambiguous": 0,
@@ -715,10 +708,10 @@
    "sitemap_no_body": 2,
    "unknown_desk": 2
   },
-  "clips_dropped": 70,
+  "clips_dropped": 67,
   "videos_dropped": 135,
   "story_dupes": 2,
-  "items_before_dedupe": 115,
+  "items_before_dedupe": 119,
   "filtered_short": 5,
   "filtered_short_by_source": {
    "magicoo3": 1,
@@ -784,12 +777,12 @@
   ],
   "dropped_by_reason": {
    "score": 4,
-   "not_sport": 561,
+   "not_sport": 72,
    "video": 135,
    "goal_alert": 3,
    "short_title": 5,
-   "phase": 20,
-   "outside_window": 862,
+   "phase": 21,
+   "outside_window": 395,
    "lineup": 5,
    "cut_line": 1,
    "dup_key": 7,
@@ -797,8 +790,7 @@
    "not_news": 9,
    "listing": 6,
    "fixture": 9,
-   "watch": 26,
-   "mirror_link": 30
+   "watch": 22
   }
  },
  "sources": [
@@ -1129,7 +1121,7 @@
    "ok": true,
    "posts": 17,
    "items": 6,
-   "newest": "2026-12-13T12:45:42Z",
+   "newest": "2026-12-13T13:00:05Z",
    "error": null
   }
  ],
@@ -1198,13 +1190,13 @@
   },
   "real_madrid": {
    "headline": 7,
-   "body_only": 5,
-   "total": 12
+   "body_only": 8,
+   "total": 15
   },
   "man_utd": {
-   "headline": 4,
+   "headline": 5,
    "body_only": 6,
-   "total": 10
+   "total": 11
   }
  },
  "feed_sources": [
@@ -1221,10 +1213,10 @@
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
-   "newest": "2026-12-13T12:40:00Z",
-   "newest_on_wire": "2026-12-13T12:40:00Z",
-   "oldest_displayed": "2026-12-13T11:00:00Z",
-   "oldest_displayed_age_minutes": 118,
+   "newest": "2026-12-13T13:00:00Z",
+   "newest_on_wire": "2026-12-13T13:00:00Z",
+   "oldest_displayed": "2026-12-13T11:40:00Z",
+   "oldest_displayed_age_minutes": 81,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1238,14 +1230,14 @@
    "ok": true,
    "state": "ok",
    "items": 10,
-   "items_display": 5,
+   "items_display": 6,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
-   "newest": "2026-12-13T12:32:00Z",
-   "newest_on_wire": "2026-12-13T12:32:00Z",
+   "newest": "2026-12-13T12:56:46Z",
+   "newest_on_wire": "2026-12-13T12:56:46Z",
    "oldest_displayed": "2026-12-13T11:15:18Z",
-   "oldest_displayed_age_minutes": 102,
+   "oldest_displayed_age_minutes": 106,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1263,13 +1255,14 @@
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
-    "watch": 2,
+    "listing": 1,
+    "watch": 1,
     "not_sport": 1
    },
-   "newest": "2026-12-13T12:05:00Z",
-   "newest_on_wire": "2026-12-13T12:21:00Z",
-   "oldest_displayed": "2026-12-13T10:58:00Z",
-   "oldest_displayed_age_minutes": 120,
+   "newest": "2026-12-13T12:56:00Z",
+   "newest_on_wire": "2026-12-13T12:58:00Z",
+   "oldest_displayed": "2026-12-13T11:02:00Z",
+   "oldest_displayed_age_minutes": 119,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1292,7 +1285,7 @@
    "newest": "2026-12-13T12:29:54Z",
    "newest_on_wire": "2026-12-13T12:43:59Z",
    "oldest_displayed": "2026-12-13T11:02:29Z",
-   "oldest_displayed_age_minutes": 115,
+   "oldest_displayed_age_minutes": 119,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1303,30 +1296,21 @@
    "url": "https://news.google.com/rss/search?q=site%3Aelwatannews.com%20%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "ok",
-   "items": 42,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 1,
    "videos_dropped": 0,
-   "clips_dropped": 4,
-   "dropped_by_reason": {
-    "not_sport": 486,
-    "watch": 3,
-    "listing": 1,
-    "outside_window": 468
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": "2026-12-13T12:08:47Z",
-   "newest_on_wire": "2026-12-13T12:26:21Z",
+   "newest_on_wire": null,
    "oldest_displayed": "2026-12-13T12:08:47Z",
-   "oldest_displayed_age_minutes": 49,
+   "oldest_displayed_age_minutes": 52,
    "screen_ahead_of_wire": false,
-   "error": null,
-   "served_by": "list",
-   "list_rows_in_window": 50,
-   "list_fetch": {
-    "code": 200,
-    "checked_at": "2026-12-13T12:58:03Z"
-   }
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "yallakora",
@@ -1347,14 +1331,14 @@
    "newest": "2026-12-13T12:47:37Z",
    "newest_on_wire": "2026-12-13T12:47:37Z",
    "oldest_displayed": "2026-12-13T11:15:16Z",
-   "oldest_displayed_age_minutes": 102,
+   "oldest_displayed_age_minutes": 106,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 3,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-13T12:58:03Z"
+    "checked_at": "2026-12-13T13:01:32Z"
    }
   },
   {
@@ -1373,7 +1357,7 @@
    "newest": "2026-12-13T12:47:00Z",
    "newest_on_wire": "2026-12-13T12:47:00Z",
    "oldest_displayed": "2026-12-13T11:32:00Z",
-   "oldest_displayed_age_minutes": 86,
+   "oldest_displayed_age_minutes": 89,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1386,26 +1370,26 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 95,
+   "items": 94,
    "items_display": 5,
    "videos_dropped": 0,
    "clips_dropped": 15,
    "dropped_by_reason": {
     "watch": 14,
     "listing": 1,
-    "outside_window": 123
+    "outside_window": 124
    },
    "newest": "2026-12-13T12:40:06Z",
    "newest_on_wire": "2026-12-13T12:40:06Z",
    "oldest_displayed": "2026-12-13T11:36:48Z",
-   "oldest_displayed_age_minutes": 81,
+   "oldest_displayed_age_minutes": 84,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
-   "list_rows_in_window": 7,
+   "list_rows_in_window": 6,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-13T12:58:03Z"
+    "checked_at": "2026-12-13T13:01:32Z"
    }
   },
   {
@@ -1427,14 +1411,14 @@
    "newest": "2026-12-13T12:37:50Z",
    "newest_on_wire": "2026-12-13T12:37:50Z",
    "oldest_displayed": "2026-12-13T11:43:59Z",
-   "oldest_displayed_age_minutes": 74,
+   "oldest_displayed_age_minutes": 77,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 7,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-13T12:58:03Z"
+    "checked_at": "2026-12-13T13:01:32Z"
    }
   },
   {
@@ -1444,26 +1428,20 @@
    "lang": "ar",
    "publish": true,
    "ok": false,
-   "state": "not_publishable",
+   "state": "failed",
    "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "dropped_by_reason": {
-    "mirror_link": 30
-   },
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-13T11:33:00Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
-   "served_by": "mirror",
-   "since": "2026-12-13T12:58:03Z",
-   "mirror_rows": 30,
-   "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
-   "degraded": true,
-   "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30"
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "aljazeera_sport",
@@ -1496,17 +1474,17 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 21,
-   "items_display": 3,
+   "items": 23,
+   "items_display": 7,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {
-    "not_sport": 9
+    "not_sport": 7
    },
-   "newest": "2026-12-13T12:12:03Z",
-   "newest_on_wire": "2026-12-13T12:12:03Z",
+   "newest": "2026-12-13T13:00:19Z",
+   "newest_on_wire": "2026-12-13T13:00:19Z",
    "oldest_displayed": "2026-12-13T11:12:35Z",
-   "oldest_displayed_age_minutes": 105,
+   "oldest_displayed_age_minutes": 108,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1529,7 +1507,7 @@
    "newest": "2026-12-13T12:41:55Z",
    "newest_on_wire": "2026-12-13T12:41:55Z",
    "oldest_displayed": "2026-12-13T11:16:47Z",
-   "oldest_displayed_age_minutes": 101,
+   "oldest_displayed_age_minutes": 104,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1603,6 +1581,36 @@
  ],
  "items": [
   {
+   "id": "ff965cd81ae7",
+   "title_ar": "دولي بوليفي سابق يعتدي على حكم بعد طرده ويواجه عقوبة قاسية",
+   "published_at": "2026-12-13T13:00:19Z",
+   "source": "aawsat_sport",
+   "url": "https://aawsat.com/node/5352209",
+   "body_ar": "يواجه الدولي البوليفي السابق غابريال فالفيردي عقوبة إيقاف قد تصل إلى 3 سنوات، بعدما اعتدى على حكم مباراة فريقه بلومينغ أمام أورورا الجمعة، ضمن منافسات الدوري البوليفي لكرة القدم، إثر حصوله على بطاقة حمراء. وكان المدافع البالغ 36 عاماً قد تلقَّى إنذاراً مبكراً في الدقيقة السادسة، قبل أن يُشهر الحكم أنخل فلوريس البطاقة الصفراء الثانية في وجهه، إثر ارتكابه خطأ في نهاية الشوط الأول. وأثار قرار الطرد غضب فالفيردي الذي فقد أعصابه ووجَّه ضربة براحة يده إلى وجه الحكم، في واقعة قد تكلفه عقوبة انضباطية طويلة قد تصل إلى 3 سنوات، وفقاً للوائح الاتحاد البوليفي للعبة. ولم تكن هذه الحادثة الأولى لفالفيردي الذي سبق له تمثيل منتخب بوليفيا في 17 مباراة دولية؛ إذ تعرض للطرد 3 مرات خلال عام 2026. وعلى الصعيد الرياضي، حسم أورورا المواجهة لصالحه 2-1، ليضمن التأهل إلى مسابقة «كوبا سودأميريكانا»، ثاني أبرز البطولات القارية للأندية في أميركا الجنوبية، على حساب بلومينغ. وتأتي الواقعة بعد أسابيع قليلة من حادثة عنف أخرى شهدتها الملاعب البوليفية، عندما وجَّه الحكم خوردي أليمان لكمة إلى حارس مرمى ريال بوتوسي كريستيان مارتينيس، إثر توتر أعقب نهائي كأس بوليفيا أمام أولويز ريدي في 25 نوفمبر (تشرين الثاني). ولا يزال الاتحاد البوليفي لكرة القدم يحقق في ملابسات تلك الواقعة. فازت الصينية وانغ تشي يي على مواطنتها تشن يو في 21-19 و21-7 لتحرز لقبها الثاني في نهائيات الجولة العالمية للريشة الطائرة في مدينة هانغتشو اليوم الأحد. لم يقضِ البرتغالي جوزيه مورينيو سوى 17 شهراً مدرباً لتوتنهام هوتسبير، لكن هاري كين خصّه بالإشادة لما كان له من تأثير غيّر مسار حياته. لم تعد مهمة المدرب في كرة القدم الحديثة تقتصر على وضع الخطط الفنية وإدارة اللاعبين والتعامل مع الضغوط داخل غرفة الملابس. فاز الإسباني كارلوس ألكاراس، المصنف الثالث عالمياً، على البرازيلي غوتو ميغيل بمجموعتين دون رد، بنتيجة 6 - 4 و6 - 4... غداة الفوز اللافت لريال مدريد على آرسنال (4 - 2)، احتفت الصحافة الإسبانية بالأداء الاستثنائي للفريق الملكي، وأغدقت عبارات الإشادة على كيليان مبابي. يواجه الدولي البوليفي السابق غابريال فالفيردي عقوبة إيقاف قد تصل إلى 3 سنوات، بعدما اعتدى على حكم مباراة فريقه بلومينغ أمام أورورا الجمعة، ضمن منافسات الدوري البوليفي لكرة القدم، إثر حصوله على بطاقة حمراء. وكان المدافع البالغ 36 عاماً قد تلقَّى إنذاراً مبكراً في الدقيقة السادسة، قبل أن يُشهر الحكم أنخل فلوريس البطاقة الصفراء الثانية في وجهه، إثر ارتكابه خطأ في نهاية الشوط الأول. وأثار قرار الطرد غضب فالفيردي الذي فقد أعصابه ووجَّه ضربة براحة يده إلى وجه الحكم، في واقعة قد تكلفه عقوبة انضباطية طويلة قد تصل إلى 3 سنوات، وفقاً للوائح الاتحاد البوليفي للعبة. ولم تكن هذه الحادثة الأولى لفالفيردي الذي سبق له تمثيل منتخب بوليفيا في 17 مباراة دولية؛ إذ تعرض للطرد 3 مرات خلال عام 2026. وعلى الصعيد الرياضي، حسم أورورا المواجهة لصالحه 2-1، ليضمن التأهل إلى مسابقة «كوبا سودأميريكانا»، ثاني أبرز البطولات القارية للأندية في أميركا الجنوبية، على حساب بلومينغ. وتأتي الواقعة بعد أسابيع قليلة من حادثة عنف أخرى شهدتها الملاعب البوليفية، عندما وجَّه الحكم خوردي أليمان لكمة إلى حارس مرمى ريال بوتوسي كريستيان مارتينيس، إثر توتر أعقب نهائي كأس بوليفيا أمام أولويز ريدي في 25 نوفمبر (تشرين الثاني). ولا يزال الاتحاد البوليفي لكرة القدم يحقق في ملابسات تلك الواقعة.",
+   "body_from": "page",
+   "image_url": "https://static.srpcdigital.com/styles/1200x600/public/2026-12/1911381.jpeg.webp?VersionId=EJWWXtc4zH_1VBj9ljRFo744ovMfDeJ9",
+   "image_url_source": "og:image",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 1,
+   "has_image": true
+  },
+  {
+   "id": "707943e6024a",
+   "title_ar": "لاعبو الزمالك يجددون مطالبهم بسبب تأخر المستحقات المالية",
+   "published_at": "2026-12-13T13:00:00Z",
+   "source": "youm7_sport",
+   "url": "https://www.youm7.com/story/2026/12/13/لاعبو-الزمالك-يجددون-مطالبهم-بسبب-تأخر-المستحقات-المالية/7653108",
+   "body_ar": "جدد لاعبو الفريق الأول لكرة القدم بنادي الزمالك مطالبهم لإدارة النادي، فى ظل تأخر صرف مستحقاتهم المالية، حيث يتمسك اللاعبون بالحصول على نسبة 25% من مستحقاتهم المتأخرة كحد أدنى للموافقة على تسوية الملف المالى خلال الفترة الحالية. وطلب اللاعبون، إلى جانب صرف هذه النسبة، الحصول على مكافآت جميع المباريات المستحقة، والتى وصل عددها إلى 27 مباراة، مع وضع بند لصرف مكافآت فورية وتحفيزية عن مباريات الفريق فى البطولات الأفريقية. وطرح اللاعبون بديلًا آخر يتمثل في صرف 50% من مستحقاتهم المالية، حال تأجيل صرف مكافآت المباريات، باعتبار أن هذا المقترح يمثل حلًا بديلًا لتسوية جزء من مستحقاتهم المتأخرة، خاصة وأنه فى شهر ديسمبر سيحق لهم الحصول على 50% من مستحقاتهم. وفى سياق متصل، تسود حالة من الاستياء بين لاعبي الزمالك بسبب عدم جلوس أي مسؤول من إدارة النادي معهم حتى الآن، رغم البيان الذي أصدره اللاعبون مؤخرًا للتعبير عن غضبهم من تأخر صرف مستحقاتهم المالية، حيث كانوا ينتظرون تحركًا من الإدارة وفتح باب التواصل معهم للوصول إلى حلول للأزمة. وعلى صعيد آخر، صرفت إدارة الزمالك شهرين من المستحقات لجميع أفراد الجهاز الفني، فيما حصل عبد الناصر محمد، مدير الكرة، على مستحقات 3 أشهر.",
+   "body_from": "page",
+   "image_url": "https://img.youm7.com/xlarge/202612090924542454_88.jpg",
+   "image_url_source": "og:image",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 1,
+   "has_image": true
+  },
+  {
    "id": "911115741506",
    "title_ar": "تشكيل كونيا سبور أمام جوزتيبي في الدوري التركي.. موقف مصطفى محمد",
    "published_at": "2026-12-13T12:08:26Z",
@@ -1615,8 +1623,66 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 49,
+   "age_minutes": 53,
    "has_image": true
+  },
+  {
+   "id": "b4a94e0e6dc1",
+   "title_ar": "صراع جماهير مانشستر يونايتد وملاكه يمنح بوكيتينيو فرصة لتوحيد النادي",
+   "published_at": "2026-12-13T12:59:30Z",
+   "source": "aawsat_sport",
+   "url": "https://aawsat.com/node/5352207",
+   "body_ar": "وجد الأرجنتيني ماوريسيو بوكيتينيو، مدرب مانشستر يونايتد، نفسه أمام تحدٍّ يتجاوز حدود المستطيل الأخضر، بعدما طُلب منه التحدث إلى الجماهير التي احتجت على ملاك النادي، وأعاقت وصول حافلة الفريق إلى إحدى مبارياته، في مشهد يعكس حجم الانقسام داخل أحد أكبر أندية كرة القدم في العالم. ويرى المدرب الإنجليزي السابق توني بوليس، وفقاً لشبكة «بي بي سي» البريطانية، أن ما يواجهه بوكيتينيو يتطلب منه أداء دور يتجاوز التدريب وإدارة اللاعبين، ليصبح وسيطاً سياسياً وصانعاً للسلام بين أطراف النادي المتنازعة، خصوصاً أن المدرب الأرجنتيني تولى مهمته قبل أقل من شهر، ليجد نفسه وسط أزمة متصاعدة بين الجماهير والإدارة. ويعتقد بوليس، الذي أمضى أكثر من خمسة عقود في كرة القدم لاعباً ومدرباً، أن على بوكيتينيو تجنب الانجرار علناً إلى الصراع بين الملاك والمشجعين، والحفاظ على موقف محايد قدر الإمكان، مع التركيز على الجانب الذي يستطيع التحكم فيه، وهو نتائج الفريق وأداؤه داخل الملعب. ويحصل بوكيتينيو على راتبه من ملاك النادي، لكنه بات يدرك أن قطاعاً واسعاً من الجماهير يعارضهم ويرفض الطريقة التي يُدار بها مانشستر يونايتد. وحسب بوليس، فإن الانتصارات تظل الوسيلة الأكثر فاعلية لتهدئة الأجواء، ومنح المدرب وإدارته بعض الوقت للتعامل مع المشكلات المتراكمة. ومع ذلك، لا يعني التركيز على النتائج تجاهل ما يحدث خارج الملعب؛ إذ يرى بوليس أن من الضروري أن يتحدث بوكيتينيو مع لاعبيه بشأن الأجواء المحيطة بالنادي، مع تذكيرهم بمسؤولياتهم وعدم السماح لهم باتخاذ الاحتجاجات الإدارية ذريعة لتبرير تراجع الأداء. ويعتقد المدرب الإنجليزي السابق أن الأزمة الحالية قد تمنح بوكيتينيو فرصة استثنائية لإعادة ترتيب العلاقة بين الجهاز الفني والإدارة والجماهير، خصوصاً مع اقتراب فتح سوق الانتقالات الشتوية في يناير (كانون الثاني)، إذ يستطيع المدرب خلال الفترة المقبلة تحديد احتياجات الفريق والمطالبة بالتعاقد مع اللاعبين الذين يراهم مناسبين لمشروعه. وتتمثل إحدى أبرز نقاط الخلاف بين جماهير يونايتد والملاك في السنوات الأخيرة في محدودية تأثير المدربين على قرارات التعاقدات، وهو ما يرى بوليس أن الإدارة تستطيع معالجته بمنح بوكيتينيو صلاحيات أكبر في اختيار الأسماء الجديدة، بدلاً من الاكتفاء بإسناد لاعبين إليه لم يكن لهم دور في تحديد هويتهم. وفي حال تحقق ذلك، سيكسب المدرب الأرجنتيني على جبهتين؛ الأولى حصوله على دور أكبر في بناء الفريق، والثانية تقديم إشارة إيجابية للجماهير بأن الإدارة تستمع إلى مطالبها وتعيد ربط القرارات الرياضية باحتياجات الجهاز الفني. كما يرى بوليس أن بناء ثقافة انتصارات داخل النادي قد يمنح بوكيتينيو نفوذاً أكبر، ويساعده تدريجياً على تقليص الخلافات بين مختلف الأطراف، وإن كان يؤكد أن إعادة توحيد مانشستر يونايتد لن تتحقق بين ليلة وضحاها، في ظل عمق الأزمة الحالية. ويستند بوليس في قراءته إلى تجاربه السابقة مع أندية عمل فيها وسط خلافات بين الجماهير والملاك، مشيراً إلى أن ردود فعل الإدارات تختلف باختلاف الظروف؛ فبعض رؤساء الأندية كانوا يساندون المدرب في مواجهة غضب المدرجات، فيما كانت النتائج السيئة في حالات أخرى تؤدي إلى إقالته، خصوصاً عندما يكون الملاك أنفسهم هدفاً للاحتجاجات. وضرب المدرب السابق مثالاً بتجربته مع ستوك سيتي في موسمه الأول بالدوري الإنجليزي الممتاز عام 2008-2009، عندما توحدت الجماهير والإدارة والفريق في مواجهة التشكيك بقدرات النادي، معتبراً أن هذا التكاتف كان عاملاً مهماً في نجاح التجربة. وفي المقابل، يرى أن مانشستر يونايتد بعيد تماماً عن هذا المشهد في الوقت الراهن، رغم الاستثمارات الكبيرة التي ضخها الملاك في الفريق، من دون تحقيق تقدم حقيقي يتناسب مع حجم الإنفاق والطموحات. ويحذر بوليس من أن استمرار الاضطرابات لن يتوقف بمجرد تغيير المدرب، خصوصاً أن الإقالات المتكررة لم تعالج، من وجهة نظره، جذور المشكلات داخل النادي، مؤكداً أن الجماهير تبقى الطرف الأكثر استمرارية في كرة القدم، فيما يتغير الملاك والمدربون واللاعبون بمرور الوقت. ويختصر بوليس موقفه بالقول إن المشجعين باقون مدى الحياة، في حين يأتي الملاك والمدربون واللاعبون ويرحلون، وهي حقيقة يرى أنها يجب أن تكون حاضرة أمام إدارة يونايتد إذا أرادت استعادة الثقة وإعادة النادي إلى حالة الاستقرار. لا يقتصر تأثير تراجع مانشستر يونايتد على جماهيره ولا مكانة النادي التاريخية فقط؛ بل يمتد إلى مستقبل الدوري الإنجليزي الممتاز وقيمته التجارية. يستعيد مانشستر يونايتد ذكريات واحدة من أسوأ محطاته التاريخية، عندما يحل ضيفاً على كريستال بالاس الأحد، في مواجهة تجمع صاحبي المركزين الأخيرين بالدوري الإنجليزي. أكدت مصادر لـ«الشرق الأوسط» أن إدارة نادي الفيحاء خاطبت نظيرتها في النصر رسمياً لتقديم موعد انطلاق مباراة الفريقين إلى الساعة الخامسة والنصف مساءً. منعت قاضية فيدرالية، السبت، إدارة دونالد ترمب، إلى أجل غير مسمى، من إغلاق متنزه في واشنطن يرغب الرئيس الأميركي في تجديد ملعب غولف عام فيه. تلقى نيويورك نيكس، حامل اللقب، السبت خسارته السادسة في آخر سبع مباريات في دوري كرة السلة الأميركي (إن بي إيه) أمام ميامي هيت 98-104.",
+   "body_from": "page",
+   "image_url": "https://static.srpcdigital.com/styles/1200x600/public/2026-12/1911226.jpeg.webp?VersionId=b0guPACSWMD6nBzI7alHHtoO7uICR4QZ",
+   "image_url_source": "og:image",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 2,
+   "has_image": true
+  },
+  {
+   "id": "993bd6194d72",
+   "title_ar": "مدرب أوروبي جديد ينضم للنادي الأهلي بمباركة سامي قمصان.. التفاصيل",
+   "published_at": "2026-12-13T12:56:46Z",
+   "source": "masrawy",
+   "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/13/3093349/%D9%85%D8%AF%D8%B1%D8%A8-%D8%A3%D9%88%D8%B1%D9%88%D8%A8%D9%8A-%D8%AC%D8%AF%D9%8A%D8%AF-%D9%8A%D9%86%D8%B6%D9%85-%D9%84%D9%84%D9%86%D8%A7%D8%AF%D9%8A-%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A-%D8%A8%D9%85%D8%A8%D8%A7%D8%B1%D9%83%D8%A9-%D8%B3%D8%A7%D9%85%D9%8A-%D9%82%D9%85%D8%B5%D8%A7%D9%86-%D8%A7%D9%84%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84-",
+   "body_ar": "ويعول الجهاز الفني للأهلي على خبرات المدرب البولندي في مجال الأحمال والإعداد البدني، من أجل تحسين جاهزية اللاعبين ومساعدتهم على الوصول إلى أفضل معدلات بدنية .",
+   "body_from": "feed_summary",
+   "body_kind": "summary",
+   "body_have": "text",
+   "age_minutes": 4,
+   "has_image": false
+  },
+  {
+   "id": "198b9030f2fe",
+   "title_ar": "«سيدات سلة الأهلي» يواجه «إف بي إيه» الإيفواري في بطولة إفريقيا للأندية",
+   "published_at": "2026-12-13T12:56:00Z",
+   "source": "almasryalyoum",
+   "url": "https://www.almasryalyoum.com/news/details/4436892",
+   "image_url": "https://mediaaws-live.almasryalyoum.com/almasryalyoum/uploads/images/2026/12/13/2166676.webp",
+   "image_url_source": "og:image",
+   "body_ar": "يلتقي الفريق الأول لكرة السلة «سيدات» بالنادي الأهلي، اليوم الأحد مع فريق إف بي إيه الإيفواري في ثاني مواجهات الفريق في بطولة إفريقيا للأندية لكرة السلة «WBLA 2026»، والتي يستضيفها الأهلي للعام الثاني على التوالي وتستمر حتى يوم 20 ديسمبر الجاري بمشاركة 12 فريقا. وتقام المباراة في تمام الساعة الثامنة مساءً على صالة الأمير عبد الله الفيصل بمقر الأهلي بالجزيرة. أخبار متعلقة اتحاد الطائرة يوجه رسالة لمحمود الخطيب قبل بدء رحلته العلاجية مصدر بالأهلي: لا جديد في مفاوضات تجديد عقد ياسر إبراهيم وحرص إسلام الكيلاني، المدير الفني لفريق سيدات الأهلي على تكثيف استعداد الفريق لمباراة اليوم، وعقد محاضرة فنية للاعبات للتأكيد على خطة اللعب والتكليفات المحددة وفقا لمستوى المنافس وطريقة أدائه. وكان الفريق الأول لكرة السلة سيدات بالنادي، قد حقق الفوز على سي إن إس إس الكونغولي أول أمس في افتتاحية مباريات الفريق بالبطولة بنتيجة 93-64، في افتتاح مشواره في ‏البطولة.",
+   "body_from": "page",
+   "publisher_list": null,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 5,
+   "has_image": true
+  },
+  {
+   "id": "3125b253a285",
+   "title_ar": "شادي محمد: جون ابو تريكة في الصفاقسي واحد من أهم الأهداف في تاريخ النادي الأهلي.",
+   "published_at": "2026-12-13T12:55:25Z",
+   "source": "Ahly_News72",
+   "url": "https://t.me/Ahly_News72/175087",
+   "image_url": "https://cdn4.telesco.pe/file/MwqxJazIVYsck5UxgByqYZxY9lcIqIgf1zte4wvvhPwOvoNzI31Bm3M0QJFdVd90vRQxedMA4wfn520rDFEd_B73Lj2t7h5rvxcOI80eW0flahKuUOnNfTUH4R7qS1auOO1Yay2C9s8OLoXgehQbLlxqiHxezn79gld7V0yn-ssKyaAAC_kzD2haklnORfZlX_9VlVoLNzYFEY1Tk90-J0rjKCjCklGhkSo90lRt3pvmMd589DtTZSjAzquawx9b0ulNBX-a5RBogF6bKhMlUxDZC2-jIyO8HFRgWWqAzpull6oXuZuE54G3tIem6sKo78D9wzmTUvzBxbOeIxHafw.jpg",
+   "image_url_source": "telegram post page",
+   "has_image": true,
+   "body_ar": "الناس دايمًا بتشوف الهدف، لكن فيه كواليس ممكن بعض الناس تنساها. هو ليه الهدف ده كان تاريخي؟ وليه دايمًا تلاقي الأهلاوية المخلصين للنادي واللي بيحبوه بيحيوا ذكرى الهدف ده؟ عشان الهدف ده ليه تفاصيل كتير، إحنا كنا متعادلين هنا في مباراة الذهاب 1-1، وماكانش فيه حد، مهما كان عاشق للنادي الأهلي، يقول لك إننا هنرجع بالكأس. فرقة الصفاقسي كانت فرقة قوية جدًا جدًا، وكان عندهم عناصر متميزة جدًا، لكن إحنا حطينا سيناريوهات كتير قبل المباراة. اللعيبة كانت مخلصة بشكل كبير جدًا، وكلنا اتعاهدنا قبل ما نسافر إننا هنرجع بالكأس، وقلن",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 6
   },
   {
    "id": "570181cd7488",
@@ -1624,10 +1690,11 @@
    "published_at": "2026-12-13T12:47:37Z",
    "source": "yallakora",
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577720/%d9%85%d8%b5%d8%af%d8%b1-%d9%84%d9%8a%d9%84%d8%a7-%d9%83%d9%88%d8%b1%d8%a9-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a-%d9%8a%d8%aa%d9%81%d9%82-%d9%85%d8%b9-%d8%a3%d9%86%d8%af%d8%b1%d9%8a%d9%87-%d9%83%d8%a7%d8%b3%d8%a8%d8%b1%d8%b2%d8%a7%d9%83-%d9%83%d9%85%d8%ae%d8%b7%d8%b7-%d8%a3%d8%ad%d9%85%d8%a7%d9%84-%d8%ac%d8%af%d9%8a%d8%af",
-   "publisher_list": true,
+   "publisher_list": null,
    "body_kind": "none",
-   "body_absent": "not_read",
-   "age_minutes": 10,
+   "body_unreachable": true,
+   "body_absent": "source_refused_403",
+   "age_minutes": 13,
    "has_image": false,
    "body_have": "none"
   },
@@ -1644,7 +1711,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 11,
+   "age_minutes": 14,
    "has_image": true
   },
   {
@@ -1660,7 +1727,7 @@
    "body_ar": "صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 12
+   "age_minutes": 15
   },
   {
    "id": "5a8b9dd7e35c",
@@ -1675,7 +1742,52 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 12
+   "age_minutes": 15
+  },
+  {
+   "id": "b87502397f0f",
+   "title_ar": "الجولة العالمية للريشة الطائرة: الصينية وانغ تتغلب على مواطنتها تشن... وتتوج باللقب",
+   "published_at": "2026-12-13T12:59:06Z",
+   "source": "aawsat_sport",
+   "url": "https://aawsat.com/node/5352205",
+   "body_ar": "فازت الصينية وانغ تشي يي على مواطنتها تشن يو في 21-19 و21-7 لتحرز لقبها الثاني في نهائيات الجولة العالمية للريشة الطائرة في مدينة هانغتشو، اليوم (الأحد). وبعد شوط افتتاحي متكافئ للغاية سيطرت وانغ، المصنفة الثالثة عالمياً، على الشوط الثاني لتحسم الفوز في أقل من ساعة لتستعيد اللقب الذي خسرته، العام الماضي، أمام الكورية الجنوبية آن سي - يونغ. وبدأت اللاعبتان المباراة بقوة، وتبادلتا الضربات لفترات طويلة، قبل أن تتقدم وانغ بفارق ضئيل. وواجهت تشن صعوبة في الحفاظ على قوتها في الشوط الثاني، حيث استغلَّت وانغ أخطاء منافستها لتسيطر على المباراة، وتحقق الفوز بسهولة. وجاء هذا الفوز تتويجاً لمسيرة رائعة للاعبة البالغ عمرها 26 عاماً، التي أنهت سلسلة انتصارات آن التي استمرت 57 مباراة متتالية في طريقها للنهائي. وسيواجه الإندونيسي علوي فارحان منافسه الدنماركي أندرس أنتونسن، في نهائي الرجال في وقت لاحق، اليوم. يواجه الدولي البوليفي السابق غابريال فالفيردي عقوبة إيقاف قد تصل إلى 3 سنوات، بعدما اعتدى على حكم مباراة فريقه بلومينغ أمام أورورا الجمعة. لم يقضِ البرتغالي جوزيه مورينيو سوى 17 شهراً مدرباً لتوتنهام هوتسبير، لكن هاري كين خصّه بالإشادة لما كان له من تأثير غيّر مسار حياته. لم تعد مهمة المدرب في كرة القدم الحديثة تقتصر على وضع الخطط الفنية وإدارة اللاعبين والتعامل مع الضغوط داخل غرفة الملابس. فاز الإسباني كارلوس ألكاراس، المصنف الثالث عالمياً، على البرازيلي غوتو ميغيل بمجموعتين دون رد، بنتيجة 6 - 4 و6 - 4... غداة الفوز اللافت لريال مدريد على آرسنال (4 - 2)، احتفت الصحافة الإسبانية بالأداء الاستثنائي للفريق الملكي، وأغدقت عبارات الإشادة على كيليان مبابي. يواجه الدولي البوليفي السابق غابريال فالفيردي عقوبة إيقاف قد تصل إلى 3 سنوات، بعدما اعتدى على حكم مباراة فريقه بلومينغ أمام أورورا الجمعة، ضمن منافسات الدوري البوليفي لكرة القدم، إثر حصوله على بطاقة حمراء. وكان المدافع البالغ 36 عاماً قد تلقَّى إنذاراً مبكراً في الدقيقة السادسة، قبل أن يُشهر الحكم أنخل فلوريس البطاقة الصفراء الثانية في وجهه، إثر ارتكابه خطأ في نهاية الشوط الأول. وأثار قرار الطرد غضب فالفيردي الذي فقد أعصابه ووجَّه ضربة براحة يده إلى وجه الحكم، في واقعة قد تكلفه عقوبة انضباطية طويلة قد تصل إلى 3 سنوات، وفقاً للوائح الاتحاد البوليفي للعبة. ولم تكن هذه الحادثة الأولى لفالفيردي الذي سبق له تمثيل منتخب بوليفيا في 17 مباراة دولية؛ إذ تعرض للطرد 3 مرات خلال عام 2026. وعلى الصعيد الرياضي، حسم أورورا المواجهة لصالحه 2-1، ليضمن التأهل إلى مسابقة «كوبا سودأميريكانا»، ثاني أبرز البطولات القارية للأندية في أميركا الجنوبية، على حساب بلومينغ. وتأتي الواقعة بعد أسابيع قليلة من حادثة عنف أخرى شهدتها الملاعب البوليفية، عندما وجَّه الحكم خوردي أليمان لكمة إلى حارس مرمى ريال بوتوسي كريستيان مارتينيس، إثر توتر أعقب نهائي كأس بوليفيا أمام أولويز ريدي في 25 نوفمبر (تشرين الثاني). ولا يزال الاتحاد البوليفي لكرة القدم يحقق في ملابسات تلك الواقعة.",
+   "body_from": "page",
+   "image_url": "https://static.srpcdigital.com/styles/1200x600/public/2026-12/1911375.jpeg.webp?VersionId=BaarkEgg.cj32fPUrgEOFQNZzO4Ft3dA",
+   "image_url_source": "og:image",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 2,
+   "has_image": true
+  },
+  {
+   "id": "08c16c689ee5",
+   "title_ar": "هاري كين: مورينيو ساعدني على الفوز بالكرة الذهبية",
+   "published_at": "2026-12-13T12:58:55Z",
+   "source": "aawsat_sport",
+   "url": "https://aawsat.com/node/5352204",
+   "body_ar": "لم يقضِ البرتغالي جوزيه مورينيو سوى 17 شهراً مدرباً لتوتنهام هوتسبير، لكن هاري كين خصّه بالإشادة لما كان له من تأثير غيّر مسار حياته، وساعده على أن يصبح أفضل لاعب كرة قدم في العالم. ففي بداية توليه تدريب توتنهام عام 2019، أخبر مورينيو كين شخصياً بأنه يمتلك الإمكانات التي تؤهله لتجاوز مجرد الهيمنة على صدارة هدافي الدوري الإنجليزي الممتاز، وأن يُذكر اسمه إلى جانب لاعبين من أمثال ليونيل ميسي وكريستيانو رونالدو، ضمن ما وصفه بنجوم «هوليوود» في عالم كرة القدم. وقال مورينيو آنذاك: «ينظر العالم إلى كرة القدم الإنجليزية باحترام هائل، لكنهم لا يزالون يعتقدون أن نجوم السينما ينتمون إلى أماكن أخرى»، مضيفاً في حديثه إلى كين: «علينا أن نعمل على تطوير أرقامك في هذا الاتجاه». وكان كين يبلغ من العمر 26 عاماً آنذاك، لكنه نجح منذ ذلك الحين في رفع معدله التهديفي الاستثنائي، إلى درجة أنه سجل خلال موسم 2025 - 2026 ما مجموعه 73 هدفاً في 65 مباراة مع ناديه ومنتخب بلاده، متفوقاً بـ19 هدفاً على أي لاعب آخر في الدوريات الأوروبية الخمسة الكبرى، قبل أن يصبح أول لاعب إنجليزي منذ 25 عاماً يفوز بجائزة الكرة الذهبية. وبعدما قاد إنجلترا أيضاً إلى الدور نصف النهائي لكأس العالم، وتجاوز الرقم القياسي لبيتر شيلتون، البالغ 125 مباراة دولية، بات كين المرشح الأبرز، الأحد، ليصبح سادس لاعب كرة قدم للرجال يفوز بجائزة الشخصية الرياضية لهذا العام، التي تمنحها هيئة الإذاعة البريطانية (بي بي سي). وقبيل حفل توزيع الجوائز في مانشستر، سُئل كين في مقابلة مع صحيفة «التلغراف» عما إذا كانت هناك محادثات معينة خلال فترته مع توتنهام وضعته على طريق بلوغ هذه المكانة. وقال: «هناك لحظة مع مورينيو أتذكرها جيداً على وجه الخصوص، وهي التي انتشرت مجدداً على نطاق واسع بعد فوزي بالكرة الذهبية»، في إشارة إلى محادثة شخصية للغاية جرت في مكتب المدرب، قبل أن تصبح جزءاً من الفيلم الوثائقي «كل شيء أو لا شيء»، الذي عرضته منصة «أمازون برايم». وأضاف كين: «دار كثير من الحديث حول تلك المحادثة، لأنني قلت إنني أريد الوصول إلى مستوى ميسي أو كريستيانو رونالدو، وأخبرني جوزيه بأنه يستطيع مساعدتي على بلوغ ذلك المستوى، وهو ما فعله بالفعل. لقد ساعدني على تطوير أسلوب لعبي في توتنهام، لأنه منحني كثيراً من الحرية، وأتاح لي الاستفادة القصوى من جميع قدراتي». وتابع: «بالتأكيد، ساهم جوزيه في تطوري، وأشعر بأنني واصلت التحسن عاماً بعد آخر، حتى بعد رحيله. كنت معجباً بطريقة عمله، وتعلمت منه الكثير. وعندما أنظر إلى الماضي، أجد أن تلك التجارب والمحادثات كانت مهمة في مساعدتي على الوصول إلى المستوى الذي أنا عليه اليوم». وسبق لخمسة لاعبين في كرة القدم للرجال الفوز بجائزة الشخصية الرياضية التي تمنحها «بي بي سي»، وهم بوبي مور، قائد منتخب إنجلترا الفائز بكأس العالم، وبول غاسكوين، ومايكل أوين، وديفيد بيكهام، وريان غيغز، الذي توج بالجائزة قبل 17 عاماً، وتحديداً في 2009. وكان كين وبيكهام قد درسا في مدرسة تشينغفورد فاونديشن في إسيكس. وقال كين: «سيكون شرفاً عظيماً أن أصبح لاعب كرة القدم التالي الذي يفوز بهذه الجائزة. لطالما كان بيكهام مثلي الأعلى، فقد كان قائداً لمنتخب إنجلترا عندما كنت صغيراً، وكان مصدر إلهام حقيقياً بالنسبة إليّ، ولذلك أردت السير على خطاه. وكان ريان غيغز أيضاً لاعباً مذهلاً حقق الكثير في كرة القدم. السير على خطى هذين اللاعبين سيكون أمراً استثنائياً للغاية، وسيعني لي الكثير». وسجل كين في نوفمبر (تشرين الثاني) الماضي هدفه الدولي الـ15 في العدد ذاته من المباريات خلال العام الحالي، ليرفع إجمالي أهدافه مع المنتخب الإنجليزي إلى 93 هدفاً، متقدماً بفارق 40 هدفاً على أقرب ملاحقيه، واين روني. ويؤكد كين، البالغ من العمر 33 عاماً، أنه كان يعيش أفضل فترات مسيرته قبل تعرضه لإصابة في أربطة الكاحل، يُتوقع أن تبعده عن الملاعب حتى مارس (آذار) المقبل. وسيكون بايرن ميونيخ بصدد مواجهة هوفنهايم في الدوري الألماني، بالتزامن مع انطلاق حفل توزيع جوائز «بي بي سي»، الذي قد يشهد أيضاً اختيار كين أفضل لاعب كرة قدم في العالم، ضمن فئة جديدة استُحدثت في الجوائز السنوية. ويبدو قائد إنجلترا واثقاً من قدرته على التعافي واستعادة مستوياته الاستثنائية. وقال: «أنا متحمس لهذا التحدي. لقد كان عاماً مذهلاً، وكنت أشعر بأنني في أفضل حالاتي على الإطلاق، وأنا واثق من أنني عندما أستعيد كامل لياقتي، سأتمكن من الحفاظ على تلك المستويات مجدداً». وأضاف: «أعتقد أن الجاهزية للمشاركة هي أفضل صفة يمكن أن تتمتع بها من أجل فريقك ومدربك، فهي عامل مهم للغاية. أخصص وقتاً طويلاً للاستشفاء، وهو ما أتاح لي المشاركة في هذا العدد الكبير من المباريات مع إنجلترا وبايرن ميونيخ». وتابع: «الأمر بالنسبة إليّ يتعلق الآن بالتعافي واستعادة كامل لياقتي، ثم البدء في العمل بقوة مجدداً، وبذل مزيد من الجهد لمعرفة مدى الجودة التي يمكنني بلوغها، وإلى أي حد أستطيع تطوير قدراتي البدنية. لقد وضعت لنفسي معايير عالية، وأنا متحمس لمواصلة الارتقاء بها». وسجل كين ما بين 24 و61 هدفاً في كل موسم من مواسمه الـ12 الأخيرة في كرة القدم الاحترافية، سواء مع توتنهام أو بايرن ميونيخ، وهو سجل يعزوه إلى تفانيه في العمل، فضلاً عن برنامج للاستشفاء وإعادة التأهيل يتضمن منذ عام 2020 الوخز بالإبر العصبية الوظيفية. وقال: «أعتقد أن الأمر يعود إلى التفاني والعمل الذي أبذله داخل الملعب وخارجه، فضلاً عن عقليتي. لطالما أردت التطور والتحسن عاماً بعد آخر، ويكمن جزء كبير من ذلك في العناية بجسدي والاستشفاء». وأضاف: «أبذل كثيراً من الوقت والجهد في الاستشفاء، سواء من خلال النوم أو التغذية أو العلاج أو تمارين الإطالة والحركة. وأعتقد أن النوم عامل مهم للغاية، وأحرص على الحصول على قسط كافٍ منه». وتابع: «التغذية أيضاً مهمة للغاية بالنسبة إليّ، وهي جانب عملت على تطويره كثيراً على مدى السنوات العشر الماضية تقريباً. وعلى مدى السنوات الست الأخيرة، كنت أعمل مع طبيبي، ونستخدم الوخز بالإبر بكثرة، بما في ذلك الوخز بالإبر العصبية الوظيفية، سواء باستخدام التحفيز الكهربائي أو من خلال الجهاز العصبي. وربما يشكل ذلك الجزء الأهم من برنامج الاستشفاء الخاص بي، ولم أشعر قط بأنني في حال أفضل. هذه كلها عادات ينبغي اكتسابها إذا كنت تريد مسيرة طويلة في أي رياضة». وبعدما قاد إنجلترا إلى نهائي كأس أوروبا في نسختي 2020 و2024، وكان على بُعد 10 دقائق من بلوغ نهائي كأس العالم الصيف الماضي، لا يزال كين يؤمن بقدرته على قيادة منتخب بلاده إلى إحراز أول ألقابه الدولية الكبرى منذ عام 1966. وقال: «ستكون كأس أوروبا 2028 استثنائية حقاً، خصوصاً مع إقامة البطولة على أرضنا، فاللعب أمام جماهيرنا يحمل دائماً طابعاً خاصاً. وبالطبع، هناك بالفعل حماس متزايد للبطولة». وأضاف: «من وجهة نظري، يتعلق الأمر بالاستمتاع بكل لحظة، ومواصلة التطور، ودفع المنتخب إلى الأمام، والاستفادة من خبرتي لمساعدة بعض اللاعبين الجدد أو الأصغر سناً الذين ينضمون إلى صفوفه». وختم كين حديثه قائلاً: «أثبتنا خلال السنوات القليلة الماضية أننا قادرون على منافسة أفضل المنتخبات في العالم. بلغنا نهائي كأس أوروبا مرتين متتاليتين، والخطوة الوحيدة المتبقية الآن هي الفوز بالبطولة. علينا الاستفادة من تلك الخبرات والدوافع لاتخاذ الخطوة التالية. سيكون هناك كثير من العمل الشاق من الآن وحتى موعد البطولة، لكن إقامتها على أرضنا تمنحنا حافزاً إضافياً، وهو أمر أتطلع إليه بشدة». يواجه الدولي البوليفي السابق غابريال فالفيردي عقوبة إيقاف قد تصل إلى 3 سنوات، بعدما اعتدى على حكم مباراة فريقه بلومينغ أمام أورورا الجمعة. فازت الصينية وانغ تشي يي على مواطنتها تشن يو في 21-19 و21-7 لتحرز لقبها الثاني في نهائيات الجولة العالمية للريشة الطائرة في مدينة هانغتشو اليوم الأحد. لم تعد مهمة المدرب في كرة القدم الحديثة تقتصر على وضع الخطط الفنية وإدارة اللاعبين والتعامل مع الضغوط داخل غرفة الملابس. فاز الإسباني كارلوس ألكاراس، المصنف الثالث عالمياً، على البرازيلي غوتو ميغيل بمجموعتين دون رد، بنتيجة 6 - 4 و6 - 4... غداة الفوز اللافت لريال مدريد على آرسنال (4 - 2)، احتفت الصحافة الإسبانية بالأداء الاستثنائي للفريق الملكي، وأغدقت عبارات الإشادة على كيليان مبابي.",
+   "body_from": "page",
+   "image_url": "https://static.srpcdigital.com/styles/1200x600/public/2026-12/1911373.jpeg.webp?VersionId=YvhOpydKNUHJa7m22DIRpYexIHKyfpim",
+   "image_url_source": "og:image",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 2,
+   "has_image": true
+  },
+  {
+   "id": "576cafe6963a",
+   "title_ar": "التشكيلة الرسمية للفريقين، أرسنال بورنموث.",
+   "published_at": "2026-12-13T12:45:32Z",
+   "source": "sport_news_6",
+   "url": "https://t.me/sport_news_6/552565",
+   "image_url": "https://cdn4.telesco.pe/file/cLLYo21GsTcL1kF0leduvLf6cuWrC5VMFBTY3708f8Y9mJjuJxIjFdg6jgq1wUXwVT5PHPNPb8ZDWF10-z5laOAQNuWcMuM4__ax8PBRpAEPmTlHVmyvK36VYwU3xA7tId7e13VVgSKulqdBrrhYQcbrWLI6NjmoG6b6lk5Z1T03AL7jf9t2yTgcmykpbh1GoiBfUb67Izngpvv1zSRt_ShwZ7gnaXS7ZtZsdKSDJYgnMVSKH76tMSrpaiwSwhSQNMqNIBBD8meErfId9SRCy6zg28kfGdLycjUu_FeKTl6RPhAof4TktTP35PJ6qW1duXKFArUoPFx8b1U9Sxb2vQ.jpg",
+   "image_url_source": "telegram post page",
+   "has_image": true,
+   "lineup_absent": "صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور",
+   "body_ar": "صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 16
   },
   {
    "id": "ff8caa3767e3",
@@ -1690,7 +1802,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 15,
+   "age_minutes": 18,
    "has_image": true
   },
   {
@@ -1705,7 +1817,7 @@
    "body_ar": "خوانخو غونزاليس، مساعد مدرب إسبانيا، في وثائقي كأس العالم، خلال المحاضرة التكتيكية قبل مواجهة فرنسا في نصف النهائي ⤵: تشواميني لا يفعل شيء في الكرة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 15
+   "age_minutes": 19
   },
   {
    "id": "158b8ecdf736",
@@ -1719,7 +1831,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 16,
+   "age_minutes": 19,
    "has_image": true
   },
   {
@@ -1735,7 +1847,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 17,
+   "age_minutes": 21,
    "has_image": true
   },
   {
@@ -1750,53 +1862,8 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 18,
+   "age_minutes": 21,
    "has_image": true
-  },
-  {
-   "id": "ae4d39fb8c83",
-   "title_ar": "لابورتا: فليك يشبه كرويف.. ورفضنا بيع يامال مقابل 250 مليون يورو",
-   "published_at": "2026-12-13T12:37:50Z",
-   "source": "btolat",
-   "url": "https://www.btolat.com/news/417861",
-   "image_url": "https://img.btolat.com/2026/12/13/news/417861/large.jpg",
-   "image_url_source": "og:image",
-   "body_ar": "تغنى خوان لابورتا، رئيس نادي برشلونة، بمدرب فريقه، هانز فليك، موضحًا أن فلسفة المدير الفني الألماني تشبه كثيرًا فلسفة أسطورة البارسا، يوهان كرويف. ويمضي فليك موسمه الثالث كمدير فني لنادي برشلونة ، وقد حقق البلوجرانا معه العديد من الإنجازات خاصًة على المستوى المحلي. واعترف لابورتا في تصريحات نقلها موقع ''جول''، أن مدرب مانشستر يونايتد السابق، رالف رانجنيك، هو من أقنعه بالتعاقد مع فليك، حيث قال: ''نظرة فليك للأمور تشبه كثيرًا نظرة يوهان كرويف، وهو إلى جانب توخيل وكلوب وناجيلسمان، وجميعهم مدربون كبار، حيث ينتمون إلى مدرسة تدريبية أسسها رانجنيك\". وأضاف: ''رانجنيك أقنعني بالتعاقد مع فليك، هو مدرب متكامل جمع بين فلسفة كرويف وانظباط الألمان''. وتطرق لابورتا إلى الحديث عن نجم برشلونة، لامين يامال والمقارنات بينه وبين الأسطورة، ليونيل ميسي، حيث أوضح: ''ميسي يظل أفضل لاعب في التاريخ، مع كامل التقدير والاحترام لكرويف ومارادونا''. اقرأ أيضًا .. لابورتا يعترف: سبب واحد منع برشلونة من التعاقد مع هالاند وأكد لابورتا، على منح لامين يامال الفرصة لصناعة تاريخ خاص به، إذ أردف في تصريحات نقلتها شبكة ''Barca universal'': ''لامين يامال عبقري ولاعب استثنائي، هو ناضج ومبدع للغاية ولديه موهبة من طراز خاص، علينا أن نقدم له الدعم ونمنحخ الفرصة لصناعة تاريخ خاص به، نحن سعداء حقًا لتواجده معنا''. وكشف لابورتا عن رفضه لعرض فلكي من باريس سان جيرمان لضم لامين يامال، وذلك مقابل 250 مليون يورو، حيث أفاد: ''لامين من خريجي أكاديمية لاماسيا ولا يقدر بثمن، إذ بعت لاعب مثله، فسوف تضطر لدخول سوق الانتقالات للبحث عن لاعب يمتلك الخصائص ذاتها لتعويضه\". واستكمل: ''اللاعب القادم من لاماسيا يعرف جيدًا قيم النادي ويفهم أسلوب اللعب جيدًا، إذا رغب أي لاعب في الرحيل فلن نمانع ذلك، من يبقى معنا هنا هم فقط أولئك الذين يرغبون في تبني مشروع برشلونة وفلسفته بالكامل\". وواصل: ''اعترف بأنني أعاني كثيرًا، عندما أخبر مدرب أو لاعب، أنه سوف يرحل عن برشلونة، بكيت كثيرًا عندما اخبرت رونالدينيو أنه سيرحل، وحدث نفس الشيء مع ميسي وإيتو، وديكو وفرانك ريكارد، هي لحظات مؤلمة لكن عليك المضي قدمًا''. وعن دوري أبطال أوروبا، أتم: ''نجحنا في الحصول على ثلاثة ألقاب في الدوري الإسباني منذ عام 2021، ومنها لقبين على التوالي تحت قيادة فليك، بجانب الحصول على كأس السوبر الإسباني وكأس ملك إسبانيا، ينقصنا دوري أبطال أوروبا، وهو الهدف الذي لم نحققه بعد، نركز على الفوز بهذه المسابقة مهما كلف الأمر، هو تحدي حقيقي بالنسبة لنا ويجب أن نتمتع بالعقلية الصحيحة''. لابورتا يعترف: سبب واحد منع برشلونة من التعاقد مع هالاند جارسيا بعد الفوز على ملقا: لن نهدر وقتنا بالتفكير في ريال مدريد فليك: لاعب برشلونة يستطيع أن يكون مدربًا.. وتمنيت تسجيل 10 اهداف ضد ملقا \"لغة الأرقام لا تكذب\".. 6 إحصائيات استثنائية بعد طوفان برشلونة أمام ملقا جيرارد مارتن يقدم وعدًا هامًا لـ فليك.. ويشيد بلاعب برشلونة رجل مباراة برشلونة وملقا في الدوري الإسباني ترتيب الدوري الإسباني بعد فوز برشلونة على ملقا موعد مباراة برشلونة القادمة بعد الفوز أمام ملقا في الدوري الإسباني تعرف على جدول ترتيب الدوري الاسباني اخبار برشلونة الدوري الاسباني برشلونة دوري ابطال اوروبا خوان لابورتا هانز فليك اخبار الدوري الاسباني لامين يامال شارك الخبر أحدث الأخبار المزيد لابورتا: فليك يشبه كرويف.. ورفضنا بيع يامال مقابل 250 مليون يورو تشكيل كونيا سبور أمام جوزتيبي في الدوري التركي.. موقف مصطفى محمد كواليس مُثيرة من غرفة ملابس الأهلي.. سامي قمصان لا يخشى نجوم الفريق خاص | لاعب غزل المحلة على رادار الأهلي في الانتقالات الشتوية شوبير لنجم الأهلي: \"لو بتعمل حاجة مش مظبوطة بره الملعب بطلها\"",
-   "body_from": "page",
-   "publisher_list": null,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 20,
-   "has_image": true
-  },
-  {
-   "id": "3125b253a285",
-   "title_ar": "شادي محمد: جون ابو تريكة في الصفاقسي واحد من أهم الأهداف في تاريخ النادي الأهلي.",
-   "published_at": "2026-12-13T12:55:25Z",
-   "source": "Ahly_News72",
-   "url": "https://t.me/Ahly_News72/175087",
-   "image_url": "https://cdn4.telesco.pe/file/MwqxJazIVYsck5UxgByqYZxY9lcIqIgf1zte4wvvhPwOvoNzI31Bm3M0QJFdVd90vRQxedMA4wfn520rDFEd_B73Lj2t7h5rvxcOI80eW0flahKuUOnNfTUH4R7qS1auOO1Yay2C9s8OLoXgehQbLlxqiHxezn79gld7V0yn-ssKyaAAC_kzD2haklnORfZlX_9VlVoLNzYFEY1Tk90-J0rjKCjCklGhkSo90lRt3pvmMd589DtTZSjAzquawx9b0ulNBX-a5RBogF6bKhMlUxDZC2-jIyO8HFRgWWqAzpull6oXuZuE54G3tIem6sKo78D9wzmTUvzBxbOeIxHafw.jpg",
-   "image_url_source": "telegram post page",
-   "has_image": true,
-   "body_ar": "الناس دايمًا بتشوف الهدف، لكن فيه كواليس ممكن بعض الناس تنساها. هو ليه الهدف ده كان تاريخي؟ وليه دايمًا تلاقي الأهلاوية المخلصين للنادي واللي بيحبوه بيحيوا ذكرى الهدف ده؟ عشان الهدف ده ليه تفاصيل كتير، إحنا كنا متعادلين هنا في مباراة الذهاب 1-1، وماكانش فيه حد، مهما كان عاشق للنادي الأهلي، يقول لك إننا هنرجع بالكأس. فرقة الصفاقسي كانت فرقة قوية جدًا جدًا، وكان عندهم عناصر متميزة جدًا، لكن إحنا حطينا سيناريوهات كتير قبل المباراة. اللعيبة كانت مخلصة بشكل كبير جدًا، وكلنا اتعاهدنا قبل ما نسافر إننا هنرجع بالكأس، وقلن",
-   "body_kind": "post",
-   "body_have": "text",
-   "age_minutes": 2
-  },
-  {
-   "id": "576cafe6963a",
-   "title_ar": "التشكيلة الرسمية للفريقين، أرسنال بورنموث.",
-   "published_at": "2026-12-13T12:45:32Z",
-   "source": "sport_news_6",
-   "url": "https://t.me/sport_news_6/552565",
-   "image_url": "https://cdn4.telesco.pe/file/cLLYo21GsTcL1kF0leduvLf6cuWrC5VMFBTY3708f8Y9mJjuJxIjFdg6jgq1wUXwVT5PHPNPb8ZDWF10-z5laOAQNuWcMuM4__ax8PBRpAEPmTlHVmyvK36VYwU3xA7tId7e13VVgSKulqdBrrhYQcbrWLI6NjmoG6b6lk5Z1T03AL7jf9t2yTgcmykpbh1GoiBfUb67Izngpvv1zSRt_ShwZ7gnaXS7ZtZsdKSDJYgnMVSKH76tMSrpaiwSwhSQNMqNIBBD8meErfId9SRCy6zg28kfGdLycjUu_FeKTl6RPhAof4TktTP35PJ6qW1duXKFArUoPFx8b1U9Sxb2vQ.jpg",
-   "image_url_source": "telegram post page",
-   "has_image": true,
-   "lineup_absent": "صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور",
-   "body_ar": "صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور",
-   "body_kind": "post",
-   "body_have": "text",
-   "age_minutes": 12
   },
   {
    "id": "01cc963e542c",
@@ -1821,7 +1888,23 @@
    "body_ar": "التشكيلة من الرسم (ناقصة: 8 من 11): بنيامين بافارد (28)، جون ستونز (6)، مانويل أكانجي (25)، نيكولو باريلا (23)، اليكسندر ستانكوفيتش (5)، فيديريكو ديماركو (32)، فرانشيسكو بيو إسبوزيتو (94)، بيتار سوتشيتش (8)",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 18
+   "age_minutes": 22
+  },
+  {
+   "id": "ae4d39fb8c83",
+   "title_ar": "لابورتا: فليك يشبه كرويف.. ورفضنا بيع يامال مقابل 250 مليون يورو",
+   "published_at": "2026-12-13T12:37:50Z",
+   "source": "btolat",
+   "url": "https://www.btolat.com/news/417861",
+   "image_url": "https://img.btolat.com/2026/12/13/news/417861/large.jpg",
+   "image_url_source": "og:image",
+   "body_ar": "تغنى خوان لابورتا، رئيس نادي برشلونة، بمدرب فريقه، هانز فليك، موضحًا أن فلسفة المدير الفني الألماني تشبه كثيرًا فلسفة أسطورة البارسا، يوهان كرويف. ويمضي فليك موسمه الثالث كمدير فني لنادي برشلونة ، وقد حقق البلوجرانا معه العديد من الإنجازات خاصًة على المستوى المحلي. واعترف لابورتا في تصريحات نقلها موقع ''جول''، أن مدرب مانشستر يونايتد السابق، رالف رانجنيك، هو من أقنعه بالتعاقد مع فليك، حيث قال: ''نظرة فليك للأمور تشبه كثيرًا نظرة يوهان كرويف، وهو إلى جانب توخيل وكلوب وناجيلسمان، وجميعهم مدربون كبار، حيث ينتمون إلى مدرسة تدريبية أسسها رانجنيك\". وأضاف: ''رانجنيك أقنعني بالتعاقد مع فليك، هو مدرب متكامل جمع بين فلسفة كرويف وانظباط الألمان''. وتطرق لابورتا إلى الحديث عن نجم برشلونة، لامين يامال والمقارنات بينه وبين الأسطورة، ليونيل ميسي، حيث أوضح: ''ميسي يظل أفضل لاعب في التاريخ، مع كامل التقدير والاحترام لكرويف ومارادونا''. اقرأ أيضًا .. لابورتا يعترف: سبب واحد منع برشلونة من التعاقد مع هالاند وأكد لابورتا، على منح لامين يامال الفرصة لصناعة تاريخ خاص به، إذ أردف في تصريحات نقلتها شبكة ''Barca universal'': ''لامين يامال عبقري ولاعب استثنائي، هو ناضج ومبدع للغاية ولديه موهبة من طراز خاص، علينا أن نقدم له الدعم ونمنحخ الفرصة لصناعة تاريخ خاص به، نحن سعداء حقًا لتواجده معنا''. وكشف لابورتا عن رفضه لعرض فلكي من باريس سان جيرمان لضم لامين يامال، وذلك مقابل 250 مليون يورو، حيث أفاد: ''لامين من خريجي أكاديمية لاماسيا ولا يقدر بثمن، إذ بعت لاعب مثله، فسوف تضطر لدخول سوق الانتقالات للبحث عن لاعب يمتلك الخصائص ذاتها لتعويضه\". واستكمل: ''اللاعب القادم من لاماسيا يعرف جيدًا قيم النادي ويفهم أسلوب اللعب جيدًا، إذا رغب أي لاعب في الرحيل فلن نمانع ذلك، من يبقى معنا هنا هم فقط أولئك الذين يرغبون في تبني مشروع برشلونة وفلسفته بالكامل\". وواصل: ''اعترف بأنني أعاني كثيرًا، عندما أخبر مدرب أو لاعب، أنه سوف يرحل عن برشلونة، بكيت كثيرًا عندما اخبرت رونالدينيو أنه سيرحل، وحدث نفس الشيء مع ميسي وإيتو، وديكو وفرانك ريكارد، هي لحظات مؤلمة لكن عليك المضي قدمًا''. وعن دوري أبطال أوروبا، أتم: ''نجحنا في الحصول على ثلاثة ألقاب في الدوري الإسباني منذ عام 2021، ومنها لقبين على التوالي تحت قيادة فليك، بجانب الحصول على كأس السوبر الإسباني وكأس ملك إسبانيا، ينقصنا دوري أبطال أوروبا، وهو الهدف الذي لم نحققه بعد، نركز على الفوز بهذه المسابقة مهما كلف الأمر، هو تحدي حقيقي بالنسبة لنا ويجب أن نتمتع بالعقلية الصحيحة''. لابورتا يعترف: سبب واحد منع برشلونة من التعاقد مع هالاند جارسيا بعد الفوز على ملقا: لن نهدر وقتنا بالتفكير في ريال مدريد فليك: لاعب برشلونة يستطيع أن يكون مدربًا.. وتمنيت تسجيل 10 اهداف ضد ملقا \"لغة الأرقام لا تكذب\".. 6 إحصائيات استثنائية بعد طوفان برشلونة أمام ملقا جيرارد مارتن يقدم وعدًا هامًا لـ فليك.. ويشيد بلاعب برشلونة رجل مباراة برشلونة وملقا في الدوري الإسباني ترتيب الدوري الإسباني بعد فوز برشلونة على ملقا موعد مباراة برشلونة القادمة بعد الفوز أمام ملقا في الدوري الإسباني تعرف على جدول ترتيب الدوري الاسباني اخبار برشلونة الدوري الاسباني برشلونة دوري ابطال اوروبا خوان لابورتا هانز فليك اخبار الدوري الاسباني لامين يامال شارك الخبر أحدث الأخبار المزيد لابورتا: فليك يشبه كرويف.. ورفضنا بيع يامال مقابل 250 مليون يورو تشكيل كونيا سبور أمام جوزتيبي في الدوري التركي.. موقف مصطفى محمد كواليس مُثيرة من غرفة ملابس الأهلي.. سامي قمصان لا يخشى نجوم الفريق خاص | لاعب غزل المحلة على رادار الأهلي في الانتقالات الشتوية شوبير لنجم الأهلي: \"لو بتعمل حاجة مش مظبوطة بره الملعب بطلها\"",
+   "body_from": "page",
+   "publisher_list": null,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 23,
+   "has_image": true
   },
   {
    "id": "3a3686fa6adb",
@@ -1836,7 +1919,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 22
+   "age_minutes": 26
   },
   {
    "id": "26c1992b76ee",
@@ -1850,7 +1933,7 @@
    "body_ar": "شادي محمد عن استمرار سامي قمصان مع الأهلي: اختيار كابتن سامي من البداية كان اختيار موفق جدًا جدًا جدًا، لأنه كان موجود مع اللعيبة كلهم فترة طويلة جدًا، وعنده خبرات كبيرة. وكمان أنا دايمًا بحب لما نيجي نقيّم شغل أي مدرب، إننا نبص على قماشة اللعيبة اللي كانت معاه. يعني هل القماشة اللي كانت مع كابتن سامي في المقاولين العرب هي نفس القماشة اللي معاه في النادي الأهلي على مستوى فنيات اللعيبة؟ أكيد لأ. قدرات اللعيبة في الأهلي أعلى، سواء على المستوى الفني أو البدني، وكمان عنده وفرة عددية أكبر في اللعيبة، لكن كابتن سامي عمل شغل محترم جدًا مع المقاولين العرب، وده كان واضح في كل مبارياته. ففي الأول وفي ال",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 23
+   "age_minutes": 26
   },
   {
    "id": "8d56771a2a95",
@@ -1864,7 +1947,7 @@
    "body_ar": "في الطريقهم إلى الدوحة! أقلعت المجموعة الباريسية في وقت مبكر من بعد ظهر اليوم متجهةً إلى قطر بهدف: الحفاظ على لقبها كبطلة للعالم وكتابة صفحة جديدة من تاريخها!",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 23
+   "age_minutes": 27
   },
   {
    "id": "bb4051bfa672",
@@ -1879,7 +1962,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 24
+   "age_minutes": 27
   },
   {
    "id": "324ff730a591",
@@ -1887,13 +1970,13 @@
    "published_at": "2026-12-13T12:32:00Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/13/3093319/%D9%85%D9%88%D9%82%D9%81-%D8%B5%D9%84%D8%A7%D8%AD-%D9%88%D9%87%D8%AC%D9%88%D9%85-%D8%B4%D9%88%D8%A8%D9%8A%D8%B1-%D9%88%D8%A7%D9%86%D9%87%D9%8A%D8%A7%D8%B1-%D8%AD%D8%B3%D9%86-%D8%B4%D8%AD%D8%A7%D8%AA%D8%A9-%D8%A3%D8%A8%D8%B1%D8%B2-%D8%A7%D9%84%D8%A3%D8%AD%D8%AF%D8%A7%D8%AB-%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A9-%D8%A7%D9%84%D9%8A%D9%88%D9%85",
-   "body_ar": "شهدت الساحة الرياضية المصرية، اليوم الأحد، العديد من الأحداث والتطورات المهمة، التي تصدرت اهتمامات الجماهير، في مقدمتها تأثر حسن شحاتة وبكاؤه على الهواء خلال حديثه عن الحالة الصحية لمحمود الخطيب، وهجوم الإعلامي أحمد شوبير على مدير الكرة بنادي الزمالك، إلى جانب مناشدة معتمد جمال جماهير القلعة البيضاء لمساندة الفريق، وترقب موقف محمد صلاح من مواجهة طرابزون سبور وفنربخشة. لم يتمالك حسن شحاتة، المدير الفني الأسبق لمنتخب مصر، دموعه خلال حديثه عن الحالة الصحية لمحمود الخطيب، رئيس النادي الأهلي، معربًا عن تمنياته بالشفاء العاجل له وعودته سريعًا إلى أسرته ومحبيه. ووجّه «المعلم» رسالة دعم إلى الخطيب خلال ظهوره التلفزيوني عبر قناة «الحياة»، مطالبًا جماهير الكرة المصرية بمختلف انتماءاتها بالدعاء له، خاصة مع استعداده للسفر إلى ألمانيا للخضوع لجراحة عاجلة. وقال حسن شحاتة متأثرًا: «ربنا يشفيه ويعافيه، وكلنا نقول كجماهير ربنا يوفقك ويكرمك، وننتظر عودته لمصر كلها ولمحبيه ولعائلته». وأضاف أن جماهير الأهلي والزمالك وجميع الأندية تقف خلف الخطيب بالدعاء، متمنيًا أن يتجاوز أزمته الصحية ويعود إلى مصر سالمًا. وفي سياق آخر، شن الإعلامي أحمد شوبير هجومًا على عبد الناصر محمد، مدير الكرة بنادي الزمالك، بسبب منشور نشره الأخير عبر مواقع التواصل الاجتماعي، عقب إعلان النادي موقفه من العقوبات الموقعة على جماهيره بعد مواجهة المصري البورسعيدي. وأبدى شوبير اعتراضه على مضمون المنشور، معتبرًا أن مدير الكرة يجب أن يركز على اختصاصاته ومسؤولياته داخل الفريق، بينما تقع مسؤولية إصدار المواقف الرسمية والتعامل مع مثل هذه الملفات على عاتق مجلس إدارة النادي. وقال شوبير، خلال برنامجه الإذاعي، إنه فوجئ بتدوينة عبد الناصر محمد، واصفًا إياها بأنها تضمنت عبارات غير مناسبة، وقد تعرض صاحبها للعقوبة. كما وجّه رسالة مباشرة إلى مدير الكرة بالزمالك، مطالبًا إياه بالالتزام بمهام منصبه وعدم الدخول في ملفات يرى أنها من اختصاص إدارة النادي. وتتجه الأنظار إلى المواجهة المرتقبة بين طرابزون سبور وفنربخشة، المقرر إقامتها مساء اليوم الأحد، ضمن منافسات الجولة الخامسة عشرة من الدوري التركي موسم 2026-2027. وتحوم الشكوك حول مشاركة النجم المصري محمد صلاح في اللقاء، بعدما تعرض لانزعاج في منطقة الفخذ خلال مواجهة يابلونك التشيكي ببطولة دوري المؤتمر الأوروبي، وهو ما يضع الجهاز الفني أمام احتمالية غيابه عن المباراة. ومن المقرر أن تنطلق المباراة في السادسة مساءً بتوقيت القاهرة، والسابعة مساءً بتوقيت السعودية وتركيا، وسط ترقب لموقف اللاعب النهائي من المشاركة. وعلى صعيد نادي الزمالك، وجّه معتمد جمال، المدير الفني للفريق الأول لكرة القدم، رسالة إلى جماهير القلعة البيضاء، طالبهم خلالها بالحضور ومساندة اللاعبين في مواجهة سموحة، المقرر إقامتها غدًا الاثنين، ضمن منافسات الجولة الحادية عشرة من الدوري المصري الممتاز. ونشر معتمد جمال رسالة عبر حسابه الرسمي على موقع «إنستجرام»، أكد خلالها تفهمه لغضب الجماهير وتقديره لموقفها تجاه الأحداث الأخيرة، مشددًا على حقها في الدفاع عن النادي والمطالبة بحقوقه. وقال المدير الفني: «أعلم جيدًا حجم غضبكم، وأقدر غيرتكم على النادي وحرصكم الدائم على الدفاع عن حقوقه»، مؤكدًا مساندته لمطالب الجماهير وتفهمه لأسباب غضبها. وشدد معتمد جمال على أن الجماهير تمثل القوة الحقيقية للفريق، وأن وجودها في المدرجات يمنح اللاعبين الدافع والحافز لتقديم أفضل ما لديهم، مطالبًا إياها بمواصلة دعم الزمالك خلال المرحلة المقبلة. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا جنايات بدر تخلي سبيل متهمين بكفالة وتؤجل قضية \"متصدقش\" لـ 27 ديسمبر \"لن نشتري هذا العيد شجرة\".. تداخل المواسم يضعف الإقبال على أشجار الكريسماس بالصور- انقلاب سيارة نقل محملة بـ 1000 أسطوانة بوتاجاز في قنا ونجاة السائق لابيد: أي وزير إسرائيلي يدعو لتجويع المدنيين أو قصف غزة نوويًا \"سيُقال الشاب خالد يكشف أصعب موقف في حياته ويوجه رسالة دعم لـ محمد منير (فيديو)",
+   "body_ar": "شهدت الساحة الرياضية المصرية، اليوم الأحد، العديد من الأحداث والتطورات المهمة، التي تصدرت اهتمامات الجماهير، في مقدمتها تأثر حسن شحاتة وبكاؤه على الهواء خلال حديثه عن الحالة الصحية لمحمود الخطيب، وهجوم الإعلامي أحمد شوبير على مدير الكرة بنادي الزمالك، إلى جانب مناشدة معتمد جمال جماهير القلعة البيضاء لمساندة الفريق، وترقب موقف محمد صلاح من مواجهة طرابزون سبور وفنربخشة. لم يتمالك حسن شحاتة، المدير الفني الأسبق لمنتخب مصر، دموعه خلال حديثه عن الحالة الصحية لمحمود الخطيب، رئيس النادي الأهلي، معربًا عن تمنياته بالشفاء العاجل له وعودته سريعًا إلى أسرته ومحبيه. ووجّه «المعلم» رسالة دعم إلى الخطيب خلال ظهوره التلفزيوني عبر قناة «الحياة»، مطالبًا جماهير الكرة المصرية بمختلف انتماءاتها بالدعاء له، خاصة مع استعداده للسفر إلى ألمانيا للخضوع لجراحة عاجلة. وقال حسن شحاتة متأثرًا: «ربنا يشفيه ويعافيه، وكلنا نقول كجماهير ربنا يوفقك ويكرمك، وننتظر عودته لمصر كلها ولمحبيه ولعائلته». وأضاف أن جماهير الأهلي والزمالك وجميع الأندية تقف خلف الخطيب بالدعاء، متمنيًا أن يتجاوز أزمته الصحية ويعود إلى مصر سالمًا. وفي سياق آخر، شن الإعلامي أحمد شوبير هجومًا على عبد الناصر محمد، مدير الكرة بنادي الزمالك، بسبب منشور نشره الأخير عبر مواقع التواصل الاجتماعي، عقب إعلان النادي موقفه من العقوبات الموقعة على جماهيره بعد مواجهة المصري البورسعيدي. وأبدى شوبير اعتراضه على مضمون المنشور، معتبرًا أن مدير الكرة يجب أن يركز على اختصاصاته ومسؤولياته داخل الفريق، بينما تقع مسؤولية إصدار المواقف الرسمية والتعامل مع مثل هذه الملفات على عاتق مجلس إدارة النادي. وقال شوبير، خلال برنامجه الإذاعي، إنه فوجئ بتدوينة عبد الناصر محمد، واصفًا إياها بأنها تضمنت عبارات غير مناسبة، وقد تعرض صاحبها للعقوبة. كما وجّه رسالة مباشرة إلى مدير الكرة بالزمالك، مطالبًا إياه بالالتزام بمهام منصبه وعدم الدخول في ملفات يرى أنها من اختصاص إدارة النادي. وتتجه الأنظار إلى المواجهة المرتقبة بين طرابزون سبور وفنربخشة، المقرر إقامتها مساء اليوم الأحد، ضمن منافسات الجولة الخامسة عشرة من الدوري التركي موسم 2026-2027. وتحوم الشكوك حول مشاركة النجم المصري محمد صلاح في اللقاء، بعدما تعرض لانزعاج في منطقة الفخذ خلال مواجهة يابلونك التشيكي ببطولة دوري المؤتمر الأوروبي، وهو ما يضع الجهاز الفني أمام احتمالية غيابه عن المباراة. ومن المقرر أن تنطلق المباراة في السادسة مساءً بتوقيت القاهرة، والسابعة مساءً بتوقيت السعودية وتركيا، وسط ترقب لموقف اللاعب النهائي من المشاركة. وعلى صعيد نادي الزمالك، وجّه معتمد جمال، المدير الفني للفريق الأول لكرة القدم، رسالة إلى جماهير القلعة البيضاء، طالبهم خلالها بالحضور ومساندة اللاعبين في مواجهة سموحة، المقرر إقامتها غدًا الاثنين، ضمن منافسات الجولة الحادية عشرة من الدوري المصري الممتاز. ونشر معتمد جمال رسالة عبر حسابه الرسمي على موقع «إنستجرام»، أكد خلالها تفهمه لغضب الجماهير وتقديره لموقفها تجاه الأحداث الأخيرة، مشددًا على حقها في الدفاع عن النادي والمطالبة بحقوقه. وقال المدير الفني: «أعلم جيدًا حجم غضبكم، وأقدر غيرتكم على النادي وحرصكم الدائم على الدفاع عن حقوقه»، مؤكدًا مساندته لمطالب الجماهير وتفهمه لأسباب غضبها. وشدد معتمد جمال على أن الجماهير تمثل القوة الحقيقية للفريق، وأن وجودها في المدرجات يمنح اللاعبين الدافع والحافز لتقديم أفضل ما لديهم، مطالبًا إياها بمواصلة دعم الزمالك خلال المرحلة المقبلة. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا من أعمال الدهانات إلى حبل المشنقة.. قصة العفريت وشريكه النقاش في جريمة لابيد يعلن \"انقلابا على سياسة نتنياهو\": سلام لغزة ووقف إرهاب المستوطنين وفاة طفلين وإصابة والديهما وشقيقهما الثالث بإعياء شديد في ظروف غامضة بكفر",
    "body_from": "page",
    "image_url": "https://media.gemini.media/img/large/2025/12/15/2025_12_15_20_48_45_122.webp",
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 26,
+   "age_minutes": 29,
    "has_image": true
   },
   {
@@ -1908,7 +1991,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 27,
+   "age_minutes": 30,
    "has_image": true
   },
   {
@@ -1922,7 +2005,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 28,
+   "age_minutes": 31,
    "has_image": false
   },
   {
@@ -1937,7 +2020,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 29,
+   "age_minutes": 32,
    "has_image": true
   },
   {
@@ -1952,7 +2035,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 29,
+   "age_minutes": 32,
    "has_image": true
   },
   {
@@ -1968,7 +2051,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 30,
+   "age_minutes": 34,
    "has_image": true
   },
   {
@@ -1984,7 +2067,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 31,
+   "age_minutes": 34,
    "has_image": true
   },
   {
@@ -1999,7 +2082,7 @@
    "body_ar": "شادي محمد: لو هنتكلم عن حواديت بركات مع مانويل جوزيه، فأنا أكيد شاهد على العصر كله، وبركات أخ عزيز بحبه وبحترمه وبعتز بصداقته جدًا، ومش عايز أحكي حاجات متكررة، بس كان فيه قصص مش طبيعية والله ما بهزر. مستر مانويل كان عنده فلسفة، لما يهاجم لعيب كبير علشان يطلع منه أفضل ما عنده، كان لازم ياخد معاه لعيب كبير تاني، ما ياخدش ناشئ مثلًا، مع إن اللعيب التاني ممكن يكون بيلعب كويس جدًا. فمرة كان بينتقد أبو تريكة بين الشوطين علشان يطلع منه أفضل ما عنده، فراح واخد بركات معاه في الطريق! بركات جه تاني يوم زعلان ومتضايق جدًا، فراح قال للدكتور إيهاب علي «أنا مش قادر أتمرن»، والدكتور إيهاب كان عنده حنكة، فراح",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 32
+   "age_minutes": 36
   },
   {
    "id": "d51ddf379692",
@@ -2013,7 +2096,7 @@
    "body_ar": "في عام 2018 كريستيانو رونالدو يتفوق على مبابي ب 107 أهداف في دوري أبطال أوروبا، وبحلول عام 2026، تقلص هذا الفارق ليصبح 62 هدفاً فقط. وفي سن السابعة والعشرين، أصبح مبابي خامس أفضل هداف في تاريخ دوري أبطال أوروبا. هل ينجح مبابي في نهاية المطاف في تحطيم الرقم التاريخي لرونالدو ك أفضل هداف في دوري أبطال أوروبا",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 35
+   "age_minutes": 38
   },
   {
    "id": "790b38d86501",
@@ -2025,7 +2108,7 @@
    "body_kind": "none",
    "body_absent": "preview_has_title_only",
    "body_have": "none",
-   "age_minutes": 36
+   "age_minutes": 40
   },
   {
    "id": "46d5ee78b782",
@@ -2039,7 +2122,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 38,
+   "age_minutes": 41,
    "has_image": true
   },
   {
@@ -2055,7 +2138,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 38
+   "age_minutes": 41
   },
   {
    "id": "b16367aa7545",
@@ -2065,11 +2148,11 @@
    "url": "https://www.almountakhab.com/node/13234019",
    "image_url": "https://cdn.almountakhab.com/uploads/node/images/2026/12/img-17971642133g.jpg",
    "image_url_source": "og:image",
-   "body_ar": "تألق محمد إحتارين بعد عودته إلى الواجهة الكروية من بوابة فورتونا سيتار، وأصبح أداؤه المستقر هذا الموسم حديث الإعلام الهولندي الذي بات يرجح رحيله عن الفريق خلال نافذة الانتقالات الشتوية المقبلة. ومع استعادة اللاعب لتوازنه التقني والبدني في البطولة الهولندية، تعالت الأصوات التي ترى أن موهبته باتت جاهزة لخطوة أكبر نحو أحد أندية الصف الأول في المسابقة. لم تأت هذه الترجيحات من فراغ، وإنما استندت إلى حصيلة رقمية تمثل فاعلية إحطارين في الثلث الهجومي، وقد نجح في تسجيل أربعة أهداف وصناعة أربع تمريرات حاسمة خلال 13 مباراة خاضها في الدوري. هي ارقام وضعته في صدارة العناصر المؤثرة داخل فورتونا سيتار، وأكدت قدرته على الجمع بين اللمسة التهديفية وصناعة اللعب، وهو ما افتقده في محطات سابقة من مسيرته. ويرى متابعون للشأن الكروي الهولندي أن إحتارين يمتلك من الجودة التقنية ما يؤهله للعب بقميص ناد ينافس على المراكز المتقدمة، لا سيما بفضل مهارته في التحرك والتمرير داخل المساحات الضيقة. وفي هذا السياق، أثنى الصحافيان توماس رايسمان ونوردين غوداني، اللذان راقبا تطوره عن كثب خلال العامين الماضيين، على ما يقدمه اللاعب، معتبرين أن انضمامه إلى فريق يعتمد أسلوبا هجوميا مستمرا ويفرض سيطرته في مناطق الخصم سيمنحه مساحة أوسع لإبراز إمكاناته الحقيقية. ورغم الزخم الإعلامي حول إمكانية انتقاله في يناير، تبقى كل السيناريوهات مرهونة بالواقع التفاوضي، إذ لم يتأكد بعد وصول أي عرض رسمي إلى إدارة فورتونا سيتارد. كما أن أي خطوة محتملة ستتطلب موافقة النادي وتوافق الأطراف على الجوانب المالية، خاصة أن اللاعب مرتبط بعقد يمتد حتى 30 يونيو 2027 بعد تفعيل خيار التمديد في أبريل الماضي، وبالتالي يمنح ناديه موقفا قويا على طاولة المفاوضات. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة نايف أكرد: نسيت صحتي لأثبت أنني أستحق راتبي منذ ساعة الخنوس أفضل لاعب خلال فوز شتوتغارت على بيرلين منذ ساعة دليلك لمتابعة مباريات أسود العالم اليوم الأحد منذ ساعتين 5.0 بعد غياب دام 11 شهراً.. مستجدات مقلقة حول عودة حمزة إݣمان منذ ساعتين 4.5 زابيري يباغت بيتيس بهدف والزلزولي يشعل الجبهة الأندلسية في تعادل مثير منذ 14 ساعة 2.0 الوزاني يضرب من جديد بهدف وجاسم والمورابيط يعيشان أزمة نتائج منذ 14 ساعة 4.5 لوهافر يحسم مواجهة لومان بمشاركة ريشاردسون بديلا منذ 15 ساعة 3.0 بهدفين و\"أسيست\".. إلياس شاعر يقود كوينز بارك لإسقاط واتفورد في غياب معما منذ 16 ساعة 2.5 شوط أول مذبذب للمان سيتي وبوعدي كان قريبا من زيارة الشباك منذ 16 ساعة 4.0 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
+   "body_ar": "تألق محمد إحتارين بعد عودته إلى الواجهة الكروية من بوابة فورتونا سيتار، وأصبح أداؤه المستقر هذا الموسم حديث الإعلام الهولندي الذي بات يرجح رحيله عن الفريق خلال نافذة الانتقالات الشتوية المقبلة. ومع استعادة اللاعب لتوازنه التقني والبدني في البطولة الهولندية، تعالت الأصوات التي ترى أن موهبته باتت جاهزة لخطوة أكبر نحو أحد أندية الصف الأول في المسابقة. لم تأت هذه الترجيحات من فراغ، وإنما استندت إلى حصيلة رقمية تمثل فاعلية إحطارين في الثلث الهجومي، وقد نجح في تسجيل أربعة أهداف وصناعة أربع تمريرات حاسمة خلال 13 مباراة خاضها في الدوري. هي ارقام وضعته في صدارة العناصر المؤثرة داخل فورتونا سيتار، وأكدت قدرته على الجمع بين اللمسة التهديفية وصناعة اللعب، وهو ما افتقده في محطات سابقة من مسيرته. ويرى متابعون للشأن الكروي الهولندي أن إحتارين يمتلك من الجودة التقنية ما يؤهله للعب بقميص ناد ينافس على المراكز المتقدمة، لا سيما بفضل مهارته في التحرك والتمرير داخل المساحات الضيقة. وفي هذا السياق، أثنى الصحافيان توماس رايسمان ونوردين غوداني، اللذان راقبا تطوره عن كثب خلال العامين الماضيين، على ما يقدمه اللاعب، معتبرين أن انضمامه إلى فريق يعتمد أسلوبا هجوميا مستمرا ويفرض سيطرته في مناطق الخصم سيمنحه مساحة أوسع لإبراز إمكاناته الحقيقية. ورغم الزخم الإعلامي حول إمكانية انتقاله في يناير، تبقى كل السيناريوهات مرهونة بالواقع التفاوضي، إذ لم يتأكد بعد وصول أي عرض رسمي إلى إدارة فورتونا سيتارد. كما أن أي خطوة محتملة ستتطلب موافقة النادي وتوافق الأطراف على الجوانب المالية، خاصة أن اللاعب مرتبط بعقد يمتد حتى 30 يونيو 2027 بعد تفعيل خيار التمديد في أبريل الماضي، وبالتالي يمنح ناديه موقفا قويا على طاولة المفاوضات. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة نايف أكرد: نسيت صحتي لأثبت أنني أستحق راتبي منذ ساعة الخنوس أفضل لاعب خلال فوز شتوتغارت على بيرلين منذ ساعة دليلك لمتابعة مباريات أسود العالم اليوم الأحد منذ ساعتين 5.0 بعد غياب دام 11 شهراً.. مستجدات مقلقة حول عودة حمزة إݣمان منذ ساعتين 4.5 زابيري يباغت بيتيس بهدف والزلزولي يشعل الجبهة الأندلسية في تعادل مثير منذ 14 ساعة 2.0 الوزاني يضرب من جديد بهدف وجاسم والمورابيط يعيشان أزمة نتائج منذ 14 ساعة 4.5 لوهافر يحسم مواجهة لومان بمشاركة ريشاردسون بديلا منذ 15 ساعة 3.0 بهدفين و\"أسيست\".. إلياس شاعر يقود كوينز بارك لإسقاط واتفورد في غياب معما منذ 16 ساعة 2.5 شوط أول مذبذب للمان سيتي وبوعدي كان قريبا من زيارة الشباك منذ 17 ساعة 4.0 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 41,
+   "age_minutes": 44,
    "has_image": true
   },
   {
@@ -2084,7 +2167,7 @@
    "body_ar": "يعلم باريس سان جيرمان بالفعل أنه سيواجه مانشستر يونايتد في فيتنام على ملعب فينفاست ترونغ دونغ، الذي يتسع ل135 ألف متفرج بالقرب من هانوي. لم تُحسم بعد تفاصيل بقية الجولة، لكن من المتوقع أن تكون اليابان من بين الدول التي سيزورها نادي العاصمة. وهناك دولة ثالثة قيد الدراسة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 41
+   "age_minutes": 45
   },
   {
    "id": "196ec9d0e2b8",
@@ -2098,7 +2181,7 @@
    "body_ar": "شادي محمد: فيه حاجة عجبتني جدًا في مانويل جوزيه، ومش عارف ليه ناس كتير ما قالتهاش، إنه راح مكتبة الإسكندرية وجاب المصحف الكريم مترجم، لأنه كان عايز يعرف ويتعمق أكتر، وابتدى يتعامل معانا بالمنطق ده. والله العظيم أنا فاكر في محاضرة في أحد الفنادق اللي كنا بننزل فيها، قال لنا «هنكسب»، فكلنا قلنا «إن شاء الله». راح قايل لنا «أوكيه، إن شاء الله، بس دينك قال لك تتعب وتجتهد، ما ينفعش تقعد على الدكة أو ننزل نقف في الملعب ونقول هنكسب، لازم تتعب وتُخلص». فابتدى يبقى واحد مننا، وعشان كده حبه للجماهير كان غير طبيعي، والجماهير بتحبه بجنون، ومستحيل أي أهلاوي بيعشق النادي الأهلي ينسى مانويل جوزيه بأمانة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 42
+   "age_minutes": 46
   },
   {
    "id": "257acb450f04",
@@ -2113,7 +2196,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 43,
+   "age_minutes": 46,
    "has_image": true
   },
   {
@@ -2122,13 +2205,13 @@
    "published_at": "2026-12-13T12:12:03Z",
    "source": "aawsat_sport",
    "url": "https://aawsat.com/node/5352194",
-   "body_ar": "لا يقتصر تأثير تراجع مانشستر يونايتد على جماهيره ولا مكانة النادي التاريخية فقط؛ بل يمتد إلى مستقبل الدوري الإنجليزي الممتاز وقيمته التجارية، في ظل مخاوف من أن يؤدي هبوط الفريق إلى تراجع أعداد المشاهدين وإضعاف جاذبية المسابقة؛ خصوصاً في الأسواق الخارجية التي تشكل مصدراً رئيسياً لعائداتها. فالمشهد الذي شهدته الأيام الماضية، عندما اعترض مشجعون حافلة الفريق ومنعوها من مغادرة مركز التدريبات، عكس حجم الانهيار الذي أصاب إحدى أبرز المؤسسات الرياضية في بريطانيا. فبعدما كان يونايتد عنواناً للتفوق الكروي خلال العقدين الأولين من عمر الدوري الممتاز، تحول خلال السنوات الـ14 الماضية إلى مصدر متكرر للفوضى والإخفاقات. وحسب صحيفة «التلغراف» البريطانية، فإن تراجُع النادي يمنح جماهير المنافسين حول العالم فرصة للسخرية، وانهياره قد يتحول إلى مشكلة تجارية لبقية أندية الدوري. فالمخاوف تزداد من أن يؤدي استمرار النتائج السلبية، وصولاً إلى الهبوط، إلى ابتعاد أعداد كبيرة من المشجعين عن متابعة المسابقة، وهو ما قد ينعكس على نسب المشاهدة، وقيمة حقوق البث التلفزيوني، والرعاية التجارية. تحول يونايتد خلال السنوات الـ14 الماضية إلى مصدر متكرر للفوضى والإخفاقات (أ.ب) وقال مسؤول بارز في قطاع البث التلفزيوني البريطاني، إن تراجع يونايتد «يضر بالدوري، بالتأكيد»، مضيفاً أن تأثيره يظهر بصورة مباشرة على نسب المشاهدة. وتكمن المفارقة في أن المخاوف بشأن أداء مانشستر يونايتد كانت مختلفة تماماً خلال معظم سنوات الدوري الممتاز؛ إذ كان القلق يتمحور حول هيمنة الفريق، وإمكانية أن تؤدي سيطرته إلى نفور جماهير الأندية الأخرى. لكن التاريخ أظهر أن المسابقة واصلت نموها التجاري رغم تتويج يونايتد بـ13 لقباً خلال أول 21 موسماً، ما يعزز فكرة أن قوة الأندية صاحبة القواعد الجماهيرية الأكبر تمثل عاملاً أساسياً في نجاح أي بطولة. ويشرح ديفيد بيري، أستاذ الاقتصاد الرياضي في جامعة جنوب يوتا، بأن هناك ارتباطاً بين حجم السوق الجماهيرية والنجاحات التاريخية ونسب المشاهدة؛ مشيراً إلى أن تعثر الأندية صاحبة التاريخ الكبير يمكن أن يؤثر سلباً على متابعة المنافسات. وتُظهر الأرقام حجم الفارق الذي يمثله يونايتد في سوق البث البريطانية؛ إذ يفوق متوسط مشاهدات مبارياته عبر «سكاي سبورتس» و«تي إن تي سبورتس» بنسبة 75 في المائة متوسط مشاهدات مباريات الأندية الأقل مشاهدة في الدوري، وفقاً لبحوث باباتوندي بوراييمو، المحاضر البارز في الاقتصاد الرياضي بجامعة ليفربول. ولا تقتصر أهمية النادي على السوق المحلية؛ بل تمتد إلى الخارج؛ حيث يُعد الأكثر شعبية بين أندية الدوري الإنجليزي، ولا تتفوق عليه من حيث حجم المتابعة على منصات التواصل الاجتماعي سوى أندية قليلة، في مقدمتها ريال مدريد وبرشلونة. ويمثل ذلك تحدياً خاصاً للدوري الممتاز، الذي يُعد البطولة الكبرى الوحيدة التي تحقق غالبية إيرادات حقوق بثها من الأسواق الخارجية. وتبدو المخاوف أكبر في آسيا؛ حيث يتابع كثير من المشجعين أكثر من نادٍ أوروبي، ما يجعل تراجع يونايتد فرصة لتحويل اهتمامهم نحو فرق من دوريات أخرى. ويحذر سايمون تشادويك، الأستاذ في كلية إيمليون لإدارة الأعمال، من أن استمرار معاناة النادي قد يؤدي إلى انخفاض نسب المشاهدة الخارجية؛ خصوصاً أن ولاء المشجعين خارج بريطانيا قد يكون أقل رسوخاً من نظيره لدى الجماهير المحلية. ولاء المشجعين خارج بريطانيا قد يكون أقل رسوخاً من نظيره لدى الجماهير المحلية (رويترز) وتدعم ذلك نتائج استطلاع أجرته مؤسسة «ميلو إنسايت» لمشجعي مانشستر يونايتد في 6 أسواق بجنوب شرقي آسيا، شملت إندونيسيا وماليزيا والفلبين وسنغافورة وتايلاند وفيتنام. فقد أظهر الاستطلاع أن 30 في المائة من مشجعي النادي في هذه الأسواق قد يقللون متابعتهم له أو يتجهون إلى تشجيع نادٍ آخر، أو يتخلون عن متابعته، إذا هبط إلى الدرجة الثانية، مقارنة بـ17 في المائة فقط من المشجعين في بريطانيا. وتشير هذه النتائج إلى أن الهبوط قد يترك آثاراً طويلة الأمد على القاعدة الجماهيرية العالمية للنادي؛ خصوصاً في الأسواق التي كانت لعقود من أبرز مصادر قوته التجارية. وقال تشادويك إن يونايتد كان على مدى عقدين «الواجهة الدعائية لكرة القدم الإنجليزية في أنحاء العالم»، محذراً من أن استمرار أزماته لا يمثل مشكلة لجماهيره وحدها؛ بل يمنح أيضاً دوريات أوروبية منافسة -مثل الدوري الإسباني- فرصة لتعزيز جاذبيتها التجارية على حساب الكرة الإنجليزية. وليس هذا التأثير جديداً بالكامل على الدوري الممتاز؛ فقد سبق أن ارتبط تراجع نسب المشاهدة خلال موسم 2016- 2017، جزئياً، بغياب أستون فيلا ونيوكاسل يونايتد عن المسابقة بعد هبوطهما. كما تراجعت جاذبية المباريات التي شاركت فيها الأندية الصاعدة لتعويض غياب فرق جماهيرية مثل وست هام وليدز يونايتد في فترات سابقة. لكن الفارق هذه المرة أن القاعدة الجماهيرية لمانشستر يونايتد، داخل بريطانيا وخارجها، تفوق بكثير مجموع جماهير تلك الأندية، ما يعني أن غيابه قد يحرم الدوري من ملايين المشاهدين المحتملين. ويرى أحد المسؤولين في قطاع البث، أن هبوط يونايتد سيؤدي بالفعل إلى تراجع نسب المشاهدة، وإن كان ذلك قد يمنح الدوري في المقابل فرصة لتعزيز صورته، بوصفه مسابقة لا يمكن التنبؤ بنتائجها. وتأتي الأزمة في توقيت حساس للغاية؛ إذ تبدأ الدورة المقبلة لحقوق البث التلفزيوني المحلية في موسم 2029- 2030، بينما يُنتظر أن تنطلق المفاوضات بشأن العقود الجديدة خلال موسم 2027- 2028، أي في الموسم المقبل. وبالتالي، فإن هبوط يونايتد هذا الموسم قد يُضعف موقف الدوري والأندية الأخرى على طاولة المفاوضات. وقال بوراييمو إن جميع الأطراف المعنية، بما فيها أندية الدوري الممتاز نفسها، تفضل من الناحية التجارية بقاء مانشستر يونايتد أو عودته سريعاً في حال هبوطه، مؤكداً أن «الدوري الإنجليزي الممتاز من دون مانشستر يونايتد سيكون منتَجاً أقل قيمة». وتزداد حساسية المسألة مع تراجع عائدات حقوق البث المحلية للدوري بنسبة 31 في المائة بالقيمة الحقيقية، بعد احتساب التضخم، مقارنة بدورة 2016- 2019. وقد يمنح تراجع يونايتد شركات البث مبرراً إضافياً لتقليص عروضها المالية خلال المفاوضات المقبلة. المستفيد الأكبر من غياب أحد أشهر الأندية الإنجليزية قد يكون المنافسون في إسبانيا وألمانيا وبقية الدوريات الأوروبية (أ.ف.ب) ويعتقد كيران ماغواير، الخبير في الشؤون المالية لكرة القدم بجامعة ليفربول، أن شركات البث قد تستغل وضع النادي خلال المفاوضات؛ مشيراً إلى أن نجاح مانشستر يونايتد يمثل قيمة مضافة للدوري كله، وأن تعثره سيجعل مطالبة الأندية بزيادة العائدات أكثر صعوبة. لكن الصورة ستكون مختلفة تماماً بالنسبة إلى بقية أندية كرة القدم الإنجليزية خارج الدوري الممتاز؛ إذ يرى ماغواير أن وجود مانشستر يونايتد في دوري الدرجة الأولى سيؤدي إلى طفرة غير مسبوقة في الاهتمام بالمسابقة، بالنظر إلى حجم النادي وقاعدته الجماهيرية. وهكذا، قد تستمر جماهير المنافسين في الاحتفاء بأزمات مانشستر يونايتد، لكن هبوطه لن يكون بالضرورة مكسباً لبقية أندية الدوري الممتاز. فالمستفيد الأكبر من غياب أحد أشهر الأندية الإنجليزية قد يكون المنافسون في إسبانيا وألمانيا وبقية الدوريات الأوروبية الذين سيجدون فرصة لاستقطاب جماهير اعتادت متابعة يونايتد والدوري الإنجليزي على مدى سنوات طويلة. يستعيد مانشستر يونايتد ذكريات واحدة من أسوأ محطاته التاريخية، عندما يحل ضيفاً على كريستال بالاس الأحد، في مواجهة تجمع صاحبي المركزين الأخيرين بالدوري الإنجليزي. أكدت مصادر لـ«الشرق الأوسط» أن إدارة نادي الفيحاء خاطبت نظيرتها في النصر رسمياً لتقديم موعد انطلاق مباراة الفريقين إلى الساعة الخامسة والنصف مساءً. منعت قاضية فيدرالية، السبت، إدارة دونالد ترمب، إلى أجل غير مسمى، من إغلاق متنزه في واشنطن يرغب الرئيس الأميركي في تجديد ملعب غولف عام فيه. تلقى نيويورك نيكس، حامل اللقب، السبت خسارته السادسة في آخر سبع مباريات في دوري كرة السلة الأميركي (إن بي إيه) أمام ميامي هيت 98-104. خلص تحقيق أجرته مؤسسة «تاكس بوليسي أسوشيتس»، المتخصصة في السياسات الضريبية، إلى أن نادي مانشستر سيتي ربما دفع ضرائب تقل عن مستحقاته بما يصل إلى 58 مليون جنيه.",
+   "body_ar": "لا يقتصر تأثير تراجع مانشستر يونايتد على جماهيره ولا مكانة النادي التاريخية فقط؛ بل يمتد إلى مستقبل الدوري الإنجليزي الممتاز وقيمته التجارية، في ظل مخاوف من أن يؤدي هبوط الفريق إلى تراجع أعداد المشاهدين وإضعاف جاذبية المسابقة؛ خصوصاً في الأسواق الخارجية التي تشكل مصدراً رئيسياً لعائداتها. فالمشهد الذي شهدته الأيام الماضية، عندما اعترض مشجعون حافلة الفريق ومنعوها من مغادرة مركز التدريبات، عكس حجم الانهيار الذي أصاب إحدى أبرز المؤسسات الرياضية في بريطانيا. فبعدما كان يونايتد عنواناً للتفوق الكروي خلال العقدين الأولين من عمر الدوري الممتاز، تحول خلال السنوات الـ14 الماضية إلى مصدر متكرر للفوضى والإخفاقات. وحسب صحيفة «التلغراف» البريطانية، فإن تراجُع النادي يمنح جماهير المنافسين حول العالم فرصة للسخرية، وانهياره قد يتحول إلى مشكلة تجارية لبقية أندية الدوري. فالمخاوف تزداد من أن يؤدي استمرار النتائج السلبية، وصولاً إلى الهبوط، إلى ابتعاد أعداد كبيرة من المشجعين عن متابعة المسابقة، وهو ما قد ينعكس على نسب المشاهدة، وقيمة حقوق البث التلفزيوني، والرعاية التجارية. تحول يونايتد خلال السنوات الـ14 الماضية إلى مصدر متكرر للفوضى والإخفاقات (أ.ب) وقال مسؤول بارز في قطاع البث التلفزيوني البريطاني، إن تراجع يونايتد «يضر بالدوري، بالتأكيد»، مضيفاً أن تأثيره يظهر بصورة مباشرة على نسب المشاهدة. وتكمن المفارقة في أن المخاوف بشأن أداء مانشستر يونايتد كانت مختلفة تماماً خلال معظم سنوات الدوري الممتاز؛ إذ كان القلق يتمحور حول هيمنة الفريق، وإمكانية أن تؤدي سيطرته إلى نفور جماهير الأندية الأخرى. لكن التاريخ أظهر أن المسابقة واصلت نموها التجاري رغم تتويج يونايتد بـ13 لقباً خلال أول 21 موسماً، ما يعزز فكرة أن قوة الأندية صاحبة القواعد الجماهيرية الأكبر تمثل عاملاً أساسياً في نجاح أي بطولة. ويشرح ديفيد بيري، أستاذ الاقتصاد الرياضي في جامعة جنوب يوتا، بأن هناك ارتباطاً بين حجم السوق الجماهيرية والنجاحات التاريخية ونسب المشاهدة؛ مشيراً إلى أن تعثر الأندية صاحبة التاريخ الكبير يمكن أن يؤثر سلباً على متابعة المنافسات. وتُظهر الأرقام حجم الفارق الذي يمثله يونايتد في سوق البث البريطانية؛ إذ يفوق متوسط مشاهدات مبارياته عبر «سكاي سبورتس» و«تي إن تي سبورتس» بنسبة 75 في المائة متوسط مشاهدات مباريات الأندية الأقل مشاهدة في الدوري، وفقاً لبحوث باباتوندي بوراييمو، المحاضر البارز في الاقتصاد الرياضي بجامعة ليفربول. ولا تقتصر أهمية النادي على السوق المحلية؛ بل تمتد إلى الخارج؛ حيث يُعد الأكثر شعبية بين أندية الدوري الإنجليزي، ولا تتفوق عليه من حيث حجم المتابعة على منصات التواصل الاجتماعي سوى أندية قليلة، في مقدمتها ريال مدريد وبرشلونة. ويمثل ذلك تحدياً خاصاً للدوري الممتاز، الذي يُعد البطولة الكبرى الوحيدة التي تحقق غالبية إيرادات حقوق بثها من الأسواق الخارجية. وتبدو المخاوف أكبر في آسيا؛ حيث يتابع كثير من المشجعين أكثر من نادٍ أوروبي، ما يجعل تراجع يونايتد فرصة لتحويل اهتمامهم نحو فرق من دوريات أخرى. ويحذر سايمون تشادويك، الأستاذ في كلية إيمليون لإدارة الأعمال، من أن استمرار معاناة النادي قد يؤدي إلى انخفاض نسب المشاهدة الخارجية؛ خصوصاً أن ولاء المشجعين خارج بريطانيا قد يكون أقل رسوخاً من نظيره لدى الجماهير المحلية. ولاء المشجعين خارج بريطانيا قد يكون أقل رسوخاً من نظيره لدى الجماهير المحلية (رويترز) وتدعم ذلك نتائج استطلاع أجرته مؤسسة «ميلو إنسايت» لمشجعي مانشستر يونايتد في 6 أسواق بجنوب شرقي آسيا، شملت إندونيسيا وماليزيا والفلبين وسنغافورة وتايلاند وفيتنام. فقد أظهر الاستطلاع أن 30 في المائة من مشجعي النادي في هذه الأسواق قد يقللون متابعتهم له أو يتجهون إلى تشجيع نادٍ آخر، أو يتخلون عن متابعته، إذا هبط إلى الدرجة الثانية، مقارنة بـ17 في المائة فقط من المشجعين في بريطانيا. وتشير هذه النتائج إلى أن الهبوط قد يترك آثاراً طويلة الأمد على القاعدة الجماهيرية العالمية للنادي؛ خصوصاً في الأسواق التي كانت لعقود من أبرز مصادر قوته التجارية. وقال تشادويك إن يونايتد كان على مدى عقدين «الواجهة الدعائية لكرة القدم الإنجليزية في أنحاء العالم»، محذراً من أن استمرار أزماته لا يمثل مشكلة لجماهيره وحدها؛ بل يمنح أيضاً دوريات أوروبية منافسة -مثل الدوري الإسباني- فرصة لتعزيز جاذبيتها التجارية على حساب الكرة الإنجليزية. وليس هذا التأثير جديداً بالكامل على الدوري الممتاز؛ فقد سبق أن ارتبط تراجع نسب المشاهدة خلال موسم 2016- 2017، جزئياً، بغياب أستون فيلا ونيوكاسل يونايتد عن المسابقة بعد هبوطهما. كما تراجعت جاذبية المباريات التي شاركت فيها الأندية الصاعدة لتعويض غياب فرق جماهيرية مثل وست هام وليدز يونايتد في فترات سابقة. لكن الفارق هذه المرة أن القاعدة الجماهيرية لمانشستر يونايتد، داخل بريطانيا وخارجها، تفوق بكثير مجموع جماهير تلك الأندية، ما يعني أن غيابه قد يحرم الدوري من ملايين المشاهدين المحتملين. ويرى أحد المسؤولين في قطاع البث، أن هبوط يونايتد سيؤدي بالفعل إلى تراجع نسب المشاهدة، وإن كان ذلك قد يمنح الدوري في المقابل فرصة لتعزيز صورته، بوصفه مسابقة لا يمكن التنبؤ بنتائجها. وتأتي الأزمة في توقيت حساس للغاية؛ إذ تبدأ الدورة المقبلة لحقوق البث التلفزيوني المحلية في موسم 2029- 2030، بينما يُنتظر أن تنطلق المفاوضات بشأن العقود الجديدة خلال موسم 2027- 2028، أي في الموسم المقبل. وبالتالي، فإن هبوط يونايتد هذا الموسم قد يُضعف موقف الدوري والأندية الأخرى على طاولة المفاوضات. وقال بوراييمو إن جميع الأطراف المعنية، بما فيها أندية الدوري الممتاز نفسها، تفضل من الناحية التجارية بقاء مانشستر يونايتد أو عودته سريعاً في حال هبوطه، مؤكداً أن «الدوري الإنجليزي الممتاز من دون مانشستر يونايتد سيكون منتَجاً أقل قيمة». وتزداد حساسية المسألة مع تراجع عائدات حقوق البث المحلية للدوري بنسبة 31 في المائة بالقيمة الحقيقية، بعد احتساب التضخم، مقارنة بدورة 2016- 2019. وقد يمنح تراجع يونايتد شركات البث مبرراً إضافياً لتقليص عروضها المالية خلال المفاوضات المقبلة. المستفيد الأكبر من غياب أحد أشهر الأندية الإنجليزية قد يكون المنافسون في إسبانيا وألمانيا وبقية الدوريات الأوروبية (أ.ف.ب) ويعتقد كيران ماغواير، الخبير في الشؤون المالية لكرة القدم بجامعة ليفربول، أن شركات البث قد تستغل وضع النادي خلال المفاوضات؛ مشيراً إلى أن نجاح مانشستر يونايتد يمثل قيمة مضافة للدوري كله، وأن تعثره سيجعل مطالبة الأندية بزيادة العائدات أكثر صعوبة. لكن الصورة ستكون مختلفة تماماً بالنسبة إلى بقية أندية كرة القدم الإنجليزية خارج الدوري الممتاز؛ إذ يرى ماغواير أن وجود مانشستر يونايتد في دوري الدرجة الأولى سيؤدي إلى طفرة غير مسبوقة في الاهتمام بالمسابقة، بالنظر إلى حجم النادي وقاعدته الجماهيرية. وهكذا، قد تستمر جماهير المنافسين في الاحتفاء بأزمات مانشستر يونايتد، لكن هبوطه لن يكون بالضرورة مكسباً لبقية أندية الدوري الممتاز. فالمستفيد الأكبر من غياب أحد أشهر الأندية الإنجليزية قد يكون المنافسون في إسبانيا وألمانيا وبقية الدوريات الأوروبية الذين سيجدون فرصة لاستقطاب جماهير اعتادت متابعة يونايتد والدوري الإنجليزي على مدى سنوات طويلة. وجد الأرجنتيني ماوريسيو بوكيتينيو، مدرب مانشستر يونايتد، نفسه أمام تحدٍّ يتجاوز حدود المستطيل الأخضر، بعدما طُلب منه التحدث إلى الجماهير. يستعيد مانشستر يونايتد ذكريات واحدة من أسوأ محطاته التاريخية، عندما يحل ضيفاً على كريستال بالاس الأحد، في مواجهة تجمع صاحبي المركزين الأخيرين بالدوري الإنجليزي. أكدت مصادر لـ«الشرق الأوسط» أن إدارة نادي الفيحاء خاطبت نظيرتها في النصر رسمياً لتقديم موعد انطلاق مباراة الفريقين إلى الساعة الخامسة والنصف مساءً. منعت قاضية فيدرالية، السبت، إدارة دونالد ترمب، إلى أجل غير مسمى، من إغلاق متنزه في واشنطن يرغب الرئيس الأميركي في تجديد ملعب غولف عام فيه. تلقى نيويورك نيكس، حامل اللقب، السبت خسارته السادسة في آخر سبع مباريات في دوري كرة السلة الأميركي (إن بي إيه) أمام ميامي هيت 98-104.",
    "body_from": "page",
    "image_url": "https://static.srpcdigital.com/styles/1200x600/public/2026-12/1911258.jpeg.webp?VersionId=r0RPaEZ5liZLWDJBP1wvE9lJ2C5nrc0T",
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 46,
+   "age_minutes": 49,
    "has_image": true
   },
   {
@@ -2143,7 +2226,7 @@
    "body_ar": "عبد الحميد بسيوني: كابتن محمود الخطيب، قبل مباراة اعتزالي، قلت له: «يا كابتن محمود، مباراة اعتزالي، وعايز حضرتك تحضر». فرد عليّ: «حاضر يا عبد الحميد». وبعدها، كان يكلمني كل أسبوع ويقول لي: «ناقصك حاجة؟ محتاج حاجة أعملها؟ أساعدك في حاجة؟» فقلت له: «عايز حضرتك تكون موجودًا يوم مباراة اعتزالي وتكريمي». كان أول الحاضرين، واستقبل كابتن محمود ضيوفي. أسأل الله العظيم، رب العرش العظيم، أن يشفيك ويعافيك، شفاءً لا يغادر سقمًا. دعواتكم جميعًا للكابتن محمود الخطيب بالشفاء، وأن يرجع بألف سلامة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 47
+   "age_minutes": 51
   },
   {
    "id": "1fc35477cb9e",
@@ -2158,8 +2241,9 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 49,
-   "has_image": true
+   "age_minutes": 52,
+   "has_image": true,
+   "carried_at": "2026-12-13T13:01:32Z"
   },
   {
    "id": "b3cbd4ac71d3",
@@ -2173,7 +2257,7 @@
    "body_ar": "حسام المندوه أمين صندوق الزمالك: ليه محمود وفا مش بيحكم ماتشات للأهلي لحد دلوقتي وليه أمين عمر يحكملنا رغم اعتراضنا عليه؟ فيه تعمد لعرقلة مسيرة الزمالك في المنافسة على الدوري.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 52
+   "age_minutes": 56
   },
   {
    "id": "1dcff26cd904",
@@ -2188,7 +2272,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 53,
+   "age_minutes": 56,
    "has_image": true
   },
   {
@@ -2202,7 +2286,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 53,
+   "age_minutes": 57,
    "has_image": false
   },
   {
@@ -2217,7 +2301,7 @@
    "body_ar": "حسين عبد اللطيف مدرب منتخب مصر للناشئين: اكتشفت محمد عبد الوهاب نجم الأهلي الراحل وقمت بتصعيده للفريق الأول في نادي الألومنيوم، وتنبأت بتألقه مع منتخب مصر والنادي الأهلي.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 54
+   "age_minutes": 58
   },
   {
    "id": "904dbbc66809",
@@ -2232,7 +2316,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 55,
+   "age_minutes": 59,
    "has_image": true
   },
   {
@@ -2247,7 +2331,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 56,
+   "age_minutes": 60,
    "has_image": true
   },
   {
@@ -2263,7 +2347,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 57,
+   "age_minutes": 60,
    "has_image": true
   },
   {
@@ -2279,7 +2363,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 57,
+   "age_minutes": 61,
    "has_image": true
   },
   {
@@ -2295,7 +2379,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 58,
+   "age_minutes": 61,
    "has_image": true
   },
   {
@@ -2310,7 +2394,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 58,
+   "age_minutes": 61,
    "has_image": true
   },
   {
@@ -2319,13 +2403,13 @@
    "published_at": "2026-12-13T11:50:34Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports-arab-international/details/2026/12/13/3093297/%D8%A7%D9%84%D9%88%D8%AD%D8%AF%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%B1%D8%AF%D9%86%D9%8A-%D9%8A%D9%83%D8%B4%D9%81-%D8%AD%D9%82%D9%8A%D9%82%D8%A9-%D8%B1%D8%AD%D9%8A%D9%84-%D8%B9%D9%85%D8%A7%D8%AF-%D8%A7%D9%84%D9%86%D8%AD%D8%A7%D8%B3-%D8%B9%D9%86-%D8%AA%D8%AF%D8%B1%D9%8A%D8%A8-%D8%A7%D9%84%D9%81%D8%B1%D9%8A%D9%82",
-   "body_ar": "كشف نادي الوحدات الأردني حقيقة الأنباء المتداولة بشأن رحيل عماد النحاس، المدير الفني للفريق، عقب الخسارة أمام السلط في منافسات الدوري الأردني. وتلقى الوحدات الهزيمة أمام السلط بهدف دون رد، يوم الجمعة الماضي، ضمن منافسات الجولة الحادية عشرة من بطولة الدوري الأردني. وقال وليد السعودي، الناطق الرسمي لنادي الوحدات الأردني، إن عماد النحاس حصل على إجازة لمدة يومين لقضاء بعض الوقت في مصر، على أن يعود مجددًا لقيادة الفريق. وأضاف أن الجهاز الفني منح اللاعبين راحة لمدة يومين، على أن يستأنف الفريق تدريباته غدًا الاثنين، استعدادًا لمواجهة اتحاد الرمثا، يوم السبت المقبل، في دور الثمانية من بطولة كأس الأردن. وشدد السعودي على أن كل ما يتم تداوله عبر مواقع التواصل الاجتماعي بشأن رحيل عماد النحاس غير صحيح ولا أساس له من الصحة، مؤكدًا أن هذه الأنباء تهدف إلى التأثير على استقرار الفريق. كما طالب الناطق الرسمي لنادي الوحدات وسائل الإعلام بتحري الدقة والأمانة الصحفية، والحصول على المعلومات من مصادرها الرسمية قبل نشرها. وكان الوحدات قد تلقى هزيمتين متتاليتين في الدوري الأردني أمام الفيصلي والسلط، ليتراجع إلى المركز الرابع في جدول الترتيب برصيد 17 نقطة، ويبتعد عن صدارة المسابقة. مدرب طرابزون سبور يجهز خطتين لتعويض غياب محمد صلاح أمام فنربخشة.. تقارير للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا مصدر بالتعليم يكشف حقيقة وفاة طالبة بسبب التنمر في مدرسة بالوراق رسميًا.. إعلان موعد افتتاح حديقة الحيوان بالجيزة بعد تطويرها الشاب خالد يكشف أصعب موقف في حياته ويوجه رسالة دعم لـ محمد منير (فيديو)",
+   "body_ar": "كشف نادي الوحدات الأردني حقيقة الأنباء المتداولة بشأن رحيل عماد النحاس، المدير الفني للفريق، عقب الخسارة أمام السلط في منافسات الدوري الأردني. وتلقى الوحدات الهزيمة أمام السلط بهدف دون رد، يوم الجمعة الماضي، ضمن منافسات الجولة الحادية عشرة من بطولة الدوري الأردني. وقال وليد السعودي، الناطق الرسمي لنادي الوحدات الأردني، إن عماد النحاس حصل على إجازة لمدة يومين لقضاء بعض الوقت في مصر، على أن يعود مجددًا لقيادة الفريق. وأضاف أن الجهاز الفني منح اللاعبين راحة لمدة يومين، على أن يستأنف الفريق تدريباته غدًا الاثنين، استعدادًا لمواجهة اتحاد الرمثا، يوم السبت المقبل، في دور الثمانية من بطولة كأس الأردن. وشدد السعودي على أن كل ما يتم تداوله عبر مواقع التواصل الاجتماعي بشأن رحيل عماد النحاس غير صحيح ولا أساس له من الصحة، مؤكدًا أن هذه الأنباء تهدف إلى التأثير على استقرار الفريق. كما طالب الناطق الرسمي لنادي الوحدات وسائل الإعلام بتحري الدقة والأمانة الصحفية، والحصول على المعلومات من مصادرها الرسمية قبل نشرها. وكان الوحدات قد تلقى هزيمتين متتاليتين في الدوري الأردني أمام الفيصلي والسلط، ليتراجع إلى المركز الرابع في جدول الترتيب برصيد 17 نقطة، ويبتعد عن صدارة المسابقة. مدرب طرابزون سبور يجهز خطتين لتعويض غياب محمد صلاح أمام فنربخشة.. تقارير للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا الشاب خالد يكشف أصعب موقف في حياته ويوجه رسالة دعم لـ محمد منير (فيديو) مصدر بالتعليم يكشف حقيقة وفاة طالبة بسبب التنمر في مدرسة بالوراق ارتباك بشأن أسعار تذاكر النقل العام بالقاهرة.. هل هناك زيادة جديدة اليوم قبل زيادة الوقود.. مصر الـ6 عالميًا في معدل التضخم السنوي (تفاصيل)",
    "body_from": "page",
    "image_url": "https://media.gemini.media/img/large/2025/10/17/2025_10_17_17_22_25_542.webp",
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 67,
+   "age_minutes": 70,
    "has_image": true
   },
   {
@@ -2334,13 +2418,13 @@
    "published_at": "2026-12-13T11:59:54Z",
    "source": "aawsat_sport",
    "url": "https://aawsat.com/node/5352191",
-   "body_ar": "يستعيد مانشستر يونايتد ذكريات واحدة من أسوأ محطاته التاريخية، عندما يحل ضيفاً على كريستال بالاس الأحد، في مواجهة تجمع صاحبي المركزين الأخيرين بالدوري الإنجليزي الممتاز، وسط مخاوف من تكرار سيناريو الانهيار الذي عاشه النادي قبل 54 عاماً. في ديسمبر (كانون الأول) 1972، حلَّ يونايتد ضيفاً على ملعب سيلهرست بارك لمواجهة كريستال بالاس، وكان يحتل المركز قبل الأخير، بينما يقبع مضيفه في ذيل الترتيب. لكن المفاجأة كانت قاسية، بعدما تعرض الفريق لهزيمة بخماسية نظيفة، في واحدة من أكثر النتائج إيلاماً في تاريخه بعد الحرب العالمية الثانية. وقال دينيس لو، الذي اضطر بسبب الإصابات إلى اللعب في خط الوسط خلال تلك المباراة: «كان بالاس فريقاً سيئاً للغاية، ومع ذلك فاز علينا 5 - 0. ماذا يقول ذلك عنا؟». وبحسب صحيفة «الغارديان» البريطانية، كان تراجع يونايتد قد بدأ سريعاً بعد تتويجه بكأس أوروبا عام 1968، في إنجاز جاء بعد عقد من كارثة ميونيخ الجوية التي هزت النادي. وبعد موسم واحد، اعتزل المدرب الأسطوري مات باسبي، وهو في التاسعة والخمسين، لكنه احتفظ بمنصب المدير العام، الأمر الذي أضعف صلاحيات المدربين الذين خلفوه. كما بدأت ملامح الجيل الذهبي الذي قاد الفريق إلى المجد تتلاشى؛ إذ تقدم بوبي تشارلتون في العمر، وعانى دينيس لو من إصابة في الركبة، بينما كان جورج بست يخوض معركته الشخصية مع الإدمان ومشكلاته خارج الملعب. وكان بست قد بلغ الثانية والعشرين فقط عندما تغلب يونايتد على بنفيكا في نهائي كأس أوروبا، لكنه لم يحرز أي لقب آخر بعدها. وفي نوفمبر (تشرين الثاني) 1972، قررت إدارة النادي إقالة المدرب فرانك أوفاريل، الذي تولى المهمة خلفاً لويلف ماكغينيس في صيف 1971. غير أن القرار تأخر بعد أن اعتقد باسبي خطأً أن الصحافي ديفيد ميك، الذي كتب مقالاً انتقادياً حاداً في صحيفة «مانشستر إيفنينغ نيوز»، حصل على معلوماته من مصدر داخل النادي، مما دفعه إلى تأجيل الإقالة في محاولة لكشف هوية ذلك المصدر. ورغم أن الفريق حقق ثلاثة انتصارات في أربع مباريات، فإن بست لم يكن جزءاً من تلك السلسلة. فقد أدرك أن سرعته لم تعد كما كانت، مهما بذل من جهد في التدريبات، كما دخل في سلسلة من المشكلات الانضباطية، انتهت بإيقافه بعد تغيبه عن التدريبات، ثم تورطه في حادثة اعتداء داخل أحد الملاهي الليلية، عوقب بسببها بالسجن مع وقف التنفيذ لمدة 12 شهراً. وزادت أزماته بعدما غاب عن التدريبات مجدداً، ودخل في خلاف مع أوفاريل، الذي فقد الأمل في استعادة أفضل مستوياته. كما تراجعت صورته التجارية، بعدما تعرضت سيارته من طراز «رولز رويس» للتخريب، وفقد عقد رعاية أحذيته الرياضية لصالح كيفن كيغان. كان تراجع يونايتد قد بدأ سريعاً بعد تتويجه بكأس أوروبا عام 1968 (كريستال بالاس) لكن إدارة يونايتد اتخذت قراراً مفاجئاً، قبل مواجهة بالاس بيومين، بالسماح لبست بالعودة إلى التدريبات الجماعية من دون إبلاغ أوفاريل. واعتبر الصحافي ريغ دروري، في تعليقه على الهزيمة، أن لاعبي يونايتد استسلموا بالقدر نفسه الذي استسلمت به إدارتهم في مواجهة بست، مشيراً إلى وجود علاقة واضحة بين الحدثين. وبعد المباراة، تلقى أوفاريل إشارة إلى قرب رحيله عندما لم يجد مقعده على الطاولة الرئيسية خلال حفل تكريم تشارلتون. وفي اليوم التالي، استدعته الإدارة إلى ملعب أولد ترافورد وأبلغته بإقالته، كما قررت الاستغناء عن بست. وعندما غادر باسبي الاجتماع، وجد صور النجم الآيرلندي ممزقة على أرضية موقف السيارات، بعدما مزقها مشجعون غاضبون. وتولى تومي دوكيرتي، مدرب منتخب اسكوتلندا آنذاك، المهمة خلفاً لأوفاريل، ونجح يونايتد في الابتعاد عن منطقة الهبوط وإنهاء الموسم في مركز آمن، لكن جذور الأزمة كانت أعمق من أن تعالج سريعاً، ليهبط الفريق إلى الدرجة الثانية في الموسم التالي. ويرى جوناثان ويلسون، في «الغارديان»، أن الظروف الحالية لا تصل بعد إلى المستوى الذي عاشه النادي في تلك الحقبة، خصوصاً على صعيد اللاعبين وما يحدث داخل الملعب، وإن كانت العلاقة بين الملاك والجماهير تمثل أزمة مختلفة. لكن مواجهة الأحد تحمل أهمية استثنائية للفريقين، لا سيما أنهما يتذيلان ترتيب دوري لا يبدو فيه أي فريق مرشحاً بصورة مؤكدة للهبوط. وفي المقابل، لا يبدو كريستال بالاس مستسلماً رغم اكتفائه بنقطة واحدة في مبارياته الثماني الأخيرة بالدوري، بعدما تأثر برحيل عدد من لاعبيه خلال الصيف وباختيار فني لم يكن موفقاً. فقد ظهرت مؤشرات تحسن واضحة تحت قيادة توماس فرانك، وكان الفريق قريباً من حصد سبع نقاط في مبارياته الأربع معه، لولا استقباله أهدافاً في الدقائق الأخيرة، وتحديداً بعد الدقيقة 85. وقدم بالاس أداءً أكثر تماسكاً خلال الشوط الثاني أمام كوفنتري، كما تقدم على تشيلسي وأستون فيلا حتى الوقت بدل الضائع، قبل أن يفقد تقدمه في المباراتين. ويظل السؤال ما إذا كان الفريق سيتمكن من تجاوز هذه المشكلة الذهنية والاحتفاظ بتقدمه، أم أن استمرار التفريط بالنقاط سيقوده إلى مزيد من التراجع. أما يونايتد، فرغم فوزه على كوفنتري الأسبوع الماضي، فإن تعادله مع لايبزيغ في دوري أبطال أوروبا الثلاثاء كشف حجم التراجع الفني للفريق. ورغم بعض المؤشرات الإيجابية، خصوصاً على صعيد صلابته في فترات من المباراة وأداء ميسون ماونت، فإنه عانى فترات طويلة أمام منافس يحتل المركز الخامس في الدوري الألماني. وتحدث المدرب ماوريسيو بوكيتينو عن ملاحظته مؤشرات على بدء استيعاب اللاعبين أفكاره خلال التدريبات، كما يُتوقع أن يتحرك النادي للتعاقد مع لاعبين أو أكثر خلال فترة الانتقالات الشتوية في يناير (كانون الثاني)، رغم التحذيرات المتعلقة بمحدودية الميزانية. لكن الأولوية الآن تتمثل في تجاوز المرحلة الحالية وتفادي مزيد من التعثر. مواجهة 1990 منحت فيرغسون أول ألقابه مع مانشستر يونايتد (كريستال بالاس) وتأتي مواجهة بالاس ضمن سلسلة من ست مباريات يخوض خلالها يونايتد خمس مواجهات أمام فرق تحتل المراكز الثمانية الأخيرة، إلى جانب لقاء مع آرسنال متصدر الدوري. وقد تحدد هذه السلسلة طبيعة تحركات النادي في يناير؛ فإما أن يدخل فترة الانتقالات وهو يسعى إلى تعزيز موقعه بعيداً عن الخطر، أو يجد نفسه مضطراً إلى التحرك تحت ضغط أزمة أكبر. ولا تعد علاقة كريستال بالاس بتاريخ يونايتد مقتصرة على هزيمة 1972؛ ففي نهائي كأس الاتحاد الإنجليزي عام 2016، علم المدرب لويس فان غال أنه سيُستبدل بالبرتغالي جوزيه مورينيو، بينما كان بالاس الفريق الذي تغلب عليه يونايتد عندما أحرز أليكس فيرغسون أول ألقابه مع النادي عام 1990. وتبدو مواجهة الأحد مرشحة لأن تكون محطة مفصلية جديدة في تاريخ العلاقة بين الفريقين، إذ قد لا تقتصر نتيجتها على تغيير موقع أحدهما في جدول الترتيب، بل ربما ترسم ملامح ما تبقى من موسم مانشستر يونايتد، في وقت تطرق فيه أشباح 1972 أبواب أولد ترافورد من جديد. لا يقتصر تأثير تراجع مانشستر يونايتد على جماهيره ولا مكانة النادي التاريخية فقط؛ بل يمتد إلى مستقبل الدوري الإنجليزي الممتاز وقيمته التجارية. أكدت مصادر لـ«الشرق الأوسط» أن إدارة نادي الفيحاء خاطبت نظيرتها في النصر رسمياً لتقديم موعد انطلاق مباراة الفريقين إلى الساعة الخامسة والنصف مساءً. منعت قاضية فيدرالية، السبت، إدارة دونالد ترمب، إلى أجل غير مسمى، من إغلاق متنزه في واشنطن يرغب الرئيس الأميركي في تجديد ملعب غولف عام فيه. تلقى نيويورك نيكس، حامل اللقب، السبت خسارته السادسة في آخر سبع مباريات في دوري كرة السلة الأميركي (إن بي إيه) أمام ميامي هيت 98-104. خلص تحقيق أجرته مؤسسة «تاكس بوليسي أسوشيتس»، المتخصصة في السياسات الضريبية، إلى أن نادي مانشستر سيتي ربما دفع ضرائب تقل عن مستحقاته بما يصل إلى 58 مليون جنيه.",
+   "body_ar": "يستعيد مانشستر يونايتد ذكريات واحدة من أسوأ محطاته التاريخية، عندما يحل ضيفاً على كريستال بالاس الأحد، في مواجهة تجمع صاحبي المركزين الأخيرين بالدوري الإنجليزي الممتاز، وسط مخاوف من تكرار سيناريو الانهيار الذي عاشه النادي قبل 54 عاماً. في ديسمبر (كانون الأول) 1972، حلَّ يونايتد ضيفاً على ملعب سيلهرست بارك لمواجهة كريستال بالاس، وكان يحتل المركز قبل الأخير، بينما يقبع مضيفه في ذيل الترتيب. لكن المفاجأة كانت قاسية، بعدما تعرض الفريق لهزيمة بخماسية نظيفة، في واحدة من أكثر النتائج إيلاماً في تاريخه بعد الحرب العالمية الثانية. وقال دينيس لو، الذي اضطر بسبب الإصابات إلى اللعب في خط الوسط خلال تلك المباراة: «كان بالاس فريقاً سيئاً للغاية، ومع ذلك فاز علينا 5 - 0. ماذا يقول ذلك عنا؟». وبحسب صحيفة «الغارديان» البريطانية، كان تراجع يونايتد قد بدأ سريعاً بعد تتويجه بكأس أوروبا عام 1968، في إنجاز جاء بعد عقد من كارثة ميونيخ الجوية التي هزت النادي. وبعد موسم واحد، اعتزل المدرب الأسطوري مات باسبي، وهو في التاسعة والخمسين، لكنه احتفظ بمنصب المدير العام، الأمر الذي أضعف صلاحيات المدربين الذين خلفوه. كما بدأت ملامح الجيل الذهبي الذي قاد الفريق إلى المجد تتلاشى؛ إذ تقدم بوبي تشارلتون في العمر، وعانى دينيس لو من إصابة في الركبة، بينما كان جورج بست يخوض معركته الشخصية مع الإدمان ومشكلاته خارج الملعب. وكان بست قد بلغ الثانية والعشرين فقط عندما تغلب يونايتد على بنفيكا في نهائي كأس أوروبا، لكنه لم يحرز أي لقب آخر بعدها. وفي نوفمبر (تشرين الثاني) 1972، قررت إدارة النادي إقالة المدرب فرانك أوفاريل، الذي تولى المهمة خلفاً لويلف ماكغينيس في صيف 1971. غير أن القرار تأخر بعد أن اعتقد باسبي خطأً أن الصحافي ديفيد ميك، الذي كتب مقالاً انتقادياً حاداً في صحيفة «مانشستر إيفنينغ نيوز»، حصل على معلوماته من مصدر داخل النادي، مما دفعه إلى تأجيل الإقالة في محاولة لكشف هوية ذلك المصدر. ورغم أن الفريق حقق ثلاثة انتصارات في أربع مباريات، فإن بست لم يكن جزءاً من تلك السلسلة. فقد أدرك أن سرعته لم تعد كما كانت، مهما بذل من جهد في التدريبات، كما دخل في سلسلة من المشكلات الانضباطية، انتهت بإيقافه بعد تغيبه عن التدريبات، ثم تورطه في حادثة اعتداء داخل أحد الملاهي الليلية، عوقب بسببها بالسجن مع وقف التنفيذ لمدة 12 شهراً. وزادت أزماته بعدما غاب عن التدريبات مجدداً، ودخل في خلاف مع أوفاريل، الذي فقد الأمل في استعادة أفضل مستوياته. كما تراجعت صورته التجارية، بعدما تعرضت سيارته من طراز «رولز رويس» للتخريب، وفقد عقد رعاية أحذيته الرياضية لصالح كيفن كيغان. كان تراجع يونايتد قد بدأ سريعاً بعد تتويجه بكأس أوروبا عام 1968 (كريستال بالاس) لكن إدارة يونايتد اتخذت قراراً مفاجئاً، قبل مواجهة بالاس بيومين، بالسماح لبست بالعودة إلى التدريبات الجماعية من دون إبلاغ أوفاريل. واعتبر الصحافي ريغ دروري، في تعليقه على الهزيمة، أن لاعبي يونايتد استسلموا بالقدر نفسه الذي استسلمت به إدارتهم في مواجهة بست، مشيراً إلى وجود علاقة واضحة بين الحدثين. وبعد المباراة، تلقى أوفاريل إشارة إلى قرب رحيله عندما لم يجد مقعده على الطاولة الرئيسية خلال حفل تكريم تشارلتون. وفي اليوم التالي، استدعته الإدارة إلى ملعب أولد ترافورد وأبلغته بإقالته، كما قررت الاستغناء عن بست. وعندما غادر باسبي الاجتماع، وجد صور النجم الآيرلندي ممزقة على أرضية موقف السيارات، بعدما مزقها مشجعون غاضبون. وتولى تومي دوكيرتي، مدرب منتخب اسكوتلندا آنذاك، المهمة خلفاً لأوفاريل، ونجح يونايتد في الابتعاد عن منطقة الهبوط وإنهاء الموسم في مركز آمن، لكن جذور الأزمة كانت أعمق من أن تعالج سريعاً، ليهبط الفريق إلى الدرجة الثانية في الموسم التالي. ويرى جوناثان ويلسون، في «الغارديان»، أن الظروف الحالية لا تصل بعد إلى المستوى الذي عاشه النادي في تلك الحقبة، خصوصاً على صعيد اللاعبين وما يحدث داخل الملعب، وإن كانت العلاقة بين الملاك والجماهير تمثل أزمة مختلفة. لكن مواجهة الأحد تحمل أهمية استثنائية للفريقين، لا سيما أنهما يتذيلان ترتيب دوري لا يبدو فيه أي فريق مرشحاً بصورة مؤكدة للهبوط. وفي المقابل، لا يبدو كريستال بالاس مستسلماً رغم اكتفائه بنقطة واحدة في مبارياته الثماني الأخيرة بالدوري، بعدما تأثر برحيل عدد من لاعبيه خلال الصيف وباختيار فني لم يكن موفقاً. فقد ظهرت مؤشرات تحسن واضحة تحت قيادة توماس فرانك، وكان الفريق قريباً من حصد سبع نقاط في مبارياته الأربع معه، لولا استقباله أهدافاً في الدقائق الأخيرة، وتحديداً بعد الدقيقة 85. وقدم بالاس أداءً أكثر تماسكاً خلال الشوط الثاني أمام كوفنتري، كما تقدم على تشيلسي وأستون فيلا حتى الوقت بدل الضائع، قبل أن يفقد تقدمه في المباراتين. ويظل السؤال ما إذا كان الفريق سيتمكن من تجاوز هذه المشكلة الذهنية والاحتفاظ بتقدمه، أم أن استمرار التفريط بالنقاط سيقوده إلى مزيد من التراجع. أما يونايتد، فرغم فوزه على كوفنتري الأسبوع الماضي، فإن تعادله مع لايبزيغ في دوري أبطال أوروبا الثلاثاء كشف حجم التراجع الفني للفريق. ورغم بعض المؤشرات الإيجابية، خصوصاً على صعيد صلابته في فترات من المباراة وأداء ميسون ماونت، فإنه عانى فترات طويلة أمام منافس يحتل المركز الخامس في الدوري الألماني. وتحدث المدرب ماوريسيو بوكيتينو عن ملاحظته مؤشرات على بدء استيعاب اللاعبين أفكاره خلال التدريبات، كما يُتوقع أن يتحرك النادي للتعاقد مع لاعبين أو أكثر خلال فترة الانتقالات الشتوية في يناير (كانون الثاني)، رغم التحذيرات المتعلقة بمحدودية الميزانية. لكن الأولوية الآن تتمثل في تجاوز المرحلة الحالية وتفادي مزيد من التعثر. مواجهة 1990 منحت فيرغسون أول ألقابه مع مانشستر يونايتد (كريستال بالاس) وتأتي مواجهة بالاس ضمن سلسلة من ست مباريات يخوض خلالها يونايتد خمس مواجهات أمام فرق تحتل المراكز الثمانية الأخيرة، إلى جانب لقاء مع آرسنال متصدر الدوري. وقد تحدد هذه السلسلة طبيعة تحركات النادي في يناير؛ فإما أن يدخل فترة الانتقالات وهو يسعى إلى تعزيز موقعه بعيداً عن الخطر، أو يجد نفسه مضطراً إلى التحرك تحت ضغط أزمة أكبر. ولا تعد علاقة كريستال بالاس بتاريخ يونايتد مقتصرة على هزيمة 1972؛ ففي نهائي كأس الاتحاد الإنجليزي عام 2016، علم المدرب لويس فان غال أنه سيُستبدل بالبرتغالي جوزيه مورينيو، بينما كان بالاس الفريق الذي تغلب عليه يونايتد عندما أحرز أليكس فيرغسون أول ألقابه مع النادي عام 1990. وتبدو مواجهة الأحد مرشحة لأن تكون محطة مفصلية جديدة في تاريخ العلاقة بين الفريقين، إذ قد لا تقتصر نتيجتها على تغيير موقع أحدهما في جدول الترتيب، بل ربما ترسم ملامح ما تبقى من موسم مانشستر يونايتد، في وقت تطرق فيه أشباح 1972 أبواب أولد ترافورد من جديد. وجد الأرجنتيني ماوريسيو بوكيتينيو، مدرب مانشستر يونايتد، نفسه أمام تحدٍّ يتجاوز حدود المستطيل الأخضر، بعدما طُلب منه التحدث إلى الجماهير. لا يقتصر تأثير تراجع مانشستر يونايتد على جماهيره ولا مكانة النادي التاريخية فقط؛ بل يمتد إلى مستقبل الدوري الإنجليزي الممتاز وقيمته التجارية. أكدت مصادر لـ«الشرق الأوسط» أن إدارة نادي الفيحاء خاطبت نظيرتها في النصر رسمياً لتقديم موعد انطلاق مباراة الفريقين إلى الساعة الخامسة والنصف مساءً. منعت قاضية فيدرالية، السبت، إدارة دونالد ترمب، إلى أجل غير مسمى، من إغلاق متنزه في واشنطن يرغب الرئيس الأميركي في تجديد ملعب غولف عام فيه. تلقى نيويورك نيكس، حامل اللقب، السبت خسارته السادسة في آخر سبع مباريات في دوري كرة السلة الأميركي (إن بي إيه) أمام ميامي هيت 98-104.",
    "body_from": "page",
    "image_url": "https://static.srpcdigital.com/styles/1200x600/public/2026-12/1911240.jpeg.webp?VersionId=qT4.l67oApwWlkS_Gvm1_lg2mrpVlfU4",
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 58,
+   "age_minutes": 61,
    "has_image": true
   },
   {
@@ -2354,7 +2438,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 61,
+   "age_minutes": 64,
    "has_image": false
   },
   {
@@ -2369,7 +2453,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 62,
+   "age_minutes": 65,
    "has_image": true
   },
   {
@@ -2384,7 +2468,7 @@
    "body_ar": "رسميًا، حضور 650 مشجعًا لكل فريق في نهائي السوبر لكرة السلة بين الأهلي والزمالك مساء الإثنين المقبل بصالة حسن مصطفى، على أن تُطرح التذاكر عبر موقع «تذكرتي».",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 62
+   "age_minutes": 66
   },
   {
    "id": "f5152aaa39d2",
@@ -2398,7 +2482,7 @@
    "body_ar": "ال AS ثقة مطلقة في جوزيه مورينيو. يحظى المدرب بدعم كامل من الإدارة والجماهير وغرفة الملابس، عكس ما حدث سابقاً مع ألونسو وأربيلوا. RealMadrIdArabic18",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 67
+   "age_minutes": 70
   },
   {
    "id": "08204cce0a7a",
@@ -2412,7 +2496,7 @@
    "body_ar": "كريم حسن شحاتة: طبعًا قرينا خبر كده عن كابتن محمود الخطيب، إنه تعبان ومسافر ألمانيا علشان يعمل عملية جراحية، فبنقول له ألف سلامة. كابتن محمود الخطيب طبعًا أسطورة مصر، وأسطورة النادي الأهلي، ورئيس مجلس إدارة النادي الأهلي. ألف ألف سلامة يا كابتن خطيب، كلنا بنحبك، وكلنا في ضهرك، وكلنا بنتمنالك إنك تتخطى محنة المرض إن شاء الله. وأنا عارف العملية دي، لأن كابتن حسن لسه عامل نفس العملية من حوالي تمن شهور أو تسع شهور، وسبحان الله، كابتن محمود الخطيب كان بييجي يزور كابتن حسن في المستشفى كذا مرة ورا بعض، والراجل كان بيتابع حالة كابتن حسن بشكل يومي طول الفترة اللي فاتت. وسبحان الله، نفس العملية اللي كاب",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 67
+   "age_minutes": 71
   },
   {
    "id": "6250571259a6",
@@ -2427,8 +2511,8 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة - الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 71,
-   "carried_at": "2026-12-13T12:58:03Z",
+   "age_minutes": 74,
+   "carried_at": "2026-12-13T13:01:32Z",
    "graphic_retry_at": "2026-12-13T12:47:11Z"
   },
   {
@@ -2444,7 +2528,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 71,
+   "age_minutes": 75,
    "has_image": true
   },
   {
@@ -2460,7 +2544,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 74,
+   "age_minutes": 77,
    "has_image": true
   },
   {
@@ -2475,7 +2559,7 @@
    "body_ar": "شادي محمد: في امم افريقيا 2008 إحنا كنا بقالنا وقت طويل أوي بره مصر، وكان فيه لعيبة لعبت وهي تعبانة، وحاجات كتير جدًا حصلت، لكن كنا إيد واحدة، وهدفنا كان إننا نفرح الناس والله. الجمهور هناك حبنا جدًا، وفيه حاجات إحنا شوفناها مهما قعدت تحكيها مش هتحس بيها زي الناس اللي كانت موجودة وعاشت المواقف دي. إحنا كانوا مسمينا «منتخب الساجدين»، ولك أن تتخيل إن الباص بتاعنا كان بيمشي في الشارع، والناس أول ما تشوف الباص بتاعنا في أي مكان كانت تقعد تسجد، والله بجد. فإنت بقيت فخور إن الناس حبتك بالشكل ده، وبقى فيه حرص منهم إنهم ييجوا الماتشات بتاعتنا ويشجعونا مع الجمهور المصري.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 77
+   "age_minutes": 81
   },
   {
    "id": "704c1f9cb6f3",
@@ -2489,7 +2573,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 78,
+   "age_minutes": 81,
    "has_image": true
   },
   {
@@ -2505,7 +2589,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 79
+   "age_minutes": 83
   },
   {
    "id": "c59ef8f2266e",
@@ -2518,7 +2602,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 80,
+   "age_minutes": 84,
    "has_image": false
   },
   {
@@ -2534,7 +2618,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 81,
+   "age_minutes": 84,
    "has_image": true
   },
   {
@@ -2543,13 +2627,13 @@
    "published_at": "2026-12-13T11:36:46Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/13/3093289/%D8%A5%D8%B7%D9%84%D8%A7%D9%84%D8%A9-%D8%B4%D8%AA%D9%88%D9%8A%D8%A9-%D8%A5%D9%85%D8%A7%D9%85-%D8%B9%D8%A7%D8%B4%D9%88%D8%B1-%D9%8A%D9%86%D8%B4%D8%B1-%D8%B5%D9%88%D8%B1%D8%A9-%D8%AC%D8%AF%D9%8A%D8%AF%D8%A9-%D8%A8%D8%B1%D9%81%D9%82%D8%A9-%D8%B9%D8%A7%D8%A6%D9%84%D8%AA%D9%87-",
-   "body_ar": "نشر إمام عاشور، لاعب وسط الفريق الأول لكرة القدم بالنادي الأهلي، صورة جديدة برفقة عائلته، عبر حسابه الرسمي على موقع تبادل الصور والفيديوهات \"إنستجرام\" وعلق: \"بقلب\". وحرص إمام عاشور على مشاركة الصورة مع متابعيه، وسط تفاعل من الجماهير عبر مواقع التواصل الاجتماعي. ويأتي ذلك قبل المواجهة المقبلة للنادي الأهلي أمام بترول أسيوط، والمقرر إقامتها غدًا الاثنين 14 ديسمبر، ضمن منافسات الجولة الحادية عشرة من بطولة الدوري المصري الممتاز موسم 2026-2027. وتنطلق مباراة الأهلي وبترول أسيوط في تمام الساعة الثامنة مساءً بتوقيت القاهرة، على استاد السلام، وتُنقل عبر قناة أون سبورت. ويدخل الأهلي المباراة بقيادة مديره الفني سامي قمصان، باحثًا عن مواصلة الانتصارات المحلية، بعدما حقق الفوز على غزل المحلة بنتيجة 2-1، في الجولة العاشرة من المسابقة. ويسعى الفريق الأحمر لتحقيق الفوز وحصد النقاط الثلاث، لمواصلة المنافسة على المراكز الأولى في جدول ترتيب الدوري المصري. مدرب طرابزون سبور يجهز خطتين لتعويض غياب محمد صلاح أمام فنربخشة.. تقارير للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا ارتباك بشأن أسعار تذاكر النقل العام بالقاهرة.. هل هناك زيادة جديدة اليوم موقف صلاح وهجوم شوبير وانهيار حسن شحاتة.. أبرز الأحداث الرياضية اليوم \"لن نشتري هذا العيد شجرة\".. تداخل المواسم يضعف الإقبال على أشجار الكريسماس عضو بغرفة السياحة يكشف لمصراوي ضوابط رحلات العمرة خلال أشهر رجب وشعبان لابيد: أي وزير إسرائيلي يدعو لتجويع المدنيين أو قصف غزة نوويًا \"سيُقال",
+   "body_ar": "نشر إمام عاشور، لاعب وسط الفريق الأول لكرة القدم بالنادي الأهلي، صورة جديدة برفقة عائلته، عبر حسابه الرسمي على موقع تبادل الصور والفيديوهات \"إنستجرام\" وعلق: \"بقلب\". وحرص إمام عاشور على مشاركة الصورة مع متابعيه، وسط تفاعل من الجماهير عبر مواقع التواصل الاجتماعي. ويأتي ذلك قبل المواجهة المقبلة للنادي الأهلي أمام بترول أسيوط، والمقرر إقامتها غدًا الاثنين 14 ديسمبر، ضمن منافسات الجولة الحادية عشرة من بطولة الدوري المصري الممتاز موسم 2026-2027. وتنطلق مباراة الأهلي وبترول أسيوط في تمام الساعة الثامنة مساءً بتوقيت القاهرة، على استاد السلام، وتُنقل عبر قناة أون سبورت. ويدخل الأهلي المباراة بقيادة مديره الفني سامي قمصان، باحثًا عن مواصلة الانتصارات المحلية، بعدما حقق الفوز على غزل المحلة بنتيجة 2-1، في الجولة العاشرة من المسابقة. ويسعى الفريق الأحمر لتحقيق الفوز وحصد النقاط الثلاث، لمواصلة المنافسة على المراكز الأولى في جدول ترتيب الدوري المصري. مدرب طرابزون سبور يجهز خطتين لتعويض غياب محمد صلاح أمام فنربخشة.. تقارير للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا موقف صلاح وهجوم شوبير وانهيار حسن شحاتة.. أبرز الأحداث الرياضية اليوم جنايات بدر تخلي سبيل متهمين بكفالة وتؤجل قضية \"متصدقش\" لـ 27 ديسمبر الشاب خالد يكشف أصعب موقف في حياته ويوجه رسالة دعم لـ محمد منير (فيديو) ارتباك بشأن أسعار تذاكر النقل العام بالقاهرة.. هل هناك زيادة جديدة اليوم",
    "body_from": "page",
    "image_url": "https://media.gemini.media/img/large/2026/12/13/2026_12_13_13_31_21_913.webp",
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 81,
+   "age_minutes": 84,
    "has_image": true
   },
   {
@@ -2564,7 +2648,7 @@
    "body_ar": "أفضل لاعب في تاريخ البريميرليج هنري أفضل ملعب لعبت فيه هايبيري",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 81
+   "age_minutes": 84
   },
   {
    "id": "f265a1d7647a",
@@ -2578,7 +2662,7 @@
    "body_ar": "كان الهدف الرابع في السابق ضربة قاسية لأرسنال. لم يعرفوا كيف يتعافون منها. RealMadrIdArabic18",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 82
+   "age_minutes": 86
   },
   {
    "id": "157bcafddcfe",
@@ -2592,7 +2676,7 @@
    "body_ar": "من أصل 70 مليون يورو قيمة صفقة اللاعب الجورجي، لا يزال باريس مدينًا لنابولي ب42 مليون يورو! 28 مليون يورو دُفعت بالفعل 14 مليون يورو يُستحق سدادها هذا الموسم 28 مليون يورو تُدفع على المدى الأطول بل إن باريس سان جيرمان هو أكبر دائن للنادي الإيطالي.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 85
+   "age_minutes": 88
   },
   {
    "id": "18cc376a6d3b",
@@ -2607,7 +2691,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 86,
+   "age_minutes": 89,
    "has_image": true
   },
   {
@@ -2623,9 +2707,9 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 86,
+   "age_minutes": 89,
    "has_image": true,
-   "carried_at": "2026-12-13T12:58:03Z"
+   "carried_at": "2026-12-13T13:01:32Z"
   },
   {
    "id": "cff33e9166d2",
@@ -2640,9 +2724,9 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 86,
+   "age_minutes": 89,
    "has_image": true,
-   "carried_at": "2026-12-13T12:58:03Z"
+   "carried_at": "2026-12-13T13:01:32Z"
   },
   {
    "id": "1884a26f4b73",
@@ -2657,9 +2741,9 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 86,
+   "age_minutes": 89,
    "has_image": true,
-   "carried_at": "2026-12-13T12:58:03Z"
+   "carried_at": "2026-12-13T13:01:32Z"
   },
   {
    "id": "a6805074791a",
@@ -2674,9 +2758,9 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 86,
+   "age_minutes": 89,
    "has_image": true,
-   "carried_at": "2026-12-13T12:58:03Z"
+   "carried_at": "2026-12-13T13:01:32Z"
   },
   {
    "id": "d0498caad83b",
@@ -2691,8 +2775,8 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 88,
-   "carried_at": "2026-12-13T12:58:03Z"
+   "age_minutes": 91,
+   "carried_at": "2026-12-13T13:01:32Z"
   },
   {
    "id": "776836a6ebcd",
@@ -2703,11 +2787,10 @@
    "image_url": "https://mediaaws-live.almasryalyoum.com/almasryalyoum/uploads/images/2026/12/13/2166493.webp",
    "image_url_source": "og:image",
    "body_ar": "أكد الإيطالي روبرتو دي زيربي، المدير الفني لتوتنام، أنه يتحمل جزءًا من مسؤولية تراجع الحصيلة التهديفية لثنائي الهجوم عمر مرموش ودومينيك سولانكي، معربًا عن أمله في استعادة الثنائي لمستواه التهديفي سريعًا. ويستعد توتنام لمواجهة هال سيتي، غدًا الإثنين، في ختام منافسات الجولة 15 من الدوري الإنجليزي الممتاز. وقال دي زيربي، في تصريحات نقلتها شبكة \"سكاي سبورتس\": \"لكي نكون واضحين، عندما لا يسجل المهاجمون، يكون أمام المدرب خياران: إما أن ينتقدهم، أو يتحمل المسؤولية. وأنا أختار الثاني، فهي مسؤوليتي أيضًا، وعليّ أن أبذل جهدًا أكبر\". أخبار متعلقة مباشر الآن.. مباراة توتنهام وآرسنال في الدوري الإنجليزي لحظة بلحظة ديربي شمال لندن.. التعادل الإيجابي يحسم نتيجة مباراة آرسنال ضد توتنهام بـ الدوري الإنجليزي عبء ثقيل.. مفاجأة صادمة بشأن مستقبل عمر مرموش مع توتنهام وأضاف: \"يجب أن أجد حلولًا وظروفًا أفضل لمساعدة مهاجميّ على التسجيل، وليس من الصدق أن أقول إن المسؤولية تقع عليهم وحدهم\". وتابع: \"على اللاعبين أن يبذلوا قصارى جهدهم ويحتفظوا بثقتهم الكاملة، وإذا كانوا في حالة بدنية وذهنية جيدة، فأنا أعتقد أنهم على المستوى الذي يؤهلهم للبقاء في فريقنا\". ويعاني الثنائي تهديفيًا هذا الموسم، إذ سجل مرموش هدفًا وحيدًا، بينما أحرز سولانكي هدفين في الدوري الإنجليزي، كما تحسنت نتائج توتنهام بعد بداية متواضعة، بتحقيق 5 انتصارات في آخر 8 مباريات بالدوري. ويحتل توتنام المركز الـ11 في جدول الترتيب برصيد 20 نقطة، بينما يأتي هال سيتي في المركز التاسع برصيد 21 نقطة.",
-   "body_from": "page",
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 92,
+   "age_minutes": 95,
    "has_image": true
   },
   {
@@ -2716,14 +2799,12 @@
    "published_at": "2026-12-13T11:25:00Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports-arab-international/details/2026/12/13/3093282/%D9%85%D8%A7%D8%B0%D8%A7-%D9%8A%D9%81%D8%B9%D9%84-%D9%85%D8%AF%D8%B1%D8%A8-%D8%B7%D8%B1%D8%A7%D8%A8%D8%B2%D9%88%D9%86-%D9%81%D9%8A-%D8%AD%D8%A7%D9%84-%D8%BA%D9%8A%D8%A7%D8%A8-%D9%85%D8%AD%D9%85%D8%AF-%D8%B5%D9%84%D8%A7%D8%AD-%D8%B9%D9%86-%D8%A7%D9%84%D8%AF%D9%8A%D8%B1%D8%A8%D9%8A-",
-   "body_ar": "وضع الألماني توماس ريس، المدير الفني لفريق طرابزون سبور، خطتين بديلتين لتعويض الغياب المحتمل للنجم المصري محمد صلاح عن مواجهة فنربخشة، المقرر إقامتها مساء الأحد، ضمن منافسات الجولة الخامسة عشرة من الدوري التركي. وكان محمد صلاح قد تعرض للإصابة خلال مواجهة طرابزون سبور أمام يابلونك التشيكي، يوم الخميس الماضي، في بطولة دوري المؤتمر الأوروبي، إلا أن ريس لا يزال يتمسك بآمال لحاق اللاعب بالمواجهة المرتقبة. ووفقًا لما ذكره موقع «حرييت» التركي، فإن المدرب الألماني استقر على سيناريوهين للتعامل مع غياب صلاح حال عدم اكتمال جاهزيته للمباراة. وتتمثل الخطة الأولى في الدفع بسافيولو في مركز الجناح الأيمن، مع الاعتماد على مصطفى إسكيهلاش وكابرال في الجبهة اليسرى، بينما يتولى موتشي مهمة صناعة اللعب، ويشارك فابينيو وأوزان توفان في الخط الأمامي. أما السيناريو الثاني، فيتضمن نقل موتشي إلى مركز الجناح، مع تشكيل خط وسط ثلاثي يضم فابينيو وأوزان توفان، على أن يتولى مليح أو فولكاريللي مهمة قيادة الهجوم. وأشار التقرير إلى أن ريس اختبر الخطتين خلال الحصة التدريبية التكتيكية الأخيرة، كما يدرس إمكانية منح أرال شيمشير بعض دقائق المشاركة خلال الشوط الثاني، بعدما عاد إلى قائمة الفريق عقب غياب طويل. وفي المقابل، إذا نجح محمد صلاح في التعافي وأصبح جاهزًا للمشاركة، فسيعتمد ريس على التشكيل المعتاد، بوجود سافيولو في الجبهة اليسرى، وموتشي في مركز صانع الألعاب، وأونواتشو في قيادة خط الهجوم. ويحتل طرابزون سبور المركز الثاني في جدول ترتيب الدوري التركي برصيد 34 نقطة، قبل المواجهة المرتقبة أمام فنربخشة، في لقاء يسعى خلاله الفريق لمواصلة المنافسة على صدارة المسابقة. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا عضو بغرفة السياحة يكشف لمصراوي ضوابط رحلات العمرة خلال أشهر رجب وشعبان ارتباك بشأن أسعار تذاكر النقل العام بالقاهرة.. هل هناك زيادة جديدة اليوم بالصور- انقلاب سيارة نقل محملة بـ 1000 أسطوانة بوتاجاز في قنا ونجاة السائق من أعمال الدهانات إلى حبل المشنقة.. قصة العفريت وشريكه النقاش في جريمة \"لن نشتري هذا العيد شجرة\".. تداخل المواسم يضعف الإقبال على أشجار الكريسماس",
-   "body_from": "page",
-   "image_url": "https://media.gemini.media/img/large/2026/10/18/2026_10_18_19_4_1_174.webp",
-   "image_url_source": "og:image",
-   "body_kind": "article",
+   "body_ar": "ويحتل طرابزون سبور المركز الثاني في جدول ترتيب الدوري التركي برصيد 34 نقطة، قبل المواجهة المرتقبة أمام فنربخشة، في لقاء يسعى خلاله الفريق لمواصلة المنافسة على صدارة .",
+   "body_from": "feed_summary",
+   "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 93,
-   "has_image": true
+   "age_minutes": 96,
+   "has_image": false
   },
   {
    "id": "8f6cc35a570c",
@@ -2738,7 +2819,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 94
+   "age_minutes": 97
   },
   {
    "id": "4c335a1c7af0",
@@ -2749,11 +2830,10 @@
    "image_url": "https://mediaaws-live.almasryalyoum.com/almasryalyoum/uploads/images/2026/12/13/2166486.jfif",
    "image_url_source": "og:image",
    "body_ar": "وتُقام مباراة تحديد مركزي الثالث والرابع بين السنغال ضد فرنسا اليوم الأحد على ملاعب «أسباير زون»، ويسعى كلا المنتخبين إلى الفوز اليوم لحصد الميدالية البرونزية. ونقدم لكم في السطور التالية، مباشر الآن مباراة السنغال وفرنسا، بالإضافة إلى كيفية مشاهدة مباراة فرنسا ضد السنغال بث مباشر اليوم، فضلًا عن القنوات والموعد. أخبار متعلقة نتيجة مباراة السنغال وإسبانيا.. الماتادور ينهي مغامرة أسود داكار في مونديال الناشئين مباراة إسبانيا وإيطاليا في نهائي كأس العالم للناشئين.. الموعد والمعلق والقنوات الناقلة مباريات اليوم الأحد.. نهائي كأس العالم للناشئين وظهور محتمل لـ محمد صلاح ستنطلق صافرة البداية لمباراة فرنسا والسنغال، عند الساعة الثانية والنصف عصرًا، على ملاعب «أسباير زون». في مواجهة تحديد المركزين الثالث والرابع، يلتقي منتخبا السنغال وفرنسا، بعدما فشل المنتخبان في بلوغ النهائي. وخسر المنتخب السنغالي أمام إسبانيا بركلات الترجيح، بعدما قدم مواجهة قوية، بينما خسر المنتخب الفرنسي هزيمة ثقيلة أمام إيطاليا بثلاثية نظيفة. ويتطلع المنتخبان إلى إنهاء مشوارهما في البطولة بانتصار معنوي وحصد الميدالية البرونزية، بدلًا من الاكتفاء بالمركز الرابع.",
-   "body_from": "page",
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 97,
+   "age_minutes": 100,
    "has_image": true
   },
   {
@@ -2768,7 +2848,7 @@
    "body_ar": "كأس البريميرليغ متواجد في دبي اليوم في مضمار ميدان في ند الشبا حتى الساعة 9 مساءا وسيتم عرض مباراة أمام بورنموث بحضور ثيو والكوت، التذاكر مجانية عبر موقع ومحلات ڤيرجن ميغاستور",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 97
+   "age_minutes": 100
   },
   {
    "id": "fe556ca3bcdc",
@@ -2776,10 +2856,11 @@
    "published_at": "2026-12-13T11:19:56Z",
    "source": "yallakora",
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577714/%d8%b3%d8%ac%d9%84-%d8%ae%d8%a7%d9%84-%d9%85%d9%86-%d8%a7%d9%84%d9%87%d8%b2%d8%a7%d8%a6%d9%85-%d9%84%d9%84%d8%a3%d8%ad%d9%85%d8%b1-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a-%d9%8a%d9%88%d8%a7%d8%ac%d9%87-%d8%a8%d8%aa%d8%b1%d9%88%d9%84-%d8%a3%d8%b3%d9%8a%d9%88%d8%b7-%d9%81%d9%8a-%d8%a7%d9%84%d8%af%d9%88%d8%b1%d9%8a-%d8%a8%d8%b9%d8%af-%d8%ba%d9%8a%d8%a7%d8%a8-16-%d8%b9%d8%a7%d9%85-%d8%a7",
-   "publisher_list": true,
+   "publisher_list": null,
    "body_kind": "none",
-   "body_absent": "not_read",
-   "age_minutes": 98,
+   "body_unreachable": true,
+   "body_absent": "source_refused_403",
+   "age_minutes": 101,
    "has_image": false,
    "body_have": "none"
   },
@@ -2795,7 +2876,7 @@
    "body_ar": "إنهم أفضل فريق في العالم. بوجود مدرب رائع، وعقلية مميزة، وكثافة عالية في الضغط؛ فإنهم يمثلون نموذجاً يُحتذى به بالنسبة لنا وللجميع.\"",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 98
+   "age_minutes": 101
   },
   {
    "id": "92e8b23e16fd",
@@ -2806,11 +2887,10 @@
    "image_url": "https://mediaaws-live.almasryalyoum.com/almasryalyoum/uploads/images/2026/12/13/2166482.webp",
    "image_url_source": "og:image",
    "body_ar": "وضع المدرب الألماني توماس ريس، المدير الفني لطرابزون سبور، سيناريوهين بديلين لمواجهة فنربخشة المرتقبة، تحسبًا لعدم جاهزية النجم المصري محمد صلاح. ويحل طرابزون ضيفًا على فنربخشة، في وقت لا يزال فيه موقف \"الفرعون\" من المشاركة غامضًا بسبب الإصابة. وسافر صلاح إلى إسطنبول لإجراء فحوصات بالرنين المغناطيسي، والتي ستحسم موقفه من خوض اللقاء من عدمه. أخبار متعلقة صحف العالم: تطورات إصابة محمد صلاح.. وحمزة عبد الكريم يقترب من مغادرة برشلونة موقف صلاح.. تشكيل طرابزون سبور المتوقع أمام فنربخشة في الدوري التركي القنوات الناقلة لمباراة طرابزون سبور وفنربخشة في الدوري التركي.. والمعلق وكشفت صحيفة \"حريات\" التركية أن مدرب طرابزون جهّز خطتين للتعامل مع غياب النجم المصري. في الخطة الأولى وهي الدفع بسافيولو على الجانب الأيمن، وكابرال على الجانب الأيسر، مع اعتماد موتشي كصانع ألعاب. أما في خطته الثانية هي تحريك موتشي ليلعب كمحور ثالث في وسط الملعب على الجهة اليسرى، بجوار فابينيو وأوزان توفان. وحال شارك صلاح في تلك المباراة وبدأ أساسيًا، فسيشغل سافيولو الجبهة اليسرى، ويلعب موتشي في مركز صانع الألعاب، بينما يتقدم أونواتشو كرأس حربة. ويحتل طرابزون المركز الثاني في جدول ترتيب الدوري التركي برصيد 34 نقطة، فيما يأتي فنربخشة في المركز السادس برصيد 24 نقطة.",
-   "body_from": "page",
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 100,
+   "age_minutes": 103,
    "has_image": true
   },
   {
@@ -2824,7 +2904,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 101,
+   "age_minutes": 104,
    "has_image": false
   },
   {
@@ -2835,11 +2915,10 @@
    "url": "https://www.almountakhab.com/node/13234015",
    "image_url": "https://cdn.almountakhab.com/uploads/node/images/2026/12/img-17971606073r.jpg",
    "image_url_source": "og:image",
-   "body_ar": "قاد بلال الخنوس فريقه شتوتغارت إلى فوز ثمين على ضيفه أونيون برلين بنتيجة (2 – 1)، مساء أمس السبت على ملعب \"إم إتش بي أرينا\"، ضمن الدورة الـ13 من منافسات البطولة الألمانية \"البوندسليغا\"، حيث سجل هدفا وقدم تمريرة حاسمة في انتصار يُعد الأول للفريق في البطولة منذ 7 نونبر الماضي. ودخل الخنوس اللقاء أساسيا في تشكيلة المدرب سيباستيان هونيس، التي شهدت 7 تغييرات مقارنة بمواجهة ليل الأوروبية منتصف الأسبوع، حيث كان من بين 4 لاعبين فقط حافظوا على موقعهم في التشكيل الأساسي إلى جانب أنجيلو ستيلر وكريس فيهريش ونيكولاس نارتي. وبصم الدولي المغربي على نقطة التحول الأولى في الشوط الأول حين تسبب في الدقيقة 34 في حصول مدافع يونيون برلين ديريك كوهن على بطاقة صفراء أولى نتيجة خطأ ارتُكب ضده، ليتلقى اللاعب ذاته بطاقة صفراء ثانية ويُطرد بعد دقيقتين فقط (الدقيقة 36)، قبل أن يمرر الخنوس في الدقيقة 37 كرة متقنة في مسار انطلاقة كريس فيهريش في الجهة اليسرى لمنطقة الجزاء ليفتتح الأخير التسجيل لأصحاب الأرض. وفي الشوط الثاني، واصل الخنوس حضوره الهجومي الضاغط واختبر مرمى الحارس فريدريك رونو قبل أن يضاعف النتيجة بنفسه في الدقيقة 65، مستغلا ارتباك دفاع أونيون برلين في إبعاد الكرة ليطلق تسديدة من نحو 18 مترا استقرت في الشباك معلنة التقدم (2 – 0). ورغم تقليص طوم روثي الفارق لأونيون في الدقيقة 75 وإلغاء ضربة جزاء بقرار من تقنية \"الفار\" في الدقائق الأخيرة، تمكن شتوتغارت من الحفاظ على فوزه، ليختتم الخنوس أمسيته بصدارة لائحة أفضل اللاعبين في المباراة بـ385 نقطة متفوقا على فيهريش (326 نقطة) وستيلر (249 نقطة). أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة أندية القمة في هولندا تترقب خطف محمد إحتارين منذ 42 دقيقة نايف أكرد: نسيت صحتي لأثبت أنني أستحق راتبي منذ ساعة دليلك لمتابعة مباريات أسود العالم اليوم الأحد منذ ساعتين 5.0 بعد غياب دام 11 شهراً.. مستجدات مقلقة حول عودة حمزة إݣمان منذ ساعتين 4.5 زابيري يباغت بيتيس بهدف والزلزولي يشعل الجبهة الأندلسية في تعادل مثير منذ 14 ساعة 2.0 الوزاني يضرب من جديد بهدف وجاسم والمورابيط يعيشان أزمة نتائج منذ 14 ساعة 4.5 لوهافر يحسم مواجهة لومان بمشاركة ريشاردسون بديلا منذ 15 ساعة 3.0 بهدفين و\"أسيست\".. إلياس شاعر يقود كوينز بارك لإسقاط واتفورد في غياب معما منذ 16 ساعة 2.5 شوط أول مذبذب للمان سيتي وبوعدي كان قريبا من زيارة الشباك منذ 16 ساعة 4.0 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
-   "body_from": "page",
+   "body_ar": "قاد بلال الخنوس فريقه شتوتغارت إلى فوز ثمين على ضيفه أونيون برلين بنتيجة (2 – 1)، مساء أمس السبت على ملعب \"إم إتش بي أرينا\"، ضمن الدورة الـ13 من منافسات البطولة الألمانية \"البوندسليغا\"، حيث سجل هدفا وقدم تمريرة حاسمة في انتصار يُعد الأول للفريق في البطولة منذ 7 نونبر الماضي. ودخل الخنوس اللقاء أساسيا في تشكيلة المدرب سيباستيان هونيس، التي شهدت 7 تغييرات مقارنة بمواجهة ليل الأوروبية منتصف الأسبوع، حيث كان من بين 4 لاعبين فقط حافظوا على موقعهم في التشكيل الأساسي إلى جانب أنجيلو ستيلر وكريس فيهريش ونيكولاس نارتي. وبصم الدولي المغربي على نقطة التحول الأولى في الشوط الأول حين تسبب في الدقيقة 34 في حصول مدافع يونيون برلين ديريك كوهن على بطاقة صفراء أولى نتيجة خطأ ارتُكب ضده، ليتلقى اللاعب ذاته بطاقة صفراء ثانية ويُطرد بعد دقيقتين فقط (الدقيقة 36)، قبل أن يمرر الخنوس في الدقيقة 37 كرة متقنة في مسار انطلاقة كريس فيهريش في الجهة اليسرى لمنطقة الجزاء ليفتتح الأخير التسجيل لأصحاب الأرض. وفي الشوط الثاني، واصل الخنوس حضوره الهجومي الضاغط واختبر مرمى الحارس فريدريك رونو قبل أن يضاعف النتيجة بنفسه في الدقيقة 65، مستغلا ارتباك دفاع أونيون برلين في إبعاد الكرة ليطلق تسديدة من نحو 18 مترا استقرت في الشباك معلنة التقدم (2 – 0). ورغم تقليص طوم روثي الفارق لأونيون في الدقيقة 75 وإلغاء ضربة جزاء بقرار من تقنية \"الفار\" في الدقائق الأخيرة، تمكن شتوتغارت من الحفاظ على فوزه، ليختتم الخنوس أمسيته بصدارة لائحة أفضل اللاعبين في المباراة بـ385 نقطة متفوقا على فيهريش (326 نقطة) وستيلر (249 نقطة). أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة أندية القمة في هولندا تترقب خطف محمد إحتارين منذ 47 دقيقة نايف أكرد: نسيت صحتي لأثبت أنني أستحق راتبي منذ ساعة دليلك لمتابعة مباريات أسود العالم اليوم الأحد منذ ساعتين 5.0 بعد غياب دام 11 شهراً.. مستجدات مقلقة حول عودة حمزة إݣمان منذ ساعتين 4.5 زابيري يباغت بيتيس بهدف والزلزولي يشعل الجبهة الأندلسية في تعادل مثير منذ 14 ساعة 2.0 الوزاني يضرب من جديد بهدف وجاسم والمورابيط يعيشان أزمة نتائج منذ 14 ساعة 4.5 لوهافر يحسم مواجهة لومان بمشاركة ريشاردسون بديلا منذ 15 ساعة 3.0 بهدفين و\"أسيست\".. إلياس شاعر يقود كوينز بارك لإسقاط واتفورد في غياب معما منذ 16 ساعة 2.5 شوط أول مذبذب للمان سيتي وبوعدي كان قريبا من زيارة الشباك منذ 17 ساعة 4.0 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 101,
+   "age_minutes": 104,
    "has_image": true
   },
   {
@@ -2848,14 +2927,12 @@
    "published_at": "2026-12-13T11:15:18Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports-arab-international/details/2026/12/13/3093274/%D9%85%D8%AF%D8%B1%D8%A8-%D8%B7%D8%B1%D8%A7%D8%A8%D8%B2%D9%88%D9%86-%D8%B3%D8%A8%D9%88%D8%B1-%D9%8A%D8%AC%D9%87%D8%B2-%D8%AE%D8%B7%D8%AA%D9%8A%D9%86-%D9%84%D8%AA%D8%B9%D9%88%D9%8A%D8%B6-%D8%BA%D9%8A%D8%A7%D8%A8-%D9%85%D8%AD%D9%85%D8%AF-%D8%B5%D9%84%D8%A7%D8%AD-%D8%A3%D9%85%D8%A7%D9%85-%D9%81%D9%86%D8%B1%D8%A8%D8%AE%D8%B4%D8%A9-%D8%AA%D9%82%D8%A7%D8%B1%D9%8A%D8%B1",
-   "body_ar": "وضع توماس ريس، المدير الفني لفريق طرابزون سبور التركي، خطتين بديلتين لتعويض الغياب المحتمل للنجم المصري محمد صلاح، خلال مواجهة فنربخشة، ضمن منافسات الدوري التركي. ويحل طرابزون سبور ضيفًا على فنربخشة، في السادسة مساء اليوم الأحد، ضمن منافسات الجولة الخامسة عشرة من بطولة الدوري التركي موسم 2026-2027. وتعرض محمد صلاح للإصابة خلال مواجهة طرابزون سبور أمام يابلونك التشيكي، يوم الخميس الماضي، في بطولة دوري المؤتمر الأوروبي، إلا أن توماس ريس يتمسك بإمكانية الدفع باللاعب الدولي المصري في مواجهة فنربخشة. ووفقًا لموقع \"حريات\" التركي، فإن الخطة الأولى في حال غياب صلاح، تعتمد على مشاركة سافيولو في مركز الجناح الأيمن، بينما يلعب مصطفى إسكيهلاش وكابرال على الجناح الأيسر، مع وجود موتشي في مركز صانع الألعاب، وفابينيو وأوزان توفان في الخط الأمامي. وأضاف التقرير أن الخطة الثانية تتضمن انتقال موتشي إلى مركز الجناح، مع تشكيل ثلاثي في خط الوسط، بجانب فابينيو وأوزان توفان، على أن يشارك مليح أو فولكاريللي في مركز قلب الهجوم. وأشار الموقع إلى أن المدرب الألماني جرب السيناريوهين خلال المران التكتيكي الأخير، كما قد يحصل أرال شيمشير، العائد إلى قائمة الفريق بعد غياب طويل، على فرصة للمشاركة في الشوط الثاني وفقًا لسير المباراة. وفي حال مشاركة محمد صلاح أساسيًا، سيعتمد توماس ريس على التشكيل المعتاد، بوجود سافيولو في الجهة اليسرى، وموتشي في مركز صانع الألعاب، وأونواتشو في قيادة خط الهجوم. ويحتل طرابزون سبور المركز الثاني في جدول ترتيب الدوري التركي برصيد 34 نقطة. التشكيل المتوقع لطرابزون سبور أمام فنربخشة في الدوري التركي.. موقف محمد صلاح شوبير يوجه نصيحة لإمام عاشور.. \"راجع نفسك في حياتك برة الملعب\" للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا موقف صلاح وهجوم شوبير وانهيار حسن شحاتة.. أبرز الأحداث الرياضية اليوم رسميًا.. إعلان موعد افتتاح حديقة الحيوان بالجيزة بعد تطويرها لابيد: أي وزير إسرائيلي يدعو لتجويع المدنيين أو قصف غزة نوويًا \"سيُقال",
-   "body_from": "page",
-   "image_url": "https://media.gemini.media/img/large/2026/12/10/2026_12_10_21_8_5_231.webp",
-   "image_url_source": "og:image",
-   "body_kind": "article",
+   "body_ar": "وضع توماس ريس، المدير الفني لفريق طرابزون سبور التركي، خطتين بديلتين لتعويض الغياب المحتمل للنجم المصري محمد صلاح",
+   "body_from": "feed_summary",
+   "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 102,
-   "has_image": true
+   "age_minutes": 106,
+   "has_image": false
   },
   {
    "id": "9c8e3d3f3efc",
@@ -2863,10 +2940,11 @@
    "published_at": "2026-12-13T11:15:16Z",
    "source": "yallakora",
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577712/%d9%87%d8%b2%d9%8a%d9%85%d8%aa%d8%a7%d9%86-%d9%81%d9%82%d8%b7-%d9%85%d9%86%d8%b0-2017-%d9%88%d9%84%d8%a7-%d9%85%d9%83%d8%a7%d9%86-%d9%84%d9%84%d8%aa%d8%b9%d8%a7%d8%af%d9%84-%d8%a7%d9%84%d8%b2%d9%85%d8%a7%d9%84%d9%83-%d9%8a%d9%88%d8%a7%d8%ac%d9%87-%d8%b3%d9%85%d9%88%d8%ad%d8%a9-%d8%a8%d8%b3%d8%ac%d9%84-%d9%85%d8%b7%d9%85%d8%a6%d9%86-%d9%81%d9%8a-%d8%a7%d9%84%d8%af%d9%88%d8%b1%d9%8a",
-   "publisher_list": true,
+   "publisher_list": null,
    "body_kind": "none",
-   "body_absent": "not_read",
-   "age_minutes": 102,
+   "body_unreachable": true,
+   "body_absent": "source_refused_403",
+   "age_minutes": 106,
    "has_image": false,
    "body_have": "none"
   },
@@ -2880,7 +2958,7 @@
    "body_from": "feed_summary",
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 105,
+   "age_minutes": 108,
    "has_image": false
   },
   {
@@ -2896,8 +2974,8 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 108,
-   "carried_at": "2026-12-13T12:58:03Z"
+   "age_minutes": 111,
+   "carried_at": "2026-12-13T13:01:32Z"
   },
   {
    "id": "842f5a3abb39",
@@ -2911,7 +2989,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 112,
+   "age_minutes": 115,
    "has_image": true
   },
   {
@@ -2926,7 +3004,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 114,
+   "age_minutes": 117,
    "has_image": true
   },
   {
@@ -2940,7 +3018,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 115,
+   "age_minutes": 119,
    "has_image": false
   },
   {
@@ -2955,7 +3033,7 @@
    "body_ar": "صحيفة الاس، كوناتي وجوزيه مورينيو سيغيبان عن المباراة المقبلة أمام ديبورتيفو خارج أرضهما، في حال حصولهما على بطاقة صفراء الليلة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 115
+   "age_minutes": 119
   },
   {
    "id": "10bf2ca4da54",
@@ -2969,7 +3047,7 @@
    "body_ar": "صحيفة، الأس، مورينيو قد يصل إلى 100 انتصار في الليغا أمام أوساسونا، متجاوزًا غوارديولا كأسرع مدرب يحقق هذا الرقم في تاريخ البطولة. وذلك في 131 مباراة فقط.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 115
+   "age_minutes": 119
   },
   {
    "id": "8515c1fadf11",
@@ -2983,37 +3061,9 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 116,
-   "has_image": true
-  },
-  {
-   "id": "ebb46895130f",
-   "title_ar": "بيراميدز يحسم موقف المصابين من مواجهة البنك الأهلي فى مران اليوم",
-   "published_at": "2026-12-13T11:00:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/13/بيراميدز-يحسم-موقف-المصابين-من-مواجهة-البنك-الأهلي-فى-مران/7653085",
-   "body_ar": "يحسم الجهاز الفني لفريق بيراميدز، بقيادة رولاني موكوينا ، موقف اللاعبين المصابين من مواجهة البنك الأهلي، خلال التدريبات الجماعية المقرر إقامتها اليوم الأحد..",
-   "body_from": "feed_summary",
-   "body_kind": "summary",
-   "body_have": "text",
-   "age_minutes": 118,
-   "has_image": false
-  },
-  {
-   "id": "890de3dfa811",
-   "title_ar": "بعد الراحة بالأمس.. الأهلي يستأنف تدريباته اليوم استعدادًا لبترول أسيوط",
-   "published_at": "2026-12-13T10:58:00Z",
-   "source": "almasryalyoum",
-   "url": "https://www.almasryalyoum.com/news/details/4436774",
-   "image_url": "https://mediaaws-live.almasryalyoum.com/almasryalyoum/uploads/images/2026/12/13/2166444.webp",
-   "image_url_source": "og:image",
-   "body_ar": "يختتم الفريق الأول لكرة القدم بالنادي الأهلي، اليوم الأحد، استعداداته لمواجهة بترول أسيوط، المقرر إقامتها غدًا الاثنين، ضمن منافسات الجولة الحادية عشرة من بطولة الدوري الممتاز. ومن المقرر أن تنطلق المباراة في الثامنة مساءً على استاد السلام، وتنقل عبر شبكة قنوات أون سبورت، وسط تطلعات الفريق الأحمر لمواصلة انتصاراته وحصد النقاط الثلاث. أخبار متعلقة خالد جلال يوجه رسالة دعم لمحمود الخطيب قبل سفره إلى ألمانيا لإجراء جراحة عاجلة «راجع نفسك في حياتك برة الملعب».. شوبير يحذر إمام عاشور وكان الأهلي قد حقق فوزًا مثيرًا على حساب غزل المحلة بهدفين مقابل هدف، في المباراة التي جمعتهما على ملعب الأخير ضمن منافسات الجولة العاشرة، حيث سجل علي محمود وزيزو هدفي الأحمر، بينما أحرز أحمد شوشة هدف المحلة. وفي إطار البرنامج التحضيري للمواجهة، قرر سامي قمصان، المدير الفني للأهلي، منح اللاعبين راحة سلبية من التدريبات الجماعية أمس السبت، بعد خوض مران الجمعة، بهدف تجنب الإجهاد واستعادة الجاهزية البدنية قبل اللقاء المرتقب. ومن المنتظر أن يستأنف الفريق تدريباته الجماعية مساء اليوم الأحد، لخوض المران الختامي، الذي سيشهد وضع اللمسات الفنية والتكتيكية الأخيرة على خطة المباراة، قبل الدخول في معسكر مغلق بأحد فنادق القاهرة، لزيادة معدلات التركيز وتهيئة اللاعبين لتحقيق الفوز أمام بترول أسيوط.",
-   "publisher_list": null,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 120,
+   "age_minutes": 119,
    "has_image": true
   }
  ],
- "generated_utc": "2026-12-13T12:59:23Z"
+ "generated_utc": "2026-12-13T13:04:17Z"
 }

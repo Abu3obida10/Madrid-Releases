@@ -1144,7 +1144,7 @@
    "state": "present"
   },
   "goals": {
-   "state": "present"
+   "state": "checked_absent"
   },
   "teams": {
    "state": "present"
@@ -1156,7 +1156,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T20:41:18Z",
+ "written_at": "2026-12-13T21:04:34Z",
  "absent_dropped": {
   "venue.name_ar": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) state venue but not this value, so the block is published without it",
   "referee.name_latin": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) state referee but not this value, so the block is published without it",
@@ -1297,7 +1297,7 @@
   "goals_stale_dropped.found.home": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.rule": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) do not state goals_stale_dropped at all"
  },
- "value_changed_at": "2026-12-13T20:41:18Z",
+ "value_changed_at": "2026-12-13T21:04:34Z",
  "channel": {
   "name_ar": "بي إن سبورت 1",
   "name_ar_source": "source",
@@ -1812,6 +1812,7 @@
  },
  "stopped": {
   "fields": [
+   "goals_stale_dropped.found.away",
    "teams.away.assists_leader.computed",
    "teams.away.assists_leader.player_is_arabic",
    "teams.away.table_full.computed",
@@ -1827,6 +1828,7 @@
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
+   "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
    "teams.away.assists_leader.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
    "teams.away.assists_leader.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
    "teams.away.table_full.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
@@ -2322,5 +2324,11 @@
    "away": 0
   },
   "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ },
+ "goals_source": {
+  "source": "match_center.json",
+  "why": "this document read no goal list for the fixture and the centre publishes 2, so the list the card already draws is the one the details page draws",
+  "rows": 2,
+  "document_reason": "goals_published_in_centre"
  }
 }

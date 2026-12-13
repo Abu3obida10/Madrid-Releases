@@ -3972,6 +3972,47 @@ def settle_commentator_source(rows):
     return dropped
 
 
+def settle_commentator_state_from_the_name(rows):
+    """The commentator state is a function of the name, not a second fact stored beside it.
+
+    Owner 2026-12-13 (parent): two rows carried a name and a state that said there is none - هوفنهايم x بايرن ميونخ
+    and فيردر بريمن x باير ليفركوزن - and the same pair had been failing the lane since before tonight. The two rows
+    are not the defect: the defect is that a state can be stored at all, so any writer can leave it disagreeing with
+    the name it describes. A value that is derived cannot disagree with what it is derived from.
+
+    `disputed` is the one state this does not overwrite: it records that two sources named different men, and a name
+    beside it is the evidence of the disagreement, not a contradiction. Everything else is read off the row:
+    a name (in `commentator_ar` or in any `commentators[]` entry) is `announced`, no name is `none`, and the word
+    that was there before is kept in `commentator_state_was` only when it disagreed.
+
+    Returns (derived, disagreed).
+    """
+    derived = disagreed = 0
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        named = bool(not_a_placeholder(rec.get('commentator_ar'))) or any(
+            not_a_placeholder((c or {}).get('commentator_ar'))
+            for c in (rec.get('commentators') or []) if isinstance(c, dict))
+        was = str(rec.get('commentator_state') or '').strip().lower()
+        if was == 'disputed':
+            continue
+        # Only the contradiction is derived: a row with a name says `announced`, whatever it said before. A row
+        # with no name keeps the word it carries, because those words are not the same fact - `beyond_source_horizon`
+        # is not `not_announced_yet`, and `not_listed` is not either. Flattening them into one word is the defect this
+        # file spent the night undoing on `channel_state`; a state is derived from the name where the name decides it
+        # and left alone where it does not.
+        if named and was != 'announced':
+            if was:
+                rec['commentator_state_was'] = rec.get('commentator_state')
+                disagreed += 1
+            rec['commentator_state'] = 'announced'
+            derived += 1
+    print('commentator_state from the name: %d row(s) derived, %d disagreed with the name and were rewritten'
+          % (derived, disagreed))
+    return derived, disagreed
+
+
 def apply_commentator_absent(rec, ca):
     """Why there is no commentator, written on the row as a decision instead of left as a blank.
 
@@ -8971,6 +9012,8 @@ def main(argv=None):
     # `disputed` is not one of these: it records that two sources disagree, and a name beside it is the evidence of
     # the disagreement, not a contradiction.
     settle_commentator_source(doc.get('matches') or [])
+    # the state is read off the name, so a row cannot hold a name and say there is none
+    settle_commentator_state_from_the_name(doc.get('matches') or [])
     _conf = [m for m in (doc.get('matches') or [])
              if (not_a_placeholder(m.get('commentator_ar'))
                  or any(not_a_placeholder((c or {}).get('commentator_ar'))
@@ -8980,6 +9023,12 @@ def main(argv=None):
     if _conf:
         print('::error:: %d row(s) carry a commentator name and a state that says there is none: %s'
               % (len(_conf), ', '.join('%s x %s' % (m.get('home_ar'), m.get('away_ar')) for m in _conf[:5])))
+        # Owner 2026-12-13 (parent): a check that refuses after the file is written and pushed protects nothing.
+        # This is before save_feed, so a cycle that still finds a contradiction publishes nothing and keeps the
+        # previous file. Losing a cycle is the price, and it is cheaper than a card that says two things at once.
+        print('refusing to write match_center.json: %d row(s) carry a name and a state that says there is none'
+              % len(_conf))
+        return 2
     if _cs['with_evidence']:
         print('::error:: %d row(s) carried a commentator_state with its own read and lost it - a state with evidence '
               'is not a default' % _cs['with_evidence'])

@@ -185,15 +185,18 @@ class ClassifyTests(unittest.TestCase):
 
 
 class RepoTests(unittest.TestCase):
-    def test_the_news_lane_has_a_live_cron(self):
-        path = os.path.join(ROOT, '.github', 'workflows', 'refresh-live-news.yml')
-        with open(path, encoding='utf-8') as fh:
-            parsed = G.parse_workflow(fh.read())
-        # every 3 hours (owner 2026-12-11): nothing on the screen reads the committed file - the launcher polls the
-        # worker's /live_news.json Hub route - so the copy is a record and a fallback, and 8 runs a day is enough for
-        # that. What this test pins is that the lane has a live cron at all: it had none from 2026-12-06 to 2026-12-11.
-        self.assertEqual(['0 */3 * * *'], parsed['live_crons'])
-        self.assertEqual([], parsed['paused_crons'])
+    def test_the_news_lane_is_gone_and_stays_gone(self):
+        """The lane this file was written for is deleted, and a file that comes back is the defect again.
+
+        This test used to pin `refresh-live-news.yml` at a live three-hourly cron. Owner 2026-12-13: the app does not
+        read the file it wrote. `NewsRepository.kt` sets `LIVE_URLS = FeedUrls.rootBook("news.json")`; the only mention
+        of `live_news` left in the whole app tree is a stale doc comment twelve lines above it, describing a route the
+        code stopped using. The file had not been written since 2026-12-12T10:04:24Z either. So the lane, its builder,
+        its test and the file went, and this pins the absence: a lane that reappears has to come back with a reader.
+        """
+        for rel in ('.github/workflows/refresh-live-news.yml', 'scripts/build_live_news.py', 'live_news.json'):
+            self.assertFalse(os.path.exists(os.path.join(ROOT, rel)),
+                             '%s is back; the app reads news.json, not live_news.json' % rel)
 
     def test_the_lanes_that_are_off_declare_it(self):
         # owner 2026-12-11: a lane switched off with nobody saying so is a failure; a lane switched off in writing is

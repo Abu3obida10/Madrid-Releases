@@ -30,7 +30,7 @@ RECORD = ROOT / 'data' / 'worker_deploy_reads.json'
 BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 
 # routes that answer a question and change nothing
-READ_ONLY = {'/', '', '/debug', '/derived_centre', '/derived_ml', '/live_digest.json', '/live_news.json',
+READ_ONLY = {'/', '', '/debug', '/derived_centre', '/derived_ml', '/live_digest.json',
              '/live_ticks.json', '/ramp', '/uac'}
 # routes that start, stop or repair something: reading them would do the thing
 MUTATING = {'/start', '/stop', '/selfheal'}

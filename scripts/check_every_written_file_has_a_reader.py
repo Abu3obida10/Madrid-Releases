@@ -6,7 +6,7 @@ surprise.
 
   MATCH_CENTER_CHANNELS_ARRAY   a flag nothing set, so a field the app reads was never published
   player_names_ar.json          copied by player_stats instead of asked for
-  live_news.json                published with no reader in the app
+  live_news.json                was published with no reader in the app; deleted 2026-12-13
   match_live.json               published with no screen reading it
   ys_match_page.json            a writer with no reader until it was given one the day before
 

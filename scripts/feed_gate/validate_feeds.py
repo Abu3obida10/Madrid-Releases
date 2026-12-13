@@ -394,7 +394,6 @@ SPECS.update({
     "ds_tables.json": {"records": "matches", "required": []},
     "league_table_map.json": {"records": "competitions", "required": []},
     "lineups_index.json": {"records": "matches", "required": []},
-    "live_news.json": {"records": "items", "required": []},
     "match_alerts.json": {"records": "alerts", "required": []},
     "match_channels.json": {"records": "matches", "required": []},
     "match_events.json": {"records": "matches", "required": []},

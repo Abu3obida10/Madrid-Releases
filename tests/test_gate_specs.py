@@ -26,7 +26,7 @@ STAMPED_FILES = {
     "cup_panels.json": "competitions", "cup_panels_rendered.json": "panels", "cycle_stamp.json": "lanes",
     "ds_history.json": "days", "family_only_rows.json": "rows", "favorites_fixtures.json": "matches",
     "fixture_layer.json": "rows", "kickoff_map.json": "matches", "league_scorers_ar.json": "competitions",
-    "league_table_map.json": "competitions", "lineups_index.json": "matches", "live_news.json": "items",
+    "league_table_map.json": "competitions", "lineups_index.json": "matches",
     "match_alerts.json": "alerts", "match_channels.json": "matches", "match_events.json": "matches",
     "match_h2h.json": "fixtures", "match_live.json": "rows", "match_table.json": "tables",
     "match_team_numbers.json": "matches", "mobile_channels.json": "platforms",
@@ -46,8 +46,10 @@ class EverySpecDeclaresItsRows(unittest.TestCase):
             self.assertIn("required", spec, "%s declares no required list" % name)
             self.assertIsInstance(spec["required"], list, name)
 
-    def test_the_thirty_nine_stamped_files_are_in_the_reading_list(self):
-        self.assertEqual(len(STAMPED_FILES), 39)
+    def test_the_thirty_eight_stamped_files_are_in_the_reading_list(self):
+        # 39 until 2026-12-13, when the owner deleted live_news.json and its lane: no reader in the app, and the
+        # file had not been written since 2026-12-12T10:04:24Z. The count goes down with the file.
+        self.assertEqual(len(STAMPED_FILES), 38)
         missing = sorted(n for n in STAMPED_FILES if n not in V.SPECS)
         self.assertEqual(missing, [], "these files left the reading list: %s" % ", ".join(missing))
 

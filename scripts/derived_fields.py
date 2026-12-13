@@ -264,10 +264,15 @@ def record(doc, rows, path=None, now=None):
 
 
 def stop_on_new(rows, recorded=None, path=None):
-    """Stop the build only for a (row, field) pair the record does not already know.
+    """Stop the build only for a FIELD the record does not already know.
 
-    Per pair and not per row (parent 2026-12-13 21:38 Cairo): a row with two stale fields, one of them fixed, is a
-    row with one stale field - failing it again would be a false alarm on every run after a partial fix.
+    Owner 2026-12-13 (parent 21:58 Cairo): a new field is not a new row on a known field. The record still names every
+    row, because that is how a row is found and fixed; the DECISION is per field, because a new row on a defect the
+    record already carries is a case and not a new kind - and holding 806 rows for a case is the defect this guard was
+    changed to stop committing. A field that has never been seen is a new KIND, and that stops the build.
+
+    Per field and not per row also keeps a partial fix from being a false alarm: a row with two stale fields, one of
+    them fixed, is a row with one stale field.
 
     No record at all is the first run on a fresh checkout: the backlog it finds is recorded and published, and the
     run says so. A record that exists and cannot be read is a broken guard, and it stops.
@@ -278,14 +283,13 @@ def stop_on_new(rows, recorded=None, path=None):
         print('derived_fields: no record yet at %s - this build records the %d known value(s) and publishes them; '
               'a value that appears after this run stops the build' % (path or STALE_PATH, len(rows or [])))
         return []
-    known = set()
-    for key, info in (recorded.get('rows') or {}).items():
-        for field in (info or {}).get('fields') or []:
-            known.add((key, field))
-    new = [r for r in (rows or []) if (r[0], r[1]) not in known]
+    known_fields = set()
+    for _key, info in (recorded.get('rows') or {}).items():
+        known_fields |= set((info or {}).get('fields') or [])
+    new = [r for r in (rows or []) if r[1] not in known_fields]
     if new:
-        raise SystemExit('::error:: derived_fields: the build stopped before writing match_center.json - %d derived '
-                         'value(s) are NEW, not in %s: %s'
-                         % (len(new), path or STALE_PATH,
+        raise SystemExit('::error:: derived_fields: the build stopped before writing match_center.json - %d value(s) '
+                         'on a FIELD the record has never carried (%s): %s'
+                         % (len(new), ', '.join(sorted({r[1] for r in new})),
                             ', '.join('%s %s' % (r[0], r[1]) for r in new[:5])))
     return new

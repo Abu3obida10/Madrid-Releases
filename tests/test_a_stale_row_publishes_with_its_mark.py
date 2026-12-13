@@ -64,9 +64,23 @@ class AStaleRowPublishesWithItsMark(unittest.TestCase):
         self.assertEqual(D.stop_on_new(rows(('a', 'commentator_state')), recorded, path=self.path), [])
         with self.assertRaises(SystemExit) as ctx:
             D.stop_on_new(rows(('a', 'commentator_state'), ('b', 'commentators')), recorded, path=self.path)
-        self.assertIn('NEW', str(ctx.exception))
+        # the decision is per field: `commentators` was never carried, so this stops - and it names the field, not
+        # the row, because the field is what a person acts on.
+        self.assertIn('commentators', str(ctx.exception))
         self.assertIn('b commentators', str(ctx.exception))
         self.assertNotIn('a commentator_state', str(ctx.exception))
+
+    def test_a_new_row_on_a_known_field_is_a_case_not_a_new_kind(self):
+        # parent 2026-12-13 21:58 Cairo: `channel_state` is a field the record already carries five times over. A
+        # sixth row on it is a case, and holding 806 rows for a case is the defect this guard was changed to stop
+        # committing. A field the record has never carried is a new KIND and does stop the build.
+        d = doc({'match_key': 'a'})
+        D.record(d, rows(('a', 'channel_state')), path=self.path)
+        recorded = D.read_record(self.path)
+        self.assertEqual(D.stop_on_new(rows(('z', 'channel_state')), recorded, path=self.path), [])
+        with self.assertRaises(SystemExit) as ctx:
+            D.stop_on_new(rows(('z', 'xg')), recorded, path=self.path)
+        self.assertIn('xg', str(ctx.exception))
 
     def test_a_partial_fix_is_not_a_false_alarm(self):
         # the parent's point: the pair is (row, field). One field fixed, one still stale, is a row that is still

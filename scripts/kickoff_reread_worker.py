@@ -293,10 +293,12 @@ def plan(rows, listings, competition_hours=None, pins=None, published=None):
         # agrees with it; otherwise the measurement is the zone and the entry says which one it was.
         declared_utc = str(zone or '').strip().upper() in ('UTC', 'GMT')
         offsets = ({'offset_hours': 0, 'anchors': 0, 'agree': 0, 'rule': 'page_declared_utc'} if declared_utc
-                   else dict(measured[day]) if measured.get(day)
-                   else {'offset_hours': None, 'anchors': 0, 'agree': 0, 'rule': 'declared_zone_no_measurement'}
-                   if zone else None)
+                   else dict(measured[day]) if measured.get(day) else None)
         if offsets is None:
+            # Owner 2026-12-13 (parent): a zone nobody measured cannot move a published time. Measured on this very
+            # rule: a read with no anchors, converted in the zone the page declared, put an 8-hour correction on a
+            # row - the exact drift the measurement exists to stop. So a read with no measured zone is recorded and
+            # nothing is taken from it, and the zone it would have used is on the entry for the record.
             why = ('this read carries no zone that can be measured: %d row(s) of the day carry a time another source '
                    'fixes, and no single offset holds for more than half of them, so the read is recorded as '
                    'zone_unknown and no time is taken from it'
@@ -304,7 +306,7 @@ def plan(rows, listings, competition_hours=None, pins=None, published=None):
                           and has_a_source(x)]))
             entry = read_entry(got['url'], got['read_at_utc'], None, zone=zone, clock=hit.get('clock'), day=day,
                                match_id=hit.get('match_id'),
-                               zone_offsets={'rule': 'zone_unknown', 'anchors': 0, 'agree': 0})
+                               zone_offsets={'rule': 'declared_zone_no_measurement', 'anchors': 0, 'agree': 0})
             entry['source_display_zone_kind'] = 'zone_unknown'
             entry['zone_unknown_why'] = why
             out['zone_unknown'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
@@ -313,8 +315,6 @@ def plan(rows, listings, competition_hours=None, pins=None, published=None):
         try:
             if declared_utc:
                 ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], 'UTC').strftime('%Y-%m-%dT%H:%M:%SZ')
-            elif offsets['offset_hours'] is None:
-                ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], zone).strftime('%Y-%m-%dT%H:%M:%SZ')
             else:
                 ko = clock_to_utc(dt.date.fromisoformat(day), hit['clock'],
                                   offsets['offset_hours']).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -324,8 +324,7 @@ def plan(rows, listings, competition_hours=None, pins=None, published=None):
             continue
         entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day,
                            match_id=hit.get('match_id'), zone_offsets=offsets)
-        if not declared_utc and offsets['offset_hours'] is not None \
-                and not zone_matches_offset(dt.date.fromisoformat(day), zone, offsets['offset_hours']):
+        if not declared_utc and not zone_matches_offset(dt.date.fromisoformat(day), zone, offsets['offset_hours']):
             # The page's label and its clocks disagree: the clocks are the reading, the label was the guess.
             entry['source_display_zone'] = offset_label(offsets['offset_hours'])
             entry['source_display_zone_kind'] = 'measured_offset'

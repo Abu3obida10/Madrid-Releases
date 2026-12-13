@@ -32,6 +32,21 @@ def day_html(fixtures, zone='America/Los_Angeles'):
             + '</div>' + settings)
 
 
+def anchor_row(key, utc):
+    """A row whose published time has a source behind it: the anchor a read measures its own zone on.
+
+    Owner 2026-12-13 (parent): the display zone is measured per read on the rows whose time another source already
+    fixes, so a read that is expected to convert anything needs at least two of these.
+    """
+    return {'match_key': key, 'kickoff_utc': utc,
+            'kickoff_sources': [{'kind': 'listing_read', 'url': 'u0', 'read_at_utc': '2026-12-08T00:00:00Z',
+                                 'value_utc': utc}]}
+
+
+LA_ANCHORS = [anchor_row('2026-12-11|04:00|ys:1|ys:2', '2026-12-11T04:00:00Z'),
+              anchor_row('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z')]
+
+
 def qrow(key, ko, due, sources=None):
     row = {'match_key': key, 'date': ko[:10], 'kickoff_utc': ko, 'due_in_days': due,
            'why': 'no source recorded for the time'}
@@ -87,7 +102,7 @@ class Decide(unittest.TestCase):
                 qrow('2026-12-10|18:00|ys:1|ys:2', '2026-12-10T18:00:00Z', -1,
                      sources=[{'kind': 'listing_read', 'url': 'u0', 'read_at_utc': '2026-12-08T00:00:00Z',
                                'value_utc': '2026-12-11T04:00:00Z'}])]
-        out = w.plan(rows, self.listings())
+        out = w.plan(rows, self.listings(), published=LA_ANCHORS)
         self.assertEqual([r['match_key'] for r in out['recorded']], ['2026-12-11|01:45|ys:3|ys:4'])
         self.assertEqual(len(out['corrections']), 1)
         c = out['corrections'][0]
@@ -99,7 +114,7 @@ class Decide(unittest.TestCase):
 
     def test_a_fixture_the_listing_does_not_carry_is_refused_not_guessed(self):
         rows = [qrow('2026-12-11|01:45|ys:8|ys:9', '2026-12-11T01:45:00Z', -1)]
-        out = w.plan(rows, self.listings())
+        out = w.plan(rows, self.listings(), published=LA_ANCHORS)
         self.assertEqual(out['recorded'], [])
         self.assertEqual(out['corrections'], [])
         self.assertEqual(len(out['refused']), 1)
@@ -110,7 +125,7 @@ class Decide(unittest.TestCase):
         row, and the record could not say which side was wrong because it did not say which zone the conversion used.
         A value with no origin can only be believed, never reviewed."""
         rows = [qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1)]
-        out = w.plan(rows, self.listings())
+        out = w.plan(rows, self.listings(), published=LA_ANCHORS)
         entry = out['recorded'][0]['entry']
         self.assertEqual('America/Los_Angeles', entry['source_display_zone'], 'the zone the page itself printed')
         self.assertEqual('17:45 \u0645', entry['raw_clock'], 'the clock on the page, before any conversion')
@@ -158,9 +173,20 @@ class ShiftReplay(unittest.TestCase):
     key = '2026-12-12|17:00|ys:9888|ys:7943'
     ko = '2026-12-12T17:00:00Z'
 
+    anchor_clocks = (('08', '00', 'م'), ('07', '00', 'م'))
+
     def listing(self, hour='12', zone='Asia/Riyadh'):
-        return {'2026-12-12': {'rows': [{'ids': ['9888', '7943'], 'clock': (hour, '00', 'م')}],
-                              'url': self.url, 'zone': zone, 'read_at_utc': self.second}}
+        # Owner 2026-12-13 (parent): the zone is measured on the read, so a test that expects the read to convert
+        # anything carries two fixtures whose published times fix the zone this test declares. A read with no anchors
+        # records nothing and moves nothing, and that is all a test without anchors can assert.
+        self.anchors = []
+        rows = [{'ids': ['9888', '7943'], 'clock': (hour, '00', 'م')}]
+        for n, clock in enumerate(self.anchor_clocks):
+            utc = w.ydf.kickoff_utc(dt.date(2026, 12, 12), clock, zone).strftime('%Y-%m-%dT%H:%M:%SZ')
+            ids = [str(1111 * (n + 1)), str(2222 * (n + 1))]
+            rows.append({'ids': ids, 'clock': clock})
+            self.anchors.append(anchor_row('2026-12-12|00:00|ys:%s|ys:%s' % tuple(ids), utc))
+        return {'2026-12-12': {'rows': rows, 'url': self.url, 'zone': zone, 'read_at_utc': self.second}}
 
     def test_thin_lecce_queue_uses_an_exact_published_fixture(self):
         q = qrow(self.key, self.ko, 0)
@@ -170,8 +196,8 @@ class ShiftReplay(unittest.TestCase):
         self.assertNotIn('fixture_layer_source', w.attach_source_history([q], {'matches': [unrelated]})[0])
         self.assertNotIn('fixture_layer_source', w.attach_source_history([q], {'matches': [published] * 2})[0])
         # Actual input shape: the queued row alone allows the bad move. The exact row has the previous reading.
-        self.assertEqual('2026-12-12T09:00:00Z', w.plan([q], self.listing())['corrections'][0]['kickoff_utc'])
-        got = w.plan(w.attach_source_history([q], {'matches': [published, unrelated]}), self.listing())
+        self.assertEqual('2026-12-12T09:00:00Z', w.plan([q], self.listing(), published=self.anchors)['corrections'][0]['kickoff_utc'])
+        got = w.plan(w.attach_source_history([q], {'matches': [published, unrelated]}), self.listing(), published=self.anchors)
         # Owner 2026-12-12 (parent): the newest read wins. This used to assert that nothing was corrected and that
         # the 8-hour gap was a refusal - which made the OLDEST read the one that decided, and locked 33 rows whose
         # first read recorded the wrong display zone. The gap still means one of the two reads is a display zone; it
@@ -201,7 +227,7 @@ class ShiftReplay(unittest.TestCase):
     def test_an_implausible_replacement_is_refused(self):
         q = dict(qrow(self.key, self.ko, 0), competition_ar='Serie A')
         hours = {'Serie A': ['13:00', '14:00', '15:00', '17:00', '19:45']}
-        got = w.plan([q], self.listing(), competition_hours=hours)
+        got = w.plan([q], self.listing(), competition_hours=hours, published=self.anchors)
         self.assertEqual([], got['corrections'])
         self.assertEqual('2026-12-12T09:00:00Z', got['refused'][0]['entry']['value_utc'])
 
@@ -216,7 +242,7 @@ class ShiftReplay(unittest.TestCase):
         pins = {'corrections': [pin]}
         self.assertEqual(1, w.kp.apply([q], pins=pins)['corrected'])
         self.assertEqual(new, q['kickoff_utc'])
-        got = w.plan([q], self.listing(hour='09', zone='America/Los_Angeles'), pins=pins)
+        got = w.plan([q], self.listing(hour='09', zone='America/Los_Angeles'), pins=pins, published=self.anchors)
         self.assertEqual([], got['corrections'])
         self.assertEqual(1, len(got['refused']))
 
@@ -250,7 +276,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         # Pipeline parent 2026-12-10: the previous read sits 04:15Z, two and a half hours from this listing's 01:45Z,
         # because a whole-hour gap between two reads of one page is now refused as a display zone before it can
         # become a conflict. The conflict path is what this test is about.
-        out = w.plan([self.published_row(prev='2026-12-11T04:15:00Z')], self.listings())
+        out = w.plan([self.published_row(prev='2026-12-11T04:15:00Z')], self.listings(), published=LA_ANCHORS)
         self.assertEqual([], out['corrections'], 'inside the window nothing re-keys and no time moves')
         self.assertEqual(1, len(out['conflicts']))
         c = out['conflicts'][0]
@@ -263,7 +289,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
 
     def test_an_agreeing_read_inside_the_window_is_recorded_as_before(self):
         row = dict(qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1), window='published')
-        out = w.plan([row], self.listings())
+        out = w.plan([row], self.listings(), published=LA_ANCHORS)
         self.assertEqual(['2026-12-11|01:45|ys:3|ys:4'], [r['match_key'] for r in out['recorded']])
         self.assertEqual([], out['conflicts'])
 
@@ -271,7 +297,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         """Pipeline parent 2026-12-10 (0227): a conflict means two readings, neither above the other. A row whose
         published time has no source is not that case - the other side is a seed nobody read - so the read corrects
         it, at any gap, and the row carries what it left and how far it moved."""
-        out = w.plan([self.published_row(source=False)], self.listings())
+        out = w.plan([self.published_row(source=False)], self.listings(), published=LA_ANCHORS)
         self.assertEqual([], out['conflicts'], 'nothing to conflict with: the old time has no source')
         self.assertEqual(1, len(out['corrections']))
         c = out['corrections'][0]
@@ -296,7 +322,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         row = self.published_row(prev='2026-12-11T04:15:00Z')
         channels = {'matches': [row]}
         layer = {'rows': [{'match_key': row['match_key'], 'source': {}}]}
-        c = w.plan([dict(row)], self.listings())['conflicts'][0]
+        c = w.plan([dict(row)], self.listings(), published=LA_ANCHORS)['conflicts'][0]
         counts, refusals, _landed = w.apply_plan({'recorded': [], 'conflicts': [c], 'corrections': [],
                                                   'refused': [], 'unread': []}, channels, layer)
         self.assertEqual(1, counts['conflicted'])
@@ -401,13 +427,16 @@ class Land(unittest.TestCase):
                  'home': 'أ', 'away': 'ب'}]}
             layer = {'schema': 1, 'rows': [{'match_key': keys[0], 'kickoff_utc': '2026-12-11T01:45:00Z'},
                                            {'match_key': keys[1], 'kickoff_utc': '2026-12-10T18:00:00Z'}]}
-            centre = {'matches': [{'match_key': keys[0]}, {'match_key': keys[1]}]}
+            centre = {'matches': [dict(anchor_row(keys[0], '2026-12-11T01:45:00Z')),
+                                  dict(anchor_row('2026-12-10|22:00|ys:5|ys:6', '2026-12-10T22:00:00Z')),
+                                  {'match_key': keys[1], 'kickoff_utc': '2026-12-10T18:00:00Z'}]}
             for name, doc in (('data/kickoff_reread_queue.json', queue), ('match_channels.json', channels),
                               ('fixture_layer.json', layer), ('match_center.json', centre)):
                 with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
                     json.dump(doc, f, ensure_ascii=False)
             html = day_html([dict(mid='1', hh='20', mm='00', mer='م', ids=['1', '2']),
-                             dict(mid='2', hh='17', mm='45', mer='م', ids=['3', '4'])])
+                             dict(mid='2', hh='17', mm='45', mer='م', ids=['3', '4']),
+                             dict(mid='3', hh='14', mm='00', mer='م', ids=['5', '6'])])
             old = w.ydf.fetch
             w.ydf.fetch = lambda url, data=None, **kw: html
             try:
@@ -577,6 +606,23 @@ class TheZoneIsMeasuredPerRead(unittest.TestCase):
         self.assertEqual(3, len(out['zone_unknown']))
         self.assertIn('no single offset holds for more than half', out['zone_unknown'][0]['why'])
 
+    def test_a_read_with_no_measurable_zone_counts_zero_anchors_on_the_entry(self):
+        """Owner 2026-12-13 (parent): the weak rule has to be countable from the published file.
+
+        A read with fewer than two anchors falls back to the zone the page declares. The entry says so with
+        `rule: declared_zone_no_measurement` and `anchors: 0`, so the number of reads that used the weak rule can be
+        counted without opening a run log.
+        """
+        clocks = [(('06', '30', '\u0635'), ['8543', '8686'])]
+        rows = [qrow('2026-12-13|11:30|ys:8543|ys:8686', '2026-12-13T11:30:00Z', 0)]
+        out = w.plan(rows, self.listing(clocks))
+        self.assertEqual([], out['corrections'], 'the weak rule moves nothing')
+        self.assertEqual([], out['recorded'], 'a read with no measured zone is not a recorded time')
+        entry = out['zone_unknown'][0]['entry']
+        self.assertEqual('declared_zone_no_measurement', entry['zone_offsets']['rule'])
+        self.assertEqual(0, entry['zone_offsets']['anchors'])
+        self.assertEqual(0, entry['zone_offsets']['agree'])
+
     def test_a_page_that_declares_gmt_is_taken_as_it_stands(self):
         clocks = [(('07', '00', '\u0645'), ['9826', '10260'])]
         rows = [qrow('2026-12-13|19:00|ys:9826|ys:10260', '2026-12-13T19:00:00Z', 0)]
@@ -604,15 +650,25 @@ class AZoneThatChangedWithTheSameClock(unittest.TestCase):
     key = '2026-12-14|18:00|ys:101745|ys:139526'
     ko = '2026-12-14T18:00:00Z'
 
+    anchor_clocks = (('01', '00', 'م'), ('02', '00', 'م'))
+
     def listing(self):
-        return {'2026-12-14': {'rows': [{'ids': ['101745', '139526'], 'clock': ('10', '00', 'ص')}],
-                              'url': self.url, 'zone': 'Asia/Riyadh', 'read_at_utc': self.second}}
+        # Owner 2026-12-13 (parent): the zone is measured, so the read carries two fixtures whose published times fix
+        # it in the zone this test declares; a read with no anchors moves nothing and would test nothing here.
+        self.anchors = []
+        rows = [{'ids': ['101745', '139526'], 'clock': ('10', '00', 'ص')}]
+        for n, clock in enumerate(self.anchor_clocks):
+            utc = w.ydf.kickoff_utc(dt.date(2026, 12, 14), clock, 'Asia/Riyadh').strftime('%Y-%m-%dT%H:%M:%SZ')
+            ids = [str(1111 * (n + 1)), str(2222 * (n + 1))]
+            rows.append({'ids': ids, 'clock': clock})
+            self.anchors.append(anchor_row('2026-12-14|00:00|ys:%s|ys:%s' % tuple(ids), utc))
+        return {'2026-12-14': {'rows': rows, 'url': self.url, 'zone': 'Asia/Riyadh', 'read_at_utc': self.second}}
 
     def test_a_zone_change_with_the_same_clock_does_not_move_the_time(self):
         q = qrow(self.key, self.ko, 0)
         src = w.read_entry(self.url, self.first, self.ko, 'America/Los_Angeles', '10:00 ص')
         published = dict(q, fixture_layer_source=src)
-        got = w.plan(w.attach_source_history([q], {'matches': [published]}), self.listing())
+        got = w.plan(w.attach_source_history([q], {'matches': [published]}), self.listing(), published=self.anchors)
         self.assertEqual([], got['corrections'], 'the time must not move on a zone change alone')
         self.assertEqual(1, len(got['refused']))
         self.assertIn('Asia/Riyadh', got['refused'][0]['why'])

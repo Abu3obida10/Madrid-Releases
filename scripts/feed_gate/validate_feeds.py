@@ -415,6 +415,9 @@ SPECS.update({
     "team_name_map.json": {"records": "resolved", "required": []},
     "team_stats.json": {"records": "matches", "required": []},
     "ys_365_crosswalk.json": {"records": "pairs", "required": []},
+    # The file is deleted from the tree (206df83, 2026-12-13). The spec stays: a schema says how to check a
+    # file if it arrives, and `required: []` says it is not required - removing the entry would lose the
+    # capability, not clean a promise. If the file comes back it is checked like any other.
     "ys_cards.json": {"records": "rows", "required": []},
     "ys_lineups_history.json": {"records": "rows", "required": []},
     "ys_match_page.json": {"records": "pages", "required": []},

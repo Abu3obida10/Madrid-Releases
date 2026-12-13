@@ -1175,6 +1175,41 @@ INTERNAL_STOP_MARKERS = ('the_document_publishes_a_value_at_this_path',
 UNVERIFIED_SCORE_REASON = 'score_unverified'
 
 
+def score_from_the_365_read(doc):
+    """The score of the 365 game this document records having read, and the moment that read happened.
+
+    Owner 2026-12-13 (parent): `drop_an_unverified_score` was right to refuse a score nobody can check, but it
+    refused before asking the one source the document itself names. Measured on the served set that day: 703 of
+    1,426 documents published `score: null`, and 243 of them recorded a 365 game id in `first_read.reads`; a sample
+    of ten of those answered with a score ten times out of ten. The 365 game is read here through the same cached
+    reader the rest of the build uses, so a fixture is read once per build and `_read_at_utc` is the moment of the
+    read, never the moment of the build.
+
+    Returns (score, why it could not be read, evidence).
+    """
+    first = doc.get('first_read') if isinstance(doc.get('first_read'), dict) else {}
+    for r in first.get('reads') or []:
+        if not isinstance(r, dict) or '365scores' not in str(r.get('source') or ''):
+            continue
+        gid = str(r.get('id') or '')
+        if not gid.isdigit():
+            continue
+        game = game_365(gid)
+        if not isinstance(game, dict) or game.get('error'):
+            return None, 'the 365 read answered nothing: %s' % ((game or {}).get('error') if isinstance(game, dict)
+                                                                else 'no reply'), None
+        g = game.get('game') or {}
+        h = g.get('homeCompetitor') or {}
+        a = g.get('awayCompetitor') or {}
+        try:
+            home, away = int(float(h.get('score'))), int(float(a.get('score')))
+        except (TypeError, ValueError):
+            return None, 'the 365 reply states no score for game %s' % gid, None
+        return ((home, away), None,
+                {'url': GAME_365_URL % gid, 'read_at': game.get('_read_at_utc'), 'game_id': gid})
+    return None, 'no 365 read is recorded on this document', None
+
+
 def drop_an_unverified_score(doc, centre_row):
     """A score nobody can prove is not published, and the document says so instead.
 
@@ -1199,16 +1234,39 @@ def drop_an_unverified_score(doc, centre_row):
     if centre_row.get('score_source_state') == 'sourced':
         return 0
     if score.get('verified_url'):
-        return 0
-    doc.pop('score', None)
-    doc.pop('score_at_validation', None)
+        return ''
+    # The document names the 365 game it read. Ask it before refusing the value: a refusal that never looked is the
+    # same defect as a value nobody checked.
+    got, why, evidence = score_from_the_365_read(doc)
     absent = doc.get('absent')
     if not isinstance(absent, dict):
         absent = {}
         doc['absent'] = absent
+    if got:
+        centre = (centre_row.get('score_home'), centre_row.get('score_away'))
+        if centre[0] is not None and tuple(got) != (centre[0], centre[1]):
+            # Two sources state two results. The document records the disagreement and publishes the source it
+            # read; it does not average them and it does not keep the number with no page behind it.
+            doc.setdefault('conflicts', []).append(
+                {'field': 'score',
+                 'values': [{'value': [centre[0], centre[1]], 'source': 'match_center.json'},
+                            {'value': [got[0], got[1]], 'source': evidence['url']}],
+                 'chosen': '365scores game endpoint'})
+        doc['score'] = {'home': got[0], 'away': got[1], 'source': '365scores game endpoint',
+                        'side_basis': 'competitor order', 'verified_url': evidence['url'],
+                        'verified_at': evidence['read_at'], 'verified_source': '365scores'}
+        doc.pop('score_at_validation', None)
+        absent.pop('score', None)
+        return 'filled'
+    doc.pop('score', None)
+    doc.pop('score_at_validation', None)
     absent['score'] = ('%s: the row carries a score and names no page it was read from, so nothing can check it; '
-                       'a score nobody can prove is not published' % UNVERIFIED_SCORE_REASON)
-    return 1
+                       'a score nobody can prove is not published%s'
+                       % (UNVERIFIED_SCORE_REASON,
+                          (' (%s)' % why) if why and 'no 365 read is recorded' not in why else ''))
+    if why and 'no 365 read is recorded' not in why:
+        absent['score_state'] = 'unverified_after_read'
+    return 'dropped'
 
 
 STAR_PHOTO_FROM_LINEUP = '365scores lineup row (same document, same squad, matched by the Arabic name)'
@@ -1585,6 +1643,9 @@ def _fixture_team_ids(doc):
     if len(ids) >= 2:
         return ids[0], ids[1]
     return None, None
+
+
+SCORE_VERDICTS = {'filled': 0, 'dropped': 0, 'untouched': 0}
 
 
 NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'renderings', 'has', 'coverage',
@@ -11296,7 +11357,10 @@ def main():
         # question a reader asks of it, so the two fields are filled here and nothing else about the block moves.
         if carry_h2h_provenance(_doc, (h2h or {}).get(_mk)):
             cleared += 1
-        cleared += drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
+        _score_verdict = drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
+        if _score_verdict == 'dropped':
+            cleared += 1
+        SCORE_VERDICTS[_score_verdict or 'untouched'] += 1
         cleared += drop_banned_player_numbers(_doc)
         # Owner 2026-12-12: a side of `teams` that carries a crest and no club name says why, on the documents this
         # build builds AND the ones it carries - the carried ones reach this funnel for exactly this reason. The name

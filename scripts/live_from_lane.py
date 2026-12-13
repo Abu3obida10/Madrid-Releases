@@ -1671,6 +1671,12 @@ def mark_freshness(row, now_iso, stale_after_h=FRESH_STALE_AFTER_H):
     return marks
 
 
+
+def _repo_root():
+    """The tree this script lives in - where the published files are when a scratch root has no copy of them."""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
@@ -1725,9 +1731,19 @@ def main():
         # runs here too. Nothing else in match_live.json changes on this path, and nothing is written when no
         # fixture is inside the hour.
         try:
+            # Owner 2026-12-13 (parent 04:52): on this path `a.root` is a scratch directory the lane was given, and it
+            # holds no feed - so every paused run raised FileNotFoundError here and the preseed below never ran. The
+            # night is mostly paused hours, which is exactly when an upcoming fixture needs seeding, and that is why the
+            # 06:00 fixture was never put in the file while nothing was live. The feed lives in the repo; a scratch root
+            # that has no copy of it is not a reason to skip the work.
             _p = os.path.join(a.root, 'match_live.json')
+            if not os.path.exists(_p):
+                _p = os.path.join(_repo_root(), 'match_live.json')
             _live = json.load(open(_p, encoding='utf8'))
-            _ch = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
+            _chp = os.path.join(a.root, 'match_channels.json')
+            if not os.path.exists(_chp):
+                _chp = os.path.join(_repo_root(), 'match_channels.json')
+            _ch = list(json.load(open(_chp, encoding='utf8')).get('matches') or [])
             _now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             _added = preseed_upcoming(_live, _now, _ch)
             _dropped = drop_unfed_preseed(_live, _now)

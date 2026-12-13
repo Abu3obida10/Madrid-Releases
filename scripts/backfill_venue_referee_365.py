@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Read the venue and the referee from 365scores' public game page, for the rows that have neither.
+
+Owner 2026-12-13 (parent). Measured on origin/main: 111 rows carry `stadium_ar_absent` and 112 finished rows carry
+`referee_ar_absent` with `no_source`. The same public endpoint the repo already reads for expected lineups
+(`build_expected_lineups.py`) and for city names (`build_city_names_ar.py`) returns both, with no account and no
+token:
+
+    GET https://webws.365scores.com/web/game/?<C365>&gameId=<id>
+      game.venue.name          the stadium, in Arabic
+      game.venue.capacity      the capacity
+      game.officials[].name    the referee, in Arabic or the source's own spelling
+
+Measured before writing this, on a sample of 12 rows from each gap: the venue came back 12/12 and the referee 12/12
+on the stadium-absent rows, and 12/12 and 11/12 on the finished referee-absent rows. The upcoming rows are a
+different case - a referee is appointed 24-48 hours before kickoff and 365 does not have it earlier (1 of 10 tested),
+so this script leaves them alone and the centre records `not_appointed_yet` instead.
+
+It writes a read record and never edits the centre. A guard that writes the file it guards is a guard that writes
+the tree it guards; the lane that owns match_center.json applies this record in its own commit.
+
+    python3 scripts/backfill_venue_referee_365.py            # read and record
+    python3 scripts/backfill_venue_referee_365.py --limit 20 # a smaller pass
+"""
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'data', 'venue_referee_365_reads.json')
+C365 = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21'
+GAME = 'https://webws.365scores.com/web/game/?' + C365 + '&gameId=%s'
+PAUSE_S = 0.4
+
+
+def load(name):
+    with open(os.path.join(ROOT, name), encoding='utf-8') as fh:
+        return json.load(fh)
+
+
+def read_game(gid, timeout=25):
+    req = urllib.request.Request(GAME % gid, headers={'User-Agent': 'Mozilla/5.0 (compatible; madrid-feed/1.0)'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return (json.load(r) or {}).get('game') or {}
+
+
+def targets(centre, ids):
+    """(key, game id, why) for every row this script has something to read for."""
+    out = []
+    for row in centre.get('matches') or []:
+        key = str(row.get('match_key') or '')
+        gid = (ids.get(key) or {}).get('game_365_id')
+        if not gid:
+            continue
+        if row.get('stadium_ar_absent'):
+            out.append((key, gid, 'venue'))
+        elif row.get('referee_ar_absent') and str(row.get('status') or '') == 'finished':
+            out.append((key, gid, 'referee'))
+    return out
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--pause', type=float, default=PAUSE_S)
+    a = ap.parse_args(argv)
+
+    centre = load('match_center.json')
+    ids = (load(os.path.join('data', 'fixture_365_ids.json')) or {}).get('fixtures') or {}
+    todo = targets(centre, ids)
+    if a.limit:
+        todo = todo[:a.limit]
+    print('looked at %d row(s) with a 365 game id and a venue or referee gap' % len(todo))
+
+    reads, failed = {}, []
+    for key, gid, why in todo:
+        try:
+            game = read_game(gid)
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, OSError) as e:
+            failed.append({'match_key': key, 'game_365_id': gid, 'why': why, 'error': str(e)[:120]})
+            continue
+        venue = game.get('venue') or {}
+        officials = [o.get('name') for o in (game.get('officials') or []) if o.get('name')]
+        rec = {'match_key': key, 'game_365_id': gid, 'why': why,
+               'venue_ar': (venue.get('name') or None),
+               'venue_capacity': venue.get('capacity'),
+               'referee_raw': (officials[0] if officials else None),
+               'officials_n': len(officials),
+               'source': 'webws.365scores.com/web/game',
+               'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+        reads[key] = rec
+        if a.pause:
+            time.sleep(a.pause)
+
+    venue_hits = sum(1 for r in reads.values() if r['venue_ar'])
+    ref_hits = sum(1 for r in reads.values() if r['referee_raw'])
+    want_venue = sum(1 for _k, _g, why in todo if why == 'venue')
+    want_ref = sum(1 for _k, _g, why in todo if why == 'referee')
+    doc = {
+        'schema': 1,
+        'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'note': ('venue and referee read from 365scores\' public game page for rows match_center.json marks absent. '
+                 'The centre is not edited here: the lane that owns it applies this record. A row whose source read '
+                 'failed is listed under `failed` with the error, not silently dropped.'),
+        'counts': {'looked_at': len(todo), 'read': len(reads), 'failed': len(failed),
+                   'venue_wanted': want_venue, 'venue_found': venue_hits,
+                   'referee_wanted': want_ref, 'referee_found': ref_hits},
+        'reads': reads,
+        'failed': failed,
+    }
+    with open(OUT, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    print('venue: %d of %d wanted · referee: %d of %d wanted · failed reads %d'
+          % (venue_hits, want_venue, ref_hits, want_ref, len(failed)))
+    print('wrote', OUT)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

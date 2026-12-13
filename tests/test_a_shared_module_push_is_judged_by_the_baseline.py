@@ -16,6 +16,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, 'scripts', 'push.sh')
 RUNNER = os.path.join(ROOT, 'scripts', 'run_tests.py')
+SELECTOR = os.path.join(ROOT, 'scripts', 'tests_for_paths.py')
 
 FAILING = '''import unittest
 
@@ -43,6 +44,12 @@ class ASharedModulePushIsJudgedByTheBaseline(unittest.TestCase):
         """A tree that touches a shared module and carries one failing test."""
         import shutil
         shutil.copy(RUNNER, os.path.join(self.repo, 'scripts', 'run_tests.py'))
+        # 2026-12-13 (parent 04:26): push.sh narrows a shared-module push to the tests that reach the changed path,
+        # through scripts/tests_for_paths.py. The fixture claimed to be "a tree that touches a shared module" but
+        # carried only the runner, so the selector was missing, push.sh died on it with no message, and both halves of
+        # this test failed on a tree that could never have pushed anything. The fixture now carries what the real tree
+        # has; push.sh also says so out loud and falls back to the whole suite instead of exiting silently.
+        shutil.copy(SELECTOR, os.path.join(self.repo, 'scripts', 'tests_for_paths.py'))
         with open(os.path.join(self.repo, 'scripts', 'known_failures.txt'), 'w', encoding='utf-8') as fh:
             fh.write(baseline_line)
         with open(os.path.join(self.repo, 'scripts', 'feed_stamp.py'), 'w', encoding='utf-8') as fh:
@@ -62,6 +69,10 @@ class ASharedModulePushIsJudgedByTheBaseline(unittest.TestCase):
         e['DIFF_CMD'] = 'echo scripts/feed_stamp.py'
         e['SUITE_CMD'] = 'true'          # the lane's own suite would pass; the shared module is what changes it
         e['GATE_CMD'] = 'true'
+        # the workflow lint is its own test in the real tree (tests/test_every_run_block_is_valid_bash.py) and the
+        # fixture tree carries no .github/workflows for it to read, so it is stood in for here. What this test decides
+        # is whether the suite is judged against the baseline, not whether the workflows are valid bash.
+        e['LINT_CMD'] = 'true'
         e['PUSH_CMD'] = 'touch %s' % self.marker
         e.update(env)
         return subprocess.run(['bash', SCRIPT], cwd=self.repo, env=e, capture_output=True, text=True)

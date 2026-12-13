@@ -117,7 +117,17 @@ else
           # minutes on every push is a gate people route around, so the run is the tests that reach the changed
           # paths. tests_for_paths.py falls back to the whole suite when a path is unclaimed, and it prints how many
           # modules it took, so the number is in the log instead of a promise.
-          _sel=$(python3 scripts/tests_for_paths.py $changed 2>/dev/null)
+          # Owner 2026-12-13 (parent 04:26): `2>/dev/null` here hid a selector that could not run, and `set -e` then
+          # ended the script with the exit code of a check that refused - no message, no reason, and a caller that
+          # cannot tell it from a suite refusal. A guard that fails silently is the same family as one that lies: the
+          # selection is a saving, not the check, so a selector that cannot run falls back to the whole suite and says
+          # so out loud.
+          _sel_code=0
+          _sel=$(python3 scripts/tests_for_paths.py $changed) || _sel_code=$?
+          if [ "$_sel_code" -ne 0 ]; then
+            echo "push guard: scripts/tests_for_paths.py exited $_sel_code, so the whole suite runs instead of a selection" >&2
+            _sel=''
+          fi
           SUITE_CMD="python3 scripts/run_tests.py $_sel"
           SUITE_CMD_FROM_SHARED=1
           why="the tests that reach $f: $(printf '%s' "$_sel" | wc -w) test module(s) chosen by scripts/tests_for_paths.py, not the full suite"

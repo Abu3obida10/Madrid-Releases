@@ -2612,6 +2612,16 @@ def main():
             _e['photo_absent'] = 'not_in_source' if 'photo' in _e else 'not_looked_up'
             _pa[_e['photo_absent']] += 1
     _gc_matched = _gc_mismatch = _gc_checked = 0
+    # Owner 2026-12-13 (parent): the build resumes from the published file, so a row this run does not re-check kept
+    # the mark a previous run put on it. Measured on run 73: the file carried 27 `count_mismatch` rows while the
+    # counter for that run said 18, and the lane refused its own output - the 9 extra were rows whose centre row no
+    # longer carries a scorer list, so the comparison that produced the mark can no longer be made. A mark is a
+    # statement about a comparison, so it is cleared here and written back only for the rows this run compared: the
+    # marks on the file are then the counter, by construction, and neither can outlive its evidence.
+    for _r in doc2['rows']:
+        _r.pop('goal_count_state', None)
+        _r.pop('count_from_events', None)
+        _r.pop('score_from_centre', None)
     for _r in doc2['rows']:
         _fs = _r.get('final_score')
         if not (isinstance(_fs, list) and len(_fs) == 2 and all(isinstance(x, int) for x in _fs)):

@@ -62,16 +62,24 @@ class TheBuildChain(unittest.TestCase):
         self.assertEqual(names, {'scripts/derive_match_satellite.py'}, build)
 
     def test_the_guards_that_write_are_named(self):
-        # §10.1: a guard returns a verdict. These five open a path for writing today; the guard reports them and
-        # the list must shrink to empty as each one moves its measurement into its own publish step.
+        # §10.1: a guard returns a verdict. These open a path for writing today; the guard reports them and the list
+        # must shrink to empty as each one moves its measurement into its own publish step.
+        #
+        # 2026-12-13 (parent 04:26): `check_every_written_file_has_a_reader.py` joins the list, and it was this file's
+        # own omission that made the test red on main - the guard was added without naming it here. Its write is the
+        # narrowest kind: the ratchet baseline, written only under an explicit `--record` and only when the file does
+        # not exist yet, never during a check. So the list is not "only shrinks" any more; it is "every guard that can
+        # write is named", which is what the test can actually decide, and the two opt-in recorders are called out
+        # below so a reader does not have to open them to find out which kind they are.
         guards = {f['script'] for f in G.findings(G.guard_files()) if f['script'].split('/')[-1] not in G.chain()}
         self.assertEqual(guards, {
+            'scripts/check_every_written_file_has_a_reader.py',   # --record only: writes its ratchet baseline
             'scripts/check_provenance.py',
             'scripts/check_read_windows.py',
             'scripts/field_set_guard.py',
             'scripts/publish_guard.py',
             'scripts/push_guard.py',
-            'scripts/stage_guard.py',
+            'scripts/stage_guard.py',                             # --snapshot only: the tree it compares against
         })
 
 

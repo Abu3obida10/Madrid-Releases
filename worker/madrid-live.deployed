@@ -1,4 +1,4 @@
---56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
+--68b66df3b9d792e5a2042e5aebed12727c353dc1b313e97c0723a570b031
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -102,7 +102,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
+--68b66df3b9d792e5a2042e5aebed12727c353dc1b313e97c0723a570b031
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -224,7 +224,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
+--68b66df3b9d792e5a2042e5aebed12727c353dc1b313e97c0723a570b031
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -307,7 +307,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
+--68b66df3b9d792e5a2042e5aebed12727c353dc1b313e97c0723a570b031
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -378,11 +378,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
+--68b66df3b9d792e5a2042e5aebed12727c353dc1b313e97c0723a570b031
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
+--68b66df3b9d792e5a2042e5aebed12727c353dc1b313e97c0723a570b031
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -669,7 +669,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T17:34Z#no-read-is-not-a-dead-feed';
+const BUILD='2026-12-13T17:47Z#digest-read-stamp';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
@@ -1055,6 +1055,15 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const lastOk=Math.max(0,...Object.values(st.ok||{}).map(x=>(x&&x.at)||0));
     const stale_ms=lastOk?now-lastOk:null;
     const docStale=(stale_ms==null)||stale_ms>DIGEST_STALE_MS;
+    /* 2026-12-13 (parent 17:46 Cairo): the digest said when it was served and how old the read was, and left the
+       reader to subtract. `source_read_utc` and `source_read_ok` are the two facts live_ticks already publishes,
+       written from the same state that does the read (mlSourceRead), so the digest cannot inherit a stamp it did not
+       earn: the last success is the read time, a failed attempt only flips the flag, and never-read is null/false,
+       not absent. `generated_utc` keeps its name and its meaning for the readers that have it; `served_at_utc`
+       carries the same instant under the name live_ticks uses, and `schema_fields` says which is which so a reader
+       a month from now does not have to guess. Both come from one `now`, so served_at_utc - source_read_utc is
+       stale_ms to the millisecond inside a single response. */
+    const __sr=mlSourceRead(st); const __served=new Date(now).toISOString();
     const rows=[];
     for(const k of Object.keys(ms)){
       const t=ms[k]; if(!t) continue;
@@ -1076,7 +1085,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
                   player:(e.player_name||null),photo:(e.player_photo||null),id:(e.id||null)}; })()});
     }
     rows.sort((a,b)=>(a.key<b.key?-1:1));
-    return {schema:1,build:BUILD,generated_utc:new Date(now).toISOString(),count:rows.length,
+    return {schema:1,build:BUILD,generated_utc:__served,served_at_utc:__served,source_read_utc:__sr.utc,source_read_ok:__sr.ok,count:rows.length,schema_fields:{generated_utc:'legacy name, kept for readers; the same instant as served_at_utc',served_at_utc:'when this response was built',source_read_utc:'when the source was last read successfully; null if never read',source_read_ok:'whether the newest read attempt succeeded; false when never read'},
       // parent 2026-12-08 06:23Z: the envelope boolean means "there are rows and they are old", not "the lane is
       // old". With zero rows an envelope that says stale:true is technically honest and practically noise, and a
       // health field that cries on an empty night is a health field nobody reads. stale_ms still reports the age.
@@ -3494,5 +3503,4 @@ function __lvLineupKey(n) {
   return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
 }
 Hub.__lvLineupKey = __lvLineupKey;
-
---56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211--
+--68b66df3b9d792e5a2042e5aebed12727c353dc1b313e97c0723a570b031--

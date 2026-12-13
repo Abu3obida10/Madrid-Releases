@@ -6069,6 +6069,43 @@ HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'g
 TEAM_RATING_ABSENT = ('not_permitted_source: the club rating is read only from a FotMob team page and '
                       'that source is excluded, so the block is not published')
 
+
+def hoist_global_absent(rows):
+    """Take a block no source can state out of every row and into one statement about the file.
+
+    Owner 2026-12-13 (parent): `team_rating` is read only from a FotMob team page this repo excludes, so no row can
+    ever carry it, and the same sentence was written into `absent` on 806 rows - measured on the served index at
+    2026-12-13T12:54Z: the word appears 4,567 times in a 6.1 MB file, and 806 of those are the reason itself.
+    Deleting it would lose the reason; moving it states the reason once, at the level where it is true for every
+    row, and leaves each row with the eleven blocks the coverage counter measures.
+    """
+    moved = 0
+    for row in (rows or {}).values():
+        if not isinstance(row, dict):
+            continue
+        absent = row.get('absent')
+        if isinstance(absent, dict) and 'team_rating' in absent:
+            absent.pop('team_rating')
+            moved += 1
+        reasons = row.get('absent_reason')
+        if isinstance(reasons, dict) and 'team_rating' in reasons:
+            reasons.pop('team_rating')
+    return moved
+
+
+def global_absent_block(moved):
+    """The one statement the rows no longer repeat. A reason moved is still a reason stated."""
+    return {
+        'rule': 'a block no source this repo may read can state is written here once, not on every row',
+        'team_rating': {
+            'reason': TEAM_RATING_ABSENT,
+            'state': 'not_permitted_source',
+            'rows_that_stated_it': moved,
+            'note': ('the club rating\'s only source is a FotMob team page this repo excludes, so no row can carry '
+                     'the block; the reason used to be repeated on every row and is stated once here'),
+        },
+    }
+
 # Blocks a stopped row carries when this build read them from a published source. `HAS_FIELDS` is the blocks
 # the stop rule judges; these are the blocks that arrived beside them, and a stop that withheld them would be
 # dropping a value the build is holding, not guarding against an invention.
@@ -11358,6 +11395,9 @@ def main():
     _stats_conflicts_recorded = sum(len((m or {}).get('stats_conflicts') or []) for m in (stats or {}).values())
     _stats_conflicts_published = sum(len(((d.get('stats') or {}).get('conflicts')) or []) for d in docs.values())
 
+    _hoisted_team_rating = hoist_global_absent(index_rows)
+    print('absent_global: %d row(s) no longer repeat the club-rating reason; it is stated once in the index'
+          % _hoisted_team_rating)
     index = {
         'schema': 'match-details-index/3',
         'block': 'match_details',
@@ -11405,6 +11445,7 @@ def main():
             'rows': [dict({'match_key': _mk}, **(scope_dropped_reasons().get(_mk) or {}))
                      for _mk in sorted(_dropped_out_of_scope or ())],
         },
+        'absent_global': global_absent_block(_hoisted_team_rating),
         'coverage_counts': cov_counts,
         'coverage_buckets': cov_buckets,
         # 2026-12-11 (parent 18:13): the same four states as a share, with the denominator, and the one block

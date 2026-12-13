@@ -500,7 +500,13 @@ def resolve_channel(name, index=None):
 
 def channel_ar(name):
     """The Arabic segment of a page channel name ('Thmanyah منصة ثمانية' -> 'منصة ثمانية'), else None."""
-    parts = re.findall(r'[\u0621-\u064a][\u0621-\u064a\s]*', name or '')
+    # 2026-12-13 (parent 18:56Z): the segment was Arabic letters and spaces only, so the channel NUMBER was dropped -
+    # «ثمانية 2» came out «ثمانية», the network name, and the centre served it as the channel on 7 rows. A name that
+    # loses its number stops being a channel and becomes the family it belongs to, which is a different fact for a
+    # different field. The segment still has to START with an Arabic letter (so a Latin name yields nothing, as
+    # before), but it now keeps the digits that follow: «ثمانية 2» stays «ثمانية 2», and «BEIN SPORTS 1» still yields
+    # no Arabic segment rather than the bare number.
+    parts = re.findall(r'[\u0621-\u064a][\u0621-\u064a0-9\u0660-\u0669\s]*', name or '')
     s = ' '.join(p.strip() for p in parts).strip()
     return s or None
 

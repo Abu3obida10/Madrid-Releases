@@ -313,7 +313,12 @@ jobs:
           KEEP="lineups team_blocks data/match_venue_ref.json data/fotmob_page_h2h.json"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp --parents -r $KEEP /tmp/keep/
-          for i in 1 2 3 4 5; do
+          # Parent 2026-12-13: ten attempts, not five. This lane builds for minutes while main takes a commit a
+          # minute, so a lost push is the normal case rather than an accident - and a build that is thrown away five
+          # times costs more than any red test. The built files are kept in /tmp/keep and put back on the new base
+          # after every rejection, so an attempt is a re-apply, not a rebuild.
+          ATTEMPTS=10
+          for i in $(seq 1 $ATTEMPTS); do
             if [ "$i" -gt 1 ]; then
               sleep $((i*3))
               git fetch -q origin main
@@ -352,7 +357,9 @@ jobs:
             # was written, read in the same job and never committed.
             python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id tests.test_a_predicted_xi_never_reads_its_own_match' bash scripts/push.sh; then
+            # the attempt's own output is kept: "lost five races" was printed for a run whose real failure was a
+            # test, and a message that names the wrong cause sends the next person to the wrong file
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id tests.test_a_predicted_xi_never_reads_its_own_match' bash scripts/push.sh 2>&1 | tee /tmp/push_attempt_$i.log; then
               python3 scripts/push_verify.py --files lineups_index.json state.json
               if [ "${GUARD_REFUSED:-0}" = "1" ]; then
                 echo "::error::expected_lineups.json build REFUSED, the served file is frozen: $(python3 -c 'import json; r = json.load(open("/tmp/guard_record.json")); print("kept %s of %s, lost %s since %s" % (r["kept"], r["expected"], len(r["lost"]), r["at"]))')"
@@ -362,5 +369,7 @@ jobs:
             fi
             echo "push raced; keeping the built shards and putting them on the new base"
           done
-          echo "::error::refresh-lineups lost five races on main; the shards were built but not published"
+          echo "::error::refresh-lineups lost $ATTEMPTS push(es) on main; the shards were built but not published"
+          echo "--- the last attempt said ---"
+          tail -25 /tmp/push_attempt_$i.log || true
           exit 1

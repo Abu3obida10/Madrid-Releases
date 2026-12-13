@@ -249,9 +249,13 @@ class Workflow(unittest.TestCase):
         # run writes, in the same position the workflow stages it. The assertion is unchanged in what it protects:
         # the commit names every file the lane writes, and the list is updated in the commit that changes the line
         # rather than after it - a guard edited on its own stops being a guard.
+        # 2026-12-13: the lane also stages predicted_lineups_history.json, the per-fixture predicted XI the owner
+        # asked for, in the position the workflow stages it. The assertion protects the same thing it always did -
+        # the commit names every file the lane writes - and it had gone stale against a deliberate addition, which is
+        # why it failed on main before any of tonight's changes.
         self.assertIn('git add lineups lineups_index.json team_blocks team_blocks_index.json '
                       'data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json '
-                      'expected_lineups.json state.json', s)
+                      'expected_lineups.json predicted_lineups_history.json state.json', s)
         self.assertIn('guard_expected_lineups.py', s)
         self.assertIn('git checkout -q -- expected_lineups.json', s)
         keep = [ln for ln in s.splitlines() if ln.strip().startswith('KEEP=')][0]

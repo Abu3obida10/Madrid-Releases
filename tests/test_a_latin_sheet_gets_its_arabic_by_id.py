@@ -101,22 +101,39 @@ class ThePublishedFileCarriesNoTransliteration(unittest.TestCase):
         import json
         doc = json.load(open(os.path.join(ROOT, 'expected_lineups.json'), encoding='utf-8'))
         allowed = {'365scores', 'curated', 'latin'}
+
+        def cps(v):
+            """The string and the codepoint of every character in it.
+
+            Parent 2026-12-13: a name that is neither Arabic nor Latin is a name written in a third alphabet, and the
+            failure printed a 30,000-character list of rows without saying which character was wrong. The codepoints
+            name it: U+04xx is Cyrillic, U+1Exx Latin Extended Additional, U+FFxx fullwidth, U+200B a zero-width space.
+            """
+            if v is None:
+                return 'None'
+            return '%r [%s]' % (v, ' '.join('U+%04X' % ord(c) for c in v))
+
         bad = []
         for f in doc.get('fixtures') or []:
             for side in ('home', 'away'):
                 for group in ('starters', 'bench'):
                     for p in (f.get(side) or {}).get(group) or []:
                         if p.get('name_ar_source') not in allowed:
-                            bad.append((f.get('match_key'), p.get('name_latin'), p.get('name_ar_source')))
+                            bad.append('%s %s/%s latin=%s printed=%s source=%r'
+                                       % (f.get('match_key'), side, group,
+                                          cps(p.get('name_latin')), cps(p.get('name_ar') or p.get('name_latin')),
+                                          p.get('name_ar_source')))
                         # 2026-12-12: the property is "a Latin row prints its Latin name", and the assertion
                         # compared name_ar to name_latin - which the owner rule one screen up forbids: a field
                         # named `_ar` never carries a Latin spelling, so a Latin row has name_ar None and the
                         # name it prints is name_latin. The printed name is what this reads now.
                         printed = p.get('name_ar') or p.get('name_latin')
                         if p.get('name_ar_source') == 'latin' and printed != p.get('name_latin'):
-                            bad.append((f.get('match_key'), p.get('name_latin'), 'latin row whose printed name is '
-                                                                              'not its Latin name'))
-        self.assertEqual(bad, [])
+                            bad.append('%s %s/%s a latin row whose printed name is not its Latin name: latin=%s '
+                                       'printed=%s' % (f.get('match_key'), side, group,
+                                                       cps(p.get('name_latin')), cps(printed)))
+        self.assertEqual(bad, [], '%d row(s) name neither an Arabic nor a Latin name, with the codepoints of every '
+                                   'character:\n%s' % (len(bad), '\n'.join(bad[:20])))
 
 
 if __name__ == '__main__':

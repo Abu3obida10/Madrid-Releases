@@ -173,7 +173,9 @@ jobs:
           # 2026-12-13 (parent): the normaliser ran in the middle of the build and a later merge put the
           # second spelling back - the published file had 0 keys with two spellings, a rebuilt one had 2.
           # It runs last now, in both lanes that write this file, so nothing after it can undo it.
-          python3 scripts/one_spelling_last.py --write
+          # 2026-12-13 (parent): this landed in f5a34d871 as a bare `--write`, so the last step before the
+          # commit was the one step the lane could not vouch for. test_lane_steps_are_fresh refused it.
+          python3 scripts/lane_run_step.py --step one_spelling_last -- python3 scripts/one_spelling_last.py --write
       - name: Say when the file was last looked at
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-11 (parent 11:50Z): this step killed the publish, twice, and the file it protects was already

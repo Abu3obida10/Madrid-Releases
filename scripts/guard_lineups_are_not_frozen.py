@@ -61,12 +61,84 @@ def verdict(doc, centre, now, max_age_hours=MAX_AGE_HOURS, window_hours=WINDOW_H
                    % (age_h, len(waiting), window_hours))
 
 
+STATE_PATH = os.path.join('health', 'lineups_freeze.json')
+
+
+def load_state(path):
+    try:
+        with open(path, encoding='utf8') as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def next_state(prev, frozen, now, why, doc_age_h, waiting, published_at):
+    """The record this run leaves behind: when the freeze opened, when it was last seen, and when it ended.
+
+    Owner 2026-12-13 (parent 20:50Z): a guard that is red for a week is a guard people learn to ignore. The red line
+    has to say how long, so `first_frozen_at` is carried from the previous record for as long as the freeze stands
+    and is only cleared by a run that passes - which then records when the feed came back and how long the whole
+    episode lasted. Two runs in the same minute must leave `first_frozen_at` where it was: the field is the start of
+    an episode, not the time of the last look.
+    """
+    prev = prev or {}
+    first = prev.get('first_frozen_at') if prev.get('first_frozen_at') else None
+    if frozen:
+        return {
+            'first_frozen_at': first or now.isoformat(),
+            'last_checked_at': now.isoformat(),
+            'feed_age_hours': None if doc_age_h is None else round(doc_age_h, 2),
+            'ceiling_hours': MAX_AGE_HOURS,
+            'waiting_fixtures': waiting,
+            'last_published_at': published_at,
+            'last_recovered_at': prev.get('last_recovered_at'),
+            'frozen_for_hours': None,
+            'why': why,
+        }
+    out = {
+        'first_frozen_at': None,
+        'last_checked_at': now.isoformat(),
+        'feed_age_hours': None if doc_age_h is None else round(doc_age_h, 2),
+        'ceiling_hours': MAX_AGE_HOURS,
+        'waiting_fixtures': waiting,
+        'last_published_at': published_at,
+        'last_recovered_at': prev.get('last_recovered_at'),
+        'frozen_for_hours': None,
+        'why': why,
+    }
+    if prev.get('first_frozen_at'):
+        # the freeze ended on this run: record when, and how long the whole episode stood
+        out['last_recovered_at'] = now.isoformat()
+        try:
+            began = dt.datetime.fromisoformat(prev['first_frozen_at'])
+            if began.tzinfo is None:
+                began = began.replace(tzinfo=dt.timezone.utc)
+            out['frozen_for_hours'] = round((now - began).total_seconds() / 3600.0, 2)
+        except (TypeError, ValueError):
+            out['frozen_for_hours'] = None
+    return out
+
+
+def write_state(path, state):
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf8') as fh:
+        json.dump(state, fh, ensure_ascii=False, indent=1, sort_keys=True)
+        fh.write('\n')
+    os.replace(tmp, path)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=ROOT)
     ap.add_argument('--max-age-hours', type=float, default=MAX_AGE_HOURS)
     ap.add_argument('--window-hours', type=float, default=WINDOW_HOURS)
     ap.add_argument('--now')
+    ap.add_argument('--state', default=STATE_PATH, help='the run record, in health/ and not in the served root')
+    ap.add_argument('--no-write', action='store_true')
     a = ap.parse_args(argv)
     now = parse_utc(a.now) or dt.datetime.now(dt.timezone.utc)
     try:
@@ -80,10 +152,27 @@ def main(argv=None):
         print('lineups freeze: match_center.json unreadable (%s) - cannot judge, refusing to pass' % e)
         return 1
     frozen, why = verdict(doc, centre, now, a.max_age_hours, a.window_hours)
-    print('lineups freeze: %s' % why)
+    written = parse_utc((doc or {}).get('generated_at') or (doc or {}).get('updated_at'))
+    age_h = None if written is None else (now - written).total_seconds() / 3600.0
+    waiting = len(fixtures_inside(centre, now, a.window_hours))
+    published = (doc or {}).get('updated_at') or (doc or {}).get('generated_at')
+    state_path = a.state if os.path.isabs(a.state) else os.path.join(a.root, a.state)
+    prev = load_state(state_path)
+    state = next_state(prev, frozen, now, why, age_h, waiting, published)
+    if not a.no_write:
+        write_state(state_path, state)
     if frozen:
-        print('FROZEN: the lineup feed has stopped moving while a fixture is waiting for it')
+        # the red line carries the four numbers: how old the feed is, the ceiling it passed, how many fixtures are
+        # waiting on it, and how long it has been frozen - the last one is the difference between a red that is news
+        # and a red nobody reads any more.
+        began = parse_utc(state.get('first_frozen_at'))
+        for_h = 'unknown' if began is None else '%.1f h' % ((now - began).total_seconds() / 3600.0)
+        print('FROZEN: feed %.1f h old (ceiling %.1f), %d fixture(s) waiting, frozen for %s'
+              % (age_h if age_h is not None else -1, a.max_age_hours, waiting, for_h))
         return 1
+    print('lineups freeze: %s' % why)
+    if state.get('last_recovered_at') and prev.get('first_frozen_at'):
+        print('RECOVERED: the feed moved again; the freeze lasted %s h' % state.get('frozen_for_hours'))
     return 0
 
 

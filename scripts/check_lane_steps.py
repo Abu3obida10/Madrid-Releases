@@ -22,7 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # handed, so a step that never records is invisible - which is how it was green on zero for its whole life. A step
 # added to the lane belongs here in the same commit, or the guard cannot vouch for it.
 EXPECTED_STEPS = ('forward_walk', 'refresh_channels', 'merge_channel_fill', 'build_broadcasts', 'channel_merge',
-                  'merge_channel_fill_reconcile', 'channels_side_order', 'apply_kickoff_contract', 'lane_counters')
+                  'merge_channel_fill_reconcile', 'channels_side_order', 'apply_kickoff_contract', 'lane_counters',
+                  'merge_log_last_writer')
 
 # How old the newest record - and the published file - may be before this guard calls the lane stale.
 #

@@ -139,6 +139,12 @@ jobs:
           # non-zero from it would abort the step before the commit - the same shape 0236 removed from every
           # other command here. Its verdict is recorded and read after the push.
           python3 scripts/lane_run_step.py --step lane_counters -- python3 scripts/lane_counters.py --max-hours 12 --require-day-layer-merge
+          # 2026-12-13 (parent): the merge log's sha is taken inside `channel_merge`, and three steps after it write
+          # match_channels.json again. The commit check therefore passed on the cycles where those three changed
+          # nothing and refused the commit on the cycles where they changed something - green on the empty days, red
+          # on the working days, and green forever if nobody had bought a channel. The log is pointed at the file on
+          # disk after the last writer and before the commit, and what it used to say is kept in restamped_from.
+          python3 scripts/lane_run_step.py --step merge_log_last_writer -- python3 scripts/merge_log_describes_the_last_writer.py --write --after "merge_channel_fill_reconcile,channels_side_order,apply_kickoff_contract,one_spelling_last,lane_counters"
           # Pipeline parent 2026-12-10 (0236): no `exit $rc` here. The commands above record themselves in
           # data/lane_steps/ and the post-push step reads them, so a failure is red AFTER the file is published
           # instead of skipping the commit that publishes it. The 12:00:55Z run failed exactly that way.

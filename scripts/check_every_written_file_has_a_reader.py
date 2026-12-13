@@ -40,15 +40,27 @@ WRITE_CALLS = {'save_feed', 'dump', 'write_text', 'write_bytes', 'write'}
 READ_CALLS = {'load', 'loads', 'read_text', 'read'}
 
 
+def _one(node):
+    """The string constants inside one expression node."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, ast.Call):
+        out = []
+        for arg in list(node.args) + [kw.value for kw in node.keywords]:
+            out.extend(_one(arg))
+        return out
+    if isinstance(node, ast.BinOp):
+        # 2026-12-13 (parent 03:47Z): `Path(ROOT) / 'x.json'` is a path the scan could not see.
+        return _one(node.left) + _one(node.right)
+    if isinstance(node, ast.JoinedStr):
+        return [p.value for p in node.values if isinstance(p, ast.Constant) and isinstance(p.value, str)]
+    return []
+
+
 def _literals(node):
-    """Every string constant in this call's arguments, including os.path.join(...)."""
-    out = []
-    for arg in list(node.args) + [kw.value for kw in node.keywords]:
-        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-            out.append(arg.value)
-        elif isinstance(arg, ast.Call):
-            out.extend(_literals(arg))
-    return out
+    """Every string constant in this call's arguments, including os.path.join(...), `Path(...) / 'x.json'`
+    and an f-string whose whole name is literal."""
+    return _one(node)
 
 
 def _json_names(strings):
@@ -66,9 +78,9 @@ def scan(path):
     bound = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            names = _json_names(_literals(node.value)) if isinstance(node.value, ast.Call) else set()
-            if not names and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-                names = _json_names({node.value.value})
+            # 2026-12-13 (parent 03:47Z): a path is built three ways in this tree - os.path.join, `Path(...) / name`
+            # and an f-string - and only the first was followed. `_one` answers all three.
+            names = _json_names(_one(node.value))
             if names:
                 bound[node.targets[0].id] = names
     # 2026-12-12 (parent): a path that comes from the command line was invisible. build_prayer_times.py writes
@@ -87,10 +99,18 @@ def scan(path):
             continue
         dest = flag.value.lstrip('-').replace('-', '_')
         for kw in node.keywords:
-            if kw.arg == 'default' and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+            if kw.arg != 'default':
+                continue
+            if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
                 got = _json_names({kw.value.value})
                 if got:
                     optdefault[dest] = got
+            elif isinstance(kw.value, ast.Name) and kw.value.id in bound:
+                # 2026-12-13 (parent 03:47Z): `add_argument('--history', default=HISTORY)` where HISTORY is the
+                # constant above. This is how merge_predicted_lineups.py reads predicted_lineups_history.json, and
+                # the scan called the file unread - the guard that names orphan files said a file with a reader was
+                # an orphan, and the deletion it justified broke refresh-lineups for five races.
+                optdefault[dest] = set(bound[kw.value.id])
     # the name the parsed arguments are bound to, whatever the file calls it: `args`, `a`, `opts`
     argnames = set()
     for node in ast.walk(tree):
@@ -104,6 +124,11 @@ def scan(path):
             continue
         name = getattr(node.func, 'attr', getattr(node.func, 'id', ''))
         names = _json_names(_literals(node))
+        if not names and isinstance(node.func, ast.Attribute):
+            # `P.read_text(...)` and `P.write_text(...)`: the path is the receiver, not an argument.
+            recv = node.func.value
+            if isinstance(recv, ast.Name) and recv.id in bound:
+                names |= bound[recv.id]
         if not names:
             for arg in node.args:
                 if isinstance(arg, ast.Name) and arg.id in bound:

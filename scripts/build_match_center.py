@@ -9480,6 +9480,17 @@ def main(argv=None):
     _restored = publish_guard.restore_banned_source_urls(doc)
     print('source urls restored: %d row field(s) rebuilt from the recorded host and path, %d left as they were, '
           '%d could not be rebuilt' % (_restored['restored'], _restored['kept'], _restored['unrestorable']))
+    # 2026-12-13 (parent): a count that only walks through the log is a count nobody sees. The rows the old policy
+    # removed and this build cannot put back are published beside the other counters, so "these rows still say
+    # not_permitted_source, and here is why" is a fact on the file rather than a line in a run.
+    doc.setdefault('counts', {})['source_url_restore'] = {
+        'restored': _restored['restored'],
+        'already_named_a_page': _restored['kept'],
+        'could_not_be_rebuilt': _restored['unrestorable'],
+        'note': ('restored means the row recorded the URL it was scrubbed from and carries it again; '
+                 'could_not_be_rebuilt means the row recorded the placeholder itself as the removed value, so it '
+                 'keeps its placeholder and the record of why rather than a URL assembled out of a placeholder'),
+    }
     _banned = publish_guard.scrub_provenance_banned_sources(doc)
     if _banned:
         print('provenance: %d reference(s) were on a host the owner forbids and now say so on the row'

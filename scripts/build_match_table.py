@@ -425,14 +425,38 @@ def fill_ties_from_the_file(doc):
 WEAK_BINDING = 'arabic_name'
 
 
+# The one-source reads: evidence, but one reading of one source, not an agreement between records that were built
+# separately. `club_ties` is a file this repo holds and `competitors_read` is the source's own competitor page.
+SOURCE_READS = ('club_ties', 'competitors_read')
+
+
 def _binding_rank(row):
-    """How much evidence holds this row's ys_team_id: a catalogue, nothing, or the Arabic name alone."""
+    """How much evidence holds this row's ys_team_id, as a number two rows can be compared on.
+
+    2026-12-13 (parent 04:28): this returned 0 for the Arabic name, 1 for no provenance and 2 for everything else, so
+    ONE source read and FOUR agreeing catalogues were the same number. On the 02:17Z build that tie wiped ys 165255
+    off both claimants: تاي بورت (four catalogues) and إيه إس بورت (a single `competitors_read`), and the AFC Champions
+    League table published a row with no id while the repo held it. Two different strengths under one number is the
+    same defect as `referee_with_source: 312` - a count that merged two things, and a decision taken on the count.
+
+      -1  no provenance at all: the id is not evidence of anything better than itself
+       0  the Arabic name alone: a name is not an identity
+       1  one source read (`club_ties`, `competitors_read`)
+       2  one catalogue
+       3  two or more catalogues that agree
+
+    A tie still wipes the id from every claimant - two equal pieces of evidence are not a reason to guess - but a tie
+    now means equal strength, not "neither of them was the Arabic name".
+    """
     ev = [str(x) for x in (row.get('ys_team_id_bound_by') or [])]
     if not ev:
-        return 1                     # an id with no provenance is not evidence of anything better than itself
-    if all(e == WEAK_BINDING for e in ev):
-        return 0                     # a name is not an identity
-    return 2
+        return -1
+    catalogues = {e for e in ev if e != WEAK_BINDING and e not in SOURCE_READS}
+    if catalogues:
+        return 3 if len(catalogues) > 1 else 2
+    if any(e in SOURCE_READS for e in ev):
+        return 1
+    return 0                         # every entry is the Arabic name
 
 
 def enforce_one_cid_per_ys_id(doc, verbose=True):
@@ -493,7 +517,7 @@ def enforce_one_cid_per_ys_id(doc, verbose=True):
             # row that kept it, and each claimant's evidence rank.
             if verbose:
                 _kept = [(_r.get('name_ar'), _c, _binding_rank(_r)) for _t, _r, _c in rows if _c == keep]
-                print('  WITHDREW ys %s from %s (competitor %s, evidence rank %d) -> %s'
+                print('  WITHDREW ys %s from %s (competitor %s, rank %d) -> %s'
                       % (tid, r.get('name_ar'), cid, _rank_now,
                          ('%s (competitor %s, rank %d)' % _kept[0]) if _kept else 'no row: every claimant tied'))
     if verbose and dropped:

@@ -455,6 +455,15 @@ def h2h_block_from_page(h2h, source_url, read_at):
             'source_url': source_url, 'read_at_utc': read_at}
 
 
+# The hosts `strip_banned_source.py` removes, kept here so the writer cannot republish one by constructing a URL.
+BANNED_HOSTS = ('fotmob.com', 'sofascore.com')
+
+
+def _host_is_banned(url):
+    u = str(url or '').lower()
+    return any(h in u for h in BANNED_HOSTS)
+
+
 def match_page(mid, kickoff_utc=None):
     pp, page_read_at = page_for(mid, kickoff_utc)[:2]
     c = (pp or {}).get('content') or {}
@@ -482,11 +491,17 @@ def match_page(mid, kickoff_utc=None):
            'sides': {}}
     for side in ('homeTeam', 'awayTeam'):
         s = lu.get(side) or {}
+        # Parent 2026-12-13: a formation that does not say where it came from is a guess wearing a lineup's shape -
+        # but the answer is not to stamp every side with this page's URL. `strip_banned_source.py` cleared
+        # `source_url` on 354 shards on purpose, because fotmob.com and sofascore.com are banned sources and "a
+        # removed link must not be republished". A side therefore carries the instant it was read always, and the
+        # URL only when the page is not a banned source; when it is, the side says `source_url_absent` with the
+        # reason instead of a link. An unstated formation still cannot publish - it just cannot be stated with a
+        # link we are forbidden to republish.
+        _banned = _host_is_banned(murl)
         out['sides'][side] = {
-            # Parent 2026-12-13: a formation that does not say where it came from is a guess wearing a lineup's
-            # shape. The page this block was read from and the instant it was read travel with every side, so the
-            # published shard can carry them and a guard can refuse a side that has the first without the second.
-            'source_url': murl, 'read_at_utc': page_read_at,
+            'read_at_utc': page_read_at,
+            **({'source_url': murl} if not _banned else {'source_url_absent': 'banned_source_removed'}),
             'team_id': s.get('id'), 'team_name_latin': s.get('name'), 'formation': s.get('formation'),
             'coach': name_block((s.get('coach') or {}).get('name'), 'https://www.fotmob.com/match/%s' % mid) if (s.get('coach') or {}).get('name') else None,
             'starters': [{
@@ -1089,7 +1104,8 @@ def main():
                          # 2026-12-13 (parent): mandatory with a formation. Measured on the tree: 1,386 sides
                          # carried a formation and not one of them said where it came from, so the shard was a
                          # claim nobody could check.
-                         'source_url': s.get('source_url') or v.get('source_url'),
+                         **({'source_url': s['source_url']} if s.get('source_url')
+                            else {'source_url_absent': s.get('source_url_absent') or 'not_stated_by_the_source'}),
                          'read_at_utc': s.get('read_at_utc') or v.get('page_read_at_utc'),
                          'starters': s['starters'], 'bench': s['bench']}
         lineups[k] = doc
@@ -1136,11 +1152,13 @@ def main():
         _unstated = [n for n in ('home', 'away')
                      if (lineups[_k].get(n) or {}).get('formation')
                      and not ((lineups[_k].get(n) or {}).get('source_url')
-                              and (lineups[_k].get(n) or {}).get('read_at_utc'))]
+                              or (lineups[_k].get(n) or {}).get('source_url_absent'))
+                     or ((lineups[_k].get(n) or {}).get('formation')
+                         and not (lineups[_k].get(n) or {}).get('read_at_utc'))]
         if _unstated:
             off_fixture.add(_k)
-            print('refused lineup %s: %s carries a formation with no source_url or read_at_utc'
-                  % (_k, ' and '.join(_unstated)))
+            print('refused lineup %s: %s carries a formation and says neither where it came from nor why it cannot '
+                  'say, or carries no read time' % (_k, ' and '.join(_unstated)))
             del lineups[_k]
             continue
         _ids.apply(lineups[_k], ids_centre, ids_index)

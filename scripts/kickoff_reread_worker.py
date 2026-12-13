@@ -999,10 +999,20 @@ def main(argv=None):
 
     channels = json.load(open(os.path.join(a.root, CHANNELS), encoding='utf-8'))
     pins = kp.load_pins(os.path.join(a.root, 'data', 'kickoff_pins.json'))
-    hours = ydf.centre_hours(os.path.join(a.root, 'match_center.json'))
+    centre_path = os.path.join(a.root, 'match_center.json')
+    hours = ydf.centre_hours(centre_path)
+    # Owner 2026-12-13 (parent): the anchors are the rows whose time has a source behind it, and those sources live on
+    # match_center.json - the channel file carries the same keys with no kickoff_sources at all, so measuring the zone
+    # from it found 0 anchors on every read and the lane fell back to the declared zone it was meant to replace.
+    try:
+        published = json.load(open(centre_path, encoding='utf-8')).get('matches') or []
+    except Exception as e:                        # noqa: BLE001 - no centre, no anchors, and the plan says so
+        published = []
+        print('the centre could not be read (%s): the read zone cannot be measured, so nothing is measured' % e,
+              file=sys.stderr)
     repaired = repair_zone_shifted(channels, now=now, pins=pins)
     plan_out = plan(attach_source_history(rows, channels), listings, competition_hours=hours, pins=pins,
-                    published=channels.get('matches') or [])
+                    published=published)
     if a.dry_run:
         print(json.dumps({'rows': len(rows), 'due_total': due_total, 'days_read': len(listings),
                           'planned': {k: len(v) for k, v in plan_out.items()},

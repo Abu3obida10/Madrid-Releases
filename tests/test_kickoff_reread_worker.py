@@ -544,6 +544,25 @@ class TheZoneIsMeasuredPerRead(unittest.TestCase):
         self.assertEqual({'2026-12-13T11:30:00Z', '2026-12-13T12:30:00Z', '2026-12-13T13:00:00Z',
                           '2026-12-13T14:00:00Z'}, {r['entry']['value_utc'] for r in out['recorded']})
 
+    def test_the_anchors_come_from_the_centre_because_the_channel_row_carries_no_sources(self):
+        """The queue row and the channel row carry the key and the time; the sources behind the time are on the centre.
+
+        Owner 2026-12-13: the first run of this rule measured 0 anchors on every read - the anchor list was read off
+        match_channels.json, whose rows carry no kickoff_sources at all - and the lane fell back to the declared zone
+        it was meant to replace. The zone is measured on the centre, where the sources are.
+        """
+        clocks = [(('06', '30', '\u0635'), ['8543', '8686']), (('07', '30', '\u0635'), ['1068865', '74659'])]
+        rows = [qrow('2026-12-13|11:30|ys:8543|ys:8686', '2026-12-13T11:30:00Z', 0),
+                qrow('2026-12-13|12:30|ys:1068865|ys:74659', '2026-12-13T12:30:00Z', 0)]
+        published = [self.anchor(r['match_key'], r['kickoff_utc']) for r in rows]
+        out = w.plan(rows, self.listing(clocks), published=published)
+        self.assertEqual([], out['refused'], 'the anchors on the centre measure the zone for rows that carry none')
+        self.assertEqual(2, len(out['recorded']))
+        entry = out['recorded'][0]['entry']
+        self.assertEqual(5.0, entry['zone_offsets']['offset_hours'])
+        self.assertEqual(2, entry['zone_offsets']['anchors'])
+        self.assertEqual('UTC-05:00', entry['source_display_zone'])
+
     def test_no_offset_holds_for_more_than_half_the_anchors_so_the_read_carries_no_time(self):
         clocks = [(('06', '30', '\u0635'), ['8543', '8686']),
                   (('07', '30', '\u0635'), ['1068865', '74659']),

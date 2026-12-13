@@ -51,8 +51,13 @@ concurrency:
   # superseding cannot cancel another lane's work. The dispatcher that feeds this lane is changed in the
   # same breath to count only in_progress runs as busy, so a queued ghost is superseded by the next
   # dispatch instead of suppressing it.
+  # 2026-12-13 (parent 17:28Z): the dispatcher that feeds this lane fires every five minutes and this build
+  # takes longer than that, so `true` here killed every run with the next one: six runs from 15:05:56Z to
+  # 15:25:55Z, five cancelled, and match_center.json stayed at 14:08:36Z for eighty minutes with nothing red.
+  # `false` alone would trade a kill for a queue of five-minute rebuilds, so the gate below refuses a run that
+  # has an older sibling in progress: the no-op costs seconds instead of six minutes, and the older run finishes.
   group: match-center
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: write
   actions: read
@@ -74,6 +79,46 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-13 (parent 17:28Z): one build of this file at a time, and the run that has been going longest
+          # is the one that keeps going. The dispatcher fires every five minutes and this build is longer than
+          # that. A run that finds an older sibling `in_progress` says so and leaves in seconds, so the dispatch
+          # costs a no-op instead of a cancelled build. Only `in_progress` counts - a queued run holds no runner
+          # and waiting on one would stall the lane for ever - and a tie on `created_at` goes to the smaller run
+          # id. If the API cannot be read the build continues: a guard that stops publishing when the network is
+          # down is worse than no guard.
+          mine="${{ github.run_id }}"
+          if gh api "repos/${{ github.repository }}/actions/runs/${mine}" > /tmp/this-run.json 2>/dev/null \
+             && gh api "repos/${{ github.repository }}/actions/workflows/refresh-centre.yml/runs?status=in_progress&per_page=100" > /tmp/running.json 2>/dev/null; then
+            older=$(python3 - <<'PYINNER'
+            import json
+            import sys
+            
+            try:
+                me = json.load(open('/tmp/this-run.json'))
+                others = json.load(open('/tmp/running.json'))
+            except Exception:
+                print(0)
+                raise SystemExit(0)
+            mine_id, started = me.get('id'), me.get('created_at') or ''
+            n = 0
+            for r in others.get('workflow_runs') or []:
+                if r.get('id') == mine_id or r.get('status') != 'in_progress':
+                    continue
+                at = r.get('created_at') or ''
+                if at < started or (at == started and (r.get('id') or 0) < (mine_id or 0)):
+                    n += 1
+                    print('older run %s started %s is still building' % (r.get('id'), at), file=sys.stderr)
+            print(n)
+            PYINNER
+            )
+            if [ "${older:-0}" -gt 0 ]; then
+              echo "an older run of this workflow is already building this file - this run leaves without building"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            echo "::warning::could not read the run list - building anyway rather than stopping the lane"
+          fi
           # 2026-12-11 (parent 06:46 Cairo): this counted a run whose `refresh` job was SKIPPED as a successful
           # build, because a skipped run's workflow conclusion is `success`. The first skip therefore set `last`
           # to itself, the next fire found it 184s old and skipped too, and the lane deadlocked green:

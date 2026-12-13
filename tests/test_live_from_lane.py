@@ -375,14 +375,19 @@ class DelayedIsAState(unittest.TestCase):
         # instead of a "no mapping" note, so it uses a row inside that window; the 13:45 kickoff it used to carry
         # made it assert the rule that rule replaced.
         from live_from_lane import append_missing
-        key = '2026-12-07|17:30|ys:102141|ys:176352'
+        import datetime as _dt
+        now = '2026-12-07T18:44:00Z'
+        # the kickoff is measured from `now`, not written down: a fixed pair of stamps ages into a different test
+        # every hour (a lane test with a hard-coded 2026-12-13|12:00 key failed at 15:08 because the row had become
+        # 188 minutes old). This one asks about a fixture 74 minutes late - inside DELAYED_MAX_MINUTES - for ever.
+        key = ((_dt.datetime.strptime(now, '%Y-%m-%dT%H:%M:%SZ') - _dt.timedelta(minutes=74))
+               .strftime('%Y-%m-%d|%H:%M') + '|ys:102141|ys:176352')
         live = {'rows': []}
         lane = {'generated_utc': '2026-12-07T18:44:00Z',
                 'matches': {key: {'status': 'delayed', 'status_text': 'Delayed',
                                                         'home_goals': 0, 'away_goals': 0, 'seen_by': [],
                                                         'confidence': {'score': 'none'}}}}
         chrows = [{'match_key': key, 'home_name_ar': 'الأهلي', 'away_name_ar': 'الزمالك', 'competition': 'الدوري'}]
-        now = '2026-12-07T18:44:00Z'
         self.assertEqual(append_missing(live, lane, now, chrows), 1)
         apply_lane(live, lane, now)
         r = live['rows'][0]

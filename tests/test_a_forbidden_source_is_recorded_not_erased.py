@@ -42,13 +42,18 @@ def a_document():
     }
 
 
+def _ref_path(url):
+    """The path with the host cut off: what the record keeps instead of the url."""
+    return '/' + url.split('://', 1)[1].split('/', 1)[1]
+
+
 class AForbiddenSourceIsRecordedNotErased(unittest.TestCase):
     def test_a_claim_becomes_not_permitted_and_keeps_what_it_held(self):
         doc = a_document()
         moved = b.a_forbidden_source_is_recorded_not_erased(doc)
         prov = doc['venue']['provenance']['name_latin']
         self.assertEqual(prov['source_url'], publish_guard.NOT_PERMITTED_SOURCE)
-        self.assertEqual(prov['value_source_banned_was'], FOTMOB)
+        self.assertEqual(prov['value_source_banned_was']['was'], _ref_path(FOTMOB))
         self.assertEqual(prov['value_source_banned_host'], 'www.fotmob.com')
         # the value itself is untouched: this records the witness, it does not withdraw the value
         self.assertEqual(doc['venue']['name_latin'], 'BMO Stadium')
@@ -83,7 +88,7 @@ class AForbiddenSourceIsRecordedNotErased(unittest.TestCase):
         moved = publish_guard.scrub_provenance_banned_sources(doc)
         ev = doc['matches'][0]['kickoff_evidence']['fotmob_read']
         self.assertEqual(ev['source_url'], publish_guard.NOT_PERMITTED_SOURCE)
-        self.assertEqual(ev['value_source_banned_was'], FOTMOB)
+        self.assertEqual(ev['value_source_banned_was']['was'], _ref_path(FOTMOB))
         self.assertEqual(ev['value_source_banned_host'], 'www.fotmob.com')
         self.assertEqual(len(moved), 1)
 

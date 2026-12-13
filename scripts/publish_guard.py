@@ -123,6 +123,15 @@ class StaleWrite(RuntimeError):
     """The document about to be written is older than the one already published."""
 
 
+def _without_the_host(url):
+    """The path of a url with the scheme and the host cut off. `/p.png` says what was there; it cannot be loaded."""
+    text = str(url or '')
+    if '://' not in text:
+        return ''
+    rest = text.split('://', 1)[1]
+    return ('/' + rest.split('/', 1)[1]) if '/' in rest else ''
+
+
 def record_banned_source(node, was):
     """Record on the row what a forbidden reference held - once - and never record the marker as the page.
 
@@ -139,8 +148,17 @@ def record_banned_source(node, was):
     """
     if not isinstance(node, dict) or not is_banned_source(was):
         return None
+    # Owner 2026-12-13 (parent): the record of a refused reference may not carry the reference. A field that holds
+    # the full url and calls itself a record is still a full url in a published file, and a rule with one written
+    # exception is a rule the next person adds a second exception to. The record keeps the shape of what was refused
+    # and not the way to reach it: `was` is the path with the host cut off, and `host_removed` says why it is short.
     if not node.get('value_source_banned_was'):
-        node['value_source_banned_was'] = was
+        node['value_source_banned_was'] = {
+            'was': _without_the_host(was),
+            'host_removed': True,
+            'reason': 'banned_domain',
+            'at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+        }
     node.setdefault('value_source_banned_host', _host(was))
     return was
 

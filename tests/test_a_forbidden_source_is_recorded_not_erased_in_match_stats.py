@@ -56,6 +56,11 @@ def a_document():
     }
 
 
+def _ref_path(url):
+    """The path with the host cut off: what the record keeps instead of the url."""
+    return '/' + url.split('://', 1)[1].split('/', 1)[1]
+
+
 class TheValueStaysAndThePageIsRecorded(unittest.TestCase):
     def test_the_number_is_still_there_after_the_recording(self):
         doc = a_document()
@@ -70,7 +75,7 @@ class TheValueStaysAndThePageIsRecorded(unittest.TestCase):
         src = doc['matches'][0]['stats'][0]['sources'][0]
         self.assertEqual(src['source'], pg.NOT_PERMITTED_SOURCE)
         self.assertEqual(src['url'], pg.NOT_PERMITTED_SOURCE)
-        self.assertEqual(src['value_source_banned_was'], 'https://www.fotmob.com/match/6580844')
+        self.assertEqual(src['value_source_banned_was']['was'], _ref_path('https://www.fotmob.com/match/6580844'))
         self.assertEqual(src['value_source_banned_host'], 'www.fotmob.com')
         self.assertEqual(src['source_name_was'], 'FotMob')
 

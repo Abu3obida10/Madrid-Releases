@@ -4047,7 +4047,10 @@ def check_source_banned(res, rows, ctx):
             # المرجع؟" after the reference is gone. That field is a note about a refused reference, not a reference:
             # counting it would make the scrub itself the defect the check reports, and the only way to clear the
             # number would be to delete the answer. The live field is `source_url`, and that is what is judged.
-            if path.endswith('value_source_banned_was') or path.startswith('sources_banned_was'):
+            # Owner 2026-12-13 (parent): the exemption that used to stand here is gone. The record of a refused
+            # reference is redacted at the write (host cut off), so it no longer matches, and a check that skips a
+            # field by name is a check an attacker - or a tired maintainer - writes past.
+            if path.startswith('sources_banned_was'):
                 continue
             # A recorded file is judged on every shape its provenance takes, not only on `_provenance`: match_stats
             # keeps its pages in `sources[].url` and in `teamInfo.*.source_url`, and those were the shapes nobody

@@ -36,6 +36,11 @@ def _row(kind, **extra):
             'kickoff_sources': [entry]}
 
 
+def _ref_path(url):
+    """The path with the host cut off: what the record keeps instead of the url."""
+    return '/' + url.split('://', 1)[1].split('/', 1)[1]
+
+
 class AKindOutsideThePolicyIsNamed(unittest.TestCase):
     def test_the_kind_this_defect_carried_is_not_in_the_policy(self):
         # The vocabulary is the policy's, not this test's: if `restore` ever becomes a real kind, this case must
@@ -125,7 +130,7 @@ class TheWriteScrubsAndSaysWhatItWas(unittest.TestCase):
         prov = doc['matches'][0]['referee_latin_provenance']
         self.assertEqual(len(hits), 1)
         self.assertEqual(prov['source_url'], publish_guard.NOT_PERMITTED_SOURCE)
-        self.assertEqual(prov['value_source_banned_was'], 'https://www.fotmob.com/match/1000022864')
+        self.assertEqual(prov['value_source_banned_was']['was'], _ref_path('https://www.fotmob.com/match/1000022864'))
         self.assertEqual(prov['value_source_banned_host'], 'www.fotmob.com')
         self.assertEqual(prov['read_at_utc'], '2026-12-10T13:32:15Z')
 

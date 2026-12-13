@@ -1799,7 +1799,10 @@ def retire_a_block_with_no_permitted_source(doc):
 # would be the worse one, so an asset is left alone and reported.
 ASSET_FIELDS = frozenset(('photo', 'crest', 'logo', 'image', 'photo_url'))
 # The record itself holds the forbidden url, and reading it as a claim would make the record the defect.
-BANNED_RECORD_FIELDS = frozenset(('value_source_banned_was',))
+# Owner 2026-12-13 (parent): the record of a refused reference is redacted now, so the guard needs no exception
+# for it. An empty set is the point: the rule is "no forbidden host anywhere", and the check below walks every
+# field. Adding a name back here is the mistake this commit removes.
+BANNED_RECORD_FIELDS = frozenset()
 
 
 def _host_of_a_url(url):
@@ -3534,7 +3537,10 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
         # name at all. The label is written only on a cell that carries a name: a cell holding nothing but a source
         # is a cell the guard would have to explain, and the feed refused the whole write over exactly that.
         _lat = (out.get('provenance') or {}).get('name_latin') or {}
-        _lat_url = _lat.get('value_source_banned_was') or _lat.get('source_url') or ''
+        # the record is an object now: {was, host_removed, reason, at}. `was` is the path with the host cut off,
+        # which still says /match/ or /teams/, and that is the only thing this line asks of it.
+        _rec = _lat.get('value_source_banned_was')
+        _lat_url = ((_rec.get('was') if isinstance(_rec, dict) else _rec) or _lat.get('source_url') or '')
         out['coach_source'] = ('match_page' if '/match/' in _lat_url else
                                'team_page' if '/teams/' in _lat_url else 'unrecorded')
     return out or None

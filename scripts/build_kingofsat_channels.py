@@ -356,6 +356,136 @@ def annotate(ours, side):
     return out
 
 
+SAT_REVIEW = os.path.join(ROOT, 'pipeline', 'sat_freq_corrections.json')
+SAT_LINE_FIELDS = ('satellite', 'position', 'frequency', 'polarity', 'symbol_rate', 'fec', 'system', 'encryption')
+
+
+def load_sat_review():
+    """({'channel_id': [corrections]}, [conflicts], reviewed_at, [deferred]) from the review file, or empty."""
+    try:
+        with open(SAT_REVIEW, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}, [], '', []
+    by_channel = {}
+    for c in doc.get('corrections') or []:
+        if isinstance(c, dict) and c.get('channel_id'):
+            by_channel.setdefault(c['channel_id'], []).append(c)
+    return by_channel, doc.get('conflicts') or [], str(doc.get('reviewed_at') or ''), doc.get('deferred') or []
+
+
+def _same_line(line, cur, tolerance=0.3):
+    """Whether a published line is the one a correction names: same position, same polarity, same frequency.
+
+    `12245` and `12245.2` are one line; `12245` against `12246.3` are two. The review writes the frequency as the
+    source prints it, so a few tenths is the same transponder written twice and anything further apart is a different
+    transponder that no correction reaches.
+    """
+    try:
+        if str(line.get('position') or '') != str(cur.get('position') or ''):
+            return False
+        if str(line.get('polarity') or '') != str(cur.get('polarity') or ''):
+            return False
+        return abs(float(line.get('frequency') or 0) - float(cur.get('frequency') or 0)) <= tolerance
+    except (TypeError, ValueError):
+        return False
+
+
+def _review_source_strings(corr):
+    """The review's sources as the file writes sources on a line: one readable string each."""
+    out = []
+    for s in corr.get('sources') or []:
+        if not isinstance(s, dict):
+            continue
+        out.append('%s %s (read %s): %s' % (s.get('source') or 'source', s.get('url') or '',
+                                            s.get('read_at_utc') or '?', (s.get('what') or '').strip()))
+    return out
+
+
+def apply_sat_review(doc, review=None):
+    """The frequency review's decisions, applied to the file the builder is about to write.
+
+    Owner 2026-12-13 (parent): the review found 11 corrections and 7 conflicts over 68 channels, and the rules live
+    here, in the builder, because `main` is rebuilt every few minutes - a correction applied to the published file is
+    undone by the next build. The review file is the evidence (`pipeline/sat_freq_corrections.json`), read on every
+    build, exactly like `commentator_review.json`.
+
+    Four actions and nothing else:
+      * `replace_line` - the wrong line leaves and the right one takes its place, with the old values kept on the new
+        line in `replaced_from` and the reason and sources beside them;
+      * `remove_line` - the line leaves the channel and its values, reason and sources are kept in `removed_lines` on
+        the same channel, so a removal is readable instead of a line that quietly disappeared;
+      * `add_location` - a second transponder the channel is also carried on, with its own sources;
+      * `add_alternative` - a conflict: the recorded line stays the primary one and the source-backed alternative is
+        published beside it as its own line with `status: open_alternative` and its `conflict_id`. Both values reach
+        the screen; the builder does not choose between them.
+
+    A channel the file does not carry, or a line the correction names that is not there, is counted and skipped -
+    never created and never guessed. `deferred` in the review file is not applied at all.
+    """
+    by_channel, conflicts, reviewed_at, deferred = review if review is not None else load_sat_review()
+    channels = {c.get('channel_id'): c for c in doc.get('channels') or []}
+    counts = {'replace_line': 0, 'remove_line': 0, 'add_location': 0, 'add_alternative': 0,
+              'skipped_no_channel': 0, 'skipped_no_line': 0, 'skipped_already_there': 0}
+    for cid, corrections in sorted((by_channel or {}).items()):
+        ch = channels.get(cid)
+        if ch is None:
+            counts['skipped_no_channel'] += len(corrections)
+            continue
+        lines = ch.setdefault('satellites', [])
+        for corr in corrections:
+            action = corr.get('action')
+            cur = corr.get('current') or {}
+            fixed = dict(corr.get('corrected') or {})
+            if action in ('replace_line', 'remove_line'):
+                line = next((l for l in lines if _same_line(l, cur)), None)
+                if line is None:
+                    counts['skipped_no_line'] += 1
+                    continue
+                if action == 'replace_line':
+                    fixed['replaced_from'] = {k: line.get(k) for k in SAT_LINE_FIELDS if line.get(k) is not None}
+                    fixed['replaced_reason'] = corr.get('reason')
+                    fixed['replaced_sources'] = corr.get('sources') or []
+                    fixed['reviewed_at'] = reviewed_at
+                    fixed.setdefault('sources', _review_source_strings(corr))
+                    lines[lines.index(line)] = fixed
+                    counts['replace_line'] += 1
+                else:
+                    lines.remove(line)
+                    ch.setdefault('removed_lines', []).append({
+                        **{k: line.get(k) for k in SAT_LINE_FIELDS if line.get(k) is not None},
+                        'reason': corr.get('reason'),
+                        'removal_reason_code': corr.get('removal_reason_code'),
+                        'sources': corr.get('sources') or [],
+                        'reviewed_at': reviewed_at,
+                    })
+                    counts['remove_line'] += 1
+                continue
+            if action in ('add_location', 'add_alternative'):
+                if any(_same_line(l, fixed) for l in lines):
+                    counts['skipped_already_there'] += 1
+                    continue
+                fixed.setdefault('status', 'recorded' if action == 'add_location' else 'open_alternative')
+                if action == 'add_alternative':
+                    fixed['primary_line'] = False
+                    fixed['conflict_id'] = corr.get('conflict_id')
+                fixed.setdefault('sources', _review_source_strings(corr))
+                fixed['review_sources'] = corr.get('sources') or []
+                fixed['reviewed_at'] = reviewed_at
+                lines.append(fixed)
+                counts[action] += 1
+    doc['sat_review'] = {'reviewed_at': reviewed_at, 'applied': counts,
+                         'deferred': [{'channel_id': d.get('channel_id'), 'why': d.get('why')}
+                                      for d in (deferred or []) if isinstance(d, dict)],
+                         'conflicts': conflicts}
+    print('sat review: %d replaced, %d removed, %d locations added, %d alternatives published, %d deferred | '
+          'skipped: %d channel(s) absent, %d line(s) not found, %d already there'
+          % (counts['replace_line'], counts['remove_line'], counts['add_location'], counts['add_alternative'],
+             len(deferred or []), counts['skipped_no_channel'], counts['skipped_no_line'],
+             counts['skipped_already_there']))
+    return counts
+
+
 def recount(doc):
     """Every counter the file publishes is computed from the file itself, at the moment it is written.
 
@@ -447,6 +577,7 @@ def main(argv=None):
     # nothing new still says "we looked". One clock read, both files, so the two never name different instants.
     read_at = max(r['answered_at_utc'] for r in reads)
     side_changed, side_stamp = save_feed(OUT, side, read_at=read_at)
+    apply_sat_review(new)
     recount(new)
     freq_changed, freq_stamp = save_feed(FREQ, new, read_at=read_at)
     print('written %s (%s, %s) and annotated %s (%s, %s, with_two_sources=%d)' % (

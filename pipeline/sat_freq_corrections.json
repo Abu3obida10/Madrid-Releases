@@ -1,0 +1,422 @@
+{
+ "schema": "sat-freq-corrections/2",
+ "reviewed_at": "2026-12-13T03:35:51Z",
+ "produced_by": "frequencies review lane + main agent decisions (5 decisions, final)",
+ "built_from": {
+  "repo": "Abu3obida10/Madrid-Releases",
+  "file": "channels_frequencies.json",
+  "updated_at_in_file": "2026-12-13T03:35:51Z",
+  "lines_reviewed": 121,
+  "channels_reviewed": 68
+ },
+ "rule": {
+  "contradicted": "replace or remove the line; the old value goes to replaced_from / removed_from with the source, url and read time",
+  "identity_unresolved": "remove the line with reason code identity_unresolved_wrong_channel_match and keep the channel row; never guess the identity",
+  "conflict": "the recorded line keeps primary_line; the source-backed alternative becomes its own satellites[] line with status open_alternative, frequency_tune_mhz and conflict_id; conflicts[] keeps the two-value record",
+  "third_value": "a third reading is recorded in conflicts[] as third_value_recorded_not_shown and is not displayed",
+  "listing_source": "a listing-only source is never cited in channels_frequencies.json; it stays in the review report",
+  "incomplete": "add the extra location as an additional satellites[] entry with primary_line false",
+  "format": "left untouched: same transponder, published integer vs measured centre (delta under 1 MHz)"
+ },
+ "review": {
+  "counts": {
+   "confirmed": 74,
+   "format": 35,
+   "contradicted": 8,
+   "conflict": 4,
+   "unverifiable": 0
+  },
+  "report": "review/sat-freq-2026-12-13/sat_freq_review.md"
+ },
+ "deferred": [
+  {
+   "channel_id": "watania-1",
+   "action": "remove_line",
+   "why": "parent 2026-12-13: «watania-1/2 موقفين لحد ما هوية القناة تتحسم — متلمسهمش دلوقتي»; the map carries them as remove_line with identity_unresolved_wrong_channel_match, so the decision is the parent's and nothing here is applied until it is given"
+  },
+  {
+   "channel_id": "watania-2",
+   "action": "remove_line",
+   "why": "parent 2026-12-13: «watania-1/2 موقفين لحد ما هوية القناة تتحسم — متلمسهمش دلوقتي»; the map carries them as remove_line with identity_unresolved_wrong_channel_match, so the decision is the parent's and nothing here is applied until it is given"
+  }
+ ],
+ "corrections": [
+  {
+   "channel_id": "arryadia",
+   "channel_ar": "المغربية الرياضية",
+   "action": "replace_line",
+   "reason": "contradicted: the channel is not on 11514 V; KingOfSat lists Arriadia on the Moroccan mux 11470.90 V 29950 3/4 (Al Aoula, 2M, Athaqafia, Assadissa, Tamazight ride the same transponder).",
+   "current": {
+    "satellite": "Eutelsat 7 West A",
+    "position": "7.3W",
+    "frequency": 11514.0,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "2/3"
+   },
+   "corrected": {
+    "satellite": "Eutelsat 7 West A",
+    "position": "7.3W",
+    "frequency": 11470.9,
+    "polarity": "V",
+    "symbol_rate": 29950,
+    "fec": "3/4",
+    "system": "DVB-S2 8PSK",
+    "encryption": "clear",
+    "status": "confirmed",
+    "frequency_tune_mhz": 11471,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-7.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 7.0W: Arriadia listed on 11470.90 V 29950 3/4; 11513.5 V 27500 2/3 carries no Arriadia"
+    }
+   ]
+  },
+  {
+   "channel_id": "arryadia",
+   "channel_ar": "المغربية الرياضية",
+   "action": "remove_line",
+   "reason": "contradicted: Es'hail 1 11623.30 V lists no channels at all; at 25.5E Arriadia sits only on 11180.20 V, which the ledger already carries.",
+   "current": {
+    "satellite": "Es'hail-1",
+    "position": "25.5E",
+    "frequency": 11623.0,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4"
+   },
+   "corrected": null,
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-25.5E",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 25.5E: 11623.30 V 27500 3/4 empty; Arriadia HD only on 11180.20 V"
+    }
+   ]
+  },
+  {
+   "channel_id": "alkassfour",
+   "channel_ar": "الكأس 4",
+   "action": "remove_line",
+   "reason": "contradicted: 10770 V carries Alkass Nine and Alkass Ten only; Alkass Four sits on 12246.30 V, already a line of this channel.",
+   "current": {
+    "satellite": "Es'hail-2",
+    "position": "26.0E",
+    "frequency": 10770.0,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4"
+   },
+   "corrected": null,
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-26.0E",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 26.0E: 10770.00 V = Alkass Nine, Alkass Ten; Alkass Four HD on 12246.30 V"
+    }
+   ]
+  },
+  {
+   "channel_id": "dubaisports1",
+   "channel_ar": "دبي الرياضية 1",
+   "action": "remove_line",
+   "reason": "contradicted: the transponder at 8.0W 11096 V is Eutelsat 8 West B 29950 3/4, not Eutelsat 8 West A 27500 3/4, and it lists no channels; KingOfSat places Dubai Sports 1 only on 26.0E 12131.2 V and 7.0W 12417.7 H, both already lines of this channel.",
+   "current": {
+    "satellite": "Eutelsat 8 West A",
+    "position": "8.0W",
+    "frequency": 11096.0,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4"
+   },
+   "corrected": null,
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-8.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 8.0W: 11096.00 V 29950 3/4 (Eutelsat 8 West B), no channels listed"
+    }
+   ]
+  },
+  {
+   "channel_id": "dubaisports2",
+   "channel_ar": "دبي الرياضية 2",
+   "action": "remove_line",
+   "reason": "contradicted: same transponder as Dubai Sports 1 - Eutelsat 8 West B 11096 V 29950 3/4 with no channels listed; Dubai Sports 2 is on 26.0E 12131.2 V and 7.0W 12417.7 H, already carried.",
+   "current": {
+    "satellite": "Eutelsat 8 West A",
+    "position": "8.0W",
+    "frequency": 11096.0,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4"
+   },
+   "corrected": null,
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-8.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 8.0W: 11096.00 V 29950 3/4 (Eutelsat 8 West B), no channels listed"
+    }
+   ]
+  },
+  {
+   "channel_id": "thmanyah1",
+   "channel_ar": "ثمانية 1",
+   "action": "add_location",
+   "reason": "incomplete: Thmanyah 1 is carried on a second Badr 8 transponder.",
+   "current": null,
+   "corrected": {
+    "satellite": "Arabsat Badr 8",
+    "position": "26.0E",
+    "frequency": 12016.2,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4",
+    "system": "DVB-S2 8PSK",
+    "encryption": "encrypted",
+    "status": "confirmed",
+    "primary_line": false,
+    "frequency_tune_mhz": 12016,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-26.0E",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 26.0E: 12016.20 V 27500 3/4 carries Thmanyah 1"
+    }
+   ]
+  },
+  {
+   "channel_id": "saudisport1",
+   "channel_ar": "السعودية الرياضية 1",
+   "action": "add_location",
+   "reason": "incomplete: the Saudi sport channels are also carried on Nilesat, not only on Badr 8.",
+   "current": null,
+   "corrected": {
+    "satellite": "Nilesat 201",
+    "position": "7.0W",
+    "frequency": 12148.8,
+    "polarity": "H",
+    "symbol_rate": 27500,
+    "fec": "3/4",
+    "system": "DVB-S QPSK",
+    "encryption": "clear",
+    "status": "confirmed",
+    "primary_line": false,
+    "frequency_tune_mhz": 12149,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-7.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 7.0W: 12148.80 H 27500 3/4 carries Saudi Sport 1 and Saudi Sport 2"
+    }
+   ]
+  },
+  {
+   "channel_id": "saudisport2",
+   "channel_ar": "السعودية الرياضية 2",
+   "action": "add_location",
+   "reason": "incomplete: the Saudi sport channels are also carried on Nilesat, not only on Badr 8.",
+   "current": null,
+   "corrected": {
+    "satellite": "Nilesat 201",
+    "position": "7.0W",
+    "frequency": 12148.8,
+    "polarity": "H",
+    "symbol_rate": 27500,
+    "fec": "3/4",
+    "system": "DVB-S QPSK",
+    "encryption": "clear",
+    "status": "confirmed",
+    "primary_line": false,
+    "frequency_tune_mhz": 12149,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-7.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 7.0W: 12148.80 H 27500 3/4 carries Saudi Sport 1 and Saudi Sport 2"
+    }
+   ]
+  },
+  {
+   "channel_id": "mbcaction",
+   "channel_ar": "إم بي سي أكشن",
+   "action": "add_location",
+   "reason": "incomplete: the HD feed of MBC Action sits on a second Badr 8 transponder.",
+   "current": null,
+   "corrected": {
+    "satellite": "Arabsat Badr 8",
+    "position": "26.0E",
+    "frequency": 12399.7,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4",
+    "system": "DVB-S2 8PSK",
+    "encryption": "encrypted",
+    "status": "confirmed",
+    "primary_line": false,
+    "frequency_tune_mhz": 12400,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-26.0E",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 26.0E: 12399.70 V 27500 3/4 carries MBC Action HD"
+    }
+   ]
+  },
+  {
+   "channel_id": "beinsports1",
+   "channel_ar": "بي إن سبورت 1",
+   "action": "add_location",
+   "reason": "incomplete: the channel is also carried on the beIN transponder 12245.20 V.",
+   "current": null,
+   "corrected": {
+    "satellite": "Eutelsat 7 West A",
+    "position": "7.3W",
+    "frequency": 12245.2,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "2/3",
+    "system": "DVB-S2 8PSK",
+    "encryption": "encrypted",
+    "status": "confirmed",
+    "primary_line": false,
+    "frequency_tune_mhz": 12245,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-7.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 7.0W: 12245.20 V 27500 2/3 lists beIN Sport 1 HD and beIN Sport 2 HD"
+    }
+   ]
+  },
+  {
+   "channel_id": "beinsports2",
+   "channel_ar": "بي إن سبورت 2",
+   "action": "add_location",
+   "reason": "incomplete: the channel is also carried on the beIN transponder 12245.20 V.",
+   "current": null,
+   "corrected": {
+    "satellite": "Eutelsat 7 West A",
+    "position": "7.3W",
+    "frequency": 12245.2,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "2/3",
+    "system": "DVB-S2 8PSK",
+    "encryption": "encrypted",
+    "status": "confirmed",
+    "primary_line": false,
+    "frequency_tune_mhz": 12245,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-7.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 7.0W: 12245.20 V 27500 2/3 lists beIN Sport 1 HD and beIN Sport 2 HD"
+    }
+   ]
+  },
+  {
+   "channel_id": "mbcaction",
+   "channel_ar": "إم بي سي أكشن",
+   "action": "add_alternative",
+   "conflict_id": "C12",
+   "reason": "conflict C12: the recorded 7W line (11559 V 27500 5/6) has no transponder at that frequency in KingOfSat, which carries MBC Action on 11553.90 V 29949 3/4. Both stay visible: the recorded line keeps primary_line, this one shows as the open alternative.",
+   "current": null,
+   "corrected": {
+    "satellite": "Eutelsat 7 West A",
+    "position": "7.3W",
+    "frequency": 11553.9,
+    "polarity": "V",
+    "symbol_rate": 29949,
+    "fec": "3/4",
+    "system": "DVB-S2 8PSK",
+    "encryption": "clear",
+    "status": "open_alternative",
+    "primary_line": false,
+    "conflict_id": "C12",
+    "frequency_tune_mhz": 11554,
+    "frequency_tune_kind": "measured"
+   },
+   "sources": [
+    {
+     "source": "KingOfSat",
+     "url": "https://en.kingofsat.net/pos-7.0W",
+     "read_at_utc": "2026-12-13T09:20:00Z",
+     "what": "KingOfSat 7.0W: MBC Action listed on 11553.90 V 29949 3/4; no transponder at 11559 V"
+    }
+   ]
+  }
+ ],
+ "conflicts": [
+  {
+   "id": "C11",
+   "channel_id": "alkassone",
+   "channel_ar": "الكأس 1",
+   "field": "26.0E 10770 V",
+   "note": "The two sources disagree about whether Al Kass 1 is on 10770 V. KingOfSat lists only Alkass Nine and Alkass Ten there and puts Al Kass 1 on 12246.30 V; the TV guide listing puts Al Kass One on 10770 V. Both values are already lines of this channel, so both are on screen; nothing was changed or chosen.",
+   "values": [
+    {
+     "value": "26.0E 10770 V 27500 3/4",
+     "sources": [
+      "repo"
+     ]
+    },
+    {
+     "value": "26.0E 12246.30 V 27500 3/4",
+     "sources": [
+      "KingOfSat pos-26.0E"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "C12",
+   "channel_id": "mbcaction",
+   "channel_ar": "إم بي سي أكشن",
+   "field": "7/8W",
+   "note": "Three readings for the 7W feed. Two are shown: the recorded line 11559 V 27500 5/6 (primary) and KingOfSat's 11553.90 V 29949 3/4 as an open alternative line. The third is recorded here and not shown.",
+   "values": [
+    {
+     "value": "7.3W 11559 V 27500 5/6",
+     "sources": [
+      "repo"
+     ]
+    },
+    {
+     "value": "7.0W 11553.90 V 29949 3/4",
+     "sources": [
+      "KingOfSat pos-7.0W"
+     ]
+    }
+   ],
+   "third_value_recorded_not_shown": "7.0W 11471 V 27500 (TV guide listing; a listing source is not citable in this file, so it is not shown and not cited here)"
+  }
+ ]
+}

@@ -234,7 +234,10 @@ jobs:
         # appointment does not change every hour, the read happened, and the source is known. What lies is a
         # verdict ("there is one" / "there is none") with no read inside the window, and that is the only thing
         # --drop-unsupported takes off the row. Here it is a red light only: --warn-over 0 never stops a publish.
-        scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --warn-over 0
+        # 2026-12-13 (parent): this line wrote health/commentator_reads.json and health/health.json on every run,
+        # so the lane dirtied the tree it was judging. --no-record is the script's own switch; the numbers are
+        # still printed, and the file is written by the lane that publishes it.
+        scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --warn-over 0 --no-record
         # 2026-12-10 (parent): `scripts/lineup_alias_evidence.json` is read in production (unmapped_coverage, the
         # lineups builder) and NOTHING in this repo writes it - the pairs were copied in by hand, so its age is the
         # only thing that says whether it is still true. This reads the dates the file already carries and fails
@@ -341,3 +344,18 @@ jobs:
           # informational from here on.
           python3 scripts/guard_set_gate.py --lane .github/workflows/guards.yml --baseline scripts/guards_baseline.json
           exit $?
+      - name: A guard that writes is a build step with a verdict attached
+        shell: bash
+        # 2026-12-13 (parent): check_a_build_does_not_write_the_tree answers this statically, in report mode, and
+        # refused 21 sites - so the lane has been judging the shape of a write instead of the write. This asks the
+        # only question that matters after a run: is the tree the same as it was? A guard that dirties it is a build
+        # step with a verdict attached, and this lane publishes nothing.
+        run: |
+          set -uo pipefail
+          dirty=$(git status --porcelain)
+          if [ -n "$dirty" ]; then
+            echo "::error::a guard wrote inside the tree: the lane must leave it as it found it"
+            printf '%s\n' "$dirty"
+            exit 1
+          fi
+          echo "the tree is unchanged after every guard ran"

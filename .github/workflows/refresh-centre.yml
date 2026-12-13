@@ -101,7 +101,7 @@ jobs:
             # went red every three minutes (runs 49128783579 to 49130037299). scripts/one_build_at_a_time.py is
             # the same rule, under test, and it exits 1 when an older run is building.
             rc=0
-            older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json) || rc=$?
+            older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json --summary "$GITHUB_STEP_SUMMARY") || rc=$?
             if [ "$rc" = "1" ]; then
               echo "$older"
               echo "an older run of this workflow is already building this file - this run leaves without building"
@@ -139,11 +139,21 @@ jobs:
             break
           done <<< "$runs"
           if [ -z "$last" ] || [ "$last" = "null" ]; then
-            echo "no successful run yet - running"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+            echo "no successful run yet - running"; echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "**gate:** builds - no successful run of this workflow yet." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
           echo "last successful run $last, ${age}s ago"
-          if [ "$age" -lt 480 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+          # 2026-12-13 (parent): a skipped run reports `success` from the outside, so the reason has to be on the
+          # run page and not only in this log. Both answers now say which one they are.
+          if [ "$age" -lt 480 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "**gate:** leaves without building - the last run that actually built started ${age}s ago, inside the 8-minute debounce (run $last)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "**gate:** builds - the last run that actually built started ${age}s ago (run $last)." >> "$GITHUB_STEP_SUMMARY"
+          fi
   refresh:
     needs: gate
     # No `always()`: a gate that failed is a gate whose verdict is unknown, and a build on top of it is a build

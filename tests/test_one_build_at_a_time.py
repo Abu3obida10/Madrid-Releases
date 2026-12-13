@@ -46,5 +46,54 @@ class TheOldestRunKeepsTheBuild(unittest.TestCase):
         self.assertEqual(O.main(['/nonexistent-a.json', '/nonexistent-b.json']), 0)
 
 
+class TheRunPageSaysWhyNothingWasBuilt(unittest.TestCase):
+    """2026-12-13 (parent): a skipped run's conclusion is `success`, so from the outside a run that built
+    nothing looks exactly like a run that built. The verdict goes on the run page as well as in the log."""
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp()
+        self.me = os.path.join(self.dir, 'me.json')
+        self.others = os.path.join(self.dir, 'others.json')
+        self.summary = os.path.join(self.dir, 'summary.md')
+        with open(self.me, 'w', encoding='utf-8') as fh:
+            fh.write('{"id": 20, "created_at": "2026-12-13T15:20:00Z", "status": "in_progress"}')
+
+    def _others(self, *runs):
+        import json
+        with open(self.others, 'w', encoding='utf-8') as fh:
+            json.dump({'workflow_runs': list(runs)}, fh)
+
+    def _text(self):
+        with open(self.summary, encoding='utf-8') as fh:
+            return fh.read()
+
+    def test_a_skipped_run_says_it_built_nothing_and_names_the_builder(self):
+        self._others(run(10, '2026-12-13T15:15:00Z'))
+        self.assertEqual(O.main([self.me, self.others, '--summary', self.summary]), 1)
+        text = self._text()
+        self.assertIn('leaves without building', text)
+        self.assertIn('`10`', text)
+        self.assertIn('built nothing', text)
+
+    def test_a_building_run_says_so(self):
+        self._others(run(30, '2026-12-13T15:25:00Z'))
+        self.assertEqual(O.main([self.me, self.others, '--summary', self.summary]), 0)
+        self.assertIn('builds', self._text())
+        self.assertNotIn('leaves without building', self._text())
+
+    def test_an_unreadable_list_says_it_built_anyway(self):
+        self.assertEqual(O.main(['/nonexistent-a.json', '/nonexistent-b.json', '--summary', self.summary]), 0)
+        self.assertIn('could not be read', self._text())
+
+    def test_a_summary_that_cannot_be_written_does_not_change_the_verdict(self):
+        self._others(run(10, '2026-12-13T15:15:00Z'))
+        self.assertEqual(O.main([self.me, self.others, '--summary', '/nonexistent-dir/summary.md']), 1)
+
+    def test_no_summary_flag_still_returns_the_verdict(self):
+        self._others(run(10, '2026-12-13T15:15:00Z'))
+        self.assertEqual(O.main([self.me, self.others]), 1)
+
+
 if __name__ == '__main__':
     unittest.main()

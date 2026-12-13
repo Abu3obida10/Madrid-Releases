@@ -5,6 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 import build_match_scorers as M
+from build_match_center import counts_as_a_goal  # the one definition of what counts as a goal
 
 PAGE = '''
 <div
@@ -320,9 +321,12 @@ class PublishedFile(unittest.TestCase):
             # says "a disallowed goal is an event, not a goal, so no count may include it", and the scorers builder's
             # GOAL_ENTRY_TYPES says the same - this was the one counter in the repo that disagreed with both. It now
             # counts goals, which is what its own name says it measures, and the builder counts the same rows.
+            # 2026-12-13 (parent 05:09Z): this was a second copy of the same predicate - the centre's own
+            # counts_as_a_goal says a disallowed goal and a missed penalty are events, not goals, and this counter
+            # restated it by hand. Two definitions of "what is a goal" in one repo drift: one changes and the other
+            # keeps measuring the old rule. The counter asks the centre now, so there is nothing to keep in step.
             def _goals(entries):
-                return sum(1 for e in (entries or [])
-                           if str((e or {}).get('type') or 'goal') not in ('disallowed', 'penalty_missed'))
+                return sum(1 for e in (entries or []) if counts_as_a_goal(e))
             if _goals(s.get('home')) == sc['home'] and _goals(s.get('away')) == sc['away']:
                 exact += 1
         self.assertGreater(total, 0, 'no finished row carries a scorer list at all: that is the one case that '

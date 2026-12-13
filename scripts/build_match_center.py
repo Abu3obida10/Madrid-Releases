@@ -1716,8 +1716,15 @@ def scorer_row_names(sc_row):
     whichever row came first in the file, which published 4 named goals on Shrewsbury 3-2 Burton while the
     other row for the same fixture named 5. Counting the names is how the two rows are told apart.
     """
+    # 2026-12-13 (parent 05:10Z, decision): this counted a missed penalty as a named goal, because it excluded
+    # `disallowed` by hand and nothing else. counts_as_a_goal is the repo's one answer - a disallowed goal and a
+    # missed penalty are events, not goals - and this function chooses which of two rows for the same fixture the
+    # centre prints, so the older rule let a row carrying a missed penalty outrank a correct one. Measured on the
+    # published file before the change: 404 rows, 404 fixtures, 0 with more than one candidate row, 0
+    # penalty_missed entries - so the selection does not move on today's data; this only stops the two rules
+    # drifting apart the day one of them changes.
     return sum(1 for e in ((sc_row or {}).get('scorers') or [])
-               if e.get('player_name_ar') and str(e.get('type') or '') != 'disallowed')
+               if e.get('player_name_ar') and counts_as_a_goal(e))
 
 
 # The scorer lane's own three words for why it has no list, said as a sentence a person can read. Owner

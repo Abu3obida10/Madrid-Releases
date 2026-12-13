@@ -1709,7 +1709,10 @@ def main():
         # are. match_live.json is not touched on this path - three other lanes write it and it is not this file's.
         if lane.get('matches'):
             lane['paused'] = True
-            lane['generated_utc'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+            # 2026-12-13 (parent 03:53Z): one shape for the app's clock. The milliseconds were this lane's own
+            # choice, and a reader that parses ISO does not need them; `check_generated_utc.py` now refuses the
+            # long form, so a second writer cannot reintroduce it.
+            lane['generated_utc'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             ch2, stamp2 = publish_lane(a.root, lane)
             print('lane paused: live_ticks published as paused with %d row(s) carried | changed %s | marker %s'
                   % (len(lane.get('matches') or {}), ch2, stamp2))

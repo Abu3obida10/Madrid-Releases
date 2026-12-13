@@ -339,6 +339,7 @@ final = list(_best.values()) + _nokey
 doc = {
     'source': 'YSscores (+football-logos.cc fallback)',
     'generated_at': now,
+    'generated_utc': now,
     'teams': sorted(final, key=lambda t: (t['name_ar'] or t['name_latin'] or '')),
 }
 with open(OUT, 'w', encoding='utf-8') as f:

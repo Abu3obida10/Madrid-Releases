@@ -21,10 +21,10 @@ import sys
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_READERS = os.path.join(ROOT, 'data', 'app_readers.json')
 SEARCH = ('', 'data', 'pipeline', 'match_details')
-# The tree writes two shapes today: `...T01:52:06Z` and `...T01:52:06.215Z` (live_ticks.json). Both are the same
-# instant to a reader that parses ISO, so both are accepted here and the file that uses the longer one is named in the
-# report rather than failed - the guard's job is "the app can measure this file's age", not a house style.
-STAMP = re.compile(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$')
+# One shape, and the guard refuses the other (owner 2026-12-13 03:53Z). A guard that accepts two shapes and prints
+# "the one to normalise next" is the same kind of guard that says "not a defect" - it reports a divergence it could
+# have refused. `live_from_lane.py` wrote the millisecond form; it writes the plain instant now.
+STAMP = re.compile(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
 MILLIS = re.compile(r'\.\d+Z$')
 
 

@@ -6428,6 +6428,9 @@ def main(argv):
         for it in items:
             print('  %s  %s' % (it['published_at'], it['title_ar']))
     if '--write' in args:
+        # the app measures this file's age by generated_utc; this writer does not go through save_feed (2026-12-13)
+        from stamp_fields import generated_now
+        doc['generated_utc'] = generated_now()
         with open(OUT, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
             f.write('\n')

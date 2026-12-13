@@ -507,6 +507,8 @@ def main():
                                     old.get('run') or old)
         doc['note'] = NOTE
         doc['updated_at'] = now()
+        # the app measures this file's age by generated_utc; this writer does not go through save_feed (2026-12-13)
+        doc['generated_utc'] = doc['updated_at']
         if '--write' in sys.argv:
             with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)

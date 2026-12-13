@@ -31,6 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import player_names_rule as names_guard  # noqa: E402
+from stamp_fields import generated_now  # one format for the app clock
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARABIC = re.compile('[\u0600-\u06ff]')
@@ -187,6 +188,10 @@ def main(argv=None):
                 files_changed += 1
                 if a.write:
                     tmp = path + '.tmp'
+                    # a published document carries the clock the app measures its age by; this writer edits files
+                    # in place and does not go through save_feed (2026-12-13)
+                    if isinstance(doc, dict):
+                        doc['generated_utc'] = generated_now()
                     with open(tmp, 'w', encoding='utf-8') as fh:
                         json.dump(doc, fh, ensure_ascii=False, indent=1)
                         fh.write('\n')

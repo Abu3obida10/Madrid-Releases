@@ -77,3 +77,13 @@ BODY_IGNORED_FIELDS = STAMP_FIELDS + SERVICE_FIELDS
 # Every field a file may carry that names an instant. A reader asking "what time does this file report for itself"
 # takes the first one present from here; a reader asking "did the body change" strips BODY_IGNORED_FIELDS.
 REPORTED_TIME_FIELDS = STAMP_FIELDS + SERVICE_FIELDS + SOURCE_READ_FIELDS
+
+
+def generated_now():
+    """The instant `generated_utc` carries: a plain ISO second, never the `#hash` collision marker.
+
+    A file written outside `feed_stamp.save_feed` still has to carry the clock the app measures its age by, and the
+    format lives here so it is one string and not five.
+    """
+    import datetime as _dt
+    return _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')

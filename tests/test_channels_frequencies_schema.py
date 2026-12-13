@@ -7,6 +7,7 @@ source recorded it, and a disagreement is never collapsed into one value.
 import json
 import os
 import re
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +17,11 @@ CHANNELS = DOC['channels']
 # channel and the registry cannot say what it is. It is not `tv` (which would claim it is television) and it is
 # not null (which would hide the channel). A discovered row is the only non-app row allowed a `platform`, and
 # that platform is always the word `unknown`, so the value states the gap instead of standing in for a fact.
-KINDS = {'tv', 'app', 'terrestrial', 'discovered'}
+# Owner 2026-12-13 (parent): `both` is the fifth kind and it is the honest one for a channel that is received on the
+# ground and carried on a satellite at the same time. Three real channels are exactly that, and the old rule refused
+# the file for saying so, which kept the hourly lane red from 2026-12-12 18:17. A kind that forbids a fact is not a
+# guard, it is a constraint.
+KINDS = {'tv', 'satellite', 'app', 'terrestrial', 'both', 'discovered'}
 POSITIONS = {'26.0E', '25.5E', '13.0E', '7.0W', '7.3W', '8.0W', '42.0E'}
 LINE_FIELDS = ('satellite', 'position', 'frequency', 'polarity', 'symbol_rate', 'fec', 'system',
                'encryption', 'sources', 'status')
@@ -49,8 +54,33 @@ class Registry(unittest.TestCase):
                           if c.get('kind') == 'app' and c.get('satellites')], [])
 
     def test_a_terrestrial_channel_carries_no_frequency(self):
+        # a channel with no line at all is terrestrial; the moment it gains one it is `both`, not terrestrial.
         self.assertEqual([c['channel_ar'] for c in CHANNELS
                           if c.get('kind') == 'terrestrial' and c.get('satellites')], [])
+
+    def test_a_both_channel_carries_a_sourced_line(self):
+        """Owner 2026-12-13 (parent): `both` means received on the ground and carried on a satellite. The line is
+        what makes the second half of that claim, so a `both` row with no line would be a claim with nothing behind
+        it, and every line it does carry has to name its source and when that source was read."""
+        both = [c for c in CHANNELS if c.get('kind') == 'both']
+        self.assertTrue(both, 'no channel is marked both: the three that are have lost their kind')
+        bad = [c['channel_ar'] for c in both
+               if not c.get('satellites')
+               or any(not s.get('sources') for s in c['satellites'])
+               or any(not (x.get('url') or x.get('what')) or not x.get('read_at_utc')
+                      for s in c['satellites'] for x in s.get('sources') or [] if isinstance(x, dict))
+               or any(isinstance(x, str) and not x.strip()
+                      for s in c['satellites'] for x in s.get('sources') or [])]
+        self.assertEqual(bad, [], 'a both row carries a line with no named source or no read time: %s' % bad)
+
+    def test_the_kind_is_derived_from_the_row_not_typed(self):
+        """A hand-written kind goes stale the moment a line is added. This is the rule, applied to the served file:
+        the kind on every row is the one the row's own content supports."""
+        sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+        import channel_kind  # noqa: PLC0415 - the one place the rule lives
+        wrong = [(c.get('channel_ar'), c.get('kind'), channel_kind.kind_for(c))
+                 for c in CHANNELS if channel_kind.kind_for(c) != c.get('kind')]
+        self.assertEqual(wrong, [], 'rows whose kind is not what their content says: %s' % wrong)
 
     def test_a_satellite_has_one_spelling(self):
         # The card groups by satellite: two spellings of one spacecraft would become two sections.
@@ -144,6 +174,7 @@ class Registry(unittest.TestCase):
         self.assertEqual(c['with_frequency'], sum(1 for x in CHANNELS if x.get('satellites')))
         self.assertEqual(c['app_only'], sum(1 for x in CHANNELS if x.get('app_only')))
         self.assertEqual(c['terrestrial'], sum(1 for x in CHANNELS if x.get('kind') == 'terrestrial'))
+        self.assertEqual(c.get('both'), sum(1 for x in CHANNELS if x.get('kind') == 'both'))
 
 
 class TheFourChannelsBuiltFromTheDirectory(unittest.TestCase):

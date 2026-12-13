@@ -330,8 +330,16 @@ def annotate(ours, side):
                 s['source_count'] = len(measured_sources(s))
             else:
                 s.pop('source_count', None)
+    # Owner 2026-12-13 (parent): the kind is computed from the row, in one place, on the way to the file. A kind
+    # typed by hand goes stale the moment a line is added - which is how three terrestrial channels came to carry a
+    # transponder while the schema test refused the file and this lane stayed red for six hours.
+    from channel_kind import normalise as normalise_kinds  # noqa: PLC0415 - one rule, one module
+    moved = normalise_kinds(out)
+    for name, was, now in moved:
+        print('  kind: %s %s -> %s' % (name, was, now))
     out['counts'] = dict(out.get('counts') or {})
     out['counts']['with_two_sources'] = sum(1 for c in out.get('channels') or [] if c.get('source_count') == 2)
+    out['counts']['both'] = sum(1 for c in out.get('channels') or [] if c.get('kind') == 'both')
     return out
 
 

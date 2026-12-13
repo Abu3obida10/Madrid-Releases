@@ -1,6 +1,5 @@
 {
  "schema": "channels-frequencies/1",
- "updated_at": "2026-12-12T20:30:00Z",
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
@@ -8,7 +7,7 @@
   "lines": 121,
   "with_frequency": 68,
   "app_only": 8,
-  "terrestrial": 6,
+  "terrestrial": 3,
   "in_our_data": 16,
   "with_two_sources": 72,
   "lines_note": "recounted 2026-12-07 after three transponders with no source were removed (beIN 3 12245 V, beIN 5 and beIN 7 12188 H); 100 after Dubai Sport 2's 8.0W 11096 V line was added from the broadcaster's own page, the line Dubai Sport 1 already carried. 2 line(s) removed by the 2026-12-07 patch: beinsportsxtra1 Es'hail-2 26.0E 10810.0H 27500 2/3, thmanyah1 Arabsat Badr 8 26.0E 12016V 27500 3/4. The beinsportsxtra1 line was restored the same day on the owner's instruction (see that line's note), so 99 lines are published; the thmanyah1 removal stands.",
@@ -19,7 +18,9 @@
   "name_groups_with_more_than_one_spelling": 0,
   "counts_note": "2026-12-11: +3 channels (saudisport1/2/3) read from KingOfSat 26E on 2026-12-11, status recorded, channel_ar left null because that source carries no Arabic name. channels 77->80, lines 111->114, with_frequency 60->63; names/name_keys 178->181 counts the three added spellings. 2026-12-12: +206 discovered rows, kind=discovered and platform=unknown, from the TV guide listing; they carry no line, no source_count and no verification, so lines/with_frequency/app_only/terrestrial are unchanged by them and `discovered` is counted on its own. channels 81 -> 287. 2026-12-13: recounted against the file itself - channels 287->288, with_frequency 68->68, discovered 206->207, with_two_sources 53->72, lines 121, app_only 8, terrestrial 6. The block had drifted: one discovered row was added without the count moving, and with_two_sources was never recounted after the 2026-12-07 line work.",
   "search_names_note": "2026-12-11: search_names on 22 channel rows carries the 38 spellings the audience types (SSC, الكأس, ثمانية, beIN, MBC Action) for channels the files name differently. It is a search aid on the row, not a second id: the channel_id is still the only identity.",
-  "discovered": 207
+  "discovered": 207,
+  "both": 3,
+  "tv": 67
  },
  "channels": [
   {
@@ -221,7 +222,7 @@
   {
    "channel_id": "algeria-six",
    "channel_ar": "الجزائرية السادسة",
-   "kind": "terrestrial",
+   "kind": "both",
    "app_only": false,
    "in_our_data": false,
    "source_count": 1,
@@ -7045,7 +7046,7 @@
   {
    "channel_id": "watania-1",
    "channel_ar": "الوطنية 1",
-   "kind": "terrestrial",
+   "kind": "both",
    "app_only": false,
    "in_our_data": false,
    "source_count": 1,
@@ -7084,7 +7085,7 @@
   {
    "channel_id": "watania-2",
    "channel_ar": "الوطنية 2",
-   "kind": "terrestrial",
+   "kind": "both",
    "app_only": false,
    "in_our_data": false,
    "source_count": 1,
@@ -7461,7 +7462,6 @@
   }
  ],
  "verification_note": "verified_in_round means a source in this round corroborates the line as a transponder: position, polarity, frequency, symbol rate and FEC. Encryption is not part of that check and stays as the line recorded it. The 33 lines carried from the earlier corrected ledger round were matched one by one against KingOfSat 26E, 7W, 8W and 42E transponder listings on 2026-12-07: every one matched a transponder at the same position, polarity and frequency with the same symbol rate and FEC, and each now carries that transponder system.",
- "updated": "2026-12-12T21:42:08Z",
  "tuning_note": "A stored number is the value the publisher states. Where the broadcaster's own page gives an integer tune (12130 V, 12418 H), that integer is the value and frequency_tune_kind is stated; a monitoring or listing measurement of the same transponder (KingOfSat's 12131.2 V, 12417.7 H) is recorded as a measurement in frequency_note and never replaces the value. A receiver takes the stated integer; the decimal is evidence about the carrier, not a number to key in.",
  "tuning_note_owner": "owner 2026-12-07 (parent), dubaisports2 26.0E and 7.3W",
  "field_notes": {
@@ -7478,7 +7478,7 @@
    "saudisport3"
   ]
  },
- "built_from_sha": "a412b432a5faac120bf1822a56f3998909bb7a6f",
+ "built_from_sha": "ca89247dfc99748bf917817bb698a9c7070f0992",
  "rows_added": [
   {
    "channel_id": "beinsportsxtra4",
@@ -7782,5 +7782,9 @@
   "يوتيوبالاتحادالبحريني": "youtube-itihad"
  },
  "last_read_at": "2026-12-12T09:47:30Z",
- "generated_utc": "2026-12-12T20:30:00Z"
+ "counts_note": "2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 6->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it.",
+ "updated": "2026-12-13T02:04:29Z",
+ "updated_at": "2026-12-13T02:04:29Z",
+ "content_updated_at": "2026-12-13T02:04:29Z",
+ "generated_utc": "2026-12-13T02:04:29Z"
 }

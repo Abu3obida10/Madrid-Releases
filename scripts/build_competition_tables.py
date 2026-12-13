@@ -233,40 +233,47 @@ def type_says_no_table(name):
 
 
 def names_agree(a, b):
-    """Whether two competition names are one competition written differently.
+    """Whether two competition names are one competition written differently - only when someone recorded that they are.
 
-    Parent 2026-12-13: the four competitions published `unreachable` all answered 200 with a standings block, under a
-    name that differs from ours by a word - 'الدوري الأردني' for 'الدوري الأردني للمحترفين', 'الدوري البلجيكي الدرجة
-    الأولى' for 'الدوري البلجيكي', and 'دوري الدرجة الأولى التشيكي' for 'الدوري التشيكي الدرجة الأولى'. Refusing those
-    told the viewer the table was unavailable while we were holding it. The id is what we asked for; the name is what
-    came back, and the same words in another order or one word longer is the same competition, recorded as a
-    difference rather than a refusal. Two unrelated names stay a refusal.
+    Parent 2026-12-13, two instructions that pull opposite ways, resolved the safe way round: a last attempt that
+    answered 200 with a table must publish `ok` and the rows, and a competition published under the wrong name is
+    worse than one published with no rows at all. So the difference is never accepted by resemblance. Four
+    competitions answer under a name that differs from ours by a word or a word order ('الدوري الأردني' for 'الدوري
+    الأردني للمحترفين', 'الدوري البلجيكي الدرجة الأولى' for 'الدوري البلجيكي', 'دوري الدرجة الأولى التشيكي' for
+    'الدوري التشيكي الدرجة الأولى'). Each of those may publish the rows the moment the pair is recorded in
+    data/competition_name_aliases.json with who confirmed it; until then the name is a refusal, and the refusal says
+    `no_competition` rather than `unreachable` because the network answered and the name did not.
+
+    Two names that are the same after `norm` are the same name, not an alias, and need no record.
     """
     na, nb = norm(a or ''), norm(b or '')
     if not na or not nb:
         return False
-    if na == nb or na.startswith(nb) or nb.startswith(na):
+    if na == nb:
         return True
-    return _name_tokens(a) == _name_tokens(b)
+    return (a, b) in _NAME_ALIASES or (b, a) in _NAME_ALIASES
 
 
-# `norm` drops the word دوري as a stop word and strips the definite article, so two spellings that only reorder their
-# words come out as the same characters in another order ('الدرجهالاوليالتشيكي' / 'التشيكيالدرجهالاولي'). Comparing
-# the words instead is what tells a reordering from a different competition.
-_NAME_STOP = {'دوري', 'كاس', 'بطوله'}
+def load_name_aliases():
+    """The confirmed name differences: (source_name, our_name) pairs somebody recorded, with who and when.
+
+    A record, not a similarity score. The file is empty until a person reads the source page and says the two names
+    are one competition; the build cannot decide that by comparing strings, which is how one competition's table ends
+    up under another's name.
+    """
+    try:
+        with open(os.path.join(ROOT, 'data', 'competition_name_aliases.json'), encoding='utf-8') as fh:
+            entries = json.load(fh).get('entries') or []
+    except (OSError, ValueError):
+        return set()
+    out = set()
+    for e in entries:
+        if isinstance(e, dict) and e.get('source_name') and e.get('our_name'):
+            out.add((e['source_name'], e['our_name']))
+    return out
 
 
-def _name_tokens(name):
-    """The words of a competition name, definite article and filler removed, in a stable order."""
-    out = []
-    for w in re.split(r'[\s\-–—،,.()/]+', name or ''):
-        w = (w.replace('ة', 'ه').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي'))
-        w = re.sub(r'[^\w\u0600-\u06FF]', '', w)
-        if w.startswith('ال') and len(w) > 3:
-            w = w[2:]
-        if w and w not in _NAME_STOP:
-            out.append(w)
-    return sorted(out)
+_NAME_ALIASES = load_name_aliases()
 
 
 def previous_standings():
@@ -859,14 +866,15 @@ def build_standings(only):
                 # a 200 with a table under an unrelated name is not a network failure: the source has no competition
                 # by this name at that id, and saying `unreachable` would blame the network for a naming gap.
                 rec.update({'status': 'no_competition',
-                            'reason': '365 answered id %s with %r, expected %r - the source has no competition by '
-                                      'this name at that id, nothing published' % (cid, got, expect)})
+                            'reason': '365 answered id %s with %r, expected %r - the names differ and the pair is '
+                                      'not in data/competition_name_aliases.json, so nothing is published under '
+                                      'either name' % (cid, got, expect)})
                 store_competition(doc, name, rec, prev)
                 print('  %-32s NAME MISMATCH got %r (no competition by that name)' % (name, got))
                 time.sleep(1)
                 continue
-            rec['name_match'] = ('same competition, the source spells it %r and we publish %r' % (got, expect))
-            print('  %-32s NAME DIFFERS got %r - published, recorded as name_match' % (name, got))
+            rec['name_match'] = ('recorded alias: the source spells it %r and we publish %r' % (got, expect))
+            print('  %-32s NAME DIFFERS got %r - recorded alias, published' % (name, got))
         tables, status, reason, excluded = tables_of(d, crests)
         rec['status'] = status
         rec['tables'] = tables

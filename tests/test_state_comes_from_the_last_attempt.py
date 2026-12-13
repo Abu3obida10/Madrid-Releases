@@ -32,19 +32,35 @@ class TheTypeDecidesBeforeTheRead(unittest.TestCase):
         self.assertTrue(B.type_says_no_table('مباراة ودية - 2026-12-12'))
 
 
-class ANameThatDiffersIsNotANetworkFailure(unittest.TestCase):
-    def test_the_four_published_as_unreachable_are_the_same_competition(self):
-        pairs = [
-            ('الدوري الأردني', 'الدوري الأردني للمحترفين'),
-            ('الدوري البلجيكي الدرجة الأولى', 'الدوري البلجيكي'),
-            ('دوري الدرجة الأولى التشيكي', 'الدوري التشيكي الدرجة الأولى'),
-        ]
-        for got, expect in pairs:
-            self.assertTrue(B.names_agree(got, expect), '%r vs %r' % (got, expect))
+class ANameThatDiffersIsARefusalUntilSomeoneRecordsIt(unittest.TestCase):
+    """Parent 2026-12-13: a competition published under the wrong name is worse than one published with no rows, so
+    resemblance is never enough. The three pairs below look like the same competition and are still refused, because
+    nobody has recorded that they are; the moment a pair is in data/competition_name_aliases.json the rows publish."""
+
+    PAIRS = [
+        ('الدوري الأردني', 'الدوري الأردني للمحترفين'),
+        ('الدوري البلجيكي الدرجة الأولى', 'الدوري البلجيكي'),
+        ('دوري الدرجة الأولى التشيكي', 'الدوري التشيكي الدرجة الأولى'),
+    ]
+
+    def test_a_resembling_name_is_refused_until_recorded(self):
+        for got, expect in self.PAIRS:
+            self.assertFalse(B.names_agree(got, expect), '%r vs %r' % (got, expect))
+
+    def test_a_recorded_pair_is_accepted_in_either_direction(self):
+        pair = ('الاسم عند المصدر', 'اسمنا')
+        B._NAME_ALIASES.add(pair)
+        try:
+            self.assertTrue(B.names_agree(*pair))
+            self.assertTrue(B.names_agree(pair[1], pair[0]))
+        finally:
+            B._NAME_ALIASES.discard(pair)
+
+    def test_the_same_name_needs_no_record(self):
+        self.assertTrue(B.names_agree('الدوري المصري', 'الدوري المصري'))
 
     def test_two_unrelated_names_stay_a_refusal(self):
         # 365 answered id 561 with 'الدرجة الأولى' - a name with no relation to the Iranian league we asked for.
-        # Accepting that would publish one competition's table under another's name.
         self.assertFalse(B.names_agree('الدرجة الأولى', 'الدوري الإيراني'))
 
     def test_an_empty_name_never_agrees(self):

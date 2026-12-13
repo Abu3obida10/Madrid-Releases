@@ -1816,6 +1816,20 @@ def _host_of_a_url(url):
 BANNED_SOURCE_DROPPED_FIELDS = frozenset(('colour', 'photo'))
 
 
+def _without_the_host(url):
+    """The path of a url with the scheme and the host cut off, so a drop can be described without being reachable.
+
+    `/image_resources/playerimages/1840494.png` says which image was removed and cannot be loaded by a reader or a
+    screen. A value that is not a url comes back as an empty string: nothing else reaches this function, because the
+    caller only calls it for a field whose provenance named a forbidden host.
+    """
+    text = str(url or '')
+    if '://' not in text:
+        return ''
+    rest = text.split('://', 1)[1]
+    return ('/' + rest.split('/', 1)[1]) if '/' in rest else ''
+
+
 def drop_a_value_whose_only_source_is_banned(doc):
     """Take off the card every value in BANNED_SOURCE_DROPPED_FIELDS whose own provenance names a banned host.
 
@@ -1839,9 +1853,16 @@ def drop_a_value_whose_only_source_is_banned(doc):
                     value = node.get(field)
                     if value in (None, '', [], {}):
                         continue
-                    kept = {'reason': 'value_source_banned_host',
-                            'value': value,
-                            'host': rec.get('value_source_banned_host')}
+                    # Owner 2026-12-13 (parent), decision (a): the record of a drop may not carry the forbidden
+                    # url itself. The guard that refuses a banned host anywhere in the document is right, and it was
+                    # tripping on the very record that exists to prove the value was removed - the record kept the
+                    # url in `value`, so the evidence of the removal was the last reference to the page. The record
+                    # now keeps the shape of what was dropped and not the way to reach it: `ref` is the path with
+                    # the host cut off, which is enough to say what was there and not enough to load it.
+                    kept = {'dropped': True,
+                            'reason': 'banned_domain',
+                            'ref': _without_the_host(value),
+                            'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
                     if rec.get('source'):
                         kept['named_by'] = rec['source']
                     kept['provenance'] = dict(rec)

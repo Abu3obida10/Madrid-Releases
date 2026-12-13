@@ -10,6 +10,7 @@ the source.
 """
 import os
 import sys
+import json
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
@@ -36,9 +37,16 @@ class AValueWithNoPermittedSourceComesOff(unittest.TestCase):
         self.assertEqual(2, len(got))
         self.assertIsNone(d['teams']['home']['colour'])
         kept = d['teams']['home']['colour_dropped']
-        self.assertEqual('value_source_banned_host', kept['reason'])
-        self.assertEqual('#ffffff', kept['value'])
-        self.assertEqual('www.fotmob.com', kept['host'])
+        # Owner 2026-12-13 (parent), decision (a): the record of a drop says what was there and not how to reach it.
+        # The guard that refuses a forbidden host anywhere in the document is right, and it was tripping on the
+        # record that exists to prove the value was removed. The shape is {dropped, reason, ref, at}.
+        self.assertEqual('banned_domain', kept['reason'])
+        self.assertIs(True, kept['dropped'])
+        self.assertIn('at', kept)
+        self.assertNotIn('value', kept, 'the record may not carry the value it removed')
+        # the colour is not a url, so there is no path to keep: the record says a value was dropped and cannot say
+        # where it lived. A photo dropped by the same rule keeps its path with the host cut off.
+        self.assertEqual('', kept['ref'])
 
     def test_a_photo_a_permitted_source_supplied_is_left_exactly_as_it_is(self):
         ok = {'source': 'filgoal match page', 'source_url': 'https://www.filgoal.com/x',

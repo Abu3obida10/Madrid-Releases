@@ -3599,7 +3599,7 @@ def set_commentator(rec, value, source, source_label, witness=None):
 
 
 VENUE_RANK = {'name_correction': 5, 'live_lane': 4, 'match_channels': 3, 'ysscores_ref': 3, 'match_details': 3,
-              'ysscores_page': 3,
+              'ysscores_page': 3, '365scores_game': 3,
               'venue_ref': 1}
 VENUE_RANK_UNKNOWN = 2
 
@@ -4644,6 +4644,90 @@ def apply_ys_page_stadium(rec, page):
     if n:
         rec.pop('stadium_ar_disagreement', None)
     return n
+
+
+VENUE_REFEREE_365_READS = os.path.join(ROOT, 'data', 'venue_referee_365_reads.json')
+GAME_365_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27'
+                '&timezoneName=Africa/Cairo&userCountryId=21&gameId=%s')
+
+
+def load_venue_referee_365_pages():
+    """match_key -> the stadium and the referee a 365scores game page stated, with that page and its read time.
+
+    The record is written by scripts/backfill_venue_referee_365.py, which reads the public game endpoint and never
+    edits the centre; this is the lane that owns match_center.json applying it. Every entry names the game id it read
+    and the moment it read it, so the url is rebuilt from the id rather than stored twice.
+    """
+    try:
+        with open(VENUE_REFEREE_365_READS, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for key, r in (doc.get('reads') or {}).items():
+        if not isinstance(r, dict) or not key:
+            continue
+        gid = r.get('game_365_id')
+        at = r.get('read_at_utc')
+        if not gid or not at:
+            continue
+        page = {'page_id': str(gid), 'source_url': GAME_365_URL % gid, 'read_at_utc': at,
+                'stadium': r.get('venue_ar'), 'referee': r.get('referee_raw')}
+        out[str(key)] = {k: v for k, v in page.items() if v not in (None, '')}
+    return out
+
+
+def apply_365_page(rec, page):
+    """Fill the stadium and the referee from the 365scores game page, with that page and the read time behind them.
+
+    Owner 2026-12-13 (parent), ordering the work: apply the read record to the centre in the lane. The record holds
+    190 reads over the rows that had neither a stadium nor a referee, and the script that wrote it deliberately
+    leaves an upcoming fixture's referee alone: an appointment lands 24-48 hours before kickoff and the page had one
+    for 1 of 10 rows tested.
+
+    What it may write, and the order it defers to:
+      * the Arabic stadium and the Arabic referee through `set_venue_name`, so a name a better-ranked lane already
+        published is not replaced, and the value it does replace stays on the row;
+      * a Latin-only name into `<field>_latin` with the same page and read time, never into an Arabic field
+        (LATIN_FALLBACK_FIELDS: the Arabic first, the Latin in its own field, the state when there is neither).
+
+    No freshness cap, and that is a decision rather than an omission. The ysscores fill refuses a referee read past
+    VALUE_FRESH_HOURS because that read is taken for a fixture that has not been played yet, where the appointment is
+    still open. These reads are the other case: all 96 referee targets are finished matches, whose appointment cannot
+    change, and the stadium is the value this file already treats as one that does not rot
+    (`load_frozen_ys_match_pages`). Every value still carries the game id and the read time, so a reader can re-check
+    it at any date.
+
+    Returns (stadium_filled, referee_filled, latin_written).
+    """
+    if not isinstance(page, dict):
+        return 0, 0, 0
+    witness = {'source_url': page.get('source_url'), 'read_at_utc': page.get('read_at_utc')}
+    if not (witness['source_url'] and witness['read_at_utc']):
+        return 0, 0, 0
+    label = 'data/venue_referee_365_reads.json'
+    stadium_filled = referee_filled = latin_written = 0
+    venue = not_a_placeholder(page.get('stadium') or '')
+    if venue:
+        if ARABIC_RE.search(venue):
+            stadium_filled += set_venue_name(rec, 'stadium_ar', venue, '365scores_game', label, witness=witness)
+        elif not (rec.get('stadium_ar') or '').strip() and not (rec.get('stadium_latin') or '').strip():
+            rec['stadium_latin'] = venue
+            rec['stadium_latin_provenance'] = {'source': '365scores_game', 'source_label': label,
+                                               'source_url': witness['source_url'],
+                                               'read_at_utc': witness['read_at_utc']}
+            latin_written += 1
+    ref = not_a_placeholder(page.get('referee') or '')
+    if ref:
+        if ARABIC_RE.search(ref):
+            referee_filled += set_venue_name(rec, 'referee_ar', ref, '365scores_game', label, witness=witness)
+        elif not (rec.get('referee_ar') or '').strip() and not (rec.get('referee_latin') or '').strip():
+            rec['referee_latin'] = ref
+            rec['referee_latin_provenance'] = {'source': '365scores_game', 'source_label': label,
+                                               'source_url': witness['source_url'],
+                                               'read_at_utc': witness['read_at_utc']}
+            latin_written += 1
+    return stadium_filled, referee_filled, latin_written
 
 
 def apply_ys_page_referee(rec, page):
@@ -6579,9 +6663,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     vr_rows = load_venue_ref()
     ys_rows = load_ys_ref()
+    v365_rows = load_venue_referee_365_pages()
     sb_rows = load_score_backfill()
     venue_filled = [0]
     ys_ref_filled = [0]
+    v365_counts = [0, 0, 0, 0]
     score_filled = [0]
     goals_absent = [0]
 
@@ -6601,6 +6687,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
             if k and k in vr_rows:
                 return vr_rows[k]
+        return None
+
+    def v365_of(rec):
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            if k and k in v365_rows:
+                return v365_rows[k]
         return None
 
     def tick_for(rec):
@@ -6658,6 +6750,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        _v365 = v365_of(rec)
+        if _v365:
+            _s365, _r365, _l365 = apply_365_page(rec, _v365)
+            v365_counts[0] += _s365
+            v365_counts[1] += _r365
+            v365_counts[2] += _l365
+            v365_counts[3] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
@@ -6718,6 +6817,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
+        _v365 = v365_of(rec)
+        if _v365:
+            _s365, _r365, _l365 = apply_365_page(rec, _v365)
+            v365_counts[0] += _s365
+            v365_counts[1] += _r365
+            v365_counts[2] += _l365
+            v365_counts[3] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
@@ -6856,13 +6962,15 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('referee: %d name(s) filled from match_details, each with the page and the read time behind it'
               % _ref_filled)
     for rec in out:
-        _pages = [p for p in (vr_of(rec), ys_of(rec), lv_of(rec)) if isinstance(p, dict)]
+        _pages = [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), v365_of(rec)) if isinstance(p, dict)]
         _state = settle_referee(rec, _pages)
         _ref[_state] = _ref.get(_state, 0) + 1
     print('referee: witnessed %d | removed_unwitnessed %d | not_read %d | sources_read_none_named_one %d | '
           'named_in_latin_only %d' % (_ref.get('witnessed', 0), _ref.get(REFEREE_REMOVED, 0),
                                       _ref.get(REFEREE_NOT_READ, 0), _ref.get(REFEREE_PAGE_HAS_NONE, 0),
                                       _ref.get(REFEREE_LATIN_ONLY, 0)))
+    print('365scores game page: read for %d row(s) · stadium filled %d · referee filled %d · latin-only name kept on the row %d'
+          % (v365_counts[3], v365_counts[0], v365_counts[1], v365_counts[2]))
     # and the name the row says was built by rule comes off, after the settle above has finished reading the field
     _gen_ref = sum(drop_generated_referee(rec) for rec in out)
     if _gen_ref:
@@ -6937,7 +7045,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                                 'source_url': _fg_here['source_url'], 'read_at_utc': _fg_here['read_at_utc']}
         settle_round_line(rec)
         _stad_state = settle_stadium(
-            rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
+            rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page, v365_of(rec)) if isinstance(p, dict)],
             latin=stadium_latin_alternative(rec, dv_of(rec)))
         # which page read stands behind the stadium field on this row: the fill lanes are named in
         # stadium_ar_provenance, and this says whether the page that judged the blank was the live one or the frozen copy

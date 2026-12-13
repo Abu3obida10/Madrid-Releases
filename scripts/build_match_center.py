@@ -672,8 +672,16 @@ def apply_channels(rec, ch):
     else:
         source_state = str(ch.get('commentator_state') or '').strip()
         carried_state = str(rec.get('commentator_state') or '').strip()
+        # 2026-12-13: `beyond_source_horizon` is a property of the kickoff, not an answer any lane gave, so it may
+        # not be inherited as one. It was, and the word outlived the horizon it describes: 25 rows on the 18:41
+        # build carried it with a kickoff 144 to 167 hours out, inside the 7-day horizon this build already uses.
+        # A derived word that is also inheritable can only move one way, which is the defect `announced` had on
+        # 2026-12-10. The carried word is skipped here and the row takes back the word its own evidence supports.
         kept_state = next((s for s in (source_state, carried_state)
-                           if s and s.lower() != 'announced' and s.lower() not in PLACEHOLDER_STATES), None)
+                           if s and s.lower() != 'announced' and s.lower() not in PLACEHOLDER_STATES
+                           and s != 'beyond_source_horizon'), None)
+        if kept_state and carried_state == 'beyond_source_horizon':
+            rec['commentator_state_was_outside_horizon'] = True
         if kept_state:
             rec['commentator_state'] = kept_state
         elif rec.get('commentators') or (ch or {}).get('pairs'):
@@ -4178,6 +4186,39 @@ def fill_commentator_from_pairs(rec):
     for k in ('commentator_ar_absent', 'commentator_absent_reason', 'commentator_absent_provenance'):
         rec.pop(k, None)
     return 1
+
+
+def settle_commentators_from_the_name(rows):
+    """A row that carries a name carries it in `commentators[]` too, so the two fields cannot disagree about who is named.
+
+    2026-12-13: two served rows carried `commentator_ar` and an empty `commentators[]` - the list every detail
+    screen reads per channel. One name reached the card field from `match_channels.json`, the other from the elgoal
+    weekly overlay, and neither writer fills the list, so the row said one thing in the field the card prints and
+    nothing in the field the screen reads. `fill_commentator_from_pairs` already walks the other direction, from
+    the list to the field; this is the same order applied backwards, and it only ever runs on an empty list, so it
+    can never overwrite a per-channel pair a source printed.
+
+    The entry is built from the row's own provenance and marked `derived_from_the_row`, because it is one name the
+    row already asserts, not a channel breakdown anybody read.
+    """
+    written = 0
+    for rec in rows:
+        name = (rec.get('commentator_ar') or '').strip()
+        if not name or rec.get('commentators'):
+            continue
+        prov = rec.get('commentator_provenance') or {}
+        rec['commentators'] = [{
+            'channel_ar': rec.get('channel_ar'),
+            'commentator_ar': name,
+            'source_url': prov.get('source_url'),
+            'read_at': prov.get('read_at_utc'),
+            'derived_from_the_row': True,
+        }]
+        written += 1
+    if written:
+        print('commentators: %d row(s) carried a name and an empty list - the name is now in the list, marked '
+              'derived_from_the_row' % written)
+    return written
 
 
 def settle_commentator_source(rows):
@@ -9925,6 +9966,8 @@ def main(argv=None):
     settle_commentator_source(doc.get('matches') or [])
     # the state is read off the name, so a row cannot hold a name and say there is none
     settle_commentator_state_from_the_name(doc.get('matches') or [])
+    # and the name goes in the list the detail screen reads, so the two fields cannot name different men
+    settle_commentators_from_the_name(doc.get('matches') or [])
     _conf = [m for m in (doc.get('matches') or [])
              if (not_a_placeholder(m.get('commentator_ar'))
                  or any(not_a_placeholder((c or {}).get('commentator_ar'))

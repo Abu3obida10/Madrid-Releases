@@ -107,6 +107,7 @@ def pt(s):
 
 FILL = os.path.join('pipeline', 'commentator_fill.json')
 FILL_SCHEMA = 'commentator-fill/2'
+BACKFILL = os.path.join('pipeline', 'commentator_backfill.json')
 NOTE_NOT_ANNOUNCED = 'لسه ما اتعلنوش'
 DISPLAY_NOT_ANNOUNCED = 'القناة والمعلق لسه ما اتعلنوش'
 
@@ -120,7 +121,7 @@ def _cairo(ts):
         return None
 
 
-def fill_doc(center, live, keys, failed, stamp, ahead_hours, prev=None):
+def fill_doc(center, live, keys, failed, stamp, ahead_hours, prev=None, backfill=None):
     """The fill, in the shape merge_channel_fill.load_commentator_notes reads: note_state and display.
 
     2026-12-10: the file on disk was generated_at 2026-12-07T19:18:32Z with window_hours 6 - every row in it
@@ -185,6 +186,13 @@ def fill_doc(center, live, keys, failed, stamp, ahead_hours, prev=None):
             'note_ar': note,
             'note_state': state,
         })
+    have = {r['match_key'] for r in rows}
+    for key in sorted(backfill or {}):
+        if key in have:
+            continue
+        rows.append(dict((backfill or {})[key]))
+    rows.sort(key=lambda r: r['match_key'])
+    named = sum(1 for r in rows if (r.get('commentator_ar') or '').strip())
     reads = [r['read_at'] for r in rows if r.get('read_at')]
     prev_gen = (prev or {}).get('generated_at') if isinstance(prev, dict) else None
     if any(r.get('read_at') == stamp for r in rows):
@@ -222,6 +230,17 @@ def read_fill(root=None):
         return doc if isinstance(doc, dict) else None
     except (OSError, ValueError):
         return None
+
+
+def read_backfill(root=None):
+    """{match_key: row} from the committed backfill, or {} when there is none. A row this lane read itself wins."""
+    root = root or ROOT
+    try:
+        with open(os.path.join(root, BACKFILL), encoding="utf8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {r["match_key"]: r for r in (doc.get("rows") or []) if isinstance(r, dict) and r.get("match_key")}
 
 
 def write_fill(doc, root=None):
@@ -548,7 +567,7 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         # queue at all - not only when a page was fetched - because the merge that consumes it runs in this same job
         # a step later: a run that read nothing still has to say which fixtures it looked at and what it knows.
         _fill = write_fill(fill_doc(center, live, {r['match_key'] for _, r in todo} | failed, failed, stamp,
-                                    a.ahead_hours, prev=read_fill()))
+                                    a.ahead_hours, prev=read_fill(), backfill=read_backfill()))
         print('commentator fill: %d rows, %d named, %d lookup_failed' % (_fill['rows'], _fill['named'], _fill['failed']))
     if pages or skipped_total:
         os.makedirs(os.path.join(ROOT, os.path.dirname(EVIDENCE)), exist_ok=True)

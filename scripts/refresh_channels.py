@@ -295,6 +295,46 @@ def _broadcast_name(b):
     return str(b.get('channel') or b.get('channel_name_ar') or b.get('name') or '').strip()
 
 
+# How long a state stays good before the lane owes the fixture another look. A fixture whose kickoff is near is
+# re-read sooner because the answer changes with it; a fixture nobody has listed is re-read daily.
+STATE_RECHECK_HOURS = {'announced': 12, 'expected': 6, 'not_yet': 4, 'not_checked': 24, 'not_listed': 24,
+                       'not_read': 24}
+
+
+def _now_z():
+    return dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def _plus_hours(stamp, hours):
+    try:
+        d = dt.datetime.strptime(str(stamp)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return None
+    return (d + dt.timedelta(hours=hours)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def rows_older_than_policy(feed, now=None):
+    """The fixtures whose state is older than the interval that state allows.
+
+    Parent 2026-12-13: the number that was hidden was `269 of 411` - the lane believed itself fresh because the file
+    was written, while two thirds of the rows inside its own policy had not been looked at inside it. This is the
+    count that says so, published with the file so /debug can show it beside the lane ages.
+    """
+    now = now or _now_z()
+    inside = older = 0
+    for m in (feed.get('matches') or []):
+        due = m.get('next_recheck_at')
+        if not due:
+            continue
+        inside += 1
+        if str(due)[:19] < str(now)[:19]:
+            older += 1
+    return {'rows_in_policy': inside, 'rows_older_than_policy': older,
+            'rows_older_than_policy_note': ('a row whose state is older than the interval that state allows; the lane '
+                                            'believed itself fresh because the file was written, not because the rows '
+                                            'were read')}
+
+
 def channel_state_of(m, rights=None):
     """announced / none / expected / not_yet, decided from the row's own evidence. Never from a guess.
 
@@ -393,7 +433,10 @@ def registry_kind(name):
     if not c:
         return None
     kind = c.get('kind')
-    if c.get('satellites') and kind != 'terrestrial':
+    # 2026-12-13: `both` is the registry's word for a channel that is received on the ground AND carried on a
+    # satellite. It belongs on the terrestrial side of this question - the kind the registry states decides, and the
+    # line does not override it - so a both row keeps the answer these three rows had before the kind existed.
+    if c.get('satellites') and kind not in ('terrestrial', 'both'):
         return 'tv'
     if c.get('app_only'):
         return 'app'
@@ -579,7 +622,7 @@ def reconcile_channel_kinds(feed):
             # 2026-12-12 and stopped match-channels-file.yml at its unit-test step, so the channel lane published
             # nothing for two hours. The app-versus-tv rule the docstring above records is kept: a channel the
             # registry marks app but which carries a line still reads tv.
-            kind = ('terrestrial' if rec.get('kind') == 'terrestrial'
+            kind = ('terrestrial' if rec.get('kind') in ('terrestrial', 'both')
                     else ('tv' if rec.get('satellites') else (rec.get('kind') or 'app')))
             if p.get('channel_kind') != kind:
                 p['channel_kind_previous'] = p.get('channel_kind')
@@ -712,8 +755,15 @@ def main(argv):
         _dl_error = e
         print('day layer not merged: %s: %s' % (type(e).__name__, e))
     rights = load_rights()
+    # Parent 2026-12-13 (04:10Z): every row carried the file's one `checked_at`, so 806 fixtures stated the same
+    # instant and the state was spread over them as if they had all been read together - 269 of 411 rows inside the
+    # lane's own policy were older than it and nothing said so. The stamp belongs on the row, and it names the moment
+    # the state was derived, not the moment this file was written: a carried state keeps the stamp that produced it.
     for m in feed['matches']:
         st = channel_state_of(m, rights)
+        if m.get('channel_state') != st or not m.get('state_as_of'):
+            m['state_as_of'] = _now_z()
+        m['next_recheck_at'] = _plus_hours(m['state_as_of'], STATE_RECHECK_HOURS.get(st, 12))
         m['channel_state'] = st
         exp = (rights.get(m.get('competition')) or {}).get('broadcaster') if st == 'expected' else None
         if exp:
@@ -733,6 +783,11 @@ def main(argv):
         m['channel_kind'] = primary
     feed['channel_state_rule'] = CHANNEL_STATE_RULE
     feed['channel_kind_rule'] = CHANNEL_KIND_RULE
+    # the aging counter travels with the file, so a reader of match_channels.json alone can see how much of it is
+    # older than its own policy instead of trusting the write stamp
+    feed.update(rows_older_than_policy(feed))
+    print('channel_state aging: %(rows_older_than_policy)d of %(rows_in_policy)d row(s) older than the interval their '
+          'own state allows' % feed)
     # a row's date lives in its match_key; without it the row drops out of every past/upcoming count
     for m in feed['matches']:
         if not m.get('date'):

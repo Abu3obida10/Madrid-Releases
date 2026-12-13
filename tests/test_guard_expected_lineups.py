@@ -50,6 +50,49 @@ class Guard(unittest.TestCase):
         self.assertTrue(G.judge(doc(fx('a', '2026-12-08T17:45:00+00:00')), {}, NOW)[0])
 
 
+class WhatCountsAsEvidence(unittest.TestCase):
+    """Parent 2026-12-13 04:11Z: a loss is allowed when the evidence says there is nothing to lose, never when this
+    build is the one that failed. One allowed cause, three refused ones, and each is tested by its own name."""
+
+    K = '2026-12-08T18:00:00+00:00'
+
+    def _pair(self, built_extra):
+        """A published fixture with an XI, and a build that has the same fixture with none."""
+        pub = doc(named('x', self.K, 'A', 'B'))
+        b = fx('x', self.K, False)          # the same shape the other tests use for "no XI on the built row"
+        b.update(built_extra)
+        return doc(b), pub
+
+    def test_the_source_saying_it_has_no_sheet_publishes(self):
+        built, pub = self._pair({'source_has_lineups': False, 'state': 'none_at_source'})
+        ok, why = G.judge(built, pub, NOW)
+        self.assertTrue(ok, why)
+        self.assertEqual(G.lost_cause({'source_has_lineups': False}), 'source_has_no_xi')
+
+    def test_a_read_that_failed_is_refused(self):
+        built, pub = self._pair({'state': 'read_error'})
+        ok, why = G.judge(built, pub, NOW)
+        self.assertFalse(ok)
+        self.assertTrue(any('read_failed' in w for w in why), why)
+
+    def test_a_fixture_never_resolved_is_refused(self):
+        built, pub = self._pair({'state': 'not_mapped'})
+        ok, why = G.judge(built, pub, NOW)
+        self.assertFalse(ok)
+        self.assertTrue(any('never_resolved' in w for w in why), why)
+
+    def test_a_row_with_no_evidence_is_refused(self):
+        built, pub = self._pair({})
+        ok, why = G.judge(built, pub, NOW)
+        self.assertFalse(ok)
+        self.assertTrue(any('no_evidence_recorded' in w for w in why), why)
+
+    def test_only_the_source_answer_is_in_the_allowed_list(self):
+        self.assertEqual(G.EXPLAINED_LOSS, ('source_has_no_xi',))
+        for cause in ('read_failed', 'never_resolved', 'centre_has_it_build_lost_it', 'no_evidence_recorded'):
+            self.assertNotIn(cause, G.EXPLAINED_LOSS, cause)
+
+
 class Record(unittest.TestCase):
     """A refusal has to leave a fact behind: the counts, and the fixtures the build lost."""
 
@@ -79,7 +122,7 @@ class Record(unittest.TestCase):
         self.assertEqual(rec['expected'], 2)
         self.assertEqual([x['match_key'] for x in rec['lost']], ['b'])
         self.assertEqual(rec['lost'][0]['why'], 'lost_from_source')
-        self.assertEqual(rec['lost_by_cause'], {'source_has_no_xi': 1})
+        self.assertEqual(rec['lost_by_cause'], {'no_evidence_recorded': 1})
         self.assertEqual(rec['at'], '2026-12-08T12:00:00Z')
         self.assertTrue(rec['reasons'])
 
@@ -125,7 +168,10 @@ class Record(unittest.TestCase):
         built = doc(fx('a', '2026-12-08T17:45:00+00:00', False))
         code, rec = self.guard(built, pub)
         self.assertEqual(code, 1)
-        self.assertEqual(rec['lost'][0]['cause'], 'source_has_no_xi')
+        # 2026-12-13: `source_has_no_xi` is the source's own answer and needs the builder's evidence on the row
+        # (`source_has_lineups` false). A build that read nothing has not earned it, so the cause is
+        # `no_evidence_recorded` - which refuses, exactly as this test requires.
+        self.assertEqual(rec['lost'][0]['cause'], 'no_evidence_recorded')
 
     def test_a_source_this_build_did_not_read_is_still_excluded_when_it_did_read_another(self):
         # the exclusion keeps its meaning: a shard XI is not lost by a build that reads the game pages only.
@@ -299,7 +345,7 @@ class GuardClasses(unittest.TestCase):
         built = doc(named('ys:1|ys:2', self.K, 'C', 'D'))
         ok, why = G.judge(built, pub, NOW)
         self.assertFalse(ok)
-        self.assertTrue(any('lost_from_source' in w and 'old|key' in w for w in why))
+        self.assertTrue(any('lost: old|key' in w for w in why))
 
     def test_the_same_names_at_another_kickoff_is_not_the_same_match(self):
         pub = doc(named('old|key', self.K, 'A', 'B'))
@@ -316,7 +362,9 @@ class GuardClasses(unittest.TestCase):
         built = doc(named('x', self.K, 'A', 'B', xi=False), named('k', self.K, 'C', 'D', source='365scores'))
         ok, why = G.judge(built, pub, NOW)
         self.assertFalse(ok)
-        self.assertTrue(any('lost_from_source: x ' in w for w in why))
+        # 2026-12-13 (parent 04:11Z): the reason names the cause now, because the cause decides whether the loss
+        # is allowed. A row with no evidence of the source's answer is this build's gap and still refuses.
+        self.assertTrue(any('lost: x (no_evidence_recorded)' in w for w in why))
 
     def test_the_count_and_the_rows_are_over_the_same_set(self):
         pub = doc(named('old', self.K, 'A', 'B'), named('ys:1', self.K, 'A', 'B'), named('ys:3', self.K, 'E', 'F'))

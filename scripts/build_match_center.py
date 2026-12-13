@@ -3168,8 +3168,6 @@ SCORE_UNVERIFIED_ALLOWED = frozenset((
 # 392 of 441 rows carried a `channel_state` with no read time behind it, and 382 disagreed with the lane - so
 # `not_published_yet` sat on 369 rows that either had been read or had never been read, and a screen cannot tell
 # "not announced yet" from "nobody looked" when the row itself does not know.
-CHANNEL_STATE_EXPORT = os.path.join(ROOT, 'data', 'channel_state_export.json')
-CHANNEL_STATE_EXPORT_MAX_HOURS = 3
 # 2026-12-13 (parent): `source_stale` written over a whole file is not a state, it is a blanket. The export's own age
 # was the only thing consulted, so one late write could turn every fixture into "I am not sure about the channel".
 # Staleness is a fact about a row's read, so it is measured on the row's own stamp. Six hours is the lane's own retry
@@ -3255,147 +3253,65 @@ def load_channel_states_from_the_lane(now=None):
 
 
 def apply_channel_state_export(rows, now=None):
-    """Copy `channel_state` and its read stamp from the lane's export. Returns counts and the guard's failures.
+    """Copy `channel_state` and its read stamp from the lane's own published file. One path, no fallback.
 
-    A row the export does not carry is `not_read`, not whatever word it carried before: an old word is a claim
-    about a read, and this build has none for that fixture. A missing or stale export makes every row
-    `source_stale`, because the one file that can say the state is not the file we have.
+    Owner 2026-12-13 (parent 04:10Z): the export branch went. It read `data/channel_state_export.json`, a file nobody
+    committed - nine hours old, three commits in its whole life - and it ran *instead of* the path that works. A
+    branch that reads a file nobody writes is a trap for the next reader, and the answer is not to commit it more
+    often: it is to delete it. `match_channels.json` is the lane's own published file and it carries the state and the
+    moment the lane checked it, so it is the only source this function reads.
     """
     now = now or now_utc()
-    try:
-        with open(CHANNEL_STATE_EXPORT, encoding='utf-8') as fh:
-            doc = json.load(fh)
-    except (OSError, ValueError):
-        doc = None
-    age = None
-    if doc:
-        age = _hours_since(now, doc.get('generated_at_utc'))
-    # 2026-12-13 (parent): a missing file still decides every row - nothing can say the state then. A late file does
-    # not: each row is judged on its own read stamp below, so one slow write cannot turn the whole centre into
-    # "unsure" while most rows were read minutes ago.
-    stale = doc is None
-    doc_late = bool(doc) and (age is None or age > CHANNEL_STATE_EXPORT_MAX_HOURS)
-    by_key = {}
-    excluded = {}
-    if doc and not stale:
-        for r in (doc.get('rows') or []):
-            if isinstance(r, dict) and r.get('match_key'):
-                by_key[r['match_key']] = r
-        # 2026-12-12 (parent): the lane also lists the rows it could not carry, each with its reason. A row that
-        # is there is not "nobody read it" - the lane looked and could not place it, which is
-        # `no_data_at_source`, not `not_read`. 14 fixtures carry `kickoff_time_unknown`.
-        for r in (doc.get('excluded_rows') or []):
-            if isinstance(r, dict) and r.get('match_key'):
-                excluded[r['match_key']] = r
-    counts = {'from_export': 0, 'not_read': 0, 'outside_window': 0, 'excluded': 0, 'source_stale': 0,
-              'no_stamp': 0, 'from_lane_file': 0}
+    lane_states, lane_at = load_channel_states_from_the_lane(now)
+    counts = {'from_lane_file': 0, 'not_read': 0, 'outside_window': 0, 'source_stale': 0, 'no_stamp': 0}
     missing_stamp = []
-    # the export is not the file we have, so read the state from the lane's own published file before falling back to
-    # a word that says nothing about the fixture
-    lane_states, lane_at = ({}, None)
-    if stale:
-        lane_states, lane_at = load_channel_states_from_the_lane(now)
     for rec in rows:
-        if stale:
-            got = None
-            for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
-                if k and str(k) in lane_states:
-                    got = lane_states[str(k)]
-                    break
-            if got:
-                word, stamp, _lane = got
-                rec['channel_state'] = word
-                rec['channel_state_read_at'] = None if word == 'not_read' else stamp
-                rec['channel_state_source'] = 'match_channels'
-                rec['channel_state_lane_word'] = str(_lane.get('channel_state') or '')
-                counts['from_lane_file'] += 1
-                if word != 'not_read' and not str(stamp or '').strip():
-                    counts['no_stamp'] += 1
-                    missing_stamp.append(rec.get('match_key'))
-                # the row's own read decides whether its word still stands, not the file's age
-                row_age = _hours_since(now, stamp) if stamp else None
-                # Parent 2026-12-13: a row the lane could not place is not proof that nobody knows the channel. The
-                # lane's own row can still name one (`channel`, from `expected_broadcaster`), and carrying that name -
-                # with the counter - is the difference between "the source did not list it and we know it anyway" and
-                # "nobody knows". The word stays `source_has_no_broadcaster`, because that is what the source did.
-                if rec['channel_state'] == 'source_has_no_broadcaster':
-                    elsewhere = str(_lane.get('channel') or '').strip()
-                    if elsewhere:
-                        rec['channel_state_known_elsewhere'] = elsewhere
-                        rec['channel_state_known_elsewhere_source'] = 'match_channels'
-                        counts['channel_not_listed_but_known_elsewhere'] = (
-                            counts.get('channel_not_listed_but_known_elsewhere', 0) + 1)
-                if word != 'not_read' and not _in_channel_read_window(rec, now, doc):
-                    rec['channel_state'] = 'outside_window'
-                    counts['outside_window'] = counts.get('outside_window', 0) + 1
-                elif word != 'not_read' and (row_age is None or row_age > CHANNEL_ROW_STALE_HOURS):
-                    rec['channel_state'] = 'source_stale'
-                    counts['source_stale'] += 1
-                continue
-            rec['channel_state'] = 'source_stale'
+        got = None
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            if k and str(k) in lane_states:
+                got = lane_states[str(k)]
+                break
+        if not got:
+            # the lane's file does not carry this fixture: the lane never placed it, and no other file can say.
+            rec['channel_state'] = 'not_read' if _in_channel_read_window(rec, now, {}) else 'outside_window'
             rec['channel_state_read_at'] = None
-            counts['source_stale'] += 1
-        else:
-            src = by_key.get(rec.get('match_key'))
-            word = str((src or {}).get('channel_state') or '').strip()
-            if not src and rec.get('match_key') in excluded:
-                rec['channel_state'] = 'no_data_at_source'
-                rec['channel_state_read_at'] = (excluded[rec['match_key']] or {}).get('last_read_at')
-                rec['channel_state_reason'] = (excluded[rec['match_key']] or {}).get('reason') or 'excluded_by_the_lane'
-                counts['excluded'] = counts.get('excluded', 0) + 1
-            elif src and word in CHANNEL_STATE_WORDS:
-                stamp = src.get('channel_state_read_at') or src.get('last_read_at')
-                rec['channel_state'] = word
-                rec['channel_state_read_at'] = stamp
-                row_age = _hours_since(now, stamp) if stamp else None
-                if (word != 'not_read' and _in_channel_read_window(rec, now, doc)
-                        and (row_age is None or row_age > CHANNEL_ROW_STALE_HOURS)):
-                    rec['channel_state'] = 'source_stale'
-                    counts['source_stale'] += 1
-                else:
-                    counts['from_export'] += 1
-            else:
-                # 2026-12-12 (parent): a row the export does not carry is not automatically "nobody read it".
-                # The lane reads a window; a fixture outside that window was never due, and calling it `not_read`
-                # would tell the screen nobody looked at 365 fixtures when 364 of them were not in scope. The
-                # window comes from the export when it states one, and is the lane's 48-hour window otherwise.
-                if _in_channel_read_window(rec, now, doc):
-                    rec['channel_state'] = 'not_read'
-                    counts['not_read'] += 1
-                else:
-                    rec['channel_state'] = 'outside_window'
-                    counts['outside_window'] = counts.get('outside_window', 0) + 1
-                rec['channel_state_read_at'] = None
-        if rec.get('channel_state_source') != 'match_channels':
-            rec['channel_state_source'] = 'channels_lane'
-        # `not_read` is the one word that says there is no read, so it carries no stamp by design; `source_stale`
-        # means the file that would say is not the one we have. Every other word is a claim about a read and needs
-        # the time of that read beside it.
-        if rec.get('channel_state') not in ('not_read', 'source_stale', 'outside_window',
-                                             'no_data_at_source') and not str(
-                rec.get('channel_state_read_at') or '').strip():
+            counts[rec['channel_state']] += 1
+            rec['channel_state_source'] = 'match_channels'
+            continue
+        word, stamp, _lane = got
+        rec['channel_state'] = word
+        rec['channel_state_read_at'] = None if word == 'not_read' else stamp
+        rec['channel_state_source'] = 'match_channels'
+        rec['channel_state_lane_word'] = str(_lane.get('channel_state') or '')
+        counts['from_lane_file'] += 1
+        if word != 'not_read' and not str(stamp or '').strip():
             counts['no_stamp'] += 1
             missing_stamp.append(rec.get('match_key'))
-    print('channel_state from the lane export (%s, %s hours old): %d row(s) of %d walked, not_read %d, '
-          'outside_window %d, excluded_by_the_lane %d, source_stale %d'
-          % ('missing' if doc is None else 'present', ('%.1f' % age) if age is not None else '?',
-             counts['from_export'], len(rows), counts['not_read'], counts['outside_window'],
-             counts['excluded'], counts['source_stale']))
-    if counts['from_lane_file']:
-        print('channel_state from match_channels.json instead (the export is %s, that file was checked %s): %d row(s)'
-              % ('missing' if doc is None else 'older than %d hours' % CHANNEL_STATE_EXPORT_MAX_HOURS,
-                 lane_at or 'at no stated time', counts['from_lane_file']))
-    # 2026-12-13 (parent): the counter on /debug has to be readable as one line, so the distribution is returned and
-    # published in the centre's own header instead of a person counting 806 rows by eye.
+        if rec['channel_state'] == 'source_has_no_broadcaster':
+            elsewhere = str(_lane.get('channel') or '').strip()
+            if elsewhere:
+                rec['channel_state_known_elsewhere'] = elsewhere
+                rec['channel_state_known_elsewhere_source'] = 'match_channels'
+                counts['channel_not_listed_but_known_elsewhere'] = (
+                    counts.get('channel_not_listed_but_known_elsewhere', 0) + 1)
+        row_age = _hours_since(now, stamp) if stamp else None
+        # 2026-12-13 (parent 04:10Z): the window test went with the export. It was there to keep a fixture the lane
+        # never read from being called `not_read` - but a row the lane's file carries HAS been read, and asking the
+        # window about it turned 693 read fixtures into `outside_window` on the first honest run. The window now
+        # decides only for rows the lane file does not carry, in the branch above.
+        if word != 'not_read' and (row_age is None or row_age > CHANNEL_ROW_STALE_HOURS):
+            rec['channel_state'] = 'source_stale'
+            counts['source_stale'] += 1
     dist = {}
     for rec in rows:
         w = str(rec.get('channel_state') or 'none')
         dist[w] = dist.get(w, 0) + 1
     counts['distribution'] = dist
-    counts['doc_late'] = doc_late
-    counts.setdefault('channel_not_listed_but_known_elsewhere', 0)
-    print('channel_not_listed_but_known_elsewhere: %d row(s)'
-          % counts['channel_not_listed_but_known_elsewhere'])
+    counts['lane_checked_at'] = lane_at
+    print('channel_state from match_channels.json (checked %s): %d row(s) of %d walked, not_read %d, '
+          'outside_window %d, source_stale %d'
+          % (lane_at or 'at no stated time', counts['from_lane_file'], len(rows), counts['not_read'],
+             counts['outside_window'], counts['source_stale']))
     print('channel_state distribution: ' + ', '.join('%s %d' % (k, v) for k, v in sorted(dist.items())))
     print('channel_state guard: %d row(s) carry a state with no read stamp%s'
           % (counts['no_stamp'], (' (' + ', '.join(missing_stamp[:5]) + ')') if missing_stamp else ''))

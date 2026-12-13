@@ -129,8 +129,21 @@ def lost_cause(row):
         return 'read_failed'
     if state == 'not_mapped':
         return 'never_resolved'
-    return 'source_has_no_xi'
+    # Parent 2026-12-13 04:11Z: a loss is allowed only when the evidence says there is nothing to lose. This used to
+    # return `source_has_no_xi` for every other row, so a row that simply carried no state - never read, read by a
+    # build that wrote nothing - was credited with the source's own answer and would have published as an explained
+    # loss. The builder records the evidence on the row (`source_has_lineups` false when it read the page and found no
+    # sheet); without it the cause is `no_evidence_recorded`, which is this build's gap and refuses the file.
+    if row.get('source_has_lineups') is False:
+        return 'source_has_no_xi'
+    return 'no_evidence_recorded'
 
+
+# Parent 2026-12-13 04:11Z: only the source's own answer is an explanation. `source_has_no_xi` means the sheet is
+# not on the page any more, which is information rather than a defect. `read_failed` is our read failing,
+# `never_resolved` is our mapping never finding the fixture, and `centre_has_it_build_lost_it` is the centre holding
+# the row while this build dropped it - all three are ours, and all three still refuse the file.
+EXPLAINED_LOSS = ('source_has_no_xi',)
 
 RECORD_SCHEMA = 'lineup-build-verdict/1'
 
@@ -192,12 +205,25 @@ def judge_detail(built, published, now, centre=None, centre_prev=None):
     if centre_prev_count is not None and centre_count < centre_prev_count:
         reasons.append('match_center carries %d fixtures in the window, down from %d in the previous cycle: the '
                        'centre is losing fixtures' % (centre_count, centre_prev_count))
-    if kept < len(comparable):
-        reasons.append('built keeps %d of %d published fixtures with an XI still in the window' % (kept, len(comparable)))
-    for x in comparable:
-        k = x.get('match_key')
-        if not (k in b and has_xi(b[k])):
-            reasons.append('lost_from_source: %s had an XI and the build has none' % k)
+    # Parent 2026-12-13 04:11Z: a loss is allowed when the evidence says there is nothing to lose - the source
+    # stopped publishing the sheet - and never when this build is the one that failed. `source_has_no_xi` is the
+    # source's own answer; `read_failed`, `never_resolved` and `centre_has_it_build_lost_it` are ours, so they still
+    # refuse the file, and every lost row is named with its cause either way.
+    lost_preview = [{'match_key': x.get('match_key'),
+                     'cause': lost_cause(b.get(x.get('match_key')))}
+                    for x in comparable if not (x.get('match_key') in b and has_xi(b[x.get('match_key')]))]
+    unexplained = [x for x in lost_preview if x['cause'] not in EXPLAINED_LOSS]
+    if unexplained:
+        reasons.append('built keeps %d of %d published fixtures with an XI still in the window, and %d of the %d '
+                       'lost row(s) are this build\'s own failure: %s'
+                       % (kept, len(comparable), len(unexplained), len(lost_preview),
+                          ', '.join('%s=%s' % (x['match_key'], x['cause']) for x in unexplained[:6])))
+        for x in unexplained:
+            reasons.append('lost: %s (%s)' % (x['match_key'], x['cause']))
+    elif lost_preview:
+        print('guard: %d published XI(s) are gone because the source no longer lists them (%s); the newer file '
+              'publishes and the losses are recorded' % (len(lost_preview), ', '.join(
+                  '%s=%s' % (x['match_key'], x['cause']) for x in lost_preview[:6])))
     for k, cls in excluded:
         print('guard: not compared, %s: %s' % (cls, k))
     lost = []

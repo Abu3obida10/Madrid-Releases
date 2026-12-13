@@ -28,6 +28,16 @@ set -euo pipefail
 # says 8). That is a real break for the lane that owns the map, and it is not in scripts/known_failures.txt, so a full
 # suite run reports it as new rather than known. A comment that names a test has to name one the tree holds:
 # tests/test_every_test_a_lane_names_is_a_real_test.py checks every test name a workflow or a script mentions.
+# Exit codes, one per kind of failure - a lane branches on these, so they may not share a number:
+#   0  pushed (or PUSH_CMD was empty)
+#   1  the push itself was rejected on every attempt (a real push failure / lost race)
+#   2  a check refused before the push ran - dirty tree, untracked code, the lint, the suite, the gate, or the
+#      checks writing into the tree. The push was never attempted and retrying the same build cannot clear it.
+#   3  the rebase onto origin/main failed and the tree was left as it was
+#   4  the caller must rebuild on the new tip (PUSH_NO_REBASE=1 and the rebase conflicted)
+# Owner 2026-12-13 (parent 04:24): a lane printed "match table could not push after 6 attempts" for a suite refusal
+# that never reached a push, and the report read as a runner race. One row blocked the publish and the message said
+# the network did. Three paths, three messages.
 SUITE_CMD=${SUITE_CMD:-}
 GATE_CMD=${GATE_CMD:-python3 scripts/team_country_gate.py --centre match_center.json --strict --baseline team_country_gate.baseline}
 # 2026-12-11 (parent): this used to be `python3 -m unittest discover -s tests`, which does not read
@@ -51,7 +61,7 @@ RECEIPT_DIR=${PUSH_RECEIPT_DIR:-${TMPDIR:-/tmp}/madrid-push-receipts}
 
 if ! sha=$(git rev-parse HEAD 2>/dev/null); then
   echo "refusing to push: not a git tree" >&2
-  exit 1
+  exit 2
 fi
 dirty=$(git status --porcelain --untracked-files=no)
 if [ -n "$dirty" ]; then
@@ -59,7 +69,7 @@ if [ -n "$dirty" ]; then
   # had to guess that a write beside the staged file had been left uncommitted. Name every dirty path.
   echo "refusing to push: the working tree has uncommitted changes, so no sha describes what would be pushed" >&2
   echo "refusing to push: uncommitted: $(printf '%s\n' "$dirty" | awk '{print $2}' | paste -sd' ' -)" >&2
-  exit 1
+  exit 2
 fi
 
 # 2026-12-12 (parent): the check above reads --untracked-files=no, so a new test file that was never staged did not
@@ -76,7 +86,7 @@ untracked_code=$(git status --porcelain --untracked-files=all | awk '$1=="??"{pr
 if [ -n "$untracked_code" ]; then
   echo "refusing to push: code that runs is in this tree and not in the commit, so the suite that passed is not the suite that ships" >&2
   printf '%s\n' "$untracked_code" | sed 's/^/refusing to push: untracked code: /' >&2
-  exit 1
+  exit 2
 fi
 
 # The tree is clean at this point (a dirty one was refused above), so this snapshot is the reference the checks are
@@ -134,14 +144,14 @@ else
   bash -c "$LINT_CMD" || status=$?
   if [ "$status" -ne 0 ]; then
     echo "refusing to push: the workflow lint failed (exit $status)" >&2
-    exit 1
+    exit 2
   fi
   status=0
   if [ -n "$SUITE_CMD" ]; then
     bash -c "$SUITE_CMD" || status=$?
     if [ "$status" -ne 0 ]; then
       echo "refusing to push: the suite failed (exit $status)" >&2
-      exit 1
+      exit 2
     fi
   else
     echo "push guard: this lane declares no suite; the gate still runs" >&2
@@ -151,7 +161,7 @@ else
   if [ "$status" -ne 0 ]; then
     echo "refusing to push: the feed gate failed (exit $status)" >&2
     echo "$gate_out" >&2
-    exit 1
+    exit 2
   fi
   cat > "$receipt" <<JSON
 {
@@ -187,7 +197,7 @@ refuse_if_the_checks_wrote_anything() {
     echo "refusing to push: the suite or the gate changed the tree, and a lane's \`git add -A\` would commit it" >&2
     printf '%s\n' "$after" | sed 's/^/  after:  /' >&2
     printf '%s\n' "$TREE_BEFORE" | sed 's/^/  before: /' >&2
-    exit 1
+    exit 2
   fi
 }
 

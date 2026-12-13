@@ -468,6 +468,10 @@ def enforce_one_cid_per_ys_id(doc, verbose=True):
         for _t, r, cid in rows:
             if keep is not None and cid == keep:
                 continue
+            # read the evidence before the id and its provenance are taken off the row: after the pop every row
+            # ranks the same, and the printed rank would describe the state this rule created rather than the
+            # evidence it decided on.
+            _rank_now = _binding_rank(r)
             r['ys_team_id_dropped'] = {
                 'id_was': tid,
                 'kept_by': keep,
@@ -482,6 +486,16 @@ def enforce_one_cid_per_ys_id(doc, verbose=True):
                 r['crest'] = None
                 r['crest_source'] = None
             dropped += 1
+            # Owner 2026-12-13 (parent 04:24, the same lesson as the field path): the count alone cannot be checked.
+            # On 2026-12-13 the publish guard refused a row this rule had emptied - تاي بورت, bound by four
+            # catalogues, against إيه إس بورت bound by its name alone - and the run printed one number, so the reader
+            # could not see which row won the id or why. Every withdrawal names the ys id, the row that lost it, the
+            # row that kept it, and each claimant's evidence rank.
+            if verbose:
+                _kept = [(_r.get('name_ar'), _c, _binding_rank(_r)) for _t, _r, _c in rows if _c == keep]
+                print('  WITHDREW ys %s from %s (competitor %s, evidence rank %d) -> %s'
+                      % (tid, r.get('name_ar'), cid, _rank_now,
+                         ('%s (competitor %s, rank %d)' % _kept[0]) if _kept else 'no row: every claimant tied'))
     if verbose and dropped:
         print('ys_team_id: %d row(s) lost an id two competitor ids claimed (the stronger binding keeps it)' % dropped)
     return dropped

@@ -132,8 +132,23 @@ def run(args):
         print('link_ys_pages: the centre has no row with a usable match_key, nothing to link to')
         return 2
 
-    wanted = [str(p) for p in args.pages] if args.pages else sorted(
-        (pid for pid, page in pages.items() if not (page or {}).get('for_match_key')), key=str)
+    # A refusal is a fact with a date on it, not a verdict: a fixture can enter the centre's window later, so a page
+    # refused today is retried after --retry-days instead of being re-opened on every run.
+    cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=args.retry_days)
+
+    def refused_recently(page):
+        at = R.parse_at(((page or {}).get('link_refused') or {}).get('at') or '')
+        return bool(at and at >= cutoff)
+
+    comps = {str(rec.get('competition_ar') or '') for rec in centre.get('matches') or []}
+    if args.pages:
+        wanted = [str(p) for p in args.pages]
+    else:
+        pool = [pid for pid, page in pages.items()
+                if not (page or {}).get('for_match_key') and not refused_recently(page)]
+        # order only, never a filter: a page whose own competition label is one the centre publishes is the likelier
+        # link, and the ones labelled differently are still opened - the labels differ by spelling, not by league
+        wanted = sorted(pool, key=lambda pid: (str((pages.get(pid) or {}).get('comp') or '') not in comps, str(pid)))
     if args.limit:
         wanted = wanted[:args.limit]
     if not wanted:
@@ -192,6 +207,13 @@ def run(args):
             counts[why] = counts.get(why, 0) + 1
             print('  %s -> refused: %s (%s %s, %s)' % (pid, why, found['home_id'], found['away_id'],
                                                        found['kickoff_utc']))
+            if args.write:
+                page['link_refused'] = {'reason': why, 'at': R.now_utc(),
+                                        'evidence': {'home_team_id': found['home_id'],
+                                                     'away_team_id': found['away_id'],
+                                                     'kickoff_utc': found['kickoff_utc'],
+                                                     'page_url': R.URL % pid}}
+                pages[pid] = page
             time.sleep(args.delay)
             continue
         if not args.write:
@@ -216,12 +238,17 @@ def run(args):
 
 def _finish(doc, counts, args):
     print('link_ys_pages: %s' % ' | '.join('%s %d' % (k, v) for k, v in sorted(counts.items()) if v))
-    if args.write and counts['linked']:
+    if args.write and (counts['linked'] or any(counts.get(k) for k in
+                                               ('not_in_centre', 'teams_match_kickoff_differs',
+                                                'one_team_matches', 'unreadable'))):
         doc['generated_at'] = R.now_utc()
         doc['linker'] = LINKED_BY
         with open(STORE, 'w', encoding='utf-8') as fh:
             json.dump(doc, fh, ensure_ascii=False, indent=1)
-        print('link_ys_pages: wrote %d link(s) into %s' % (counts['linked'], os.path.basename(STORE)))
+        print('link_ys_pages: wrote %d link(s) and %d refusal(s) into %s'
+              % (counts['linked'], sum(counts.get(k, 0) for k in ('not_in_centre', 'teams_match_kickoff_differs',
+                                                                  'one_team_matches', 'unreadable')),
+                 os.path.basename(STORE)))
 
 
 def main(argv=None):
@@ -232,6 +259,8 @@ def main(argv=None):
     ap.add_argument('--limit', type=int, default=0, help='at most this many pages this run')
     ap.add_argument('--delay', type=float, default=2.5, help='seconds between page reads')
     ap.add_argument('--timeout', type=int, default=30)
+    ap.add_argument('--retry-days', type=int, default=3,
+                    help='open a page refused less than this many days ago again (a fixture can enter the window)')
     args = ap.parse_args(argv)
     if args.write and args.dry_run:
         print('link_ys_pages: --write and --dry-run are exclusive')

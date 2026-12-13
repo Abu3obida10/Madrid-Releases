@@ -57,7 +57,15 @@ jobs:
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "lineups: drop index keys with no shard"
           for i in 1 2 3; do
-            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
+            # Owner 2026-12-13 (parent 04:26): this pushed without declaring a suite, which is the door
+          # test_every_lane_declares_its_suite exists to shut. this lane prunes lineups_index.json, so its suite is the merge, the gate and the rule that every shard is named.
+          push_code=0
+          PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_lineup_index_merge tests.test_lineup_index_gate tests.test_every_lineup_shard_is_named' bash scripts/push.sh || push_code=$?
+          if [ "$push_code" = "0" ]; then exit 0; fi
+          if [ "$push_code" = "2" ]; then
+            echo "::error::the file was built but the push never ran: a check refused it (exit 2). The reason is printed above, and rebuilding the same file cannot clear it."
+            exit 1
+          fi
             git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
           done
           exit 1

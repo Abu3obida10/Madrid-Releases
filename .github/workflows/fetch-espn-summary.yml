@@ -50,8 +50,15 @@ jobs:
           git commit -qm "espn: summary source refresh"
           # other lanes commit every minute; a rejected push is a race, not a failure, so it is retried on the
           # branch that won and never forced
-          for i in 1 2 3; do
-            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
-            git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
-          done
+          # Owner 2026-12-13 (parent 04:26): this declared no suite, so the rules the lane's own docstring states -
+          # eleven starters a side or nothing is written, no banned host republished - had nothing behind them at
+          # push time. push.sh runs the declared suite before the push and its exit code says what refused.
+          push_code=0
+          PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_espn_lane_refuses_a_partial_sheet tests.test_lineup_shards' bash scripts/push.sh || push_code=$?
+          if [ "$push_code" = "0" ]; then exit 0; fi
+          if [ "$push_code" = "2" ]; then
+            echo "::error::the ESPN shards were written but the push never ran: a check refused this build (exit 2). The reason is printed above, and rebuilding the same sheet cannot clear it."
+            exit 1
+          fi
+          echo "::error::the push was not accepted (exit $push_code); the shards are committed on this runner and not published"
           exit 1

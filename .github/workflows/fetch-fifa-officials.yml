@@ -58,7 +58,17 @@ jobs:
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "fifa: referee refresh"
           for i in 1 2 3; do
-            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
+            # Owner 2026-12-13 (parent 04:26): this pushed without declaring a suite, which is the door
+          # test_every_lane_declares_its_suite exists to shut. the officials file has no reader in the tree (checked: no script reads data/fifa_officials.json), so the suite that
+          # covers what this lane writes is the one that decides whether a written file has a reader and whether an
+          # archived file is named - not a suite invented for the occasion.
+          push_code=0
+          PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_every_written_file_has_a_reader tests.test_archived_files_are_kept_and_named' bash scripts/push.sh || push_code=$?
+          if [ "$push_code" = "0" ]; then exit 0; fi
+          if [ "$push_code" = "2" ]; then
+            echo "::error::the file was built but the push never ran: a check refused it (exit 2). The reason is printed above, and rebuilding the same file cannot clear it."
+            exit 1
+          fi
             git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
           done
           exit 1

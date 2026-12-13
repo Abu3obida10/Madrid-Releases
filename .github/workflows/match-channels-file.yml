@@ -56,8 +56,17 @@ jobs:
     # this lane still cannot overlap itself, and the lock below is held only while this job runs. The lock is
     # global across the repository, so a lane whose job is longer than this one delays it - which is why only
     # lanes with a twelve-minute ceiling join the queue.
+    #
+    # 2026-12-13 (parent): the shared lock became a cancellation. Four lanes in `push-main` set
+    # `cancel-in-progress: true` (cycle-stamp, mirror-alerts, refresh-satellite, refresh-table-maps), and GitHub
+    # decides cancellation on the run that is STARTING - so every one of those killed this job before it published.
+    # Measured on the last five runs at 18:36Z: #208, #209, #210 and #211 all `cancelled`, with head commits from
+    # cycle-stamp, news and tables, and match_channels.json served from 11:42Z. A lock this lane waits behind is
+    # fine; a lock that ends it is not. It has its own group now: the four keep the queue they were written for, and
+    # this lane stops being the one they cancel. A push that lands beside another is a rebase, which push.sh
+    # already retries; a push that never happens is the 6.9 hours nobody saw.
     concurrency:
-      group: push-main
+      group: push-main-channels
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 12

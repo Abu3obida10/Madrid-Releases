@@ -32,7 +32,13 @@ STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups
          # step stopped before the push loop this test is about. feed_freshness_guard.py is a stub like the rest;
          # build_team_results_365.py is stubbed but must write its file, because the step stages
          # data/team_results_365.json and `git add` on a path that does not exist ends the step.
-         'feed_freshness_guard.py', 'build_team_results_365.py')
+         'feed_freshness_guard.py', 'build_team_results_365.py',
+         # 2026-12-13 (parent 04:26): the coach-name pass went into this step on 2026-12-12 (parent 01:13) and the
+         # fixture was never told, so the step stopped on a script the work tree did not have and this test never
+         # reached the push loop it is about. A stub is right here for the same reason as the rest: its own behaviour
+         # is proved in tests/test_coach_names_from_blocks.py, and it writes into match_details/, which the fixture
+         # already has.
+         'coach_names_from_blocks.py')
 # build_match_h2h_ar.py is stubbed for the same reason: the Arabic competition pass now runs in this step (patch 0053),
 # so the fixture has to carry it or the step stops before the push loop this test is about. Its own behaviour is proved
 # in tests/test_build_match_h2h_ar_league.py.

@@ -45,20 +45,29 @@ class LiveShrinkGuard(unittest.TestCase):
         """
         published = len(json.loads(self.before.decode('utf-8')).get('rows') or [])
         self.assertGreater(published, 50, 'the real file is not big enough for this test to mean anything')
+        # 2026-12-13 (parent 20:55 Cairo): the record of an attempt moved out of the published file and beside it
+        # (`write_attempt.ATTEMPT_DIR`, one file per published name), because a run log inside the data made every
+        # refusal rewrite the served bytes. A subprocess does not inherit a module constant, and the module reads
+        # MADRID_ATTEMPT_DIR for exactly that reason - so the record is asserted where it is written now, not where it
+        # used to be. The promise is unchanged: no published value moves, and the refusal is recorded.
+        attempts = os.path.join(self.tmp, 'health', 'write_attempts')
+        os.makedirs(attempts, exist_ok=True)
         run = subprocess.run(['python3', os.path.join(self.tmp, 'scripts', 'live_job.py'), '--offline'],
-                             capture_output=True, text=True, timeout=180, cwd=self.tmp)
+                             capture_output=True, text=True, timeout=180, cwd=self.tmp,
+                             env=dict(os.environ, MADRID_ATTEMPT_DIR=attempts))
         after = open(os.path.join(self.tmp, 'match_live.json'), 'rb').read()
-        # 2026-12-11 (parent): a refused build records the refusal on the file it protected, so the file cannot come
-        # back byte-identical - that byte equality is what made a frozen feed look untouched. What the guard promises
-        # is unchanged and is asserted here in full, in the same test as the record: every published value comes back
-        # the same, and the one thing the write may add is the record saying the build was held back.
         before_doc = json.loads(self.before.decode('utf-8'))
         after_doc = json.loads(after.decode('utf-8'))
-        attempt = after_doc.pop('write_attempt', None)
+        self.assertNotIn('write_attempt', after_doc,
+                         'a run log is back inside the published file: the record belongs beside it')
+        attempt = None
+        record_path = os.path.join(attempts, 'match_live.json')
+        if os.path.exists(record_path):
+            attempt = json.load(open(record_path, encoding='utf-8'))
         self.assertEqual(after_doc, before_doc,
                          'the offline rebuild rewrote the published live file: %d rows became %s'
                          % (published, (after_doc.get('rows') or '') and len(after_doc['rows'])))
-        self.assertIsNotNone(attempt, 'the refusal left no record on the published file')
+        self.assertIsNotNone(attempt, 'the refusal left no record beside the published file')
         self.assertTrue(attempt.get('refused'), 'the record does not say the build was refused')
         self.assertGreater(attempt.get('refusals') or 0, 0)
         self.assertEqual(run.returncode, 1, 'the refusal did not fail the run: %s' % run.stdout[-800:])

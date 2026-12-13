@@ -30,6 +30,21 @@ fresh pull could match.
    take a fresh copy from the API, commit it here, move the now-deployed patch out of `pending/`, and
    update `madrid-live.meta.json` (`sha256`, `bytes`, `modules`, `taken_at_utc`, and the superseded entry).
 
+4. **Do not call a deploy failed before four minutes.** The edge keeps serving the previous build for
+   **3-5 minutes** after a `PUT` answers 200, and `/debug`'s `build` tag is the only thing that proves which
+   build is running. Measured twice on 2026-12-13: the 18:41:10Z upload was still answering
+   `2026-12-13T19:28Z#waaz-is-served` at 18:43 and first answered the new tag at 18:46:13Z (5:03); the
+   18:49:29Z upload was still answering the previous tag at 18:52 and first answered
+   `2026-12-13T20:49Z#files-503-on-failed-audit` at 18:53:20Z (3:51). Reading the old tag as "the deploy did
+   not happen" is how a successful deploy gets re-uploaded, and a second upload of an older body is how a fix
+   disappears. Wait four minutes, then read the tag.
+
+   Two mechanics that cost a failed upload each, learned the same day: the module parts need
+   `Content-Disposition: form-data; name="worker.js"; filename="worker.js"` - without the `filename` the API
+   answers `Uncaught Error: No such module: worker.js` - and the `metadata` part must come first with
+   `main_module: worker.js`, the `HUB` and `LIVE` bindings, `keep_bindings: ["secret_text"]` and
+   `compatibility_date: 2025-01-01`.
+
 Only the publisher deploys this worker. Any other lane that needs a change sends a patch; it does not
 deploy. A fix that disappears in the next deploy from an older local copy is worse than no fix, because
 nobody goes looking for it again.

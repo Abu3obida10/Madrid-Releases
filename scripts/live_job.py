@@ -522,6 +522,8 @@ def reread_null_scores(rows, fetch, sleep, pause, offline=False):
 # published states that mean "not over", and they are what makes the window follow the state instead of the clock.
 UNSETTLED_STATES = ('delayed', 'live')
 UNSETTLED_WINDOW_HOURS = 6   # the same outer bound the live worker uses for a schedule-built row
+# the worker's own window before it stops calling a fixture delayed
+DELAYED_MAX_MINUTES = 180
 
 
 def in_window(m, prev, now, only=None, mid=None):
@@ -543,6 +545,13 @@ def in_window(m, prev, now, only=None, mid=None):
     prev = prev or {}
     unsettled = (str(prev.get('status') or '') in UNSETTLED_STATES
                  or str(prev.get('status_note') or '') == 'delayed')
+    if not unsettled:
+        return False
+    # Owner 2026-12-13 (parent): `delayed` stops being true 180 minutes after the kickoff was due - the same window
+    # the worker uses before it marks a row unknown. Past it the row is not unsettled any more, so it is not read
+    # again on the strength of a word that cannot still be true; it falls back to the plain schedule window.
+    if str(prev.get('status_note') or '') == 'delayed':
+        return bool(now - dt.timedelta(minutes=DELAYED_MAX_MINUTES) <= ko <= now)
     return bool(unsettled and now - dt.timedelta(hours=UNSETTLED_WINDOW_HOURS) <= ko <= now)
 
 

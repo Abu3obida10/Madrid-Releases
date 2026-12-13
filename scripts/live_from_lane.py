@@ -431,9 +431,40 @@ def void_state(t):
 DELAYED_STATUSES = ('DELAYED', 'DELAY')
 
 
-def lane_status(st):
+# Owner 2026-12-13 (parent): the worker stops calling a fixture delayed after 180 minutes and marks it unknown.
+# This mirror kept writing `scheduled`/`delayed` for ever, so the worker received a lie and cleaned it up instead of
+# receiving the truth - and one defence in front of a source that lies is the same row repaired 24 times a day.
+DELAYED_MAX_MINUTES = 180
+DELAYED_PASSED_REASON = ('the lane still reports the kick-off as delayed %d minutes after it was due, and a fixture '
+                         'is not "about to start" three hours late: the row stops repeating the source word and says '
+                         'the state is unknown' % DELAYED_MAX_MINUTES)
+
+
+def delayed_window_passed(row, now_iso):
+    """Whether a delayed row is past the window in which that word can still be true."""
+    kickoff = parse_utc(row.get('kickoff_utc'))
+    now = parse_utc(now_iso)
+    if kickoff is None or now is None:
+        return False
+    return (now - kickoff) >= dt.timedelta(minutes=DELAYED_MAX_MINUTES)
+
+
+def clear_status_fields(row):
+    """Drop the descriptive fields a previous state wrote, at the moment the state changes.
+
+    Owner 2026-12-13 (parent): `status_note`, `status_reason` and their kind describe a state; one that outlives it
+    is a lie that arrives later. The row keeps no note it can no longer stand behind.
+    """
+    for field in ('status_note', 'status_reason'):
+        row.pop(field, None)
+    return row
+
+
+def lane_status(st, row=None, now_iso=None):
     """(status, status_note) for a lane status word, or None when this mirror has no mapping for it."""
     if str(st or '').strip().upper() in DELAYED_STATUSES:
+        if row is not None and delayed_window_passed(row, now_iso):
+            return 'unknown', 'delayed_window_passed'
         return 'scheduled', 'delayed'
     return None
 
@@ -1096,6 +1127,7 @@ def apply_lane(live, lane, now_iso):
             # not FT and not live: the fixture did not happen as scheduled, so the row says that and keeps
             # no minute and no score from it
             row['status'], row['minute'] = st.lower(), None
+            clear_status_fields(row)
             row['score_is_current'] = False
             if stamp_change(row, before, now_iso):
                 changed += 1
@@ -1103,6 +1135,11 @@ def apply_lane(live, lane, now_iso):
             continue
         if st == 'FT':
             row['status'], row['minute'] = 'finished', None
+            # Owner 2026-12-13 (parent): a descriptive field that outlives the state it describes is a lie that
+            # arrives later. Measured on the served file: a finished row still carried `status_note: delayed`, so it
+            # said two opposite things at once and a reader saw «متأجل» on a match that ended hours ago. The note and
+            # the reason go in the same line the status changes, never in a later pass.
+            clear_status_fields(row)
         elif st in ('LIVE', 'HT'):
             # 2026-12-12 (owner): `minute` is a number field and the app reads it with `toIntOrNull()`, so "18'"
             # read as null and the card lost its clock the moment the tick aged past its two-minute window. The
@@ -1125,10 +1162,16 @@ def apply_lane(live, lane, now_iso):
                               'note': 'derived by this mirror from the lane status turning HT; the source reports a '
                                       'status, not an event'})
                 row['derived_markers'] = marks
-        elif lane_status(st):
-            # the lane said the kick-off is delayed: the fixture is scheduled and the source's own word is kept
-            row['status'], row['minute'] = lane_status(st)[0], None
-            row['status_note'] = lane_status(st)[1]
+        elif lane_status(st, row, now_iso):
+            # the lane said the kick-off is delayed: the fixture is scheduled and the source's own word is kept -
+            # until the window in which "delayed" can still be true has passed, and then the row says it is unknown.
+            _lane_status = lane_status(st, row, now_iso)
+            row['status'], row['minute'] = _lane_status[0], None
+            row['status_note'] = _lane_status[1]
+            if _lane_status[1] == 'delayed_window_passed':
+                row['status_reason'] = DELAYED_PASSED_REASON
+            else:
+                row.pop('status_reason', None)
             # a fixture that has not kicked off has no score to take: the lane prints 0-0 for it and that 0-0 is not
             # a result. It stops here rather than falling through to the score block below.
             if stamp_change(row, before, now_iso):

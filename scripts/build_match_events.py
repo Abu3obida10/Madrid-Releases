@@ -867,6 +867,23 @@ def age_minutes(stamp, now):
         return None
 
 
+def rows_still_due(candidates, merged_rows, now, validity_hours):
+    """How many candidates this run did not leave in a state that satisfies the validity window.
+
+    Owner 2026-12-13 (parent): a run that stops at a time budget and says nothing about what is left is a permanent
+    tail nobody can see. Measured on the served file at 2026-12-13T12:48Z: 355 rows, 36 built in the run, and no
+    number anywhere saying how many were still waiting.
+    """
+    left = 0
+    for m in candidates or []:
+        key = m.get('match_key')
+        row = (merged_rows or {}).get(key) or {}
+        age = age_minutes(row.get('read_at_utc'), now)
+        if age is None or age > validity_hours * 60.0:
+            left += 1
+    return left
+
+
 def order_candidates(todo, old_rows, state, now, validity_hours):
     """The order this run reads in: the rows the cursor has not reached yet, then the rows that aged out.
 
@@ -985,6 +1002,9 @@ def main(argv=None):
     old_rows = {r['match_key']: r for r in old.get('matches') or [] if r.get('match_key')}
     state = load_state(a.state)
     todo, due_by_age = order_candidates(todo, old_rows, state, now, a.validity_hours)
+    # the list before the cap: `rows_remaining` is a count of the work this run did NOT reach, and a count taken
+    # after the cap can never be larger than the cap - which is how a 100 second budget hides a tail forever.
+    all_candidates = list(todo)
     todo = todo[:a.limit]
     cache = {}
     built, skipped, fresh = [], [], 0
@@ -1135,6 +1155,13 @@ def main(argv=None):
     report['cursor'] = state.get('cursor')
     report['cursor_saved'] = state_saved
     report['due_by_age'] = due_by_age
+    # 2026-12-13 (parent): the three numbers a capped run owes its reader.
+    report['rows_this_run'] = len(built)
+    report['rows_remaining'] = rows_still_due(all_candidates, merged, now, a.validity_hours)
+    report['cursor_at'] = state.get('cursor')
+    print('events rows: this run %d · remaining %d · cursor at %s (candidates %d, due by age %d)'
+          % (report['rows_this_run'], report['rows_remaining'], report['cursor_at'], len(all_candidates),
+             due_by_age))
     report['read_this_run'] = [r['match_key'] for r in built]
     _goals = [e for m in doc['matches'] for e in (m.get('events') or []) if e.get('type') == 'goal']
     report['goals'] = len(_goals)
@@ -1162,6 +1189,11 @@ def main(argv=None):
         print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten)'
               % (json.dumps(_glyph['before'], ensure_ascii=False), json.dumps(_glyph['after'], ensure_ascii=False),
                  _glyph['changed_strings']))
+        # 2026-12-13 (parent): the three numbers ride on the published file as well as the report, so the tail is
+        # visible to whoever reads the served document instead of only to the run's own log.
+        doc.setdefault('counts', {}).update(rows_this_run=report.get('rows_this_run'),
+                                            rows_remaining=report.get('rows_remaining'),
+                                            cursor_at=report.get('cursor_at'))
         json.dump(doc, f, ensure_ascii=False, indent=1)
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)

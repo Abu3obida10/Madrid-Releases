@@ -1,393 +1,10 @@
---974c15cdd6d332de8204a3c87923bd3bc04cf3ec0688679b8ee7346592cf
-Content-Disposition: form-data; name="detail.js"
-
-// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
-// No network, no state. worker.js owns scheduling and storage.
-
-export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
-// 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
-export function isMajor(id, name) {
-  if (MAJOR_IDS.has(+id)) return true;
-  const n = String(name || '');
-  if (/^Egypt.*Premier League/i.test(n)) return true; // kept as a fallback only: real display name is "Premier League", never matches
-  if (/^(UEFA )?Champions League/i.test(n)) return true;
-  return false;
-}
-
-export function photoUrl(athleteId, imageVersion) {
-  if (!athleteId || imageVersion == null) return null;
-  return 'https://imagecache.365scores.com/image/upload/v' + imageVersion + '/Athletes/' + athleteId;
-}
-
-// Parse one 365 game-detail response (lineups=true).
-// Returns {lineup:{home,away}|null, cards:[], subs:[], pl:{id:{name,aid,iv}}} or null.
-export function parseDetail(j) {
-  const g = j && j.game; if (!g) return null;
-  const mem = {};
-  for (const m of g.members || []) mem[m.id] = { id: m.id, name: m.name || null, short_name: m.shortName || null, number: m.jerseyNumber ?? null, aid: m.athleteId || null, iv: m.imageVersion ?? null };
-  const pl = {}; const use = id => { const p = mem[id]; if (p) pl[id] = { name: p.name, aid: p.aid, iv: p.iv }; return p; };
-  const lineup = {}; let any = false;
-  for (const side of ['home', 'away']) {
-    const c = g[side + 'Competitor']; const lu = c && c.lineups; if (!lu || !Array.isArray(lu.members)) continue;
-    const starters = [], bench = [];
-    for (const x of lu.members) {
-      const p = use(x.id); if (!p) continue;
-      const base = { id: p.id, name: p.name, short_name: p.short_name, number: p.number, position: (x.position && x.position.name) || null, aid: p.aid, iv: p.iv };
-      if (x.statusText === 'Starting') { const y = x.yardFormation || {}; starters.push({ ...base, x: y.fieldSide ?? null, y: y.fieldLine ?? null }); }
-      else if (x.statusText === 'Substitute') bench.push(base);
-    }
-    if (starters.length) { any = true; lineup[side] = { formation: lu.formation || null, is_probable: !!lu.isProbable, status: lu.status || null, starters, bench }; }
-  }
-  const hid = g.homeCompetitor && g.homeCompetitor.id, aid = g.awayCompetitor && g.awayCompetitor.id;
-  const cards = [], subs = [], goals = [], vars = [];
-  for (const e of g.events || []) {
-    const et = e.eventType || {}; const nm = String(et.name || '');
-    const team = e.competitorId === hid ? 'home' : (e.competitorId === aid ? 'away' : null);
-    if (!team) continue;
-    const base = { seq: e.order ?? e.num ?? null, minute: typeof e.gameTime === 'number' ? Math.floor(e.gameTime) : null, team };
-    if (e.addedTime > 0) base.added = e.addedTime;
-    if (et.id === 1) { const as = e.extraPlayers && e.extraPlayers[0]; use(e.playerId); if (as) use(as); goals.push({ ...base, player_id: e.playerId ?? null, assist_id: as ?? null }); continue; }
-    // 365 marks a disallowed goal as eventType.id 11 ("Goal Disallowed") with subTypeId 25 / subTypeName "Var"
-    // (checked against gameId 4741965, Man Utd x Coventry 2026-12-05, the 43' goal). The event carries NO playerId
-    // at all, so nothing here can name a player. Only subTypeId 25 is evidenced, so the label 365 sends is passed
-    // through as reason_ar rather than mapped to a guess; an unknown subtype still surfaces with its own label.
-    if (et.id === 11 || /disallow/i.test(nm)) { vars.push({ ...base, label: et.name ?? null, reason_ar: et.subTypeName ?? null, sub_type_id: et.subTypeId ?? null, player_id: e.playerId ?? null }); continue; }
-    // 365 answers in Arabic here (langId=27), so `eventType.name` is «إنذار» / «طرد» and the
-    // /card/i test below never matched: measured on the served live_ticks.json, 226 fixtures that
-    // the event book records 958 cards for carried zero cards in the tick. The id is the
-    // language-proof key, and it is the same map the event book uses
-    // (scripts/build_match_events.py: 2 yellow, 3 red, 1000 substitution). The name test stays as
-    // the fallback for the English payloads (langId=1) the same module also parses - it never runs
-    // for id 2 or 3, so the Arabic text cannot decide a card here. A second booking arrives as id 3
-    // and renders red: the difference between a second yellow and a straight red is visual only,
-    // and 365's id map carries no separate value for it.
-    if (et.id === 2 || et.id === 3 || /card/i.test(nm)) {
-      const type = et.id === 3 ? 'red' : (et.id === 2 ? 'yellow'
-        : (/second/i.test(nm) ? 'second_yellow' : (/red/i.test(nm) ? 'red' : (/yellow/i.test(nm) ? 'yellow' : null))));
-      if (!type) continue;
-      use(e.playerId); cards.push({ ...base, type, player_id: e.playerId ?? null });
-    } else if (et.id === 1000 || /^substitution$/i.test(nm)) {
-      // playerId is the player coming on, extraPlayers[0] the player going off (checked against the lineup of a real match)
-      const out = e.extraPlayers && e.extraPlayers[0];
-      use(e.playerId); use(out); subs.push({ ...base, in_id: e.playerId ?? null, out_id: out ?? null });
-    }
-  }
-  return { lineup: any ? lineup : null, cards, subs, goals, vars, pl };
-}
-
-// Join live goal events to the static scorer rows.
-// evs: goal events (any order, cancelled ones excluded by the caller). rows: scorers for the match.
-// Returns Map(seq -> {name, photo, assist}) only for events matched with confidence.
-export function resolveGoals(evs, rows) {
-  const out = new Map();
-  for (const team of ['home', 'away']) {
-    const a = evs.filter(e => e.team === team).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.seq - y.seq);
-    const b = rows.filter(r => r.side === team && r.type !== 'disallowed' && r.type != null && r.name)
-      .map((r, i) => ({ ...r, i })).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.i - y.i);
-    const ok = r => !r.unverified;
-    if (a.length && a.length === b.length) {
-      a.forEach((e, n) => { const r = b[n]; if (ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3) out.set(e.seq, { name: r.name, photo: r.photo || null, assist: r.assist || null }); });
-    } else if (a.length) {
-      const used = new Set();
-      for (const e of a) {
-        const c = b.filter(r => !used.has(r.i) && ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3);
-        if (c.length === 1) { used.add(c[0].i); out.set(e.seq, { name: c[0].name, photo: c[0].photo || null, assist: c[0].assist || null }); }
-      }
-    }
-  }
-  return out;
-}
-
-// compact rows kept in state
-export function compactRows(scorers) {
-  return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
-}
-
---974c15cdd6d332de8204a3c87923bd3bc04cf3ec0688679b8ee7346592cf
-Content-Disposition: form-data; name="livescore.js"
-
-// livescore.js - LiveScore as an independent source for status, minute and score.
-// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
-// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
-// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
-// No inferred identity: an unmatched row stays unmatched.
-
-const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
-
-export function normName(s){
-  let x = String(s || '');
-  try { x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
-  x = x.replace(/\u0131/g,'i').replace(/\u00f8/g,'o').replace(/\u00df/g,'ss').replace(/\u0111/g,'d');
-  x = x.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
-  return x.split(/\s+/).filter(t => t && !STOP.has(t)).join(' ');
-}
-
-function ratio(a,b){
-  if (a === b) return 1;
-  const m = a.length, n = b.length;
-  if (!m || !n) return 0;
-  const d = new Array(n+1); for (let j=0;j<=n;j++) d[j]=j;
-  for (let i=1;i<=m;i++){ let prev=d[0]; d[0]=i;
-    for (let j=1;j<=n;j++){ const tmp=d[j]; d[j]=Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev=tmp; } }
-  return 1 - d[n]/Math.max(m,n);
-}
-function nameEq(a,b){
-  if (!a || !b) return false;
-  if (a === b || a.includes(b) || b.includes(a)) return true;
-  return ratio(a,b) > 0.85;
-}
-
-// arabic -> set(latin), built from team_canon teams[] and ys_names teams{lat:ar}
-export function buildIndex(teamCanon, ysNames){
-  const ar2lat = new Map();
-  const add = (ar, lat) => { const a = String(ar||'').trim(), l = normName(lat); if (!a || !l) return;
-    if (!ar2lat.has(a)) ar2lat.set(a, new Set()); ar2lat.get(a).add(l); };
-  for (const t of (teamCanon && teamCanon.teams) || []){
-    for (const a of t.names_ar || []) for (const l of t.names_latin || []) add(a, l);
-  }
-  for (const [lat, ar] of Object.entries((ysNames && ysNames.teams) || {})) if (typeof ar === 'string') add(ar, lat);
-  const byCid = new Map();
-  for (const t of (teamCanon && teamCanon.teams) || []) byCid.set(t.cid, t);
-  return { ar2lat, byCid };
-}
-
-function latinFor(idx, cid, arName){
-  const out = new Set();
-  const t = idx.byCid.get(cid);
-  for (const l of (t && t.names_latin) || []){ const n = normName(l); if (n) out.add(n); }
-  if (arName && idx.ar2lat.has(String(arName).trim())) for (const n of idx.ar2lat.get(String(arName).trim())) out.add(n);
-  return out;
-}
-
-const EPS_NS = new Set(['NS','Postp.','Canc.','Abn.','Awrd.']);
-export function parseEps(eps){
-  const s = String(eps == null ? '' : eps).trim();
-  if (!s) return { status: null, minute: null };
-  if (/^FT$/i.test(s) || /^AET$/i.test(s) || /^FT.?Pen/i.test(s) || /^AP$/i.test(s)) return { status: 'FT', minute: null };
-  if (/^HT$/i.test(s)) return { status: 'HT', minute: null };
-  if (/^Pen/i.test(s)) return { status: 'penalties', minute: null };
-  if (/^2nd Half$/i.test(s)) return { status: 'LIVE', minute: null };
-  if (EPS_NS.has(s)) return { status: 'not_started', minute: null };
-  const m = /^(\d{1,3})(?:\+(\d{1,2}))?'?$/.exec(s);
-  if (m) return { status: 'LIVE', minute: Number(m[1]) + (m[2] ? Number(m[2]) : 0) };
-  return { status: null, minute: null };
-}
-
-// minute is only carried when it is consistent with the kickoff (spec 4)
-export function minuteConsistent(minute, koMs, nowMs, status){
-  if (minute == null) return null;
-  const elapsedMin = Math.floor((nowMs - koMs) / 60000);
-  if (elapsedMin < 0) return null;
-  let allowance = 15;                                  // half time
-  if (elapsedMin > 45 + 15) allowance = 15 + 15;       // second half plus the break
-  if (minute > elapsedMin + 2) return null;            // a clock ahead of the wall clock
-  if (minute < elapsedMin - 45 - allowance) return null;
-  if (status === 'penalties' || status === 'FT') return null;
-  return minute;
-}
-
-// rows: [{key, ko, home, away, har, aar}]  events: LiveScore Events[]
-export function resolve(rows, events, idx, nowMs){
-  const byKey = new Map();
-  const cand = [];
-  for (const e of events || []){
-    let koMs = null; const esd = String(e.Esd || '');
-    if (esd.length >= 14){
-      koMs = Date.UTC(+esd.slice(0,4), +esd.slice(4,6)-1, +esd.slice(6,8), +esd.slice(8,10), +esd.slice(10,12), +esd.slice(12,14));
-    }
-    if (!koMs) continue;
-    const hn = normName((e.T1 && e.T1[0] && e.T1[0].Nm) || '');
-    const an = normName((e.T2 && e.T2[0] && e.T2[0].Nm) || '');
-    if (!hn || !an) continue;
-    cand.push({ e, koMs, hn, an });
-  }
-  for (const r of rows){
-    const parts = String(r.key || '').split('|');
-    const cidH = 'ys:' + String(parts[2] || '').replace(/^ys:/,'');
-    const cidA = 'ys:' + String(parts[3] || '').replace(/^ys:/,'');
-    const hSet = latinFor(idx, cidH, r.har), aSet = latinFor(idx, cidA, r.aar);
-    if (!hSet.size || !aSet.size) continue;
-    const hits = cand.filter(c => Math.abs(c.koMs - r.ko) <= 10*60000
-      && [...hSet].some(x => nameEq(x, c.hn)) && [...aSet].some(x => nameEq(x, c.an)));
-    if (hits.length !== 1) continue;                    // ambiguous or absent: no row
-    const e = hits[0].e, p = parseEps(e.Eps);
-    const minute = minuteConsistent(p.minute, r.ko, nowMs, p.status);
-    byKey.set(r.key, {
-      status: p.status, minute, minute_state: minute == null ? 'not_reported' : 'reported',
-      status_word: String(e.Eps == null ? '' : e.Eps),
-      // Tr excludes the shootout (Mali U17: Tr 2-2 with Trp 5-4), Trp is the shootout itself. Both are published
-      // numbers, so neither is derived from the other and neither is inferred from the other.
-      score: [Number(e.Tr1), Number(e.Tr2)],
-      pen: (e.Trp1 != null && e.Trp2 != null && e.Trp1 !== '' && e.Trp2 !== '') ? [Number(e.Trp1), Number(e.Trp2)] : null,
-      kickoff_utc: new Date(hits[0].koMs).toISOString(),
-      home_latin: (e.T1 && e.T1[0] && e.T1[0].Nm) || null, away_latin: (e.T2 && e.T2[0] && e.T2[0].Nm) || null
-    });
-  }
-  return byKey;
-}
-
---974c15cdd6d332de8204a3c87923bd3bc04cf3ec0688679b8ee7346592cf
-Content-Disposition: form-data; name="parse.js"
-
-export function norm(s){
-  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
-   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
-  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
-  return s;
-}
-const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
-const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
-const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
-const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
-const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
-const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
-const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
-function parse(text){
-  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
-  if(!sc) return {goal:false,why:'no-bracket-score'};
-  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
-  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
-  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
-  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
-  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
-  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
-  let team=null,opp=null;
-  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
-  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
-  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
-  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
-}
-export function parse2(text){
-  const r=parse(text); if(r.goal) return r;
-  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
-  const m=flat.match(LATIN);
-  if(m&&!NEG.test(n)){
-    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
-    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
-  }
-  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
-    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
-  return {goal:false,why:r.why};
-}
-export function key(s){
-  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
-  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
-  return s.trim();
-}
-function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
-export function sim(a,b){
-  if(!a||!b) return 0; if(a===b) return 1;
-  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
-  const sub=(x,y)=>[...x].every(t=>y.has(t));
-  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
-  return 1-lev(a,b)/Math.max(a.length,b.length);
-}
-// fx: [{key, home, away}] already key()'d
-export function attribute(team,opp,fx,thr=0.85){
-  const kt=key(team),ko=key(opp); let best=null,cands=0;
-  for(const f of fx){
-    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
-    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
-  }
-  return (best&&cands===1)?best:null;
-}
-const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
-const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
-const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
-const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
-const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
-const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
-export function classifyNews(text){
-  const t=norm(text||'');
-  if(RE_NONSPORT.test(t)) return 'other';
-  if(RE_INJURY.test(t)) return 'injury';
-  if(RE_TRANSFER.test(t)) return 'transfer';
-  if(RE_LINEUP.test(t)) return 'lineup';
-  if(RE_ANNOUNCE.test(t)) return 'announcement';
-  if(RE_SPORT.test(t)) return 'announcement';
-  return 'other';
-}
-
---974c15cdd6d332de8204a3c87923bd3bc04cf3ec0688679b8ee7346592cf
-Content-Disposition: form-data; name="rss.js"
-
-// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
-// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
-// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
-
-export const RSS_FEEDS = [
-  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
-  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
-  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
-];
-
-const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
-
-// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
-export function parseArabicDate(s){
-  if(!s) return NaN;
-  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
-  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
-  if(!m) return NaN;
-  const mon=AR_MONTHS[m[2]];
-  if(mon===undefined) return NaN;
-  let hh=+m[4]; const ap=m[7];
-  if(ap==='ص'&&hh===12) hh=0;
-  if(ap==='م'&&hh<12) hh+=12;
-  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
-}
-
-export function unesc(s){
-  return String(s||'')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
-    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
-    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
-    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
-    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
-}
-
-function tag(block,name){
-  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
-  return m?unesc(m[1]):'';
-}
-
-export function parseRss(xml, feed){
-  const out=[];
-  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
-  for(const b of blocks){
-    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
-    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
-    let t=Date.parse(raw);
-    if(!isFinite(t)) t=parseArabicDate(raw);
-    if(!title||!isFinite(t)) continue;
-    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
-      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
-      link:link||'', raw_date:raw });
-  }
-  return out;
-}
-
-export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
-  const all=[];
-  await Promise.all(RSS_FEEDS.map(async f=>{
-    try{
-      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
-      if(r.status!==200) return;
-      const xml=await r.text();
-      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
-    }catch(e){}
-  }));
-  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
-}
-
---974c15cdd6d332de8204a3c87923bd3bc04cf3ec0688679b8ee7346592cf
+--25fca7cdfff2d42b8b8455224e9373b114aa506d1ccd95aae80901518bf6
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
 
---974c15cdd6d332de8204a3c87923bd3bc04cf3ec0688679b8ee7346592cf
+
+--25fca7cdfff2d42b8b8455224e9373b114aa506d1ccd95aae80901518bf6
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -572,8 +189,9 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T10:48Z#cards-by-id+challenge-every-time';
+const BUILD='2026-12-13T11:37Z#ml-base-after-__b+cards-merge';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
+const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
 // body so an unchanged decision set does not re-serialise 8 MB on every request.
@@ -715,7 +333,7 @@ export class Hub{
     }
     if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {live_rows:__lv.length,live_rows_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),challenges:(this.st.ysChalN||0),cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {live_rows:__lv.length,live_rows_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),challenges:(this.st.ysChalN||0),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
     // path the DO did not know, under a JSON content-type - so a missing file was a silent success for anything
     // that only read the status code, and a JSON parse error for anything that read the body. The root keeps a
@@ -1405,6 +1023,40 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     }catch(e){ st.err.push({t:now,ch:'map365',e:'x '+String(e).slice(0,60)}); }
     finally{ this.mapBusy=false; }
   }
+  /* 2026-12-13 (parent): the cards came from 365's detail endpoint, and the worker's egress is challenged there -
+     the detail reader took 403, parked 365, and the served live_ticks.json carried zero cards on 226 fixtures the
+     event book records 784 for. detailStat.last froze at 10:53Z for the same reason. match_cards.json is our own
+     file, 204 KB, written in the same run as match_events.json, and it carries the player photo with each card.
+     Polled on the same 300 s clock as the centre; a failed read leaves the previous cards in place. */
+  async refreshCards(now){
+    if(now-(this.st.cardsAt||0)<300e3) return; this.st.cardsAt=now; this.bump('cards');
+    try{
+      const r=await fetch(CARDS_URL+'?t='+now,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(4000)});
+      if(r.status!==200) throw new Error('http '+r.status);
+      const d=await r.json();
+      if(d&&d.cards&&typeof d.cards==='object'){
+        this.st.cards=d.cards; this.st.cardsN=(d.counts||{}).cards||0;
+        /* 2026-12-13 (parent): live_ticks rows carry m.events, not row.cards, so the cards have to land there.
+           The seq sits in the 1e6 band the alerts builder already reserves for cards, so it never takes a goal's
+           number. A row whose cards the file no longer lists loses its card events, which is what a correction
+           looks like. */
+        this.st.cardsMerged=-1;
+
+      }
+    }catch(e){ this.st.err.push({t:now,ch:'cards',e:String(e).slice(0,60)}); }
+  }
+  mergeCards(){
+    const cards=this.st.cards||{}; let merged=0;
+    for(const [k,rows] of Object.entries(cards)){
+      const m=this.st.m[k]; if(!m||!Array.isArray(rows)) continue;
+      const keep=(m.events||[]).filter(e=>e.type!=='yellow_card'&&e.type!=='red_card');
+      const add=rows.map((c,i)=>({seq:1e6+i,type:c.type==='red'?'red_card':'yellow_card',
+        minute:c.minute??null,added:c.added??null,team:c.team||null,
+        player:c.player_name_ar||null,photo:c.photo||null,from:'match_cards'}));
+      m.events=keep.concat(add); merged+=add.length;
+    }
+    this.st.cardsMerged=merged;
+  }
   async refreshFx(now){
     if(now-this.st.fxAt<300e3) return; this.st.fxAt=now; this.bump('fx');
     try{ const r=await fetch(MC+'?t='+now,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)}); const d=await r.json();
@@ -1421,7 +1073,19 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          with match_live's own fields. When both carry a row and the kickoff differs, match_live's kickoff is used and the
          disagreement is logged in fx_log - never settled silently. */
       let __mlOnly=0; const __fxConf=[]; const __ix=new Map(out.map(x=>[x.key,x]));
+      /* 2026-12-13 (parent 05:11Z, approved): raw.githubusercontent.com served this worker a match_live.json 17
+         minutes old at 11:10:00Z while the same URL gave a browser 1.7 minutes old, and nothing anywhere said so -
+         the only trace was base_age_s, which reads like a stopped lane. Measured again at 11:11:07Z: the worker
+         had caught up on its own (base_age_s 72), so the staleness is intermittent, and an intermittent fault at
+         kickoff is the one that hurts. This writes a line and changes nothing else: it tells a stale copy (the
+         stamp did not advance) from a stopped lane (the stamp advanced but is still old). */
       try{ const __b=await mlBase(now); const __rows=(__b&&__b.doc&&Array.isArray(__b.doc.rows))?__b.doc.rows:[];
+      { const __mu=(__b&&__b.doc&&__b.doc.updated_at)?String(__b.doc.updated_at):null;
+        if(__mu){ const __mage=Math.max(0,now-Date.parse(__mu)); const __mseen=this.st.mlSeen||null;
+          if(__mage>5*60e3&&this.st.mlWarn!==__mu){ this.st.mlWarn=__mu;
+            this.st.err.push({t:now,ch:'match_live',e:'base '+Math.round(__mage/60000)+' min old - '+(__mseen?(__mu<=__mseen?'a stale copy was served (newest seen '+__mseen+')':'the lane has stopped writing'):'no earlier stamp to compare it with')+' | updated_at '+__mu}); }
+          if(!__mseen||__mu>__mseen) this.st.mlSeen=__mu; } }
+
         for(const r of __rows){ const k2=r&&r.match_key; if(!k2) continue; const ko2=Date.parse(r.kickoff_utc||''); if(!isFinite(ko2)) continue;
           const cur=__ix.get(k2);
           if(!cur){ const row={key:k2,ko:ko2,home:key(r.home_ar||''),away:key(r.away_ar||''),h0:(r.score_home==null?null:r.score_home),a0:(r.score_away==null?null:r.score_away),
@@ -1486,6 +1150,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     await this.pinTick(now);
     this.refreshMap(Date.now()).catch(()=>{});
     await this.refreshFx(Date.now());
+    await this.refreshCards(Date.now());
+    this.mergeCards();
     await this.detailTick(now);
     // 2026-12-06 (parent 04:01Z): scorersTick lived at the end of detailTick, behind `if(!c) return` when no
     // fixture is a detail candidate - so scorers_at froze at 22:49Z and looked like a dead lane. It is its
@@ -1657,7 +1323,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       for(const e of gs){ if(e.team==='home') h++; else if(e.team==='away') a++;
         { const gm=(e.minute==null)?null:(e.minute+(e.added||0));
         add(k+'|goal|'+e.seq,'goal',k,(gm==null?null:f.ko+gm*60e3),{minute:e.minute??null,added:e.added||null,created_basis:(gm==null?'read':'kickoff_minute'),team:e.team||null,player:e.player_name||null,assist:e.assist_name||null,state:e.state||null,score:{home:h,away:a}}); } }
-      for(const c of (row.cards||[])) add(k+'|card|'+c.seq+'|'+c.type,(c.type==='red'?'red_card':'yellow_card'),k,f.ko+((c.minute||0)+(c.added||0))*60e3,{minute:c.minute??null,team:c.team||null,player:c.player_name||null});
+      for(const [__ci,c] of ((st.cards&&st.cards[k])||row.cards||[]).entries()) add(k+'|card|'+(c.seq??__ci)+'|'+c.type,(c.type==='red'?'red_card':'yellow_card'),k,f.ko+((c.minute||0)+(c.added||0))*60e3,{minute:c.minute??null,team:c.team||null,player:c.player_name||c.player_name_ar||null,photo:c.photo||null});
       for(const s of (row.subs||[])) add(k+'|sub|'+s.seq,'substitution',k,f.ko+((s.minute||0)+(s.added||0))*60e3,{minute:s.minute??null,team:s.team||null,player:(s.in&&s.in.name)||null,player_out:(s.out&&s.out.name)||null});
       if(row.status==='HT'||row.minute>=46||row.status==='FT') add(k+'|ht','half_time',k,f.ko+45*60e3);
       if(row.minute>=46||row.status==='FT') add(k+'|2h','second_half',k,f.ko+46*60e3);
@@ -3138,4 +2804,393 @@ async function liveRoutes(req, env, u) {
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
 
---974c15cdd6d332de8204a3c87923bd3bc04cf3ec0688679b8ee7346592cf--
+
+--25fca7cdfff2d42b8b8455224e9373b114aa506d1ccd95aae80901518bf6
+Content-Disposition: form-data; name="detail.js"
+
+// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
+// No network, no state. worker.js owns scheduling and storage.
+
+export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
+// 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
+export function isMajor(id, name) {
+  if (MAJOR_IDS.has(+id)) return true;
+  const n = String(name || '');
+  if (/^Egypt.*Premier League/i.test(n)) return true; // kept as a fallback only: real display name is "Premier League", never matches
+  if (/^(UEFA )?Champions League/i.test(n)) return true;
+  return false;
+}
+
+export function photoUrl(athleteId, imageVersion) {
+  if (!athleteId || imageVersion == null) return null;
+  return 'https://imagecache.365scores.com/image/upload/v' + imageVersion + '/Athletes/' + athleteId;
+}
+
+// Parse one 365 game-detail response (lineups=true).
+// Returns {lineup:{home,away}|null, cards:[], subs:[], pl:{id:{name,aid,iv}}} or null.
+export function parseDetail(j) {
+  const g = j && j.game; if (!g) return null;
+  const mem = {};
+  for (const m of g.members || []) mem[m.id] = { id: m.id, name: m.name || null, short_name: m.shortName || null, number: m.jerseyNumber ?? null, aid: m.athleteId || null, iv: m.imageVersion ?? null };
+  const pl = {}; const use = id => { const p = mem[id]; if (p) pl[id] = { name: p.name, aid: p.aid, iv: p.iv }; return p; };
+  const lineup = {}; let any = false;
+  for (const side of ['home', 'away']) {
+    const c = g[side + 'Competitor']; const lu = c && c.lineups; if (!lu || !Array.isArray(lu.members)) continue;
+    const starters = [], bench = [];
+    for (const x of lu.members) {
+      const p = use(x.id); if (!p) continue;
+      const base = { id: p.id, name: p.name, short_name: p.short_name, number: p.number, position: (x.position && x.position.name) || null, aid: p.aid, iv: p.iv };
+      if (x.statusText === 'Starting') { const y = x.yardFormation || {}; starters.push({ ...base, x: y.fieldSide ?? null, y: y.fieldLine ?? null }); }
+      else if (x.statusText === 'Substitute') bench.push(base);
+    }
+    if (starters.length) { any = true; lineup[side] = { formation: lu.formation || null, is_probable: !!lu.isProbable, status: lu.status || null, starters, bench }; }
+  }
+  const hid = g.homeCompetitor && g.homeCompetitor.id, aid = g.awayCompetitor && g.awayCompetitor.id;
+  const cards = [], subs = [], goals = [], vars = [];
+  for (const e of g.events || []) {
+    const et = e.eventType || {}; const nm = String(et.name || '');
+    const team = e.competitorId === hid ? 'home' : (e.competitorId === aid ? 'away' : null);
+    if (!team) continue;
+    const base = { seq: e.order ?? e.num ?? null, minute: typeof e.gameTime === 'number' ? Math.floor(e.gameTime) : null, team };
+    if (e.addedTime > 0) base.added = e.addedTime;
+    if (et.id === 1) { const as = e.extraPlayers && e.extraPlayers[0]; use(e.playerId); if (as) use(as); goals.push({ ...base, player_id: e.playerId ?? null, assist_id: as ?? null }); continue; }
+    // 365 marks a disallowed goal as eventType.id 11 ("Goal Disallowed") with subTypeId 25 / subTypeName "Var"
+    // (checked against gameId 4741965, Man Utd x Coventry 2026-12-05, the 43' goal). The event carries NO playerId
+    // at all, so nothing here can name a player. Only subTypeId 25 is evidenced, so the label 365 sends is passed
+    // through as reason_ar rather than mapped to a guess; an unknown subtype still surfaces with its own label.
+    if (et.id === 11 || /disallow/i.test(nm)) { vars.push({ ...base, label: et.name ?? null, reason_ar: et.subTypeName ?? null, sub_type_id: et.subTypeId ?? null, player_id: e.playerId ?? null }); continue; }
+    // 365 answers in Arabic here (langId=27), so `eventType.name` is «إنذار» / «طرد» and the
+    // /card/i test below never matched: measured on the served live_ticks.json, 226 fixtures that
+    // the event book records 958 cards for carried zero cards in the tick. The id is the
+    // language-proof key, and it is the same map the event book uses
+    // (scripts/build_match_events.py: 2 yellow, 3 red, 1000 substitution). The name test stays as
+    // the fallback for the English payloads (langId=1) the same module also parses - it never runs
+    // for id 2 or 3, so the Arabic text cannot decide a card here. A second booking arrives as id 3
+    // and renders red: the difference between a second yellow and a straight red is visual only,
+    // and 365's id map carries no separate value for it.
+    if (et.id === 2 || et.id === 3 || /card/i.test(nm)) {
+      const type = et.id === 3 ? 'red' : (et.id === 2 ? 'yellow'
+        : (/second/i.test(nm) ? 'second_yellow' : (/red/i.test(nm) ? 'red' : (/yellow/i.test(nm) ? 'yellow' : null))));
+      if (!type) continue;
+      use(e.playerId); cards.push({ ...base, type, player_id: e.playerId ?? null });
+    } else if (et.id === 1000 || /^substitution$/i.test(nm)) {
+      // playerId is the player coming on, extraPlayers[0] the player going off (checked against the lineup of a real match)
+      const out = e.extraPlayers && e.extraPlayers[0];
+      use(e.playerId); use(out); subs.push({ ...base, in_id: e.playerId ?? null, out_id: out ?? null });
+    }
+  }
+  return { lineup: any ? lineup : null, cards, subs, goals, vars, pl };
+}
+
+// Join live goal events to the static scorer rows.
+// evs: goal events (any order, cancelled ones excluded by the caller). rows: scorers for the match.
+// Returns Map(seq -> {name, photo, assist}) only for events matched with confidence.
+export function resolveGoals(evs, rows) {
+  const out = new Map();
+  for (const team of ['home', 'away']) {
+    const a = evs.filter(e => e.team === team).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.seq - y.seq);
+    const b = rows.filter(r => r.side === team && r.type !== 'disallowed' && r.type != null && r.name)
+      .map((r, i) => ({ ...r, i })).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.i - y.i);
+    const ok = r => !r.unverified;
+    if (a.length && a.length === b.length) {
+      a.forEach((e, n) => { const r = b[n]; if (ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3) out.set(e.seq, { name: r.name, photo: r.photo || null, assist: r.assist || null }); });
+    } else if (a.length) {
+      const used = new Set();
+      for (const e of a) {
+        const c = b.filter(r => !used.has(r.i) && ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3);
+        if (c.length === 1) { used.add(c[0].i); out.set(e.seq, { name: c[0].name, photo: c[0].photo || null, assist: c[0].assist || null }); }
+      }
+    }
+  }
+  return out;
+}
+
+// compact rows kept in state
+export function compactRows(scorers) {
+  return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
+}
+
+
+--25fca7cdfff2d42b8b8455224e9373b114aa506d1ccd95aae80901518bf6
+Content-Disposition: form-data; name="livescore.js"
+
+// livescore.js - LiveScore as an independent source for status, minute and score.
+// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
+// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
+// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
+// No inferred identity: an unmatched row stays unmatched.
+
+const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
+
+export function normName(s){
+  let x = String(s || '');
+  try { x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
+  x = x.replace(/\u0131/g,'i').replace(/\u00f8/g,'o').replace(/\u00df/g,'ss').replace(/\u0111/g,'d');
+  x = x.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+  return x.split(/\s+/).filter(t => t && !STOP.has(t)).join(' ');
+}
+
+function ratio(a,b){
+  if (a === b) return 1;
+  const m = a.length, n = b.length;
+  if (!m || !n) return 0;
+  const d = new Array(n+1); for (let j=0;j<=n;j++) d[j]=j;
+  for (let i=1;i<=m;i++){ let prev=d[0]; d[0]=i;
+    for (let j=1;j<=n;j++){ const tmp=d[j]; d[j]=Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev=tmp; } }
+  return 1 - d[n]/Math.max(m,n);
+}
+function nameEq(a,b){
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  return ratio(a,b) > 0.85;
+}
+
+// arabic -> set(latin), built from team_canon teams[] and ys_names teams{lat:ar}
+export function buildIndex(teamCanon, ysNames){
+  const ar2lat = new Map();
+  const add = (ar, lat) => { const a = String(ar||'').trim(), l = normName(lat); if (!a || !l) return;
+    if (!ar2lat.has(a)) ar2lat.set(a, new Set()); ar2lat.get(a).add(l); };
+  for (const t of (teamCanon && teamCanon.teams) || []){
+    for (const a of t.names_ar || []) for (const l of t.names_latin || []) add(a, l);
+  }
+  for (const [lat, ar] of Object.entries((ysNames && ysNames.teams) || {})) if (typeof ar === 'string') add(ar, lat);
+  const byCid = new Map();
+  for (const t of (teamCanon && teamCanon.teams) || []) byCid.set(t.cid, t);
+  return { ar2lat, byCid };
+}
+
+function latinFor(idx, cid, arName){
+  const out = new Set();
+  const t = idx.byCid.get(cid);
+  for (const l of (t && t.names_latin) || []){ const n = normName(l); if (n) out.add(n); }
+  if (arName && idx.ar2lat.has(String(arName).trim())) for (const n of idx.ar2lat.get(String(arName).trim())) out.add(n);
+  return out;
+}
+
+const EPS_NS = new Set(['NS','Postp.','Canc.','Abn.','Awrd.']);
+export function parseEps(eps){
+  const s = String(eps == null ? '' : eps).trim();
+  if (!s) return { status: null, minute: null };
+  if (/^FT$/i.test(s) || /^AET$/i.test(s) || /^FT.?Pen/i.test(s) || /^AP$/i.test(s)) return { status: 'FT', minute: null };
+  if (/^HT$/i.test(s)) return { status: 'HT', minute: null };
+  if (/^Pen/i.test(s)) return { status: 'penalties', minute: null };
+  if (/^2nd Half$/i.test(s)) return { status: 'LIVE', minute: null };
+  if (EPS_NS.has(s)) return { status: 'not_started', minute: null };
+  const m = /^(\d{1,3})(?:\+(\d{1,2}))?'?$/.exec(s);
+  if (m) return { status: 'LIVE', minute: Number(m[1]) + (m[2] ? Number(m[2]) : 0) };
+  return { status: null, minute: null };
+}
+
+// minute is only carried when it is consistent with the kickoff (spec 4)
+export function minuteConsistent(minute, koMs, nowMs, status){
+  if (minute == null) return null;
+  const elapsedMin = Math.floor((nowMs - koMs) / 60000);
+  if (elapsedMin < 0) return null;
+  let allowance = 15;                                  // half time
+  if (elapsedMin > 45 + 15) allowance = 15 + 15;       // second half plus the break
+  if (minute > elapsedMin + 2) return null;            // a clock ahead of the wall clock
+  if (minute < elapsedMin - 45 - allowance) return null;
+  if (status === 'penalties' || status === 'FT') return null;
+  return minute;
+}
+
+// rows: [{key, ko, home, away, har, aar}]  events: LiveScore Events[]
+export function resolve(rows, events, idx, nowMs){
+  const byKey = new Map();
+  const cand = [];
+  for (const e of events || []){
+    let koMs = null; const esd = String(e.Esd || '');
+    if (esd.length >= 14){
+      koMs = Date.UTC(+esd.slice(0,4), +esd.slice(4,6)-1, +esd.slice(6,8), +esd.slice(8,10), +esd.slice(10,12), +esd.slice(12,14));
+    }
+    if (!koMs) continue;
+    const hn = normName((e.T1 && e.T1[0] && e.T1[0].Nm) || '');
+    const an = normName((e.T2 && e.T2[0] && e.T2[0].Nm) || '');
+    if (!hn || !an) continue;
+    cand.push({ e, koMs, hn, an });
+  }
+  for (const r of rows){
+    const parts = String(r.key || '').split('|');
+    const cidH = 'ys:' + String(parts[2] || '').replace(/^ys:/,'');
+    const cidA = 'ys:' + String(parts[3] || '').replace(/^ys:/,'');
+    const hSet = latinFor(idx, cidH, r.har), aSet = latinFor(idx, cidA, r.aar);
+    if (!hSet.size || !aSet.size) continue;
+    const hits = cand.filter(c => Math.abs(c.koMs - r.ko) <= 10*60000
+      && [...hSet].some(x => nameEq(x, c.hn)) && [...aSet].some(x => nameEq(x, c.an)));
+    if (hits.length !== 1) continue;                    // ambiguous or absent: no row
+    const e = hits[0].e, p = parseEps(e.Eps);
+    const minute = minuteConsistent(p.minute, r.ko, nowMs, p.status);
+    byKey.set(r.key, {
+      status: p.status, minute, minute_state: minute == null ? 'not_reported' : 'reported',
+      status_word: String(e.Eps == null ? '' : e.Eps),
+      // Tr excludes the shootout (Mali U17: Tr 2-2 with Trp 5-4), Trp is the shootout itself. Both are published
+      // numbers, so neither is derived from the other and neither is inferred from the other.
+      score: [Number(e.Tr1), Number(e.Tr2)],
+      pen: (e.Trp1 != null && e.Trp2 != null && e.Trp1 !== '' && e.Trp2 !== '') ? [Number(e.Trp1), Number(e.Trp2)] : null,
+      kickoff_utc: new Date(hits[0].koMs).toISOString(),
+      home_latin: (e.T1 && e.T1[0] && e.T1[0].Nm) || null, away_latin: (e.T2 && e.T2[0] && e.T2[0].Nm) || null
+    });
+  }
+  return byKey;
+}
+
+
+--25fca7cdfff2d42b8b8455224e9373b114aa506d1ccd95aae80901518bf6
+Content-Disposition: form-data; name="parse.js"
+
+export function norm(s){
+  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
+   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
+  return s;
+}
+const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
+const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
+const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
+const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
+const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
+const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
+const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
+function parse(text){
+  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
+  if(!sc) return {goal:false,why:'no-bracket-score'};
+  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
+  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
+  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
+  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
+  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
+  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
+  let team=null,opp=null;
+  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
+  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
+  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
+  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
+}
+export function parse2(text){
+  const r=parse(text); if(r.goal) return r;
+  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
+  const m=flat.match(LATIN);
+  if(m&&!NEG.test(n)){
+    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
+    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
+  }
+  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
+    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
+  return {goal:false,why:r.why};
+}
+export function key(s){
+  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
+  return s.trim();
+}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+export function sim(a,b){
+  if(!a||!b) return 0; if(a===b) return 1;
+  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
+  const sub=(x,y)=>[...x].every(t=>y.has(t));
+  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
+  return 1-lev(a,b)/Math.max(a.length,b.length);
+}
+// fx: [{key, home, away}] already key()'d
+export function attribute(team,opp,fx,thr=0.85){
+  const kt=key(team),ko=key(opp); let best=null,cands=0;
+  for(const f of fx){
+    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
+    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
+  }
+  return (best&&cands===1)?best:null;
+}
+const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
+const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
+const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
+const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
+const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
+const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
+export function classifyNews(text){
+  const t=norm(text||'');
+  if(RE_NONSPORT.test(t)) return 'other';
+  if(RE_INJURY.test(t)) return 'injury';
+  if(RE_TRANSFER.test(t)) return 'transfer';
+  if(RE_LINEUP.test(t)) return 'lineup';
+  if(RE_ANNOUNCE.test(t)) return 'announcement';
+  if(RE_SPORT.test(t)) return 'announcement';
+  return 'other';
+}
+
+
+--25fca7cdfff2d42b8b8455224e9373b114aa506d1ccd95aae80901518bf6
+Content-Disposition: form-data; name="rss.js"
+
+// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
+// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
+// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
+
+export const RSS_FEEDS = [
+  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
+  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
+  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
+];
+
+const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
+
+// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
+export function parseArabicDate(s){
+  if(!s) return NaN;
+  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
+  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
+  if(!m) return NaN;
+  const mon=AR_MONTHS[m[2]];
+  if(mon===undefined) return NaN;
+  let hh=+m[4]; const ap=m[7];
+  if(ap==='ص'&&hh===12) hh=0;
+  if(ap==='م'&&hh<12) hh+=12;
+  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
+}
+
+export function unesc(s){
+  return String(s||'')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
+    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function tag(block,name){
+  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
+  return m?unesc(m[1]):'';
+}
+
+export function parseRss(xml, feed){
+  const out=[];
+  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
+  for(const b of blocks){
+    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
+    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
+    let t=Date.parse(raw);
+    if(!isFinite(t)) t=parseArabicDate(raw);
+    if(!title||!isFinite(t)) continue;
+    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
+      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
+      link:link||'', raw_date:raw });
+  }
+  return out;
+}
+
+export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
+  const all=[];
+  await Promise.all(RSS_FEEDS.map(async f=>{
+    try{
+      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
+      if(r.status!==200) return;
+      const xml=await r.text();
+      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
+    }catch(e){}
+  }));
+  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
+}
+
+
+--25fca7cdfff2d42b8b8455224e9373b114aa506d1ccd95aae80901518bf6--

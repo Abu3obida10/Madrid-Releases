@@ -6855,6 +6855,54 @@ def label_channel_gaps(rows, lanes_failed, now=None):
     return n
 
 
+def refuse_an_announced_channel_with_no_name(rows, now=None):
+    """A row may not say the channel was announced and carry no channel. Returns how many were corrected.
+
+    2026-12-13 (parent): the served 08:32Z centre carried four rows with `channel_state: announced` and an empty
+    `channel_ar` (الفيحاء × النصر, الرياض × الاتحاد, الهلال × أبها, إسبانيا ١٧ × إيطاليا ١٧). The card draws the
+    channel slot from that pair of fields, so an empty name beside an announced state is the app telling the owner
+    "this match has no channel" - a claim the row never made. `announced` means a broadcaster was named; if no name
+    is on the row then the state is wrong, not the field.
+
+    The replacement is read off the row's own evidence, never guessed: a row whose channel page was read says
+    `source_has_no_broadcaster` (the source was read and named none), and a row with no read behind it says
+    `not_announced_yet` (nobody has told us yet). The state it replaced is kept in `channel_state_was` so the
+    correction is visible on the row rather than silently rewritten.
+
+    After this pass the count of `announced` with no name is zero by construction, and the caller fails the build
+    if it is not - the guard is that count, not a promise.
+    """
+    fixed = 0
+    for rec in rows or []:
+        if str(rec.get('channel_state') or '').strip() != 'announced':
+            continue
+        if str(rec.get('channel_ar') or '').strip():
+            continue
+        if (rec.get('status') or '') == 'postponed':
+            continue
+        read = str(rec.get('channel_read_at_utc') or rec.get('channel_state_read_at') or '').strip()
+        if read:
+            state = 'source_has_no_broadcaster'
+            note = 'الصفحة اتقرت (%s) ومسمّتش ناقلاً، والصف كان بيقول إن الناقل معلن' % read
+        else:
+            state = 'not_announced_yet'
+            note = 'الصف كان بيقول إن الناقل معلن ومفيش ناقل مسجّل ومفيش قراية وراه'
+        if rec.get('channel_state') != state:
+            rec['channel_state_was'] = rec.get('channel_state')
+            rec['channel_state'] = state
+        rec['channel_state_note_ar'] = note
+        fixed += 1
+    return fixed
+
+
+def announced_with_no_channel(rows):
+    """The guard's number: the match keys of rows that still say announced and name no channel."""
+    return [r.get('match_key') for r in (rows or [])
+            if str(r.get('channel_state') or '').strip() == 'announced'
+            and not str(r.get('channel_ar') or '').strip()
+            and (r.get('status') or '') != 'postponed']
+
+
 def label_provenance(rec, lv, ch):
     """Which lane supplied the channel and the commentator, readable on the row.
 
@@ -9300,6 +9348,16 @@ def main(argv=None):
     print('rows with no channel labelled: %d (%s) %s'
           % (_gaps, 'lookup_failed' if _lane_failed else 'not_announced',
              ' '.join('%s=%d' % kv for kv in sorted(label_channel_gaps.counts.items()))))
+
+    # 2026-12-13 (parent): the gap pass above walks only rows with no channel, and a row whose state said
+    # `announced` still reached the file with an empty name. The correction runs here, after every state has been
+    # settled, and the build refuses to write a row that contradicts itself.
+    _refused = refuse_an_announced_channel_with_no_name(doc['matches'], now_utc())
+    _left = announced_with_no_channel(doc['matches'])
+    print('announced with no channel: %d row(s) corrected, %d left' % (_refused, len(_left)))
+    if _left:
+        raise ValueError('rows say channel_state=announced and carry no channel_ar: %s'
+                         % ', '.join(str(k) for k in _left[:10]))
 
     _ff = apply_follow_flags.apply(doc)
     # The numbers below are counted from the rows this build is about to write, not echoed from the stamp: a log

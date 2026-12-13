@@ -3263,15 +3263,21 @@ def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=N
             if not state:
                 if attempt and attempt.get('outcome') == 'read':
                     rec[absent] = 'sources_read_none_named_one'
-                    rec[absent + '_reason'] = ('the page was read on %s (%s) and carried nothing for this field'
-                                               % (attempt.get('at'), attempt.get('lane')))
+                    # 2026-12-13 (parent): a screen reads this field, so the value is a key, not a sentence. The
+                    # sentence moves to `_note` beside it - the reader who wants the page and the lane still has
+                    # them, and the code that branches on the reason compares one token.
+                    rec[absent + '_reason'] = 'read_carried_nothing'
+                    rec[absent + '_note'] = ('the page was read on %s (%s) and carried nothing for this field'
+                                             % (attempt.get('at'), attempt.get('lane')))
                 elif attempt:
                     rec[absent] = 'not_read'
-                    rec[absent + '_reason'] = ('a read was issued on %s (%s) and did not return a page'
-                                               % (attempt.get('at'), attempt.get('lane')))
+                    rec[absent + '_reason'] = 'read_returned_no_page'
+                    rec[absent + '_note'] = ('a read was issued on %s (%s) and did not return a page'
+                                             % (attempt.get('at'), attempt.get('lane')))
                 else:
                     rec[absent] = 'not_probed'
-                    rec[absent + '_reason'] = 'no read was ever issued for this field on this row'
+                    rec[absent + '_reason'] = 'no_read_issued'
+                    rec[absent + '_note'] = 'no read was ever issued for this field on this row'
                 counts['stadium' if field == 'stadium_ar' else 'referee'] += 1
                 state = rec[absent]
             if attempt:
@@ -3281,8 +3287,12 @@ def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=N
                     # the state was written before this record existed: the page has since been read and carried
                     # nothing for this field, which is a different fact from "nobody asked".
                     rec[absent] = 'sources_read_none_named_one'
-                    rec[absent + '_reason'] = ('the page was read on %s (%s) and carried nothing for this field'
-                                               % (attempt.get('at'), attempt.get('lane')))
+                    # 2026-12-13 (parent): a screen reads this field, so the value is a key, not a sentence. The
+                    # sentence moves to `_note` beside it - the reader who wants the page and the lane still has
+                    # them, and the code that branches on the reason compares one token.
+                    rec[absent + '_reason'] = 'read_carried_nothing'
+                    rec[absent + '_note'] = ('the page was read on %s (%s) and carried nothing for this field'
+                                             % (attempt.get('at'), attempt.get('lane')))
                     counts['states_corrected'] = counts.get('states_corrected', 0) + 1
                     state = rec[absent]
             elif state in CLAIMS_THE_PAGE_WAS_READ:
@@ -9955,8 +9965,10 @@ def main(argv=None):
         if (_row.get('channel_ar') or _row.get('channels')) and not _row.get('broadcast_scope') \
                 and not (_row.get('broadcast_scope_absent') or _row.get('broadcast_scope_reason')):
             _row['broadcast_scope_absent'] = 'no_scope_recorded'
-            _row['broadcast_scope_reason'] = ('this row names a channel and no record states which audience it is '
-                                              'for; the channel record itself carries no scope')
+            # 2026-12-13 (parent): a reason a screen branches on is one token; the sentence goes beside it.
+            _row['broadcast_scope_reason'] = 'channel_record_carries_no_scope'
+            _row['broadcast_scope_note'] = ('this row names a channel and no record states which audience it is '
+                                            'for; the channel record itself carries no scope')
     doc['broadcast_scope_gap'] = broadcast_scope_gap_counts(doc['matches'])
     print('broadcast_scope_gap: %d of %d row(s) name a channel, %d have no scope, %d of those say nothing about it'
           % (doc['broadcast_scope_gap']['rows_with_a_channel'], doc['broadcast_scope_gap']['rows_looked_at'],

@@ -2,10 +2,10 @@
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-13T01:57:30Z",
+ "taken_at_utc": "2026-12-13T01:58:30Z",
  "note": "The deployed payload exactly as the Cloudflare API returns it: multipart form-data, one part per module. Byte-exact, never re-formatted; sha256 below is of this file. 2026-12-12 07:13:28Z: deployed the ys-pause-ladder payload (build 2026-12-12T07:15Z#ys-pause-ladder). Pulled back at 09:14Z: all six module parts byte-identical to the upload. Verified on a real path: /debug reports the build tag and ys_urls.block, six of the eight routes 200 and the two x-wire routes still not_written_yet (the x-wire tick has never run - the script carries no cron trigger), HUB/LIVE/PUBLISH_KEY bindings intact. 2026-12-12 07:43:20Z: deployed the ys-pause-reset payload (build 2026-12-12T07:45Z#ys-pause-reset) - a build change clears a pause written by an older build. The upload carried the six parts in a different order than the previous payload and five of them were byte-identical to it; only worker.js changed (BUILD line plus the reset block). Verified on a real path: /debug reports build 2026-12-12T07:45Z#ys-pause-reset. 2026-12-12 08:42:16Z: deployed the ys-challenge payload (build 2026-12-12T08:20Z#ys-challenge). A Cloudflare challenge (\"Just a moment...\") is the bot layer classifying the egress IP, not a rate limit: it pauses ys verification 12 h, sets a latch the /debug route reports as challenge, writes one line, and does not retry. A plain 403 keeps the ladder. Five modules byte-identical, worker.js the only one that changed. 2026-12-12 09:03:34Z: deployed the pin-joint payload (build 2026-12-12T09:10Z#pin-joint - the tag was bumped at deploy time because the patch left BUILD unchanged, and a deploy nobody can name is a deploy nobody can measure). pinTick gathers every candidate pair under the same +-20 minute filter and PIN_NAME_MIN/PIN_NAME_MARGIN, sorts by score, and a claimed match cannot be taken twice: a row whose match is taken stays unpinned and records {key, rejected, sum, skipped: game_taken}. Only worker.js changed, 23 lines. 2026-12-12 09:03:34Z: deployed the pin-joint payload (build 2026-12-12T09:10Z#pin-joint - the tag was bumped at deploy time because the patch left BUILD unchanged). pinTick gathers every candidate pair under the same +-20 minute filter and PIN_NAME_MIN/PIN_NAME_MARGIN, sorts by score, and a claimed match cannot be taken twice: the row stays unpinned and records skipped: game_taken. Only worker.js changed. 2026-12-12 09:05:01Z: deployed P6 (build 2026-12-12T09:15Z#news-cacheable) - news.json is the one file served cacheable (public, max-age=60, stale-if-error=86400), because a launcher with no network had nothing to draw with no-store; every other file keeps no-store. Verified on the live route: news.json returns the cacheable header and live_ticks.json still returns no-store. 2026-12-13 00:52Z: deployed the alarm-favourite-only payload (build 2026-12-13T02:52Z#alarm-favourite-only) together with the live_news removal (build 2026-12-13T02:51Z#live-news-hidden). The 1 s alarm was keyed on st.active - any fixture inside [ko-15min, ko+3h] - so the worker woke 3,195 times an hour for matches that are not the user's. The fast clock is now tied to a followed club's window, every other match gets 10 s, and idle keeps the 15 min heartbeat; the chosen delay and the reason are published as alarm_ms and fav_live on /debug. live_news.json answers 404 on both routes and is out of /v1/files (71 files). This file is the payload pulled back from the API after the deploy, byte-exact. 2026-12-13 00:53Z: dropped the 21 news-only Telegram channels (build 2026-12-13T02:53Z#news-channels-dropped). CFG.channels went 35 -> 14: the 12 goals channels and the 2 schedule ones stay, and nothing else is polled. They fed st.news, and st.news was read only by newsOut(), which has no caller since live_news.json was removed - so 21 t.me/s/ fetches a minute (1,260 an hour) went to a document nobody serves. process() still carries its news branch and the stored news array is untouched: this commit removes the polling, not the code.",
- "sha256": "1b33f9cbdef1e0ebf4d3d932370ac7cc94ba55cb3ea406b094e275934bae8fed",
- "bytes": 271974,
+ "sha256": "99034aab5ccda8e236a6c4febad9ddb33414e6c72dde9d44b80cb777c50c0acd",
+ "bytes": 273753,
  "modules": [
   {
    "name": "detail.js",
@@ -34,11 +34,17 @@
   },
   {
    "name": "worker.js",
-   "sha256": "7ab8a715b819c4d2b93a9b9c21d768e23542252e1c4edc8f6dc82d897a4447f9",
-   "bytes": 247372
+   "sha256": "2bb20347f326843c1bbefb2c3376a2b14ff9f70030713d1d5ce2c16fbe1bd6ed",
+   "bytes": 249151
   }
  ],
  "superseded": [
+  {
+   "sha256": "1b33f9cbdef1e0ebf4d3d932370ac7cc94ba55cb3ea406b094e275934bae8fed",
+   "bytes": 271974,
+   "recorded_at_utc": "2026-12-13T01:57:30Z",
+   "why": "replaced by the deploy at 2026-12-13T01:58Z (lane_ages on /debug: hours since each published file's own stamp)"
+  },
   {
    "sha256": "e89f4b4b1d2704f583cdf0a7ff5600087326215adc1318630a203e9e12be0a13",
    "bytes": 270116,
@@ -68,16 +74,10 @@
    "bytes": 231726,
    "recorded_at_utc": "2026-12-12T03:56:40Z",
    "why": "replaced by the deploy at 2026-12-12T04:06:06Z of the tg-open-feed payload (build 2026-12-12T04:00Z#tg-open-feed) that fixes the publish exception 'held is not defined'. Only worker.js changed: 204,543 -> 204,707 bytes (+164); the other five modules are byte-identical."
-  },
-  {
-   "sha256": "fc7c7abf2c21a9c08766b4db09f003b6021f6de85dbab84b74a31f296bfc2f67",
-   "bytes": 221627,
-   "recorded_at_utc": "2026-12-11T16:03:11Z",
-   "why": "replaced by the deploy at 2026-12-11T16:12:42Z that carried the x-wire route (worker/attic/x-wire-route.deployed-2026-12-11.patch)"
   }
  ],
  "deployment_source": "api",
  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-13T01:57Z#status-at-read+split",
- "deployed_at_utc": "2026-12-13T01:57:00Z"
+ "build": "2026-12-13T01:58Z#lane-ages",
+ "deployed_at_utc": "2026-12-13T01:57:50Z"
 }

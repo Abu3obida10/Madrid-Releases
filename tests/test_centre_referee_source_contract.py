@@ -8,6 +8,18 @@ import build_match_center as B
 
 
 class RefereeSourceContract(unittest.TestCase):
+    # Owner 2026-12-13 (parent): the shipped policy has no banned host. The mechanism is tested here with a host
+    # armed for the length of the test, so the scrub and the assert stay exercised and the day a host has to be
+    # refused again is not the day this code is first run.
+    def setUp(self):
+        import publish_guard as _pg
+        self._shipped_hosts = _pg.BANNED_HOSTS
+        _pg.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        import publish_guard as _pg
+        _pg.BANNED_HOSTS = self._shipped_hosts
+
     def test_named_page_and_legacy_unknown_are_counted_new_unknown_is_not_published(self):
         old = {'match_key': 'old', 'referee_ar': 'أحمد', 'referee_ar_provenance': {'source': 'old label'}}
         fresh = {'match_key': 'fresh', 'referee_ar': 'محمد', 'referee_ar_provenance': {

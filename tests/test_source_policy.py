@@ -92,7 +92,19 @@ class SourcePolicy(unittest.TestCase):
 
     scripts/run_tests.py drives unittest.TestLoader, so a module of bare functions collects nothing and
     a module that runs nothing is not a pass. Each method calls its case unchanged: no assertion here.
+
+    Owner 2026-12-13 (parent): the shipped policy has no banned host - every source is carried, and the only limit is
+    nothing behind a login or a captcha. The scrub, the assert and the predicate still exist and are still tested
+    here, with a host armed for the length of each test: a mechanism nobody exercises is a mechanism that rots, and
+    the day a host has to be refused again it must not be the day the code is first run.
     """
+
+    def setUp(self):
+        self._shipped = pg.BANNED_HOSTS
+        pg.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        pg.BANNED_HOSTS = self._shipped
 
     def test_a_banned_url_on_the_row_is_replaced_and_reported(self):
         case_a_banned_url_on_the_row_is_replaced_and_reported()
@@ -117,3 +129,43 @@ class SourcePolicy(unittest.TestCase):
 
     def test_a_list_of_sources_is_walked(self):
         case_a_list_of_sources_is_walked()
+
+
+class TheShippedPolicyHasNoBannedHost(unittest.TestCase):
+    """Owner 2026-12-13 (parent): «متشلش اي مصادر مفيش اي شروط نهائي» - every source is carried."""
+
+    def test_no_host_is_banned(self):
+        self.assertEqual(pg.BANNED_HOSTS, (),
+                         'a host is still refused, so a source the user said to carry is still dropped')
+        self.assertFalse(pg.is_banned_source('https://www.fotmob.com/match/5996784'),
+                         'the predicate still refuses a host the policy no longer names')
+        self.assertEqual(pg.find_banned_sources(_doc()), [],
+                         'the write path still finds something to remove')
+
+    def test_the_url_the_old_policy_removed_is_rebuilt_from_the_row(self):
+        doc = {'matches': [{'match_key': 'k', 'source_url': pg.NOT_PERMITTED_SOURCE,
+                            'value_source_banned_host': 'www.fotmob.com',
+                            'value_source_banned_was': '/match/5996784'}]}
+        out = pg.restore_banned_source_urls(doc)
+        row = doc['matches'][0]
+        self.assertEqual(row['source_url'], 'https://www.fotmob.com/match/5996784',
+                         'the URL the old policy replaced was not rebuilt from the row own evidence')
+        self.assertEqual(out['restored'], 1)
+        for k in pg.BANNED_RESIDUE:
+            self.assertNotIn(k, row, 'a field recording a rule that no longer exists stayed on the row')
+
+    def test_a_url_that_already_names_a_page_is_not_overwritten(self):
+        doc = {'matches': [{'source_url': 'https://www.filgoal.com/matches/1',
+                            'value_source_banned_host': 'www.fotmob.com',
+                            'value_source_banned_was': '/match/2'}]}
+        out = pg.restore_banned_source_urls(doc)
+        self.assertEqual(doc['matches'][0]['source_url'], 'https://www.filgoal.com/matches/1')
+        self.assertEqual(out['kept'], 1)
+        self.assertNotIn('value_source_banned_host', doc['matches'][0])
+
+    def test_a_row_with_no_recorded_page_is_counted_not_invented(self):
+        doc = {'matches': [{'source_url': pg.NOT_PERMITTED_SOURCE, 'value_source_banned_host': ''}]}
+        out = pg.restore_banned_source_urls(doc)
+        self.assertEqual(out['unrestorable'], 1)
+        self.assertEqual(doc['matches'][0]['source_url'], pg.NOT_PERMITTED_SOURCE,
+                         'a URL was invented for a row that recorded no host to rebuild from')

@@ -22,6 +22,18 @@ def _ref_path(url):
 
 
 class BannedSourceRecordedOnce(unittest.TestCase):
+    # Owner 2026-12-13 (parent): the shipped policy has no banned host. The mechanism is tested here with a host
+    # armed for the length of the test, so the scrub and the assert stay exercised and the day a host has to be
+    # refused again is not the day this code is first run.
+    def setUp(self):
+        import publish_guard as _pg
+        self._shipped_hosts = _pg.BANNED_HOSTS
+        _pg.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        import publish_guard as _pg
+        _pg.BANNED_HOSTS = self._shipped_hosts
+
     def test_the_page_is_recorded_with_its_host(self):
         node = {'source_url': URL}
         self.assertEqual(publish_guard.record_banned_source(node, URL), URL)

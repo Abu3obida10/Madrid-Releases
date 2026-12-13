@@ -226,7 +226,17 @@ jobs:
           # exception and it carries its reason in scripts/assert_nothing_written_is_left_unstaged.py.
           KEEP="$(python3 scripts/assert_nothing_written_is_left_unstaged.py --print-keep | tr '\n' ' ')"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
-          if [ -n "$KEEP" ]; then cp -r --parents $KEEP /tmp/keep/; fi
+          # 2026-12-13 (parent 03:57Z): `KEEP` is what git says this run wrote, and a run that drops a document out
+          # of the window has written a deletion - the file is not there to copy, `cp` exits 1, and the step dies
+          # after the whole build with `cp: cannot stat 'match_details/...json'` (run 49052238958, 31 of them). The
+          # list is filtered to what exists, and the skipped names are printed so a deletion is visible rather than
+          # silent.
+          KEEP_PRESENT=""; KEEP_GONE=""
+          for _f in $KEEP; do if [ -e "$_f" ]; then KEEP_PRESENT="$KEEP_PRESENT $_f"; else KEEP_GONE="$KEEP_GONE $_f"; fi; done
+          if [ -n "$KEEP_GONE" ]; then
+            echo "keep: $(echo $KEEP_GONE | wc -w) written path(s) are deletions and are not carried over:$(echo $KEEP_GONE | cut -c1-300)"
+          fi
+          if [ -n "$KEEP_PRESENT" ]; then cp -r --parents $KEEP_PRESENT /tmp/keep/; fi
           # --parents (2026-12-09 01:00Z): a plain `cp -r data/x.json /tmp/keep/` flattens the file, and the
           # restore below then drops it in the repo root. A root *.json the worker does not serve is exactly
           # what file_manifest_guard fails on: that retry's checkout carried 93 root json files instead of 90

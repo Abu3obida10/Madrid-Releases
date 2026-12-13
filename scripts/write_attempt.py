@@ -42,6 +42,10 @@ import os
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 2026-12-13 (main): the directory is named here rather than rebuilt inside `record_refusal`, so a test that
+# asserts a refusal writes the evidence into a throwaway directory instead of the repo. A module constant is read at
+# call time, so redirecting it is enough; the value the lane uses is unchanged.
+REFUSED_DIR = os.path.join(ROOT, 'health', 'refused')
 # 2026-12-13: `record_refusal` wrote the refused document under `health/refused/` through a name this module never
 # defined, so the copy raised NameError after the refusal block had already landed: the counter climbed on the file
 # while the evidence the block points at was never refreshed (the kept copy on main was from 06:33Z while the file
@@ -132,7 +136,7 @@ def record_refusal(path, doc, before, after, why=None, keep_refused=False, drops
             # 2026-12-13 (parent): a refused document is evidence, not a feed - nothing reads it, and a file in the
             # served root says "I am data" to every reader who finds it. It lives under health/refused/ now, which no
             # reader scans, and the guard that counts published files without a reader stops counting it.
-            kept_dir = os.path.join(ROOT, 'health', 'refused')
+            kept_dir = REFUSED_DIR
             os.makedirs(kept_dir, exist_ok=True)
             kept = os.path.join(kept_dir, os.path.basename(path))
             _dump(kept, doc)

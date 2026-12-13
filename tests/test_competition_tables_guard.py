@@ -22,9 +22,40 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))  # the module imports its sibl
 spec = importlib.util.spec_from_file_location('bct', os.path.join(ROOT, 'scripts', 'build_competition_tables.py'))
 bct = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bct)
+import write_attempt as wt  # noqa: E402 - scripts/ is on the path just above
 # A test must never write a published file: the change log belongs in a throwaway directory, not in
 # pipeline/competition_tables_log.json, which is served.
 bct.LOG = os.path.join(tempfile.mkdtemp(), 'competition_tables_log.json')
+
+
+class IsolatedRefusals(unittest.TestCase):
+    """2026-12-13 (main): a test that asserts a refusal must not leave the evidence in the repo.
+
+    `write_attempt.record_refusal` keeps the refused document under `health/refused/`, and
+    `build_competition_tables` keeps its `.diagnostics.json` beside it. Both directories are named at module level, so
+    this points them at a throwaway directory for the duration of the class and puts them back afterwards, whatever
+    order the tests run in.
+
+    The reason is measured, not theoretical. On a clean origin/main d7aa26b5c this module alone left
+    `health/refused/competition_standings.json` modified and `health/refused/competition_scorers.json` untracked.
+    `scripts/push.sh:207` compares a tree snapshot taken before the checks with one taken after and refuses the push
+    when they differ, so `refresh-competition-tables` never published: it reset the tree, re-ran this suite, was
+    dirtied the same way, five times, and reported "lost five races on main" - which was not a race. It also held
+    `competition_scorers.json` back, a file nobody was watching.
+
+    Nothing the tests assert changes: they still read the record the recorder wrote, from wherever it wrote it.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.refused_dir = tempfile.mkdtemp(prefix='refused-')
+        cls._saved_dirs = (wt.REFUSED_DIR, bct.HEALTH_REFUSED)
+        wt.REFUSED_DIR = cls.refused_dir
+        bct.HEALTH_REFUSED = cls.refused_dir
+
+    @classmethod
+    def tearDownClass(cls):
+        wt.REFUSED_DIR, bct.HEALTH_REFUSED = cls._saved_dirs
 
 
 def row(name, crest='https://crest/1.png', points=10, rank=1):
@@ -59,7 +90,7 @@ class Counts(unittest.TestCase):
         self.assertEqual(bct.nonnull(d), 34)
 
 
-class Write(unittest.TestCase):
+class Write(IsolatedRefusals):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.path = os.path.join(self.dir, 'competition_standings.json')
@@ -116,7 +147,7 @@ CHURN = {'scorers': {'rows': 2,
          'at': '2026-12-10T15:46:24Z'}
 
 
-class AChurnRecordRetiresOnEvidence(unittest.TestCase):
+class AChurnRecordRetiresOnEvidence(IsolatedRefusals):
     """Pipeline parent 2026-12-11 (main): a list_churn record describes one build's change, and it retires.
 
     Once the change it describes is in the published file - the names that went out are gone from the list and the
@@ -167,7 +198,7 @@ def folded_table(rows):
     return [{'group_num': None, 'kind': 'league', 'name_ar': None, 'row_count': len(rows), 'rows': rows}]
 
 
-class AConflictRecordRetiresOnTheFoldsEvidence(unittest.TestCase):
+class AConflictRecordRetiresOnTheFoldsEvidence(IsolatedRefusals):
     """Pipeline parent 2026-12-11 (main): a row_conflicts record is refuted by the fold that settles it.
 
     The record says a spelling carries rows the published entry does not. When that spelling folds into the key that
@@ -228,7 +259,7 @@ if __name__ == '__main__':
     unittest.main()
 
 
-class RefusalIsOnTheFile(unittest.TestCase):
+class RefusalIsOnTheFile(IsolatedRefusals):
     """2026-12-08 (parent): a refusal that lives only in a log nobody reads is a refusal nobody knows about.
 
     competition_scorers.json sat unchanged from the previous evening while the lane's own commits said the
@@ -282,7 +313,7 @@ class RefusalIsOnTheFile(unittest.TestCase):
         self.assertEqual(len(json.load(open(self.path, encoding='utf-8'))['competitions']), 5)
 
 
-class TheGateMeasuresEveryFileItGates(unittest.TestCase):
+class TheGateMeasuresEveryFileItGates(IsolatedRefusals):
     """2026-12-08 (parent): the freshness gate read competition_standings.json alone and skipped the build for
     three files. The push loop re-commits the carried standings, so the gate read "0 minute(s) ago" all night
     while the scorers and the name map had not been built since the previous evening."""

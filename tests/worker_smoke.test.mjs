@@ -33,9 +33,18 @@ const build = (m) => {
   return { out: inst.ticks(false, false), st: inst.st };
 };
 
-// 1. the builder runs and returns the row it was given
+const koKey = (minAgo) => {
+  const d = new Date(now - minAgo * 60e3);
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}|${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}|ys:1|ys:2`;
+};
+
+// 1. the builder runs and returns the row it was given. The key is built from `now`: a hardcoded kickoff ages out and
+// turns this assertion red hours later for a reason that has nothing to do with the code (measured 15:08Z, a 12:00 key
+// was 188 min old and the kickoff-age guard correctly called it unknown).
 {
-  const { out } = build({ '2026-12-13|12:00|ys:1|ys:2': row() });
+  const k = koKey(5);
+  const { out } = build({ [k]: row() });
   const keys = Object.keys(out.matches || {});
   assert.equal(keys.length, 1);
   assert.equal(out.matches[keys[0]].status, 'LIVE');
@@ -52,11 +61,6 @@ const build = (m) => {
 }
 
 // 3. a delayed row does not freeze for ever: past the kickoff window it is unknown, not delayed
-const koKey = (minAgo) => {
-  const d = new Date(now - minAgo * 60e3);
-  const p2 = (n) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}|${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}|ys:1|ys:2`;
-};
 {
   const k = koKey(250);
   const { out } = build({ [k]: row({ status: 'DELAYED', status365: 'DELAYED', status365_text: 'Delayed',
@@ -93,4 +97,55 @@ const koKey = (minAgo) => {
   assert.equal(Hub.__lvLineupKey(under), under, 'a name already on disk is left alone');
   assert.equal(Hub.__lvLineupKey('match_details/index.json'), 'match_details/index.json', 'only lineups paths are touched');
 }
-console.log('worker smoke: 6 cases pass');
+// 7. the raw 365 score stays raw, and a state field says what it means: -1/-1 is "not started", not a score
+{
+  const k = koKey(-30); // kickoff in 30 min
+  const { out } = build({ [k]: row({ status: 'NS', status365: 'NS', minute: null, minute_text: null, h: -1, a: -1, lastSeenAt: now - 60e3 }) });
+  const r = out.matches[k];
+  assert.equal(r.score_365_folded.home, -1, 'the raw number is kept');
+  assert.equal(r.score_365_folded.away, -1, 'the raw number is kept');
+  assert.equal(r.score_365_state, 'not_started');
+}
+// 8. a real score says so
+{
+  const k = koKey(10);
+  const { out } = build({ [k]: row({ h: 2, a: 1 }) });
+  assert.equal(out.matches[k].score_365_state, 'scored');
+}
+// 9. no number at all is its own state, not "scored"
+{
+  const k = koKey(10);
+  const { out } = build({ [k]: row({ h: null, a: null }) });
+  assert.equal(out.matches[k].score_365_state, 'absent');
+}
+// 10. one file, one address: the spelling on disk is canonical and the other one redirects to it
+{
+  const canonical = 'lineups/2026_12_13_11_30_ys_8543_ys_8686.json';
+  const dashed = 'lineups/2026-12-13_11_30_ys_8543_ys_8686.json';
+  assert.equal(Hub.__lvLineupRedirect(canonical, canonical), null, 'the canonical name does not redirect');
+  assert.equal(Hub.__lvLineupRedirect(dashed, canonical), '/v1/file/lineups/2026_12_13_11_30_ys_8543_ys_8686.json',
+    'the other spelling redirects to the name on disk');
+}
+// 11. the read itself, in one field: when the source was last read successfully, and whether that last read worked
+{
+  const t1 = Date.parse('2026-12-13T13:00:00Z');
+  const t2 = Date.parse('2026-12-13T13:10:00Z');
+  const inst = Object.create(Hub.prototype);
+  inst.st = { m: {}, off: {}, fx: [], ok: { s: { at: t1 } }, att: { s: t1 }, s365: {}, lsFields: {}, pinEv: {}, ysu: {}, err: [], ver: 0 };
+  const a = inst.ticks(false, false);
+  assert.equal(a.source_read_utc, '2026-12-13T13:00:00.000Z', 'the last successful read');
+  assert.equal(a.source_read_ok, true);
+  // an attempt after the last success is a failure, and the time must stay at the last success
+  inst.st.att = { s: t2 };
+  const b = inst.ticks(false, false);
+  assert.equal(b.source_read_utc, '2026-12-13T13:00:00.000Z', 'a failed read does not move the read time');
+  assert.equal(b.source_read_ok, false, 'and it says the last read failed');
+  // never read at all is its own fact
+  const inst2 = Object.create(Hub.prototype);
+  inst2.st = { m: {}, off: {}, fx: [], ok: {}, att: {}, s365: {}, lsFields: {}, pinEv: {}, ysu: {}, err: [], ver: 0 };
+  const c = inst2.ticks(false, false);
+  assert.equal(c.source_read_utc, null, 'never read is null, not now');
+  assert.equal(c.source_read_ok, false);
+  assert.equal(typeof a.stale_ms, 'number', 'stale_ms is still there and still measures something else');
+}
+console.log('worker smoke: 11 cases pass');

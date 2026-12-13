@@ -43,8 +43,11 @@ assert.equal(H.mlKickoffVerdict('2026-12-13|10:30|ys:1569|ys:7800', readAgo(4), 
   assert.ok(v, 'a read 40 min old, 160 min after kickoff, is a dead feed');
   assert.equal(v.age_min, 160);
 }
-// 5. no read stamp at all counts as dead inside the band; 179 min is inside the band, 180 is out of it
-assert.ok(H.mlKickoffVerdict('2026-12-13|10:30|ys:1|ys:2', { status: 'LIVE' }, now));
+// 5. a row with NO read stamp is not evidence of a dead feed: inside the band it is left alone, and only the 180 min
+// rule can still turn it. Measured 15:07Z: two delayed rows at 97 min with no read stamp were turned unknown by the
+// band, which read "we never read this" as "the read died".
+assert.equal(H.mlKickoffVerdict('2026-12-13|10:30|ys:1|ys:2', { status: 'LIVE' }, now), null, 'no read stamp is not a dead feed');
+assert.ok(H.mlKickoffVerdict('2026-12-13|07:30|ys:1|ys:2', { status: 'LIVE' }, now), 'past 180 min the rule still applies with no read');
 assert.equal(H.mlKickoffVerdict('2026-12-13|10:11|ys:1|ys:2', readAgo(0.5), now), null);
 assert.ok(H.mlKickoffVerdict('2026-12-13|10:10|ys:1|ys:2', readAgo(0.5), now));
 // 6. a key with no kickoff time (a hash key) is not judged on age

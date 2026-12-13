@@ -1,4 +1,4 @@
---2572a68fbe3fb78bc5c6f13ed4b6e7b63454332c4f725c5adb779fa668b7
+--56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -102,7 +102,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---2572a68fbe3fb78bc5c6f13ed4b6e7b63454332c4f725c5adb779fa668b7
+--56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -224,7 +224,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---2572a68fbe3fb78bc5c6f13ed4b6e7b63454332c4f725c5adb779fa668b7
+--56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -307,7 +307,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---2572a68fbe3fb78bc5c6f13ed4b6e7b63454332c4f725c5adb779fa668b7
+--56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -378,11 +378,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---2572a68fbe3fb78bc5c6f13ed4b6e7b63454332c4f725c5adb779fa668b7
+--56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---2572a68fbe3fb78bc5c6f13ed4b6e7b63454332c4f725c5adb779fa668b7
+--56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -558,6 +558,30 @@ function mlLiveTick(t){ if(!t) return false; const st=String(t.status||'').toUpp
 // 'Delayed', status_source 'schedule' and minutes_past_kickoff of hours, with no score of any kind. The
 // overlay used to fall through to 'live' because 'delayed' was not in ML_FINAL, so a match that never
 // started showed as a goalless live card. Delayed is its own shape: scheduled, noted, and no scoreline.
+/* 2026-12-13 (parent 15:38 Cairo): the raw 365 score field stays raw, because it is the source's own evidence and
+   stripping it would hide what the source said. But a field named `score` holding -1 is a trap for anyone reading it
+   later, and it is the same shape as `stale`: a correct field whose name says something it does not mean. So a state
+   rides next to it, computed FROM the numbers and never the other way round. Measured 13:37Z: 2 of 340 rows carried
+   -1/-1, both before kickoff (2026-12-13|14:00|ys:7758|ys:1670 read at 13:10Z, and the 2026-12-06 postponed row).
+   Three states, because "no number at all" is not the same fact as "the source said -1". */
+/* 2026-12-13 (parent 16:35 Cairo): when the worker last read the source, and whether that read worked, in one place
+   each. `generated_utc` is when the response was built, `served_at_utc` is when it was served and `stale_ms` is the
+   distance between the last successful poll and now: the actual read was spread over three fields and nobody could
+   add them up. `source_read_utc` keeps the LAST SUCCESS, so a failed read does not move it forward and cannot make the
+   worker look fresher than it is; `source_read_ok` says whether the newest attempt succeeded, because a time without
+   its result lets a reader assume the last read worked. Never read at all is null, which is not the same fact as read
+   an hour ago. `stale_ms` stays: it measures something else and is not a substitute. */
+function mlSourceRead(st){
+  const okAt = Object.values((st && st.ok) || {}).map((x) => (x && x.at) || 0);
+  const attAt = Object.values((st && st.att) || {}).map((x) => (typeof x === 'number' ? x : (x && x.at) || 0));
+  const lastOk = Math.max(0, ...okAt), lastAtt = Math.max(0, ...attAt);
+  return { utc: lastOk ? new Date(lastOk).toISOString() : null, ok: lastOk > 0 && lastOk >= lastAtt };
+}
+function mlScore365State(h,a){
+  if(h==null||a==null) return 'absent';
+  if(h===-1&&a===-1) return 'not_started';
+  return 'scored';
+}
 function mlDelayedTick(t){ if(!t) return false; return String(t.status||'').toLowerCase()==='delayed' || t.delayed===true; }
 /* 2026-12-13 (parent 14:08 Cairo): a live claim is judged by the age of the MATCH, not only by the age of the tick.
    Every rule in this file measured the tick: `stale` at 180 s, the centre guard at a 60 min read age, and __effStatus
@@ -624,8 +648,12 @@ function mlKickoffVerdict(k,t,now){
   const min=Math.round(age);
   if(age>=KICKOFF_AGE_UNKNOWN_MIN) return {age_min:min,reason:'kickoff '+min+' min ago'};
   if(age>=KICKOFF_AGE_STALE_UNKNOWN_MIN){
+    /* 2026-12-13 (parent 17:08 Cairo): a row with NO read stamp is not a dead feed, it is a row nobody read yet, and the
+       band must not treat "no evidence" as "the evidence died". Measured 15:07Z: two delayed rows at 97 min past kickoff
+       with no read stamp were turned unknown by this branch, and the log called them "stale LIVE". Only a read that
+       exists and is old is a dead feed; the 180 min rule above still applies to everything. */
     const ra=mlReadAgeMin(t,now);
-    if(ra==null||ra>=KICKOFF_AGE_DEAD_READ_MIN) return {age_min:min,reason:'kickoff '+min+' min ago, last read '+(ra==null?'unknown':Math.round(ra)+' min')+' ago'};
+    if(ra!=null&&ra>=KICKOFF_AGE_DEAD_READ_MIN) return {age_min:min,reason:'kickoff '+min+' min ago, last read '+Math.round(ra)+' min ago'};
   }
   return null;
 }
@@ -641,7 +669,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T14:24Z#read-at-audit-sources';
+const BUILD='2026-12-13T17:34Z#no-read-is-not-a-dead-feed';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
@@ -818,7 +846,7 @@ export class Hub{
       // release, alpha25/alpha26, preview-*, live-score-from-lane, match-details-lane, standings-wip) - so the
       // honest change is removal, not a second meaning for the same word. Freshness has its own fields: `stale`,
       // `score_read_age_s`, `read_at_utc`, and `stale` already says so for a live row past 180 s.
-      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__effStatus(m,now),status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st); const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__effStatus(m,now),status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st); const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -863,7 +891,7 @@ export class Hub{
         continue; }
       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
-        score_365_folded:null,shootout:null,score_source:null,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
+        score_365_folded:null,score_365_state:'absent',shootout:null,score_source:null,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
         home_goals:0,away_goals:0,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
     /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>KICKOFF_AGE_UNKNOWN_MIN*60e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);}
     /* 2026-12-10 (parent 17:00Z): the app's freshness gate reads this file's build time, and the file is rebuilt on every
@@ -906,7 +934,7 @@ export class Hub{
         const __age=isNaN(__t)?null:(now-__t)/60000;
         const __kAge=mlKickAgeMin(__k,now);
         const __byRead=(__age!=null&&__age>LIVE_READ_MAX_MIN);
-        const __byKick=(__kAge!=null&&(__kAge>=KICKOFF_AGE_UNKNOWN_MIN||(__kAge>=KICKOFF_AGE_STALE_UNKNOWN_MIN&&(__age==null||__age>=KICKOFF_AGE_DEAD_READ_MIN))));
+        const __byKick=(__kAge!=null&&(__kAge>=KICKOFF_AGE_UNKNOWN_MIN||(__kAge>=KICKOFF_AGE_STALE_UNKNOWN_MIN&&__age!=null&&__age>=KICKOFF_AGE_DEAD_READ_MIN)));
         if(!__byRead&&!__byKick) continue;
         __r.live_read_age_min=(__age==null?null:Math.round(__age)); __r.kickoff_age_min=(__kAge==null?null:Math.round(__kAge));
         __r.stale_status_was=__r.status;
@@ -918,11 +946,11 @@ export class Hub{
       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;
       const __sig=__g.keys.join(',');
       if(__g.stale_live&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
-        this.st.err.push({t:now,ch:'live',e:'stale LIVE -> unknown: '+__g.stale_live+' row(s): '+__sig}); }
+        this.st.err.push({t:now,ch:'live',e:'live claim -> unknown: '+__g.stale_live+' row(s), '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
       if(!__g.stale_live) this.st.tickGuardSig=''; }
     this.decorate(ms,now,wantDetail);
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
-    const out={schema:1,build:'v109',/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
+    const __sr=mlSourceRead(this.st); const out={schema:1,build:'v109',source_read_utc:__sr.utc,source_read_ok:__sr.ok,/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
 served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round((now-lastOk)/1000):null,last_poll_utc:lastOk?new Date(lastOk).toISOString():null,paused:!this.st.active,idle:this.st.idle===true,source_degraded:Object.entries(this.st.deg||{}).filter(([,d])=>d&&d.degraded).map(([source,d])=>({source,since:d.degraded.at,why:d.degraded.why,fails:d.fails})),matches:ms}; if(inclOff) out.off_list=off; if(wantDetail&&this.dtUp) out.upcoming=this.dtUp; return out;
   }
   // v8.28 (parent 05:44Z, approved): match_live.json, derived at request time.
@@ -3418,6 +3446,9 @@ async function liveRoutes(req, env, u) {
   // repo. Normalise the date part of a lineups path to the spelling on disk; a request that already uses it is
   // unchanged, so both spellings serve. The 404 below names both keys it tried.
   const file = __lvLineupKey(__lvFileRaw);
+  /* 2026-12-13 (parent 16:34 Cairo): 301, not 200. The canonical spelling is the one on disk; see __lvLineupRedirect. */
+  const __lvRedir = __lvLineupRedirect(__lvFileRaw, file);
+  if (__lvRedir) return new Response(null, { status: 301, headers: { location: __lvRedir, "cache-control": "no-store", ...__lvExpose } });
   if (!(await __lvAllowed(file))) return __lvJ({ ok: false, error: "unknown_file", tried: [__lvFileRaw, file] }, 404, { "cache-control": "no-store" });
   const r = await __lvLoad(env, file);
   // 2026-12-06 00:20Z: the store can lag the repo (match_live was 2 days old on /v1/file while the repo
@@ -3448,10 +3479,20 @@ async function liveRoutes(req, env, u) {
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
 
+/* 2026-12-13 (parent 16:34 Cairo): the dashed and the underscored lineup path both answered 200 with the same bytes,
+   which is one file wearing two addresses: the cache stores it twice, a read counter either counts two reads or none
+   (it watches the other address), and anything that builds the name itself depends on both staying alive. The name on
+   disk is the fact, so it is the only address that serves; the other one redirects to it. A redirect keeps the app
+   working today and leaves one address in every log and cache tomorrow. */
+function __lvLineupRedirect(raw, canonical) {
+  if (!canonical || canonical === raw) return null;
+  return "/v1/file/" + String(canonical).split("/").map(encodeURIComponent).join("/");
+}
+Hub.__lvLineupRedirect = __lvLineupRedirect;
 function __lvLineupKey(n) {
   if (typeof n !== "string" || n.slice(0, 8) !== "lineups/") return n;
   return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
 }
 Hub.__lvLineupKey = __lvLineupKey;
 
---2572a68fbe3fb78bc5c6f13ed4b6e7b63454332c4f725c5adb779fa668b7--
+--56e3830a2619af700ecd1437665c884642399fb7975e14bc9e6fb5f00211--

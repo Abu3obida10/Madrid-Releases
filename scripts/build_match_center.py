@@ -2628,6 +2628,44 @@ def load_sat_layer():
     return out
 
 
+# 2026-12-13 (parent): the states in which the registry holds a line open beside a conflict, with no source of
+# its own. They stay in `channels_frequencies.json`, where the conflict is visible, and never reach a card.
+FREQ_HELD_OPEN = ('contradicted_by_listing', 'unverified', 'open_alternative', 'unconfirmed_alt_candidate')
+# and the order a reader should meet them in: the strongest first.
+FREQ_ORDER = {'confirmed': 0, 'broadcaster_confirmed': 0, 'recorded': 2, 'single_witness': 3, 'single_source': 3}
+
+
+def _freq_line(s):
+    """One transponder as the card carries it: its own status, and whether the registry marks it primary."""
+    return {'satellite': s.get('satellite'), 'position': s.get('position'),
+            'frequency_mhz': s.get('frequency_mhz', s.get('frequency')),
+            'polarity': s.get('polarity'),
+            'symbol_rate_ksps': s.get('symbol_rate_ksps', s.get('symbol_rate')),
+            'fec': s.get('fec'),
+            'encryption': s.get('encryption'),
+            'status': s.get('status') or 'recorded',
+            'primary_line': bool(s.get('primary_line')),
+            'source_count': len(measured_sources(s)) if 'sources' in s else s.get('source_count')}
+
+
+def _frequency_primary(sats):
+    """The one line a reader should tune to, or None when the registry does not say which.
+
+    Owner 2026-12-13 (parent): `primary_line` first; with no line marked, the single `confirmed` line and only
+    when it is the only one; otherwise nothing. A field that is absent says "the registry does not say", and an
+    invented first entry would say the opposite.
+    """
+    marked = [s for s in sats or [] if s.get('primary_line')]
+    if len(marked) == 1:
+        return dict(marked[0])
+    if marked:
+        return None
+    confirmed = [s for s in sats or [] if s.get('status') in ('confirmed', 'broadcaster_confirmed')]
+    if len(confirmed) == 1:
+        return dict(confirmed[0])
+    return None
+
+
 def load_freq_index():
     """Every transponder we know for a channel, reachable by the name the sources use or any recorded spelling."""
     try:
@@ -2636,19 +2674,21 @@ def load_freq_index():
         return {}
     out = {}
     for c in doc.get('channels') or []:
-        # the registry now carries one line per satellite with its own recorded sources.
-        # Only a recorded line reaches the card: a value held open beside a conflict has no source and stays in
-        # the registry, where the conflict is visible, rather than on a card as if it were confirmed.
-        sats = [{'satellite': s.get('satellite'), 'position': s.get('position'),
-                 'frequency_mhz': s.get('frequency_mhz', s.get('frequency')),
-                 'polarity': s.get('polarity'),
-                 'symbol_rate_ksps': s.get('symbol_rate_ksps', s.get('symbol_rate')),
-                 'fec': s.get('fec'),
-                 'encryption': s.get('encryption'),
-                 'source_count': len(measured_sources(s)) if 'sources' in s else s.get('source_count')}
-                for s in c.get('satellites') or [] if (s.get('status') or 'recorded') == 'recorded']
+        # 2026-12-13 (parent): this kept only the lines whose status is exactly `recorded` and dropped the ones
+        # whose status is `confirmed` - the weaker line, on purpose. Measured on ON Sport: the card carried
+        # 12015 V (`recorded`, one source) while the registry's primary line is 11977 V (`confirmed`, two
+        # sources). The intent was to keep a line with a source behind it and leave out the ones the registry
+        # holds open beside a conflict, so the exclusion is now the held-open states, not everything but one.
+        sats = [_freq_line(s) for s in c.get('satellites') or []
+                if (s.get('status') or 'recorded') not in FREQ_HELD_OPEN]
+        # the primary line first, then a confirmed one, then a recorded one: whoever reads the first entry of
+        # `satellites` without knowing what `primary_line` means still reads the right transponder.
+        sats.sort(key=lambda l: (0 if l.get('primary_line') else 1, FREQ_ORDER.get(l.get('status'), 4)))
         rec = {'channel_id': c.get('channel_id'), 'kind': c.get('kind'), 'platform': c.get('platform'),
                'app_only': bool(c.get('app_only')), 'satellites': sats}
+        primary = _frequency_primary(sats)
+        if primary is not None:
+            rec['frequency_primary'] = primary
         for n in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
             if n:
                 out.setdefault(norm(n), rec)
@@ -2667,7 +2707,8 @@ def channels_for(rec, sat_by_ident, freq_idx):
     k = ident(rec.get('date'), rec.get('home_ar'), rec.get('away_ar'))
     entries, by_name = [], {}
 
-    def add(name, sats, channel_id=None, kind=None, platform=None, scope=None, commentator=None):
+    def add(name, sats, channel_id=None, kind=None, platform=None, scope=None, commentator=None,
+            frequency_primary=None):
         raw = name
         name, descriptor = channel_brand(name)
         n = norm(name)
@@ -2692,6 +2733,8 @@ def channels_for(rec, sat_by_ident, freq_idx):
                          ('scope', scope), ('commentator_ar', commentator)):
             if cur.get(fld) in (None, '') and val not in (None, ''):
                 cur[fld] = val
+        if frequency_primary and not cur.get('frequency_primary'):
+            cur['frequency_primary'] = frequency_primary
 
     for b in sat_by_ident.get(k) or []:
         name = (b.get('channel') or '').strip()
@@ -2704,7 +2747,8 @@ def channels_for(rec, sat_by_ident, freq_idx):
                      'frequency_mhz': b.get('frequency_mhz'), 'polarity': b.get('polarity'),
                      'encryption': b.get('encryption')}]
         add(name, sats, b.get('channel_id') or f.get('channel_id'), b.get('channel_kind') or f.get('kind'),
-            b.get('platform') or f.get('platform'), b.get('broadcast_scope'), b.get('commentator_ar'))
+            b.get('platform') or f.get('platform'), b.get('broadcast_scope'), b.get('commentator_ar'),
+            f.get('frequency_primary'))
 
     primary = rec.get('channel_primary') if isinstance(rec.get('channel_primary'), str) else ''
     named = [primary]
@@ -2717,7 +2761,7 @@ def channels_for(rec, sat_by_ident, freq_idx):
             continue
         f = freq_idx.get(norm(name)) or {}
         add(name, list(f.get('satellites') or []), f.get('channel_id'), f.get('kind'), f.get('platform'), None,
-            rec.get('commentator_ar') if norm(name) == norm(primary) else None)
+            rec.get('commentator_ar') if norm(name) == norm(primary) else None, f.get('frequency_primary'))
     return entries
 
 

@@ -2597,6 +2597,20 @@ def main():
                                                            _c.get('scorers') is not None)
     except (OSError, ValueError):
         _score_by_key = {}
+    # Parent 2026-12-13: 28 scorer entries published with no photo and nothing on the entry to say why, so a reader
+    # could not tell a picture the source does not have from one this build never looked for. The entry now carries
+    # `photo_absent`: `not_in_source` when the row has a photo field the source left empty, `not_looked_up` when the
+    # entry carries no photo field at all - the second is our gap and is named as one.
+    _pa = {'not_in_source': 0, 'not_looked_up': 0}
+    for _r in doc2['rows']:
+        for _e in (_r.get('scorers') or []):
+            if not isinstance(_e, dict):
+                continue
+            if _e.get('photo'):
+                _e.pop('photo_absent', None)
+                continue
+            _e['photo_absent'] = 'not_in_source' if 'photo' in _e else 'not_looked_up'
+            _pa[_e['photo_absent']] += 1
     _gc_matched = _gc_mismatch = _gc_checked = 0
     for _r in doc2['rows']:
         _fs = _r.get('final_score')
@@ -2624,6 +2638,8 @@ def main():
             _r['goal_count_state'] = 'count_mismatch'
     _ratio = (_gc_matched / _gc_checked) if _gc_checked else None
     doc2['counts'] = {
+        'photo_absent_not_in_source': _pa['not_in_source'],
+        'photo_absent_not_looked_up': _pa['not_looked_up'],
         'goal_count_rows_checked': _gc_checked,
         'goal_count_matched_rows': _gc_matched,
         'goal_count_mismatch_rows': _gc_mismatch,
@@ -2636,6 +2652,8 @@ def main():
                  'disagreement is readable on the row instead of holding the whole file back. '
                  'goal_count_state is count_matches_score or count_mismatch, and no other value is written.'),
     }
+    print('photos: %d scorer entr(ies) carry no photo (not_in_source %d, not_looked_up %d)'
+          % (_pa['not_in_source'] + _pa['not_looked_up'], _pa['not_in_source'], _pa['not_looked_up']))
     print('goal_count: checked %d row(s) against match_center.json · matched %d · mismatch %d · ratio %s · '
           'below floor %s' % (_gc_checked, _gc_matched, _gc_mismatch,
                               ('%.3f' % _ratio) if _ratio is not None else '-',

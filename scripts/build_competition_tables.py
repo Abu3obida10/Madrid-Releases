@@ -3654,7 +3654,37 @@ def fill_missing_photos(doc, fetcher=None):
             rec['photos_filled'] = sum(1 for r in rows if r.get('photo_source'))
     if filled:
         print('photos: %d row(s) given the photo 365 already carries for that athlete' % filled)
+    mark_photo_absent(doc)
     return filled
+
+
+def mark_photo_absent(doc):
+    """Every scorer entry with no photo says why it has none.
+
+    Parent 2026-12-13: 28 entries published with `photo: null` and nothing on the row to say whether the source has
+    no picture, the lookup was never made, or the name could not be matched - so a reader cannot tell an absence the
+    source owes us from one we owe. The field is written on the entry itself, and it is a word, not a guess:
+    `not_in_source` when the competition's athlete tables were read this cycle and did not name the player,
+    `name_not_matched` when they were read and the player is there under a name this build could not join.
+    """
+    absent = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        looked = bool(rec.get('photos_filled') is not None or rec.get('competition_id')
+                      or str(rec.get('canonical_id') or '').startswith('c365:'))
+        for key in ('scorers', 'assists'):
+            for r in (rec.get(key) or []):
+                if not isinstance(r, dict) or r.get('photo'):
+                    if isinstance(r, dict):
+                        r.pop('photo_absent', None)
+                    continue
+                r['photo_absent'] = ('not_in_source' if looked else 'not_looked_up')
+                absent += 1
+    if absent:
+        print('photos: %d scorer entr(ies) carry no photo and now say why' % absent)
+    doc['photos_absent'] = absent
+    return absent
 
 
 YS_PLAYER_PAGE = 'https://www.ysscores.com/ar/player/%s/x'

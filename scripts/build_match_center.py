@@ -3314,6 +3314,17 @@ def apply_channel_state_export(rows, now=None):
                     missing_stamp.append(rec.get('match_key'))
                 # the row's own read decides whether its word still stands, not the file's age
                 row_age = _hours_since(now, stamp) if stamp else None
+                # Parent 2026-12-13: a row the lane could not place is not proof that nobody knows the channel. The
+                # lane's own row can still name one (`channel`, from `expected_broadcaster`), and carrying that name -
+                # with the counter - is the difference between "the source did not list it and we know it anyway" and
+                # "nobody knows". The word stays `source_has_no_broadcaster`, because that is what the source did.
+                if rec['channel_state'] == 'source_has_no_broadcaster':
+                    elsewhere = str(_lane.get('channel') or '').strip()
+                    if elsewhere:
+                        rec['channel_state_known_elsewhere'] = elsewhere
+                        rec['channel_state_known_elsewhere_source'] = 'match_channels'
+                        counts['channel_not_listed_but_known_elsewhere'] = (
+                            counts.get('channel_not_listed_but_known_elsewhere', 0) + 1)
                 if word != 'not_read' and not _in_channel_read_window(rec, now, doc):
                     rec['channel_state'] = 'outside_window'
                     counts['outside_window'] = counts.get('outside_window', 0) + 1
@@ -3382,6 +3393,9 @@ def apply_channel_state_export(rows, now=None):
         dist[w] = dist.get(w, 0) + 1
     counts['distribution'] = dist
     counts['doc_late'] = doc_late
+    counts.setdefault('channel_not_listed_but_known_elsewhere', 0)
+    print('channel_not_listed_but_known_elsewhere: %d row(s)'
+          % counts['channel_not_listed_but_known_elsewhere'])
     print('channel_state distribution: ' + ', '.join('%s %d' % (k, v) for k, v in sorted(dist.items())))
     print('channel_state guard: %d row(s) carry a state with no read stamp%s'
           % (counts['no_stamp'], (' (' + ', '.join(missing_stamp[:5]) + ')') if missing_stamp else ''))
@@ -9088,6 +9102,7 @@ def main(argv=None):
     doc['channel_state_counts'] = _cs_counts.get('distribution') or {}
     doc['channel_state_doc_late'] = _cs_counts.get('doc_late')
     doc['channel_state_row_stale_hours'] = CHANNEL_ROW_STALE_HOURS
+    doc['channel_not_listed_but_known_elsewhere'] = _cs_counts.get('channel_not_listed_but_known_elsewhere', 0)
     _lang = sum(a_language_is_not_a_name(r) for r in (doc.get('matches') or []))
     print('commentator name field: %d row(s) held a language instead of a name of %d walked, moved to '
           'commentator_language_note' % (_lang, len(doc.get('matches') or [])))

@@ -24,6 +24,13 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 if TESTS not in sys.path:
     sys.path.insert(0, TESTS)
+if os.path.join(ROOT, 'scripts') not in sys.path:
+    sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import run_tests as gate  # noqa: E402
+
+gate.prepare_environment()
+LOADER = unittest.TestLoader()
 
 
 def written_tests(path):
@@ -34,8 +41,15 @@ def written_tests(path):
 
 
 def collected_tests(stem):
-    module = importlib.import_module('tests.' + stem)
-    return unittest.TestLoader().loadTestsFromModule(module).countTestCases()
+    """How many tests the runner takes from that file, asked of the runner itself.
+
+    This used to build its own `unittest.TestLoader` and count what that found, which is the collector the defect is
+    in: the copy and the runner agreed on `0` for a file full of `def test_...` and this guard went red on a tree
+    where the answer was already written down. The runner's collector is the thing being measured, so it is the
+    thing asked.
+    """
+    suite, missed = gate.collect_module(LOADER, 'tests.' + stem)
+    return suite.countTestCases() + len(missed), missed
 
 
 class EveryTestFunctionIsCollected(unittest.TestCase):
@@ -49,12 +63,13 @@ class EveryTestFunctionIsCollected(unittest.TestCase):
             if not written:
                 continue
             walked += 1
-            collected = collected_tests(stem)
+            collected, missed = collected_tests(stem)
             written_total += written
             collected_total += collected
-            if collected < written:
-                invisible.append('%s: %d def test_... written, %d collected by unittest'
-                                 % (stem, written, collected))
+            if collected < written or missed:
+                invisible.append('%s: %d def test_... written, %d collected by the runner%s'
+                                 % (stem, written, collected,
+                                    '; uncollected: %s' % '; '.join(missed) if missed else ''))
         # the coverage line: a count nobody prints cannot hide a shrinking scan
         print('test functions: %d module(s) walked, %d written, %d collected by the runner'
               % (walked, written_total, collected_total))

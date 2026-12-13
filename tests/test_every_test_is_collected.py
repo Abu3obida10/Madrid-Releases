@@ -11,11 +11,19 @@ cannot see fails here and names the file, the line and the shape.
 """
 import ast
 import importlib
+import inspect
 import os
+import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import run_tests as gate  # noqa: E402
+
+gate.prepare_environment()
+LOADER = unittest.TestLoader()
 
 
 def declared(path):
@@ -34,25 +42,41 @@ def declared(path):
 
 
 def collected(module):
-    """What the gate's loader sees in that module, as bare names relative to the module."""
-    loader = unittest.TestLoader()
-    suite = loader.loadTestsFromName(module)
+    """What the gate collects from that module: its names, and what it declares but cannot run.
 
-    def walk(s):
-        for t in s:
-            if isinstance(t, unittest.TestSuite):
-                yield from walk(t)
-            else:
-                yield t
-
+    The gate's own collector is called, not a copy of it. A check that re-implements the collection it is checking
+    answers about itself: the copy and the gate agree while both are wrong.
+    """
+    suite, missed = gate.collect_module(LOADER, module)
     names = set()
-    for test in walk(suite):
+    for test in gate._walk(suite):
         ident = test.id()
-        for suffix in (' (__main__)',):
-            ident = ident.replace(suffix, '')
         head = module + '.'
         names.add(ident[len(head):] if ident.startswith(head) else ident)
-    return names
+    return names, missed
+
+
+def expected_keys(module):
+    """Every test function the module's classes and its top level declare, an inherited copy counted once.
+
+    `dir()` reaches the inherited methods too, and the function object is the same one the parent's copy runs, so
+    the two copies land on one key - which is what the gate's count is made of.
+    """
+    mod = importlib.import_module(module)
+    out = set()
+    for obj in list(vars(mod).values()):
+        if isinstance(obj, type) and issubclass(obj, unittest.TestCase) and obj is not unittest.TestCase:
+            for name in dir(obj):
+                if not name.startswith('test'):
+                    continue
+                fn = getattr(obj, name, None)
+                fn = getattr(fn, '__func__', fn)
+                qual = getattr(fn, '__qualname__', None)
+                if qual:
+                    out.add((getattr(fn, '__module__', None), qual))
+        elif inspect.isfunction(obj) and obj.__name__.startswith('test') and obj.__module__ == module:
+            out.add((obj.__module__, obj.__qualname__))
+    return out
 
 
 def _test_files():
@@ -80,7 +104,8 @@ class TheGateRunsEveryTestTheRepoDeclares(unittest.TestCase):
             if '/' in rel:
                 continue
             module = 'tests.' + rel[:-3]
-            seen = collected(module)
+            seen, missed = collected(module)
+            missing.extend('%s: %s' % (rel, m) for m in missed)
             for name, (line, shape) in declared(os.path.join(HERE, rel)).items():
                 if name not in seen:
                     missing.append('%s:%d %s (%s)' % (rel, line, name, shape))
@@ -88,16 +113,21 @@ class TheGateRunsEveryTestTheRepoDeclares(unittest.TestCase):
                          'these tests are declared but the gate cannot collect them, so they run nowhere: %s'
                          % '; '.join(missing))
 
-    def test_the_counts_agree_rather_than_only_the_names(self):
-        # a name can be collected twice by a bad mixin and the name comparison above would not notice
-        total_declared, total_collected = 0, 0
+    def test_the_collected_tests_are_exactly_the_declared_ones(self):
+        """Not a count on each side: the same set of test functions, so a mixin that collects one twice or a
+        wrapper that collects none of them cannot pass by adding up."""
+        wrong = []
         for rel in _test_files():
             if '/' in rel:
                 continue
-            total_declared += len(declared(os.path.join(HERE, rel)))
-            total_collected += len(collected('tests.' + rel[:-3]))
-        self.assertEqual(total_declared, total_collected,
-                         'declared %d tests, the gate collects %d' % (total_declared, total_collected))
+            module = 'tests.' + rel[:-3]
+            suite, _missed = gate.collect_module(LOADER, module)
+            got = {gate.test_key(t) for t in gate._walk(suite)}
+            want = expected_keys(module)
+            if got != want:
+                wrong.append('%s: not collected %r, collected but not declared %r'
+                             % (rel, sorted(want - got)[:5], sorted(got - want)[:5]))
+        self.assertEqual(wrong, [])
 
 
 if __name__ == '__main__':

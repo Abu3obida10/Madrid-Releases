@@ -8,10 +8,17 @@ is reported so its line gets removed instead of rotting.
     python3 scripts/run_tests.py                       # every module under tests/
     python3 scripts/run_tests.py tests.test_match_scorers
 """
+import ast
+import contextlib
+import importlib
+import inspect
 import os
+import pathlib
+import re
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +27,186 @@ LIST = os.path.join(HERE, 'known_failures.txt')
 # Owner 2026-12-09 (parent): the run says how many temp dirs it left and fails when the number grows. The ceiling
 # only goes down - it is the count measured on 2026-12-09, and every fix that removes a leak lowers it.
 TEMP_CEILING = os.path.join(HERE, 'known_temp_dirs.txt')
+
+
+def _walk(suite):
+    """Every test case in a suite, at any depth."""
+    for item in suite:
+        if item is None:
+            continue  # a suite drops each test after it runs
+        if isinstance(item, unittest.TestSuite):
+            yield from _walk(item)
+        else:
+            yield item
+
+
+def pytest_stand_in():
+    """A stand-in for pytest when the environment has none, or None when the real one imports.
+
+    Two files under tests/ are written pytest-style (`import pytest`, module-level `test_*` functions). pytest is
+    not installed in the environment this gate runs in, so the loader reported one ImportError for the file and
+    the gate counted nothing inside it: the file read as one red, and every test in it ran nowhere. The stand-in
+    implements the one feature those files use and refuses every other name by name, so a file that needs more of
+    pytest fails loudly instead of running a quieter version of itself. When pytest is installed it is used as it
+    is - this never shadows it.
+    """
+    try:
+        import pytest  # noqa: F401
+        return None
+    except ImportError:
+        pass
+
+    @contextlib.contextmanager
+    def raises(expected, match=None):
+        try:
+            yield
+        except expected as exc:
+            if match is not None and re.search(match, str(exc)) is None:
+                raise AssertionError('%r did not match %r' % (str(exc), match))
+        else:
+            raise AssertionError('DID NOT RAISE %r' % (expected,))
+
+    mod = types.ModuleType('pytest')
+    mod.raises = raises
+    mod.__doc__ = 'stand-in installed by scripts/run_tests.py: pytest is not installed here'
+
+    def _refuse(name):
+        raise AttributeError('pytest.%s is not available: pytest is not installed in this environment and the '
+                             'gate\'s stand-in covers only pytest.raises' % name)
+
+    mod.__getattr__ = _refuse
+    return mod
+
+
+# The pytest fixtures the gate hands a module-level test. A name outside this set is refused at collection, so a
+# test that needs something the gate cannot give it is named and red instead of dying inside the run.
+MODULE_FIXTURES = ('tmp_path',)
+
+
+def prepare_environment():
+    """What the gate has to arrange before a test module can be imported: pytest, when it is not installed."""
+    stub = pytest_stand_in()
+    if stub is not None:
+        sys.modules.setdefault('pytest', stub)
+
+
+class ModuleTest(unittest.TestCase):
+    """A module-level `test_*` function, run as one test case.
+
+    pytest collects these and unittest does not, so a file written that way ran nothing while the file sat in the
+    suite. The id is the dotted path a report or a known-failure line would name, in the same shape as a method's.
+    A test that asks for `tmp_path` gets a real directory of its own, made and removed around it.
+    """
+
+    def __init__(self, fn, module_name):
+        super().__init__('runTest')
+        self._fn = fn
+        self._module_name = module_name
+        self._wants = list(inspect.signature(fn).parameters)
+        self._dir = None
+
+    def id(self):
+        return '%s.%s' % (self._module_name, self._fn.__name__)
+
+    def shortDescription(self):
+        return self._fn.__doc__
+
+    def setUp(self):
+        if 'tmp_path' in self._wants:
+            self._dir = tempfile.mkdtemp(prefix='gate_tmp_path_')
+
+    def tearDown(self):
+        if self._dir:
+            shutil.rmtree(self._dir, ignore_errors=True)
+
+    def runTest(self):
+        kwargs = {}
+        if 'tmp_path' in self._wants:
+            kwargs['tmp_path'] = pathlib.Path(self._dir)
+        self._fn(**kwargs)
+
+    def gate_key(self):
+        """What makes this test itself: the function that runs, not the wrapper that runs it."""
+        return (self._fn.__module__, self._fn.__qualname__)
+
+
+def declared_tests(path):
+    """Every test a file declares, in any shape, as {name: (line, shape)} - read without importing it."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            tree = ast.parse(fh.read(), filename=path)
+    except (OSError, SyntaxError):
+        return {}
+    out = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith('test'):
+            out[node.name] = (node.lineno, 'module level function')
+        elif isinstance(node, ast.ClassDef):
+            for sub in node.body:
+                if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and sub.name.startswith('test'):
+                    out['%s.%s' % (node.name, sub.name)] = (sub.lineno, 'method of %s' % node.name)
+    return out
+
+
+def collect_module(loader, name):
+    """One module's suite, and the tests it declares that this gate still cannot run.
+
+    The loader takes classes only. A module-level `test_*` function is wrapped here and run, and anything a file
+    declares that is still not in the suite afterwards is returned by name and line so the run fails on it: a test
+    the gate cannot see is worse than no test, because the count says the coverage is there.
+    """
+    suite = loader.loadTestsFromName(name)
+    rel = name.split('.', 1)[1] + '.py' if name.startswith('tests.') else name
+    path = os.path.join(ROOT, 'tests', rel)
+    declared = declared_tests(path)
+    missed = []
+    if not declared:
+        return suite, missed
+    try:
+        module = importlib.import_module(name)
+    except Exception:
+        # the loader already carries this as an error against the module; there is nothing to add by hand
+        return suite, missed
+    for fname, (line, shape) in sorted(declared.items(), key=lambda kv: kv[1][0]):
+        if shape != 'module level function':
+            continue
+        fn = getattr(module, fname, None)
+        if not (callable(fn) and not isinstance(fn, type)):
+            continue
+        wants = [p for p in inspect.signature(fn).parameters if p not in MODULE_FIXTURES]
+        if wants:
+            missed.append('%s:%d %s (needs fixture(s) %s, which this gate does not provide)'
+                          % (rel, line, fname, ', '.join(wants)))
+            continue
+        suite.addTest(ModuleTest(fn, name))
+    seen = set()
+    for test in _walk(suite):
+        ident = test.id()
+        if ident.startswith(name + '.'):
+            seen.add(ident[len(name) + 1:])
+    missed.extend('%s:%d %s (%s)' % (rel, line, fname, shape)
+                  for fname, (line, shape) in sorted(declared.items(), key=lambda kv: kv[1][0])
+                  if fname not in seen)
+    return suite, missed
+
+
+def test_key(test):
+    """What makes two collected cases the same test: the function that runs, not the class that collected it.
+
+    A subclass that inherits its tests collects each one again, and counting cases said the suite was bigger than
+    the tests it holds. The inherited copy runs the parent's function object, so both copies share this key and the
+    count does not move; the copies still run, because a subclass can set up a different world for them.
+    """
+    own = getattr(test, 'gate_key', None)
+    if own is not None:
+        return own()
+    method = getattr(test, getattr(test, '_testMethodName', ''), None)
+    func = getattr(method, '__func__', method)
+    qual = getattr(func, '__qualname__', None)
+    if qual:
+        return (getattr(func, '__module__', None), qual)
+    return (getattr(test, '__class__').__module__, getattr(test, '__class__').__name__,
+            getattr(test, '_testMethodName', ''))
 
 
 def known():
@@ -121,12 +308,22 @@ def main(argv):
     # written as module-level functions, so the loader took none of them and the run printed `0 passed, 0 failed,
     # 0 errors` - a number that reads as green and covers nothing. The total hid it because the sum stayed
     # self-consistent; the question has to be asked per module, and the module named.
-    empty = []
+    empty, uncollected = [], []
+    # Pipeline parent 2026-12-13: a file written pytest-style imports pytest, which this environment does not
+    # have, so the loader reported one ImportError for the file and the gate counted none of the tests inside it.
+    # The stand-in is only installed when the real pytest is missing.
+    prepare_environment()
     for name in names:
-        loaded = loader.loadTestsFromName(name)
+        loaded, missed = collect_module(loader, name)
         if loaded.countTestCases() == 0:
             empty.append(name)
+        uncollected.extend(missed)
         suite.addTests(loaded)
+    # the suite drops every test once it has run, so what it holds is read before the run
+    cases = list(_walk(suite))
+    key_of = {}
+    for test in cases:
+        key_of.setdefault(test.id(), test_key(test))
     result = Collect()
     suite.run(result)
 
@@ -155,10 +352,18 @@ def main(argv):
         ident = test.id() if hasattr(test, 'id') else str(test)
         skipped_tests.add(ident.split(' (', 1)[0])
     skipped_tests -= broke_tests
-    passed = suite.countTestCases() - len(broke_tests) - len(skipped_tests)
+    # Pipeline parent 2026-12-13: `TheLaneSaysSoOnce(DiscardedWrite)` collects the three inherited tests again, so
+    # counting cases said the suite held three tests it does not hold. The count is by the function that runs: an
+    # inherited copy shares its parent's key, so the number does not move while both copies still run.
+    unique = len(set(key_of.values()))
+    broke_keys = {key_of.get(i, i) for i in broke_tests}
+    skipped_keys = {key_of.get(i, i) for i in skipped_tests} - broke_keys
+    passed = unique - len(broke_keys) - len(skipped_keys)
 
     print('tests: %d passed, %d skipped, %d failed, %d errors'
-          % (passed, len(skipped_tests), len(result.failed), len(result.errored)))
+          % (passed, len(skipped_keys), len(result.failed), len(result.errored)))
+    print('cases: %d collected, %d unique (an inherited copy counts once, and still runs)'
+          % (len(cases), unique))
     for test, reason in result.skipped:
         lines = (reason or '').strip().splitlines()
         print('  skip  %s: %s' % (test.id() if hasattr(test, 'id') else test,
@@ -196,8 +401,14 @@ def main(argv):
               % (len(left), 'none recorded' if ceiling is None else ceiling, ', '.join(left[:5]) or 'none'))
     for name in empty:
         print('  empty  %s (0 tests collected: a module that runs nothing is not a pass)' % name)
+    for entry in uncollected:
+        print('  unseen  %s (declared, and the gate cannot run it)' % entry)
     if empty:
         print('FAILED: %d module(s) collected no tests' % len(empty))
+        return 1
+    if uncollected:
+        print('FAILED: %d test(s) declared and not collected - a test the gate cannot see is worse than none, '
+              'because the count says the coverage is there' % len(uncollected))
         return 1
     if new:
         print('FAILED: %d failure(s) not in scripts/known_failures.txt' % len(new))

@@ -140,7 +140,13 @@ between cycles, or asserted by a guard.
 occurrences) and bare `status` in 25 files (10,325), with different meanings in each. `match_center.json` carries
 both, and 424 rows say `not_started` in one and 467 in the other, two numbers for one word in one row.
 
-4.1b **`status` is the lifecycle's name, in every file.** A field whose meaning is "how well the kickoff time is
+4.1b **`status` is the lifecycle's name, in every file.** Decided 2026-12-11 (owner): the channels lane's
+`matches[].status` becomes **`kickoff_time_sources`** - the axis is how many sources agree on the kickoff time, its
+values come from the §4 dictionary (`single_source` · `two_source` · `confirmed` · `conflict` · `no_source`), and
+`status` stays the lifecycle's name alone. `kickoff_state` stays a separate field: it answers a different question
+(is there a time at all), and folding the two together loses the distinction between "no time" and "one source"
+(§4.6). Open item, recorded not fixed: `build_favorites.kickoff_agreement` (`agree`/`disagree`/`unknown`) is the same
+axis under a third name with a different vocabulary, and no new field may take that name. A field whose meaning is "how well the kickoff time is
 corroborated" is not a `status`, even in a file that has no lifecycle in it: the dictionary registers `status` as the
 lifecycle vocabulary (§4.4), so a guard that applies the dictionary to `match_channels.matches[].status` refuses 779
 correct rows, and the reader who learns `status` in one file learns it wrong in the other. Measured 2026-12-11:
@@ -168,6 +174,12 @@ one that carries no information.
 `appended_by_mirror` (31), `ticks_fill_only` (12), `seeded_from_channel_scored` (1), `stub_channel_only` (21),
 `stub_saudi_fd` (4): five labels for one thing, and none of them says what the read was. One word,
 `provenance_state: carried`, plus the read record that carried it (§5.4).
+
+4.6b **Two axes, two fields, even when both are about the kickoff.** `kickoff_time_sources` says how many sources
+agree on the time; `kickoff_state` says whether a time exists at all (`time_unread`, `corroborated`,
+`not_announced`). Merging them into one word would make "nobody has read a time" indistinguishable from "one source
+states a time", which is the difference between `no_data_at_source` and `single_source` - two different answers to two
+different questions.
 
 4.6 **A per-field vocabulary may exist, and it may not contain an absence word.** A parse state such as
 `scorers_state: parsed / needs_review / not_parsed` is a value-quality vocabulary, not an absence, and it is

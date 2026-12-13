@@ -44,14 +44,19 @@ jobs:
           fi
           git add -- data/guard_blocks.json
           git commit -q -m "guard-blocks: which lanes are held shut by a guard, and for how many runs"
-          for attempt in 1 2 3 4 5; do
-            git fetch -q origin main
-            git rebase -q origin/main
-            if git push -q origin HEAD:main; then
-              echo "pushed on attempt $attempt"
-              exit 0
-            fi
-            sleep $(( attempt * 3 ))
-          done
-          echo "::error::push failed five times; the file is committed on this runner and not published"
+          # Owner 2026-12-13 (parent 04:26): this pushed with a bare `git push`. That is the door
+          # tests/test_every_lane_pushes_through_the_guard exists to shut - no suite, no gate, no receipt, and a
+          # rejected push reported as if the build had failed. push.sh does the fetch, the rebase, the retry and the
+          # receipt, and its exit code says which kind of failure this was.
+          push_code=0
+          PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_guard_blocks_counts_a_streak' bash scripts/push.sh || push_code=$?
+          if [ "$push_code" = "0" ]; then
+            echo "pushed"
+            exit 0
+          fi
+          if [ "$push_code" = "2" ]; then
+            echo "::error::the guard-blocks file was built but the push never ran: a check refused it (exit 2). The reason is printed above, and rebuilding the same file cannot clear it."
+            exit 1
+          fi
+          echo "::error::the push was not accepted (exit $push_code); the file is committed on this runner and not published"
           exit 1

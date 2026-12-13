@@ -1,0 +1,22 @@
+{
+ "_note": "Rows that say `commentator_state: announced` with no name anywhere on the row - a state that cannot be true. The target is zero: this file accepts a row only while the build that removes it is still in flight, and every entry names the key and says who accepted it. A ratchet rather than a plain assertion because the day it goes red the fix is a decision about a row, and the file says who decided.",
+ "_measured": {
+  "at": "2026-12-13T16:58Z",
+  "source": "https://madrid-live.mostafahassan1582000.workers.dev/match_center.json (served file, not the repo copy)",
+  "rows": 806,
+  "announced": 329,
+  "no_name_anywhere": 1,
+  "after_the_fix_in_a_local_build": 0
+ },
+ "decided_by": "publisher lane (task agent) - temporary acceptance, the parent's target is 0",
+ "decided_at": "2026-12-13T16:58Z",
+ "accepted_total": 1,
+ "accepted_keys": {
+  "2026-12-10|17:45|ys:9754|ys:9885": {
+   "decided_by": "publisher lane (task agent), 2026-12-13T16:58Z",
+   "decided_at": "2026-12-13T16:58Z",
+   "why": "the row's `commentator_ar` held «تعليق انجليزي», a language not a person; a_language_is_not_a_name moved it to commentator_language_note and emptied the field, and wrote the state only when the row carried none, so the row kept `announced`. The build now moves the state in the same step: a local build of 806 rows with the fix shows 0 and this row at `not_listed` with `commentator_state_was: announced`. This entry accepts the one row the SERVED file still carries until that build publishes, and comes out of the file then."
+  }
+ },
+ "contract": "docs/state-contract.md - a field and the state that describes it move in the same step"
+}

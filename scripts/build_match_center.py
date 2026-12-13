@@ -4318,6 +4318,7 @@ def settle_commentator_against_its_own_page(rows, review):
     """
     walked = len(rows or ())
     blanked = 0
+    moved = 0
     for rec in rows or ():
         if not isinstance(rec, dict):
             continue
@@ -4340,14 +4341,22 @@ def settle_commentator_against_its_own_page(rows, review):
             'evidence_read_at': rv.get('evidence_read_at'),
             'evidence_note': rv.get('evidence_note'),
         }
+        # 2026-12-13 (parent): "any step that edits a field edits the state that describes it in the same step".
+        # The two numbers are printed together because they can only be equal when that holds: a name off the
+        # card with its state left where it was is the impossible pair, and a counter that prints one number
+        # cannot say whether the second step happened.
+        was_state = str(rec.get('commentator_state') or '').strip()
         rec['commentator_ar'] = None
         rec['commentator_state'] = 'not_announced_yet'
         rec['commentators'] = []
+        if was_state != 'not_announced_yet':
+            moved += 1
         if rv.get('page_state'):
             rec['commentator_page_state'] = rv['page_state']
         blanked += 1
     print('commentator_review: %d row(s) walked, %d key(s) in the review, %d name(s) taken off the card and kept '
-          'in commentator_replaced' % (walked, len(review or {}), blanked))
+          'in commentator_replaced, %d of their states moved with them'
+          % (walked, len(review or {}), blanked, moved))
     return blanked
 
 
@@ -6075,8 +6084,23 @@ def a_language_is_not_a_name(rec):
         return 0
     rec['commentator_language_note'] = value
     rec['commentator_ar'] = None
-    if not str(rec.get('commentator_state') or '').strip():
-        rec['commentator_state'] = 'not_listed'
+    # 2026-12-13 (parent): "announced + اسم فاضي = حالة مستحيلة". The state was written only when the row carried
+    # no state at all, so a row that had been called `announced` - because the language sat in the name field and
+    # looked like a name - kept saying `announced` after the name left the field. Measured on the served file: one
+    # row, `2026-12-10|17:45|ys:9754|ys:9885`. A step that edits a field edits the state that describes it in the
+    # same step: nobody is listed, and the page that printed the language printed no person's name. `not_listed`
+    # is the word this row's own expiry had already recorded in `state_expired`.
+    was = str(rec.get('commentator_state') or '').strip()
+    if was and was != 'not_listed' and not str(rec.get('commentator_state_was') or '').strip():
+        rec['commentator_state_was'] = was
+    rec['commentator_state'] = 'not_listed'
+    if str(rec.get('commentator_page_state') or '').strip() == 'page_printed_the_name':
+        # the page did print something in the name slot; it was a language, so it printed no person. Same
+        # derivation `settle_commentator_page_state` uses for a row with no name, so one fact keeps one word.
+        rec['commentator_page_state'] = (
+            'page_read_no_name'
+            if str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc') or '').strip()
+            else 'never_attempted')
     rec['commentator_name_refused'] = ('the source named a language, not a person: kept in '
                                        'commentator_language_note, removed from the name field')
     return 1

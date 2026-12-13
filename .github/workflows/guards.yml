@@ -117,6 +117,14 @@ jobs:
         # the three are signed in scripts/duplicate_name_baseline.json, a new name fails, and a fixed one comes out.
         # It reads name fields only - three Arabic sentences in match_details matched a naive first==last scan.
         scripts/guard_duplicate_name.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
+        # 2026-12-13 (parent 16:51Z): "announced + اسم فاضي = حالة مستحيلة". `announced` is a sentence about the
+        # card - this fixture has a commentator, here he is - so a row carrying it with no name anywhere tells the
+        # reader two things at once. One row on the served file: `2026-12-10|17:45|ys:9754|ys:9885`, whose name
+        # field held «تعليق انجليزي». The builder now moves the state in the same step that empties the field; this
+        # reads the served file so the number is the one a reader sees. Target is zero; the baseline accepts the one
+        # row the served copy still carries until the build publishes, and names it, so a different fixture arriving
+        # at the same count fails.
+        scripts/guard_announced_needs_a_name.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
         # 2026-12-13 (parent 03:42): the events lane's own cycle counters. A big carried file says nothing about what
         # this run read: candidates, built_this_run and skipped_budget have to account for the rows the run actually
         # read, or the file is being republished rather than rebuilt. It takes the file as an argument, so it needs a

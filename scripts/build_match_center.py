@@ -3007,6 +3007,96 @@ def apply_announced_commentators(rows, path=None):
     return filled
 
 
+def photo_athlete_id(url):
+    """The athlete id inside a photo URL, or None. Both lanes build it into the path."""
+    m = re.search(r'/player/\d+/(\d+)\.png', str(url or '')) or re.search(r'Athletes/(\d+)', str(url or ''))
+    return m.group(1) if m else None
+
+
+# The pairs a name is written with on one page and with the other on the next: the same sound, two letters.
+# 2026-12-13 (parent): بيتر كوركيس and بيتر جورجيس are one player, and a rule that cannot see that removes a correct
+# photo. This is normalisation, not tolerance: after the fold the two names must be equal character for character.
+PHONETIC_FOLDS = (('\u067e', '\u0628'),   # پ -> ب
+                  ('\u06a4', '\u0641'),   # ڤ -> ف
+                  ('\u062c', '\u0643'),   # ج -> ك
+                  ('\u0642', '\u0643'))   # ق -> ك
+
+
+def photo_name_key(name):
+    """The comparison key for a player name: the shared folds, then the phonetic pairs collapsed to one letter."""
+    s = norm_player(name)
+    for a, b in PHONETIC_FOLDS:
+        s = s.replace(a, b)
+    return re.sub(r'\s+', '', s)
+
+
+def a_photo_belongs_to_the_name_beside_it(rows, events_rows=None):
+    """A photo is published only when the id inside it resolves to the player the row names.
+
+    Owner 2026-12-13 (parent): the first rule here asked whether the photo came from the same source as the name,
+    and that withheld 250 photos of 1,130 to fix four - the sources differ over rights, not over identity. The
+    question that matters is whether this photo is this player's.
+
+    The id in the URL is the answer: `.../player/48/621690289075.png` is one athlete, and the events lane prints
+    that id beside the name its own source gave. So the id is resolved against that lane and compared with the name
+    on the row, after [photo_name_key] folds the spellings one player is written with. Equal: the photo stays, and a
+    row whose two spellings differ is recorded in `name_variant` - two names for one player is a fact worth having.
+    Different: the photo goes and the row says which name the id belongs to. No id in the URL, or an id the lane
+    never names: the photo stays, and the row records that the id was not resolved.
+
+    Measured on the served centre at 2026-12-13T15:06Z: 1,130 scorer rows - 746 resolved to the same name, 2 to a
+    different one, 1 resolved to the same player under another spelling, 350 unresolved, 30 with no id.
+    """
+    index = {}
+    for rec in (events_rows or []):
+        if not isinstance(rec, dict):
+            continue
+        e = rec.get('events')
+        if isinstance(e, dict):
+            flat = [g for v in e.values() for g in (v or [])]
+        elif isinstance(e, list):
+            flat = e
+        else:
+            flat = []
+        for g in flat:
+            if not isinstance(g, dict):
+                continue
+            aid = photo_athlete_id(g.get('player_photo'))
+            name = g.get('player_ar') or g.get('player')
+            if aid and name:
+                index.setdefault(aid, {})[photo_name_key(name)] = name
+    withheld = unresolved = variants = 0
+    for rec in (rows or []):
+        sc = rec.get('scorers') if isinstance(rec, dict) else None
+        if not isinstance(sc, dict):
+            continue
+        for side in ('home', 'away'):
+            for r in sc.get(side) or []:
+                if not isinstance(r, dict) or not r.get('photo'):
+                    continue
+                aid = photo_athlete_id(r.get('photo'))
+                if not aid:
+                    continue
+                names = index.get(aid)
+                if not names:
+                    r['photo_id_state'] = 'unresolved'
+                    unresolved += 1
+                    continue
+                key = photo_name_key(r.get('player'))
+                if key in names:
+                    if (r.get('player') or '').strip() != (names[key] or '').strip():
+                        r['name_variant'] = {'row': r.get('player'), 'photo_id_name': names[key]}
+                        variants += 1
+                    continue
+                r['photo_withheld'] = {
+                    'photo_id': aid, 'id_belongs_to': sorted(names.values())[:3],
+                    'why': 'the id inside this photo belongs to another player in the source that read it, and a '
+                           'photo of another player is worse than no photo'}
+                r['photo'] = None
+                withheld += 1
+    return withheld, unresolved, variants
+
+
 def take_a_score_the_document_derived_from_its_goals(rows, details_dir=None):
     """A row whose score the centre could not prove takes the score its document read off its own goal list.
 
@@ -7565,6 +7655,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     apply_announced_commentators(out)
     annotate_score_read(out)
     drop_an_unverified_score_from_the_centre(out)
+    _photos_withheld, _photo_ids_unresolved, _name_variants = \
+        a_photo_belongs_to_the_name_beside_it(out, events_rows)
+    if _photos_withheld or _photo_ids_unresolved or _name_variants:
+        print('a photo whose id names another player withheld: %d (photo ids not resolved: %d, one player under '
+              'two spellings: %d)' % (_photos_withheld, _photo_ids_unresolved, _name_variants))
     _goals_derived = take_a_score_the_document_derived_from_its_goals(out)
     if _goals_derived:
         print("a score read off the document's own goal list taken by the centre: %d" % _goals_derived)

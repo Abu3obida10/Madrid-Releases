@@ -1,7 +1,7 @@
 {
  "schema": "served-readers/1",
  "what": "Who reads each served file, and who writes it. A fact a person verified from the tree, not something a script regenerates: the reader list comes from reading the code, and the guard derives the only part it can (whether the writer's workflow has a schedule) from the workflow files themselves, so this table cannot drift when a cron is added or removed.",
- "checked_at": "2026-12-10",
+ "checked_at": "2026-12-13",
  "files": {
   "favorites_fixtures.json": {
    "app_reads": false,
@@ -168,6 +168,123 @@
     }
    ],
    "note": ""
+  },
+  "team_stats.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/feed_gate/validate_feeds.py",
+     "uses": "line 415: a SPECS entry, so the gate opens it and checks its rows as matches; feed-gate.yml:109 runs the gate"
+    },
+    {
+     "path": "scripts/audit_unkeyed.py",
+     "uses": "line 32: DEFAULT_FILES names it, the audit opens it and counts the unkeyed rows"
+    },
+    {
+     "path": "scripts/make_state.py",
+     "uses": "line 32: the row count reported for it in state.json (\"matches\")"
+    }
+   ],
+   "writers": [],
+   "note": "No write site in the repo (scripts/archived_files.py records the same, and refresh-team-numbers.yml says so in its own header). Last commit 2026-12-12T22:12:47Z, 530,616 bytes. data/app_readers.json lists it under `_not_in_the_tree_checked`: the launcher tree does not mention it. Not a no-reader file: the feed gate and a manual audit open it.",
+   "decision": "Kept in the served set as an input the gate reads. It is not a screen file and nothing rebuilds it; if its rows go stale the gate reports the rows it saw, which is the fact a reader needs, so a guard that fails the lane over a missing writer here would stop work that is fine."
+  },
+  "satellites.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/make_state.py",
+     "uses": "line 39: the row count reported for it in state.json (\"satellites\")"
+    },
+    {
+     "path": ".github/workflows/refresh-satellite.yml",
+     "uses": "line 61: push_verify.py --files satellites.json verifies the served copy after the lane writes it"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_sat_data.py",
+     "workflow": ".github/workflows/refresh-satellite.yml"
+    }
+   ],
+   "note": "Written every half hour by the satellite lane (cron 13,43 * * * *), last commit 2026-12-13T11:53:58Z, 12,350 bytes. The 2026-12-13 audit first reported it as having no writer because build_sat_data.py writes it through a loop over (name, obj) pairs and never names it in an open() call. data/app_readers.json lists it under `_not_in_the_tree_checked`: the launcher tree does not mention it.",
+   "decision": ""
+  },
+  "ys_names.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/build_match_events.py",
+     "uses": "line 161 sets YS_NAMES to https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json and line 176 fetches it; refresh-stats.yml:171 runs the script every cycle"
+    },
+    {
+     "path": "scripts/make_state.py",
+     "uses": "line 32: the row count reported for it in state.json (\"teams\")"
+    }
+   ],
+   "writers": [],
+   "note": "Read over the network from the raw GitHub URL, not from the served copy, and nothing in the repo writes it (last commit 2026-12-12T22:12:47Z, 5,989 bytes). data/app_readers.json lists it under `_not_in_the_tree_checked`: the launcher tree does not mention it. Found by the 2026-12-13 audit after a first pass that only looked for open/load beside the name and reported this file as having no reader at all: a fetch of a raw URL and a name held in a tuple are reads too.",
+   "decision": "Kept in the served set. Moving it out of the root makes the build_match_events fetch a 404 and takes the match-events lane with it, so it is an input, not a published feed. A writer for it is a separate decision with its own evidence, not something a guard can derive."
+  },
+  "ys_lineups_history.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/feed_gate/validate_feeds.py",
+     "uses": "line 419: a SPECS entry with required: [], and line 6673 names it in the population the gate walks"
+    },
+    {
+     "path": "scripts/make_state.py",
+     "uses": "line 80: listed in SKIP, so it is kept out of the state manifest on purpose (owner 2026-12-06: take it out of state.json, do not delete the files)"
+    }
+   ],
+   "writers": [],
+   "note": "No write site in the repo. Last commit 2026-12-12T22:12:47Z, 1,701,469 bytes: the largest of the six files the 2026-12-13 audit first reported as having no reader, which is why it was checked by hand. data/app_readers.json lists it under `_not_in_the_tree_checked`: the launcher tree does not mention it.",
+   "decision": "Kept in the served set as a gate input and out of state.json by the owner decision already recorded in make_state.SKIP. Not removed: the gate reads it."
+  },
+  "pair_overlay_v6_state.json": {
+   "app_reads": false,
+   "readers": [],
+   "writers": [],
+   "note": "No reader in the tree and no write site: the only two places its name appears are the expected-file lists scripts/published_family_baseline.json:14 and scripts/orphans_baseline.json:24, and make_state.SKIP line 79 already keeps it out of state.json. Last commit 2026-12-12T22:12:47Z, 5,289 bytes. data/app_readers.json lists it under `_not_in_the_tree_checked`: the launcher tree does not mention it. This is the one of the six from the 2026-12-13 audit that survived a hand check as a real no-reader file; removing it from the served set would have to move those two baseline lists in the same change.",
+   "decision": ""
+  },
+  "schedule_merge_dec4_7.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/feed_gate/validate_feeds.py",
+     "uses": "line 409: a SPECS entry with required: [], so the gate reads it when present and asks for no field"
+    },
+    {
+     "path": "scripts/make_state.py",
+     "uses": "line 32: the row count reported for it in state.json (\"matches\")"
+    }
+   ],
+   "writers": [],
+   "note": "No write site in the repo (scripts/archived_files.py records it as `none`). Last commit 2026-12-13T03:43:01+02:00, 125,394 bytes. data/app_readers.json lists it under `_not_in_the_tree_checked`: the launcher tree does not mention it.",
+   "decision": "Kept in the served set: the gate reads it as an optional input (required: []), so its absence would quietly remove checks rather than fail anything. A dated merge snapshot is an input, not a feed."
+  },
+  "match_table.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/build_competition_tables.py",
+     "uses": "line 395: load('match_table.json').get('tables'), the ys side of the standings cross-check"
+    },
+    {
+     "path": "scripts/build_crests.py",
+     "uses": "line 113: json.load of the file to seed the team ids the standings need"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_match_table.py --write",
+     "workflow": ".github/workflows/refresh-match-table.yml"
+    }
+   ],
+   "note": "The app does not read it: data/app_readers.json lists the one mention of match_table.json in the launcher tree and it is launcher/src/test/java/.../GlyphCoverageTest.kt:77, a test, not a screen. Measured 2026-12-13: the file was rewritten every hour (updated_at 09:18:46Z) while the screen read competition_standings.json, and the two carry the same 26 tables.",
+   "decision": ""
   }
  }
 }

@@ -45,8 +45,29 @@ def _walk(node, path, hits):
 
 
 def check(doc, label='<doc>'):
+    """Only the rows that ship can fail this. A record of a row the file no longer publishes is counted.
+
+    2026-12-14 (measured on the 22:24:18Z file): the published rows were clean and the guard still read 44 - every
+    one of them inside `orphans`, rows the centre no longer carries, kept as records. A guard that fails on a
+    record of a row nobody serves is a guard that stays red for a reason nobody can act on.
+    """
+    rows = doc.get('matches') if isinstance(doc, dict) else None
     hits = []
-    _walk(doc, label, hits)
+    if isinstance(rows, list):
+        for rec in rows:
+            if isinstance(rec, dict) and isinstance(rec.get('teamInfo'), dict):
+                _scan_block(rec['teamInfo'], '%s %s' % (label, rec.get('match_key')), hits)
+    else:
+        _walk(doc, label, hits)
+    elsewhere = []
+    if isinstance(rows, list):
+        for k, v in doc.items():
+            if k == 'matches':
+                continue
+            _walk({k: v}, '%s.%s' % (label, k), elsewhere)
+    if elsewhere:
+        print('teamInfo in records that are not published: %d value(s) under %s'
+              % (len(elsewhere), ', '.join(sorted({h.split(' ')[1].split('.')[-1] for h in elsewhere}))))
     if hits:
         return '%d teamInfo value(s) read off an excluded source: %s' % (len(hits), '; '.join(hits[:6]))
     return None

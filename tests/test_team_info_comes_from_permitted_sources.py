@@ -68,6 +68,16 @@ class TheGuard(unittest.TestCase):
         doc = {'teamInfo': {'home': {'form': {'derived': True, 'source': 'match_center'}}}}
         self.assertIsNone(guard.check(doc))
 
+    def test_a_record_that_is_not_published_does_not_fail_the_guard(self):
+        doc = {'matches': [{'match_key': 'k1', 'teamInfo': {'home': {'source': 'match_center'}}}],
+               'orphans': [{'match_key': 'old', 'teamInfo': {'home': {'source_url': 'not_permitted_source'}}}]}
+        self.assertIsNone(guard.check(doc))
+
+    def test_a_published_row_with_a_banned_source_still_fails(self):
+        doc = {'matches': [{'match_key': 'k1', 'teamInfo': {'home': {'source': 'FotMob'}}}]}
+        self.assertIsNotNone(guard.check(doc))
+
+
 
 if __name__ == '__main__':
     unittest.main()

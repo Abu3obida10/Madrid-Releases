@@ -870,6 +870,23 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // at the same kickoff. A near miss stays unpinned and is logged as rejected, so a missing score can be read
       // off pinLog instead of guessed at.
       let pinned=0; const ev=[]; let teamRefused=0; let teamUnverified=0;
+      // Identity is an id, not a name, and the two failures are not the same act (owner 2026-12-13):
+      //   * ids present on both sides and different -> the pin is reading another match. Refused: no score is
+      //     written, the pair is logged in pinLog.ev with `why:'team_id_mismatch'`, and the fixture stays unpinned.
+      //   * an id missing on either side -> absence of evidence, not evidence of a wrong read. Measured before this
+      //     landed: 103 of 234 lane rows have no crosswalk id on one side, and refusing them would empty 44% of the
+      //     scored rows on a doubt. The pin stands, the row carries `pin_evidence:{ok:'unverified'}` with the game
+      //     id, and pinLog counts it - so the gap is visible and the number is not presented as verified either.
+      // Names are never the reason a pin is accepted; they are only a candidate filter before this check runs.
+      const pinFixtureIds=(k)=>{ const ys=String(k||'').split('|').filter(x=>/^ys:\d+$/.test(x)).map(x=>x.slice(3));
+        return ys.length>=2?ys:[null,null]; };
+      const teamEvidence=(f,g)=>{ const [hys,ays]=pinFixtureIds(f.key);
+        const h365=(hys&&xw)?xw[hys]:null, a365=(ays&&xw)?xw[ays]:null;
+        if(!h365||!a365) return {ok:false,why:'no_team_id'};
+        const gh=(g.homeCompetitor||{}).id, ga=(g.awayCompetitor||{}).id;
+        if(gh==null||ga==null) return {ok:false,why:'no_team_id'};
+        if(String(gh)!==String(h365)||String(ga)!==String(a365)) return {ok:false,why:'team_id_mismatch'};
+        return {ok:true}; };
       // 2026-12-13 (parent): the 101 hand-written MAP365 entries never pass through the pin - they are written into
       // the file by hand, so nothing has ever checked them, and a wrong one reads a match's numbers for ever. They
       // are checked here on every pin run, against the same rule and with the same verdicts as a pin: a mismatch
@@ -918,23 +935,6 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           for(const u of B){ if(ARDICE(tb,ARBI(u))>=0.8) return true; } }
         return rare?false:null; };
       const sideAgrees=(a,b)=>{ const r=rareSide(a,b); return r===null?arNameSim(a,b)>=0.99:r; };
-      // Identity is an id, not a name, and the two failures are not the same act (owner 2026-12-13):
-      //   * ids present on both sides and different -> the pin is reading another match. Refused: no score is
-      //     written, the pair is logged in pinLog.ev with `why:'team_id_mismatch'`, and the fixture stays unpinned.
-      //   * an id missing on either side -> absence of evidence, not evidence of a wrong read. Measured before this
-      //     landed: 103 of 234 lane rows have no crosswalk id on one side, and refusing them would empty 44% of the
-      //     scored rows on a doubt. The pin stands, the row carries `pin_evidence:{ok:'unverified'}` with the game
-      //     id, and pinLog counts it - so the gap is visible and the number is not presented as verified either.
-      // Names are never the reason a pin is accepted; they are only a candidate filter before this check runs.
-      const pinFixtureIds=(k)=>{ const ys=String(k||'').split('|').filter(x=>/^ys:\d+$/.test(x)).map(x=>x.slice(3));
-        return ys.length>=2?ys:[null,null]; };
-      const teamEvidence=(f,g)=>{ const [hys,ays]=pinFixtureIds(f.key);
-        const h365=(hys&&xw)?xw[hys]:null, a365=(ays&&xw)?xw[ays]:null;
-        if(!h365||!a365) return {ok:false,why:'no_team_id'};
-        const gh=(g.homeCompetitor||{}).id, ga=(g.awayCompetitor||{}).id;
-        if(gh==null||ga==null) return {ok:false,why:'no_team_id'};
-        if(String(gh)!==String(h365)||String(ga)!==String(a365)) return {ok:false,why:'team_id_mismatch'};
-        return {ok:true}; };
       const cands=new Map();
       for(const f of need){
         const c=[];

@@ -48,6 +48,13 @@ class AHiddenFileIsNotAVanishedFile(unittest.TestCase):
         import json
         ev = json.load(open(os.path.join(ROOT, 'scripts', 'served_readers_evidence.json'), encoding='utf8'))
         for name in hidden_names():
+            # 2026-12-13 (parent 20:53Z): the entry is required only while the file is in the tree. Both hidden
+            # names were deleted (ys_cards.json in 206df83, live_news.json with its lane), and a reader-evidence
+            # entry for a file that is not there is a claim nobody can check - the same defect as a row count for
+            # a missing file. The worker still hides the name, so the name stays in __LV_HIDDEN; what leaves is
+            # the record that says who reads it.
+            if not os.path.exists(os.path.join(ROOT, name)):
+                continue
             self.assertIn(name, ev['files'], '%s is hidden and no reader evidence is recorded for it' % name)
             self.assertFalse(ev['files'][name].get('app_reads'), '%s is hidden and recorded as read by the app' % name)
 

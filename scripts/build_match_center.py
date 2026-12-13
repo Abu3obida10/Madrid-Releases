@@ -2909,26 +2909,50 @@ def apply_announced_commentators(rows, path=None):
             doc = json.load(fh)
     except (OSError, ValueError):
         return 0
-    said = {}
+    said, withdrawn = {}, set()
     for r in doc.get('rows') or []:
-        if str(r.get('state') or '') != 'announced':
+        key = str(r.get('match_key') or '').strip()
+        if not key:
             continue
         name = str(r.get('commentator_ar') or '').strip()
-        key = str(r.get('match_key') or '').strip()
-        if key and name:
+        if str(r.get('state') or '') == 'announced' and name:
             said[key] = name
-    filled = 0
+        else:
+            # the lane has looked at this fixture and its row carries no name: whatever an earlier build took
+            # from this file is withdrawn, not merely skipped.
+            withdrawn.add(key)
+    filled = stated = cleared = 0
     for rec in rows:
-        name = said.get(str(rec.get('match_key') or ''))
-        if not name or str(rec.get('commentator_ar') or '').strip() == name:
+        key = str(rec.get('match_key') or '')
+        name = said.get(key)
+        if name:
+            if str(rec.get('commentator_ar') or '').strip() != name:
+                if rec.get('commentator_ar'):
+                    rec['commentator_was'] = rec['commentator_ar']
+                rec['commentator_ar'] = name
+                rec['commentator_source'] = 'commentator_fill.json:announced'
+                filled += 1
+            elif not rec.get('commentator_source'):
+                rec['commentator_source'] = 'commentator_fill.json:announced'
+            # 2026-12-13 (parent): the state and the name left this build apart. The name was written here and the
+            # state was decided before this pass ran, so a row took an announced name and kept `not_listed`. A name
+            # is an announcement: the state is written beside it, and `disputed` is the one word that stays.
+            state = str(rec.get('commentator_state') or '').strip().lower()
+            if state not in ('announced', 'disputed'):
+                rec['commentator_state'] = 'announced'
+                stated += 1
             continue
-        if rec.get('commentator_ar'):
-            rec['commentator_was'] = rec['commentator_ar']
-        rec['commentator_ar'] = name
-        rec['commentator_source'] = 'commentator_fill.json:announced'
-        filled += 1
-    print('commentator: %d row(s) took an announced name from commentator_fill.json (%d announced in the file)'
-          % (filled, len(said)))
+        if key in withdrawn and str(rec.get('commentator_source') or '').startswith('commentator_fill.json'):
+            # the fill said `announced` on an earlier build and says so no longer. The name it wrote goes with the
+            # word that said where it came from, so the row stops claiming a name nobody is announcing.
+            if rec.get('commentator_ar'):
+                rec['commentator_was'] = rec['commentator_ar']
+            rec['commentator_ar'] = None
+            rec['commentator_source_was'] = rec.pop('commentator_source')
+            cleared += 1
+    print('commentator: %d row(s) took an announced name from commentator_fill.json (%d announced in the file), '
+          '%d row(s) had its state written beside the name, %d row(s) had a name withdrawn'
+          % (filled, len(said), stated, cleared))
     return filled
 
 
@@ -3914,9 +3938,38 @@ def fill_commentator_from_pairs(rec):
     n, url, when = list(names.values())[0]
     rec['commentator_ar'] = n
     rec['commentator_provenance'] = {'source': 'ysscores', 'source_url': url, 'read_at_utc': when}
+    # 2026-12-13 (parent): a name written here lands after the state was decided, so the row carried a name beside
+    # `not_listed`. The state travels with the name it describes.
+    if str(rec.get('commentator_state') or '').strip().lower() not in ('announced', 'disputed'):
+        rec['commentator_state'] = 'announced'
     for k in ('commentator_ar_absent', 'commentator_absent_reason', 'commentator_absent_provenance'):
         rec.pop(k, None)
     return 1
+
+
+def settle_commentator_source(rows):
+    """A field that says where a name came from, on a row that carries no name.
+
+    2026-12-13 (parent): two rows carried `commentator_source: commentator_fill.json:announced` with no name in
+    `commentator_ar` and none in `commentators[]`, beside a state that says nobody is listed - a source field
+    saying "announced" next to a state saying "nobody". The name and the word about where it came from are written
+    together and removed together, so a row with no name keeps no claim that one was announced. The value is kept
+    under `commentator_source_was` for the build that removed it, and the state is not touched: it already says
+    what the row holds.
+    """
+    dropped = 0
+    for rec in rows:
+        if not rec.get('commentator_source'):
+            continue
+        if (rec.get('commentator_ar') or '').strip():
+            continue
+        if any((c or {}).get('commentator_ar') for c in (rec.get('commentators') or []) if isinstance(c, dict)):
+            continue
+        rec['commentator_source_was'] = rec.pop('commentator_source')
+        dropped += 1
+    if dropped:
+        print('commentator_source: %d row(s) said where a name came from and carried none - removed' % dropped)
+    return dropped
 
 
 def apply_commentator_absent(rec, ca):
@@ -8780,6 +8833,7 @@ def main(argv=None):
     # 2026-12-12 (parent): a row that carries a name and says it has none is the contradiction the reader sees first.
     # `disputed` is not one of these: it records that two sources disagree, and a name beside it is the evidence of
     # the disagreement, not a contradiction.
+    settle_commentator_source(doc.get('matches') or [])
     _conf = [m for m in (doc.get('matches') or [])
              if (not_a_placeholder(m.get('commentator_ar'))
                  or any(not_a_placeholder((c or {}).get('commentator_ar'))

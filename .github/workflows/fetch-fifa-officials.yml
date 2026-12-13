@@ -14,9 +14,25 @@ name: fetch-fifa-officials
 #
 # What happens when the read fails: the script exits 2 when the centre is unreadable and writes nothing, so the
 # published file keeps its last good read and the job goes red instead of publishing an empty source.
+# The clock (parent 2026-12-13 03:10): madrid-centre-dispatch is the real one, and this file's cron is a fallback.
+# Measured: this workflow was merged at 2026-12-13T00:31Z with a `41 * * * *` schedule, GitHub registered it
+# `active`, and by 03:10Z it had **0 runs** - the 02:41 slot went by with nothing to fail. That is not a failure to
+# read; it is GitHub dropping a scheduled fire on this repo, which is what the dispatcher exists to stop
+# (`refresh-channels-30` took the same route on 2026-12-08: 26 scheduled runs in 29.5 h, median gap 64 min, 13
+# successes).
+#
+# What this means for whoever owns the clock: the due list is **not in this repo**. It lives in the worker, in
+# madrid-centre-dispatch's `dueAt()`, and no file here lists it - so this lane becomes real when the publisher adds
+# it there, and not before. `workflow_dispatch` below is the door the dispatcher enters through; it is what makes
+# this lane callable at all, and it must stay.
+#
+# The cron stays as a fallback and is not deleted: a dispatcher that is itself down should still leave the lane one
+# clock. When it fires it is the same read either way, and `concurrency` keeps two writers off the file.
 on:
+  # fallback clock only - the dispatcher is the real one, see the note above
   schedule:
     - cron: '41 * * * *'
+  # the dispatcher's door. Without it madrid-centre-dispatch has nothing to call, and the lane has no clock at all.
   workflow_dispatch:
 concurrency:
   group: fetch-fifa-officials

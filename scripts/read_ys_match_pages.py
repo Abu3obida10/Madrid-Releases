@@ -105,6 +105,10 @@ def record_early_read(match_key, source_url, read_at, row=None, http_status=None
         entry['commentator_state'] = commentator.get('state')
         entry['commentator_ar'] = commentator.get('commentator_ar')
         entry['commentator_read_at_utc'] = read_at
+    # 2026-12-13 (parent): the store is written by path, and a checkout without `pipeline/` crashed the run after
+    # thirteen pages had already been read - the work was paid for and the record of it was lost. The directory is
+    # made here, so a reader run anywhere (a fresh clone, a scratch tree, a person's own box) writes its row.
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     kept = [r for r in rows if r.get('match_key') != match_key]
     kept.append(entry)
     doc['rows'] = kept

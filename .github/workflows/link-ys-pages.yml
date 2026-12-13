@@ -1,0 +1,63 @@
+name: link-ys-pages
+# The link, not the read (parent 2026-12-13 03:14).
+#
+# Measured on the published store at 2026-12-13T01:14Z: 680 pages, 449 carrying a `for_match_key`, and 19 Egyptian
+# pages that carry a referee with no key at all - while the Egyptian league showed 0 of 50 referees. Reading those
+# pages again changed nothing (16 pages, 2.5 s apart, every one 200, not one field different), so the data was never
+# missing: the page was not reachable from the row it belongs to.
+#
+# What it does: opens each page in `ys_match_page.json` that has no `for_match_key`, reads the `SportsEvent` the page
+# publishes, and links it to the centre row whose kickoff and two team ids are the same three values. A wrong link is
+# worse than no link, so anything that is not an exact three-way match is refused and counted, and a page whose
+# fixture is not in the centre is `not_in_centre`, not a guess.
+#
+# Why it is manual: this is a backfill, not a clock. It runs until the pages it can prove are linked and then has
+# nothing to do, so a schedule would only re-open 200 pages to learn that. The channel lane keeps the store fresh;
+# this fills in the links the lane never wrote. `--limit` makes it resumable if a run hits the job timeout.
+#
+# Etiquette is the reader's: one GET per page, 2.5 s apart, stop on 403/429 or a challenge page, no retry of a block.
+on:
+  workflow_dispatch:
+    inputs:
+      write:
+        description: 'write the links into ys_match_page.json (otherwise report only)'
+        type: boolean
+        default: true
+      limit:
+        description: 'at most this many pages this run (0 = all)'
+        type: string
+        default: '0'
+concurrency:
+  group: ys-match-page
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Link the pages the centre can prove
+        run: |
+          set -euo pipefail
+          FLAGS="--delay 2.5"
+          if [ "${{ inputs.write }}" = "true" ]; then FLAGS="$FLAGS --write"; else FLAGS="$FLAGS --dry-run"; fi
+          if [ "${{ inputs.limit }}" != "0" ] && [ -n "${{ inputs.limit }}" ]; then
+            FLAGS="$FLAGS --limit ${{ inputs.limit }}"
+          fi
+          python3 scripts/link_ys_pages.py $FLAGS
+      - name: Commit and push
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          B="${GITHUB_REF_NAME}"
+          git checkout -B "$B"
+          git add ys_match_page.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "ys: link the pages the centre proves"
+          for i in 1 2 3; do
+            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
+            git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
+          done
+          exit 1

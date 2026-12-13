@@ -5,9 +5,25 @@ name: refresh-lane-watch
 # and sits still through any quiet period, so a guard on it would fire every calm night. Two failures in a row is not
 # transient; one is. The check itself is scripts/refresh_lane_watch.py, which is under test.
 
+# The clock (parent 2026-12-13 03:10): the logic below is right and stays untouched - it is the schedule that is
+# broken. Measured at 03:10Z: `*/10` and the last run was 00:43Z, so 00:53 and 01:03 both went by with nothing to
+# fail, and the run that did land had failed. A watcher nobody hears is worse than no watcher, because everything
+# else looks green.
+#
+# So the real clock is madrid-centre-dispatch, entered through `workflow_dispatch` below. The due list is **not in
+# this repo** - it lives in the worker, in madrid-centre-dispatch's `dueAt()`, and no file here lists it, so the
+# lane becomes real when the publisher adds it there.
+#
+# One consequence to keep in view, because it is a real cost of the move and not a detail: the dispatcher's tick is
+# about 25 minutes, not 10. The rule inside the script ("two failures in a row is not transient; one is") does not
+# change, but its latency does - the alarm can now arrive up to about 50 minutes after two failed runs instead of
+# about 20. That is still far better than a schedule GitHub drops, and the cron below stays as a fallback for the
+# case where the dispatcher is the thing that is down.
 on:
+  # fallback clock only - the dispatcher is the real one, see the note above
   schedule:
     - cron: '*/10 * * * *'
+  # the dispatcher's door
   workflow_dispatch:
 
 permissions:

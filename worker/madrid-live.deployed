@@ -1702,8 +1702,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       else if(sx==='FT'&&(!d||!d.goals)&&((dt.back||{})[k]||0)<1&&t-Date.parse(m.status365_at||0)<24*3600e3) out.push({k,id,grp:2,fav:0,due:last+15000}); }
     /* 2026-12-13 (parent 05:56Z, approved): the rotation reaches the six matches that matter most - a favourite's
        match first (his four clubs), then the one nearest its own final whistle - and never more than six in a cycle.
-       The gap in detailTick then gives each of them one read every 60 s or better. */
-    live.sort((a,b)=>(b.fav-a.fav)||(a.ko-b.ko)); const liveTop=live.slice(0,6);
+       The gap in detailTick then gives each of them one read every 60 s or better.
+       2026-12-13 (parent 19:52Z, replacing the six above): a favourite read 30 s ago is fresh and a non-favourite
+       read 20 minutes ago is not, so the favourite is not the row that needs the slot. Measured at 18:09Z with ten
+       in-play rows: four of them 450 s to 760 s old, every one of them outside the six. Staleness orders the
+       rotation now and the favourite is a tiebreak inside the gate, never ahead of it. The ceiling rises to 20
+       because 20 rows at the 10 s pace is 120 s each - the app's own gate (LiveMatch.kt MINUTE_MAX_AGE_SECONDS) -
+       and 20 x 3 reads an hour is 360 detail reads, still under the 400 an hour ceiling below. */
+    live.sort((a,b)=>((a.last||0)-(b.last||0))||(b.fav-a.fav)||(a.ko-b.ko)); const liveTop=live.slice(0,20);
     const per=Math.max(30000,6000*liveTop.length);
     // v45: the three clubs he watches (Al Ahly, Real Madrid, Man Utd) get detail every 30s;
     // everyone else keeps the 15s*N rotation. One live favourite = 2 detail reads/min, two = 4/min,

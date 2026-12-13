@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import merge_predicted_lineups as m  # noqa: E402
+import unittest
 
 
 def _history(**side):
@@ -32,51 +33,47 @@ def _expected(home=None, away=None):
     return {'fixtures': [{'match_key': 'k1', 'home': home, 'away': away}]}
 
 
-def test_a_side_with_no_formation_gets_no_plan():
-    exp = _expected()
-    counts = m.merge(exp, _history(home=_side(formation=None)))
-    assert counts['sides_added'] == 0
-    assert counts['skipped_no_formation'] == 1
-    assert exp['fixtures'][0].get('home') is None
+class TestAPredictedXiFillsOnlyAnEmptySide(unittest.TestCase):
+    def test_a_side_with_no_formation_gets_no_plan(self):
+        exp = _expected()
+        counts = m.merge(exp, _history(home=_side(formation=None)))
+        assert counts['sides_added'] == 0
+        assert counts['skipped_no_formation'] == 1
+        assert exp['fixtures'][0].get('home') is None
 
+    def test_a_confirmed_side_is_never_overwritten(self):
+        confirmed = {'status': 'confirmed', 'formation': '4-4-2', 'starters': [{'name_ar': 'أساسي'}]}
+        exp = _expected(home=confirmed)
+        counts = m.merge(exp, _history(home=_side()))
+        assert counts['sides_added'] == 0
+        assert counts['skipped_side_not_empty'] == 1
+        assert exp['fixtures'][0]['home'] is confirmed
 
-def test_a_confirmed_side_is_never_overwritten():
-    confirmed = {'status': 'confirmed', 'formation': '4-4-2', 'starters': [{'name_ar': 'أساسي'}]}
-    exp = _expected(home=confirmed)
-    counts = m.merge(exp, _history(home=_side()))
-    assert counts['sides_added'] == 0
-    assert counts['skipped_side_not_empty'] == 1
-    assert exp['fixtures'][0]['home'] is confirmed
+    def test_the_prediction_never_writes_a_sheets_own_stamps(self):
+        exp = _expected()
+        m.merge(exp, _history(home=_side()))
+        block = exp['fixtures'][0]['home']
+        for k in ('first_seen_utc', 'first_seen_ever_utc', 'sheet_last_changed_utc'):
+            assert k not in block, '%s belongs to a sheet a source stated, not to a prediction' % k
 
+    def test_the_row_keeps_saying_it_is_predicted_in_every_field(self):
+        exp = _expected()
+        m.merge(exp, _history(home=_side()))
+        block = exp['fixtures'][0]['home']
+        assert block['status'] == 'predicted'
+        assert block['status_label_ar'] == 'متوقعة'
+        assert block['predicted_from_history'] is True
+        assert block['source'] == 'predicted_lineups_history'
+        assert block['status_source_ar'].startswith('من آخر')
 
-def test_the_prediction_never_writes_a_sheets_own_stamps():
-    exp = _expected()
-    m.merge(exp, _history(home=_side()))
-    block = exp['fixtures'][0]['home']
-    for k in ('first_seen_utc', 'first_seen_ever_utc', 'sheet_last_changed_utc'):
-        assert k not in block, '%s belongs to a sheet a source stated, not to a prediction' % k
+    def test_the_history_row_must_say_it_is_a_prediction(self):
+        not_predicted = _side(predicted=False)
+        exp = _expected()
+        counts = m.merge(exp, _history(home=not_predicted))
+        assert counts['sides_added'] == 0
 
-
-def test_the_row_keeps_saying_it_is_predicted_in_every_field():
-    exp = _expected()
-    m.merge(exp, _history(home=_side()))
-    block = exp['fixtures'][0]['home']
-    assert block['status'] == 'predicted'
-    assert block['status_label_ar'] == 'متوقعة'
-    assert block['predicted_from_history'] is True
-    assert block['source'] == 'predicted_lineups_history'
-    assert block['status_source_ar'].startswith('من آخر')
-
-
-def test_the_history_row_must_say_it_is_a_prediction():
-    not_predicted = _side(predicted=False)
-    exp = _expected()
-    counts = m.merge(exp, _history(home=not_predicted))
-    assert counts['sides_added'] == 0
-
-
-def test_both_sides_counted_after_the_merge():
-    exp = _expected()
-    counts = m.merge(exp, _history(home=_side(), away=_side()))
-    assert counts['sides_added'] == 2
-    assert counts['fixtures_with_both_sides_after'] == 1
+    def test_both_sides_counted_after_the_merge(self):
+        exp = _expected()
+        counts = m.merge(exp, _history(home=_side(), away=_side()))
+        assert counts['sides_added'] == 2
+        assert counts['fixtures_with_both_sides_after'] == 1

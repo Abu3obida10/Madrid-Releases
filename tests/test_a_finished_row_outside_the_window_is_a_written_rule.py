@@ -23,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import build_match_details_feed as bmdf  # noqa: E402
+import unittest
 
 
 def _index(rows):
@@ -38,40 +39,38 @@ def _row(kickoff, status='finished'):
     return {'kickoff_utc': kickoff, 'status': status, 'has': {'referee': True}, 'absent': {}}
 
 
-def test_a_finished_row_outside_the_window_still_counts_as_lost_without_the_rule():
-    KEEP = '2026-12-12|20:00|ys:9|ys:9'
-    # present has to fall for the guard to look at rows at all, so the previous index holds the old row
-    # beside one that keeps shipping, and the new index holds only the one that keeps shipping.
-    prev = _index({OLD: _row('2026-11-29T11:30:00Z'), KEEP: _row('2026-12-12T20:00:00Z')})
-    new = _index({KEEP: _row('2026-12-12T20:00:00Z')})
-    lost = bmdf.coverage_lost(prev, new)
-    assert lost and OLD in lost['referee']['rows'], (
-        'the guard must keep naming a row that left the index when nothing accounts for it')
+class TestAFinishedRowOutsideTheWindowIsAWrittenRule(unittest.TestCase):
+    def test_a_finished_row_outside_the_window_still_counts_as_lost_without_the_rule(self):
+        KEEP = '2026-12-12|20:00|ys:9|ys:9'
+        # present has to fall for the guard to look at rows at all, so the previous index holds the old row
+        # beside one that keeps shipping, and the new index holds only the one that keeps shipping.
+        prev = _index({OLD: _row('2026-11-29T11:30:00Z'), KEEP: _row('2026-12-12T20:00:00Z')})
+        new = _index({KEEP: _row('2026-12-12T20:00:00Z')})
+        lost = bmdf.coverage_lost(prev, new)
+        assert lost and OLD in lost['referee']['rows'], (
+            'the guard must keep naming a row that left the index when nothing accounts for it')
 
+    def test_the_window_rule_accounts_for_that_row(self):
+        KEEP = '2026-12-12|20:00|ys:9|ys:9'
+        prev = _index({OLD: _row('2026-11-29T11:30:00Z'), KEEP: _row('2026-12-12T20:00:00Z')})
+        new = _index({KEEP: _row('2026-12-12T20:00:00Z')})
+        lost = bmdf.coverage_lost(prev, new, ghosts_dropped={OLD})
+        assert not lost, 'a finished row outside the window is accounted for once the rule names it'
 
-def test_the_window_rule_accounts_for_that_row():
-    KEEP = '2026-12-12|20:00|ys:9|ys:9'
-    prev = _index({OLD: _row('2026-11-29T11:30:00Z'), KEEP: _row('2026-12-12T20:00:00Z')})
-    new = _index({KEEP: _row('2026-12-12T20:00:00Z')})
-    lost = bmdf.coverage_lost(prev, new, ghosts_dropped={OLD})
-    assert not lost, 'a finished row outside the window is accounted for once the rule names it'
+    def test_a_row_inside_the_window_is_not_covered_by_the_rule(self):
+        """The rule is about age. A fresh row that loses its document stays a defect."""
+        import time
+        soon = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3600))
+        fresh = _row(soon)
+        assert bmdf.in_refresh_window(fresh) is True, (
+            'this test is only meaningful while a row an hour away is inside the window')
+        assert bmdf.in_refresh_window(_row('2026-11-29T11:30:00Z')) is False
 
-
-def test_a_row_inside_the_window_is_not_covered_by_the_rule():
-    """The rule is about age. A fresh row that loses its document stays a defect."""
-    import time
-    soon = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3600))
-    fresh = _row(soon)
-    assert bmdf.in_refresh_window(fresh) is True, (
-        'this test is only meaningful while a row an hour away is inside the window')
-    assert bmdf.in_refresh_window(_row('2026-11-29T11:30:00Z')) is False
-
-
-def test_the_rule_is_written_with_both_of_its_conditions():
-    src = open(os.path.join(ROOT, 'scripts', 'build_match_details_feed.py'), encoding='utf-8').read()
-    at = src.find('_after_window = set()')
-    assert at != -1, 'dropped_after_the_window is not computed'
-    block = src[at:at + 1200]
-    assert "!= 'finished'" in block, 'the rule does not require the fixture to be finished'
-    assert 'in_refresh_window' in block, 'the rule does not require the row to be outside the read window'
-    assert 'dropped_after_the_window' in block, 'the rule does not name itself where it is printed'
+    def test_the_rule_is_written_with_both_of_its_conditions(self):
+        src = open(os.path.join(ROOT, 'scripts', 'build_match_details_feed.py'), encoding='utf-8').read()
+        at = src.find('_after_window = set()')
+        assert at != -1, 'dropped_after_the_window is not computed'
+        block = src[at:at + 1200]
+        assert "!= 'finished'" in block, 'the rule does not require the fixture to be finished'
+        assert 'in_refresh_window' in block, 'the rule does not require the row to be outside the read window'
+        assert 'dropped_after_the_window' in block, 'the rule does not name itself where it is printed'

@@ -3427,6 +3427,70 @@ def mark_an_unverified_score_in_the_centre(rows):
     return marked
 
 
+def mark_a_score_its_events_contradict(rows, events_rows):
+    """A finished row whose own events do not add up to its score says so, when no page was read for the score.
+
+    2026-12-13 (parent 22:37): "الـ١٢ اللي ملهمش صفحة: السكور ينشر بعلامة إنه مش متأكد". Measured on the served
+    document at 22:40 Cairo: 37 finished rows carry a goal list whose count is not the score (11 of them name a
+    page they were read from, 26 name none). Where a page exists the page is the judge and it agreed with the
+    centre in all 3 that could be read, so those rows keep `score_verified: true` and the events lane is what
+    gets held back. Where no page exists there is nothing to settle the disagreement: the number is still
+    published - hiding it is a claim too - and it carries `score_verified: false` with both numbers on the row.
+    """
+    by_key = {r.get('match_key'): r for r in (events_rows or []) if isinstance(r, dict) and r.get('match_key')}
+    marked = 0
+    for rec in rows:
+        if str(rec.get('status') or '').strip().lower() != 'finished':
+            continue
+        sh, sa = rec.get('score_home'), rec.get('score_away')
+        if not (isinstance(sh, int) and isinstance(sa, int)):
+            continue
+        if rec.get('score_read_url'):
+            # the page was read, so the disagreement is settled in the score's favour
+            continue
+        ev = by_key.get(rec.get('match_key')) or {}
+        goals = sum(1 for x in (ev.get('events') or []) if isinstance(x, dict) and x.get('type') == 'goal')
+        want = sh + sa
+        if not goals or goals == want:
+            continue
+        rec['score_verified'] = False
+        rec['score_unproven'] = {
+            'state': 'events_disagree',
+            'reason': ('the goal events on this fixture do not add up to its score and no page was read for the '
+                       'score, so the number is published unproven'),
+            'events_total': goals,
+            'score_total': want,
+            'score': [sh, sa],
+        }
+        rec['score_note_ar'] = 'النتيجة مش مؤكدة'
+        marked += 1
+    print('score: %d row(s) whose goal events do not add up to the score, with no page read for it: the number is '
+          'published and marked score_verified: false' % marked)
+    return marked
+
+
+def drop_rows_without_a_kickoff(rows):
+    """A row with no kickoff_utc is not published at all; the count and the keys travel with the document.
+
+    2026-12-13 (parent 22:37): "الـ١٤ صف اللي ملهاش kickoff_utc: تشيلهم من المنشور". Their keys read `|NA|` in
+    the date slot, so the app cannot place them on a day, and a card with no time is not a fixture anyone can
+    follow. They are dropped here, named in the document, and nothing else about them is guessed.
+    """
+    keep, dropped = [], []
+    for rec in rows:
+        if rec.get('kickoff_utc'):
+            keep.append(rec)
+        else:
+            dropped.append({'match_key': rec.get('match_key'), 'date': rec.get('date'),
+                            'status': rec.get('status'),
+                            'home': rec.get('home_ar') or rec.get('home'),
+                            'away': rec.get('away_ar') or rec.get('away')})
+    if dropped:
+        rows[:] = keep
+    print('rows with no kickoff_utc not published: %d' % len(dropped))
+    return dropped
+
+
 def annotate_score_read(rows):
     """score_read_minutes and score_read_before_end on every row that carries a result.
 
@@ -3838,6 +3902,28 @@ def annotate_goals_state(rows, page_keys=None):
         # goals carried from the live tick. The score stays, the list is withheld with its own numbers, and what
         # was withheld is written on the row so nothing leaves the file unrecorded.
         _want = int(rec.get('score_home') or 0) + int(rec.get('score_away') or 0)
+        _got = len(sc.get('home') or []) + len(sc.get('away') or [])
+        # 2026-12-13 (parent 22:41): the same rule in both directions. The branch below handles a list SHORTER
+        # than the score; a list LONGER than it was published as it stood. Measured on the served centre at 22:40
+        # Cairo: 112 of the finished rows carried a list that did not add up to their score, and the short branch
+        # only knew about the ones that were missing goals. A list that prints four goals under a 2-0 is the same
+        # lie in the other direction, so it is withheld the same way and the numbers are written on the row.
+        if has_list and _want and _got > _want:
+            absent = dict(rec.get('absent') or {})
+            absent.pop('goals', None)
+            for _side in ('home', 'away'):
+                _exp = int(rec.get('score_' + _side) or 0)
+                _side_got = len(sc.get(_side) or [])
+                if _side_got != _exp:
+                    absent['goals.' + _side] = ('goals_exceed_the_score: the score says %d for this side and the '
+                                                'list holds %d' % (_exp, _side_got))
+            rec['absent'] = absent
+            rec['goals_state'] = 'incomplete'
+            rec['goals_withheld'] = {'score_total': _want, 'list_total': _got,
+                                     'reason': 'goals_exceed_the_score'}
+            rec['scorers'] = {'home': [], 'away': []}
+            sc = rec['scorers']
+            has_list = False
         if has_list and _want and (len(sc.get('home') or []) + len(sc.get('away') or [])) < _want:
             # 2026-12-13 (parent 01:27): `absent` means the field is NOT THERE, and this list is there and short -
             # writing absent.goals made a reader understand there were no goals at all, which is the card the owner
@@ -8155,6 +8241,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     mark_an_unverified_score_in_the_centre(out)
     pass_order.ran('mark_an_unverified_score_in_the_centre', reads_computed=('score_source_state',),
                    writes=('score_verified', 'score_unproven', 'score_note_ar'))
+    _events_disagree = mark_a_score_its_events_contradict(out, events_rows)
+    pass_order.ran('mark_a_score_its_events_contradict',
+                   reads_computed=('score', 'score_read_url'),
+                   writes=('score_verified', 'score_unproven', 'score_note_ar'))
+    _no_kickoff = drop_rows_without_a_kickoff(out)
+    pass_order.ran('drop_rows_without_a_kickoff', reads_computed=('kickoff_utc',), writes=())
     no_row_is_published_without_a_state(out)
     pass_order.ran('no_row_is_published_without_a_state', reads_computed=('status',), writes=('status',))
     # a field nothing writes is a value from a build that no longer runs, and it reads like a live one
@@ -8645,6 +8737,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('placeholder values refused: %d field(s) on the served centre' % _scrubbed)
     doc = dict(prev_doc)
     doc['matches'] = out
+    # 2026-12-13 (parent 22:37): the rows this build did not publish, named on the document, so the count and the
+    # keys are readable from the file the app already fetches instead of only from the run's log.
+    doc['not_published'] = {
+        'no_kickoff_utc': {'count': len(_no_kickoff), 'rows': _no_kickoff},
+        'score_unproven_by_events': {'count': _events_disagree},
+    }
     # Owner 2026-12-12 (parent 18:06): the conflict list stays in the build log, not in the served file. Nothing
     # reads it - not the app, not a lane - and a field nobody reads that looks reassuring is worse than no field. The
     # file the app downloads carries what the screen draws; a diagnosis belongs in the run that made it.

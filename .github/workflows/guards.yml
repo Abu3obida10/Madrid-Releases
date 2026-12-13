@@ -146,6 +146,17 @@ jobs:
         # read, or the file is being republished rather than rebuilt. It takes the file as an argument, so it needs a
         # line of its own rather than a bare name - which is why it sat unwired until now.
         scripts/check_match_events_cycle.py match_events.json
+        # 2026-12-13 (parent 22:37): a finished row's goal list has to add up to its score. Measured on the served
+        # document at 22:40 Cairo: 37 rows disagreed, 11 named a page and the page agreed with the centre every
+        # time, 26 named none. The guard names the row and both numbers and stops; it does not decide which side is
+        # right. A withheld list (events_withheld) and a score with no page are counted and printed, never failed -
+        # a red line over a number the data already knows is a line people learn to walk past.
+        scripts/check_a_score_matches_its_goals.py match_center.json match_events.json
+        # 2026-12-13 (parent 22:41): a live row whose score on the served centre is not the tick's score, or whose
+        # flat score_home/score_away is not its own score object. The edge overlay wrote the object and left the
+        # pair, and the owner's screen read 2-0 on a match that was 2-1. This reads the served files, so it sees
+        # the overlay and not only what the builder wrote.
+        scripts/check_a_live_row_shows_the_tick.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

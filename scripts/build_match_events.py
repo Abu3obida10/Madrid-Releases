@@ -1111,6 +1111,34 @@ def _write_cards(doc, out_path):
     return out
 
 
+def withhold_events_that_disagree(m, row):
+    """Empty a finished row's events when they do not add up to the centre's score, and say so on the row.
+
+    2026-12-13 (parent 22:37): "أحداث أي صف finished بتعارض سكور المركز تتشال". Measured over the 37 rows that
+    disagreed on the served document: every page we could read (11 rows named one) agreed with the centre, so the
+    events are the side that is held back. The row keeps its score, carries `events_withheld` with both numbers,
+    and the count travels on the published document. Returns the record for the document's list, or None.
+    """
+    if str(m.get('status') or '').strip().lower() != 'finished' or not row.get('events'):
+        return None
+    goals = sum(1 for e in row['events'] if isinstance(e, dict) and e.get('type') == 'goal')
+    try:
+        want = int(m.get('score_home')) + int(m.get('score_away'))
+    except (TypeError, ValueError):
+        return None
+    if not goals or goals == want:
+        return None
+    row['events_withheld'] = {
+        'events_total': goals,
+        'score_total': want,
+        'score': [m.get('score_home'), m.get('score_away')],
+        'why': 'the goal events do not add up to the score the centre publishes; where a page was read it '
+               'agreed with the centre, so the events are what is held back',
+    }
+    row['events'] = []
+    return {'match_key': m.get('match_key'), 'events_total': goals, 'score_total': want}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--hours-back', type=float, default=48)
@@ -1167,6 +1195,8 @@ def main(argv=None):
     cache = {}
     built, skipped, fresh = [], [], 0
     verified = []
+    # 2026-12-13 (parent): the rows whose goal events were withheld because they do not add up to the score.
+    withheld_rows = []
     last_attempted = None
     for m in todo:
         prev = old_rows.get(m['match_key']) or {}
@@ -1216,6 +1246,13 @@ def main(argv=None):
         if gs != (m['score_home'], m['score_away']):
             conflict = (m, gs)
         row = build_row(m, game)
+        # 2026-12-13 (parent 22:37): a finished row whose goal events do not add up to the score publishes no
+        # events at all. Measured over the 15 rows that disagreed: every page we could read (3 of them) agreed
+        # with the centre, so the events were the side that was wrong. A 2-0 with four goals under it is worse
+        # than a 2-0 with none, and the row says which numbers disagreed so the screen can explain the gap.
+        _held = withhold_events_that_disagree(m, row)
+        if _held:
+            withheld_rows.append(_held)
         if isinstance(ev, dict):
             # 2026-12-13 (parent): how many candidates the pin considered, and whether more than one game fitted.
             # A row that pinned on the first of three is a successful choice; a row where two games fitted says so.
@@ -1378,6 +1415,9 @@ def main(argv=None):
     # answered by the file the app already fetches.
     doc['read_this_run'] = report['read_this_run']
     doc['built'] = report['built']
+    # 2026-12-13 (parent 22:37): the rows this run held their events back from, and the two numbers that
+    # disagreed. On the published document, so a reader sees why a finished row shows a score and no goals.
+    doc['events_withheld'] = {'count': len(withheld_rows), 'rows': withheld_rows[:100]}
     doc['rows_without_player_id'] = report['rows_without_player_id']
     doc['goals_without_player_id'] = report['goals_without_player_id']
     # the document is written here, after the run's own numbers are known, so the published file says what the run
@@ -1408,9 +1448,9 @@ def main(argv=None):
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     _write_cards(doc, a.cards_out)
-    print('candidates=%d built=%d skipped=%d skipped_budget=%d fresh=%d rows_total=%d with_events=%d' %
+    print('candidates=%d built=%d skipped=%d skipped_budget=%d fresh=%d rows_total=%d with_events=%d events_withheld=%d' %
           (len(todo), len(built), len(skipped), report['skipped_budget'], fresh, len(doc['matches']),
-           report['with_events']))
+           report['with_events'], len(withheld_rows)))
     return 0
 
 

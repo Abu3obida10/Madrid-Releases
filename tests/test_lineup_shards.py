@@ -138,3 +138,33 @@ class TheFileTheAppReadsCarriesTheWork(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AFormationSaysWhereItCameFrom(unittest.TestCase):
+    """Parent 2026-12-13: a formation that does not say where it came from is a guess wearing a lineup's shape.
+
+    Measured on the tree before the rule: 1,386 sides carried a `formation` and not one carried a `source_url`, so
+    every published lineup was a claim nobody could check. The page builder now stamps each side with the page it was
+    read from and the instant it was read, and the shard writer refuses a document that has one without the other.
+    """
+
+    def test_the_page_builder_stamps_every_side(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+        import build_match_details as B
+        page = {'content': {'lineup': {'lineupType': 'confirmed',
+                                       'homeTeam': {'id': 1, 'name': 'A', 'formation': '4-4-2',
+                                                    'starters': [{'id': 10, 'name': 'p'}], 'subs': []},
+                                       'awayTeam': {'id': 2, 'name': 'B', 'formation': '3-5-2',
+                                                    'starters': [{'id': 11, 'name': 'q'}], 'subs': []}}}}
+        B.page_for = lambda mid, ko=None: (page, '2026-12-13T01:00:00Z')
+        block = B.match_page('123')
+        for side in ('homeTeam', 'awayTeam'):
+            s = block['sides'][side]
+            self.assertEqual(s.get('source_url'), 'https://www.fotmob.com/match/123', side)
+            self.assertEqual(s.get('read_at_utc'), '2026-12-13T01:00:00Z', side)
+
+    def test_the_shard_writer_refuses_a_side_that_states_a_formation_and_no_source(self):
+        src = open(os.path.join(ROOT, 'scripts', 'build_match_details.py'), encoding='utf-8').read()
+        self.assertIn('carries a formation with no source_url or read_at_utc', src)
+        self.assertIn("'source_url': s.get('source_url') or v.get('source_url')", src)

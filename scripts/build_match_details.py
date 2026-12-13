@@ -483,6 +483,10 @@ def match_page(mid, kickoff_utc=None):
     for side in ('homeTeam', 'awayTeam'):
         s = lu.get(side) or {}
         out['sides'][side] = {
+            # Parent 2026-12-13: a formation that does not say where it came from is a guess wearing a lineup's
+            # shape. The page this block was read from and the instant it was read travel with every side, so the
+            # published shard can carry them and a guard can refuse a side that has the first without the second.
+            'source_url': murl, 'read_at_utc': page_read_at,
             'team_id': s.get('id'), 'team_name_latin': s.get('name'), 'formation': s.get('formation'),
             'coach': name_block((s.get('coach') or {}).get('name'), 'https://www.fotmob.com/match/%s' % mid) if (s.get('coach') or {}).get('name') else None,
             'starters': [{
@@ -1082,6 +1086,11 @@ def main():
                     p['position'] = pm.get(str(p.get('player_id')))
             doc[name] = {'team_id': s.get('team_id'), 'team_name_latin': s.get('team_name_latin'),
                          'formation': s.get('formation'), 'coach': s.get('coach'),
+                         # 2026-12-13 (parent): mandatory with a formation. Measured on the tree: 1,386 sides
+                         # carried a formation and not one of them said where it came from, so the shard was a
+                         # claim nobody could check.
+                         'source_url': s.get('source_url') or v.get('source_url'),
+                         'read_at_utc': s.get('read_at_utc') or v.get('page_read_at_utc'),
                          'starters': s['starters'], 'bench': s['bench']}
         lineups[k] = doc
 
@@ -1118,6 +1127,20 @@ def main():
         if not _ok:
             off_fixture.add(_k)
             print('refused lineup %s: %s' % (_k, _why))
+            del lineups[_k]
+            continue
+        # Parent 2026-12-13: a formation that does not say where it came from is a guess wearing a lineup's shape,
+        # and the field is mandatory now. Measured on the tree before this line: 1,386 sides carried a formation and
+        # not one carried a `source_url`. A document with a side that states one without the other is refused and
+        # named, instead of publishing a claim nobody can check.
+        _unstated = [n for n in ('home', 'away')
+                     if (lineups[_k].get(n) or {}).get('formation')
+                     and not ((lineups[_k].get(n) or {}).get('source_url')
+                              and (lineups[_k].get(n) or {}).get('read_at_utc'))]
+        if _unstated:
+            off_fixture.add(_k)
+            print('refused lineup %s: %s carries a formation with no source_url or read_at_utc'
+                  % (_k, ' and '.join(_unstated)))
             del lineups[_k]
             continue
         _ids.apply(lineups[_k], ids_centre, ids_index)

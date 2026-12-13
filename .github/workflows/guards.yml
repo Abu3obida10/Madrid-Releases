@@ -104,6 +104,13 @@ jobs:
         # 2026-12-13 (parent 03:55Z): the card matches by id and the ticker by name, so a row with names and no ids
         # shows in the strip and not on the card. A gap is allowed; a gap with no refusal record on the row is not.
         scripts/check_team_ids.py --enforce
+        # 2026-12-13 (parent 16:24Z): four published files are written from a source read and carry no stamp of
+        # that read, so nobody knows when they were last read. A ratchet, not a red: the four are recorded with a
+        # signature in scripts/read_at_baseline.json, the line fails on a name that is not there, and it passes when
+        # one of the four is fixed. A guard that stays red for ever teaches people to skip it.
+        # It reads the served response, not the repo copy: the first version of this counter read the repo and
+        # described a file nobody opens.
+        scripts/guard_read_at.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
         # 2026-12-13 (parent 03:42): the events lane's own cycle counters. A big carried file says nothing about what
         # this run read: candidates, built_this_run and skipped_budget have to account for the rows the run actually
         # read, or the file is being republished rather than rebuilt. It takes the file as an argument, so it needs a

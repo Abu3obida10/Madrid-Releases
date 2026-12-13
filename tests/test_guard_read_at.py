@@ -86,3 +86,28 @@ def test_a_substring_in_the_text_is_not_a_key():
     payload = {"note": "rows carry read_at_utc after the overlay", "matches": [{"read_at_utc": "x"}]}
     result = g.check(loader_from({"match_center.json": payload}), names=("match_center.json",))
     assert result["count"] == 1, "a mention of the key is not the key"
+
+
+def test_the_ratchet_passes_on_the_accepted_set(tmp_path):
+    g = _guard()
+    baseline = tmp_path / "b.json"
+    baseline.write_text('{"accepted": {"team_crests.json": {"decided_by": "x", "decided_at": "y"}}}')
+    (tmp_path / "team_crests.json").write_text('{"rows": []}')
+    rc = g.main(["--dir", str(tmp_path), "--ratchet", "--baseline", str(baseline)])
+    assert rc == 0, "an accepted file without a stamp is not a failure"
+
+
+def test_a_baseline_entry_with_no_signature_is_refused(tmp_path):
+    g = _guard()
+    baseline = tmp_path / "b.json"
+    baseline.write_text('{"accepted": {"team_crests.json": {"why": "no one signed this"}}}')
+    (tmp_path / "team_crests.json").write_text('{"rows": []}')
+    rc = g.main(["--dir", str(tmp_path), "--ratchet", "--baseline", str(baseline)])
+    assert rc == 2, "an entry nobody signed is not an acceptance"
+
+
+def test_a_ratchet_with_no_baseline_cannot_judge(tmp_path):
+    g = _guard()
+    (tmp_path / "match_live.json").write_text('{"read_at_utc": "x"}')
+    rc = g.main(["--dir", str(tmp_path), "--ratchet", "--baseline", str(tmp_path / "missing.json")])
+    assert rc == 2

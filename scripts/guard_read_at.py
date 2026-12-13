@@ -116,6 +116,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base-url", help="served origin, e.g. https://madrid-live.example.workers.dev")
     ap.add_argument("--dir", help="read the files from a directory instead of the served origin")
+    ap.add_argument("--ratchet", action="store_true",
+                    help="fail only on a name that is not in the baseline, and pass when the set shrinks")
+    ap.add_argument("--baseline", default="scripts/read_at_baseline.json")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -135,6 +138,36 @@ def main(argv=None):
         ap.error("one of --base-url or --dir is required")
 
     result = check(load)
+
+    if args.ratchet:
+        import os
+        base_path = args.baseline
+        if not os.path.exists(base_path):
+            print("read_at guard: no baseline at %s - a ratchet with no baseline cannot judge" % base_path)
+            return 2
+        with open(base_path, encoding="utf-8") as fh:
+            baseline = json.load(fh)
+        accepted = baseline.get("accepted") or {}
+        unsigned = [n for n, v in accepted.items() if not (v.get("decided_by") and v.get("decided_at"))]
+        new = [n for n in result["missing_read_at"] if n not in accepted]
+        fixed = [n for n in accepted if n not in result["missing_read_at"]]
+        if result["count"] is None:
+            print("read_at guard: nothing measured - a ratchet cannot pass on no measurement")
+            return 2
+        if unsigned:
+            print("read_at guard: %d baseline entries carry no signature: %s" % (len(unsigned), ", ".join(unsigned)))
+            return 2
+        if new:
+            print("read_at guard: %d published file(s) lost their read stamp and are not in the baseline:" % len(new))
+            for n in new:
+                print("  new: %s" % n)
+            return 1
+        print("read_at guard: ratchet holds - %d accepted without a stamp, %d new, %d fixed"
+              % (len(accepted), len(new), len(fixed)))
+        for n in fixed:
+            print("  fixed, remove it from the baseline: %s" % n)
+        return 0
+
     if args.json:
         print(json.dumps(result, indent=1, ensure_ascii=False))
     else:

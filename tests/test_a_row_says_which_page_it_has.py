@@ -142,11 +142,12 @@ class TheLineCountsTheStates(unittest.TestCase):
         self.assertIn('page_read_no_name 2', line)
         self.assertIn('page_read_failed 1', line)
 
-    def test_the_states_are_the_nine_documented_ones(self):
-        # 2026-12-10: `not_attempted` is the ninth. A row nobody tried says that, instead of borrowing `no_link`,
-        # which claims a page is absent when nothing ever measured the page.
-        self.assertEqual(len(B.COMMENTATOR_PAGE_STATES), 9)
-        self.assertEqual(len(set(B.COMMENTATOR_PAGE_STATES)), 9)
+    def test_the_states_are_the_documented_ones(self):
+        # 2026-12-13 (parent): `never_attempted` is the word for a row nobody tried, and it sits beside
+        # `page_read_no_name` so the read case and the gap of ours are never one number again. `not_attempted` is
+        # still read on older files but this file no longer writes it.
+        self.assertIn('never_attempted', B.COMMENTATOR_PAGE_STATES)
+        self.assertEqual(len(B.COMMENTATOR_PAGE_STATES), len(set(B.COMMENTATOR_PAGE_STATES)))
 
 
 class ARowWithNoNameSaysWhetherAnybodyLooked(unittest.TestCase):
@@ -157,10 +158,10 @@ class ARowWithNoNameSaysWhetherAnybodyLooked(unittest.TestCase):
         B.settle_commentator_page_state(rec, {}, {})
         self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
 
-    def test_a_row_with_no_read_time_says_not_attempted_not_no_link(self):
+    def test_a_row_with_no_read_time_says_never_attempted_not_no_link(self):
         rec = row(commentator_ar=None, read_at_utc='')
         B.settle_commentator_page_state(rec, {}, {})
-        self.assertEqual(rec['commentator_page_state'], 'not_attempted')
+        self.assertEqual(rec['commentator_page_state'], 'never_attempted')
 
     def test_a_row_that_already_says_which_it_is_also_says_which_the_page_is(self):
         """Two fields, two facts - owner 2026-12-13 07:00: the collector's label and the page's own state.

@@ -181,7 +181,7 @@ class AMomentStateExpires(unittest.TestCase):
         rec = {'match_key': 'k', 'commentator_ar': None, 'commentator_state': 'not_listed',
                'kickoff_utc': '2026-12-09T19:00:00Z'}
         B.settle_commentator_page_state(rec)
-        self.assertEqual(rec['commentator_page_state'], 'not_attempted')
+        self.assertEqual(rec['commentator_page_state'], 'never_attempted')
         self.assertNotIn('commentator_state', rec)
 
     def test_a_state_before_its_kickoff_stays_and_says_how_long_it_holds(self):

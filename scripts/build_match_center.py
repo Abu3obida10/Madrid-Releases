@@ -4836,7 +4836,13 @@ COMMENTATOR_PAGE_STATES = (
                                       # match, on a sampled finding recorded in channel_ys_layer.json
     'fixture_page_carries_no_name',   # the fixture's own page exists and carries no name for this row
     'no_link',                        # the fixture has no page at all
-    'not_attempted',                  # nobody tried: no read time, no page, no source said anything - the state
+    # 2026-12-13 (parent): `not_attempted` carried 353 rows on the served file, 344 of them with a read clock on
+    # them - a fixture that was read and printed nobody counted as "nobody tried", which is a gap of ours. The read
+    # case keeps the word this file already had for it, `page_read_no_name`; only the gap is renamed, so one fact
+    # does not get two names.
+    'never_attempted',                # nothing on the row says a page was ever opened: a gap with a reader to fix
+    # `not_attempted` is gone from this tuple: it said one thing about two situations and no build writes it now.
+    # Files built before 2026-12-13 still carry it, and published_state.py still maps it.
                                       # that says so instead of borrowing `no_link`, which claims a page is absent
                                       # when what is absent is the attempt
 )
@@ -4891,7 +4897,7 @@ def expire_commentator_state(rec, now=None):
         return 0
     rec.pop('commentator_state', None)
     rec['state_expired'] = state
-    want = 'page_read_no_name' if str(rec.get('read_at_utc') or '').strip() else 'not_attempted'
+    want = 'page_read_no_name' if str(rec.get('read_at_utc') or '').strip() else 'never_attempted'
     if rec.get('commentator_page_state') != want:
         rec['commentator_page_state'] = want
         return 1
@@ -4929,7 +4935,7 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
         _prov = _prov if isinstance(_prov, dict) else {}
         _read = str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc')
                     or _prov.get('read_at_utc') or '').strip()
-        want = 'page_read_no_name' if _read else 'not_attempted'
+        want = 'page_read_no_name' if _read else 'never_attempted'
         if rec.get('commentator_page_state') != want:
             rec['commentator_page_state'] = want
             changed += 1
@@ -4950,7 +4956,7 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
             # the page's own clock is commentator_read_at_utc; the row's read_at_utc is the match page's clock and
             # says nothing about whether this page was opened.
             _read = str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc') or '').strip()
-            want = 'page_read_no_name' if _read else 'not_attempted'
+            want = 'page_read_no_name' if _read else 'never_attempted'
             if rec.get('commentator_page_state') != want:
                 rec['commentator_page_state'] = want
                 changed += 1

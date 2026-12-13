@@ -521,6 +521,10 @@ ABSENCE_FROM_LEGACY = {
     'not_read': ('not_read', 'read_failed'),
     'not_checked': ('not_read', 'read_failed'),
     'not_attempted': ('not_probed', 'no_probe_issued'),
+    # 2026-12-13 (parent): `not_attempted` said one thing about two situations. A row a page was opened for keeps
+    # the word this file already has for it (`page_read_no_name`, absent / not_published_yet); only a row with no
+    # read evidence at all is a gap of ours, and only that one may read as `not_probed`.
+    'never_attempted': ('not_probed', 'no_probe_issued'),
     'unreadable': ('not_read', 'unparseable'),
     'could_not_read': ('not_read', 'read_failed'),
     'fotmob_unreadable': ('not_read', 'unparseable'),

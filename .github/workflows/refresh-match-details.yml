@@ -195,6 +195,12 @@ jobs:
           # served files themselves, so a document the build did not touch still gets the name; the guard is the
           # same fold, and a club two blocks claim is dropped rather than guessed.
           python3 scripts/coach_names_from_blocks.py --write
+          # 2026-12-13 (parent): the details screen draws the player photo, and the athlete id sits inside that
+          # path. Measured on the served set that day: 2,071 goal rows, 23 carried player_id as a field and
+          # 2,048 did not have the key at all. The feed writes the field for the fixtures it rebuilds, but a
+          # carried document never passes the build again, so the pass runs on the served files themselves:
+          # the events lane id first, the photo path second, null with no source named when neither has one.
+          python3 scripts/materialise_goal_player_ids.py --details-dir match_details --events match_events.json --write
           # 2026-12-11 (parent 06:47): a feed that stopped rebuilding looks exactly like a feed with nothing to say.
           # This measures the age of the index the WORKER serves, not the one just written: the local file proves
           # something wrote it, the served one proves Mustafa can see it. Build mode warns past ninety minutes; the

@@ -8410,6 +8410,84 @@ def referee_counters(doc):
             'referee_name_no_provenance': no_provenance}
 
 
+# ---- what the screen may show as the referee, by where the match is --------------------------------------
+# Owner 2026-12-13 (parent): "stale" is not a defect in itself, it is a defect in its timing against the match.
+# A referee is announced 24-48 hours before kickoff, so a match five days out has no name because none was
+# announced yet, not because this lane failed to read one; and for a match that has finished, a read taken after
+# it is a witness to who actually took charge, not a guess. Two rules, then, and the row says which one dropped
+# the name so nobody has to guess that either:
+#   * a match that has not started: the name is shown only when it is witnessed and was read inside the 48 hours
+#     before kickoff. Otherwise it is withheld with `sources_not_announced`, `not_reread`, `unwitnessed` or
+#     `no_read_time`;
+#   * a match that has finished: a read after kickoff is fine. Only an unwitnessed name, or one with no read time
+#     at all, is withheld.
+# The value is not deleted: it moves to `referee_ar_withheld`, so the name we read is still on the row for the next
+# build and for anyone checking why the screen shows nothing.
+REFEREE_ANNOUNCE_WINDOW_HOURS = 48
+REFEREE_GATE_REASONS = ('sources_not_announced', 'not_reread', 'unwitnessed', 'no_read_time', 'read_after_kickoff')
+
+
+def gate_referee_and_venue_by_state(doc):
+    """Withhold a referee the match state does not support, and a stadium with no read behind it.
+
+    Owner 2026-12-13 (parent): measured on the served centre that day - 806 rows, 346 carrying `referee_ar`, of
+    which 225 were stale and 44 unwitnessed. Reported as one number that is 42.9% "has a referee"; under the two
+    rules above it is 274 of 379 finished matches and 8 of 31 matches starting in the next 48 hours. The venue
+    rule is the one the owner set separately: a stadium is announced a week ahead and stays true, so the 24-hour
+    reading rule does not apply to it - only a carried value or one with no read time is withheld.
+
+    Returns (referees kept, referees withheld, venues kept, venues withheld).
+    """
+    kept_ref = withheld_ref = kept_venue = withheld_venue = 0
+    for rec in doc.get('matches') or []:
+        name = (rec.get('referee_ar') or '').strip()
+        if name:
+            prov = rec.get('referee_ar_provenance')
+            prov = prov if isinstance(prov, dict) else {}
+            read = prov.get('read_at_utc')
+            kick = rec.get('kickoff_utc')
+            reason = None
+            if rec.get('referee_ar_unwitnessed'):
+                reason = 'unwitnessed'
+            elif not read:
+                reason = 'no_read_time'
+            elif str(rec.get('status') or '') != 'finished':
+                hours = _hours_between(kick, read) if kick else None
+                if hours is None:
+                    reason = 'no_read_time'
+                elif hours < 0:
+                    reason = 'read_after_kickoff'
+                elif hours > REFEREE_ANNOUNCE_WINDOW_HOURS:
+                    reason = 'sources_not_announced'
+            if reason:
+                rec['referee_ar_withheld'] = name
+                rec['referee_ar'] = None
+                rec['referee_state'] = reason
+                withheld_ref += 1
+            else:
+                if rec.get('referee_state') in REFEREE_GATE_REASONS:
+                    rec.pop('referee_state', None)
+                kept_ref += 1
+        venue = (rec.get('stadium_ar') or '').strip()
+        if venue:
+            prov = rec.get('stadium_ar_provenance')
+            prov = prov if isinstance(prov, dict) else {}
+            reason = None
+            if prov.get('carried') or str(prov.get('state') or '') == 'carried':
+                reason = 'carried'
+            elif not prov.get('read_at_utc'):
+                reason = 'no_read_time'
+            if reason:
+                rec['stadium_ar_withheld'] = venue
+                rec['stadium_ar'] = None
+                rec['stadium_state'] = reason
+                withheld_venue += 1
+            else:
+                rec.pop('stadium_state', None)
+                kept_venue += 1
+    return kept_ref, withheld_ref, kept_venue, withheld_venue
+
+
 def settle_referee_reading(doc, stamp=None):
     """The Arabic referee stays on the row and says how old its reading is (parent 2026-12-10, third patch).
 
@@ -9379,6 +9457,9 @@ def main(argv=None):
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())
     print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
+    _kr, _wr, _kv, _wv = gate_referee_and_venue_by_state(doc)
+    print('referee_ar by match state: %d shown | %d withheld (see referee_state) | '
+          'stadium_ar: %d shown | %d withheld' % (_kr, _wr, _kv, _wv))
     _legacy = complete_legacy_keys(doc)
     if _legacy:
         print('legacy_keys: %d row(s) that recorded a move now record where from' % _legacy)

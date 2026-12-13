@@ -10078,6 +10078,11 @@ def main():
         # ---- what our own two published files already state for this fixture, carried into this document so a
         # screen that opens one match reads one file: the XI, the full table, the club rating, its top scorer and
         # assist leader, and the Arabic opponent name on each of the last five.
+        # 2026-12-13 (parent): no reader in this pipeline reads attendance from any source. A screen that shows
+        # nothing says the number is missing, not that nobody looked; the field says which it is, so the question
+        # is not asked again. setdefault, so a source that one day states attendance is not overwritten here.
+        doc.setdefault('attendance', {'state': 'no_source',
+                                      'note': 'no source read by this pipeline states attendance'})
         _absent = doc.setdefault('absent', {})
         _lineups = lineups_carried(
             lineups_by_key.get(lineup_identity(rec.get('match_key'), rec.get('home_team_id'),

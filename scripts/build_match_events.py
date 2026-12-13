@@ -928,6 +928,25 @@ def age_minutes(stamp, now):
         return None
 
 
+# What a row that could not be read is waiting for, in words a reader can act on. A count of blocked rows with no
+# reason is the same defect as a count of remaining rows with no split: the number is right and it means nothing.
+WHAT_A_BLOCKED_ROW_NEEDS = (
+    ('no final score in the centre', 'a score on the centre row for this fixture'),
+    ('score moved', 'the centre score and the 365 result to agree'),
+    ('no game', 'a 365 game id for this fixture'),
+    ('empty read', 'the source to answer with a game'),
+)
+
+
+def why_it_could_not_be_read(reason):
+    """The thing a blocked row is waiting for, from the reason this run recorded."""
+    text = str(reason or '')
+    for needle, needs in WHAT_A_BLOCKED_ROW_NEEDS:
+        if needle in text.lower():
+            return needs
+    return text[:160] or 'no reason recorded by this run'
+
+
 def rows_still_due(candidates, merged_rows, now, validity_hours):
     """How many candidates this run did not leave in a state that satisfies the validity window.
 
@@ -1242,9 +1261,20 @@ def main(argv=None):
     report['rows_this_run'] = len(built)
     report['rows_remaining'] = rows_still_due(all_candidates, merged, now, a.validity_hours)
     report['cursor_at'] = state.get('cursor')
-    print('events rows: this run %d · remaining %d · cursor at %s (candidates %d, due by age %d)'
-          % (report['rows_this_run'], report['rows_remaining'], report['cursor_at'], len(all_candidates),
-             due_by_age))
+    # 2026-12-13 (parent): one number mixed a queue with obstacles and read as neither. `rows_blocked` is the rows
+    # this run tried and could not read, each with its reason and what it is waiting for; `rows_waiting` is the
+    # rows it did not reach. A blocked row is not a tail: it is a case with its own fix.
+    _blocked = [{'match_key': item.get('match_key'), 'reason': item.get('reason'),
+                 'needs': why_it_could_not_be_read(item.get('reason'))}
+                for item in skipped if item.get('reason') != 'budget']
+    report['rows_blocked'] = len(_blocked)
+    report['rows_blocked_detail'] = _blocked[:20]
+    report['rows_waiting'] = max(0, len(all_candidates) - len(built) - len(_blocked) - fresh)
+    print('events rows: this run %d · waiting %d · blocked %d · cursor at %s (candidates %d, due by age %d)'
+          % (report['rows_this_run'], report['rows_waiting'], report['rows_blocked'], report['cursor_at'],
+             len(all_candidates), due_by_age))
+    for _b in _blocked[:10]:
+        print('  blocked %s: %s -> needs %s' % (_b['match_key'], _b['reason'], _b['needs']))
     report['read_this_run'] = [r['match_key'] for r in built]
     _goals = [e for m in doc['matches'] for e in (m.get('events') or []) if e.get('type') == 'goal']
     report['goals'] = len(_goals)
@@ -1281,6 +1311,9 @@ def main(argv=None):
         # visible to whoever reads the served document instead of only to the run's own log.
         doc.setdefault('counts', {}).update(rows_this_run=report.get('rows_this_run'),
                                             rows_remaining=report.get('rows_remaining'),
+                                            rows_waiting=report.get('rows_waiting'),
+                                            rows_blocked=report.get('rows_blocked'),
+                                            rows_blocked_detail=report.get('rows_blocked_detail'),
                                             cursor_at=report.get('cursor_at'))
         json.dump(doc, f, ensure_ascii=False, indent=1)
     with open(a.report, 'w', encoding='utf8') as f:

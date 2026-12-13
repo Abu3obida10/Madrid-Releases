@@ -356,6 +356,40 @@ def annotate(ours, side):
     return out
 
 
+def recount(doc):
+    """Every counter the file publishes is computed from the file itself, at the moment it is written.
+
+    Owner 2026-12-13 (parent): `counts.channels` said 288 while the file carried 340 rows, and `counts.discovered`
+    said 207 while 259 rows were `discovered`. The block was written by hand, and nothing recounted it against the
+    file it described, so it drifted one edit at a time - the same disease as a counter that measures the write and
+    calls itself a measure of the content. A number a reader can check against the rows is the only kind worth
+    publishing: this recomputes the whole block from `channels`, and a key it cannot compute from the file is
+    dropped rather than left standing as a number nobody maintains. The prose notes stay - they are the history of
+    the block, not counters - and `counts_note` records that the numbers below it are derived.
+    """
+    ch = doc.get('channels') or []
+    c = dict(doc.get('counts') or {})
+    c['channels'] = len(ch)
+    c['lines'] = sum(len(x.get('satellites') or []) for x in ch)
+    c['with_frequency'] = sum(1 for x in ch if x.get('satellites'))
+    c['app_only'] = sum(1 for x in ch if x.get('app_only'))
+    c['in_our_data'] = sum(1 for x in ch if x.get('in_our_data'))
+    c['with_two_sources'] = sum(1 for x in ch if x.get('source_count') == 2)
+    for kind in ('tv', 'satellite', 'app', 'terrestrial', 'both', 'discovered'):
+        c[kind] = sum(1 for x in ch if x.get('kind') == kind)
+    c['verified_in_round'] = sum(
+        1 for x in ch
+        if str(x.get('status') or '') in ('confirmed', 'broadcaster_confirmed')
+        and int(x.get('source_count') or 0) >= 2 and not x.get('conflicts'))
+    # nothing in the file can produce these, so they stop being published rather than standing as frozen numbers
+    for k in ('names', 'name_keys', 'name_groups_with_more_than_one_spelling'):
+        c.pop(k, None)
+    c['counts_derived'] = ('every number in this block is computed from `channels` when the file is written '
+                           '(build_kingofsat_channels.recount); a key that could not be computed was removed')
+    doc['counts'] = c
+    return c
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true', help='write the sidecar and annotate the served file')
@@ -413,6 +447,7 @@ def main(argv=None):
     # nothing new still says "we looked". One clock read, both files, so the two never name different instants.
     read_at = max(r['answered_at_utc'] for r in reads)
     side_changed, side_stamp = save_feed(OUT, side, read_at=read_at)
+    recount(new)
     freq_changed, freq_stamp = save_feed(FREQ, new, read_at=read_at)
     print('written %s (%s, %s) and annotated %s (%s, %s, with_two_sources=%d)' % (
         os.path.relpath(OUT, ROOT), 'changed' if side_changed else 'unchanged', side_stamp,

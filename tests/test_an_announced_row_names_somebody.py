@@ -10,6 +10,7 @@ row: `2026-12-10|17:45|ys:9754|ys:9885`, where `commentator_ar` held «تعلي�
 Two halves are checked here: the step moves the state, and the measurement on the published file reads zero.
 """
 import importlib.util
+import json
 import os
 import sys
 import unittest
@@ -108,6 +109,67 @@ class TheMeasurementReadsZero(unittest.TestCase):
     def test_a_row_with_no_state_is_a_different_question(self):
         r = G.check(self.payload({'match_key': 'a', 'commentator_ar': None}))
         self.assertEqual(r['no_name_anywhere'], 0)
+
+
+class AWithdrawnNameTakesItsStateWithIt(unittest.TestCase):
+    """The lane stops announcing a name: the name goes, and the word beside it goes in the same step.
+
+    Measured 2026-12-13: the 14:45Z fill file withdrew three names the published centre still carried -
+    رياض الحمروني, فهد عريشي, عبدالله الشهري - and the branch that cleared them left `announced` on the row,
+    which is the impossible pair this file was written for. Not merged; the branch is fixed and measured here.
+    """
+
+    def fill(self, rows):
+        import tempfile
+        fh = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8')
+        json.dump({'rows': rows}, fh, ensure_ascii=False)
+        fh.close()
+        self.addCleanup(os.unlink, fh.name)
+        return fh.name
+
+    def centre_row(self, **kw):
+        rec = {'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'commentator_ar': 'رياض الحمروني',
+               'commentator_state': 'announced', 'commentator_source': 'commentator_fill.json:announced',
+               'commentator_page_state': 'page_printed_the_name',
+               'commentator_read_at_utc': '2026-12-12T10:04:47Z'}
+        rec.update(kw)
+        return rec
+
+    def test_a_withdrawal_does_not_leave_announced_on_an_empty_field(self):
+        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        rec = self.centre_row()
+        B.apply_announced_commentators([rec], path)
+        self.assertIsNone(rec['commentator_ar'])
+        self.assertEqual(rec['commentator_state'], 'not_listed')
+
+    def test_the_word_and_the_name_it_took_off_are_both_kept(self):
+        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        rec = self.centre_row()
+        B.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_state_was'], 'announced')
+        self.assertEqual(rec['commentator_was'], 'رياض الحمروني')
+        self.assertEqual(rec['commentator_source_was'], 'commentator_fill.json:announced')
+
+    def test_the_page_stops_claiming_it_printed_the_name(self):
+        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        rec = self.centre_row()
+        B.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
+
+    def test_a_row_with_no_read_clock_is_a_gap_not_a_read(self):
+        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        rec = self.centre_row(commentator_read_at_utc=None)
+        rec.pop('read_at_utc', None)
+        B.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_page_state'], 'never_attempted')
+
+    def test_a_name_the_file_still_announces_is_written_with_its_state(self):
+        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'announced',
+                           'commentator_ar': 'فهد عريشي'}])
+        rec = self.centre_row(commentator_ar=None, commentator_state='not_listed')
+        B.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_ar'], 'فهد عريشي')
+        self.assertEqual(rec['commentator_state'], 'announced')
 
 
 if __name__ == '__main__':

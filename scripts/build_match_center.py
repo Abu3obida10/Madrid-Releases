@@ -3000,6 +3000,23 @@ def apply_announced_commentators(rows, path=None):
                 rec['commentator_was'] = rec['commentator_ar']
             rec['commentator_ar'] = None
             rec['commentator_source_was'] = rec.pop('commentator_source')
+            # 2026-12-13 (parent): same rule as `a_language_is_not_a_name` - a step that edits a field edits the
+            # state that describes it in the same step. This branch took the name off and left `announced` beside
+            # an empty field, which is the impossible pair the guard was written for. A withdrawal is the lane
+            # saying nobody is announced for this fixture, so the state says `not_listed`, and the page state stops
+            # claiming it printed a name, by the same derivation `settle_commentator_page_state` uses for a row
+            # with no name: a read clock means a page was read and printed nobody, no clock means nobody looked.
+            was_state = str(rec.get('commentator_state') or '').strip()
+            if was_state and was_state != 'not_listed':
+                # written the way `commentator_was` is written beside it: the word this step took off, not the
+                # first word that ever disagreed. A field that keeps an older disagreement cannot say what moved.
+                rec['commentator_state_was'] = was_state
+            rec['commentator_state'] = 'not_listed'
+            if str(rec.get('commentator_page_state') or '').strip() == 'page_printed_the_name':
+                rec['commentator_page_state'] = (
+                    'page_read_no_name'
+                    if str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc') or '').strip()
+                    else 'never_attempted')
             cleared += 1
     print('commentator: %d row(s) took an announced name from commentator_fill.json (%d announced in the file), '
           '%d row(s) had its state written beside the name, %d row(s) had a name withdrawn'

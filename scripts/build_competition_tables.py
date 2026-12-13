@@ -3458,6 +3458,18 @@ def write(path, doc, guard=True):
     on_disk = None
     if guard and os.path.exists(path):
         on_disk = json.load(open(path, encoding='utf-8'))
+        # 2026-12-13 (parent): the stamp is a leaf like any other, so it has to be on both sides of the comparison or
+        # on neither. Stamping only the new document made every build one leaf bigger than the file it replaced, and
+        # one lost crest or one emptied stat cell stopped being a loss: the guard returned True on documents it used
+        # to refuse (test_a_team_that_loses_its_crest_is_refused, test_a_lost_stat_cell_is_still_refused). A file
+        # written before the stamp existed carries none, so it gets the same stamp here and the two sides line up.
+        feed_stamp.stamp_generated(on_disk)
+        # 2026-12-13 (parent): the stamp is a leaf like any other, so it has to be on both sides of the comparison or
+        # on neither. Stamping only the new document made every build one leaf bigger than the file it replaced, and
+        # one lost crest or one emptied stat cell stopped being a loss: the guard returned True on documents it used
+        # to refuse (test_a_team_that_loses_its_crest_is_refused, test_a_lost_stat_cell_is_still_refused). A file
+        # written before the stamp existed carries none, so it gets the same stamp here and the two sides line up.
+        feed_stamp.stamp_generated(on_disk)
         renamed = record_renames(doc, on_disk)
         if renamed:
             print('%s: %d key(s) renamed, and the entry that carries their rows says so'

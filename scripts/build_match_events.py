@@ -470,6 +470,36 @@ def rebuild_scorer_lists(rows, members_by_match=None):
     return resolved
 
 
+def build_score_conflict(ours, theirs, goal_events, theirs_read_at, ours_source=None):
+    """The two numbers a disputed score comes with, and the one piece of evidence already in the row.
+
+    2026-12-13 (parent): a row whose score disagreed with 365's `/web/games/results/` was dropped, so the fixture
+    published ZERO events - a disputed score shown as nothing at all, which is worse than the disagreement. The
+    centre's number is not changed (changing it without evidence is the other mistake); the other number is
+    recorded beside it with the endpoint that said it and when.
+
+    `goal_events` is the count the row's own events carry. It is not an opinion about which number is right: it
+    either matches one side's total or it matches neither, and the field says which.
+    """
+    conflict = {
+        'ours': list(ours),
+        'theirs': list(theirs),
+        'theirs_source': '365 webws /web/games/results/',
+        'theirs_read_at': theirs_read_at,
+        'ours_source': ours_source,
+        'goal_events': goal_events,
+    }
+    mine = sum(v for v in ours if v is not None)
+    other = sum(v for v in theirs if v is not None)
+    if goal_events == other and goal_events != mine:
+        conflict['scorer_count_agrees_with'] = 'theirs'
+    elif goal_events == mine and goal_events != other:
+        conflict['scorer_count_agrees_with'] = 'ours'
+    else:
+        conflict['scorer_count_agrees_with'] = None
+    return conflict
+
+
 def build_row(match, game):
     g = game.get('game') or {}
     members = {}
@@ -1053,11 +1083,16 @@ def main(argv=None):
             # never read a final score off 365 when the game went to a shootout: its competitor scores
             # carry the shootout. The score is rebuilt from the goal events instead.
             gs = ft_from_events(g)
+        conflict = None
         if gs != (m['score_home'], m['score_away']):
-            skipped.append({'match_key': m['match_key'], 'reason': 'score moved: 365 %s vs centre %s'
-                            % (gs, (m.get('score_home'), m.get('score_away')))})
-            continue
+            conflict = (m, gs)
         row = build_row(m, game)
+        if conflict:
+            row['score_conflict'] = build_score_conflict(
+                [m.get('score_home'), m.get('score_away')], [gs[0], gs[1]],
+                sum(1 for e in (row.get('events') or []) if e.get('type') == 'goal'),
+                feed_stamp.now_z(),
+                (m.get('score') or {}).get('source') if isinstance(m.get('score'), dict) else None)
         prev = old_rows.get(m['match_key'])
         if prev and prev.get('events') and prev.get('events') != row['events']:
             row['events_previous'] = prev['events']

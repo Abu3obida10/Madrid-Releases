@@ -32,3 +32,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: The whole suite
         run: python3 scripts/run_tests.py
+      - name: The tree is where it was when the suite started
+        # Owner 2026-12-13 (parent): a test run wrote into the tree - `match_cards.json` came back modified after a
+        # green run - so the suite left a published file changed and nothing said so. This is the question the
+        # guards already ask of themselves, asked here: after the run, is the tree what it was?
+        run: |
+          dirty="$(git status --porcelain)"
+          if [ -n "$dirty" ]; then
+            echo "::error::the test run wrote into the tree:"
+            echo "$dirty"
+            exit 1
+          fi

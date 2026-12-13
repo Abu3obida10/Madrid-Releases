@@ -9393,6 +9393,12 @@ def main(argv=None):
     # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
     # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write
     # is what clears that debt without a row being edited by hand, and it is the same predicate the gate asks with.
+    # 2026-12-13 (parent): the ban is gone, so what the old policy removed goes back - rebuilt from the row's own
+    # `value_source_banned_host` + `value_source_banned_was`, never guessed - and the fields that recorded the
+    # removal are deleted.
+    _restored = publish_guard.restore_banned_source_urls(doc)
+    print('source urls restored: %d row field(s) rebuilt from the recorded host and path, %d left as they were, '
+          '%d could not be rebuilt' % (_restored['restored'], _restored['kept'], _restored['unrestorable']))
     _banned = publish_guard.scrub_provenance_banned_sources(doc)
     if _banned:
         print('provenance: %d reference(s) were on a host the owner forbids and now say so on the row'

@@ -40,7 +40,12 @@ from urllib.parse import urlsplit
 #   * `assert_no_banned_sources` raises, naming the file and the host, if any survives. The scrubber
 #     only reaches the shapes it knows about; the assert is what turns a shape it missed into a failed
 #     run instead of a quiet leak.
-BANNED_HOSTS = ('fotmob.com',)
+# Owner 2026-12-13 (parent): no host is banned. The user's own rule (11 Dec 13:57) is «متشلش اي مصادر مفيش اي شروط
+# نهائي» - carry every source, no conditions - and the only limit is nothing behind a login or a captcha, which is a
+# question about how a page is read, not about which host may be named. The list below is kept, empty, because the
+# scrub, the assert and the source contract all read it: with nothing in it they are honest no-ops instead of four
+# places that have to be deleted in the right order, and a host can never quietly come back without a line here.
+BANNED_HOSTS = ()
 NOT_PERMITTED_SOURCE = 'not_permitted_source'
 
 
@@ -127,6 +132,61 @@ def scrub_banned_sources(doc):
     if hits:
         walk(doc)
     return hits
+
+
+# The keys the old policy wrote beside a value it removed. They are the evidence a restoration reads, and they are
+# deleted once it has been used: a field that says "this came from a banned host" is a claim about a rule that no
+# longer exists.
+BANNED_RESIDUE = ('value_source_banned_was', 'value_source_banned_host', 'banned_domain')
+
+
+def restore_banned_source_urls(doc):
+    """Put back the URL the old policy replaced, and delete the fields that recorded the replacement.
+
+    Owner 2026-12-13 (parent): the rule that a host was not permitted is gone, so the values it removed go back. The
+    removal was recorded on the row itself - `value_source_banned_host` (the host) and `value_source_banned_was`
+    (the path it held) - so the URL is rebuilt from the row's own evidence, never guessed: `https://` + host + path.
+    A `source_url` that reads `not_permitted_source` is replaced by the rebuilt URL; a `source_url` that already
+    names a page is left alone; a value with no host or no path to rebuild from is counted and left as it is, so the
+    build can say how many it could not restore instead of inventing one.
+
+    Returns {'restored': n, 'kept': n, 'unrestorable': n}.
+    """
+    out = {'restored': 0, 'kept': 0, 'unrestorable': 0}
+
+    def url_for(node):
+        host = str(node.get('value_source_banned_host') or '').strip()
+        path = str(node.get('value_source_banned_was') or '').strip()
+        if not host:
+            return None
+        if path.startswith('http://') or path.startswith('https://'):
+            return path
+        if not path.startswith('/'):
+            path = '/' + path
+        return 'https://' + host.replace('https://', '').replace('http://', '').strip('/') + path
+
+    def walk(node):
+        if isinstance(node, dict):
+            if any(k in node for k in BANNED_RESIDUE):
+                rebuilt = url_for(node)
+                current = str(node.get('source_url') or '')
+                if rebuilt and (not current or current == NOT_PERMITTED_SOURCE):
+                    node['source_url'] = rebuilt
+                    out['restored'] += 1
+                elif current and current != NOT_PERMITTED_SOURCE:
+                    out['kept'] += 1
+                else:
+                    out['unrestorable'] += 1
+                for k in BANNED_RESIDUE:
+                    node.pop(k, None)
+            for v in list(node.values()):
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return out
 
 
 def assert_no_banned_sources(doc, path=None):

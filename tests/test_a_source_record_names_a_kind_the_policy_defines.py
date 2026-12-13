@@ -70,6 +70,18 @@ class AKindOutsideThePolicyIsNamed(unittest.TestCase):
 
 
 class AForbiddenHostIsNamed(unittest.TestCase):
+    # Owner 2026-12-13 (parent): the shipped policy has no banned host. The mechanism is tested here with a host
+    # armed for the length of the test, so the scrub and the assert stay exercised and the day a host has to be
+    # refused again is not the day this code is first run.
+    def setUp(self):
+        import publish_guard as _pg
+        self._shipped_hosts = _pg.BANNED_HOSTS
+        _pg.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        import publish_guard as _pg
+        _pg.BANNED_HOSTS = self._shipped_hosts
+
     def test_the_predicate_is_the_write_paths_own(self):
         # One predicate, so the scrub and the check cannot drift about what a banned host is.
         self.assertIn('fotmob.com', publish_guard.BANNED_HOSTS)
@@ -122,6 +134,18 @@ class AForbiddenHostIsNamed(unittest.TestCase):
 
 
 class TheWriteScrubsAndSaysWhatItWas(unittest.TestCase):
+    # Owner 2026-12-13 (parent): the shipped policy has no banned host. The mechanism is tested here with a host
+    # armed for the length of the test, so the scrub and the assert stay exercised and the day a host has to be
+    # refused again is not the day this code is first run.
+    def setUp(self):
+        import publish_guard as _pg
+        self._shipped_hosts = _pg.BANNED_HOSTS
+        _pg.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        import publish_guard as _pg
+        _pg.BANNED_HOSTS = self._shipped_hosts
+
     def test_a_provenance_reference_is_replaced_and_the_row_says_what_it_held(self):
         # Owner 2026-12-11: "مش بيشيلها في صمت". The value does not vanish; the row answers "فين المرجع؟"
         doc = {'matches': [{'match_key': 'k', 'referee_latin_provenance': {

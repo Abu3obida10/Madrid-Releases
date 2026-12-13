@@ -321,6 +321,10 @@ def guard_shrink(new_count, old_count, allow=False, published_stamp=None, run=No
 # The worker's own serve-time stamper and the mirror (scripts/live_from_lane.py) both call 300 s the line between
 # live and stale. This writer uses the same number so three writers cannot disagree about one document.
 LANE_STALE_S = 300
+# The app's own freshness gate, named here so this lane reports the number the screen decides on and not a
+# different one: `LiveMatch.kt` MINUTE_MAX_AGE_SECONDS = 120. A row older than this is not fresh, whatever the
+# file's own age says.
+MINUTE_MAX_AGE_SECONDS = 120
 
 
 def lane_utc(s):
@@ -407,6 +411,10 @@ def write_ticks(rows, now, read_error=None):
         # measure. A row that was never read (the preseed at :268 carries read_at_utc None) keeps no clock.
         if r.get('read_at_utc'):
             e['score_read_at_utc'] = r.get('read_at_utc')
+        # a read that was attempted and failed leaves its instant on the row, so the state below can name it
+        # instead of filing it with the rows nobody ever read.
+        if r.get('score_read_failed_at'):
+            e['score_read_failed_at'] = r.get('score_read_failed_at')
         if matches.get(key) != e:
             touched += 1
         matches[key] = e
@@ -440,6 +448,21 @@ def write_ticks(rows, now, read_error=None):
     for e in matches.values():
         _read = lane_utc(e.get('score_read_at_utc'))
         e['score_read_age_s'] = None if _read is None else max(0, int((now - _read).total_seconds()))
+        # Three states, not one. Owner 2026-12-13 (parent): a missing key, a null and a failed read are three
+        # different facts and none of them is fresh - the first says the guard was never wired, the second says it
+        # is wired and there is no read, the third says a read was attempted and failed. `score_read_age_s: null`
+        # alone covers the last two, so the row says which one it is beside it.
+        if _read is not None:
+            e['score_read_state'] = 'read'
+        elif e.get('score_read_failed_at'):
+            e['score_read_state'] = 'read_failed'
+        else:
+            e['score_read_state'] = 'never_read'
+    _ages = [e.get('score_read_age_s') for e in matches.values()]
+    _over = sum(1 for a in _ages if a is not None and a > MINUTE_MAX_AGE_SECONDS)
+    _none = sum(1 for a in _ages if a is None)
+    print('row read age: %d row(s) older than %d s, %d with no read clock, %d inside it (file age %s s)'
+          % (_over, MINUTE_MAX_AGE_SECONDS, _none, len(_ages) - _over - _none, age))
     doc = {'schema': prev.get('schema') or 1,
            'build': prev.get('build') or 'live_job',
            'generated_utc': built or stamp,

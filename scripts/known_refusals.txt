@@ -1,0 +1,20 @@
+# Refusals this repo already knows about and has accepted, by signature. Owner 2026-12-13 (parent).
+#
+# A guard refuses a row or a file when it breaks a clause of docs/state-contract.md. Some of those refusals are
+# understood, agreed with, and will stand for a while; the rest are defects. This file names the ones that stand, so
+# a guard can say "known" instead of leaving every refusal in one undifferentiated pile.
+#
+# The list is a number to track, not cover. A guard prints how many refusals it read and how many of them are named
+# here, and a refusal that is not named stays visible. A named refusal that stops happening is reported so its line
+# gets removed instead of rotting, the same way scripts/run_tests.py reports a known_failures.txt line that starts
+# passing.
+#
+# Form: `<guard>::<signature>`, one per line. The signature is whatever the guard refuses - a published file's name,
+# a row key, a field name - spelled exactly as the guard prints it. Everything after a `#` on the line is a comment,
+# and a standing refusal carries its date and its reason there:
+#
+#   state_contract_guard::match_satellite_verified.json  # 2026-12-13: status is the lifecycle's name, and this file
+#                                                        # has no lifecycle; S5 owns the rename. Accepted, not fixed.
+#
+# Empty on purpose. It starts with zero rows: a line is written when a real refusal has been understood and agreed
+# with, never in advance of one, and never to make a run green.

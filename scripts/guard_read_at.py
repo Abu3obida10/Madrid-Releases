@@ -58,6 +58,10 @@ PUBLISHED = (
     "match_channels.json",
     "team_crests.json",
     "expected_lineups.json",
+    # 2026-12-13 (parent): served on the path and absent from this list. A file the worker serves is in the
+    # counter whether or not data/app_readers.json records a reader for it - a file in a table and not in a
+    # counter is a number someone will trust, and it will be short.
+    "live_digest.json",
 )
 
 

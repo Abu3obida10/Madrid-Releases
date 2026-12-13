@@ -29,6 +29,7 @@ Usage: build_match_center.py [--no-network] [--print-summary]
 """
 import name_script
 import status_vocab  # one status vocabulary for every lane and every comparison (2026-12-13)
+import pass_order  # a pass may not read a field this build computes later (2026-12-13)
 import argparse
 
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
@@ -3232,6 +3233,39 @@ def take_a_score_the_document_derived_from_its_goals(rows, details_dir=None):
     return taken
 
 
+def no_row_is_published_without_a_state(rows, now=None):
+    """Every row says which state it is in. A row with no status says so in the state, not in a null.
+
+    Measured 2026-12-13 on the built centre: 2 rows carried status null - both `appended_by_mirror`, both with a
+    kickoff three days past and no score, so the app had no chip to draw and the row said nothing about itself. A
+    null status is a field that looks like a value and answers no question; the two honest states are the ones below.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    counts = {'not_started': 0, 'unknown': 0}
+    for rec in rows:
+        if str(rec.get('status') or '').strip():
+            continue
+        ko = kickoff_instant(rec)
+        if ko is not None and ko.tzinfo is None:
+            ko = ko.replace(tzinfo=dt.timezone.utc)
+        if ko is not None and ko > now:
+            rec['status'] = 'not_started'
+            rec['status_absent'] = {'state': 'not_started',
+                                    'reason': 'no lane read a state for this row and its kickoff has not passed, '
+                                              'so the fixture has not started'}
+            counts['not_started'] += 1
+        else:
+            rec['status'] = 'unknown'
+            rec['status_absent'] = {'state': 'unknown',
+                                    'reason': 'no lane read a state for this row and its kickoff has passed, so this '
+                                              'build does not know what happened to the fixture'}
+            counts['unknown'] += 1
+    if counts['not_started'] or counts['unknown']:
+        print('a row with no state read: %d published as not_started (kickoff ahead), %d as unknown (kickoff passed)'
+              % (counts['not_started'], counts['unknown']))
+    return counts
+
+
 def mark_an_unverified_score_in_the_centre(rows):
     """A score with no page behind it keeps its number and says so on the row.
 
@@ -3255,11 +3289,16 @@ def mark_an_unverified_score_in_the_centre(rows):
             or (isinstance(_s.get('home'), int) and isinstance(_s.get('away'), int))
         if not has:
             continue
+        # The number is published, so the row may not carry a block that says the number is not published. Measured
+        # 2026-12-13 on the deployed document: 57 finished rows carried `score_absent` beside a score, two of them
+        # with `score_verified: true` - the file told the app both things about the same value.
+        rec.pop('score_absent', None)
         if state == 'sourced':
             rec['score_verified'] = True
             # a marker from an earlier build is not this build's finding: the row that now names its page must not
             # carry yesterday's "unproven" beside it
             rec.pop('score_unproven', None)
+            rec.pop('score_note_ar', None)
         else:
             # 'unverified' and the missing annotation are the same fact about the row: nothing names the page the
             # number was read from. The 52 rows this rule was written for carried no annotation at all, so a test
@@ -3269,6 +3308,9 @@ def mark_an_unverified_score_in_the_centre(rows):
                 'state': state or 'unannotated',
                 'reason': 'the score on this row names no page it was read from, so it is published as unproven',
             }
+            # The marker has to be words a screen can draw, not only a boolean: `score_unproven.reason` is a sentence
+            # for a person reading the file. Same field name shape the app already draws for a note beside a value.
+            rec['score_note_ar'] = 'النتيجة مش مؤكدة'
             marked += 1
     print('score: %d row(s) carry a score with no page behind it; the number is published and marked '
           'score_verified: false' % marked)
@@ -7598,6 +7640,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     carry_counts = {}
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
     prev_rows = prev_doc.get('matches') or []
+    pass_order.reset()
+    pass_order.ran('row_base_is_the_previous_published_row',
+                   reads_previous=('every field no lane writes in this build',))
+    pass_order.ran('per_row_fill (apply_live, the 365 page, channels, referee, commentators)',
+                   reads_previous=('status', 'score_home', 'score_away', 'score', 'minute', 'channel_ar', 'state'),
+                   writes=('status', 'score', 'score_home', 'score_away', 'minute', 'score_read_url',
+                           'score_read_at_utc', 'kickoff_disagreement_minutes', 'status_unknown_word'))
     idx = Index(prev_rows)
     vf_by_key = load_venue_fill()
     _ref_ar_table = load_referee_ar_table()
@@ -7908,23 +7957,39 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     if _missed:
         print('missed penalties published from match_events.json: %d' % _missed)
     apply_announced_commentators(out)
-    annotate_score_read(out)
     _photos_withheld, _photo_ids_unresolved, _name_variants = \
         a_photo_belongs_to_the_name_beside_it(out, events_rows)
     if _photos_withheld or _photo_ids_unresolved or _name_variants:
         print('a photo whose id names another player withheld: %d (photo ids not resolved: %d, one player under '
               'two spellings: %d)' % (_photos_withheld, _photo_ids_unresolved, _name_variants))
     _goals_derived = take_a_score_the_document_derived_from_its_goals(out)
+    pass_order.ran('take_a_score_the_document_derived_from_its_goals',
+                   reads_computed=('score_home', 'score_away'),
+                   writes=('score', 'score_home', 'score_away'))
     if _goals_derived:
         print("a score read off the document's own goal list taken by the centre: %d" % _goals_derived)
+    # below the goals pass on purpose: a score taken from the goal list arrived after this pass had already run, so
+    # those rows were never measured for how long before the whistle their score was read.
+    annotate_score_read(out)
+    pass_order.ran('annotate_score_read', reads_computed=('score_home', 'score_away'),
+                   writes=('score_read_minutes', 'score_read_before_end'))
     annotate_goals_state(out, page_keys=load_filgoal_page_keys())
+    pass_order.ran('annotate_goals_state', reads_computed=('score',), writes=('goals_state',))
     annotate_score_verification(out)
+    pass_order.ran('annotate_score_verification', reads_computed=('score',), writes=('score_verification',))
     annotate_score_source_state(out)
+    pass_order.ran('annotate_score_source_state',
+                   reads_computed=('score', 'score_verification', 'score_read_url'),
+                   writes=('score_source_state',))
     # The marking reads score_source_state, so it runs after the pass that computes it. It used to sit eleven lines
     # above it, and the field it read was the value the previous build left in the document: the rows it hid were
     # the previous build's verdict, one build behind. That is why the same code hid 52 finished rows on the worker's
     # document and 8 on the repo copy at the same minute - different previous documents, not different data.
     mark_an_unverified_score_in_the_centre(out)
+    pass_order.ran('mark_an_unverified_score_in_the_centre', reads_computed=('score_source_state',),
+                   writes=('score_verified', 'score_unproven', 'score_note_ar'))
+    no_row_is_published_without_a_state(out)
+    pass_order.ran('no_row_is_published_without_a_state', reads_computed=('status',), writes=('status',))
     # a field nothing writes is a value from a build that no longer runs, and it reads like a live one
     _dead = drop_fields_with_no_writer(out)
     if _dead:
@@ -8546,6 +8611,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected,
                    legacy_keys_own_key_dropped=legacy_own_dropped,
                    rekeyed_to_ids=rekeyed_to_ids)
+    pass_order.refuse_a_read_before_the_write()
     # 2026-12-13 (parent): seven derived values outlived their stamp in one day, each found by a person.
     # derived_fields.py is the list; this call is the rule.
     summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)

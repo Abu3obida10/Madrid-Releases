@@ -64,5 +64,21 @@ class OneVocabulary(unittest.TestCase):
         self.assertEqual(rec['status'], 'finished')
 
 
+class NoRowIsPublishedWithoutAState(unittest.TestCase):
+    def test_a_row_with_no_status_says_which_state_it_is_in(self):
+        import datetime as dt
+        now = dt.datetime(2026, 12, 13, 18, 0, tzinfo=dt.timezone.utc)
+        rows = [{'match_key': 'ahead', 'kickoff_utc': '2026-12-13T20:00:00Z'},
+                {'match_key': 'passed', 'kickoff_utc': '2026-12-10T18:00:00Z'},
+                {'match_key': 'stated', 'kickoff_utc': '2026-12-10T18:00:00Z', 'status': 'finished'}]
+        counts = b.no_row_is_published_without_a_state(rows, now=now)
+        self.assertEqual(rows[0]['status'], 'not_started')
+        self.assertEqual(rows[1]['status'], 'unknown')
+        self.assertEqual(rows[2]['status'], 'finished')
+        self.assertEqual(counts, {'not_started': 1, 'unknown': 1})
+        self.assertEqual(rows[1]['status_absent']['state'], 'unknown')
+        self.assertNotIn('status_absent', rows[2])
+
+
 if __name__ == '__main__':
     unittest.main()

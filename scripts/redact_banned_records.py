@@ -29,10 +29,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ('value_source_banned_was',)
 
 
+def _strip_hosts(text):
+    """Take every banned host out of a string, not only the one in the url's authority.
+
+    A source value can name the host twice - `https://data.fotmob.com/stats/x (via fotmob.com/leagues/...)` - and
+    cutting the authority alone leaves the second one in `was`, which is the same leak in a shorter field.
+    """
+    import re
+    for host in publish_guard.BANNED_HOSTS:
+        text = re.sub(r'(?:[a-z0-9-]+\.)*' + re.escape(host), '', str(text), flags=re.I)
+    return text
+
+
 def _ref(url):
-    text = str(url or '')
-    if '://' not in text:
-        return ''
+    text = _strip_hosts(str(url or ''))
+    if '://' not in str(url or ''):
+        return text.strip()
     rest = text.split('://', 1)[1]
     return ('/' + rest.split('/', 1)[1]) if '/' in rest else ''
 
@@ -42,10 +54,77 @@ def _shape(value):
             'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
 
 
+def _is_banned_host_text(text):
+    """Whether a bare host or a url names a banned host - the key case, where the host is the name."""
+    text = str(text or '').strip().lower()
+    if not text:
+        return False
+    if '://' in text:
+        return publish_guard.is_banned_source(text)
+    text = text.split('/', 1)[0]
+    return any(text == b or text.endswith('.' + b) for b in publish_guard.BANNED_HOSTS)
+
+
+def rewrite_sources(node, hits):
+    """Rewrite a `sources` block: a url on a banned host becomes the compact record, nothing else moves.
+
+    Owner 2026-12-13 (parent 03:27): `sources[].url` and `sources.<name>` whose host is the banned domain are
+    shortened to the same shape the rest of the tree uses; a reference to any other source is not touched. The
+    count of untouched references is measured either side, so "nothing else moved" is a number and not a promise.
+    """
+    changed = False
+    block = node.get('sources')
+    if isinstance(block, list):
+        for item in block:
+            if not isinstance(item, dict):
+                continue
+            for field in ('url', 'link', 'href', 'source_url'):
+                value = item.get(field)
+                if isinstance(value, str) and publish_guard.is_banned_source(value):
+                    item[field] = _shape(value)
+                    hits['sources'] += 1
+                    changed = True
+    elif isinstance(block, dict):
+        for name in list(block):
+            value = block[name]
+            bare = {h.split('.')[0] for h in publish_guard.BANNED_HOSTS}
+            if _is_banned_host_text(name) or str(name).strip().lower() in bare:
+                # the name is the host, so keeping the key would keep the reference
+                new_name = 'not_permitted_source'
+                while new_name in block:
+                    new_name += '_'
+                block[new_name] = _shape(value if isinstance(value, str) else '')
+                del block[name]
+                hits['sources'] += 1
+                changed = True
+            elif isinstance(value, str) and publish_guard.is_banned_source(value):
+                block[name] = _shape(value)
+                hits['sources'] += 1
+                changed = True
+    return changed
+
+
+def count_sources(node, acc):
+    """Every reference in a `sources` block, so the untouched ones can be counted before and after."""
+    block = node.get('sources') if isinstance(node, dict) else None
+    if isinstance(block, list):
+        acc['total'] += len(block)
+        acc['banned'] += sum(1 for i in block if isinstance(i, dict) and any(
+            isinstance(i.get(f), str) and publish_guard.is_banned_source(i.get(f))
+            for f in ('url', 'link', 'href', 'source_url')))
+    elif isinstance(block, dict):
+        acc['total'] += len(block)
+        acc['banned'] += sum(1 for k, v in block.items() if _is_banned_host_text(k) or (
+            isinstance(v, str) and publish_guard.is_banned_source(v)))
+    return acc
+
+
 def rewrite(node, hits):
     """Rewrite the record shapes in place. Returns True when the document changed."""
     changed = False
     if isinstance(node, dict):
+        if rewrite_sources(node, hits):
+            changed = True
         for field in FIELDS:
             v = node.get(field)
             if isinstance(v, str) and publish_guard.is_banned_source(v):
@@ -83,7 +162,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     args = ap.parse_args(argv)
-    hits = {'records': 0, 'dropped': 0}
+    hits = {'records': 0, 'dropped': 0, 'sources': 0}
     touched = 0
     looked = 0
     for p in files():
@@ -101,7 +180,8 @@ def main(argv=None):
                 json.dump(doc, f, ensure_ascii=False, indent=1)
                 f.write('\n')
     print('redact: %d file(s) looked at, %d rewritten, %d value_source_banned_was record(s), '
-          '%d *_dropped.value record(s)' % (looked, touched, hits['records'], hits['dropped']))
+          '%d *_dropped.value record(s), %d sources reference(s)'
+          % (looked, touched, hits['records'], hits['dropped'], hits['sources']))
     left = 0
     for p in files():
         try:

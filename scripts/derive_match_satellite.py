@@ -1300,7 +1300,7 @@ def main():
         return 3
 
     if not unchanged:
-        write_attempt(doc, nonnull(doc), False)
+        write_attempt(doc, nonnull(doc), False, path=args.out)
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
 

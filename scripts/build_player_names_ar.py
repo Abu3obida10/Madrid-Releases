@@ -481,7 +481,7 @@ def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updat
             # as frozen instead of as one nobody has rebuilt.
             record_refusal(path, doc, nonnull(published), nonnull(doc), why=why)
             return 1
-    write_attempt(doc, nonnull(doc), False)
+    write_attempt(doc, nonnull(doc), False, path=path)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)

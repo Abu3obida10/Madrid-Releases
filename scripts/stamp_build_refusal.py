@@ -65,7 +65,7 @@ def main():
             print('stamp: the build passed and no refusal is recorded; nothing to change')
             return 0
         del doc[KEY]
-        write_attempt(doc, nonnull(doc), False)
+        write_attempt(doc, nonnull(doc), False, path=a.file)
         dump(doc, a.file, trailing_newline)
         print('stamp: the build passed; %s removed, the served file is this cycle\'s build' % KEY)
         return 0
@@ -94,7 +94,7 @@ def main():
         _refusals = int(_previous or 0) + 1
     except (TypeError, ValueError):
         _refusals = 1
-    write_attempt(doc, new['comparable'], True, before=new['expected'], refusals=_refusals,
+    write_attempt(doc, new['comparable'], True, before=new['expected'], refusals=_refusals, path=a.file,
                   since=new['since'],
                   why='fixtures with an XI: kept %s of %s' % (new['kept'], new['expected']))
     dump(doc, a.file, trailing_newline)

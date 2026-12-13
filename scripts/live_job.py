@@ -750,7 +750,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     else:
         # owner 2026-12-07: the marker is derived from the content, never hand-set (updated_at=iso(now) below
         # would move it on a no-op run and hide a real change on a rebuild that kept the same rows)
-        write_attempt(out, nonnull(out), False)
+        write_attempt(out, nonnull(out), False, path=lp)
         changed, stamp = save_feed(lp, out, content=content_without_ages)
         print('match_live changed:', changed, '| marker', stamp)
         # Owner 2026-12-08 (parent): the same rows are published as the tick map, because the app reads

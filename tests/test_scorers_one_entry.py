@@ -6,6 +6,8 @@ reporting. The other spellings stay in the file so a search still finds them, an
 entry that is published. A fold is only made where every row is that entry's own row, and the thinning guard lets a
 fold through only when it can show exactly that.
 """
+import shutil
+import atexit
 import copy
 import json
 import os
@@ -15,6 +17,12 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 import build_competition_tables as B  # noqa: E402
+import write_attempt as wt  # noqa: E402
+
+# the attempt record lives beside the published file now; a test keeps it in a throwaway directory so the repo's
+# health/write_attempts/ is not what the run writes into
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 
 PIPE = 'الدوري الإنجليزي | الدرجة الأولى'
 PLAIN = 'دوري الدرجة الأولى الإنجليزي'
@@ -111,7 +119,9 @@ class T(unittest.TestCase):
         self.assertFalse(B.write(tmp, after))
         written = json.load(open(tmp, encoding='utf-8'))
         self.assertEqual(len(written['competitions'][PLAIN]['scorers']), 2)
-        self.assertTrue(written['write_attempt']['refused'])
+        with open(wt.attempt_path(tmp), encoding='utf-8') as f:
+            self.assertTrue(json.load(f)['refused'], 'the refusal is recorded beside the file, not in it')
+        self.assertNotIn('write_attempt', written, 'the published file is data only')
 
     def test_a_fold_whose_rows_are_not_identical_is_not_forgiven(self):
         before, after = folded_pair()

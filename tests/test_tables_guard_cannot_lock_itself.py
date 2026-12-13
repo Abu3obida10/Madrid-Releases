@@ -1,6 +1,15 @@
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import tempfile
+import shutil
+import atexit
 import build_competition_tables as b
+import write_attempt as wt
+
+# the attempt record lives beside the published file now; a test keeps it in a throwaway directory so the repo's
+# health/write_attempts/ is not what the run writes into
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 
 
 class GuardCannotLockItself(unittest.TestCase):
@@ -11,9 +20,9 @@ class GuardCannotLockItself(unittest.TestCase):
         json.dump(stored, open(path, 'w'))
         thinner = lambda: {'schema': 1, 'a': {'x': 1, 'y': 2, 'z': None}}  # noqa: E731
         self.assertFalse(b.write(path, thinner()))
-        after_first = json.load(open(path))['write_attempt']['non_null']
+        after_first = json.load(open(wt.attempt_path(path)))['non_null']
         self.assertFalse(b.write(path, thinner()))
-        after_second = json.load(open(path))['write_attempt']['non_null']
+        after_second = json.load(open(wt.attempt_path(path)))['non_null']
         self.assertEqual(after_first, after_second)
         self.assertEqual(json.load(open(path))['a'], {'x': 1, 'y': 2, 'z': 3})
 

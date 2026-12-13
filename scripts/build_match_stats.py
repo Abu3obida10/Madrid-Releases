@@ -2750,7 +2750,7 @@ def main():
     _marked = every_meeting_says_where_it_came_from(doc)
     print('SOURCE_RECORDED %d value(s) keep their number and record the page as not permitted' % _recorded)
     print('H2H_SOURCE %d meeting(s) now say they have no recorded source' % _marked)
-    write_attempt(doc, nonnull(doc), False)
+    write_attempt(doc, nonnull(doc), False, path=out_path)
     # 2026-12-11 (state contract §S4): the three axes beside the row's own `state`, which keeps its word because the
     # app reads none of this. `stats` was the field with 40 empty rows and no reason; every row now carries one.
     _shaped = published_state.shape_stats_rows(doc)

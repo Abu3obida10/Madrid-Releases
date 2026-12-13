@@ -3596,7 +3596,7 @@ def write(path, doc, guard=True):
         _drops['undeclared'] = data_leaves_only(_drops.get('undeclared'), _churn[2], on_disk)
         for line in declared_drops.describe(_drops):
             print(line)
-    write_attempt(doc, after, False, drops=_drops)
+    write_attempt(doc, after, False, drops=_drops, path=path)
     if on_disk is not None:
         raw_before = nonnull(on_disk)
         on_disk_raw = on_disk          # the file as it stands, before the folds are resolved into it: the conflict

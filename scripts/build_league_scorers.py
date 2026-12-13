@@ -311,7 +311,7 @@ if WRITE:
     # 2026-12-10: the write was a bare json.dump, so `updated` moved with the clock instead of with the rows and the
     # file named a fresh instant over three-day-old content. save_feed moves the stamps only when the body moved.
     from feed_stamp import save_feed
-    write_attempt(doc, nonnull(doc), False)
+    write_attempt(doc, nonnull(doc), False, path=OUT)
     changed, stamp = save_feed(OUT, doc)
     json.dump(cache, open(CK, 'w'), ensure_ascii=False, indent=1)
     print('written', OUT, '(changed)' if changed else '(unchanged)', stamp)

@@ -10217,7 +10217,7 @@ def main(argv=None):
     summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
     # والحاجز آخر حاجة قبل الكتابة: أي حاجة بعده بتعدّي.
     derived_fields.stop_if_it_grew(summary['derived_stuck'])
-    write_attempt(doc, nonnull(doc), False)
+    write_attempt(doc, nonnull(doc), False, path=CENTER)
     # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
     # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write
     # is what clears that debt without a row being edited by hand, and it is the same predicate the gate asks with.

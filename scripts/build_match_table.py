@@ -1175,7 +1175,7 @@ def main():
                        'refreshed; home/away splits, crests and ys_team_id are carried from the previous build '
                        'because 365scores does not publish them.')
         doc['block'] = 'tables: league_id -> standings, rows sorted by rank'
-        write_attempt(doc, after, False)
+        write_attempt(doc, after, False, path=TABLE)
         feed_stamp.stamp_generated(doc)   # the app measures this file's age by this field
         tmp = TABLE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:

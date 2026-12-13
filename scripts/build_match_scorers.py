@@ -2678,7 +2678,7 @@ def main():
         _moved = sum(len(move_latin_names(row.get('scorers') or [])) for row in doc2.get('rows') or [])
         if _moved:
             print('latin names moved out of the Arabic field: %d' % _moved)
-        write_attempt(doc2, nonnull(doc2), False)
+        write_attempt(doc2, nonnull(doc2), False, path=OUT)
         changed, was, marker = write_feed(doc2)
         print('written', OUT, '| changed %s | marker %s -> %s' % (changed, was, marker))
 

@@ -9,6 +9,7 @@ These tests build the two documents and call the writer itself, so they read the
 source: a list that keeps its length publishes and names the churn, a list that loses a row is refused, and a row that
 loses its Arabic name is refused.
 """
+import atexit
 import json
 import os
 import shutil
@@ -20,6 +21,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import build_competition_tables as bct  # noqa: E402
+import write_attempt as wt  # noqa: E402
+
+# the attempt record lives beside the published file now; a test keeps it in a throwaway directory so the repo's
+# health/write_attempts/ is not what the run writes into
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 
 STAMP = '2026-12-09T20:00:00Z'
 
@@ -80,11 +87,15 @@ class TheGuardCountsRows(unittest.TestCase):
         with open(self.path, encoding='utf-8') as f:
             return json.load(f)
 
+    def attempt(self):
+        with open(wt.attempt_path(self.path), encoding='utf-8') as f:
+            return json.load(f)
+
     def test_a_list_that_keeps_its_length_publishes_and_names_the_churn(self):
         self.assertTrue(self.write(CHURNED), 'a list that swapped members for Arabic-named ones must publish')
         rec = self.on_disk()['competitions']['دوري أبطال آسيا 2']
         churn = rec.get('list_churn') or {}
-        self.assertFalse(self.on_disk()['write_attempt']['refused'], 'the attempt is recorded as a refusal')
+        self.assertFalse(self.attempt()['refused'], 'the attempt is recorded as a refusal')
         self.assertIn('scorers', churn, 'the churn is not on the record')
         self.assertEqual(churn['scorers']['rows'], 3)
         self.assertEqual([p['name'] for p in churn['scorers']['out']], ['Jay Barnett', 'Koldo Obieta'])
@@ -99,7 +110,7 @@ class TheGuardCountsRows(unittest.TestCase):
         self.assertEqual(len(after['competitions']['دوري أبطال آسيا 2']['scorers']),
                          len(before['competitions']['دوري أبطال آسيا 2']['scorers']),
                          'the published rows were thinned even though the guard refused')
-        self.assertTrue(after['write_attempt']['refused'])
+        self.assertTrue(self.attempt()['refused'])
 
     def test_a_row_that_loses_its_arabic_name_is_refused(self):
         self.assertFalse(self.write(ARABIC_LOST), 'an Arabic name that went away must be refused')
@@ -114,7 +125,7 @@ class TheGuardCountsRows(unittest.TestCase):
             row(18, en='Koldo Obieta', missing=True),
         ])
         self.assertTrue(self.write(gained), 'a row that gained its Arabic name must publish')
-        self.assertFalse(self.on_disk()['write_attempt']['refused'])
+        self.assertFalse(self.attempt()['refused'])
 
     def test_a_stamp_that_moved_is_not_churn(self):
         moved = json.loads(json.dumps(ON_DISK))

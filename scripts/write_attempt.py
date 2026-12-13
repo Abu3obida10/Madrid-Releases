@@ -46,6 +46,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # asserts a refusal writes the evidence into a throwaway directory instead of the repo. A module constant is read at
 # call time, so redirecting it is enough; the value the lane uses is unchanged.
 REFUSED_DIR = os.path.join(ROOT, 'health', 'refused')
+# 2026-12-13 (parent): the attempt record is a record of a run, not a value of the file. On the published file it
+# made every refusal rewrite the served bytes, so a file nobody had rebuilt looked changed to any check that compares
+# content, and a reader opening the file a week later found a run log inside the data. The record lives beside the
+# file it describes, one file per published name, and the published file carries data only.
+ATTEMPT_DIR = os.path.join(ROOT, 'health', 'write_attempts')
 # 2026-12-13: `record_refusal` wrote the refused document under `health/refused/` through a name this module never
 # defined, so the copy raised NameError after the refusal block had already landed: the counter climbed on the file
 # while the evidence the block points at was never refreshed (the kept copy on main was from 06:33Z while the file
@@ -55,6 +60,20 @@ KEY = 'write_attempt'
 # The keys a reader may rely on being present, in the order they read them. `before` and `refusals` are written only
 # on a refusal; `why` only where a guard refuses for a reason that is not a leaf count.
 SHAPE = ('at', 'non_null', 'refused', 'before', 'refusals', 'since', 'declared', 'undeclared')
+
+
+def attempt_path(path):
+    """The file the attempt record for `path` lives in: beside the published file, never inside it."""
+    name = os.path.basename(path)
+    if not name.endswith('.json'):
+        name += '.json'
+    return os.path.join(ATTEMPT_DIR, name)
+
+
+def _record_attempt(path, block):
+    """Write the attempt record where a reader can find it without opening the published file."""
+    os.makedirs(ATTEMPT_DIR, exist_ok=True)
+    _dump(attempt_path(path), block)
 
 
 def stamp():
@@ -75,8 +94,15 @@ def nonnull(o, top=True):
     return 0 if o is None else 1
 
 
-def write_attempt(doc, non_null, refused, before=None, refusals=None, why=None, since=None, drops=None):
-    """Put the record on the document that is about to be written, or on the one that was kept instead."""
+def write_attempt(doc, non_null, refused, before=None, refusals=None, why=None, since=None, drops=None,
+                  path=None):
+    """Record the attempt: beside the published file when the caller names it, on the document otherwise.
+
+    `path` is the file the record is about. With it, the block goes to `health/write_attempts/<name>.json`
+    and the document is left as data. Without it the old behaviour stands, so a caller that has not been
+    taught the path yet loses nothing - the guard in tests/test_no_attempt_record_lands_in_the_published_file.py
+    is what keeps that from being the permanent shape.
+    """
     block = {'at': stamp(), 'non_null': non_null, 'refused': bool(refused)}
     if before is not None:
         block['before'] = before
@@ -90,6 +116,10 @@ def write_attempt(doc, non_null, refused, before=None, refusals=None, why=None, 
         block['undeclared'] = len(drops.get('undeclared') or [])
     if why:
         block['why'] = str(why)[:400]
+    if path:
+        _record_attempt(path, block)
+        doc.pop(KEY, None)
+        return doc
     doc[KEY] = block
     return doc
 
@@ -120,7 +150,11 @@ def record_refusal(path, doc, before, after, why=None, keep_refused=False, drops
         return None
     if not isinstance(on_disk, dict):
         return None
-    previous = on_disk.get(KEY) or {}
+    try:
+        with io.open(attempt_path(path), encoding='utf-8') as f:
+            previous = json.load(f) or {}
+    except (OSError, ValueError):
+        previous = on_disk.get(KEY) or {}
     try:
         refusals = int(previous.get('refusals') or 0) + 1
     except (TypeError, ValueError):
@@ -129,7 +163,10 @@ def record_refusal(path, doc, before, after, why=None, keep_refused=False, drops
     # (since, refusals) says "18 attempts refused in this long" instead of a bare count. A landed write clears it,
     # because the block it leaves behind carries no `since`.
     since = previous.get('since') if refusals > 1 and previous.get('since') else stamp()
-    write_attempt(on_disk, after, True, before=before, refusals=refusals, why=why, since=since, drops=drops)
+    write_attempt(on_disk, after, True, before=before, refusals=refusals, why=why, since=since, drops=drops,
+                  path=path)
+    # the published file keeps its values and loses the run log: the record is beside it now
+    on_disk.pop(KEY, None)
     _dump(path, on_disk)
     if keep_refused:
         try:

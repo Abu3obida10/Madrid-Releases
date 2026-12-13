@@ -200,7 +200,7 @@ def main():
         record_refusal(CH, doc, nonnull(_on_disk), nonnull(doc), why=_why)
         sys.exit("refusing to write: " + _why)
 
-    write_attempt(doc, nonnull(doc), False)
+    write_attempt(doc, nonnull(doc), False, path=CH)
     feed_stamp.save_feed(CH, doc, scope={'merged': False, 'by': 'add_crests_to_channels'})
 
     slots = len(matches) * 2

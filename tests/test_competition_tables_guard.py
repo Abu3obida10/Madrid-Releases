@@ -10,6 +10,8 @@ guard. Changing the guard is the guard owner's call, not this test's.
 the source team id) left four tests pointing at names that no longer exist, so the suite was red. The tests
 below are written against the functions the module actually exports.
 """
+import shutil
+import atexit
 import importlib.util
 import json
 import os
@@ -23,6 +25,11 @@ spec = importlib.util.spec_from_file_location('bct', os.path.join(ROOT, 'scripts
 bct = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bct)
 import write_attempt as wt  # noqa: E402 - scripts/ is on the path just above
+
+# the attempt record lives beside the published file now; a test keeps it in a throwaway directory so the repo's
+# health/write_attempts/ is not what the run writes into
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 # A test must never write a published file: the change log belongs in a throwaway directory, not in
 # pipeline/competition_tables_log.json, which is served.
 bct.LOG = os.path.join(tempfile.mkdtemp(), 'competition_tables_log.json')
@@ -277,6 +284,11 @@ class RefusalIsOnTheFile(IsolatedRefusals):
         bct.write(self.path, doc, guard=False)
         return json.load(open(self.path, encoding='utf-8'))
 
+    def attempt(self):
+        """The attempt record for this file: it lives beside the published file now, not inside it."""
+        with open(wt.attempt_path(self.path), encoding='utf-8') as f:
+            return json.load(f)
+
     def thin(self, rows):
         return {'schema': 1, 'block': 'competition_scorers', 'updated_at': '2026-12-08T07:00:00Z',
                 'competitions': {str(i): row('player %d' % i) for i in range(rows)}}
@@ -289,9 +301,11 @@ class RefusalIsOnTheFile(IsolatedRefusals):
         self.assertEqual(after['competitions'], before['competitions'])
         self.assertEqual(after['updated_at'], before['updated_at'])
         # and the file says the build was refused, with both counts
-        self.assertTrue(after['write_attempt']['refused'])
-        self.assertGreater(after['write_attempt']['non_null'], 0)
-        self.assertIn('T', after['write_attempt']['at'])
+        self.assertTrue(self.attempt()['refused'])
+        self.assertGreater(self.attempt()['non_null'], 0)
+        self.assertIn('T', self.attempt()['at'])
+        # and the published file itself is data only
+        self.assertNotIn('write_attempt', after)
 
     def test_the_record_of_a_refusal_does_not_lock_the_file(self):
         self.seed(5)
@@ -303,7 +317,7 @@ class RefusalIsOnTheFile(IsolatedRefusals):
         grown['competitions']['99'] = row('a new scorer')
         self.assertTrue(bct.write(self.path, grown))
         written = json.load(open(self.path, encoding='utf-8'))
-        self.assertFalse(written['write_attempt']['refused'])
+        self.assertFalse(self.attempt()['refused'])
         self.assertEqual(len(written['competitions']), 7)
 
     def test_the_block_does_not_mask_a_real_loss(self):

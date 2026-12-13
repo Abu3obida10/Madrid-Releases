@@ -8052,35 +8052,64 @@ def settle_referee_source_contract(doc, previous_rows):
 REFEREE_SOURCE_LABEL = 'data/referee_source.json'
 
 
+def _lane_of(label):
+    """The lane a provenance label names, short enough to read as a counter key.
+
+    `data/referee_names_ar.json` and `match_details/2026_12_01_10_00_ys_1_ys_2.json` are both a lane, and the
+    second one is one lane with 60 different file names. Counting the file name would print 60 counters of 1 and
+    hide the answer, which is which lane supplied the name.
+    """
+    text = str(label or '').strip()
+    if not text:
+        return ''
+    if text.startswith('match_details/'):
+        return 'match_details'
+    if text.endswith('.json'):
+        text = text[:-5]
+    if text.startswith('data/'):
+        text = text[5:]
+    return text
+
+
 def referee_counters(doc):
-    """How many fixtures name a referee, and how many of those names came from the file that read the page.
+    """How many fixtures name a referee, and who supplied each name.
 
-    Owner 2026-12-13 (parent): one counter per thing measured, and the name says which thing.
+    Owner 2026-12-13 (parent 03:37): the first pair of counters said `without_source` for a name that has a
+    source, just not this file - 319 read as "319 names with nothing behind them" when 108 of them came from
+    `match_live.json`. The names now say which lane supplied the name, and `referee_name_no_provenance` is the
+    only counter that claims a name has nothing behind it.
 
-      centre_rows                 every row in the file, so a reader can put the others over a denominator
-      fixtures_with_referee       rows whose referee_ar holds a name, after every fill has run
-      fixtures_with_referee_source  of those, the ones whose provenance names data/referee_source.json - the reader
-                                  that reads the fixture's own page, with the page and the read time behind it
-      referee_name_without_source the rest: a name on the row that this reader did not supply, whatever lane did
-
-    Counted from the rows this build is about to write, never from a counter it inherited: a number that measures
-    the file has to be taken off the file.
+      centre_rows                       every row in the file, so the rest can be read over a denominator
+      fixtures_with_referee             rows whose referee_ar holds a name, after every fill has run
+      referee_name_from_source_file     names data/referee_source.json supplied
+      referee_name_from_other_lane      names another lane supplied, with the lane breakdown beside it
+      referee_name_no_provenance        names with no source named at all - the only "no source" number
     """
     rows = doc.get('matches') or []
-    named = sourced = 0
+    named = 0
+    from_file = 0
+    lanes = {}
+    no_provenance = 0
     for r in rows:
-        if not isinstance(r, dict):
-            continue
-        if not str(r.get('referee_ar') or '').strip():
+        if not isinstance(r, dict) or not str(r.get('referee_ar') or '').strip():
             continue
         named += 1
         prov = r.get('referee_ar_provenance') or {}
-        if str(prov.get('source_label') or '') == REFEREE_SOURCE_LABEL:
-            sourced += 1
+        label = str(prov.get('source_label') or '').strip()
+        if label == REFEREE_SOURCE_LABEL:
+            from_file += 1
+            continue
+        lane = _lane_of(label)
+        if not lane:
+            no_provenance += 1
+            continue
+        lanes[lane] = lanes.get(lane, 0) + 1
     return {'centre_rows': len(rows),
             'fixtures_with_referee': named,
-            'fixtures_with_referee_source': sourced,
-            'referee_name_without_source': named - sourced}
+            'referee_name_from_source_file': from_file,
+            'referee_name_from_other_lane': sum(lanes.values()),
+            'referee_name_from_other_lane_by_source': dict(sorted(lanes.items(), key=lambda kv: (-kv[1], kv[0]))),
+            'referee_name_no_provenance': no_provenance}
 
 
 def settle_referee_reading(doc, stamp=None):
@@ -8932,10 +8961,12 @@ def main(argv=None):
     doc.pop('referee_total', None)
     _rc = referee_counters(doc)
     doc.update(_rc)
-    print('referee counters: centre_rows %d | fixtures_with_referee %d | fixtures_with_referee_source %d | '
-          'referee_name_without_source %d' % (_rc['centre_rows'], _rc['fixtures_with_referee'],
-                                              _rc['fixtures_with_referee_source'],
-                                              _rc['referee_name_without_source']))
+    print('referee counters: centre_rows %d | fixtures_with_referee %d | from_source_file %d | '
+          'from_other_lane %d | no_provenance %d'
+          % (_rc['centre_rows'], _rc['fixtures_with_referee'], _rc['referee_name_from_source_file'],
+             _rc['referee_name_from_other_lane'], _rc['referee_name_no_provenance']))
+    print('referee names by lane: %s' % ', '.join('%s %d' % kv for kv in
+                                                  _rc['referee_name_from_other_lane_by_source'].items()))
     _vc = attach_value_ages(doc['matches'], _stamp_now)
     for _f in ('commentator', 'referee', 'stadium'):
         print('value age %-11s fresh %-3d stale %-3d stored %-3d missing %d'
@@ -8951,8 +8982,10 @@ def main(argv=None):
     # changes even if no match row did - otherwise a stale record survives every run that has no other news.
     if before == after and json.dumps(prev_doc.get('held') or [], ensure_ascii=False, sort_keys=True) == \
             json.dumps(doc.get('held') or [], ensure_ascii=False, sort_keys=True) and \
-            all(prev_doc.get(k) == doc.get(k) for k in ('fixtures_with_referee', 'fixtures_with_referee_source',
-                                                        'referee_name_without_source', 'centre_rows')):
+            all(prev_doc.get(k) == doc.get(k) for k in ('fixtures_with_referee', 'referee_name_from_source_file',
+                                                        'referee_name_from_other_lane',
+                                                        'referee_name_from_other_lane_by_source',
+                                                        'referee_name_no_provenance', 'centre_rows')):
         print('no content change: file left alone')
         return 0
 

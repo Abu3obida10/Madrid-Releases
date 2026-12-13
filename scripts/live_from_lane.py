@@ -1765,6 +1765,8 @@ def main():
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     p = os.path.join(a.root, 'match_live.json')
     live = json.load(open(p, encoding='utf8'))
+    # what the file held before this run touched it, for the net before the write
+    _was_in_file = [dict(r) for r in (live.get('rows') or [])]
     try:
         _chrows = list(json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf8')).get('matches') or [])
     except Exception as e:
@@ -1837,12 +1839,20 @@ def main():
     except Exception as _cs:
         _centre_rows = []
         print('scope filter skipped, match_center unreadable:', _cs)
-    _scope = live_scope.drop_out_of_scope(live, _centre_rows)
+    _scope = live_scope.drop_out_of_scope(live, _centre_rows, now)
     if _scope is None:
         print('scope filter skipped: match_center carried no keys, the file is published as it was')
     else:
-        live['rows_kept_in_scope'], live['rows_dropped_out_of_scope'] = _scope
-        print('scope: %d row(s) kept (in match_center) | %d dropped (outside the published scope)' % _scope)
+        # Owner 2026-12-13 (parent 04:46): three counts, not one. `kept_in_scope` is what the centre lists,
+        # `kept_upcoming` is a fixture that has not started and kicks off inside the week, `dropped` is neither. The
+        # single number this used to publish could not say which rule kept a row, and the rule that was missing kept
+        # 78 not_started rows - including the 06:00 fixture the app was about to show - out of the file entirely.
+        _kept_in, _kept_up, _dropped = _scope
+        live['rows_kept_in_scope'] = _kept_in
+        live['rows_kept_upcoming'] = _kept_up
+        live['rows_dropped_out_of_scope'] = _dropped
+        print('scope: %d row(s) kept (in match_center) | %d kept (not started, inside the week) | %d dropped (neither)'
+              % (_kept_in, _kept_up, _dropped))
     # 2026-12-12 (parent): the counter above ran before the scope drop, so it described rows that are not in the
     # published file - 329 against the 254 the same predicate finds on the 362 published rows. A number that
     # describes rows nobody can see is worse than a wrong number. It is measured here, on what is published.
@@ -1854,6 +1864,19 @@ def main():
              live['rows_scored_state_not_sourced']))
     repair_minutes(live.get('rows') or [])
     check_minutes(live.get('rows') or [])
+    # Owner 2026-12-13 (parent 04:46, step 3): this lane writes the whole file over the base, so any rule that removes
+    # a row removes it from the source for good - and the next cycle reads the file it has just thinned. The scope rule
+    # is fixed above, but a future rule could do the same thing silently, so the last step before the write is a net:
+    # a row that has not started and kicks off inside the week is never absent from what this lane publishes. If one is
+    # missing it goes back, and the count is published so a restore is visible rather than a quiet repair.
+    _had = {r.get('match_key'): r for r in (live.get('rows') or [])}
+    _before_keys = set(_had)
+    _missing_upcoming = [r for r in _was_in_file if r.get('match_key') not in _before_keys
+                         and (r.get('match_key') in live_scope._kickoff_within([r], now))]
+    if _missing_upcoming:
+        live.setdefault('rows', []).extend(_missing_upcoming)
+        live['rows_restored_upcoming'] = len(_missing_upcoming)
+        print('net: %d upcoming row(s) a rule removed were put back before the write' % len(_missing_upcoming))
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

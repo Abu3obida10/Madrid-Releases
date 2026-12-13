@@ -9,16 +9,63 @@ The scope filter belongs on the writer: a row outside the scope is not written a
 """
 
 
-def drop_out_of_scope(live, centre_rows):
-    """Keep only rows whose match_key is in the centre. Returns (kept, dropped), or None when the scope is unknown.
+def _kickoff_within(rows, now_utc, days=7):
+    """The keys of rows that have not started and kick off inside the next `days` days."""
+    import datetime as _dt
+    try:
+        now = _dt.datetime.strptime(now_utc, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=_dt.timezone.utc)
+    except (TypeError, ValueError):
+        now = _dt.datetime.now(_dt.timezone.utc)
+    end = now + _dt.timedelta(days=days)
+    out = set()
+    for r in rows or []:
+        if (r.get('status') or '') != 'not_started':
+            continue
+        raw = r.get('kickoff_utc') or ''
+        try:
+            ko = _dt.datetime.strptime(str(raw)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=_dt.timezone.utc)
+        except ValueError:
+            continue
+        if now <= ko <= end:
+            out.add(r.get('match_key'))
+    return out
+
+
+def drop_out_of_scope(live, centre_rows, now_utc=None):
+    """Keep a row that is in the centre, or that has not started and kicks off inside the next week.
+
+    Returns (kept_in_scope, kept_upcoming, dropped), or None when the scope is unknown.
 
     An empty or unreadable centre returns None and the caller leaves the file exactly as it was: a filter that
     cannot tell what is in scope must not empty the file.
+
+    Owner 2026-12-13 (parent 04:46): the filter used to keep only what the centre listed, on the stated belief that
+    "the app reads the centre, the worker reads the centre". That belief stopped being true when the worker began
+    reading match_live as a source - so the filter was deleting exactly the rows the worker needed. Measured: the file
+    went 462 rows to 384 in one cycle, all 78 of them `not_started`, and with them the Yokohama x Nagasaki fixture at
+    06:00 that the app was about to show. The centre does not have to list every upcoming fixture for the live lane to
+    track it; an upcoming fixture inside the week is in scope by being upcoming.
+
+    The three counts are returned and published separately, because one number that merges "in the centre" with
+    "upcoming" cannot say which rule kept a row - the same defect as any count that merges two things.
     """
     keys = {m.get('match_key') for m in (centre_rows or []) if m.get('match_key')}
     if not keys:
         return None
     rows = live.get('rows') or []
-    kept = [r for r in rows if r.get('match_key') in keys]
+    upcoming = _kickoff_within(rows, now_utc or _now())
+    kept, kept_upcoming = [], 0
+    for r in rows:
+        k = r.get('match_key')
+        if k in keys:
+            kept.append(r)
+        elif k in upcoming:
+            kept.append(r)
+            kept_upcoming += 1
     live['rows'] = kept
-    return len(kept), len(rows) - len(kept)
+    return len(kept) - kept_upcoming, kept_upcoming, len(rows) - len(kept)
+
+
+def _now():
+    import datetime as _dt
+    return _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')

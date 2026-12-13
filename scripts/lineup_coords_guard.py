@@ -114,8 +114,29 @@ def sides_of(doc, key=None):
     return key, src or 'unknown', [(s, lu.get(s) or {}) for s in ('home', 'away')]
 
 
+def has_no_coordinates(side):
+    """Whether the source sent no coordinate at all for this side, rather than a coordinate the card cannot draw.
+
+    Owner 2026-12-13 (parent 03:43Z): ESPN publishes a lineup and never sends x/y. A side with no coordinates is not a
+    defect with a size - it is a source that does not draw - and counting it as `coords_missing` turned 522 ESPN sides
+    and 700 sides with no named source into a red guard that said nothing about the data. Such a side is counted as
+    `coords_null` and leaves the denominator. A side that carries *some* coordinates and not others is still a
+    finding: that is a half-drawn pitch, not a source that does not draw.
+    """
+    st = side.get('starters') or []
+    if not st:
+        return False
+    for p in st:
+        x, y = p.get('x'), p.get('y')
+        if (isinstance(x, (int, float)) and not isinstance(x, bool)
+                and isinstance(y, (int, float)) and not isinstance(y, bool)):
+            return False
+    return True
+
+
 def collect(paths):
     findings, multi, empty, sides = [], 0, 0, 0
+    coords_null = 0
     per_source = {}
     for path in paths:
         try:
@@ -134,6 +155,13 @@ def collect(paths):
             for which, side in side_list:
                 if not (side.get('starters') or []):
                     continue
+                if has_no_coordinates(side):
+                    # a source that does not draw: counted, named, and not judged
+                    coords_null += 1
+                    per_source.setdefault(src, {'sides': 0, 'failing': 0, 'coords_null': 0})
+                    per_source[src].setdefault('coords_null', 0)
+                    per_source[src]['coords_null'] += 1
+                    continue
                 sides += 1
                 got_f, m, e = check_side(side, src, key, which)
                 multi += m
@@ -143,7 +171,7 @@ def collect(paths):
                 per_source[src]['sides'] += 1
                 if got_f:
                     per_source[src]['failing'] += 1
-    return findings, multi, empty, sides, per_source
+    return findings, multi, empty, sides, per_source, coords_null
 
 
 def main(argv):
@@ -157,7 +185,7 @@ def main(argv):
     # reads lineups_index.json and names no dated file - so the mode that read them is gone with them. --dir still
     # reads whatever documents it is pointed at.
     paths = sorted(glob.glob(os.path.join(a.dir or os.path.join(ROOT, 'lineups'), '*.json')))
-    findings, multi, empty, sides, per_source = collect(paths)
+    findings, multi, empty, sides, per_source, coords_null = collect(paths)
     hard = [f for f in findings if f[2] in HARD]
 
     # Owner 2026-12-09 (parent): 542 sides carry coordinates the card cannot draw. That is a defect with a size, not
@@ -172,7 +200,7 @@ def main(argv):
         ok = guard_baseline.compare('lineup_coords_guard', counts, guard_baseline.path_for(__file__), moving=True)
 
     if a.json:
-        print(json.dumps({'sides': sides, 'findings': len(hard),
+        print(json.dumps({'sides': sides, 'coords_null': coords_null, 'findings': len(hard),
                           'by_kind': {k: sum(1 for f in hard if f[2] == k) for k in HARD if any(f[2] == k for f in hard)},
                           'by_source': per_source,
                           'position_multi_role': multi, 'position_empty': empty,
@@ -185,8 +213,12 @@ def main(argv):
     print('sides %d | failing %d | by kind %s' %
           (sides, len({(f[0], f[1]) for f in hard}),
            {k: sum(1 for f in hard if f[2] == k) for k in HARD if any(f[2] == k for f in hard)}))
+    print('coords_null %d side(s): the source sent no coordinate at all - not a defect, and not in the denominator'
+          % coords_null)
     for src in sorted(per_source):
-        print('  %-12s sides %3d | failing %3d' % (src, per_source[src]['sides'], per_source[src]['failing']))
+        print('  %-12s sides %3d | failing %3d | coords_null %3d'
+              % (src, per_source[src]['sides'], per_source[src]['failing'],
+                 per_source[src].get('coords_null', 0)))
     print('position: %d of the players on those sides carry more than one role and %d carry none - never a drawing '
           'field' % (multi, empty))
     return 0 if (ok and (compared or not hard)) else 1

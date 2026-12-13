@@ -5,7 +5,19 @@ afterwards. The guard read `--out`, found no file there, and measured nothing - 
 silent, and a 33-match drop would have been moved into place. `--previous` names the file to measure, and a run
 that measures nothing says so on stderr instead of reading as a clean rebuild.
 """
+import shutil
+import atexit
 import json
+import atexit
+import os
+import shutil
+import tempfile
+import write_attempt as wt  # noqa: E402
+
+# the attempt record for a run belongs in a throwaway directory here, not in the repo's health/write_attempts/
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
+CHILD_ENV = dict(os.environ, MADRID_ATTEMPT_DIR=wt.ATTEMPT_DIR)
 import os
 import subprocess
 import sys
@@ -48,7 +60,7 @@ class TheGuardMeasuresWhatItReplaces(unittest.TestCase):
 
     def run_derive(self, *extra):
         return subprocess.run([sys.executable, SCRIPT, '--matches', self.matches, '--frequencies', self.freq,
-                               '--out', self.out] + list(extra), capture_output=True, text=True)
+                               '--out', self.out] + list(extra), capture_output=True, text=True, env=CHILD_ENV)
 
     def test_a_fall_against_the_published_file_is_refused(self):
         r = self.run_derive('--previous', self.previous(10))

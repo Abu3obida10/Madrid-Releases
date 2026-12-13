@@ -1,4 +1,6 @@
 """A refused build leaves a record in the served file, and an unchanged refusal does not commit the file again."""
+import shutil
+import atexit
 import json
 import os
 import sys
@@ -8,6 +10,15 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import stamp_build_refusal as S  # noqa: E402
+import atexit
+import os
+import shutil
+import tempfile
+import write_attempt as wt  # noqa: E402
+
+# the attempt record for a run belongs in a throwaway directory here, not in the repo's health/write_attempts/
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 
 
 def verdict(ok=False, kept=0, expected=2, lost=('a',), at='2026-12-10T01:00:00Z', reasons=('built keeps 0 of 2',),

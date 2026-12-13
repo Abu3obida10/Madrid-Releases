@@ -6,6 +6,8 @@ read as drift. (2) The guard compared wall-clock strings, so a layer written a s
 ever and a layer built from an older registry looked current. These tests pin the fix for both: the tune is the number
 compared, and the layer records the content stamp of the registry it was derived from.
 """
+import shutil
+import atexit
 import json
 import os
 import subprocess
@@ -17,6 +19,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import check_match_satellite as guard  # noqa: E402
 import derive_match_satellite as derive  # noqa: E402
+import atexit
+import os
+import shutil
+import tempfile
+import write_attempt as wt  # noqa: E402
+
+# the attempt record for a run belongs in a throwaway directory here, not in the repo's health/write_attempts/
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
+CHILD_ENV = dict(os.environ, MADRID_ATTEMPT_DIR=wt.ATTEMPT_DIR)
 
 
 def channel(cid, **kw):
@@ -60,7 +72,7 @@ class Provenance(unittest.TestCase):
         json.dump(reg, open(rp, "w", encoding="utf-8"), ensure_ascii=False)
         json.dump(lay, open(lp, "w", encoding="utf-8"), ensure_ascii=False)
         r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"), lp, rp],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=CHILD_ENV)
         return r.returncode, (r.stdout or "") + (r.stderr or "")
 
     def test_the_two_content_stamp_functions_agree(self):
@@ -110,7 +122,7 @@ class ExcludedLabels(unittest.TestCase):
         json.dump(reg, open(rp, "w", encoding="utf-8"), ensure_ascii=False)
         json.dump(layer(reg, broadcasts), open(lp, "w", encoding="utf-8"), ensure_ascii=False)
         r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"), lp, rp],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=CHILD_ENV)
         return r.returncode, (r.stdout or "") + (r.stderr or "")
 
     def test_an_excluded_label_is_counted_and_named_on_every_run(self):
@@ -185,7 +197,7 @@ class Unprintable(unittest.TestCase):
         json.dump(matches, open(mp, "w", encoding="utf-8"), ensure_ascii=False)
         r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "derive_match_satellite.py"),
                             "--matches", mp, "--frequencies", rp, "--out", op],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=CHILD_ENV)
         self.assertEqual(r.returncode, 0, (r.stdout or "") + (r.stderr or ""))
         return json.load(open(op, encoding="utf-8"))
 

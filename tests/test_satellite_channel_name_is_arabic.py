@@ -6,7 +6,19 @@ name for every one of them. The cause was the substitution running only on a row
 name: a row that arrived with a channel_id the registry already knew kept the source spelling. A Latin name that
 resolves to no registry channel is dropped instead of printed.
 """
+import shutil
+import atexit
 import json
+import atexit
+import os
+import shutil
+import tempfile
+import write_attempt as wt  # noqa: E402
+
+# the attempt record for a run belongs in a throwaway directory here, not in the repo's health/write_attempts/
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
+CHILD_ENV = dict(os.environ, MADRID_ATTEMPT_DIR=wt.ATTEMPT_DIR)
 import os
 import subprocess
 import sys
@@ -23,7 +35,7 @@ def derive(matches, freq, tmp):
         [sys.executable, os.path.join(ROOT, 'scripts', 'derive_match_satellite.py'),
          '--matches', matches, '--frequencies', freq, '--out', out, '--stamp', '2026-12-09T19:00:00Z',
          '--keep-empty-matches'],
-        check=True, capture_output=True,
+        check=True, capture_output=True, env=CHILD_ENV,
     )
     with open(out, encoding='utf-8') as fh:
         return json.load(fh)

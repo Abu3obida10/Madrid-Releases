@@ -71,3 +71,52 @@ class TheGuard(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheStatsBlock(unittest.TestCase):
+    """The block the app actually parses: matches[].teamInfo out of match_stats.json."""
+
+    def setUp(self):
+        import build_match_stats as st
+        self.st = st
+
+    def _row(self, comp='دوري أبطال أوروبا'):
+        return {'match_key': '2026-12-15|20:00|ys:10|ys:20', 'kickoff_utc': '2026-12-15T18:00:00Z',
+                'home_name_ar': 'ريال مدريد', 'away_name_ar': 'برشلونة', 'competition_ar': comp}
+
+    def _centre(self):
+        return [
+            {'match_key': 'm1', 'status': 'finished', 'kickoff_utc': '2026-12-01T18:00:00Z',
+             'home_team_id': '10', 'away_team_id': '99', 'score_home': 2, 'score_away': 1,
+             'home_ar': 'ريال مدريد', 'away_ar': 'فريق'},
+            {'match_key': 'm2', 'status': 'finished', 'kickoff_utc': '2026-12-05T18:00:00Z',
+             'home_team_id': '99', 'away_team_id': '10', 'score_home': 0, 'score_away': 3,
+             'home_ar': 'فريق', 'away_ar': 'ريال مدريد'},
+            {'match_key': 'm3', 'status': 'not_started', 'kickoff_utc': '2026-12-20T18:00:00Z',
+             'home_team_id': '10', 'away_team_id': '99', 'score_home': None, 'score_away': None,
+             'home_ar': 'ريال مدريد', 'away_ar': 'فريق'},
+        ]
+
+    def test_form_comes_from_the_centre_and_skips_unplayed_and_later_rows(self):
+        b = self.st.team_numbers_block(self._row(), self._centre(), None)
+        last5 = b['home']['form']['last5']
+        self.assertEqual([r['result'] for r in last5], ['W', 'W'])
+        self.assertEqual([r['match_key'] for r in last5], ['m2', 'm1'])
+
+    def test_a_side_with_no_history_gets_no_form_and_no_block_of_its_own(self):
+        b = self.st.team_numbers_block(self._row(), self._centre(), None)
+        self.assertNotIn('away', b)
+
+    def test_the_rating_is_always_a_named_absence(self):
+        b = self.st.team_numbers_block(self._row(), self._centre(), None)
+        self.assertIn('not_permitted_source', b['absent_global']['team_rating'])
+
+    def test_the_competition_list_is_named_as_a_competition_list(self):
+        doc = {'competitions': {'دوري أبطال أوروبا': {'scorers': [
+            {'rank': 1, 'player_ar': 'لاعب', 'team_ar': 'ريال مدريد', 'value': 9},
+            {'rank': 2, 'player_ar': 'آخر', 'team_ar': 'فريق', 'value': 7}]}}}
+        b = self.st.team_numbers_block(self._row(), self._centre(), doc)
+        top = b['home']['in_competition_top20']
+        self.assertEqual(top['scorers']['kind'], 'competition_top')
+        self.assertEqual(top['scorers']['rank'], 1)
+        self.assertNotIn('top_scorer', b['home'])

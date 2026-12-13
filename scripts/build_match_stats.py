@@ -2515,6 +2515,31 @@ def main():
                      'not_permitted_source']
     for _m in _shipping_rows:
         _m.pop('teamInfo', None)
+    # 2026-12-13 (parent 23:09): the block the app actually reads, built here from permitted material. The app
+    # parses `matches[].teamInfo` out of this file by match_key, so the block has to be written here and nowhere
+    # else. A row with nothing to say gets no block rather than an empty one.
+    try:
+        _scorers_doc = json.load(open(os.path.join(ROOT, 'competition_scorers.json'), encoding='utf-8'))
+    except Exception as _e:
+        _scorers_doc = None
+        print('WARN competition_scorers.json unreadable (%s): the club block publishes no competition list' % _e)
+    try:
+        import club_name_key as _cnk
+    except Exception:
+        _cnk = None
+    _ti_rows = _ti_top = _ti_rating = 0
+    for _m in _shipping_rows:
+        _b = team_numbers_block(_m, _centre_rows, _scorers_doc, _cnk)
+        if not _b:
+            continue
+        _m['teamInfo'] = _b
+        _ti_rows += 1
+        if any('in_competition_top20' in (_b.get(_s) or {}) for _s in ('home', 'away')):
+            _ti_top += 1
+        if (_b.get('absent_global') or {}).get('team_rating'):
+            _ti_rating += 1
+    print('teamInfo: %d row(s) carry the club block | %d name a competition top-20 player | '
+          '%d carry the team_rating absence' % (_ti_rows, _ti_top, _ti_rating))
     if _banned_block:
         print('teamInfo dropped from %d row(s) read off an excluded source: %s'
               % (len(_banned_block), ', '.join(str(k) for k in _banned_block[:5])))
@@ -2793,6 +2818,110 @@ def main():
 
     # a key with the time either stated or NA: the shape the centre uses when it publishes no time at all
 KEY_PAIR = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(?:NA|\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
+
+
+TEAM_RATING_ABSENT = ('not_permitted_source: the club rating is read only from a FotMob team page and that '
+                       'source is excluded, so the block publishes no rating rather than a zero or a guess')
+
+
+def _ids_from_key(match_key):
+    """The two team ids the match key carries: `<date>|<time>|ys:HOME|ys:AWAY`."""
+    parts = str(match_key or '').split('|')
+    if len(parts) < 4:
+        return None, None
+    return parts[2].split(':')[-1], parts[3].split(':')[-1]
+
+
+def _last_five(team_id, before, centre_rows, team_name):
+    """The side's last five finished results before this kickoff, from the centre's own rows."""
+    out = []
+    for r in centre_rows or []:
+        if str(r.get('status') or '').strip().lower() != 'finished':
+            continue
+        ko = str(r.get('kickoff_utc') or '')
+        if not ko or ko >= before:
+            continue
+        h, a = str(r.get('home_team_id') or ''), str(r.get('away_team_id') or '')
+        if team_id == h:
+            ours, theirs, opp = r.get('score_home'), r.get('score_away'), r.get('away_ar')
+        elif team_id == a:
+            ours, theirs, opp = r.get('score_away'), r.get('score_home'), r.get('home_ar')
+        else:
+            continue
+        if not isinstance(ours, int) or not isinstance(theirs, int):
+            continue
+        out.append({'date': ko[:10], 'kickoff_utc': ko, 'opponent': opp,
+                    'score': '%d-%d' % (ours, theirs),
+                    'result': 'W' if ours > theirs else ('D' if ours == theirs else 'L'),
+                    'match_key': r.get('match_key')})
+    out.sort(key=lambda x: x['kickoff_utc'], reverse=True)
+    return out[:5]
+
+
+def team_numbers_block(row, centre_rows, scorers_doc, club_name_key=None):
+    """The club block the details screen draws, built only from material this project may publish.
+
+    Owner 2026-12-13 (parent 23:09): the app reads `teamInfo` out of `match_stats.json` - `Books.kt:294-297`
+    `parseTeamInfo(raw, key(m))`, then `JSONObject(raw).optJSONArray("matches")` and `m.optJSONObject("teamInfo")`
+    - so a block written anywhere else never reaches the screen. Its only writer used to read FotMob team pages,
+    which the owner excludes, and it survived on 1 of 424 rows for eight days.
+
+    What it carries now:
+      * `form` - the side's last five finished results before this kickoff, from the centre's own rows.
+      * `in_competition_top20` - the competition's scorer and assist lists with this side's players marked inside
+        them, from our own `competition_scorers.json`. The name says what the number is; the old `top_scorer`
+        claimed the club's own scorer, which is false when his best man is ninth in the league.
+      * `absent_global.team_rating` - no permitted source publishes a rating, so no number is published.
+    """
+    before = str(row.get('kickoff_utc') or '')
+    home_id, away_id = _ids_from_key(row.get('match_key'))
+    sides = {}
+    for side, tid, name in (('home', home_id, row.get('home_name_ar')),
+                            ('away', away_id, row.get('away_name_ar'))):
+        block = {}
+        if tid and before:
+            five = _last_five(tid, before, centre_rows, name)
+            if five:
+                block['form'] = {'last5': five, 'count': len(five), 'derived': True,
+                                 'source': 'match_center',
+                                 'note': 'the last results from the centre, not from a team page'}
+        if scorers_doc:
+            comp = (scorers_doc.get('competitions') or {}).get(str(row.get('competition_ar') or '').strip())
+            if isinstance(comp, dict):
+                top = {}
+                for key, field in (('scorers', 'scorers'), ('assists', 'assists')):
+                    rows = [r for r in (comp.get(field) or []) if isinstance(r, dict)]
+                    if not rows:
+                        continue
+                    mine = [r for r in rows if r.get('team_ar') and name and
+                            (str(r.get('team_ar')).strip() == str(name).strip()
+                             or (club_name_key is not None
+                                 and club_name_key.compare(name, r.get('team_ar')) in
+                                 (club_name_key.SAME, club_name_key.AMBIGUOUS)))]
+                    if not mine:
+                        continue
+                    best = min(mine, key=lambda r: (r.get('rank') is None, r.get('rank')))
+                    top[key] = {'kind': 'competition_top', 'player': best.get('player_ar'),
+                                'rank': best.get('rank'), 'value': best.get('value'),
+                                'club_players_in_the_list': len(mine),
+                                'top': [{'rank': r.get('rank'), 'player_ar': r.get('player_ar'),
+                                         'team_ar': r.get('team_ar'), 'value': r.get('value')}
+                                        for r in rows[:3]],
+                                'list_scope': ('the competition list, not the club scorer: the three rows above '
+                                               'are the competition top three and this side players are marked '
+                                               'inside it'),
+                                'source': 'competition_scorers', 'derived': True}
+                if top:
+                    block['in_competition_top20'] = top
+        if block:
+            sides[side] = block
+    if not sides:
+        return None
+    out = dict(sides)
+    out['absent_global'] = {'team_rating': TEAM_RATING_ABSENT}
+    out['note'] = ("built from the centre's own results and our competition lists; the competition list is named "
+                   "as a competition list, never as the club's own scorer")
+    return out
 
 
 def rekey_to_centre_by_ids(kept, centre_rows):

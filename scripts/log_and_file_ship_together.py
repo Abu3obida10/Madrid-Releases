@@ -76,6 +76,29 @@ def built_sha_from(argv):
     return vals[-1] if vals else None
 
 
+def warn_only_from(argv):
+    """Whether a mismatch is reported or refused."""
+    return '--warn-only' in argv
+
+
+def report(problems, warn_only=False):
+    """(exit code, the line to print).
+
+    2026-12-13 (parent 01:55 Cairo): a guard that refuses after the work is done protects nothing and freezes the
+    file behind it - this one ran the channels lane red on every cycle from 22:32Z while the file it protects had
+    already been built, and match_channels.json stood still for over an hour. `--warn-only` keeps the comparison,
+    the two shas and the line; what it drops is the stop. Only a lane that says so on its command line gets it.
+    """
+    if not problems:
+        return 0, None
+    body = ('the merge log says this cycle wrote the channels file, and the commit does not carry it: %s'
+            % '; '.join(problems))
+    if warn_only:
+        return 0, ('::warning::CHANNELS LANE: ' + body
+                   + ' - reported, and the run continues with the file it built')
+    return 1, '::error::CHANNELS LANE: ' + body
+
+
 def main():
     try:
         with open(LOG, encoding='utf-8') as fh:
@@ -105,11 +128,10 @@ def main():
               % built[:16])
         file_sha = built
     problems = check(log_doc, staged_paths(), file_sha, discarded=discarded)
-    if problems:
-        print('::error::CHANNELS LANE: the merge log says this cycle wrote the channels file, and the commit does '
-              'not carry it: %s' % '; '.join(problems))
-        return 1
-    return 0
+    code, line = report(problems, warn_only_from(argv))
+    if line:
+        print(line)
+    return code
 
 
 if __name__ == '__main__':

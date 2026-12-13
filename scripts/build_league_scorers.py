@@ -57,7 +57,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from write_attempt import nonnull, record_refusal, write_attempt  # noqa: E402  the one attempt record every guard writes
 from league_scorers_guard import (league_of, body_is_sourced, pick_stats_urls, repair_unsourced,  # noqa: E402
                                   guard_no_copies)
-from scorer_row_names import re_resolve_names  # noqa: E402  re-derived names on carried rows
+from scorer_row_names import re_resolve_names, team_names_map  # noqa: E402  re-derived names on carried rows
 
 now = datetime.datetime.now(datetime.timezone.utc)
 nows = now.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -101,21 +101,8 @@ if '--force' not in sys.argv and prev_doc.get('updated'):
         print('skip: %s was written %d minute(s) ago (limit %d, LS_MAX_AGE_MINUTES); --force fetches anyway'
               % (os.path.relpath(OUT, ROOT), _age, MAX_AGE))
         sys.exit(0)
-tn = {}
-for t in json.load(open(DL + 'team_crests.json'))['teams']:
-    if t.get('ys_team_id') and t.get('name_ar'):
-        tn[str(t['ys_team_id'])] = t['name_ar']
-# 2026-12-13 (parent): the crests map is keyed by ys_team_id and a scorer row carries only fotmob_team_id, so a
-# team outside that map keeps an empty name even when it is in a competition the centre carries - measured on the
-# served file: 15 rows in four cup competitions with no team_ar, none of their ids in the map. This map is the join
-# by fotmob id, beside the crests map rather than instead of it, and every name in it is the owner's.
-try:
-    _fotmob_names = (json.load(open(os.path.join(ROOT, 'data', 'team_names_fotmob_ar.json'))) or {}).get('teams') or {}
-except (OSError, ValueError):
-    _fotmob_names = {}
-for _tid, _name in _fotmob_names.items():
-    if _tid and _name:
-        tn.setdefault(str(_tid), _name)
+tn = team_names_map(DL)
+
 stop = False
 T0 = time.time()
 LAST = [0.0]

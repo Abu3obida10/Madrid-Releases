@@ -7,10 +7,17 @@
  "home_ar": "إنتر ميلان",
  "away_ar": "تورينو",
  "status": "live",
- "score": null,
+ "score": {
+  "home": 2,
+  "away": 3,
+  "source": "365scores game endpoint",
+  "side_basis": "competitor order",
+  "verified_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4732597",
+  "verified_at": "2026-12-13T15:25:04Z",
+  "verified_source": "365scores"
+ },
  "absent": {
   "stats": "probed_empty",
-  "goals": "probed_empty",
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) do not state first_read at all",
@@ -21,7 +28,8 @@
   "stopped_removed.data_as_of_absent.h2h": "not_stated_by_sources: the sources read this cycle (no source at all) do not state stopped_removed at all",
   "stopped_removed.stopped_removed.data_as_of": "not_stated_by_sources: the sources read this cycle (no source at all) do not state stopped_removed at all",
   "first_read": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) state none of first_read, so the block is published without it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "goals": "goals_fewer_than_score: the goal list on this row says 2-2 and the score says 2-3, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -823,7 +831,7 @@
    "state": "checked_absent"
   },
   "goals": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "teams": {
    "state": "present"
@@ -835,7 +843,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T15:05:41Z",
+ "written_at": "2026-12-13T15:25:05Z",
  "round": {
   "value": "الجولة 15",
   "source": "365scores game endpoint",
@@ -925,7 +933,8 @@
   "teams.away.next_match.date": "source_not_permitted:www.fotmob.com",
   "teams.away.next_match.home": "source_not_permitted:www.fotmob.com",
   "teams.away.next_match.is_home": "source_not_permitted:www.fotmob.com",
-  "teams.away.next_match.match_url": "source_not_permitted:www.fotmob.com"
+  "teams.away.next_match.match_url": "source_not_permitted:www.fotmob.com",
+  "goals": "goals_fewer_than_score"
  },
  "coaches": {
   "home": {
@@ -1186,7 +1195,7 @@
   },
   "value_source_banned_host": "www.fotmob.com"
  },
- "value_changed_at": "2026-12-13T14:47:01Z",
+ "value_changed_at": "2026-12-13T15:25:05Z",
  "referee": {
   "sources": [
    {
@@ -1731,6 +1740,7 @@
  },
  "data_as_of": "2026-12-08T14:24:23Z",
  "data_as_of_absent": {
+  "score": "states_no_read_time: the block carries a value and states no read time at all",
   "form": "states_no_read_time: the block carries a value and states no read time at all"
  },
  "form": {
@@ -1818,7 +1828,7 @@
   ]
  },
  "absent_reason": {
-  "goals": "this fixture has not started, so it has no goals: a goal list on a match that has not kicked off is another fixture's list or a status that is wrong, and neither is published"
+  "goals": "the goal list on this row says 2-2 and the score says 2-3, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "player_stats": {
   "source": "365scores game endpoint",
@@ -2138,5 +2148,16 @@
     }
    ]
   }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 3
+  },
+  "found": {
+   "home": 2,
+   "away": 2
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

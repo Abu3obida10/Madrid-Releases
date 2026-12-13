@@ -37,15 +37,14 @@
   "top_scorer_away": "player_not_in_scorers",
   "assists_leader_home": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "score.score_state": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "score": "score_unverified: the row carries a score and names no page it was read from, so nothing can check it; a score nobody can prove is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
  "conflicts": [],
  "renderings": [],
  "probed": false,
  "index_only": true,
- "written_at": "2026-12-13T13:43:38Z",
+ "written_at": "2026-12-13T13:51:51Z",
  "venue": {
   "name_latin": "CEPAC Vélodrome",
   "name_ar": null,
@@ -907,7 +906,7 @@
   "read_at_utc": "2026-12-10T21:03:10Z",
   "note": "composed from the source's roundName and roundNum"
  },
- "value_changed_at": "2026-12-13T13:43:38Z",
+ "value_changed_at": "2026-12-13T13:51:51Z",
  "lineups": {
   "home": {
    "team_ar": "أولمبيك مارسيليا",
@@ -1123,6 +1122,7 @@
  },
  "data_as_of": "2026-12-08T19:01:12.253557+00:00",
  "data_as_of_absent": {
+  "score": "states_no_read_time: the block carries a value and states no read time at all",
   "form": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
@@ -1840,13 +1840,11 @@
  },
  "stopped": {
   "fields": [
-   "lineups",
-   "score.score_state"
+   "lineups"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+   "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
   }
  },
  "goals_source": {
@@ -1854,6 +1852,14 @@
   "why": "this document read no goal list for the fixture and the centre publishes 2, so the list the card already draws is the one the details page draws",
   "rows": 2,
   "document_reason": "unverified_final_goals"
+ },
+ "score": {
+  "home": 1,
+  "away": 1,
+  "score_state": "from_goals",
+  "source": "the goal list this document publishes",
+  "side_basis": "each goal row's own side",
+  "reason": "the row this document is published under states no score, and its own goal list names 1-1"
  },
  "goals": [
   {
@@ -1880,5 +1886,6 @@
    "state": "single_source_filgoal_only",
    "source_urls": []
   }
- ]
+ ],
+ "score_at_validation": "1-1"
 }

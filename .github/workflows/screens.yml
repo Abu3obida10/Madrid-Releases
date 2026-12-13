@@ -112,6 +112,10 @@ jobs:
 
       - name: Prove the APK came from a commit in the repository
         env:
+          # Owner 2026-12-13 08:00: check_provenance.py reads api.github.com, and unauthenticated that is 60 requests
+          # an hour for the whole shared runner address pool - a 403 from a budget this lane does not own, which reads
+          # as a broken check. The lane's own token makes it a call with an owner.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ALLOW_UNVERIFIED: ${{ vars.ALLOW_UNVERIFIED }}
           # The expected tip is derived from the repository, never from a repository variable: a check that
           # stops running because nobody set a variable is a check that cannot fail. This is the only lane

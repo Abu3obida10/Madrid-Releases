@@ -56,6 +56,20 @@ class ARowThatPrintsArabicNamesItsSource(unittest.TestCase):
         how, changed = L.label(r)
         self.assertEqual((how, changed), ('allowed', False))
 
+    def test_a_row_with_no_arabic_name_prints_latin_and_says_so(self):
+        # 2026-12-13 (parent): run 49137396153 published 59 Latin-only rows still labelled `missing`, and this
+        # pass left every one of them alone because both arms of the no-Arabic branch returned 'unchanged'.
+        r = {'name_latin': 'Rodri', 'name_ar': None, 'name_ar_source': 'missing'}
+        how, changed = L.label(r)
+        self.assertEqual((how, changed), ('relabelled', True))
+        self.assertEqual(r['name_ar_source'], 'latin')
+        self.assertIsNone(r['name_ar'])
+
+    def test_a_row_with_neither_name_keeps_its_label(self):
+        r = {'name_latin': None, 'name_ar': None, 'name_ar_source': 'missing'}
+        self.assertEqual(L.label(r), ('unchanged', False))
+        self.assertEqual(r['name_ar_source'], 'missing')
+
     def test_the_pass_is_idempotent(self):
         r = row('Nobody Atall', 'اسم مخترع', 'missing')
         L.label(r)

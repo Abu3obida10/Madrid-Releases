@@ -44,8 +44,14 @@ def label(row):
     if source in ALLOWED:
         return 'allowed', False
     if not has_arabic(ar):
-        if source == 'latin' or ar is None:
-            return 'unchanged', False
+        # 2026-12-13 (parent): a row with no Arabic name that prints a Latin one IS a `latin` row - the name it
+        # prints comes from `name_latin`, and that is the source. Both arms here used to return 'unchanged', so
+        # `name_ar_source: missing` survived every pass of this file and the published-file test refused it: 59
+        # rows on run 49137396153 (2026-12-13T17:10Z), all of them Latin-only players. The map is not consulted -
+        # there is no Arabic value to attribute.
+        if source != 'latin' and str(row.get('name_latin') or '').strip():
+            row['name_ar_source'] = 'latin'
+            return 'relabelled', True
         return 'unchanged', False
     latin = str(row.get('name_latin') or '').strip()
     rec, how = (names_guard.load().resolve(latin) if latin else (None, None))

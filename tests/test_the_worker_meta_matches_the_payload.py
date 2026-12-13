@@ -44,8 +44,12 @@ class TheMetaIsWhatThePayloadImplies(unittest.TestCase):
             self.assertEqual(got[module['name']], module['sha256'], module['name'])
 
     def test_the_build_tag_is_read_from_the_payload_and_not_guessed(self):
-        self.assertEqual('2026-12-13T11:37Z#ml-base-after-__b+cards-merge',
-                         meta_of.build_tag(self.payload))
+        # a literal here would fail on the next deploy for the wrong reason: the question is that the tag comes out
+        # of the payload bytes and lands in the meta, not that the payload carries one particular tag.
+        tag = meta_of.build_tag(self.payload)
+        self.assertIsNotNone(tag)
+        self.assertEqual(tag, self.meta.get('build'))
+        self.assertEqual(tag, meta_of.build_meta(self.payload, self.meta)['build'])
 
     def test_a_payload_with_no_build_constant_keeps_the_recorded_one(self):
         out = meta_of.build_meta(b'--b\r\nContent-Disposition: form-data; name="worker.js"\r\n\r\nx\r\n--b--\r\n',

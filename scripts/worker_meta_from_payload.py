@@ -40,7 +40,11 @@ def parts(payload):
         if not name:
             continue
         body = re.sub(CLOSING, b'', body).rstrip(b'\r\n')
-        out.append((name.group(1).decode(), hashlib.sha256(body).hexdigest()))
+        module = name.group(1).decode()
+        if module == 'metadata':
+            # the metadata part is the upload's own description, not a module the worker runs
+            continue
+        out.append((module, hashlib.sha256(body).hexdigest()))
     return out
 
 

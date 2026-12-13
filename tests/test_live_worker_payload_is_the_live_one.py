@@ -35,6 +35,18 @@ def names(src):
             | set(re.findall(r'(?:^|\n)const ([A-Za-z_$][\w$]*)\s*=', src)))
 
 
+def writes_of(src, field='score_read_age_s'):
+    """How many times `src` assigns `field`.
+
+    2026-12-13 (parent): this counted `src.count('score_read_age_s=')`, which also matches a comparison -
+    `__r.score_read_age_s===null?false:...` begins with `=`. The live payload assigns the field once and reads it
+    once, and the test reported two writers: it was counting a read as a write. `(?!=)` keeps the guarantee the test
+    names (one place writes the field) and stops matching `==` and `===`. Proven sensitive in
+    `TheWriterCounterCountsWritesNotReads` below, on a payload with no writer at all.
+    """
+    return len(re.findall(field + r'=(?!=)', src))
+
+
 CLOSING = rb'\r?\n--[0-9a-zA-Z]{20,}--\s*$'
 
 
@@ -184,7 +196,7 @@ class APendingPatchMayOnlyAdd(unittest.TestCase):
         self.assertIn("for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;",
                       text)
         # the loop is the only place the field is written, so a row with no read behind it gets null, never a missing key
-        self.assertEqual(text.count('score_read_age_s='), 1, 'the age must be written in one place, over every row')
+        self.assertEqual(writes_of(text), 1, 'the age must be written in one place, over every row')
 
     def test_the_pending_patches_apply_together_as_a_stack(self):
         # a deploy applies every pending patch to the payload in order. Each patch applying on its own proves nothing:
@@ -208,6 +220,37 @@ class APendingPatchMayOnlyAdd(unittest.TestCase):
             return
         for f in sorted(os.listdir(PENDING)):
             self.assertTrue(f.endswith('.patch'), '%s is not a patch; pending/ holds patches against the payload' % f)
+
+
+class TheWriterCounterCountsWritesNotReads(unittest.TestCase):
+    """2026-12-13 (parent): a guard that counts writes has to return 0 when nothing writes.
+
+    The counter above said 2 on a payload with one writer because `===` starts with `=`. Fixing the pattern is only
+    safe if the fixed pattern is still sensitive: these cases fail if it drifts back to matching a read, and fail
+    if it becomes a constant.
+    """
+
+    def test_a_payload_with_no_writer_counts_zero(self):
+        self.assertEqual(writes_of('const __r={}; __r.score_is_current=1;'), 0)
+        self.assertEqual(writes_of(''), 0)
+
+    def test_a_read_is_not_a_write(self):
+        read_only = '__r.score_is_current=(__r.score_read_age_s===null?false:__r.score_read_age_s<=180);'
+        self.assertEqual(writes_of(read_only), 0)
+        self.assertEqual(read_only.count('score_read_age_s='), 1)  # the shape that used to pass as a write
+
+    def test_one_write_and_one_read_counts_one(self):
+        one = ('__r.score_read_age_s=(isNaN(__t)?null:1);'
+               '__r.score_is_current=(__r.score_read_age_s===null?false:__r.score_read_age_s<=180);')
+        self.assertEqual(writes_of(one), 1)
+
+    def test_two_writes_count_two(self):
+        two = '__r.score_read_age_s=1; __r.score_read_age_s=2;'
+        self.assertEqual(writes_of(two), 2)
+
+    def test_the_live_payload_has_exactly_one_writer(self):
+        text = open(WORKER, 'rb').read().decode('utf-8', 'replace')
+        self.assertEqual(writes_of(text), 1)
 
 
 if __name__ == '__main__':

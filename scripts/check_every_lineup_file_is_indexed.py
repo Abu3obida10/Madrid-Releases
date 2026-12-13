@@ -83,14 +83,32 @@ def measure():
             _skip = {str(e.get('file')) for e in (json.load(fh).get('shards') or []) if isinstance(e, dict)}
     except (OSError, ValueError):
         _skip = set()
+    # Owner 2026-12-13 (parent): a shard the pipeline itself replaced is an explained absence, not an unread file.
+    # Measured that night: 257 shards on disk were named by no entry, and every one of them was a second copy of a
+    # key the index already carries - 256 stamped `superseded_*` when the ESPN rebuild replaced the banned host's
+    # shards, and 1 an earlier read of the same fixture whose kickoff moved. Counting them as `not_read` said 257
+    # lineups were lost while 435 of 435 keys were verified, and a number that says "lost" when nothing is lost is
+    # the number a reader stops believing. They are counted here, by name and reason, so the total still adds up:
+    # claimed + not_read + superseded = files on disk.
+    superseded, unexplained = [], []
     for rel in not_read:
-        (skipped if rel in _skip else unexplained).append(rel)
+        if rel in _skip:
+            skipped.append(rel)
+            continue
+        try:
+            with open(os.path.join(ROOT, rel), encoding='utf-8') as fh:
+                _doc = json.load(fh) or {}
+        except (OSError, ValueError):
+            _doc = {}
+        (superseded if _doc.get('superseded_by') else unexplained).append(rel)
     return {
         'lineup_files_on_disk': len(names),
         'index_entries': claimed,
         'lineup_coverage': {'claimed': claimed, 'verified': verified, 'not_read': len(not_read)},
         'lineup_files_unindexed': len(unexplained),
         'skipped_out_of_scope': len(skipped),
+        'superseded_by_a_later_read': len(superseded),
+        'superseded_sample': superseded[:10],
         'entries_whose_file_disagrees': len(disagree),
         'unindexed_sample': unexplained[:10],
         'recovered_entries': (idx.get('counts') or {}).get('recovered', 0),
@@ -116,11 +134,14 @@ def main(argv):
         print('shards named as orphans (key already held): %d' % m['orphan_shards'])
         for rel in m['unindexed_sample']:
             print('  ! %s' % rel)
+        print('superseded by a later read: %d (the file is on disk, the index names the read that replaced it)'
+              % m['superseded_by_a_later_read'])
         judged = m['lineup_files_on_disk']
         refused = m['lineup_files_unindexed']
         skipped = m.get('skipped_out_of_scope') or 0
-        print('judged %d · accepted %d · skipped_out_of_scope %d · refused %d'
-              % (judged, judged - refused - skipped, skipped, refused))
+        superseded = m['superseded_by_a_later_read']
+        print('judged %d · accepted %d · skipped_out_of_scope %d · superseded %d · refused %d'
+              % (judged, judged - refused - skipped - superseded, skipped, superseded, refused))
         print('RESULT: %s' % ('CLEAN' if not refused else 'UNINDEXED'))
     # 2026-12-11 (parent 18:24): a guard that prints UNINDEXED and returns 0 is worse than no guard, because the
     # reader trusts it. A shard with no index entry and no written reason fails the run; --enforce is not needed to

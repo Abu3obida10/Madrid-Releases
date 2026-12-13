@@ -15,6 +15,17 @@ import sys
 import tempfile
 import unittest
 
+import atexit
+import shutil
+
+import write_attempt as wt  # noqa: E402
+
+# the builder runs as a subprocess: the record goes to a throwaway directory through the child's environment,
+# not into the repo's health/write_attempts/ where the next run finds it
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
+CHILD_ENV = dict(os.environ, MADRID_ATTEMPT_DIR=wt.ATTEMPT_DIR)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "derive_match_satellite.py")
 MATCHES = os.path.join(ROOT, "match_channels.json")
@@ -28,7 +39,7 @@ def run(out_path):
                            "--frequencies", FREQUENCIES,
                            "--channel-map", CHANNEL_MAP,
                            "--out", out_path],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=CHILD_ENV)
 
 
 def stub(count):

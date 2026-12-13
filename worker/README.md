@@ -59,3 +59,24 @@ lost. It is not a deploy base and must never be one.
 | 2026-12-10T13:55:02Z | publisher | no deploy - the committed payload was replaced with the live one pulled from the API, and the file it replaced was found to be a fork (see "Why rule 2 exists") | `1505a8c1` |
 | 2026-12-11T16:02:29Z | publisher | temporary `/v1/probe` route (one GET, browser headers, locked by a secret, no cache, no write), called once, then removed at 16:03:11Z and its key secret deleted. Payload back to the committed bytes (six module hashes identical). Answer: x.com/Fotball_Today 200 / 163,176 bytes from the worker's egress | unchanged `fc7c7abf` |
 | 2026-12-11T16:12:42Z | publisher | x wire: `GET /v1/x-read` (locked by PUBLISH_KEY, 404 without it), `x_wire.json` written only when a round read something, `x_wire_status.json` every round, tick on the five-minute scheduled handler. worker.js 194,444 -> 201,455 bytes | see meta |
+
+## What is waiting to be deployed, and where it lives
+
+`worker/pending/` is where a written-but-not-deployed change goes. The directory is not in the tree because git
+does not carry an empty directory, and `tests/test_live_worker_payload_is_the_live_one.py` requires that it holds
+patches and nothing else - so the first pending patch creates it, and the rule lives here rather than in a README
+inside it. The rule is rule 2 above: additions only, applies to the committed payload, applies on top of the other
+patches in filename order, and the deployed patch leaves the directory when the fresh copy is committed.
+
+Measured 2026-12-13 11:52Z: nothing is waiting. Forty-two patch files in that session's downloads name
+`worker/madrid-live.deployed`; `git apply --check -p1` against the committed payload (284,727 bytes, sha256
+`b9e8630b…`, build `2026-12-13T11:37Z#ml-base-after-__b+cards-merge`) rejects all forty-two - each was written
+against an older payload and either shipped or was superseded. The Python-lane patches from the same session are
+commits on `main`, not worker patches, and do not belong in `worker/pending/`.
+
+`worker/madrid-live.meta.json` is generated, never typed: `python3 scripts/worker_meta_from_payload.py` derives
+`sha256`, `bytes`, `modules` and `build` from the committed payload, and
+`tests/test_the_worker_meta_matches_the_payload.py` fails if the committed meta is not what that module produces.
+It cannot be deleted - `scripts/feed_gate/validate_feeds.py` measures the payload against it and
+`scripts/verify_worker_build.py` reads its build tag - so the answer to a stale meta is to regenerate it, not to
+remove it.

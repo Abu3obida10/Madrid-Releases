@@ -1,0 +1,77 @@
+name: lane-staleness
+# Owner 2026-12-13 (parent): the age guard lived as the LAST step inside refresh-channels-30 - the lane it judges.
+# So when that lane stalled or was cancelled the guard never ran, and "the lane is dead" and "the guard is green"
+# looked the same from outside. Measured that morning: check_lane_steps.py exited 1 with
+# `lane_steps_stale_hours 1.9` over a 1.0 limit, and nobody had seen it, because the lane that would have printed it
+# had not reached its last step.
+#
+# A guard that runs inside the thing it measures is a guard measuring itself. This one runs on its own clock, after
+# either lane finishes, and it publishes what it found whether or not the lane it looked at ever ran.
+on:
+  schedule:
+    - cron: '4,34 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["refresh-channels-30", "match-channels-file"]
+    types: [completed]
+concurrency:
+  group: lane-staleness
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  measure:
+    concurrency:
+      group: push-main
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Measure the age of the lane records, publish it, then fail if it is over the limit
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          git config user.name "madrid-live-bot"
+          git config user.email "bot@madrid.local"
+          git pull --rebase --autostash -q origin main || true
+          set +e
+          python3 scripts/check_lane_steps.py > /tmp/lane_steps.log 2>&1
+          CODE=$?
+          set -e
+          tail -20 /tmp/lane_steps.log || true
+          python3 - "$CODE" <<'PY'
+          import datetime, json, os, re, sys
+          code = int(sys.argv[1])
+          text = open('/tmp/lane_steps.log', encoding='utf-8', errors='replace').read()
+          def num(name):
+              m = re.search(name + r'\s+([0-9.]+)', text)
+              return float(m.group(1)) if m else None
+          doc = {
+              'schema': 'lane-staleness/1',
+              'generated_utc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'exit': code,
+              'lane_steps_stale_hours': num('lane_steps_stale_hours'),
+              'channels_file_stale_hours': num('channels_file_stale_hours'),
+              'errors': [ln.strip() for ln in text.splitlines() if ln.strip().startswith('::error')][:10],
+              'note': ('the age of the newest record in data/lane_steps/ and of match_channels.json, measured from '
+                       'outside the lane that writes them; exit is what check_lane_steps.py returned, so a red run '
+                       'here and a stale lane are the same fact'),
+          }
+          os.makedirs('health', exist_ok=True)
+          with open('health/lane_staleness.json', 'w', encoding='utf-8') as fh:
+              json.dump(doc, fh, ensure_ascii=False, indent=1)
+              fh.write('\n')
+          print('lane_staleness: exit %d · steps %s h · file %s h'
+                % (code, doc['lane_steps_stale_hours'], doc['channels_file_stale_hours']))
+          PY
+          git add -- health/lane_staleness.json
+          if git diff --cached --quiet; then
+            echo "no change in health/lane_staleness.json"
+          else
+            git commit -q -m "lane-staleness: the age of the lane records, measured from outside the lane [skip ci]"
+            PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh || true
+          fi
+          exit "$CODE"

@@ -1,0 +1,75 @@
+name: lane-run-log
+# Owner 2026-12-13 (parent): a lane that fails leaves no record of having run. data/lane_steps/ holds 13 files and
+# every one of them came from refresh-channels-30; match-channels-file had never written one, so "the lane is quiet"
+# and "the lane never started" were the same picture.
+#
+# This workflow runs AFTER a lane finishes, from outside it, so a lane that fails - or whose own push is refused,
+# which is the case for both of these lanes - still leaves a record. It also records whether the worker dispatched
+# the run, because a lane the dispatcher stopped calling is not a lane that passed.
+on:
+  workflow_run:
+    workflows: ["refresh-channels-30", "match-channels-file"]
+    types: [completed]
+  workflow_dispatch:
+concurrency:
+  group: lane-run-log
+  cancel-in-progress: false
+permissions:
+  actions: read
+  contents: write
+jobs:
+  record:
+    concurrency:
+      group: push-main
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Write what happened to the run that just finished
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_JSON: ${{ toJson(github.event.workflow_run) }}
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          git config user.name "madrid-live-bot"
+          git config user.email "bot@madrid.local"
+          git pull --rebase --autostash -q origin main || true
+          python3 - <<'PY'
+          import json, os
+          run = json.loads(os.environ.get('RUN_JSON') or '{}')
+          if not run:
+              raise SystemExit('no workflow_run payload: nothing to record')
+          name = (run.get('name') or run.get('workflow_name') or 'unknown').strip().replace(' ', '_')
+          doc = {
+              'schema': 'lane-run/1',
+              'workflow': run.get('name'),
+              'run_id': run.get('id'),
+              'run_number': run.get('run_number'),
+              'event': run.get('event'),
+              'conclusion': run.get('conclusion'),
+              'head_sha': run.get('head_sha'),
+              'created_at': run.get('created_at'),
+              'updated_at': run.get('updated_at'),
+              'html_url': run.get('html_url'),
+              'dispatch_found': (run.get('event') == 'workflow_dispatch'),
+              'note': ('one record per lane, overwritten by the newest run: a lane whose record stops moving is a '
+                       'lane that stopped being called, and dispatch_found says whether the worker called it'),
+          }
+          os.makedirs('data/lane_runs', exist_ok=True)
+          path = os.path.join('data', 'lane_runs', name + '.json')
+          with open(path, 'w', encoding='utf-8') as fh:
+              json.dump(doc, fh, ensure_ascii=False, indent=1)
+              fh.write('\n')
+          print('lane_run: %s run %s %s -> %s' % (name, doc['run_number'], doc['conclusion'], path))
+          PY
+          git add -- data/lane_runs
+          if git diff --cached --quiet; then
+            echo "no change in data/lane_runs"
+            exit 0
+          fi
+          git commit -q -m "lane-run-log: what the lane's last run did [skip ci]"
+          PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh || true

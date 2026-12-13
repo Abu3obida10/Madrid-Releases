@@ -33,7 +33,11 @@ concurrency:
   # #103 and #104 were cancelled with no step recorded at all, and the layer was never fetched. A run that takes
   # three minutes does not need to cancel the one before it; a stuck run is what needs cancelling, and
   # concurrency alone never did that.
-  group: match-channels-file
+  # Owner 2026-12-13 (parent): `match-channels`, the same group refresh-channels-30 uses. Two lanes write
+  # match_channels.json, and two groups meant neither took the other's turn: run 157 refused its push after
+  # the rebase lost the same file again, and run 338 (refresh-channels-30) gave up after four attempts on a
+  # rebase naming a local commit it could not apply. One file, one group.
+  group: match-channels
   cancel-in-progress: false
 permissions:
   contents: write

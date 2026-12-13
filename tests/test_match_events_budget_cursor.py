@@ -21,9 +21,12 @@ class BudgetCursor(unittest.TestCase):
                          kickoff_utc=(now-dt.timedelta(hours=n+1)).strftime('%Y-%m-%dT%H:%M:%SZ'))
                     for n in range(3)]
             (root/'center.json').write_text(json.dumps({'matches': rows}), encoding='utf-8')
+            # the cards file is an output of this run like the others: without `--cards-out` it lands on the
+            # repository's match_cards.json and the run leaves the tree changed
             args = ['--center', str(root/'center.json'), '--existing', str(root/'old.json'),
                     '--state', str(root/'cache/state.json'), '--out', str(root/'new.json'),
-                    '--report', str(root/'report.json'), '--budget-seconds', '1']
+                    '--report', str(root/'report.json'), '--cards-out', str(root/'cards.json'),
+                    '--budget-seconds', '1']
             for first, last in (('m0', 'm0'), ('m1', 'm1'), (None, 'm1')):
                 clock = [0, 0, 2, 2] if first else [0, 2, 2, 2]
                 with patch.object(E.time, 'time', side_effect=clock), \

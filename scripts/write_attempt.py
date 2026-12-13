@@ -41,6 +41,22 @@ import json
 import os
 import time
 
+# 2026-12-13 (parent): `record_refusal` has written the refused document to `health/refused/` since this morning and
+# named the repository root as `ROOT`, which this module never defined. Every refusal therefore raised
+# `NameError: name 'ROOT' is not defined` instead of recording itself - and because the first step of the competition
+# lane is its guard tests, that one name stopped the whole lane before the build: `competition_standings.json` sat
+# seven hours old on the app's standings screen while every run after it was skipped. A refusal recorder that cannot
+# record is worse than no recorder: it freezes the file and the log blames a test.
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# 2026-12-13 (parent): `record_refusal` has written the refused document to `health/refused/` since this morning and
+# named the repository root as `ROOT`, which this module never defined. Every refusal therefore raised
+# `NameError: name 'ROOT' is not defined` instead of recording itself - and because the first step of the competition
+# lane is its guard tests, that one name stopped the whole lane before the build: `competition_standings.json` sat
+# seven hours old on the app's standings screen while every run after it was skipped. A refusal recorder that cannot
+# record is worse than no recorder: it freezes the file and the log blames a test.
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 KEY = 'write_attempt'
 # The keys a reader may rely on being present, in the order they read them. `before` and `refusals` are written only
 # on a refusal; `why` only where a guard refuses for a reason that is not a leaf count.

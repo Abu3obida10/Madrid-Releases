@@ -37,14 +37,17 @@
   "top_scorer_away": "player_not_in_scorers",
   "assists_leader_home": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
-  "score.score_state": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "score.score_state": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "score.away": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.home": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state score at all"
  },
  "conflicts": [],
  "renderings": [],
  "probed": false,
  "index_only": true,
- "written_at": "2026-12-13T16:10:05Z",
+ "written_at": "2026-12-13T16:14:38Z",
  "venue": {
   "name_latin": "CEPAC Vélodrome",
   "name_ar": null,
@@ -918,7 +921,7 @@
   "read_at_utc": "2026-12-10T21:03:10Z",
   "note": "composed from the source's roundName and roundNum"
  },
- "value_changed_at": "2026-12-13T16:10:05Z",
+ "value_changed_at": "2026-12-13T16:14:38Z",
  "lineups": {
   "home": {
    "team_ar": "أولمبيك مارسيليا",
@@ -1864,6 +1867,21 @@
   "side_basis": "each goal row's own side",
   "reason": "the row this document is published under states no score, and its own goal list names 1-1"
  },
+ "stopped": {
+  "fields": [
+   "score.away",
+   "score.home",
+   "score.score_state",
+   "score.side_basis"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "score.away": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "score.home": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "score.side_basis": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+  }
+ },
  "goals": [
   {
    "minute": 74,
@@ -1875,7 +1893,9 @@
    "assist_ar": null,
    "assist_script": null,
    "state": "single_source_filgoal_only",
-   "source_urls": []
+   "source_urls": [],
+   "player_id": 64525,
+   "player_id_source": "match_events.json player_id"
   },
   {
    "minute": 70,
@@ -1887,7 +1907,9 @@
    "assist_ar": null,
    "assist_script": null,
    "state": "single_source_filgoal_only",
-   "source_urls": []
+   "source_urls": [],
+   "player_id": 104752,
+   "player_id_source": "match_events.json player_id"
   }
  ],
  "score_at_validation": "1-1"

@@ -90,8 +90,11 @@
   "events.events[2].player_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under player_latin and no Arabic spelling is invented",
   "events.events[1].player_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under player_latin and no Arabic spelling is invented",
   "events.events[0].player_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under player_latin and no Arabic spelling is invented",
-  "score.score_state": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) state score but not this value, so the block is published without it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "score.score_state": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state score at all",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "score.away": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state score at all",
+  "score.home": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state score at all",
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file) do not state score at all"
  },
  "stats_flagged_fields_dropped": [
   "venue",
@@ -155,7 +158,7 @@
   "value": "ربع النهائي",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4906201",
-  "read_at_utc": "2026-12-13T16:09:19Z",
+  "read_at_utc": "2026-12-13T15:30:21Z",
   "group": "QF2"
  },
  "venue": {
@@ -439,7 +442,7 @@
   "rows_withheld": 18,
   "rule": "a stats block whose citation was rewritten from another match is withheld, never relabelled: the numbers in it were read off that page"
  },
- "written_at": "2026-12-13T16:10:05Z",
+ "written_at": "2026-12-13T16:14:38Z",
  "teams": {
   "home": {
    "name_latin": "Mali U17",
@@ -970,7 +973,7 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "value_changed_at": "2026-12-13T16:10:05Z",
+ "value_changed_at": "2026-12-13T16:14:38Z",
  "player_stats": {
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4906201",
@@ -1911,5 +1914,20 @@
   "side_basis": "each goal row's own side",
   "reason": "the row this document is published under states no score, and its own goal list names 2-2"
  },
- "score_at_validation": "2-2"
+ "score_at_validation": "2-2",
+ "stopped": {
+  "fields": [
+   "score.away",
+   "score.home",
+   "score.score_state",
+   "score.side_basis"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "score.away": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+   "score.home": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+   "score.side_basis": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+  }
+ }
 }

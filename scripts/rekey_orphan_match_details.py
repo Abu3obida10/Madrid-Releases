@@ -287,7 +287,16 @@ def main(argv):
         print('  dry run: nothing renamed (pass --write)')
         return 3 if result['blocked'] else 0
     if not result['moves']:
+        # 2026-12-13 (parent): this returned before writing the log, so pipeline/rekey_details_log.json did not
+        # exist on a run with nothing to move - and the lane's `git add` of that path died on a bad pathspec
+        # (run 49139517897, 17:33:34Z: "pathspec ... did not match any files", line 212 exited 128). A missing
+        # file then means two things: "nothing to rekey" and "the writer never ran". The writer runs and writes the
+        # empty run, so absence means only the second one, which is a defect.
         print('  nothing to move: every detail file is on a key the centre carries')
+        path = write_log(a.root, {'at': _now(), 'moved': [], 'blocked': result['blocked'],
+                                  'counts': {'orphan': result['orphan'], 'moved': 0,
+                                             'unplaced': result['unplaced'], 'swapped': len(result['swapped'])}})
+        print('  the log is %s' % path)
         return 3 if result['blocked'] else 0
     record = apply(a.root, result)
     path = write_log(a.root, record)

@@ -380,9 +380,28 @@ jobs:
               fi
               exit 0
             fi
-            echo "push raced; keeping the built shards and putting them on the new base"
+            # 2026-12-13 (parent): this loop treated every non-zero exit as a race and said so. Run 49137396153
+            # printed "lost 10 push(es)" while the last attempt's own log held a TEST failure (59 rows the
+            # published-file test refused) - a message naming the wrong cause, which is the failure push.sh's own
+            # header warns about. push.sh documents one exit code per kind of failure: 1 is a lost race and is the
+            # only one worth retrying; 2 is a check that refused before the push and cannot be cleared by retrying;
+            # 3 and 4 are a rebase that needs the build redone on the new tip. The last attempt's log is printed in
+            # every branch, so the reason is on the run page and not only in a file.
+            rc=${PIPESTATUS[0]}
+            case "$rc" in
+              1|3|4)
+                echo "push raced (push.sh exit $rc); keeping the built shards and putting them on the new base" ;;
+              2)
+                echo "::error::a check refused before the push (push.sh exit 2) - this is not a race and retrying cannot clear it"
+                echo "--- the refusing attempt said ---"; tail -40 /tmp/push_attempt_$i.log || true
+                exit 1 ;;
+              *)
+                echo "::error::push.sh exited $rc"
+                echo "--- the failing attempt said ---"; tail -40 /tmp/push_attempt_$i.log || true
+                exit 1 ;;
+            esac
           done
-          echo "::error::refresh-lineups lost $ATTEMPTS push(es) on main; the shards were built but not published"
+          echo "::error::refresh-lineups lost $ATTEMPTS race(s) on main; the shards were built but not published"
           echo "--- the last attempt said ---"
           tail -25 /tmp/push_attempt_$i.log || true
           exit 1

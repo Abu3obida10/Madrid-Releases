@@ -33,7 +33,8 @@
   "top_scorer_home": "player_not_in_scorers",
   "assists_leader_home": "player_not_in_scorers",
   "score.score_state": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "score": "score_unverified: the row carries a score and names no page it was read from, so nothing can check it; a score nobody can prove is not published"
  },
  "round": {
   "value": "مرحلة الدوري",
@@ -721,7 +722,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T16:27:56Z",
+ "written_at": "2026-12-13T16:40:00Z",
  "absent_dropped": {
   "status_365.status_id": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state status_365 at all",
   "status_365.value": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state status_365 at all",
@@ -786,7 +787,7 @@
   "score.home": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all",
   "score.side_basis": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page) do not state score at all"
  },
- "value_changed_at": "2026-12-13T16:27:56Z",
+ "value_changed_at": "2026-12-13T16:40:00Z",
  "referee": {
   "name_ar": "أوندريه بيركا",
   "name_ar_source": "source",
@@ -806,7 +807,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 91.8
+  "read_age_hours": 92.0
  },
  "h2h": null,
  "lineups": {
@@ -1430,7 +1431,6 @@
  },
  "data_as_of": "2026-12-08T14:24:06Z",
  "data_as_of_absent": {
-  "score": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
@@ -1917,13 +1917,14 @@
   "rows": 5,
   "document_reason": "unverified_final_goals"
  },
- "score": {
-  "home": 2,
-  "away": 3,
-  "score_state": "from_goals",
-  "source": "the goal list this document publishes",
-  "side_basis": "each goal row's own side",
-  "reason": "the row this document is published under states no score, and its own goal list names 2-3"
+ "stopped": {
+  "fields": [
+   "score.score_state"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
+  }
  },
  "goals": [
   {
@@ -1986,6 +1987,5 @@
    "state": "single_source_filgoal_only",
    "source_urls": []
   }
- ],
- "score_at_validation": "2-3"
+ ]
 }

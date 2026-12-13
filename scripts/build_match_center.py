@@ -8470,7 +8470,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # "refusing to publish 792 rows over the published 806" and four runs in a row published nothing, because the
     # guard could not tell a deliberate drop from a lost row.
     _no_kickoff = drop_rows_without_a_kickoff(out)
-    pass_order.ran('drop_rows_without_a_kickoff', reads_computed=('kickoff_utc',), writes=())
+    # kickoff_utc is not computed by any pass in this build - it arrives on the row base - so the declaration
+    # says reads_previous, which is what it is. Declaring it as reads_computed stopped the lane a second time:
+    # 'drop_rows_without_a_kickoff reads kickoff_utc, computed by no pass in this build' (run 49163238698).
+    pass_order.ran('drop_rows_without_a_kickoff', reads_previous=('kickoff_utc',), writes=())
     if _no_kickoff:
         held.extend({'match_key': d['match_key'],
                      'reason': 'kickoff_utc is null: the row has no kickoff time to publish',

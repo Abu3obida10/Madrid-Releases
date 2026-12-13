@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAN_DIRS = ('scripts', '.github')
@@ -168,8 +169,13 @@ class AFormationSaysWhereItCameFrom(unittest.TestCase):
                                                     'starters': [{'id': 10, 'name': 'p'}], 'subs': []},
                                        'awayTeam': {'id': 2, 'name': 'B', 'formation': '3-5-2',
                                                     'starters': [{'id': 11, 'name': 'q'}], 'subs': []}}}}
-        B.page_for = lambda mid, ko=None: (page, '2026-12-13T01:00:00Z')
-        block = B.match_page('123')
+        # 2026-12-13 (parent 04:23): this used to assign `B.page_for` and never restore it. `build_match_details` is
+        # one module object shared with tests/test_page_cache.py, which calls `page_for(mid, ko, now)` with three
+        # arguments - so the leftover two-argument lambda broke six tests in that module, and only when this module
+        # happened to run first. A monkeypatch that leaks is a test that fails somewhere else, so the stand-in is
+        # scoped with patch.object and the module is left as it was found.
+        with mock.patch.object(B, 'page_for', lambda mid, ko=None: (page, '2026-12-13T01:00:00Z')):
+            block = B.match_page('123')
         for side in ('homeTeam', 'awayTeam'):
             s = block['sides'][side]
             # the read time is always stated; the link only when the page is not a banned source

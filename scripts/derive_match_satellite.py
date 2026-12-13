@@ -73,7 +73,8 @@ BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "match_satel
 
 
 def guard_refusals(new_count, prev_count, floor, floor_reason, prev_path, out, slack,
-                   baseline_before=None, baseline_after=None, baseline_lane=None):
+                   baseline_before=None, baseline_after=None, baseline_lane=None,
+                   out_of_scope_count=0):
     """Every reason this rebuild must not be published, one line each, in the order they are checked.
 
     Empty list means it publishes. Both checks are independent: a count can be under the repo's floor, or a fall
@@ -86,7 +87,10 @@ def guard_refusals(new_count, prev_count, floor, floor_reason, prev_path, out, s
                      "moves only by committing a new count to that file with the reason beside it, so a fall it "
                      "does not explain is not published.\n"
                      % (out, new_count, floor, BASELINE, (" (%s)" % floor_reason) if floor_reason else ""))
-    if prev_count is not None and new_count < prev_count - slack:
+    # A match this build keeps out of the file on purpose - the out_of_scope block names every one by key in
+    # the same file - is not a match the rebuild lost. The guard measures the fall it cannot account for.
+    scope = int(out_of_scope_count or 0)
+    if prev_count is not None and new_count + scope < prev_count - slack:
         # A shrink the baseline already wrote down, with the reason beside it, is not a silent one: the file records
         # the transition it explains (before -> after), and a build that lands exactly on that transition is the one
         # the person who committed the baseline was describing. The exception is spent by the publish itself: once
@@ -111,10 +115,20 @@ def guard_refusals(new_count, prev_count, floor, floor_reason, prev_path, out, s
                          % (new_count, prev_count, prev_path, prev_count - new_count, BASELINE,
                             baseline_before, baseline_after))
         else:
+            # The number in the sentence is the one the guard compares: the fall the out_of_scope block does not
+            # account for. The raw fall and the explained count are both on the line beside it, so nothing is lost
+            # and the sentence says the same thing as the branch it is printed from.
             lines.append("refusing to write %s: %d matches against the %d in %s, a fall of %d (the guard allows "
-                         "%d). A rebuild that loses this many matches is a bug in the inputs or a second writer on "
-                         "this path, not a result to publish.\n"
-                         % (out, new_count, prev_count, prev_path, prev_count - new_count, slack))
+                         "%d, and the out_of_scope block explains %d of it). A rebuild that loses this many "
+                         "matches is a bug in the inputs or a second writer on this path, not a result to "
+                         "publish.\n"
+                         % (out, new_count, prev_count, prev_path, prev_count - new_count - scope, slack, scope))
+    elif prev_count is not None and scope and new_count < prev_count - slack:
+        lines.append("note: %d matches against the %d in %s is a fall of %d, and the out_of_scope block "
+                     "names the %d match(es) this build keeps out on purpose, so the unexplained fall is "
+                     "%d, inside the guard's slack of %d.\n"
+                     % (new_count, prev_count, prev_path, prev_count - new_count, scope,
+                        max(0, prev_count - new_count - scope), slack))
     return lines
 
 
@@ -990,6 +1004,43 @@ def main():
         print("names: %d match row(s) took the centre's spelling | %d name(s) left because they differ by a word"
               % (_n, len(_left)))
 
+    # The centre is the list of matches this layer is for: the 34 competitions plus the followed clubs and the
+    # favourites (follow_filter in match_center.json, 806 rows on 2026-12-13). A match outside it was published
+    # anyway - ten of them on 2026-12-13 - so the file claimed 806 while carrying rows that are not in it. They are
+    # filtered out of `matches` and kept in an `out_of_scope` block with their keys and a count, never deleted: if
+    # the 806 itself is wrong, the block is how anyone finds out. Without a centre to read, nothing is filtered and
+    # the block says so rather than pretending the filter ran.
+    out_of_scope = {"source": "match_center.json", "count": 0, "state": "not_applied",
+                    "reason": "match_center.json was not read, so no followed list was available to filter against",
+                    "matches": []}
+    # The filter belongs to a build that publishes the layer. A probe - a test, a dry run, a three-fixture
+    # sample written to a scratch path - carries fixtures that are not in the centre by construction, and
+    # filtering them would turn every probe into an empty file. Same rule the count guard already uses.
+    _layer = os.path.join(ROOT, "match_satellite_verified.json")
+    _publishing = (os.path.abspath(args.previous or "") == _layer
+                   or os.path.abspath(args.out) == _layer
+                   or os.path.abspath(args.out).startswith(ROOT + os.sep))
+    if _centre and not _publishing:
+        out_of_scope = {"source": "match_center.json", "count": 0, "state": "not_applied",
+                        "reason": "this build writes outside the served layer (a probe), so the followed list "
+                                  "is not applied to its rows", "matches": []}
+    elif _centre:
+        kept, dropped = [], []
+        for om in out_matches:
+            if om.get("match_key") in _centre:
+                kept.append(om)
+            else:
+                dropped.append({"match_key": om.get("match_key"), "date": om.get("date"),
+                                "competition_ar": om.get("competition_ar"), "home": om.get("home"),
+                                "away": om.get("away"), "broadcast_rows": len(om.get("broadcasts") or [])})
+        out_of_scope = {"source": "match_center.json", "count": len(dropped), "state": "applied",
+                        "followed_total": len(_centre), "rule": "a match not in the centre's followed list is "
+                        "kept out of `matches` and listed here, never deleted", "matches": dropped}
+        if dropped:
+            print("out of scope: %d match row(s) not in the centre's %d followed matches, kept in the out_of_scope "
+                  "block" % (len(dropped), len(_centre)))
+        out_matches = kept
+
     prev = {}
     for m in matches_in.get("matches", []):
         for b in m.get("broadcasts", []):
@@ -1039,19 +1090,47 @@ def main():
                        if isinstance(b.get("access_evidence"), dict)
                        and b["access_evidence"].get("state") == "not_read"]
 
+    # Counted from the rows this build is about to write, never from a counter incremented along the way. The
+    # published file carried `broadcast_rows: 1124` and `unknown_rows: 445` beside a body of 830 rows with 44
+    # unknown (measured 2026-12-13), so every number read from that block was wrong - including a reader's count of
+    # the gaps. A counter can drift; the body cannot, because it is the thing being published.
+    written = [b for m in out_matches for b in (m.get("broadcasts") or [])]
+    by_access = {"satellite": 0, "app": 0, "unknown": 0}
+    for b in written:
+        key = b.get("access") if b.get("access") in by_access else "unknown"
+        by_access[key] += 1
+    matches_with_satellite = sum(1 for m in out_matches
+                                 if any(b.get("access") == "satellite" for b in (m.get("broadcasts") or [])))
+    matches_with_app_only = sum(1 for m in out_matches
+                                if any(b.get("access") == "app" for b in (m.get("broadcasts") or []))
+                                and not any(b.get("access") == "satellite" for b in (m.get("broadcasts") or [])))
+
     src_cov = (matches_in.get("coverage") or {})
-    src_total = src_cov.get("matches_total") or len(matches_in.get("matches") or []) or len(out_matches)
+    # `matches_in_source_total` is the number of matches in the layer the channel rows were derived from, which is
+    # not this file's own row count: the lane feeds this build the previous published file, so reading its
+    # `matches_total` made "matches with no channel at all" collapse to zero on every rebuild. The recorded source
+    # total is carried forward when the input has one.
+    src_total = (src_cov.get("matches_in_source_total") or len(matches_in.get("matches") or [])
+                 or len(out_matches))
     coverage = {
         "matches_in_source_total": src_total,
         "matches_total": len(out_matches),
-        "matches_with_no_channel_at_all": max(0, int(src_total) - len(out_matches)),
+        # a match kept out of `matches` is not a match with no channel: it is not this file's subject at all, so it is
+        # subtracted here instead of inflating the gap
+        "matches_with_no_channel_at_all": max(0, int(src_total) - len(out_matches)
+                                              - int(out_of_scope.get("count") or 0)),
         "matches_with_satellite_row": matches_with_satellite,
         "matches_with_app_row_only": matches_with_app_only,
-        "broadcast_rows": satellite_rows + app_rows + unknown_rows,
-        "satellite_rows": satellite_rows,
-        "app_rows": app_rows,
-        "unknown_rows": unknown_rows,
+        "broadcast_rows": len(written),
+        "satellite_rows": by_access["satellite"],
+        "app_rows": by_access["app"],
+        "unknown_rows": by_access["unknown"],
+        "counted_from": "the broadcast rows in this file, counted at write time",
     }
+    doc_out_of_scope = out_of_scope
+    # The block is published beside the body it describes, so it is checked against that body before it is written.
+    assert coverage["broadcast_rows"] == sum(len(m.get("broadcasts") or []) for m in out_matches), coverage
+    assert coverage["satellite_rows"] + coverage["app_rows"] + coverage["unknown_rows"] == coverage["broadcast_rows"]
 
     doc = {
         "schema": "match-satellite-verified/2",
@@ -1093,6 +1172,7 @@ def main():
         },
         "access_evidence_unconverted_why": unconverted_why,
         "coverage": coverage,
+        "out_of_scope": out_of_scope,
         "channels_published": len(published_channels),
         "channels_published_as_app": sorted(app_only_published),
         "channels_published_as_unknown": sorted(x for x in unknown_published if x),
@@ -1209,7 +1289,8 @@ def main():
     # hides the rest, which is how two failing tests came to look like tests that disagreed with the guard.
     lines = guard_refusals(new_count, prev_count, floor, floor_reason, prev_path, args.out, guard_slack,
                            floor_before if publishing else None, floor_after if publishing else None,
-                           floor_lane if publishing else None)
+                           floor_lane if publishing else None,
+                           out_of_scope_count=out_of_scope.get("count") or 0)
     for line in lines:
         sys.stderr.write(line)
     if any(line.startswith("refusing") for line in lines):
@@ -1227,6 +1308,7 @@ def main():
         "out": args.out,
         "unchanged": unchanged,
         "coverage": coverage,
+        "out_of_scope": {"count": out_of_scope["count"], "state": out_of_scope["state"]},
         "channels_published": len(published_channels),
         "channels_published_as_app": sorted(app_only_published),
         "channels_published_as_unknown": sorted(x for x in unknown_published if x),

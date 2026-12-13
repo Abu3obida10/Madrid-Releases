@@ -162,10 +162,29 @@ class ARowWithNoNameSaysWhetherAnybodyLooked(unittest.TestCase):
         B.settle_commentator_page_state(rec, {}, {})
         self.assertEqual(rec['commentator_page_state'], 'not_attempted')
 
-    def test_a_row_that_already_says_which_it_is_is_left_alone(self):
-        rec = row(commentator_ar=None, commentator_state='not_listed')
+    def test_a_row_that_already_says_which_it_is_also_says_which_the_page_is(self):
+        """Two fields, two facts - owner 2026-12-13 07:00: the collector's label and the page's own state.
+
+        This test used to assert the opposite: a row carrying a flat `commentator_state` was left alone, so the page
+        field was never written beside it. The owner reversed that after seeing what it would cost - 733 of the 806
+        served rows carry both fields, and `commentator_page_state` is the only one that says whether the page was ever
+        opened. Removing it to avoid a repeated label would lose a measurement, not a duplicate: `announced` sits beside
+        six different page states on the served file (page_printed_the_name 159, page_read_no_name 98,
+        source_publishes_no_commentator 73, no_link 19, page_read_failed 5, fixture_page_carries_no_name 2), so neither
+        field is derived from the other and neither can stand for both.
+        """
+        rec = row(commentator_ar=None, commentator_state='not_listed', read_at_utc=WHEN)
         B.settle_commentator_page_state(rec, {}, {})
-        self.assertNotIn('commentator_page_state', rec)
+        self.assertEqual(rec['commentator_state'], 'not_listed')
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
+
+    def test_a_row_that_says_only_which_the_page_is_does_not_get_the_collector_label(self):
+        # the separation runs both ways: this function owns the page's state and never invents the collector's label
+        rec = row(commentator_ar=None, commentator_page_state='page_read_no_name')
+        rec.pop('commentator_state', None)
+        B.settle_commentator_page_state(rec, {}, {})
+        self.assertIsNone(rec.get('commentator_state'))
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
 
 
 class NoReadTimeWithoutTheStoreItCameFrom(unittest.TestCase):

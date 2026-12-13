@@ -1,4 +1,8 @@
---986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+--fe7100b95d1012f7f426da1fce1a27363b16ac4aaef22307da43a20618da
+Content-Disposition: form-data; name="sources.js"
+
+export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
+--fe7100b95d1012f7f426da1fce1a27363b16ac4aaef22307da43a20618da
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -257,7 +261,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T13:55Z#lineups-both-spellings';
+const BUILD='2026-12-13T14:14Z#read-at-audit-v3';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
@@ -2903,7 +2907,37 @@ async function liveRoutes(req, env, u) {
     const __auditOk = __audStale ? false : !__auditErr; if (!__audFresh && !__audStale) { if (__auditOk) { __AUD = { repoFiles, repoDirs, repoMissing, repoExtra, repoErr, nested, dirs, dirErr, treeTruncated }; __AUD_T = Date.now(); __AUD_OK = true; __AUD_FAIL = null; } else { __AUD_FAIL = { t: Date.now(), err: (__auditErr || 'repo_missing') }; } }
     /* a tree we could not fetch at all is unmeasured; a stale tree we did read is measured and says its age */
     const __nestedMeasured = !(treeTruncated || (!__td && !__audFresh));
-    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, kv_error: __KV_ERR, files: out };
+    // 2026-12-13 (parent): a file written from a source read must carry the stamp of that read. Nine of the
+    // thirteen published files do, two carry none, one carries a field with "read" in its name that is not a
+    // stamp. Four spellings for one fact, so the check accepts all of them. Files built from other files are
+    // listed as derived and are not counted: a read stamp on one of those would be a lie, not a measurement.
+    const __READAT_KEYS = ["last_read_utc", "read_at_utc", "last_read_at", "read_at", "generated_at_utc", "cycle_at"];
+    const __READAT_FILES = ["match_live.json", "match_stats.json", "sat_feeds.json", "match_center.json",
+      "live_ticks.json", "channels_frequencies.json", "match_events.json", "match_scorers.json",
+      "match_channels.json", "team_crests.json", "expected_lineups.json"];
+    const __READAT_DERIVED = ["match_satellite_verified.json"];
+    let __readAtMissing = null, __readAtChecked = null, __readAtErr = null;
+    try {
+      const __raKey = "audit:read_at:v3";
+      let __ra = null;
+      try { const __raw = await env.LIVE.get(__raKey); if (__raw) __ra = JSON.parse(__raw); } catch (e) {}
+      if (!__ra || !__ra.ts || (Date.now() - __ra.ts) > 3600000) {
+        const __miss = []; let __n = 0;
+        for (const nm of __READAT_FILES) {
+          let o = null;
+          try { const rr = await __lvLoad(env, nm); if (rr && rr.content) o = JSON.parse(rr.content); } catch (e) {}
+          if (__REPO_FRESH.has(nm)) { try { const fr = await __lvRepoFresh(env, nm, null); if (fr) { const tx = await fr.text(); if (tx) o = JSON.parse(tx); } } catch (e) {} }
+          if (!o) { try { const rp = await __lvRepoPassthrough(env, nm); if (rp) { const tx = await rp.text(); o = JSON.parse(tx); } } catch (e) {} }
+          if (!o || typeof o !== "object") continue;
+          __n++;
+          if (!__READAT_KEYS.some((k) => o[k] !== undefined && o[k] !== null)) __miss.push(nm);
+        }
+        __ra = { ts: Date.now(), checked: __n, missing: __miss };
+        try { await env.LIVE.put(__raKey, JSON.stringify(__ra)); } catch (e) {}
+      }
+      __readAtChecked = __ra.checked; __readAtMissing = __ra.missing;
+    } catch (e) { __readAtErr = String(e && e.message || e); }
+    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, kv_error: __KV_ERR, files_published_without_read_at: (__readAtMissing ? __readAtMissing.length : null), files_published_without_read_at_list: __readAtMissing, files_published_without_read_at_checked: __readAtChecked, files_published_without_read_at_error: __readAtErr, read_at_derived_from_files: __READAT_DERIVED, files: out };
     /* 2026-12-13 (parent 15:42 Cairo): an unmeasured count is not sent at all. `nested_count: null` read as zero is how
        "we could not count" became "742 files are missing": the field was present, so every caller treated it as a number.
        A field that is absent gets asked about; a field that says null gets read as zero and moved past. */
@@ -3039,7 +3073,7 @@ function __lvLineupKey(n) {
 }
 Hub.__lvLineupKey = __lvLineupKey;
 
---986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+--fe7100b95d1012f7f426da1fce1a27363b16ac4aaef22307da43a20618da
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -3143,7 +3177,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+--fe7100b95d1012f7f426da1fce1a27363b16ac4aaef22307da43a20618da
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -3265,7 +3299,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+--fe7100b95d1012f7f426da1fce1a27363b16ac4aaef22307da43a20618da
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -3348,7 +3382,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+--fe7100b95d1012f7f426da1fce1a27363b16ac4aaef22307da43a20618da
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -3419,8 +3453,4 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
-Content-Disposition: form-data; name="sources.js"
-
-export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657--
+--fe7100b95d1012f7f426da1fce1a27363b16ac4aaef22307da43a20618da--

@@ -111,6 +111,12 @@ jobs:
         # It reads the served response, not the repo copy: the first version of this counter read the repo and
         # described a file nobody opens.
         scripts/guard_read_at.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
+        # 2026-12-13 (parent 16:48Z): three names in the served files have the same word first and last - 40 places.
+        # `first == last` is not a fault: Amer Amer is a real Latin name in this repo's own list, and علي محمد علي can
+        # be a real Arabic name with the grandfather in it. So this is a ratchet on the count, not a rule on the shape:
+        # the three are signed in scripts/duplicate_name_baseline.json, a new name fails, and a fixed one comes out.
+        # It reads name fields only - three Arabic sentences in match_details matched a naive first==last scan.
+        scripts/guard_duplicate_name.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
         # 2026-12-13 (parent 03:42): the events lane's own cycle counters. A big carried file says nothing about what
         # this run read: candidates, built_this_run and skipped_budget have to account for the rows the run actually
         # read, or the file is being republished rather than rebuilt. It takes the file as an argument, so it needs a

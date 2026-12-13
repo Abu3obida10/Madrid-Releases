@@ -1,0 +1,22 @@
+{
+ "schema": "guards-report-modes/1",
+ "note": "A gate that is off on purpose, with the reason and the blocker written where a reader can see it - not in a comment next to the call site. The counter reads this file: a gate that is off and has a row here is a report_mode, a gate that is off and has no row is `off` and fails the run. Every row needs an `expires` date, because a row without one is a debt that never comes due; an expired row fails the run like an unexplained one.",
+ "report_modes": [
+  {
+   "script": "state_contract_guard.py",
+   "flag": "--enforce",
+   "reason": "no published file carries `state_contract`, so there is nothing to enforce: `judged_under_contract 0` on 2026-12-13. Switching the flag on cannot change a verdict on zero files.",
+   "blocker": "0 of 81 files carry the marker. The guard is empty, not off - it needs a counter of files judged, red at zero.",
+   "owner": "state contract migration",
+   "expires": "2026-12-27T00:00:00Z"
+  },
+  {
+   "script": "check_every_written_file_has_a_reader.py",
+   "flag": "--enforce",
+   "reason": "28 published files were already orphans on 2026-12-11, so --enforce would fail on day one for files this change did not create. --ratchet compares by name against scripts/orphans_baseline.json and fails on a new orphan, which is the same protection without the standing debt.",
+   "blocker": "28 recorded orphans in scripts/orphans_baseline.json; six more were named on 2026-12-13 (team_stats, satellites, ys_names, ys_lineups_history, pair_overlay_v6_state, schedule_merge_dec4_7).",
+   "owner": "published-file readers",
+   "expires": "2026-12-27T00:00:00Z"
+  }
+ ]
+}

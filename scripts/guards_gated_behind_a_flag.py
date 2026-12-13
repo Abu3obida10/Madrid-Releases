@@ -20,6 +20,7 @@ This exits 1 when any gate is never switched on. The number is `guards_gated_beh
 whole point: a report mode that is only ever a report mode is a guard nobody is running.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -29,6 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE_NAMES = ('enforce', 'strict', 'gate')
 DECLARED = re.compile(r"add_argument\(\s*['\"]--(%s)['\"]" % '|'.join(GATE_NAMES))
 DOCSTRING = re.compile(r'""".*?"""|\'\'\'.*?\'\'\'', re.S)
+REPORT_MODES = os.path.join(ROOT, 'scripts', 'guards_report_modes.json')
 
 
 def _texts():
@@ -104,6 +106,45 @@ def gated(scripts_dir=None, texts=None):
     return out
 
 
+def report_modes(path=None):
+    """{(script, flag): row} - the gates that are off on purpose, with a reason and an expiry date."""
+    path = path or REPORT_MODES
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for row in doc.get('report_modes') or []:
+        if row.get('script') and row.get('flag'):
+            out[(row['script'], row['flag'])] = row
+    return out
+
+
+def classify(rows, modes=None, today=None):
+    """Split the unset gates into report_mode (off with a written reason) and off (off with nothing).
+
+    A row whose `expires` date has passed is not a report mode any more: it comes back as off, because a reason
+    without a date is a debt that never comes due.
+    """
+    modes = modes if modes is not None else report_modes()
+    today = today or datetime.date.today().isoformat()
+    out = []
+    for r in rows:
+        if r['kind'] != 'gate' or r['invoked_with_flag']:
+            continue
+        m = modes.get((r['script'], r['flag']))
+        if m and str(m.get('expires') or '') >= today:
+            out.append(dict(r, kind='report_mode', reason=m.get('reason'), blocker=m.get('blocker'),
+                            owner=m.get('owner'), expires=m.get('expires')))
+        elif m:
+            out.append(dict(r, kind='off', reason=m.get('reason'), expires=m.get('expires'),
+                            expired=True))
+        else:
+            out.append(dict(r, kind='off'))
+    return out
+
+
 def _invoked_in_guards_yml(texts):
     """How many distinct scripts guards.yml names - the denominator the report is honest about."""
     names = set()
@@ -127,18 +168,29 @@ def main(argv=None):
     rows = gated(texts=texts)
     gates = [r for r in rows if r['kind'] == 'gate']
     dead = [r for r in rows if r['kind'] == 'dead']
-    off = [r for r in gates if not r['invoked_with_flag']]
+    unset = classify(rows)
+    off = [r for r in unset if r['kind'] == 'off']
+    modes = [r for r in unset if r['kind'] == 'report_mode']
     invoked = _invoked_in_guards_yml(texts)
     if args.json:
         print(json.dumps({'rows_looked_at': len(gates), 'invoked_in_guards_yml': invoked, 'gated': gates,
-                          'dead_flags': dead, 'off': off,
-                          'guards_gated_behind_an_unset_flag': len(off)}, ensure_ascii=False, indent=1))
+                          'dead_flags': dead, 'off': off, 'report_modes': modes,
+                          'guards_gated_behind_an_unset_flag': len(off),
+                          'guards_off_with_a_written_reason': len(modes)}, ensure_ascii=False, indent=1))
         return 1 if off else 0
     print('guards_gated_behind_an_unset_flag %d (of %d guard(s) that gate on a flag, %d script(s) invoked in '
-          'guards.yml, %d looked at)' % (len(off), len(gates), invoked, len(gates)))
+          'guards.yml, %d looked at) - %d more are off with a written reason'
+          % (len(off), len(gates), invoked, len(gates), len(modes)))
     for r in off:
-        print('  OFF %s: %s is never passed to it (%d invocation(s), 0 with the flag)'
-              % (r['script'], r['flag'], r['invoked']))
+        if r.get('expired'):
+            print('  EXPIRED %s: %s was a report mode until %s and the date has passed - the reason no longer '
+                  'covers it' % (r['script'], r['flag'], r['expires']))
+        else:
+            print('  OFF %s: %s is never passed to it (%d invocation(s), 0 with the flag)'
+                  % (r['script'], r['flag'], r['invoked']))
+    for r in modes:
+        print('  report_mode %s: %s off on purpose until %s - %s'
+              % (r['script'], r['flag'], r['expires'], r['reason']))
     for r in gates:
         if r['invoked_with_flag']:
             print('  ok  %s: %s passed on %d invocation(s)' % (r['script'], r['flag'], r['invoked_with_flag']))

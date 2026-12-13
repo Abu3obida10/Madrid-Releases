@@ -69,5 +69,37 @@ class TheExitCode(unittest.TestCase):
         self.assertEqual(code, 1 if off else 0, 'the exit code disagrees with the rows it printed')
 
 
+ROW = {'script': 'a_guard.py', 'flag': '--enforce', 'invoked': 1, 'invoked_with_flag': 0, 'kind': 'gate'}
+
+
+class TheWrittenReason(unittest.TestCase):
+    """2026-12-13 (parent): a gate that is off on purpose, with the reason and the blocker written in a data file a
+    reader can see, is not the same defect as a gate that is off and has nothing. Counting both as one number is
+    what made `3 (of 3)` useless: it named two deliberate report modes as defects and hid the three that were not.
+    A row without an expiry date is a debt that never comes due, so an expired row goes back to being a defect."""
+
+    def test_a_row_with_a_future_expiry_is_a_report_mode_not_a_defect(self):
+        modes = {('a_guard.py', '--enforce'): {'reason': 'nothing to judge', 'blocker': 'zero files',
+                                               'expires': '2099-01-01T00:00:00Z'}}
+        rows = G.classify([ROW], modes, today='2026-12-13')
+        self.assertEqual([r['kind'] for r in rows], ['report_mode'])
+
+    def test_an_expired_row_is_a_defect_again(self):
+        modes = {('a_guard.py', '--enforce'): {'reason': 'nothing to judge', 'expires': '2026-12-01T00:00:00Z'}}
+        rows = G.classify([ROW], modes, today='2026-12-13')
+        self.assertEqual([r['kind'] for r in rows], ['off'])
+        self.assertTrue(rows[0]['expired'])
+
+    def test_a_row_with_no_expiry_is_not_a_report_mode(self):
+        modes = {('a_guard.py', '--enforce'): {'reason': 'nothing to judge'}}
+        rows = G.classify([ROW], modes, today='2026-12-13')
+        self.assertEqual([r['kind'] for r in rows], ['off'])
+
+    def test_the_file_on_disk_has_an_expiry_on_every_row(self):
+        for (script, flag), row in G.report_modes().items():
+            self.assertTrue(row.get('expires'), '%s %s has no expires' % (script, flag))
+            self.assertTrue(row.get('reason'), '%s %s has no reason' % (script, flag))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -6,6 +6,11 @@ import atexit
 import build_competition_tables as b
 import write_attempt as wt
 
+# a refused document is evidence the test asks about; it belongs in a throwaway directory, not
+# in the repo's health/refused/ where the next run finds it
+wt.REFUSED_DIR = tempfile.mkdtemp(prefix='gate_refused_')
+atexit.register(shutil.rmtree, wt.REFUSED_DIR, True)
+
 # the attempt record lives beside the published file now; a test keeps it in a throwaway directory so the repo's
 # health/write_attempts/ is not what the run writes into
 wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')

@@ -10,6 +10,8 @@ is not in the file, a row count that disagrees, a row the target does not carry,
 and the target row does not - each of those is a refusal, not a resolution. And a loss outside the fold is refused
 exactly as before, so the guard keeps its teeth.
 """
+import shutil
+import atexit
 import importlib.util
 import json
 import os
@@ -20,6 +22,14 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))  # the module imports its siblings by name, as the lane runs it
 spec = importlib.util.spec_from_file_location('bct', os.path.join(ROOT, 'scripts', 'build_competition_tables.py'))
+import write_attempt as wt  # noqa: E402  the module bct writes its attempt record through
+
+# the refusal copy and the attempt record are evidence this test asks about; both belong in a throwaway directory,
+# not in the repo's health/ where the next run finds them
+wt.REFUSED_DIR = tempfile.mkdtemp(prefix='gate_refused_')
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+atexit.register(shutil.rmtree, wt.REFUSED_DIR, True)
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 bct = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bct)
 bct.LOG = os.path.join(tempfile.mkdtemp(), 'competition_tables_log.json')

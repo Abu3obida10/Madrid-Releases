@@ -88,8 +88,14 @@ jobs:
           path: .stats_cache
           key: stats-cache-${{ steps.cache_period.outputs.hour }}
           restore-keys: stats-cache-
+      - name: Restore the previous events cursor
+        uses: actions/cache/restore@v4
+        with:
+          path: .events_cache/events_state.json
+          key: events-cursor-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: events-cursor-v1-
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once tests.test_page_cache
+        run: python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once tests.test_page_cache tests.test_match_events_budget_cursor
       # 2026-12-06 (parent 05:37Z): crests_by_id.json sat in the repo and 404'd on the worker for as long as
       # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
       - name: Every repo data file is served by the worker
@@ -158,7 +164,9 @@ jobs:
           # never be older than the frequencies the repo carries.
           cp -f match_events.json /tmp/match_events_prev.json 2>/dev/null || true
           python3 scripts/build_match_events.py --existing /tmp/match_events_prev.json --center match_center.json \
-            --out ./match_events.json --report /tmp/match_events_report.json --limit 400
+            --out ./match_events.json --report /tmp/match_events_report.json --limit 400 \
+            --state .events_cache/events_state.json
+          python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/match_events_report.json"))["cursor_saved"] else "events cursor was not saved")'
           python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \
             --frequencies channels_frequencies.json --out /tmp/msv.json \
             --previous match_satellite_verified.json \
@@ -188,7 +196,7 @@ jobs:
             # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
             # lane stages a list rather than everything, and the list is how data/team_results_365.json
             # was written, read in the same job and never committed.
-            python3 scripts/assert_nothing_written_is_left_unstaged.py
+            python3 scripts/assert_nothing_written_is_left_unstaged.py --allow .events_cache/events_state.json
             git commit -qm "refresh-stats cycle $(date -u +%H:%MZ): $changed"
             last="/tmp/push_attempt_$i.log"
             python3 scripts/report_file_stage.py before-push-$i match_stats.json
@@ -206,3 +214,11 @@ jobs:
           echo "::error title=refresh-stats push refused::all attempts failed; the last attempt's output is the lines below"
           while IFS= read -r line; do echo "::error::$line"; done < "$last"
           exit 1
+      # Save only after the run publishes those reads. Use a separate per-run key: the hourly page cache is immutable.
+      - name: Save the events cursor for the next run
+        uses: actions/cache/save@v4
+        with:
+          path: .events_cache/events_state.json
+          key: events-cursor-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Fail a zero-build events cycle after publishing its counters
+        run: python3 scripts/check_match_events_cycle.py match_events.json

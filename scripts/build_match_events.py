@@ -938,6 +938,7 @@ def main(argv=None):
     todo = todo[:a.limit]
     cache = {}
     built, skipped, fresh = [], [], 0
+    last_attempted = None
     for m in todo:
         prev = old_rows.get(m['match_key']) or {}
         stamp = prev.get('read_at_utc')
@@ -952,6 +953,7 @@ def main(argv=None):
         if time.time() - t0 > a.budget_seconds:
             skipped.append({'match_key': m['match_key'], 'reason': 'budget'})
             continue
+        last_attempted = m['match_key']
         try:
             gid, cid, ev = find_game(m, cache)
         except RuntimeError as e:
@@ -998,8 +1000,8 @@ def main(argv=None):
         merged[r['match_key']] = r
     # the cursor is the last row this run ATTEMPTED, not the last it succeeded on: a row that failed for a reason
     # of its own must not be read again on the next run before the rows behind it have had their turn.
-    if todo:
-        state['cursor'] = todo[-1].get('match_key')
+    if last_attempted is not None:
+        state['cursor'] = last_attempted
     state['last_run_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     state['window'] = {'back_h': a.hours_back, 'ahead_h': a.hours_ahead}
     state['validity_hours'] = a.validity_hours
@@ -1076,8 +1078,9 @@ def main(argv=None):
               'skipped_detail': skipped,
               'built_detail': [{'match_key': r['match_key'], 'home': r['home_name_ar'],
                                 'away': r['away_name_ar'], **r['counts']} for r in built]}
-    with open(a.report, 'w', encoding='utf8') as f:
-        json.dump(report, f, ensure_ascii=False, indent=1)
+    report['skipped_budget'] = sum(item['reason'] == 'budget' for item in skipped)
+    doc['counts'].update(candidates=report['candidates'], built_this_run=report['built'],
+                         skipped_budget=report['skipped_budget'])
     report['skipped_fresh'] = fresh
     report['cursor'] = state.get('cursor')
     report['cursor_saved'] = state_saved
@@ -1108,8 +1111,9 @@ def main(argv=None):
         json.dump(doc, f, ensure_ascii=False, indent=1)
     with open(a.report, 'w', encoding='utf8') as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
-    print('candidates=%d built=%d skipped=%d fresh=%d rows_total=%d with_events=%d' %
-          (len(todo), len(built), len(skipped), fresh, len(doc['matches']), report['with_events']))
+    print('candidates=%d built=%d skipped=%d skipped_budget=%d fresh=%d rows_total=%d with_events=%d' %
+          (len(todo), len(built), len(skipped), report['skipped_budget'], fresh, len(doc['matches']),
+           report['with_events']))
     return 0
 
 

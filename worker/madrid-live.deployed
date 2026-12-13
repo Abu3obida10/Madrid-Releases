@@ -1,162 +1,4 @@
---3401ac48968808493ef174ef8521467d88c1d4cbfb40d5a5d5b197f9567d
-Content-Disposition: form-data; name="parse.js"
-
-export function norm(s){
-  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
-   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
-  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
-  return s;
-}
-const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
-const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
-const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
-const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
-const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
-const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
-const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
-function parse(text){
-  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
-  if(!sc) return {goal:false,why:'no-bracket-score'};
-  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
-  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
-  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
-  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
-  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
-  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
-  let team=null,opp=null;
-  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
-  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
-  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
-  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
-}
-export function parse2(text){
-  const r=parse(text); if(r.goal) return r;
-  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
-  const m=flat.match(LATIN);
-  if(m&&!NEG.test(n)){
-    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
-    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
-  }
-  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
-    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
-  return {goal:false,why:r.why};
-}
-export function key(s){
-  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
-  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
-  return s.trim();
-}
-function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
-export function sim(a,b){
-  if(!a||!b) return 0; if(a===b) return 1;
-  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
-  const sub=(x,y)=>[...x].every(t=>y.has(t));
-  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
-  return 1-lev(a,b)/Math.max(a.length,b.length);
-}
-// fx: [{key, home, away}] already key()'d
-export function attribute(team,opp,fx,thr=0.85){
-  const kt=key(team),ko=key(opp); let best=null,cands=0;
-  for(const f of fx){
-    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
-    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
-  }
-  return (best&&cands===1)?best:null;
-}
-const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
-const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
-const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
-const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
-const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
-const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
-export function classifyNews(text){
-  const t=norm(text||'');
-  if(RE_NONSPORT.test(t)) return 'other';
-  if(RE_INJURY.test(t)) return 'injury';
-  if(RE_TRANSFER.test(t)) return 'transfer';
-  if(RE_LINEUP.test(t)) return 'lineup';
-  if(RE_ANNOUNCE.test(t)) return 'announcement';
-  if(RE_SPORT.test(t)) return 'announcement';
-  return 'other';
-}
---3401ac48968808493ef174ef8521467d88c1d4cbfb40d5a5d5b197f9567d
-Content-Disposition: form-data; name="rss.js"
-
-// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
-// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
-// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
-
-export const RSS_FEEDS = [
-  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
-  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
-  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
-];
-
-const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
-
-// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
-export function parseArabicDate(s){
-  if(!s) return NaN;
-  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
-  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
-  if(!m) return NaN;
-  const mon=AR_MONTHS[m[2]];
-  if(mon===undefined) return NaN;
-  let hh=+m[4]; const ap=m[7];
-  if(ap==='ص'&&hh===12) hh=0;
-  if(ap==='م'&&hh<12) hh+=12;
-  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
-}
-
-export function unesc(s){
-  return String(s||'')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
-    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
-    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
-    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
-    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
-}
-
-function tag(block,name){
-  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
-  return m?unesc(m[1]):'';
-}
-
-export function parseRss(xml, feed){
-  const out=[];
-  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
-  for(const b of blocks){
-    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
-    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
-    let t=Date.parse(raw);
-    if(!isFinite(t)) t=parseArabicDate(raw);
-    if(!title||!isFinite(t)) continue;
-    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
-      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
-      link:link||'', raw_date:raw });
-  }
-  return out;
-}
-
-export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
-  const all=[];
-  await Promise.all(RSS_FEEDS.map(async f=>{
-    try{
-      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
-      if(r.status!==200) return;
-      const xml=await r.text();
-      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
-    }catch(e){}
-  }));
-  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
-}
---3401ac48968808493ef174ef8521467d88c1d4cbfb40d5a5d5b197f9567d
-Content-Disposition: form-data; name="sources.js"
-
-export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---3401ac48968808493ef174ef8521467d88c1d4cbfb40d5a5d5b197f9567d
+--986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -415,7 +257,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T13:45Z#files-tree-from-kv';
+const BUILD='2026-12-13T13:55Z#lineups-both-spellings';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
@@ -3155,8 +2997,13 @@ async function liveRoutes(req, env, u) {
 
   // /v1/file/<name>
   if (req.method !== "GET" && req.method !== "HEAD") return __lvJ({ ok: false, error: "method_not_allowed" }, 405, { allow: "GET, HEAD, OPTIONS" });
-  const file = decodeURIComponent(p.slice("/v1/file/".length));
-  if (!(await __lvAllowed(file))) return __lvJ({ ok: false, error: "unknown_file" }, 404, { "cache-control": "no-store" });
+  const __lvFileRaw = decodeURIComponent(p.slice("/v1/file/".length));
+  // 2026-12-13 (parent): the 742 lineups files on disk are named 2026_12_13_11_30_ys_... and the app builds
+  // 2026-12-13_11_30_ys_... from the date, so every new fixture 404'd as not_published while the file sat in the
+  // repo. Normalise the date part of a lineups path to the spelling on disk; a request that already uses it is
+  // unchanged, so both spellings serve. The 404 below names both keys it tried.
+  const file = __lvLineupKey(__lvFileRaw);
+  if (!(await __lvAllowed(file))) return __lvJ({ ok: false, error: "unknown_file", tried: [__lvFileRaw, file] }, 404, { "cache-control": "no-store" });
   const r = await __lvLoad(env, file);
   // 2026-12-06 00:20Z: the store can lag the repo (match_live was 2 days old on /v1/file while the repo
   // had the same file current). For the files the app reads as state, serve the newer of the two.
@@ -3174,7 +3021,7 @@ async function liveRoutes(req, env, u) {
   // 2026-12-06 (parent 04:03Z): a file main carries is servable even when the store never received it.
   // state.json and match_events.json answered not_published here while sitting in the repo the whole time.
   if (!r) { const viaRepo = await __lvRepoPassthrough(env, file); if (viaRepo) return viaRepo; }
-  if (!r) return __lvJ({ ok: false, error: "not_published" }, 404, { "cache-control": "no-store" });
+  if (!r) return __lvJ({ ok: false, error: "not_published", tried: [__lvFileRaw, file] }, 404, { "cache-control": "no-store" });
   const cyc = await __lvCycle(env);
   const etag = `"${r.sha256}"`;
   // 2026-12-08 (parent): a serve from the stored copy is not repo-fresh. When the repo read failed, the response
@@ -3185,7 +3032,14 @@ async function liveRoutes(req, env, u) {
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
---3401ac48968808493ef174ef8521467d88c1d4cbfb40d5a5d5b197f9567d
+
+function __lvLineupKey(n) {
+  if (typeof n !== "string" || n.slice(0, 8) !== "lineups/") return n;
+  return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
+}
+Hub.__lvLineupKey = __lvLineupKey;
+
+--986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -3289,7 +3143,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---3401ac48968808493ef174ef8521467d88c1d4cbfb40d5a5d5b197f9567d
+--986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -3411,4 +3265,162 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---3401ac48968808493ef174ef8521467d88c1d4cbfb40d5a5d5b197f9567d--
+--986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+Content-Disposition: form-data; name="parse.js"
+
+export function norm(s){
+  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
+   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
+  return s;
+}
+const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
+const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
+const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
+const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
+const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
+const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
+const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
+function parse(text){
+  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
+  if(!sc) return {goal:false,why:'no-bracket-score'};
+  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
+  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
+  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
+  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
+  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
+  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
+  let team=null,opp=null;
+  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
+  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
+  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
+  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
+}
+export function parse2(text){
+  const r=parse(text); if(r.goal) return r;
+  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
+  const m=flat.match(LATIN);
+  if(m&&!NEG.test(n)){
+    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
+    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
+  }
+  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
+    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
+  return {goal:false,why:r.why};
+}
+export function key(s){
+  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
+  return s.trim();
+}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+export function sim(a,b){
+  if(!a||!b) return 0; if(a===b) return 1;
+  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
+  const sub=(x,y)=>[...x].every(t=>y.has(t));
+  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
+  return 1-lev(a,b)/Math.max(a.length,b.length);
+}
+// fx: [{key, home, away}] already key()'d
+export function attribute(team,opp,fx,thr=0.85){
+  const kt=key(team),ko=key(opp); let best=null,cands=0;
+  for(const f of fx){
+    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
+    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
+  }
+  return (best&&cands===1)?best:null;
+}
+const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
+const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
+const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
+const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
+const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
+const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
+export function classifyNews(text){
+  const t=norm(text||'');
+  if(RE_NONSPORT.test(t)) return 'other';
+  if(RE_INJURY.test(t)) return 'injury';
+  if(RE_TRANSFER.test(t)) return 'transfer';
+  if(RE_LINEUP.test(t)) return 'lineup';
+  if(RE_ANNOUNCE.test(t)) return 'announcement';
+  if(RE_SPORT.test(t)) return 'announcement';
+  return 'other';
+}
+--986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+Content-Disposition: form-data; name="rss.js"
+
+// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
+// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
+// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
+
+export const RSS_FEEDS = [
+  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
+  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
+  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
+];
+
+const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
+
+// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
+export function parseArabicDate(s){
+  if(!s) return NaN;
+  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
+  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
+  if(!m) return NaN;
+  const mon=AR_MONTHS[m[2]];
+  if(mon===undefined) return NaN;
+  let hh=+m[4]; const ap=m[7];
+  if(ap==='ص'&&hh===12) hh=0;
+  if(ap==='م'&&hh<12) hh+=12;
+  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
+}
+
+export function unesc(s){
+  return String(s||'')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
+    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function tag(block,name){
+  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
+  return m?unesc(m[1]):'';
+}
+
+export function parseRss(xml, feed){
+  const out=[];
+  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
+  for(const b of blocks){
+    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
+    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
+    let t=Date.parse(raw);
+    if(!isFinite(t)) t=parseArabicDate(raw);
+    if(!title||!isFinite(t)) continue;
+    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
+      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
+      link:link||'', raw_date:raw });
+  }
+  return out;
+}
+
+export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
+  const all=[];
+  await Promise.all(RSS_FEEDS.map(async f=>{
+    try{
+      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
+      if(r.status!==200) return;
+      const xml=await r.text();
+      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
+    }catch(e){}
+  }));
+  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
+}
+--986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657
+Content-Disposition: form-data; name="sources.js"
+
+export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
+--986713a8d9a46528bb494adb0775e0f959b874d2b3f85507bef7898d9657--

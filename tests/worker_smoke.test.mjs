@@ -84,4 +84,13 @@ const koKey = (minAgo) => {
   const d = inst.liveDigest(now);
   assert.equal(d.count, 0, 'an UNKNOWN row is not in play');
 }
-console.log('worker smoke: 5 cases pass');
+// 6. the lineups path is spelled two ways: the files on disk use 2026_12_13, the app builds 2026-12-13.
+// A 404 for a file that exists is the worst kind of wrong answer, so both spellings resolve to the name on disk.
+{
+  const dashed = 'lineups/2026-12-13_11_30_ys_8543_ys_8686.json';
+  const under  = 'lineups/2026_12_13_11_30_ys_8543_ys_8686.json';
+  assert.equal(Hub.__lvLineupKey(dashed), under, 'the dashed date is normalised to the name on disk');
+  assert.equal(Hub.__lvLineupKey(under), under, 'a name already on disk is left alone');
+  assert.equal(Hub.__lvLineupKey('match_details/index.json'), 'match_details/index.json', 'only lineups paths are touched');
+}
+console.log('worker smoke: 6 cases pass');

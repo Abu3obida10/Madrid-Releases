@@ -1,12 +1,12 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-13T03:51:18Z",
- "refreshed_at": "2026-12-13T03:51:18Z",
- "built_from_sha": "66249fff27bfbd1d763c23dbdc94b364fc7bb47d",
+ "updated_at": "2026-12-13T03:53:57Z",
+ "refreshed_at": "2026-12-13T03:53:57Z",
+ "built_from_sha": "ba71c8a659b66717009b58fa33f2b70a7118dbe6",
  "newest_item_at": "2026-12-13T03:45:00Z",
  "oldest_item_at": "2026-12-12T23:55:37Z",
- "oldest_item_age_minutes": 235,
+ "oldest_item_age_minutes": 238,
  "displayed_past_window": 12,
  "displayed_outside_fresh": 0,
  "fresh_window_minutes": 240,
@@ -30,49 +30,55 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-13T03:51:18Z",
+  "checked_at": "2026-12-13T03:53:57Z",
   "mirror_cache": {
    "elwatannews": {
     "checked_at": "2026-12-13T03:40:46Z",
     "newest": "2026-12-13T02:38:31Z",
     "publishable_newest": null,
-    "builds_since": 4
+    "builds_since": 5
    },
    "yallakora": {
     "checked_at": "2026-12-13T03:48:03Z",
     "newest": "2026-12-13T00:03:00Z",
     "publishable_newest": null,
-    "builds_since": 1
+    "builds_since": 2
    },
    "kooora": {
     "checked_at": "2026-12-13T03:48:03Z",
     "newest": "2026-12-12T23:07:46Z",
     "publishable_newest": null,
-    "builds_since": 1
+    "builds_since": 2
    },
    "btolat": {
     "checked_at": "2026-12-13T03:48:03Z",
     "newest": "2026-12-13T00:36:52Z",
     "publishable_newest": null,
-    "builds_since": 1
+    "builds_since": 2
+   },
+   "alarabiya_sport": {
+    "checked_at": "2026-12-13T03:53:57Z",
+    "newest": "2026-12-12T20:14:00Z",
+    "publishable_newest": null,
+    "builds_since": 0
    }
   },
   "x_cache": {
-   "checked_at": "2026-12-13T03:38:05Z",
-   "builds_since": 5,
-   "attempts": 4,
+   "checked_at": "2026-12-13T03:53:57Z",
+   "builds_since": 0,
+   "attempts": 5,
    "first_seen": "2026-12-13T02:43:57Z",
-   "last_seen": "2026-12-13T03:38:05Z",
+   "last_seen": "2026-12-13T03:53:57Z",
    "error": "HTTPError: HTTP Error 403: Forbidden"
   },
   "x_wire": {
    "at": null,
    "age_min": null,
    "accounts_read": 0,
-   "accounts_refused": 0,
+   "accounts_refused": 15,
    "refused": {},
    "error": "HTTPError: HTTP Error 404: Not Found",
-   "counters_at": "2026-12-13T03:51:18Z",
+   "counters_at": "2026-12-13T03:53:57Z",
    "counted_by": "build"
   },
   "ok": false,
@@ -86,7 +92,7 @@
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 1,
-   "not_publishable": 0,
+   "not_publishable": 1,
    "channel_silent": 13,
    "paused": 1
   },
@@ -100,19 +106,12 @@
   },
   "content": {
    "items_in_window": 20,
-   "newest_item_age_min": 6,
+   "newest_item_age_min": 8,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": false
   },
-  "failed": [
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "fetch",
-    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
-   }
-  ],
+  "failed": [],
   "not_carried": [],
   "dead_sources": [],
   "not_read": [
@@ -181,12 +180,6 @@
     "items_display": 0,
     "error": "answered with 100 rows, kept 91 in 24h, all older than the 240-minute display window; dropped 6 older than the 24h window, 3 dropped as a watch/listen listing",
     "since": "2026-12-13T03:23:40Z"
-   },
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "fetch",
-    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
    },
    {
     "name": "aljazeera_sport",
@@ -311,11 +304,22 @@
   ],
   "quiet_on_display": [],
   "cadence_unknown": [],
-  "mirror_only": [],
+  "mirror_only": [
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "not_publishable",
+    "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
+    "mirror_rows": 30,
+    "since": "2026-12-13T03:53:57Z"
+   }
+  ],
   "mirror_only_desks": {
-   "count": 0,
-   "names": [],
-   "line": "mirror_only_desks: 0"
+   "count": 1,
+   "names": [
+    "alarabiya_sport"
+   ],
+   "line": "mirror_only_desks: 1 (alarabiya_sport)"
   },
   "channel_silent": [
    {
@@ -324,7 +328,7 @@
     "state": "channel_silent",
     "posts_24h": 7,
     "last_post_at": "2026-12-12T19:47:46Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "CounterAttackGoals",
@@ -332,7 +336,7 @@
     "state": "channel_silent",
     "posts_24h": 17,
     "last_post_at": "2026-12-12T19:21:26Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "GOOL53",
@@ -340,7 +344,7 @@
     "state": "channel_silent",
     "posts_24h": 17,
     "last_post_at": "2026-12-12T18:19:39Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "Gool_match1",
@@ -348,7 +352,7 @@
     "state": "channel_silent",
     "posts_24h": 8,
     "last_post_at": "2026-12-12T18:24:20Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "Koortk_Goals",
@@ -356,7 +360,7 @@
     "state": "channel_silent",
     "posts_24h": 14,
     "last_post_at": "2026-12-12T18:57:50Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "MEDIAYSMSPORTS1",
@@ -364,7 +368,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-12T21:32:22Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "Milan_Arabic",
@@ -372,7 +376,7 @@
     "state": "channel_silent",
     "posts_24h": 5,
     "last_post_at": "2026-12-12T21:19:35Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "OffsideOffside1",
@@ -380,7 +384,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-12T21:45:11Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "ReallMadridNews",
@@ -388,7 +392,7 @@
     "state": "channel_silent",
     "posts_24h": 5,
     "last_post_at": "2026-12-12T18:53:10Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "SPLHD0",
@@ -396,7 +400,7 @@
     "state": "channel_silent",
     "posts_24h": 7,
     "last_post_at": "2026-12-12T17:57:50Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "infosat44",
@@ -404,7 +408,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-12T20:40:29Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "magicoo3",
@@ -412,7 +416,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-12T19:27:17Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    },
    {
     "name": "mbar181",
@@ -420,7 +424,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-12T07:29:15Z",
-    "since": "2026-12-13T03:51:18Z"
+    "since": "2026-12-13T03:53:57Z"
    }
   ],
   "paused": [
@@ -430,11 +434,11 @@
     "state": "paused",
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
-    "silent_hours": 343.1,
-    "since": "2026-12-13T03:51:18Z"
+    "silent_hours": 343.2,
+    "since": "2026-12-13T03:53:57Z"
    }
   ],
-  "mirror_only_note": null,
+  "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
   "redirected": [],
   "channels": {
    "declared": 30,
@@ -471,7 +475,7 @@
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
-   "failed": 1,
+   "failed": 0,
    "refused_known": 0,
    "stale": 8,
    "empty": 0,
@@ -607,12 +611,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:ASK_JEDDAH2018",
@@ -620,12 +624,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:Fotball_Today",
@@ -633,12 +637,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:Khzammm",
@@ -646,12 +650,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:MOCODE11",
@@ -659,12 +663,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:Saad_iQ7",
@@ -672,12 +676,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:SfrSport_",
@@ -685,12 +689,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:Siiros2",
@@ -698,12 +702,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:TOSPORTHD",
@@ -711,12 +715,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:eisa_news",
@@ -724,12 +728,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:euroAS2020",
@@ -737,12 +741,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:kuwaity__10",
@@ -750,12 +754,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:mi2040mim",
@@ -763,12 +767,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:mj_aldamkhi",
@@ -776,12 +780,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    },
    {
     "name": "x:ml3b_football",
@@ -789,12 +793,12 @@
     "state": "blocked",
     "error": "HTTPError: HTTP Error 403: Forbidden",
     "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 4,
+    "attempts": 5,
     "first_seen": "2026-12-13T02:43:57Z",
-    "last_seen": "2026-12-13T03:38:05Z",
-    "checked_at": "2026-12-13T03:38:05Z",
+    "last_seen": "2026-12-13T03:53:57Z",
+    "checked_at": "2026-12-13T03:53:57Z",
     "since": "2026-12-13T02:43:57Z",
-    "blocked_streak": 4
+    "blocked_streak": 5
    }
   ],
   "carried": 9,
@@ -821,37 +825,37 @@
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-13T03:51:18Z"
+     "checked_at": "2026-12-13T03:53:57Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-13T03:51:18Z"
+     "checked_at": "2026-12-13T03:53:57Z"
     },
     "yallakora": {
      "code": 200,
-     "checked_at": "2026-12-13T03:51:18Z"
+     "checked_at": "2026-12-13T03:53:57Z"
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-13T03:51:18Z",
+     "checked_at": "2026-12-13T03:53:57Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-13T03:51:18Z"
+     "checked_at": "2026-12-13T03:53:57Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-13T03:51:18Z",
+     "checked_at": "2026-12-13T03:53:57Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-13T03:51:18Z"
+     "checked_at": "2026-12-13T03:53:57Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-13T03:51:18Z"
+     "checked_at": "2026-12-13T03:53:57Z"
     }
    },
    "no_body_posts": 0,
@@ -950,7 +954,8 @@
    "seen_title": 21,
    "archive": 2,
    "not_news": 9,
-   "watch": 28
+   "watch": 28,
+   "mirror_link": 30
   }
  },
  "sources": [
@@ -1308,9 +1313,9 @@
    ],
    "why": "x.com refuses this runner; the public syndication endpoint answers 429 with no post, so no route without a login",
    "state": "blocked",
-   "attempts": 4,
+   "attempts": 5,
    "first_seen": "2026-12-13T02:43:57Z",
-   "last_seen": "2026-12-13T03:38:05Z"
+   "last_seen": "2026-12-13T03:53:57Z"
   }
  },
  "sources_summary": {
@@ -1376,7 +1381,7 @@
    "newest": "2026-12-13T03:30:00Z",
    "newest_on_wire": "2026-12-13T03:30:00Z",
    "oldest_displayed": "2026-12-13T02:30:00Z",
-   "oldest_displayed_age_minutes": 81,
+   "oldest_displayed_age_minutes": 83,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1425,7 +1430,7 @@
    "newest": "2026-12-13T03:45:00Z",
    "newest_on_wire": "2026-12-13T03:45:00Z",
    "oldest_displayed": "2026-12-13T01:49:00Z",
-   "oldest_displayed_age_minutes": 122,
+   "oldest_displayed_age_minutes": 124,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1476,14 +1481,14 @@
    "newest": "2026-12-13T02:38:31Z",
    "newest_on_wire": "2026-12-13T03:11:59Z",
    "oldest_displayed": "2026-12-13T01:16:42Z",
-   "oldest_displayed_age_minutes": 154,
+   "oldest_displayed_age_minutes": 157,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 10,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-13T03:51:18Z"
+    "checked_at": "2026-12-13T03:53:57Z"
    }
   },
   {
@@ -1512,7 +1517,7 @@
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-13T03:51:18Z"
+    "checked_at": "2026-12-13T03:53:57Z"
    },
    "since": "2026-12-13T02:40:59Z",
    "state_ar": "الديسك ده وقف"
@@ -1567,7 +1572,7 @@
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-13T03:51:18Z"
+    "checked_at": "2026-12-13T03:53:57Z"
    },
    "since": "2026-12-13T03:43:44Z",
    "state_ar": "الديسك ده وقف"
@@ -1598,7 +1603,7 @@
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-13T03:51:18Z"
+    "checked_at": "2026-12-13T03:53:57Z"
    },
    "since": "2026-12-13T03:23:40Z",
    "state_ar": "الديسك ده وقف"
@@ -1610,20 +1615,26 @@
    "lang": "ar",
    "publish": true,
    "ok": false,
-   "state": "failed",
+   "state": "not_publishable",
    "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "dropped_by_reason": {},
+   "dropped_by_reason": {
+    "mirror_link": 30
+   },
    "newest": null,
-   "newest_on_wire": null,
+   "newest_on_wire": "2026-12-12T20:14:00Z",
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
-   "state_ar": "المصدر مش راد",
-   "retried": true
+   "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
+   "served_by": "mirror",
+   "since": "2026-12-13T03:53:57Z",
+   "mirror_rows": 30,
+   "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
+   "degraded": true,
+   "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30"
   },
   {
    "name": "aljazeera_sport",
@@ -1668,7 +1679,7 @@
    "newest": "2026-12-12T23:59:53Z",
    "newest_on_wire": "2026-12-12T23:59:53Z",
    "oldest_displayed": "2026-12-12T23:59:53Z",
-   "oldest_displayed_age_minutes": 231,
+   "oldest_displayed_age_minutes": 234,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror",
@@ -1778,7 +1789,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 12
+   "age_minutes": 14
   },
   {
    "id": "1109243693b1",
@@ -1792,7 +1803,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 21,
+   "age_minutes": 23,
    "has_image": true
   },
   {
@@ -1807,7 +1818,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 51,
+   "age_minutes": 53,
    "has_image": true
   },
   {
@@ -1823,7 +1834,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 95,
+   "age_minutes": 97,
    "has_image": true
   },
   {
@@ -1839,7 +1850,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 72,
+   "age_minutes": 75,
    "has_image": true
   },
   {
@@ -1855,7 +1866,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 110,
+   "age_minutes": 112,
    "has_image": true
   },
   {
@@ -1872,7 +1883,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 122,
+   "age_minutes": 124,
    "has_image": true
   },
   {
@@ -1883,10 +1894,10 @@
    "url": "https://x.com/eisa_news/status/2131858676893855977",
    "body_kind": "none",
    "body_absent": "not_read",
-   "age_minutes": 134,
+   "age_minutes": 137,
    "has_image": false,
    "body_have": "none",
-   "carried_at": "2026-12-13T03:51:18Z",
+   "carried_at": "2026-12-13T03:53:57Z",
    "past_window": true
   },
   {
@@ -1898,9 +1909,9 @@
    "body_ar": "أهدر (6) ركلات جزاء نفّذ (74) ركلة جزاء",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 139,
+   "age_minutes": 142,
    "has_image": false,
-   "carried_at": "2026-12-13T03:51:18Z",
+   "carried_at": "2026-12-13T03:53:57Z",
    "past_window": true
   },
   {
@@ -1911,10 +1922,10 @@
    "url": "https://x.com/SfrSport_/status/2131921840486379649",
    "body_kind": "none",
    "body_absent": "not_read",
-   "age_minutes": 152,
+   "age_minutes": 154,
    "has_image": false,
    "body_have": "none",
-   "carried_at": "2026-12-13T03:51:18Z",
+   "carried_at": "2026-12-13T03:53:57Z",
    "past_window": true
   },
   {
@@ -1926,9 +1937,9 @@
    "body_ar": "لكن بصراحة لا أفهم لماذا لم يُشهر الحكم البطاقة الحمراء للاعب النصر! لو لم تتدخل تقنية الفيديو، لما كانت هناك مشكلة، لكن طالما تدخلت، فلا أفهم لماذا لم تشهر البطاقة الحمراء!",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 154,
+   "age_minutes": 156,
    "has_image": false,
-   "carried_at": "2026-12-13T03:51:18Z",
+   "carried_at": "2026-12-13T03:53:57Z",
    "past_window": true
   },
   {
@@ -1940,9 +1951,9 @@
    "body_ar": "ريفر بليت بطلاً لكأس كلاوسورا الأرجنتيني 2026 بعد فوزه على روزاريو سنترال بركلات الترجيح، ويضمن التأهل إلى كوبا ليبرتادوريس 2027!",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 157,
+   "age_minutes": 160,
    "has_image": false,
-   "carried_at": "2026-12-13T03:51:18Z",
+   "carried_at": "2026-12-13T03:53:57Z",
    "past_window": true
   },
   {
@@ -1958,7 +1969,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 6,
+   "age_minutes": 8,
    "has_image": true
   },
   {
@@ -1973,7 +1984,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 81,
+   "age_minutes": 83,
    "has_image": true
   },
   {
@@ -1990,7 +2001,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 154,
+   "age_minutes": 157,
    "has_image": true
   },
   {
@@ -2002,9 +2013,9 @@
    "body_ar": "COPE: رحيل فينيسيوس عن ريال مدريد في يناير أمر مستبعد تمامًا، فالعلاقة بين الطرفين لا تزال قوية للغاية، ولا توجد أي مؤشرات على وجود خلافات أو شكوك بشأن استمراره.",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 183,
+   "age_minutes": 185,
    "has_image": false,
-   "carried_at": "2026-12-13T03:51:18Z",
+   "carried_at": "2026-12-13T03:53:57Z",
    "past_window": true
   },
   {
@@ -2017,9 +2028,9 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 204,
+   "age_minutes": 207,
    "has_image": false,
-   "carried_at": "2026-12-13T03:51:18Z"
+   "carried_at": "2026-12-13T03:53:57Z"
   },
   {
    "id": "bb3505c0e1dd",
@@ -2031,9 +2042,9 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 216,
+   "age_minutes": 218,
    "has_image": false,
-   "carried_at": "2026-12-13T03:51:18Z"
+   "carried_at": "2026-12-13T03:53:57Z"
   },
   {
    "id": "f9d4e2673ea6",
@@ -2048,7 +2059,7 @@
    "image_url_source": "og:image",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 231,
+   "age_minutes": 234,
    "has_image": true
   },
   {
@@ -2061,10 +2072,10 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 235,
+   "age_minutes": 238,
    "has_image": false,
-   "carried_at": "2026-12-13T03:51:18Z"
+   "carried_at": "2026-12-13T03:53:57Z"
   }
  ],
- "generated_utc": "2026-12-13T03:52:19Z"
+ "generated_utc": "2026-12-13T03:54:23Z"
 }

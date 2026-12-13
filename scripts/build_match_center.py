@@ -30,6 +30,7 @@ Usage: build_match_center.py [--no-network] [--print-summary]
 import name_script
 import status_vocab  # one status vocabulary for every lane and every comparison (2026-12-13)
 import pass_order  # a pass may not read a field this build computes later (2026-12-13)
+import read_attempts  # one read record for every lane: {at, url, outcome, lane} (2026-12-13)
 import argparse
 
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
@@ -3233,6 +3234,87 @@ def take_a_score_the_document_derived_from_its_goals(rows, details_dir=None):
     return taken
 
 
+CLAIMS_THE_PAGE_WAS_READ = ('sources_read_none_named_one', 'page_has_no_stadium', 'named_in_latin_only',
+                            'not_published')
+
+
+def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=None):
+    """An empty stadium or referee carries the state that says whether anyone tried, and the attempt beside it.
+
+    Owner 2026-12-13 (parent): "لو venue/referee فاضيين ومفيش read_attempt مسجّل، ده فشل مش null". Measured on the
+    served centre at 16:37Z: 39 rows with no stadium and no state at all, 58 with no referee and no state, and 367
+    rows saying `not_read` - one word for "the lane stopped reading" and for "nobody ever asked".
+
+    The attempt comes from the unified record (`scripts/read_attempts.py`), not from one lane's file: a guard that
+    can only see the 365scores reads cannot decide about a cell an ysscores or filgoal read answered, and a cell it
+    cannot decide about is a cell it treats as unread.
+    """
+    reads = reads if reads is not None else read_attempts.attempts()
+    counts = {'stadium': 0, 'referee': 0, 'attempts_written': 0, 'claims_a_read_with_no_attempt': 0}
+    for rec in rows:
+        _attempts = reads.get(str(rec.get('match_key') or '')) or []
+        if isinstance(_attempts, dict):
+            _attempts = [_attempts.get('read_attempt') or {}]
+        attempt = next((a for a in _attempts if a.get('at')), None)
+        for field, absent in (('stadium_ar', 'stadium_ar_absent'), ('referee_ar', 'referee_ar_absent')):
+            if str(rec.get(field) or '').strip():
+                continue
+            state = str(rec.get(absent) or '').strip()
+            if not state:
+                if attempt and attempt.get('outcome') == 'read':
+                    rec[absent] = 'sources_read_none_named_one'
+                    rec[absent + '_reason'] = ('the page was read on %s (%s) and carried nothing for this field'
+                                               % (attempt.get('at'), attempt.get('lane')))
+                elif attempt:
+                    rec[absent] = 'not_read'
+                    rec[absent + '_reason'] = ('a read was issued on %s (%s) and did not return a page'
+                                               % (attempt.get('at'), attempt.get('lane')))
+                else:
+                    rec[absent] = 'not_probed'
+                    rec[absent + '_reason'] = 'no read was ever issued for this field on this row'
+                counts['stadium' if field == 'stadium_ar' else 'referee'] += 1
+                state = rec[absent]
+            if attempt:
+                rec[field + '_read_attempt'] = attempt
+                counts['attempts_written'] += 1
+                if attempt.get('outcome') == 'read' and state in ('not_read', 'not_probed'):
+                    # the state was written before this record existed: the page has since been read and carried
+                    # nothing for this field, which is a different fact from "nobody asked".
+                    rec[absent] = 'sources_read_none_named_one'
+                    rec[absent + '_reason'] = ('the page was read on %s (%s) and carried nothing for this field'
+                                               % (attempt.get('at'), attempt.get('lane')))
+                    counts['states_corrected'] = counts.get('states_corrected', 0) + 1
+                    state = rec[absent]
+            elif state in CLAIMS_THE_PAGE_WAS_READ:
+                counts['claims_a_read_with_no_attempt'] += 1
+    print('empty venue or referee: %d stadium state(s) and %d referee state(s) written, %d attempt(s) copied from '
+          'the unified read record, %d state(s) corrected from "nobody asked" to "read and carried nothing", '
+          '%d cell(s) say the page was read and the record holds no attempt for them'
+          % (counts['stadium'], counts['referee'], counts['attempts_written'],
+             counts.get('states_corrected', 0), counts['claims_a_read_with_no_attempt']))
+    return counts
+
+
+def refuse_an_absence_that_contradicts_the_attempt_record(rows):
+    """An empty field with no state, or one that says nobody read it while a read is on the row, fails the build."""
+    bad = []
+    for rec in rows:
+        for field, absent in (('stadium_ar', 'stadium_ar_absent'), ('referee_ar', 'referee_ar_absent')):
+            if str(rec.get(field) or '').strip():
+                continue
+            state = str(rec.get(absent) or '').strip()
+            attempt = rec.get(field + '_read_attempt') or {}
+            if not state:
+                bad.append((rec.get('match_key'), field, 'no state'))
+            elif attempt.get('at') and attempt.get('outcome') == 'read' and state in ('not_read', 'not_probed'):
+                # `not_read` covers a read that was due and failed, so only a successful read contradicts it
+                bad.append((rec.get('match_key'), field, 'says nobody read it, and a read is recorded'))
+    if bad:
+        raise RuntimeError('an empty field whose state does not match the read record: %s'
+                           % '; '.join('%s %s %s' % b for b in bad[:10]))
+    return len(bad)
+
+
 def no_row_is_published_without_a_state(rows, now=None):
     """Every row says which state it is in. A row with no status says so in the state, not in a null.
 
@@ -5656,7 +5738,8 @@ def load_venue_referee_365_pages():
             continue
         page = {'page_id': str(gid), 'source_url': GAME_365_URL % gid, 'read_at_utc': at,
                 'stadium': r.get('venue_ar'), 'referee': r.get('referee_raw'),
-                'score_home': r.get('score_home'), 'score_away': r.get('score_away')}
+                'score_home': r.get('score_home'), 'score_away': r.get('score_away'),
+                'read_attempt': r.get('read_attempt')}
         out[str(key)] = {k: v for k, v in page.items() if v not in (None, '')}
     return out
 
@@ -7701,7 +7784,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     pass_order.ran('per_row_fill (apply_live, the 365 page, channels, referee, commentators)',
                    reads_previous=('status', 'score_home', 'score_away', 'score', 'minute', 'channel_ar', 'state'),
                    writes=('status', 'score', 'score_home', 'score_away', 'minute', 'score_read_url',
-                           'score_read_at_utc', 'kickoff_disagreement_minutes', 'status_unknown_word'))
+                           'score_read_at_utc', 'kickoff_disagreement_minutes', 'status_unknown_word',
+                           'stadium_ar', 'referee_ar'))
     idx = Index(prev_rows)
     vf_by_key = load_venue_fill()
     _ref_ar_table = load_referee_ar_table()
@@ -8666,12 +8750,6 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected,
                    legacy_keys_own_key_dropped=legacy_own_dropped,
                    rekeyed_to_ids=rekeyed_to_ids)
-    pass_order.refuse_a_read_before_the_write()
-    # 2026-12-13 (parent): seven derived values outlived their stamp in one day, each found by a person.
-    # derived_fields.py is the list; this call is the rule.
-    summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
-    # قبل الحفظ: حارس بيطبع ::error:: وبيكمّل ويكتب المخرَج بيعلّم الناس إن الأحمر عادي.
-    derived_fields.stop_if_it_grew(summary['derived_stuck'])
     return doc, summary
 
 
@@ -10106,6 +10184,21 @@ def main(argv=None):
     if _stated:
         print('absence: %d row field(s) now say whether they do not apply yet, do not apply, or are not known'
               % _stated)
+    # Last, after every pass that can empty the stadium or the referee cell and the state beside it
+    # (`settle_referee_source_contract`, `gate_referee_and_venue_by_state`, `mark_state_gated_absence`). Written
+    # inside build() this pass was overwritten three times over, which is why 39 stadium rows and 58 referee rows
+    # reached the served file with no state at all.
+    every_empty_venue_or_referee_says_whether_a_read_was_attempted(doc.get('matches') or [])
+    pass_order.ran('every_empty_venue_or_referee_says_whether_a_read_was_attempted',
+                   reads_computed=('stadium_ar', 'referee_ar'),
+                   writes=('stadium_ar_absent', 'referee_ar_absent', 'stadium_ar_read_attempt',
+                           'referee_ar_read_attempt'))
+    refuse_an_absence_that_contradicts_the_attempt_record(doc.get('matches') or [])
+    pass_order.refuse_a_read_before_the_write()
+    # القيم بعد البنية: الحارس بيقيس الوثيقة اللي كل الـpasses خلصت تعدّلها، مش وثيقة هتتغيّر بعده.
+    summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
+    # والحاجز آخر حاجة قبل الكتابة: أي حاجة بعده بتعدّي.
+    derived_fields.stop_if_it_grew(summary['derived_stuck'])
     write_attempt(doc, nonnull(doc), False)
     # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
     # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write

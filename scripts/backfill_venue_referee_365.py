@@ -21,6 +21,11 @@ the tree it guards; the lane that owns match_center.json applies this record in 
 
     python3 scripts/backfill_venue_referee_365.py            # read and record
     python3 scripts/backfill_venue_referee_365.py --limit 20 # a smaller pass
+    python3 scripts/backfill_venue_referee_365.py --max-pages 500   # the cap this lane runs under (refresh-centre)
+
+Owner 2026-12-13 (parent), later the same day: the lane runs in `refresh-centre.yml` before the build, under a page
+cap, and every page it tried is recorded with the attempt itself - so a row that says "not known" and a row nobody
+tried to know are told apart on the served file instead of both reading as null.
 """
 import argparse
 import json
@@ -48,8 +53,22 @@ def read_game(gid, timeout=25):
         return (json.load(r) or {}).get('game') or {}
 
 
+def _within_48h(kickoff_utc, now=None):
+    now = now or time.gmtime()
+    try:
+        t = time.strptime(str(kickoff_utc)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return False
+    delta = (time.mktime(t) - time.mktime(now)) / 3600.0
+    return -2.0 <= delta <= 48.0
+
+
 def targets(centre, ids):
-    """(key, game id, why) for every row this script has something to read for."""
+    """(key, game id, why) for every row this script has something to read for, the next 48 hours first.
+
+    Owner 2026-12-13 (parent): the lane runs under a page cap in the centre's cycle, so the order is the priority -
+    a fixture inside the next 48 hours is worth a page before a row from last week.
+    """
     out = []
     for row in centre.get('matches') or []:
         key = str(row.get('match_key') or '')
@@ -67,12 +86,16 @@ def targets(centre, ids):
             # publishes the number as unproven. The same game page this script already reads carries the score of
             # that game, so the page is read here and the number is either proved by it or left unproven.
             out.append((key, gid, 'score'))
+    by_key = {str(r.get('match_key') or ''): r for r in (centre.get('matches') or [])}
+    out.sort(key=lambda t: (not _within_48h((by_key.get(t[0]) or {}).get('kickoff_utc')), t[0]))
     return out
 
 
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--max-pages', type=int, default=500,
+                    help='the page cap for one cycle; the rest are recorded as not_read with the reason')
     ap.add_argument('--pause', type=float, default=PAUSE_S)
     a = ap.parse_args(argv)
 
@@ -81,14 +104,19 @@ def main(argv):
     todo = targets(centre, ids)
     if a.limit:
         todo = todo[:a.limit]
-    print('looked at %d row(s) with a 365 game id and a venue or referee gap' % len(todo))
+    capped = todo[a.max_pages:]
+    todo = todo[:a.max_pages]
+    print('looked at %d row(s) with a 365 game id and a venue, referee or score gap (%d left for the next cycle by '
+          'the %d-page cap)' % (len(todo), len(capped), a.max_pages))
 
     reads, failed = {}, []
     for key, gid, why in todo:
         try:
             game = read_game(gid)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, OSError) as e:
-            failed.append({'match_key': key, 'game_365_id': gid, 'why': why, 'error': str(e)[:120]})
+            failed.append({'match_key': key, 'game_365_id': gid, 'why': why, 'error': str(e)[:120],
+                           'read_attempt': {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                                            'url': GAME % gid, 'outcome': 'failed'}})
             continue
         venue = game.get('venue') or {}
         officials = [o.get('name') for o in (game.get('officials') or []) if o.get('name')]
@@ -103,6 +131,9 @@ def main(argv):
                'officials_n': len(officials),
                'source': 'webws.365scores.com/web/game',
                'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+        # the attempt is recorded beside the value: a row that says "not known" and a row nobody tried to know are
+        # two different facts, and only one of them is a lane that stopped reading.
+        rec['read_attempt'] = {'at': rec['read_at_utc'], 'url': GAME % gid, 'outcome': 'read'}
         reads[key] = rec
         if a.pause:
             time.sleep(a.pause)
@@ -122,9 +153,13 @@ def main(argv):
         'counts': {'looked_at': len(todo), 'read': len(reads), 'failed': len(failed),
                    'venue_wanted': want_venue, 'venue_found': venue_hits,
                    'referee_wanted': want_ref, 'referee_found': ref_hits,
-                   'score_wanted': want_score, 'score_found': score_hits},
+                   'score_wanted': want_score, 'score_found': score_hits,
+                   'capped_out': len(capped), 'max_pages': a.max_pages},
         'reads': reads,
         'failed': failed,
+        # the fixtures the cap left for the next cycle: recorded, so the centre can say "a read is due" instead of
+        # publishing an empty cell with no reason.
+        'capped': [{'match_key': k, 'game_365_id': g, 'why': w, 'read_attempt': None} for k, g, w in capped],
     }
     with open(OUT, 'w', encoding='utf-8') as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)

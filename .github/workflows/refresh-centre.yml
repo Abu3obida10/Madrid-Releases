@@ -206,6 +206,11 @@ jobs:
             # detail lanes had the same shape. A builder that fails fails the run. If a step is not critical
             # enough to fail on, it does not belong in the lane.
             python3 scripts/backfill_scores.py
+            # Owner 2026-12-13 (parent): the venue and referee read lane existed and ran by hand, so nobody could
+            # see it stop - the same shape as the elgoal table that stood two days while every build was green. It
+            # runs here, before its consumer, under a page cap that puts the next 48 hours first. The build refuses
+            # a row that says "not known" and records no attempt, so a stopped lane is a red run, not a null cell.
+            python3 scripts/backfill_venue_referee_365.py --max-pages 500
             # Owner 2026-12-10 (parent): the centre applies pipeline/elgoal_weekly.json on every build and nothing
             # fetched it, so the table stood at 2026-12-09T22:16:00Z while every build was green. The reader runs
             # here, before its consumer, and one GET per attempt is the whole cost. A failed fetch does not fall

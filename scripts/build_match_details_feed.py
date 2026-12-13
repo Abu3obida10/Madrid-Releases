@@ -7516,10 +7516,16 @@ def details_reachability(index_rows, centre_keys, details_dir=None):
 
 
 def lineup_keys(lineup_dir=None):
-    """The fixture keys that have a lineup file, and how many files were read to say so."""
+    """The fixture keys that have a lineup file, the keys whose file states a starter, and the file count.
+
+    Owner 2026-12-13 (parent): a file existing is not a lineup. Measured on the 806 served documents that day:
+    275 finished matches carried no lineup and no reason, and every one of their lineup files exists with zero
+    rows on both sides - so the index said `has.lineups: true` about a block the document does not have, and the
+    reader was told nothing. The second set is the one `has` may be read from.
+    """
     if lineup_dir is None:
         lineup_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lineups')
-    keys, files = set(), 0
+    keys, with_rows, files = set(), set(), 0
     try:
         names = sorted(os.listdir(lineup_dir))
     except OSError:
@@ -7530,12 +7536,16 @@ def lineup_keys(lineup_dir=None):
         files += 1
         try:
             with open(os.path.join(lineup_dir, name), encoding='utf-8') as fh:
-                mk = json.load(fh).get('match_key')
+                doc = json.load(fh)
         except (OSError, ValueError):
             continue
-        if mk:
-            keys.add(mk)
-    return keys, files
+        mk = doc.get('match_key') if isinstance(doc, dict) else None
+        if not mk:
+            continue
+        keys.add(mk)
+        if any(((doc.get(side) or {}).get('rows')) for side in ('home', 'away')):
+            with_rows.add(mk)
+    return keys, with_rows, files
 
 
 def form_full_counts(docs):
@@ -11427,14 +11437,23 @@ def main():
     print('details_reachability: %d file(s) looked at, %d reachable from the centre, %d rekey, %d out of scope, '
           '%d unexplained' % (_reach['rows_looked_at'], _reach['reachable'], _reach['rekey'],
                               _reach['out_of_scope'], _reach['unexplained']))
-    _lineup_keys, _lineup_files = lineup_keys()
+    _lineup_keys, _lineup_with_rows, _lineup_files = lineup_keys()
     _lineups_stated = 0
     for _mk, _row in index_rows.items():
         _has = _row.get('has') if isinstance(_row.get('has'), dict) else {}
-        _has['lineups'] = _mk in _lineup_keys
+        _has['lineups'] = _mk in _lineup_with_rows
         _row['has'] = _has
         _lineups_stated += 1
-        if not _has['lineups'] and not ((_row.get('absent') or {}).get('lineups')):
+        if _has['lineups'] or (_row.get('absent') or {}).get('lineups'):
+            continue
+        if _mk in _lineup_keys:
+            # the file exists and states nobody: the source has no XI for this fixture, and the row says so instead
+            # of saying nothing. A block that is absent for a reason is not the same as a block nobody looked for.
+            _row.setdefault('absent', {})['lineups'] = 'no_starters_stated'
+            _row.setdefault('absent_reason', {})['lineups'] = (
+                'the lineup file for this fixture exists and states no starter on either side, so the source has '
+                'no XI for it; nothing was missed here')
+        else:
             _row.setdefault('absent', {})['lineups'] = 'not_probed'
             _row.setdefault('absent_reason', {})['lineups'] = (
                 'no lineup file for this fixture; nobody has read a lineup for it')
@@ -11633,6 +11652,23 @@ def main():
         _goals_filled = goals_from_the_centre(_doc, _centre_by_key.get(_mk))
         if _goals_filled:
             cleared += 1
+        # Owner 2026-12-13 (parent): a finished match with no lineup said nothing about it. Measured on the served
+        # set: 275 of them, and every one has a lineup file that states no starter - the source has no XI. The
+        # document now says that in the same write the absence is decided, never in a later pass.
+        if not ((_doc.get('lineups') or {}).get('home') or (_doc.get('lineups') or {}).get('away')):
+            _ab = _doc.get('absent') if isinstance(_doc.get('absent'), dict) else None
+            if _ab is not None and not _ab.get('lineups'):
+                if _mk in _lineup_with_rows:
+                    pass
+                elif _mk in _lineup_keys:
+                    _ab['lineups'] = 'no_starters_stated'
+                    _doc.setdefault('absent_reason', {})['lineups'] = (
+                        'the lineup file for this fixture exists and states no starter on either side, so the '
+                        'source has no XI for it; nothing was missed here')
+                else:
+                    _ab['lineups'] = 'not_probed'
+                    _doc.setdefault('absent_reason', {})['lineups'] = (
+                        'no lineup file for this fixture; nobody has read a lineup for it')
         _score_verdict = drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
         if _score_verdict == 'dropped':
             cleared += 1

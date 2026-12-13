@@ -43,18 +43,25 @@ class AnEmptyCellSaysWhetherAnyoneTried(unittest.TestCase):
         self.assertEqual((counts['stadium'], counts['referee']), (0, 0))
         self.assertNotIn('stadium_ar_absent', rows[0])
 
-    def test_an_empty_cell_with_no_state_fails_the_build(self):
+    # 2026-12-13 (parent): the owner overruled the shape of this guard, not its finding. A single contradicting
+    # row no longer stops the build - it is marked on the row and the run carries on - because two fixtures on 27
+    # and 29 December took the whole centre off the screen. The finding is still asserted here; the fatality moved
+    # to a pattern (see test_an_absence_conflict_is_recorded_not_fatal).
+    def test_an_empty_cell_with_no_state_is_marked_on_the_row(self):
         rows = [{'match_key': 'k', 'stadium_ar': None, 'referee_ar': None}]
-        with self.assertRaises(RuntimeError) as ctx:
-            b.refuse_an_absence_that_contradicts_the_attempt_record(rows)
-        self.assertIn('no state', str(ctx.exception))
+        n = b.refuse_an_absence_that_contradicts_the_attempt_record(rows)
+        self.assertEqual(n, 2)
+        self.assertIsNone(rows[0]['absence_conflicts'][0]['absent_says'])
 
-    def test_a_cell_that_says_nobody_read_it_while_a_read_is_recorded_fails_the_build(self):
-        rows = [{'match_key': 'k', 'referee_ar': None, 'referee_ar_absent': 'not_probed',
+    def test_a_cell_that_says_nobody_read_it_while_a_read_is_recorded_is_marked(self):
+        rows = [{'match_key': 'k', 'stadium_ar': 'استاد', 'referee_ar': None,
+                 'referee_ar_absent': 'not_probed',
                  'referee_ar_read_attempt': {'at': '2026-12-13T16:00:00Z', 'outcome': 'read'}}]
-        with self.assertRaises(RuntimeError) as ctx:
-            b.refuse_an_absence_that_contradicts_the_attempt_record(rows)
-        self.assertIn('says nobody read it', str(ctx.exception))
+        n = b.refuse_an_absence_that_contradicts_the_attempt_record(rows)
+        self.assertEqual(n, 1)
+        conflict = rows[0]['absence_conflicts'][0]
+        self.assertEqual(conflict['absent_says'], 'not_probed')
+        self.assertEqual(conflict['read_attempt_says']['outcome'], 'read')
 
     def test_the_filled_rows_pass_the_refusal(self):
         rows = [{'match_key': 'k', 'stadium_ar': None, 'referee_ar': None}]

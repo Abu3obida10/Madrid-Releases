@@ -3308,8 +3308,15 @@ def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=N
     return counts
 
 
-def refuse_an_absence_that_contradicts_the_attempt_record(rows):
-    """An empty field with no state, or one that says nobody read it while a read is on the row, fails the build."""
+def refuse_an_absence_that_contradicts_the_attempt_record(rows, budget=20):
+    """An empty field that contradicts its own read record is marked on the row; a pattern of them fails the run.
+
+    2026-12-13 (parent): this raised on the first bad row, so two fixtures on 27 and 29 December stopped the whole
+    centre - every fixture off the screen for a row that is itself the defect. A guard that halts the run over one
+    row is the defect. The contradiction is written on the row now (`absence_conflict`: what the absence says, what
+    the read record says, and when), the build carries on, and only a run whose count passes the budget fails - a
+    guard on the pattern, not on the row. Same shape as `score_conflict`.
+    """
     bad = []
     for rec in rows:
         for field, absent in (('stadium_ar', 'stadium_ar_absent'), ('referee_ar', 'referee_ar_absent')):
@@ -3317,14 +3324,22 @@ def refuse_an_absence_that_contradicts_the_attempt_record(rows):
                 continue
             state = str(rec.get(absent) or '').strip()
             attempt = rec.get(field + '_read_attempt') or {}
+            now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             if not state:
                 bad.append((rec.get('match_key'), field, 'no state'))
+                rec.setdefault('absence_conflicts', []).append(
+                    {'field': field, 'absent_says': None, 'read_attempt_says': attempt or None, 'at': now})
             elif attempt.get('at') and attempt.get('outcome') == 'read' and state in ('not_read', 'not_probed'):
                 # `not_read` covers a read that was due and failed, so only a successful read contradicts it
                 bad.append((rec.get('match_key'), field, 'says nobody read it, and a read is recorded'))
-    if bad:
-        raise RuntimeError('an empty field whose state does not match the read record: %s'
-                           % '; '.join('%s %s %s' % b for b in bad[:10]))
+                rec.setdefault('absence_conflicts', []).append(
+                    {'field': field, 'absent_says': state,
+                     'read_attempt_says': {'at': attempt.get('at'), 'outcome': attempt.get('outcome'),
+                                           'lane': attempt.get('lane')},
+                     'at': now})
+    if len(bad) > budget:
+        raise RuntimeError('%d empty field(s) contradict their read record, past the budget of %d: %s'
+                           % (len(bad), budget, '; '.join('%s %s %s' % b for b in bad[:10])))
     return len(bad)
 
 
@@ -10214,7 +10229,8 @@ def main(argv=None):
                    reads_computed=('stadium_ar', 'referee_ar'),
                    writes=('stadium_ar_absent', 'referee_ar_absent', 'stadium_ar_read_attempt',
                            'referee_ar_read_attempt'))
-    refuse_an_absence_that_contradicts_the_attempt_record(doc.get('matches') or [])
+    _absence_conflicts = refuse_an_absence_that_contradicts_the_attempt_record(doc.get('matches') or [])
+    doc.setdefault('counts', {})['absence_conflicts'] = _absence_conflicts
     pass_order.refuse_a_read_before_the_write()
     # القيم بعد البنية: الحارس بيقيس الوثيقة اللي كل الـpasses خلصت تعدّلها، مش وثيقة هتتغيّر بعده.
     summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)

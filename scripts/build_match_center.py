@@ -4785,6 +4785,8 @@ def commentator_provenance_line(rows):
     checked = [r for r in no_page if (r.get('commentator_provenance') or {}).get('name_checked_no_name')]
     confirmed = [r for r in named if (r.get('commentator_provenance') or {}).get('commentator_confirmed_by')]
     said = [r for r in named if (r.get('commentator_provenance') or {}).get('said_by')]
+    from_a_list = [r for r in named
+                   if (r.get('commentator_provenance') or {}).get('source_kind') == 'list_page']
     # The number that matters is not "how many have no page" - it is which
     # of the eight things is true about each one. A count nobody can act on is not a report; the states are.
     states = {}
@@ -4796,9 +4798,9 @@ def commentator_provenance_line(rows):
             states[st] = n
     breakdown = ' | '.join('%s %d' % (k, v) for k, v in states.items()) or 'no state written'
     return ('commentators: %d named | %d with a page and a read time | %d with no page (%d of them checked and '
-            'printed nobody) | %d confirmed by another page | %d with a named source\n'
+            'printed nobody) | %d confirmed by another page | %d with a named source | %d from a list page\n'
             'commentator pages: %s' % (len(named), len(with_page), len(no_page), len(checked), len(confirmed),
-                                        len(said), breakdown))
+                                        len(said), len(from_a_list), breakdown))
 
 
 def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
@@ -4913,6 +4915,16 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
             if prov.get('commentator_confirmed_by') != block:
                 prov['commentator_confirmed_by'] = block
                 changed += 1
+    # 2026-12-13: the page a name rests on says what kind of page it is. A weekly list, a channel guide and a
+    # scores index are not the fixture's own page, and a row that pointed at one read exactly like a row read off
+    # the fixture. The kind is derived here, after the join, so a page joined in this build is classified too.
+    kind = commentator_source_kind(prov.get('source_url'))
+    if prov.get('source_kind') != kind:
+        if kind:
+            prov['source_kind'] = kind
+        else:
+            prov.pop('source_kind', None)
+        changed += 1
     if changed or rec.get('commentator_provenance') is not prov:
         rec['commentator_provenance'] = prov
     return changed
@@ -4967,6 +4979,24 @@ def _ys_finished(rec):
     """A finished match whose own page is the ysscores one, the source the sampled finding covers."""
     return _host_of(rec.get('source_url') or '') == 'ysscores.com' and \
         str(rec.get('status') or '') == 'finished'
+
+
+COMMENTATOR_MATCH_PAGE_ID = re.compile(r'/(match|matches)/\d{4,}')
+
+
+def commentator_source_kind(url):
+    """'match_page' when the url is one fixture's page, 'list_page' when it is a page of many, None with no url.
+
+    2026-12-13: 55 of 329 named rows pointed their `source_url` at a page of many fixtures - a weekly list, a
+    channel guide, a scores index - and the row said nothing about it. A name read off the fixture's own page and
+    a name taken from a list are not the same claim, and a reader could not tell them apart. The kind is derived
+    from the url on every build rather than stored, so a row whose page is replaced cannot keep a stale kind: a
+    fixture page carries the fixture's own id in its path, a page of many does not.
+    """
+    u = (url or '').strip()
+    if not u:
+        return None
+    return 'match_page' if COMMENTATOR_MATCH_PAGE_ID.search(u) else 'list_page'
 
 
 COMMENTATOR_PAGE_STATES = (

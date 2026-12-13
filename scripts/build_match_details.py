@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from competition_display import display_ar  # noqa: E402
 import lineup_index_merge  # noqa: E402  this run's fields onto the index as it stands at the write
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import pitch_coords  # the card's pitch in one place: a unit square and swapped axes are converted at the write
 from stamp_fields import READ_CLOCK_FIELDS  # the read clock is not content: it must not move the write stamp
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -487,8 +488,7 @@ def match_page(mid, kickoff_utc=None):
             'starters': [{
                 'player_id': p.get('id'), 'shirt_number': p.get('shirtNumber'),
                 'position_id': p.get('positionId'),
-                'x': ((p.get('horizontalLayout') or {}).get('x')),
-                'y': ((p.get('horizontalLayout') or {}).get('y')),
+                **_pitch(p),
                 **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid, p.get('ccode'))} for p in (s.get('starters') or [])],
             'bench': [{
                 'player_id': p.get('id'), 'shirt_number': p.get('shirtNumber'),
@@ -496,6 +496,18 @@ def match_page(mid, kickoff_utc=None):
                 **name_block(p.get('name'), 'https://www.fotmob.com/match/%s' % mid, p.get('ccode'))} for p in (s.get('subs') or [])],
         }
     return out
+
+
+def _pitch(p):
+    """x/y in the card's contract (0..100, x across the width), or None for a coordinate that cannot be placed.
+
+    FotMob measures a unit square with the depth in x: handed to the card unchanged, a side is drawn transposed and
+    crushed against one edge. The conversion lives in pitch_coords and nowhere else (owner 2026-12-08), so this file
+    asks it instead of carrying its own arithmetic.
+    """
+    x, y = pitch_coords.normalise((p.get('horizontalLayout') or {}).get('x'),
+                                  (p.get('horizontalLayout') or {}).get('y'))
+    return {'x': x, 'y': y}
 
 
 def photo(pid):

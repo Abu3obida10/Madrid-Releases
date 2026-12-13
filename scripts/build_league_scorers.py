@@ -105,6 +105,17 @@ tn = {}
 for t in json.load(open(DL + 'team_crests.json'))['teams']:
     if t.get('ys_team_id') and t.get('name_ar'):
         tn[str(t['ys_team_id'])] = t['name_ar']
+# 2026-12-13 (parent): the crests map is keyed by ys_team_id and a scorer row carries only fotmob_team_id, so a
+# team outside that map keeps an empty name even when it is in a competition the centre carries - measured on the
+# served file: 15 rows in four cup competitions with no team_ar, none of their ids in the map. This map is the join
+# by fotmob id, beside the crests map rather than instead of it, and every name in it is the owner's.
+try:
+    _fotmob_names = (json.load(open(os.path.join(ROOT, 'data', 'team_names_fotmob_ar.json'))) or {}).get('teams') or {}
+except (OSError, ValueError):
+    _fotmob_names = {}
+for _tid, _name in _fotmob_names.items():
+    if _tid and _name:
+        tn.setdefault(str(_tid), _name)
 stop = False
 T0 = time.time()
 LAST = [0.0]

@@ -5529,6 +5529,61 @@ def settle_stadium(rec, pages=(), latin=None):
     return state
 
 
+REFEREE_REASON_BY_STATE = {
+    REFEREE_NOT_READ: 'no_source',
+    REFEREE_LATIN_ONLY: 'no_source',
+    'sources_read_none_named_one': 'no_source',
+    # the two states below are defined further down the file; the values are the contract either way
+    'removed_unwitnessed': 'name_not_witnessed',
+    'removed_generated': 'name_generated_not_published',
+}
+STADIUM_REASON_BY_STATE = {
+    STADIUM_NOT_READ: 'no_source',
+    STADIUM_PAGE_HAS_NONE: 'source_has_no_name',
+    LATIN_ONLY: 'arabic_name_not_published',
+    STADIUM_NOT_PUBLISHED: 'not_published',
+}
+
+
+def settle_absent_reasons(rows, quiet=False):
+    """Every absent field carries a reason. A blank reason reads as "nobody knows" when the truth is "not yet".
+
+    Owner 2026-12-13 (parent): measured on the served centre, 394 of the 504 rows with `referee_ar_absent` had no
+    `referee_ar_absent_reason` at all, and all 111 rows with `stadium_ar_absent` carried none. The state said what
+    the cell shows and nothing said why, so "the referee has not been appointed yet" and "no source has it" were
+    one blank to every reader - including the owner, whose complaint was that the match information is missing the
+    referee and the coaches.
+
+    A future fixture's referee is not a gap: an appointment lands 24-48 hours before kickoff, and measured on the
+    ten soonest upcoming rows with no referee, 365scores had one for 1 of 10. So a `not_read` state on a match that
+    has not started is `not_appointed_yet`, and the same state on a match that has finished is `no_source`. The
+    reason is written only where it is missing: a reason a lane already wrote is a decision and is left alone.
+    """
+    looked = filled = 0
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        if rec.get('referee_ar_absent'):
+            looked += 1
+            if not rec.get('referee_ar_absent_reason'):
+                state = str(rec.get('referee_ar_absent'))
+                reason = REFEREE_REASON_BY_STATE.get(state, 'no_source')
+                if state == REFEREE_NOT_READ and str(rec.get('status') or '') != 'finished':
+                    reason = 'not_appointed_yet'
+                rec['referee_ar_absent_reason'] = reason
+                filled += 1
+        if rec.get('stadium_ar_absent'):
+            looked += 1
+            if not rec.get('stadium_ar_absent_reason'):
+                rec['stadium_ar_absent_reason'] = STADIUM_REASON_BY_STATE.get(
+                    str(rec.get('stadium_ar_absent')), 'no_source')
+                filled += 1
+    if not quiet:
+        print('absent reasons: looked at %d absent field(s) · wrote a reason on %d · %d already carried one'
+              % (looked, filled, looked - filled))
+    return filled
+
+
 def _player_names(d):
     """Every name the details file gives a player, folded, for the guard that keeps a player out of the stadium."""
     out = set()
@@ -7314,6 +7369,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         doc['no_team_id'] = no_ids
     else:
         doc.pop('no_team_id', None)
+    # Owner 2026-12-13: every absent field carries a reason, written last so it covers every path that set a
+    # state - the referee line, the stadium line, and the rows carried from the published file.
+    settle_absent_reasons(out)
     doc['schema'] = prev_doc.get('schema') or 4
     doc['block'] = prev_doc.get('block') or 'match_center'
     # Owner 2026-12-13 (parent): the published file has to say how much it withheld, in the file, not only in the

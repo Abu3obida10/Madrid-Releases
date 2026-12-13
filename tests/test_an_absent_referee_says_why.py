@@ -1,0 +1,68 @@
+"""Every absent field says why it is absent.
+
+Owner 2026-12-13 (parent): 394 of the 504 rows whose `referee_ar_absent` was set carried no reason at all, and all
+111 rows whose `stadium_ar_absent` was set carried none. A blank reason made "the referee has not been appointed
+yet" and "no source has it" the same blank, so a reader could not tell a fixture that is simply early from a
+fixture whose referee was never found.
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import build_match_center as B
+
+
+def row(**kw):
+    base = {'match_key': '2026-12-20|20:00|ys:1|ys:2', 'status': 'not_started'}
+    base.update(kw)
+    return base
+
+
+class AnAbsentRefereeSaysWhy(unittest.TestCase):
+
+    def test_a_match_that_has_not_started_says_not_appointed_yet(self):
+        rows = [row(referee_ar_absent='not_read', status='not_started')]
+        B.settle_absent_reasons(rows, quiet=True)
+        self.assertEqual(rows[0]['referee_ar_absent_reason'], 'not_appointed_yet')
+
+    def test_a_finished_match_says_no_source(self):
+        rows = [row(referee_ar_absent='not_read', status='finished')]
+        B.settle_absent_reasons(rows, quiet=True)
+        self.assertEqual(rows[0]['referee_ar_absent_reason'], 'no_source')
+
+    def test_a_state_that_already_names_a_reason_is_left_alone(self):
+        rows = [row(referee_ar_absent='named_in_latin_only',
+                    referee_ar_absent_reason='no_arabic_name_in_source')]
+        B.settle_absent_reasons(rows, quiet=True)
+        self.assertEqual(rows[0]['referee_ar_absent_reason'], 'no_arabic_name_in_source')
+
+    def test_the_meaningful_states_are_not_flattened_into_not_appointed_yet(self):
+        rows = [row(referee_ar_absent='named_in_latin_only'),
+                row(referee_ar_absent='sources_read_none_named_one'),
+                row(referee_ar_absent='removed_unwitnessed')]
+        B.settle_absent_reasons(rows, quiet=True)
+        self.assertEqual([r['referee_ar_absent_reason'] for r in rows],
+                         ['no_source', 'no_source', 'name_not_witnessed'])
+
+    def test_a_stadium_absent_field_gets_a_reason_too(self):
+        rows = [row(stadium_ar_absent='not_read'),
+                row(stadium_ar_absent='page_has_no_stadium'),
+                row(stadium_ar_absent='named_in_latin_only')]
+        B.settle_absent_reasons(rows, quiet=True)
+        self.assertEqual([r['stadium_ar_absent_reason'] for r in rows],
+                         ['no_source', 'source_has_no_name', 'arabic_name_not_published'])
+
+    def test_a_present_field_gets_no_reason(self):
+        rows = [row(referee_ar='ماثيو كورليت', stadium_ar='سانتياغو برنابيو')]
+        B.settle_absent_reasons(rows, quiet=True)
+        self.assertNotIn('referee_ar_absent_reason', rows[0])
+        self.assertNotIn('stadium_ar_absent_reason', rows[0])
+
+    def test_it_says_how_many_fields_it_looked_at(self):
+        rows = [row(referee_ar_absent='not_read'), row(stadium_ar_absent='not_read'), row()]
+        self.assertEqual(B.settle_absent_reasons(rows, quiet=True), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

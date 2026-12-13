@@ -784,6 +784,81 @@ def resolve_goal_names(lane, fetch=fetch_game, sleep=0.3):
     return filled
 
 
+def fill_goal_names_from_centre(live, centre_path=None):
+    """Fill a goal event's missing player name from match_center.json, which already carries it.
+
+    Owner 2026-12-13 (parent): this is the second half of `resolve_goal_names`. That one asks the live source and
+    runs before the rows are merged into the file; this one runs after the merge, on the rows that ship, and asks
+    the centre - the file that has the name for 337 of 373 finished matches. An event is filled only when exactly
+    one centre goal sits at the same minute on the same side, so a name is never guessed between two goals in one
+    minute. Everything it cannot fill carries a reason, because a name that is missing with no reason is
+    indistinguishable from a pass that never ran - which is what 582 nameless goals with no reason turned out to be.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = centre_path or os.path.join(root, 'match_center.json')
+    try:
+        with open(path, encoding='utf-8') as fh:
+            centre = (json.load(fh) or {}).get('matches') or []
+    except (OSError, ValueError) as e:
+        print('goal names from centre: match_center.json unreadable (%s) - nothing filled' % e)
+        return 0
+    bykey = {}
+    for c in centre:
+        if not isinstance(c, dict):
+            continue
+        for k in [c.get('match_key')] + list(c.get('legacy_keys') or []):
+            if k:
+                bykey.setdefault(str(k), c)
+    looked = filled = no_centre = no_minute = no_goal = ambiguous = unnamed = 0
+    for key, m in (live.get('matches') or {}).items():
+        if not isinstance(m, dict):
+            continue
+        evs = [e for e in (m.get('events') or []) if isinstance(e, dict) and e.get('type') == 'goal'
+               and not (e.get('player_name') or e.get('player'))]
+        if not evs:
+            continue
+        looked += len(evs)
+        c = bykey.get(str(key))
+        if c is None:
+            for e in evs:
+                e.setdefault('name_missing_reason', 'match_not_in_centre')
+            no_centre += len(evs)
+            continue
+        sc = c.get('scorers') or {}
+        for e in evs:
+            side, minute = e.get('team'), e.get('minute')
+            if side not in ('home', 'away') or minute is None:
+                e.setdefault('name_missing_reason', 'no_side_or_minute')
+                no_minute += 1
+                continue
+            cands = [g for g in (sc.get(side) or [])
+                     if isinstance(g, dict) and g.get('minute') is not None and int(g['minute']) == int(minute)]
+            if not cands:
+                e.setdefault('name_missing_reason', 'no_goal_at_that_minute_in_centre')
+                no_goal += 1
+                continue
+            if len(cands) > 1:
+                e.setdefault('name_missing_reason', 'ambiguous_in_minute_in_centre')
+                ambiguous += 1
+                continue
+            nm = cands[0].get('player') or cands[0].get('player_name_ar')
+            if not nm:
+                e.setdefault('name_missing_reason', 'centre_goal_has_no_name')
+                unnamed += 1
+                continue
+            e['player_name'] = nm
+            e['player'] = nm
+            if cands[0].get('photo'):
+                e['player_photo'] = cands[0]['photo']
+            e['name_state'] = 'resolved'
+            e['name_source'] = 'match_center scorers'
+            filled += 1
+    print('goal names from centre: looked at %d unnamed goal(s) · filled %d · match not in centre %d · '
+          'no side or minute %d · no goal at that minute %d · ambiguous in minute %d · centre goal has no name %d'
+          % (looked, filled, no_centre, no_minute, no_goal, ambiguous, unnamed))
+    return filled
+
+
 def append_missing(live, lane, now_iso, channel_rows):
     """Append a row for a lane tick dated today or yesterday whose key the file does not already carry.
 
@@ -1697,6 +1772,14 @@ def main():
     append_missing(live, lane, now, _chrows)
     preseed_upcoming(live, now, _chrows)
     n = apply_lane(live, lane, now)
+    drop_unfed_preseed(live, now)
+    # Owner 2026-12-13 (parent): `resolve_goal_names` above asks the 365scores game payload, and it runs on the
+    # lane payload before append_missing and apply_lane put rows into the file - so a goal whose name arrives after
+    # that point is never asked about again, and stays `name_state: pending` for good. Measured that night: 582 of
+    # 926 goal events carried no name across 190 matches, every one of them in a match already at FT, and not one
+    # carried a `name_missing_reason` - which is how a reader knows the resolver never looked. The centre carries the
+    # name for 337 of 373 finished matches, so the second pass asks the file the app already trusts.
+    fill_goal_names_from_centre(live)
     drop_unfed_preseed(live, now)
     # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
     # the live lane onto a card by that triple, and match_live's keys are a different string shape from

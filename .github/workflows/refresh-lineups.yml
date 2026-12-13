@@ -77,7 +77,10 @@ permissions:
 jobs:
   shards:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 2026-12-13 (parent): measured 8-12 minutes (49137396153: 16:58:14 -> 17:10:00 = 11.8 min; 49136600590 was
+    # running 7.8 min before it was superseded). 20 minutes leaves room for one slow source without letting a hung
+    # run hold the `lineups-near-kickoff` group for an hour.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       # 2026-12-12: this lane stood still from 15:57Z to 23:40Z - fifteen cycles - and nothing said so. The

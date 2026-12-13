@@ -6,12 +6,18 @@ nothing in this repository passes --enforce to it. So it printed its own failure
 life, and the run it was added to went green on a defect it had just named. That is not a guard that reports; it is
 a guard that is off, and the flag reads like a deliberate setting.
 
+2026-12-13 (parent): this counter said `3 (of 3)` and was wrong in two ways. It looked for the read shape
+`if args.enforce`, so a guard that reads its flag through a parameter - `compare(..., strict=a.strict)` in
+field_set_guard.py - was invisible and never counted. And a script that declares `--enforce` and no longer reads it
+at all is not a gate, it is a leftover flag; counting it as a gate inflates the number with a guard that is
+actually running. Both are fixed here: a gate is a declared store_true flag on a gate name that the code reads
+anywhere (`.enforce`, `.strict`, `.gate`), and a declared flag that nothing reads is reported as `dead`, not as off.
+
 A guard may not depend on an optional flag. What may be skipped is skipped with a written reason on the row, in a
 data file, where a reader can see it - not by not switching the guard on.
 
-This prints every script that gates its exit code on a flag, and whether anything in this repository ever passes
-that flag to that script. The number is `guards_gated_behind_an_unset_flag`, and it is the whole point: a report
-mode that is only ever a report mode is a guard nobody is running.
+This exits 1 when any gate is never switched on. The number is `guards_gated_behind_an_unset_flag`, and it is the
+whole point: a report mode that is only ever a report mode is a guard nobody is running.
 """
 import argparse
 import json
@@ -20,8 +26,9 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GATE = re.compile(r'if\s+args\.(enforce|strict|gate)\b')
-DECLARED = re.compile(r"add_argument\(\s*['\"]--(enforce|strict|gate)['\"]")
+GATE_NAMES = ('enforce', 'strict', 'gate')
+DECLARED = re.compile(r"add_argument\(\s*['\"]--(%s)['\"]" % '|'.join(GATE_NAMES))
+DOCSTRING = re.compile(r'""".*?"""|\'\'\'.*?\'\'\'', re.S)
 
 
 def _texts():
@@ -44,8 +51,21 @@ def _texts():
     return out
 
 
+def _read(code, flag):
+    """Is the flag actually read anywhere - args.x, a.x, opts.x, getattr(ns, 'x')?"""
+    if re.search(r'\.%s\b' % flag, code):
+        return True
+    if re.search(r"""getattr\(\s*[\w.]+\s*,\s*['"]%s['"]""" % flag, code):
+        return True
+    return False
+
+
 def gated(scripts_dir=None, texts=None):
-    """[{script, flag, invoked, invoked_with_flag}] for every guard whose exit code depends on a flag."""
+    """[{script, flag, invoked, invoked_with_flag, kind}] for every script that declares a gate flag.
+
+    kind is 'gate' when the code reads the flag (its exit code can depend on it) and 'dead' when it is declared and
+    never read - a leftover flag, not a switch.
+    """
     texts = texts if texts is not None else _texts()
     scripts_dir = scripts_dir or os.path.join(ROOT, 'scripts')
     out = []
@@ -60,12 +80,12 @@ def gated(scripts_dir=None, texts=None):
             continue
         # the docstring of this very script quotes the pattern it looks for, and a guard that counts itself is a
         # guard nobody believes: the search runs on the code with the docstrings taken out.
-        code = re.sub(r'""".*?"""', '', src, flags=re.S)
-        flags = set(GATE.findall(code)) | set(DECLARED.findall(code))
-        flags &= set(GATE.findall(code))
-        if not flags:
+        code = DOCSTRING.sub('', src)
+        declared = set(DECLARED.findall(code))
+        if not declared:
             continue
-        for flag in sorted(flags):
+        for flag in sorted(declared):
+            kind = 'gate' if _read(code, flag) else 'dead'
             invoked = with_flag = 0
             for rel, text in texts.items():
                 if rel.endswith(name):
@@ -80,29 +100,52 @@ def gated(scripts_dir=None, texts=None):
                     if '--' + flag in block:
                         with_flag += 1
             out.append({'script': name, 'flag': '--' + flag, 'invoked': invoked,
-                        'invoked_with_flag': with_flag})
+                        'invoked_with_flag': with_flag, 'kind': kind})
     return out
+
+
+def _invoked_in_guards_yml(texts):
+    """How many distinct scripts guards.yml names - the denominator the report is honest about."""
+    names = set()
+    for rel, text in texts.items():
+        if not rel.endswith(os.path.join('workflows', 'guards.yml')):
+            continue
+        for line in text.splitlines():
+            if line.strip().startswith('#'):
+                continue
+            m = re.search(r'(scripts/[\w./-]+\.py)', line)
+            if m:
+                names.add(m.group(1))
+    return len(names)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--json', action='store_true')
     args = ap.parse_args(argv)
-    rows = gated()
-    off = [r for r in rows if not r['invoked_with_flag']]
+    texts = _texts()
+    rows = gated(texts=texts)
+    gates = [r for r in rows if r['kind'] == 'gate']
+    dead = [r for r in rows if r['kind'] == 'dead']
+    off = [r for r in gates if not r['invoked_with_flag']]
+    invoked = _invoked_in_guards_yml(texts)
     if args.json:
-        print(json.dumps({'rows_looked_at': len(rows), 'gated': rows, 'off': off,
+        print(json.dumps({'rows_looked_at': len(gates), 'invoked_in_guards_yml': invoked, 'gated': gates,
+                          'dead_flags': dead, 'off': off,
                           'guards_gated_behind_an_unset_flag': len(off)}, ensure_ascii=False, indent=1))
-        return 0
-    print('guards_gated_behind_an_unset_flag %d (of %d guard(s) that gate on a flag, %d looked at)'
-          % (len(off), len(rows), len(rows)))
+        return 1 if off else 0
+    print('guards_gated_behind_an_unset_flag %d (of %d guard(s) that gate on a flag, %d script(s) invoked in '
+          'guards.yml, %d looked at)' % (len(off), len(gates), invoked, len(gates)))
     for r in off:
         print('  OFF %s: %s is never passed to it (%d invocation(s), 0 with the flag)'
               % (r['script'], r['flag'], r['invoked']))
-    for r in rows:
+    for r in gates:
         if r['invoked_with_flag']:
             print('  ok  %s: %s passed on %d invocation(s)' % (r['script'], r['flag'], r['invoked_with_flag']))
-    return 0
+    for r in dead:
+        print('  dead %s: %s is declared and never read - a leftover flag, not a switch'
+              % (r['script'], r['flag']))
+    return 1 if off else 0
 
 
 if __name__ == '__main__':

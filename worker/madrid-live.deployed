@@ -295,12 +295,20 @@ function mlDelayedTick(t){ if(!t) return false; return String(t.status||'').toLo
    45', each read 4 min earlier (read_at_utc 13:06Z). A dead feed is a read nobody refreshed for many minutes, so the
    band tests the READ age now, and a row with no read stamp at all counts as dead. 30 min is 7 missed re-reads at the
    observed cadence; the parent accepted it as one constant. */
-const KICKOFF_AGE_UNKNOWN_MIN=180;
+/* 2026-12-13 (parent 22:57Z): 180 -> 210. A live claim may not outlive this many minutes after kickoff, and the
+   parent set the bound at 3.5 h: the longest a match can run - 90+15+90 with stoppage, or 120 plus a shootout -
+   plus a margin. It is a bound on the game, not a fact any source gives us, so the number lives here and every
+   place that means "this match is over" reads it. */
+const KICKOFF_AGE_UNKNOWN_MIN=210;
 /* 2026-12-13 (parent 19:52Z): the number the app itself calls fresh, named once here so the lane that writes the
    document and the screen that reads it cannot decide freshness by two different numbers. It is
    LiveMatch.kt MINUTE_MAX_AGE_SECONDS, and scripts/lane_blocked.py carries the same value for the Python side; a
    test compares the two, so a change in one that misses the other turns the suite red. */
 const LANE_GATE_S=120;
+/* 2026-12-13 (parent 22:57Z): "live" needs two conditions and a row that breaks either one is not live - its last
+   read is under LIVE_READ_MAX_MIN minutes old, and its kickoff is under KICKOFF_AGE_UNKNOWN_MIN minutes ago. This
+   window was 30 written inline twice in __effStatus and 60 in the tick guard: three spellings of one word. */
+const LIVE_READ_MAX_MIN=30;
 const KICKOFF_AGE_STALE_UNKNOWN_MIN=90;
 const KICKOFF_AGE_DEAD_READ_MIN=30;
 const KICKOFF_AGE_UNKNOWN_TEXT='\u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641 \u2014 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0644\u062d\u0638\u064a\u0629 \u0648\u0642\u0641\u062a\u060c \u0648\u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u0622\u062e\u0631 \u0645\u0627 \u0627\u062a\u0642\u0631\u0623';
@@ -510,12 +518,12 @@ export class Hub{
       }catch(e){
         const __m=String((e&&e.stack)||(e&&e.message)||e).slice(0,300);
         this.st.err.push({t:Date.now(),ch:'live_ticks',e:__m.slice(0,60)});
-        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {live_rows:__lv.length,live_rows_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
+        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
       }
     }
     if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {live_rows:__lv.length,live_rows_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,live_n_all:this.st.liveNAll??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
     // path the DO did not know, under a JSON content-type - so a missing file was a silent success for anything
     // that only read the status code, and a JSON parse error for anything that read the body. The root keeps a
@@ -548,7 +556,7 @@ export class Hub{
       // release, alpha25/alpha26, preview-*, live-score-from-lane, match-details-lane, standings-wip) - so the
       // honest change is removal, not a second meaning for the same word. Freshness has its own fields: `stale`,
       // `score_read_age_s`, `read_at_utc`, and `stale` already says so for a live row past 180 s.
-      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__effStatus(m,now),status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st); const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__effStatus(m,now,k),status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st); const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -619,7 +627,6 @@ export class Hub{
        296.6 min (2026-12-12|17:30|ys:101918|ys:101916, 0-1 at 53') had fallen out of the poll and kept its status forever.
        60 min is 1.45x the lane ceiling and 1.8x the observed max, and catches that row 7x over. A row with no read at all
        (built from the schedule) is skipped here - it has its own 120 min rule above. */
-    const LIVE_READ_MAX_MIN=60;
     { const __g={stale_live:0,keys:[]};
       for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
         const __s=String(__r.status||'').toUpperCase();
@@ -636,21 +643,28 @@ export class Hub{
            windows apply now, and the row that trips the kickoff one carries its kickoff age so /debug shows why. */
         const __age=isNaN(__t)?null:(now-__t)/60000;
         const __kAge=mlKickAgeMin(__k,now);
-        const __byRead=(__age!=null&&__age>LIVE_READ_MAX_MIN);
-        const __byKick=(__kAge!=null&&(__kAge>=KICKOFF_AGE_UNKNOWN_MIN||(__kAge>=KICKOFF_AGE_STALE_UNKNOWN_MIN&&__age!=null&&__age>=KICKOFF_AGE_DEAD_READ_MIN)));
+        const __byRead=(__age==null||__age>LIVE_READ_MAX_MIN);
+        const __byKick=(__kAge!=null&&__kAge>=KICKOFF_AGE_UNKNOWN_MIN);
         if(!__byRead&&!__byKick) continue;
+        /* 2026-12-13 (parent 22:57Z): this wrote `unknown` into the row. It does not any more - a row nobody re-read
+           is not a row we know is over, and turning it into a status the screen shows was the lie the parent banned.
+           The row keeps the word it has, says the read is stale, and the retirement pass below decides what a row
+           that is genuinely not known any more becomes. */
         __r.live_read_age_min=(__age==null?null:Math.round(__age)); __r.kickoff_age_min=(__kAge==null?null:Math.round(__kAge));
-        __r.stale_status_was=__r.status;
-        __r.status='unknown'; __r.status_source=(__byKick?'kickoff_age_guard':'stale_guard'); __r.minute=null; __r.minute_text=null; __r.stale=true;
-        __r.status_note=(__byKick?(__kAge>=KICKOFF_AGE_UNKNOWN_MIN?('kickoff '+Math.round(__kAge)+' min ago, no read that moved it'):('kickoff '+Math.round(__kAge)+' min ago, last read '+Math.round(__age==null?0:__age)+' min ago')):__r.status_note);
-        __r.status_text=(__byKick?KICKOFF_AGE_UNKNOWN_TEXT:'غير معروف — آخر قراءة أقدم من '+LIVE_READ_MAX_MIN+' دقيقة');
-        __g.stale_live++; if(__byKick) __g.kick_live=(__g.kick_live||0)+1;
+        __r.read_stale=true; __r.stale_source=(__byKick?'kickoff_age_guard':'stale_guard'); __g.read_stale_n=(__g.read_stale_n||0)+1;
         if(__g.keys.length<10) __g.keys.push(__k+' @'+(__age==null?'?':Math.round(__age))+'m ko'+(__kAge==null?'?':Math.round(__kAge))+'m'); }
+      /* 2026-12-13 (parent 22:57Z): UNKNOWN is never published - "we do not know" on the screen is a match the user
+         reads as real. A row that is not live any more is `finished` when we have a score, with score_stale true
+         because that score is the last one read, and it leaves the document when we have none. One pass, and it
+         matches both spellings: this worker has written UNKNOWN and unknown. */
+      const __ret=__retireUnknown(ms,now);
+      __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published=__ret.unknown_published;
+      if(__ret.unknown_published){ __g.ok=false; this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;
       const __sig=__g.keys.join(',');
-      if(__g.stale_live&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
-        this.st.err.push({t:now,ch:'live',e:'live claim -> unknown: '+__g.stale_live+' row(s), '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
-      if(!__g.stale_live) this.st.tickGuardSig=''; }
+      if(__g.read_stale_n&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
+        this.st.err.push({t:now,ch:'live',e:'live row unread for over '+LIVE_READ_MAX_MIN+' min: '+__g.read_stale_n+' row(s), '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
+      if(!__g.read_stale_n) this.st.tickGuardSig=''; }
     this.decorate(ms,now,wantDetail);
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
     const __sr=mlSourceRead(this.st); const out={schema:1,build:'v109',source_read_utc:__sr.utc,source_read_ok:__sr.ok,/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
@@ -661,7 +675,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          egress, measured 17:10Z-18:08Z, with the first attempt after every pause challenged again), and which
          in-play rows are already past the gate. `known` is never false here: this worker holds the pause and the
          counter it is reporting. */
-      lane_blocked:{known:true,blocked:(this.st.ysPause||0)>now,until_utc:(this.st.ysPause||0)>now?new Date(this.st.ysPause).toISOString().replace(/\.\d{3}Z$/,'Z'):null,challenges:(this.st.ysChalN||0),detections_this_hour:((this.st.detH||{}).n||0),egress:'worker'},
+      ys_verify_blocked:{known:true,blocked:(this.st.ysPause||0)>now,until_utc:(this.st.ysPause||0)>now?new Date(this.st.ysPause).toISOString().replace(/\.\d{3}Z$/,'Z'):null,challenge_step:this.st.ysChalStep||0,note:'this is the ysscores page check, not the score lane'},lane_blocked:{known:true,blocked:(this.st.ysPause||0)>now,until_utc:(this.st.ysPause||0)>now?new Date(this.st.ysPause).toISOString().replace(/\.\d{3}Z$/,'Z'):null,challenges:(this.st.ysChalN||0),detections_this_hour:((this.st.detH||{}).n||0),egress:'worker'},
       live_rows:(()=>{const IN_PLAY=['LIVE','HT','1H','2H','ET','P'];let n=0,past=0;for(const k in ms){const r=ms[k]||{};if(!IN_PLAY.includes(String(r.status||'').toUpperCase()))continue;n++;const at=r.read_at_utc?Date.parse(r.read_at_utc):NaN;if(!(at>0)||now-at>LANE_GATE_S*1000)past++;}return{gate_s:LANE_GATE_S,in_play:n,past_gate:past};})(),
       matches:ms}; if(inclOff) out.off_list=off; if(wantDetail&&this.dtUp) out.upcoming=this.dtUp; return out;
   }
@@ -728,8 +742,20 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
              to protect exactly that case, and it did not apply to the most important one. Inside a live window the
              challenge pauses 5 minutes like the ladder; outside it the 12 hours stands, because asking again from the
              same egress is what keeps the bot layer classifying it. */
+          /* 2026-12-14 (parent 01:43 Cairo): a challenge no longer jails the lane. The 12 h pause was measured at
+             23:31:41Z (challenge #164) and it ran to 11:31Z - through the whole of the next morning's first live
+             window - so the parent replaced it with a ladder: 30 s, 1, 2, 4, 8 min, capped at 8, and only a 200
+             resets it. The risk is written down rather than argued with: asking again from the same egress IP is
+             what keeps the bot layer classifying it, so a retry every 8 minutes may hold the classification longer
+             than one long silence would. That is the parent's call and it is made.
+             What this pause does NOT do, and never did: freeze a row or write `delayed`. `ysPause` is read only in
+             this verification function - the score and status path (detailTick and the ticks) never reads it - so a
+             match keeps updating while the ys page check waits. */
           const _chalLive=!!st.active;
-          st.ysPause=now+(_chalLive?5*60e3:12*3600e3);
+          const _chalLadder=[30e3,60e3,120e3,240e3,480e3];
+          st.ysChalStep=(st.ysChalStep||0)+1;
+          const _chalWait=_chalLadder[Math.min(st.ysChalStep-1,_chalLadder.length-1)];
+          st.ysPause=now+_chalWait;
           /* 2026-12-13 (parent 05:33Z): the latch below wrote one line for the FIRST challenge of the process and
              nothing for every one after it, so the deploy at 10:05Z cleared the inherited pause and the challenge
              five minutes later re-armed it for twelve hours with no line anywhere - measured at 10:10:01.935Z, the
@@ -738,7 +764,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
              it. Same decision, same pause, one line per attempt that hits a challenge - and there is at most one
              such attempt per pause, because the next call returns early while the pause stands. */
           st.ysChallenge=1; st.ysChalN=(st.ysChalN||0)+1;
-          st.err.push({t:now,ch:'ys_url',e:'challenge_detected #'+st.ysChalN+': Cloudflare challenge on the worker egress, ys verification paused '+(_chalLive?'5 min (a tracked fixture is in its live window)':'12 h')+' and not retried until then | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')});
+          st.err.push({t:now,ch:'ys_url',e:'challenge_detected #'+st.ysChalN+': Cloudflare challenge on the worker egress, ys verification paused '+Math.round(_chalWait/1000)+' s (step '+st.ysChalStep+(_chalLive?', a tracked fixture is in its live window':'')+') and retried after that | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')});
           return;
         }
         st.ysBlock=(st.ysBlock||0)+1;
@@ -751,7 +777,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         return;
       }
       const html=(res.status===200)?await res.text():'';
-      if(res.status===200){ st.ysBlock=0; st.ysChallenge=0; } // a page that answers clears the ladder and the challenge latch
+      if(res.status===200){ st.ysBlock=0; st.ysChallenge=0; st.ysChalStep=0; } // a page that answers clears the ladder and the challenge latch
       const ok=res.status===200&&new RegExp('/team/'+target.home+'(?![0-9])').test(html)&&new RegExp('/team/'+target.away+'(?![0-9])').test(html);
       st.ysu[target.id]={ok,url:res.url||url,at:now,status:res.status,why:ok?'team_links':(res.status!==200?'http '+res.status:'team_links_missing'),match_key:target.key};
       if(!ok) st.err.push({t:now,ch:'ys_url',e:target.id+' rejected: '+(res.status!==200?'http '+res.status:'team links missing')});
@@ -1005,7 +1031,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         __r.minute=null; __r.minute_text=null; __r.stale=true; __r.score_is_current=false;
         __r.status_text=KICKOFF_AGE_UNKNOWN_TEXT;
         __kn++; }
-      this.st.kickGuardN=__kn; }
+      this.st.kickGuardN=__kn;
+      const __retMl=__retireUnknown(rows,now);
+      this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published};
+      if(__retMl.unknown_published) this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_published+' row(s) of match_live'}); }
     const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
     const stale_ms=lastOk?now-lastOk:null;
     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
@@ -2276,7 +2305,28 @@ const __LV_REPO_FILES = new Set(["waaz.json","player_names_ar.json","competition
      status365 LIVE/HT with no read for 30 min    -> UNKNOWN
      no status365, status LIVE/HT, no read 30 min -> UNKNOWN
    `status365` is left exactly as it is, so the last thing the source said is still on the row. */
-function __effStatus(m,now){
+/* 2026-12-13 (parent 22:57Z): UNKNOWN is never published - "we do not know" on the screen is a match the user reads as
+   real. A row that is not live any more is `finished` when we have a score, with score_stale true because that score
+   is the last one read, and it leaves the document when we have none. One function, both documents (live_ticks and
+   match_live) and both spellings, because this worker has written UNKNOWN and unknown.
+   rows: an array, or a key->row object. Returns the counts the caller publishes. */
+function __retireUnknown(rows,now){
+  let finished=0,dropped=0;
+  const keys=Array.isArray(rows)?null:Object.keys(rows||{});
+  const list=Array.isArray(rows)?rows:(keys||[]).map(k=>rows[k]);
+  const dropIdx=[];
+  for(let i=0;i<list.length;i++){ const r=list[i]; if(!r||typeof r!=='object') continue;
+    if(String(r.status||'').toUpperCase()!=='UNKNOWN') continue;
+    r.minute=null; r.minute_text=null; r.status_text=null;
+    if(typeof r.home_goals==='number'&&typeof r.away_goals==='number'){
+      r.stale_status_was=r.status; r.status='finished'; r.score_stale=true; r.status_source='out_of_live_with_score'; finished++;
+    } else { dropIdx.push(i); dropped++; } }
+  if(keys){ for(const i of dropIdx) delete rows[keys[i]]; }
+  else { for(const i of dropIdx.slice().reverse()) rows.splice(i,1); }
+  const after=Array.isArray(rows)?rows:(Object.keys(rows||{}).map(k=>rows[k]));
+  return {finished,dropped,unknown_published:after.filter(r=>String((r&&r.status)||'').toUpperCase()==='UNKNOWN').length};
+}
+function __effStatus(m,now,k){
   const s365=String((m&&m.status365)||'').toUpperCase();
   const cur=String((m&&m.status)||'').toUpperCase();
   /* 2026-12-13 (todo-01M9D77XMR9THVSZVRFS5SMB32): a terminal status word and a text that says the match was suspended,
@@ -2287,9 +2337,15 @@ function __effStatus(m,now){
   const __held=/(suspend|postpon|cancel|aband|delay|تأجيل|معلق|مؤجل)/.test(__txt);
   if(__held&&['FT','AET','PEN'].includes(s365)) return 'UNKNOWN';
   if(['FT','AET','PEN'].includes(s365)) return s365;
-  const age=(now||Date.now())-((m&&(m.lastSeenAt||m.minute_at))||0);
-  if((s365==='LIVE'||s365==='HT')&&age>30*60e3) return 'UNKNOWN';
-  if(!s365&&(cur==='LIVE'||cur==='HT')&&age>30*60e3) return 'UNKNOWN';
+  /* 2026-12-13 (parent 22:57Z): a live claim ends on the MATCH, not on the read. The read age used to turn a live row
+     into UNKNOWN after 30 minutes - and the read lane's own ceiling is 41.3 min per hourly pass, so a match being
+     played could be demoted between two reads. Measured 22:11Z: the six rows that were genuinely live carried reads
+     15.7-33.3 min old. A row we have not re-read keeps its status word and carries read_stale from the guard; only
+     KICKOFF_AGE_UNKNOWN_MIN minutes past kickoff makes it over, and then it is finished with the score we have, or it
+     leaves the document. */
+  const __ka=mlKickAgeMin(k,now);
+  if((s365==='LIVE'||s365==='HT'||(!s365&&(cur==='LIVE'||cur==='HT')))&&__ka!=null&&__ka>=KICKOFF_AGE_UNKNOWN_MIN)
+    return ((m&&typeof m.h==='number'&&typeof m.a==='number')?'FT':'UNKNOWN');
   return s365||(m&&m.status);
 }
 

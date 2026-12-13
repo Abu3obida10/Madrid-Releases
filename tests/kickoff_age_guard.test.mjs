@@ -11,17 +11,20 @@ const end = payload.indexOf('async function __lvDerivedCentre', start);
 assert.ok(start > 0 && end > start, 'the kickoff-age helpers are missing from the payload');
 const H = new Function(payload.slice(start, end) + '; return {mlKickAgeMin, mlKickoffVerdict, mlReadAgeMin, __rangeCheckRow, RANGE_RULES, KICKOFF_AGE_UNKNOWN_TEXT, KICKOFF_AGE_UNKNOWN_MIN, KICKOFF_AGE_STALE_UNKNOWN_MIN, KICKOFF_AGE_DEAD_READ_MIN};')();
 
-const effStart = payload.indexOf('function __effStatus(m,now){');
+const effStart = payload.indexOf('function __effStatus(m,now,k){');
 const effEnd = payload.indexOf('\n}\n', effStart);
 assert.ok(effStart > 0 && effEnd > effStart, '__effStatus is missing from the payload');
-const __effStatus = new Function(payload.slice(effStart, effEnd + 3) + '; return __effStatus;')();
+// __effStatus reads mlKickAgeMin and the kickoff bound, so it is compiled with the helpers above it rather than on its own
+const __effStatus = new Function(payload.slice(start, end) + '\n' + payload.slice(effStart, effEnd + 3) + '; return __effStatus;')();
 
 const at = (s) => Date.parse(s);
 const now = at('2026-12-13T13:10:00Z');
 const readAgo = (min) => ({ status: 'LIVE', read_at_utc: new Date(now - min * 60e3).toISOString() });
 
 // the thresholds, and the parent's 30 for a dead read
-assert.equal(H.KICKOFF_AGE_UNKNOWN_MIN, 180);
+/* 2026-12-13 (parent 22:57Z): 180 -> 210. A live claim may not outlive 3.5 h past kickoff - the longest a match can
+   run plus a margin - and the parent set that bound, so this is the number the test pins. */
+assert.equal(H.KICKOFF_AGE_UNKNOWN_MIN, 210);
 assert.equal(H.KICKOFF_AGE_STALE_UNKNOWN_MIN, 90);
 assert.equal(H.KICKOFF_AGE_DEAD_READ_MIN, 30);
 
@@ -48,8 +51,10 @@ assert.equal(H.mlKickoffVerdict('2026-12-13|10:30|ys:1569|ys:7800', readAgo(4), 
 // band, which read "we never read this" as "the read died".
 assert.equal(H.mlKickoffVerdict('2026-12-13|10:30|ys:1|ys:2', { status: 'LIVE' }, now), null, 'no read stamp is not a dead feed');
 assert.ok(H.mlKickoffVerdict('2026-12-13|07:30|ys:1|ys:2', { status: 'LIVE' }, now), 'past 180 min the rule still applies with no read');
-assert.equal(H.mlKickoffVerdict('2026-12-13|10:11|ys:1|ys:2', readAgo(0.5), now), null);
-assert.ok(H.mlKickoffVerdict('2026-12-13|10:10|ys:1|ys:2', readAgo(0.5), now));
+// the kickoff bound is 210 min now (parent 22:57Z): 209 min past kickoff with a fresh read is still inside it, and
+// 210 is past it. The old boundary at 180 is no longer the rule.
+assert.equal(H.mlKickoffVerdict('2026-12-13|09:41|ys:1|ys:2', readAgo(0.5), now), null);
+assert.ok(H.mlKickoffVerdict('2026-12-13|09:40|ys:1|ys:2', readAgo(0.5), now));
 // 6. a key with no kickoff time (a hash key) is not judged on age
 assert.equal(H.mlKickAgeMin('h:abc123', now), null);
 assert.equal(H.mlKickoffVerdict('h:abc123', { status: 'LIVE' }, now), null);
@@ -63,9 +68,17 @@ assert.equal(H.KICKOFF_AGE_UNKNOWN_TEXT, 'غير معروف — القراءة �
   assert.ok(pass > 0 && channels > 0 && pass > channels, 'the pass must run after the channel overlay');
   assert.ok(counted > pass, 'the pass must run before the live count and the published document');
 }
-// 9. the band never keys off the 180 s `stale` flag again, and the 180 is written once
+// 9. the read window is one number written once, the band never keys off the 180 s `stale` flag, and the guard no
+// longer invents a status of its own (owner 2026-12-13, parent 22:57Z: a row nobody re-read keeps its word and says
+// the read is stale; only the kickoff bound ends a live claim)
 {
-  assert.ok(payload.includes('__age>=KICKOFF_AGE_DEAD_READ_MIN'), 'the guard must test the read age');
+  assert.equal(payload.split('const LIVE_READ_MAX_MIN=').length - 1, 1, 'the read window must be defined exactly once');
+  assert.ok(payload.includes('const __byRead=(__age==null||__age>LIVE_READ_MAX_MIN)'), 'the guard must test the read age against the one window');
+  // the guard still stages its verdict as `unknown`; what may not survive is the publishing of it, so the retirement
+  // pass is defined once and runs on both documents
+  assert.equal(payload.split('function __retireUnknown(').length - 1, 1, 'the retirement pass must be defined once');
+  assert.equal(payload.split('__retireUnknown(ms,now)').length - 1, 1, 'live_ticks must retire its UNKNOWN rows');
+  assert.equal(payload.split('__retMl=__retireUnknown(rows,now)').length - 1, 1, 'match_live must retire its UNKNOWN rows');
   assert.equal(/KICKOFF_AGE_STALE_UNKNOWN_MIN&&__r\.stale===true/.test(payload), false, 'the stale flag must not decide the band');
   assert.equal(payload.split('const KICKOFF_AGE_UNKNOWN_MIN=').length - 1, 1, 'the constant must be defined exactly once');
   assert.equal(payload.includes('__mins<150'), false, 'the __dst line must read the constant');

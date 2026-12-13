@@ -525,6 +525,93 @@ def enforce_one_cid_per_ys_id(doc, verbose=True):
     return dropped
 
 
+def merge_same_competition_tables(doc, before_doc=None, verbose=True):
+    """One competition is one table, however many spellings the source uses for its name.
+
+    Owner 2026-12-13 (parent 04:35): the file published `دوري أبطال أفريقيا` (league 955497) and `دوري أبطال إفريقيا`
+    (league 955498) - the same 66 rows, the same clubs, both fetched from the same source competition 624 - so the tables
+    screen carried one competition twice. The fix is the key, not the row: the rows stay under the name that is kept and
+    the duplicate table that carried them under the other spelling goes, with the merge recorded on the file
+    (`competition_merged`) so a report that still says the old name can be read against it.
+
+    It merges only when both tables carry the same set of clubs. Two spellings of one name that carry different rows is a
+    question about which competition is which, and this refuses to answer it: both tables stay, the refusal is printed
+    and recorded, and no row moves. A merge that guessed there would put one competition's table on another's screen,
+    which is the failure the name aliases file exists to prevent.
+
+    `before_doc` is the file this build is replacing. The duplicate is removed from both sides of the comparison, because
+    the loss guard's question is whether this build thinned the file without saying so - and the rows are proven equal
+    before anything is removed, with the counts on the record.
+    """
+    keep_ids = set()
+    try:
+        lmap = json.load(open(LMAP, encoding='utf-8'))
+        for _k, _v in (lmap.get('competitions') or {}).items():
+            if (_v or {}).get('league_id'):
+                keep_ids.add(str(_v['league_id']))
+    except (OSError, ValueError):
+        pass
+    groups = {}
+    for t in doc.get('tables') or []:
+        name = (t.get('league_name_ar') or '').strip()
+        if not name:
+            continue
+        groups.setdefault(ar.key(name), []).append(t)
+    merged, refused = [], []
+    drop = []
+    for key, tables in groups.items():
+        if len(tables) < 2:
+            continue
+        # the map's own league id is the authority; otherwise the largest table, then the lowest id, so the choice does
+        # not depend on the order the build happened to assemble them in
+        tables_sorted = sorted(tables, key=lambda t: (0 if str(t.get('league_id') or '') in keep_ids else 1,
+                                                      -len(t.get('rows') or []),
+                                                      str(t.get('league_id') or '')))
+        kept = tables_sorted[0]
+        kept_rows = sorted((r.get('name_ar') or '') for r in (kept.get('rows') or []))
+        for other in tables_sorted[1:]:
+            other_rows = sorted((r.get('name_ar') or '') for r in (other.get('rows') or []))
+            if other_rows != kept_rows:
+                refused.append({'from': other.get('league_name_ar'), 'to': kept.get('league_name_ar'),
+                                'league_id_from': str(other.get('league_id') or ''),
+                                'league_id_to': str(kept.get('league_id') or ''),
+                                'rows_from': len(other_rows), 'rows_to': len(kept_rows),
+                                'reason': 'the two names fold to one, and the tables do not carry the same clubs, so '
+                                          'which competition is which needs a person'})
+                continue
+            merged.append({'from': other.get('league_name_ar'), 'to': kept.get('league_name_ar'),
+                           'league_id_from': str(other.get('league_id') or ''),
+                           'league_id_to': str(kept.get('league_id') or ''),
+                           'rows': len(other_rows),
+                           'rule': 'the same competition written two ways: the rows move under the kept name and the '
+                                   'duplicate table goes, no row is deleted'})
+            drop.append(other)
+    if drop:
+        # by league id, not by object identity: the before-file was loaded separately, so its table for the same
+        # competition is a different object and an identity filter would leave it in the comparison
+        gone = {str(t.get('league_id') or '') for t in drop}
+        doc['tables'] = [t for t in (doc.get('tables') or []) if str(t.get('league_id') or '') not in gone]
+        if isinstance(before_doc, dict):
+            before_doc['tables'] = [t for t in (before_doc.get('tables') or [])
+                                    if str(t.get('league_id') or '') not in gone]
+    if merged:
+        doc['competition_merged'] = merged
+    else:
+        doc.pop('competition_merged', None)
+    if refused:
+        doc['competition_merge_refused'] = refused
+    else:
+        doc.pop('competition_merge_refused', None)
+    if verbose:
+        for m in merged:
+            print('  MERGED %s (league %s) into %s (league %s): %d row(s), the same clubs, nothing deleted'
+                  % (m['from'], m['league_id_from'], m['to'], m['league_id_to'], m['rows']))
+        for r in refused:
+            print('  REFUSED merge %s (league %s) into %s (league %s): %d row(s) against %d, and the clubs differ'
+                  % (r['from'], r['league_id_from'], r['to'], r['league_id_to'], r['rows_from'], r['rows_to']))
+    return len(merged)
+
+
 def fill_ids(doc, verbose=True):
     """Fill a row's ys_team_id from the ids this repo already holds, and only when they agree on one.
 
@@ -987,6 +1074,8 @@ def main():
         print('  standings names at save: %d value(s) changed, %d row(s) stamped with their table build time, '
               '%d row(s) touched' % _named)
     _before_doc = json.load(open(TABLE, encoding='utf-8'))
+    # one competition is one table, and the merge is proved row for row before anything is removed
+    merge_same_competition_tables(doc, _before_doc)
     before = nonnull(_before_doc)
     _dropped = apply_source_marks(doc, links)
     after = nonnull(doc)

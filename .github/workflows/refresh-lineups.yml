@@ -339,13 +339,18 @@ jobs:
             # function of the index alone, and a body that did not move keeps its stamp, so a quiet cycle commits
             # nothing. The merge into expected_lineups.json is the 365 lane's step, not this one's.
             python3 scripts/build_predicted_lineups_history.py
+            # 2026-12-13 (parent 11:10): a played fixture with no sheet, or with a sheet whose source the repo may
+            # not show, gets one from 365scores. It runs before make_state and the predicted-XI build, so both count
+            # the sheet this cycle wrote. It reads nothing when there is nothing missing: the scope is fixtures that
+            # have kicked off and have no attributable sheet, so a day with none of those makes zero requests.
+            python3 scripts/backfill_played_lineups_365.py --write
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # 2026-12-11 (parent): make_state.py runs derive_match_satellite.py and writes
             # match_satellite_verified.json into the checkout. This list never staged it, so push.sh refused every
             # attempt on a dirty tree - "uncommitted: match_satellite_verified.json" - and expected_lineups.json
             # has not published since 23:23:22Z.
-            git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json predicted_lineups_history.json state.json
+            git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # 2026-12-11: player_id_365.py --build --write writes data/player_ids_365.json and nothing staged it,
             # so the tree was dirty at the commit and push.sh refused every attempt - the same shape as the satellite

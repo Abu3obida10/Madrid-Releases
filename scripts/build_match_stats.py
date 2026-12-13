@@ -2623,7 +2623,8 @@ def main():
         # disagreement stays on the file until a fresh read settles it, instead of vanishing with the cycle that
         # happens to rebuild the row.
         doc['matches'] = lineup_index_merge.merge_rows(_disk['matches'], (prev or {}).get('matches') or [],
-                                                      doc['matches'], carry=('stats_conflicts',))
+                                                      doc['matches'],
+                                                      carry=('stats_conflicts', 'stats_unverified'))
         # The merge is the last pass that can add a row, so the duplicate count is taken here, on the list that
         # ships, and nowhere earlier.
         _dups = _duplicate_key_report(doc['matches'])

@@ -172,3 +172,22 @@ def check(prev_doc, doc, horizon_days=7, now=None, limit=10, channels=None):
         print('::error:: %d derived value(s) outlived the stamp they derive from: %s'
               % (len(rows), ', '.join('%s %s' % (r[0], r[1]) for r in rows[:5])))
     return len(rows)
+
+
+def stop_if_it_grew(count, guard_file=None):
+    """Stop the build before it writes when the count passed the number in scripts/derived_fields.baseline.
+
+    A guard that prints `::error::` and lets the write happen is not a guard: it teaches everyone that red is
+    normal, and the next defect is read as more of the same. The caller calls this before `save`, so a growing
+    number leaves the published file as it was.
+
+    `moving=True`: a fall is a row fixed, and the recorded number is a backlog, not a floor. A rise is the only
+    failure - see the header of the baseline file for why the number reads 38 on a first run and 30 after it.
+    """
+    import guard_baseline
+    path = guard_baseline.path_for(guard_file or __file__)
+    if guard_baseline.compare('derived_fields', {'stuck': count}, path, moving=True):
+        return
+    raise SystemExit(
+        '::error:: derived_fields: the build stopped before writing match_center.json - %d derived value(s) '
+        'outlived their stamp and %s records the number to stay under' % (count, path))

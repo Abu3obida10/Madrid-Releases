@@ -1,0 +1,10 @@
+# derived_fields, measured on match_center.json at 2026-12-13T16:52Z (main 76c96b4).
+# The guard fails the build when a number grows past the number here, and the build stops BEFORE the write.
+# `moving` is on: a fall is a row being fixed, which is the point - these numbers are a backlog to burn down.
+#
+# `stuck` is not stable on one tree, and that is measured, not assumed: the check walks the previous document
+# against this build's, so the first build after the data moved reads 38 and every build after it reads 30
+# (three runs in a row: 38, 30, 30). The 30 are the values no rebuild clears by itself; the extra 8 on a first
+# run are the ones the previous file was already carrying. Recorded at the higher number so a first run on a
+# clean checkout does not fail on a number that is not a regression.
+stuck 38

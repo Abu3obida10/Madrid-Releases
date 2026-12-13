@@ -8549,6 +8549,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # 2026-12-13 (parent): seven derived values outlived their stamp in one day, each found by a person.
     # derived_fields.py is the list; this call is the rule.
     summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
+    # قبل الحفظ: حارس بيطبع ::error:: وبيكمّل ويكتب المخرَج بيعلّم الناس إن الأحمر عادي.
+    derived_fields.stop_if_it_grew(summary['derived_stuck'])
     return doc, summary
 
 

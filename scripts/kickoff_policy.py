@@ -30,6 +30,7 @@ import json
 import os
 import re
 import zoneinfo
+from urllib.parse import urlsplit
 
 STATE_NOT_ANNOUNCED = 'kickoff_not_announced'
 
@@ -1044,6 +1045,138 @@ def mark_zone_absent(src):
     if isinstance(src, dict) and not source_zone(src) and not str(src.get('zone_absent_reason') or '').strip():
         src['zone_absent_reason'] = zone_absent_reason_for(src)
     return src
+
+
+MIN_AGREEING_SOURCES = 2
+WHY_TWO_SOURCES_AGREE = 'two_independent_sources_agree'
+WHY_ONE_LISTING_READ_DISAGREED = 'one_listing_read_disagreed'
+
+
+def _source_host(url):
+    """The host a read came from. One host is one source, however many rows it fills."""
+    try:
+        return urlsplit(str(url or '')).netloc.lower().replace('www.', '', 1)
+    except ValueError:
+        return ''
+
+
+def times_by_independent_source(rec):
+    """{value_utc: [hosts]} over the row's own reads. Two rows on one site are still one source."""
+    out = {}
+    for s in rec.get('kickoff_sources') or []:
+        if not isinstance(s, dict):
+            continue
+        v = str(s.get('value_utc') or '')
+        h = _source_host(s.get('url'))
+        if v and h:
+            out.setdefault(v, set()).add(h)
+    return {v: sorted(h) for v, h in out.items()}
+
+
+def rests_on_one_listing_read(rec):
+    """True when the published time rests on a single read of a listing page and nothing else.
+
+    Owner 2026-12-13 (parent): 450 of 806 published rows take their time from a `listing_read`, and the ones the
+    review caught had exactly this shape - one entry in `kickoff_sources`, one read, `read_count: 1`, the clock
+    repeated down the page. A row with a second read, or with a read of its own page, is not this case and this
+    returns False for it: a batch of fixtures that really do kick off together is a real round, and turning those
+    into "not announced" would break the app.
+    """
+    ko = str(rec.get('kickoff_utc') or '')
+    if not ko:
+        return False
+    srcs = [s for s in (rec.get('kickoff_sources') or []) if isinstance(s, dict)]
+    stating = [s for s in srcs if str(s.get('value_utc') or '') == ko]
+    if len(stating) != 1 or str(stating[0].get('kind') or '') != KIND_LISTING_READ:
+        return False
+    ev = rec.get('kickoff_evidence') if isinstance(rec.get('kickoff_evidence'), dict) else {}
+    count = ev.get('read_count')
+    return count in (None, 0, 1)
+
+
+def prefer_two_sources_over_one_listing(rows):
+    """A time two independent sources agree on beats a time one listing read printed.
+
+    Owner 2026-12-13 (parent): "الترتيب بالأدلة" - a time two independent sources state outranks a time one listing
+    read printed. That is not choosing between two sources; it is counting how many independent pages state the
+    time. Three FA Cup third-round ties were published at 15:00Z from a single read of one day listing while two
+    other sources agreed on different times for them.
+
+    Three outcomes, and the third is the one that matters most - it is the case that does nothing:
+      * two or more independent sources state the same time and it is not the published one -> the row publishes
+        their time, and the time it published before stays in `kickoff_replaced_from` with the read behind it.
+      * one other source states a different time and nothing agrees with either -> the row publishes no time
+        (`kickoff_time_unknown`, `kickoff_reason_ar`): one listing read against one page is not a decision, and a
+        time nobody can point two pages at is not a fact the card may state.
+      * nothing else on the row states a time -> the row is left exactly as it is. A repeated clock is not by
+        itself evidence of anything; a batch that really plays at one hour is a real batch.
+
+    Returns {'adopted': n, 'unknown': n, 'left': n}.
+    """
+    out = {'adopted': 0, 'unknown': 0, 'left': 0}
+    for rec in rows or ():
+        if not isinstance(rec, dict) or not rests_on_one_listing_read(rec):
+            out['left'] += 1
+            continue
+        published = str(rec.get('kickoff_utc') or '')
+        by = times_by_independent_source(rec)
+        agreeing = {v: h for v, h in by.items() if v != published and len(h) >= MIN_AGREEING_SOURCES}
+        others = {v: h for v, h in by.items() if v != published}
+        src = rec['kickoff_sources'][0]
+        if agreeing:
+            # most independent hosts wins; a tie goes to the earliest instant so two builds agree on the answer
+            value = sorted(agreeing.items(), key=lambda kv: (-len(kv[1]), kv[0]))[0][0]
+            hosts = agreeing[value]
+            winner = next((s for s in rec.get('kickoff_sources') or []
+                           if isinstance(s, dict) and str(s.get('value_utc') or '') == value
+                           and _source_host(s.get('url')) in hosts), None) or {}
+            rec['kickoff_replaced_from'] = {
+                'value_utc': published,
+                'kind': KIND_LISTING_READ,
+                'url': src.get('url'),
+                'read_at_utc': src.get('read_at_utc'),
+                'raw_clock': src.get('raw_clock'),
+                'why': 'two independent sources state another time for this fixture',
+                'sources': [{'url': s.get('url'), 'read_at_utc': s.get('read_at_utc'),
+                             'value_utc': s.get('value_utc')}
+                            for s in (rec.get('kickoff_sources') or [])
+                            if isinstance(s, dict) and str(s.get('value_utc') or '') == value],
+            }
+            rec['kickoff_utc'] = value
+            rec['kickoff_source'] = winner.get('url')
+            rec['kickoff_source_read_at'] = winner.get('read_at_utc')
+            rec['kickoff_source_time'] = value
+            rec['kickoff_source_count'] = len(hosts)
+            rec['kickoff_source_agreement'] = 'two_independent_sources'
+            rec['kickoff_source_kind'] = KIND_OWN_READ if not is_listing_page(winner.get('url')) else KIND_LISTING_READ
+            rec['kickoff_time_unknown'] = False
+            rec.pop('kickoff_state', None)
+            rec.pop('kickoff_reason_ar', None)
+            _rekey(rec, value[:10], value[11:16])
+            out['adopted'] += 1
+            continue
+        if len(others) == 1:
+            value, hosts = list(others.items())[0]
+            # a second reading of the SAME site is not a second source: two day listings of one site that disagree
+            # are a moved fixture, and that is a different fact (and a different pass) from two sites disagreeing.
+            if set(hosts) <= {_source_host(src.get('url'))}:
+                out['left'] += 1
+                continue
+            evidence = next((s for s in rec.get('kickoff_sources') or []
+                             if isinstance(s, dict) and str(s.get('value_utc') or '') == value), None)
+            reason = ('الوقت مش معلن: عندنا قراية قائمة واحدة بتقول %s، ومصدر تاني بيقول وقت مختلف (%s) - '
+                      'مفيش مصدرين متفقين على أي وقت، فالوقت مش مؤكد'
+                      % (src.get('raw_clock') or published[11:16], (value or '')[11:16] or value))
+            if _not_announced(rec, reason, evidence=evidence, why=WHY_ONE_LISTING_READ_DISAGREED):
+                out['unknown'] += 1
+            else:
+                out['left'] += 1
+            continue
+        out['left'] += 1
+    print('kickoff evidence order: %d row(s) walked, %d took the time two sources agree on, %d lost a time only one '
+          'listing read stated, %d left alone'
+          % (len(rows or ()), out['adopted'], out['unknown'], out['left']))
+    return out
 
 
 def states_a_zone(src):

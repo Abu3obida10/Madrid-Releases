@@ -159,6 +159,21 @@ class TheReviewDecisionsApplyOnEveryBuild(unittest.TestCase):
             bmc.settle_commentator_spelling([rec], self.REVIEWED_AT)
         self.assertEqual(rec['commentator_ar'], 'حسن العيدروس')
 
+    def test_a_review_decision_follows_a_re_keyed_row(self):
+        # a row can be re-keyed after the review (a shared clock that turned out to be a page default takes the
+        # time out of the key). The decision is about the fixture, so it has to be found by the key the row
+        # carried when it was reviewed - otherwise the next build puts the name back.
+        rec = {'match_key': '2026-12-17|NA|ys:1|ys:2',
+               'legacy_keys': ['2026-12-17|20:00|ys:1|ys:2'],
+               'commentator_ar': 'محمد المبروكي', 'commentator_state': 'announced'}
+        review = {'2026-12-17|20:00|ys:1|ys:2': {'match_key': '2026-12-17|20:00|ys:1|ys:2',
+                                                'reason': 'unverified_on_own_source',
+                                                'page_state': 'page_read_no_name'}}
+        self.assertEqual(bmc.settle_commentator_against_its_own_page([rec], review), 1,
+                         'a re-keyed row lost the decision the review made about it')
+        self.assertIsNone(rec['commentator_ar'])
+        self.assertEqual(rec['commentator_replaced']['from'], 'محمد المبروكي')
+
     def test_every_review_row_says_why_and_where_it_was_read(self):
         doc = json.load(open(os.path.join(ROOT, 'pipeline', 'commentator_review.json'), encoding='utf-8'))
         self.assertEqual(len(doc['rows']), 27, 'the review settled 27 fixtures')

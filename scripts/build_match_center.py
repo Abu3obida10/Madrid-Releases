@@ -505,6 +505,32 @@ def rekey(rec, kickoff):
     rec['match_key'] = new
 
 
+def rekey_unknown(rec):
+    """A row whose kickoff is not known is keyed `date|NA|home|away`: the key names a time, and this row has none.
+
+    The published file already carries rows keyed that way - nine of them, all `kickoff_time_unknown` - so the app
+    reads the shape. What it must never carry is a key that names 15:00 on a row whose `kickoff_utc` is null: that
+    is two answers to one question, and the key is the one a screen sorts and deeplinks by. The key it leaves stays
+    in `legacy_keys` and `match_key_previous`, the same record a kickoff correction keeps.
+    """
+    old = rec.get('match_key') or ''
+    parts = old.split('|')
+    if len(parts) != 4 or parts[1] == 'NA':
+        return old
+    legacy = list(rec.get('legacy_keys') or [])
+    if old not in legacy:
+        legacy.append(old)
+    rec['legacy_keys'] = legacy
+    rec['match_key_previous'] = old
+    rec['match_key'] = '|'.join([parts[0], 'NA', parts[2], parts[3]])
+    # `canon` for a row with no time is the key itself: measured on the nine rows the file already publishes as
+    # `not_announced`, every one of them carries canon `date|NA|id|id` - the same string as its match_key, not the
+    # `instant|id|id` form a timed row carries. A canon that kept the old instant would name a time the row has just
+    # said it does not know.
+    rec['canon'] = rec['match_key']
+    return rec['match_key']
+
+
 def apply_channels(rec, ch):
     """Fixtures, kickoff, canon and channels. Only fills what is empty; a kickoff correction re-keys."""
     k = ch.get('kickoff_utc')
@@ -4051,7 +4077,12 @@ def settle_commentator_against_its_own_page(rows, review):
     for rec in rows or ():
         if not isinstance(rec, dict):
             continue
-        rv = review.get(rec.get('match_key'))
+        # the review was written against the key the row carried when it was reviewed, and a row can be re-keyed
+        # afterwards (a shared clock that turned out to be a page default takes the time out of the key). The
+        # decision follows the fixture, not the string: a key that moved is still the fixture the review judged,
+        # and its old key is on the row in `legacy_keys`.
+        rv = review.get(rec.get('match_key')) or next(
+            (review[k] for k in (rec.get('legacy_keys') or []) if k in review), None)
         if not rv:
             continue
         old = (rec.get('commentator_ar') or '').strip()
@@ -8967,11 +8998,27 @@ def main(argv=None):
         kickoff_policy.load_pins(os.path.join(ROOT, 'data', 'kickoff_pins.json')),
         # `now_utc()` is the formatter every writer prints; the policy needs the moment itself.
         dt.datetime.now(dt.timezone.utc))
+    # 2026-12-13 (parent): the evidence order, after the policy and before the block is finalised - a time two
+    # independent sources state outranks a time one listing read printed, and a row where nothing agrees publishes
+    # no time instead of the one a single read printed.
+    kickoff_policy.prefer_two_sources_over_one_listing(doc['matches'])
     # 2026-12-10: every row leaves this build with the whole kickoff block, whether or not a branch of apply()
     # touched it and whether or not it was carried in from the published file. The defaulted ones are counted, so
     # a row that no path claimed is a number in the log instead of a key that is simply not there.
     for _rec in doc['matches']:
         kickoff_policy.finalise_row(_rec)
+    # a row that publishes no time cannot be keyed with one: the key names a time, and this row just said it does
+    # not know it. Measured on the nine rows the file already publishes as `not_announced`: every one of them is
+    # keyed `date|NA|home|away` and carries canon = match_key. This is the same shape, written by the build that
+    # took the time off the row, so the key and the field cannot disagree.
+    _rekeyed_unknown = 0
+    for _rec in doc['matches']:
+        if (_rec.get('kickoff_time_unknown') and not _rec.get('kickoff_utc')
+                and key_has_time(_rec.get('match_key'))):
+            rekey_unknown(_rec)
+            _rekeyed_unknown += 1
+    print('kickoff unknown: %d row(s) carried a key naming a time they no longer publish - re-keyed to |NA|'
+          % _rekeyed_unknown)
     _finalised_defaulted = sum(1 for _rec in doc['matches']
                                if _rec.get('kickoff_policy') == kickoff_policy.POLICY_UNRECORDED)
     print('kickoff block: %d of %d row(s) carry no policy branch and publish as %s'

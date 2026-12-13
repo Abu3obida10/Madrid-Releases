@@ -77,7 +77,11 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
         # 2026-12-10: `missing` became `missing_in_scope` - the 365 fixtures outside his scope are printed and
         # are not a baseline number, so the recorded 0 now means "no fixture he asked for is absent".
         self.assertEqual(got.get('missing_in_scope'), 0)
-        self.assertEqual(got.get('two_names'), 3)
+        # 2026-12-13 (parent): this said 3 while the file says 0. The baseline came down on 2026-12-11 to the
+        # measurement - its own note records centre_only 2->0, two_names 3->0, one_id_two_names 4->0,
+        # index_unlisted_no_kickoff 5->0 on the served pair - and the assertion was not moved with it, so the test
+        # was red on main for two days while the file was right. The baseline is the record; this reads it.
+        self.assertEqual(got.get('two_names'), 0)
 
     def test_lineup_coords_guard(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'lineup_coords_guard.baseline'))

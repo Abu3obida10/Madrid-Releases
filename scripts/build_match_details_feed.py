@@ -4593,15 +4593,56 @@ def apply_goals_absence(doc):
     return why
 
 
+def shaped_stat_field(s):
+    """One statistics field in the shape the document publishes: both readings and the pages they came from."""
+    return {'key': s.get('key'), 'label_ar': s.get('label_ar'), 'home': s.get('home'),
+            'away': s.get('away'), 'state': s.get('status'),
+            'sources': [{'source': x.get('source'), 'url': x.get('url'),
+                         'read_at_utc': x.get('read_at_utc'), 'home': x.get('home'),
+                         'away': x.get('away')} for x in (s.get('sources') or [])]}
+
+
+def a_conflict_recorded_after_the_document_was_built(mk, published, stats_row):
+    """The carried document gets the conflict that was recorded after it was built.
+
+    Owner 2026-12-13 (parent): measured on a full `--write` build - `stats_conflicts_recorded` 12, `published` 1,
+    `not_delivered` 11. The shaping is not the defect: `stats_block()` on the row returns the conflict. The branch is
+    the carried-document funnel (`carried_through_funnel`, below): a fixture this cycle did not rebuild is read back
+    off disk and put through the document passes, and the statistics block it carries is the one it was built with -
+    so a conflict recorded afterwards never reaches the file the screen reads. Measured on the same build: ten of the
+    eleven documents carry 17-18 statistics rows and `conflicts: 0`, and the one that delivered is the only one whose
+    document was rebuilt after its conflict was recorded.
+    """
+    conflicts = (stats_row or {}).get('stats_conflicts') or []
+    if not conflicts or not isinstance(published, dict):
+        return None
+    st = published.get('stats')
+    if not isinstance(st, dict) or not st.get('rows'):
+        return None
+    have = {c.get('key') for c in (st.get('conflicts') or []) if isinstance(c, dict)}
+    add = [c for c in conflicts if c.get('key') not in have]
+    if not add:
+        return None
+    block = dict(st)
+    new = []
+    for c in add:
+        shaped = shaped_stat_field(c)
+        shaped['rule'] = c.get('rule') or next(
+            (x.get('rule') for x in conflicts if x.get('key') == c.get('key') and x.get('rule')), None)
+        shaped['served'] = None
+        shaped['why_served_nothing'] = ('the two readings disagree, so the field is published as a conflict with '
+                                        'both of them and no value is drawn for it')
+        new.append(shaped)
+    block['conflicts'] = list(st.get('conflicts') or []) + new
+    published['stats'] = block
+    published['stats_conflicts_carried'] = len(new)
+    return len(new)
+
+
 def stats_block(st):
     if not st or not st.get('stats'):
         return None
-    def shaped(s):
-        return {'key': s.get('key'), 'label_ar': s.get('label_ar'), 'home': s.get('home'),
-                'away': s.get('away'), 'state': s.get('status'),
-                'sources': [{'source': x.get('source'), 'url': x.get('url'),
-                             'read_at_utc': x.get('read_at_utc'), 'home': x.get('home'),
-                             'away': x.get('away')} for x in (s.get('sources') or [])]}
+    shaped = shaped_stat_field
     rows = [shaped(s) for s in st['stats']]
     block = {'rows': rows, 'source': S_STATS, 'read_at_utc': st.get('updated_at')}
     # A field whose two readings disagree leaves `stats` and lands in `stats_conflicts` with both readings and the
@@ -9767,6 +9808,7 @@ def hold_rows_with_contradictions(docs, index_rows, rows):
 
 
 def main():
+    stats_conflicts_carried_count = 0
     write = '--write' in sys.argv
     limit = None
     only = None
@@ -11052,6 +11094,15 @@ def main():
             # `conflicts` alone would stay unread beside the value for as long as the row keeps stopping. The
             # sentence is written on the row that is published, from the entries the row already carries.
             record_conflict_beside_the_value(_kept)
+            # The stopped row publishes the document an earlier build wrote, and that document's statistics block
+            # is the one it was built with. A conflict recorded on the statistics row afterwards is carried here or
+            # not at all: this is the branch that stores the file the screen reads. Measured 2026-12-13 on a full
+            # `--write` build - `stats_conflicts_recorded` 12, `published` 1, `not_delivered` 11, and the id of the
+            # document that shipped was the one stored at this line.
+            _cc = a_conflict_recorded_after_the_document_was_built(
+                mk, _kept, stats.get(mk) or stats.get(stats_key_map.get(mk) or ''))
+            if _cc:
+                stats_conflicts_carried_count += _cc
             apply_goals_absence(_kept)
             # the stopped row says which of the three states each block is in, from the map it actually publishes
             _kept['coverage'] = field_coverage(_kept, _cov_sources, _cov_not_read)
@@ -11735,6 +11786,8 @@ def main():
             continue
         _before = json.dumps(_doc, sort_keys=True, ensure_ascii=False)
         _cleared, _rejected, _tokenised = _document_passes(_mk, _doc)
+        # the conflict is recorded on the stats row after this document was built; a carried document is the only
+        # place it can still land, and it is written here or not at all.
         if json.dumps(_doc, sort_keys=True, ensure_ascii=False) == _before:
             continue
         stops_cleared += _cleared
@@ -11745,6 +11798,9 @@ def main():
     if carried_through_funnel:
         print('funnel: %d carried document(s) carried a rule the last build did not apply; they are rewritten'
               % carried_through_funnel)
+    if stats_conflicts_carried_count:
+        print('stats conflicts: %d field(s) recorded after their document was built are carried into it'
+              % stats_conflicts_carried)
     if write:
         out = os.path.join(ROOT, OUT_DIR)
         os.makedirs(out, exist_ok=True)

@@ -120,3 +120,30 @@ class TheStatsBlock(unittest.TestCase):
         self.assertEqual(top['scorers']['kind'], 'competition_top')
         self.assertEqual(top['scorers']['rank'], 1)
         self.assertNotIn('top_scorer', b['home'])
+
+
+class TheWritePass(unittest.TestCase):
+    """The pass that runs on the list that ships: no banned block survives it, and no row is silent."""
+
+    def setUp(self):
+        import build_match_stats as st
+        self.st = st
+
+    def test_a_block_from_an_excluded_source_is_removed_at_the_write(self):
+        doc = {'matches': [{'match_key': '2026-12-04|14:00|ys:1|ys:2',
+                            'teamInfo': {'home': {'source_url': 'not_permitted_source'}}}]}
+        self.st.settle_the_club_block(doc, [], None)
+        rec = doc['matches'][0]
+        self.assertNotIn('teamInfo', rec)
+        self.assertTrue(rec.get('teamInfo_was'))
+
+    def test_a_row_with_no_block_says_why(self):
+        doc = {'matches': [{'match_key': '2026-12-04|14:00|ys:1|ys:2', 'kickoff_utc': '2026-12-04T12:00:00Z'}]}
+        out = self.st.settle_the_club_block(doc, [], None)
+        self.assertEqual(out['absent'], 1)
+        self.assertIn('insufficient_history', doc['matches'][0]['teamInfo_absent'])
+
+    def test_a_key_with_no_team_ids_says_that(self):
+        doc = {'matches': [{'match_key': 'bad-key', 'kickoff_utc': '2026-12-04T12:00:00Z'}]}
+        self.st.settle_the_club_block(doc, [], None)
+        self.assertIn('no_team_id', doc['matches'][0]['teamInfo_absent'])

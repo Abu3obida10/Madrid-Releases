@@ -2791,6 +2791,13 @@ def main():
     _marked = every_meeting_says_where_it_came_from(doc)
     print('SOURCE_RECORDED %d value(s) keep their number and record the page as not permitted' % _recorded)
     print('H2H_SOURCE %d meeting(s) now say they have no recorded source' % _marked)
+    # 2026-12-13 (parent 23:32): the club block, at the write, on the rows that actually ship. The first version of
+    # this pass ran before the merge and one row came back from the disk with the block it had just removed.
+    _ti = settle_the_club_block(doc, _centre_rows, _scorers_doc, _cnk)
+    doc.setdefault('counts', {}).update({'teamInfo_rows': sum(1 for m in doc.get('matches') or []
+                                                              if isinstance(m, dict) and m.get('teamInfo')),
+                                         'teamInfo_absent_rows': _ti['absent'],
+                                         'teamInfo_removed_excluded_source': _ti['dropped']})
     write_attempt(doc, nonnull(doc), False, path=out_path)
     # 2026-12-11 (state contract §S4): the three axes beside the row's own `state`, which keeps its word because the
     # app reads none of this. `stats` was the field with 40 empty rows and no reason; every row now carries one.
@@ -2922,6 +2929,63 @@ def team_numbers_block(row, centre_rows, scorers_doc, club_name_key=None):
     out['note'] = ("built from the centre's own results and our competition lists; the competition list is named "
                    "as a competition list, never as the club's own scorer")
     return out
+
+
+def settle_the_club_block(doc, centre_rows, scorers_doc, club_name_key=None):
+    """Every shipped row either carries the club block or says why it does not.
+
+    2026-12-13 (parent 23:32): two gaps in the first version of this pass, both mine.
+
+    The drop and the build ran on `_shipping_rows`, but the merge below replaces `doc['matches']` with the previous
+    file's rows carried in - so one row, 2026-12-04|14:00|ys:201142|ys:1068865, came back from disk with the FotMob
+    block the pass had just removed, and the guard named it. A pass that edits rows must run on the list that ships,
+    which is `doc['matches']` at the write.
+
+    And a row with no block said nothing: 73 of 424 carried `absent: {}`. The owner's rule is that an absence is
+    written with its reason, never silent - so a row without a block names which of the three reasons left it bare.
+    """
+    dropped, built, absent = 0, 0, 0
+    for rec in doc.get('matches') or []:
+        if not isinstance(rec, dict):
+            continue
+        block = rec.get('teamInfo')
+        if block and _names_a_banned_source(block):
+            rec.pop('teamInfo', None)
+            rec['teamInfo_was'] = 'read off an excluded source and removed at the write'
+            dropped += 1
+            block = None
+        if not block:
+            fresh = team_numbers_block(rec, centre_rows, scorers_doc, club_name_key)
+            if fresh:
+                rec['teamInfo'] = fresh
+                built += 1
+                continue
+            home_id, away_id = _ids_from_key(rec.get('match_key'))
+            if not (home_id and away_id):
+                why = 'no_team_id: the match key does not carry two team ids, so no side can be looked up'
+            elif not str(rec.get('kickoff_utc') or ''):
+                why = 'no_kickoff_utc: with no kickoff time there is no "before this match" to measure form against'
+            else:
+                why = ('insufficient_history_or_not_in_scorers: neither side has a finished match before this '
+                       'kickoff and neither has a player in the competition list')
+            rec['teamInfo_absent'] = why
+            absent += 1
+    print('teamInfo at the write: %d built here | %d block(s) from an excluded source removed | '
+          '%d row(s) carry the reason they have none' % (built, dropped, absent))
+    return {'built': built, 'dropped': dropped, 'absent': absent}
+
+
+def _names_a_banned_source(block):
+    if not isinstance(block, dict):
+        return False
+    for entry in block.values():
+        if not isinstance(entry, dict):
+            continue
+        if str(entry.get('source_url') or '') == 'not_permitted_source':
+            return True
+        if 'fotmob' in str(entry.get('source') or '').strip().lower():
+            return True
+    return False
 
 
 def rekey_to_centre_by_ids(kept, centre_rows):

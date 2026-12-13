@@ -229,11 +229,6 @@ def tree_files(root):
         key = (doc or {}).get('match_key')
         if not key:
             continue
-        # Owner 2026-12-13 (parent 11:10): a shard marked `superseded_by` or `withdrawn` is the record of a
-        # replacement, not a sheet to open. It stays on disk - that is the whole point of keeping it - and it is
-        # never the file the index names, so it is not a candidate here either.
-        if (doc or {}).get('superseded_by') or (doc or {}).get('withdrawn'):
-            continue
         h = len(((doc.get('home') or {}).get('starters')) or [])
         a = len(((doc.get('away') or {}).get('starters')) or [])
         if not (h and a):
@@ -251,20 +246,6 @@ def tree_files(root):
     return out
 
 
-def sheet_is_dead(rel_path):
-    """Whether a file the index names may no longer be the sheet: gone from disk, superseded, or withdrawn."""
-    if not rel_path:
-        return False
-    path = os.path.join(ROOT, rel_path)
-    if not os.path.exists(path):
-        return True
-    try:
-        doc = json.load(open(path, encoding='utf-8'))
-    except (OSError, ValueError):
-        return True
-    return bool((doc or {}).get('superseded_by') or (doc or {}).get('withdrawn'))
-
-
 def upgrade_from_tree(entries, on_disk, now):
     """Point the index at every file the tree carries, whatever day the match is on.
 
@@ -279,7 +260,7 @@ def upgrade_from_tree(entries, on_disk, now):
             # A file with no row at all is NOT made into one: an entry for a fixture the centre does not carry is
             # the defect counted as coverage, which is what test_a_file_no_row_points_at_is_not_counted pins.
             continue
-        if disk['file'] != e.get('file') and (sheet_is_dead(e.get('file')) or rank(disk) > rank(e)):
+        if disk['file'] != e.get('file') and rank(disk) > rank(e):
             entries[key] = {'file': disk['file'], 'lineup_type': disk['lineup_type'], 'source': disk.get('source'),
                             'checked_at': disk.get('checked_at'), 'bytes': disk.get('bytes'), 'error': None,
                             'note': 'the tree carried a lineup file for this fixture that the index did not point '
@@ -447,19 +428,6 @@ def main(argv):
     upgraded += from_tree
     if from_tree:
         print('index rows pointed at a file outside the window: %d' % from_tree)
-    # Owner 2026-12-13 (parent 11:10): the index never names a file that may not be the sheet. A row pointing at a
-    # superseded or a deleted file is a row the screen cannot open, and the fixture has no live sheet to point at
-    # instead, so the row goes. The superseded file stays on disk: it is the record of a replacement, and this file
-    # is not the record. Measured 2026-12-13 11:09: 48 rows named a superseded shard while the live sheet for the
-    # same fixture sat in the tree unread, because `standard with a file` does not rank above `standard with a file`
-    # and the upgrade above only fires on a higher rank - which is why the check is a dead file, not a rank.
-    dead_rows = [k for k, e in entries.items()
-                 if k not in on_disk and isinstance(e, dict) and sheet_is_dead(e.get('file'))]
-    for k in dead_rows:
-        del entries[k]
-    dropped += len(dead_rows)
-    if dead_rows:
-        print('index rows dropped because the file they named is superseded or gone: %d' % len(dead_rows))
     # Owner 2026-12-08 (parent): a counter that counts a loss as a success is the worst kind, because it reports
     # itself as working. This line says what the index knows after the merge, and every row that went down a rank
     # or lost a file to another row is in it.

@@ -114,33 +114,13 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
-          if [ "${{ github.event_name }}" = "workflow_run" ]; then
-            # 2026-12-08: the last run counted here was any successful run, and a run that
-            # exits at this gate is a successful run, so every fire after the first reset the clock for the next
-            # one: runs every three minutes, all skipped, and expected_lineups.json stood at 20:41Z for sixteen
-            # hours. Only a run whose build step ran is a run of this lane.
-            last=""
-            while read -r rid rat; do
-              built=$(gh api "repos/${{ github.repository }}/actions/runs/$rid/jobs" --jq '[.jobs[].steps[] | select(.name | startswith("Read those XIs")) | .conclusion][0]' || true)
-              if [ "$built" = "success" ]; then last="$rat"; break; fi
-            done < <(gh api "repos/${{ github.repository }}/actions/workflows/refresh-lineups.yml/runs?per_page=20&status=success" --jq '.workflow_runs[] | select(.id != ${{ github.run_id }}) | "\(.id) \(.created_at)"' || true)
-            if [ -n "$last" ] && [ "$last" != "null" ]; then
-              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
-              echo "last lineups run that built $last, ${age}s ago"
-              # 2026-12-12 (parent): the eight minutes is deliberate, and this comment is the number's only
-              # home. This lane fires on every refresh-centre completion, about every three minutes, and one
-              # build reads the whole near-kickoff window, so the threshold buys quiet for the fires that cannot
-              # add anything. Eight minutes means the fires at +3 and +6 skip and the one at +9 builds, so a
-              # build lands at most every nine minutes and a fixture that enters the window waits at most that.
-              # If a wait ever looks longer than nine minutes, this number is not the reason: the trigger is
-              # already wider than it, and the log line below now says how many fixtures the window held.
-              if [ "$age" -lt 480 ]; then
-                echo "centre fire inside eight minutes of the last lineups run: nothing to do"
-                echo "count=0" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-            fi
-          fi
+          # 2026-12-13 (parent 20:46Z, experiment): this block skipped the whole lane when the last
+          # successful run was under eight minutes old, and it read that age from the Actions API - a decision
+          # taken in a place nobody sees. Measured that evening: expected_lineups.json had not been written for
+          # 21 hours while the lane reported success every few minutes, and not one of 164 fixtures had been
+          # read inside the three hours before its own kickoff. The block is gone for the experiment: the
+          # window gate below decides on its own, and a build that changes nothing writes nothing, which is the
+          # same quiet outcome without a rule that hides it.
           # 2026-12-08: three hours read zero fixtures on a day whose nearest kickoff was eight hours
           # out, so the lane exited quiet while XIs were already sitting in the source, and the log said only
           # `count=0`. The window and the cap are now printed with every fire, so the next question about why this

@@ -3464,7 +3464,8 @@ def apply_channel_state_export(rows, now=None):
     """
     now = now or now_utc()
     lane_states, lane_at = load_channel_states_from_the_lane(now)
-    counts = {'from_lane_file': 0, 'not_read': 0, 'outside_window': 0, 'source_stale': 0, 'no_stamp': 0}
+    counts = {'from_lane_file': 0, 'not_read': 0, 'outside_window': 0, 'source_stale': 0, 'no_stamp': 0,
+              'stale_but_known': 0}
     missing_stamp = []
     for rec in rows:
         got = None
@@ -3501,8 +3502,18 @@ def apply_channel_state_export(rows, now=None):
         # window about it turned 693 read fixtures into `outside_window` on the first honest run. The window now
         # decides only for rows the lane file does not carry, in the branch above.
         if word != 'not_read' and (row_age is None or row_age > CHANNEL_ROW_STALE_HOURS):
-            rec['channel_state'] = 'source_stale'
-            counts['source_stale'] += 1
+            # 2026-12-13 (parent): `source_stale` is not a description of a channel, it is a description of the age
+            # of a read - and a reader treats it as silence, so a channel we know and publish left the card because
+            # time passed. Measured on the built file: 358 of the 360 rows carrying a `channel_ar` were published
+            # `source_stale`, and every one of them names a channel. The state describes what we know; the age
+            # describes the age and stays in `channel_state_read_at` (and now `channel_state_age_hours`).
+            # `source_stale` is kept for the row we cannot describe: the one with no channel.
+            if (rec.get('channel_ar') or '').strip():
+                rec['channel_state_age_hours'] = (round(row_age, 1) if row_age is not None else None)
+                counts['stale_but_known'] += 1
+            else:
+                rec['channel_state'] = 'source_stale'
+                counts['source_stale'] += 1
     dist = {}
     for rec in rows:
         w = str(rec.get('channel_state') or 'none')
@@ -3510,9 +3521,9 @@ def apply_channel_state_export(rows, now=None):
     counts['distribution'] = dist
     counts['lane_checked_at'] = lane_at
     print('channel_state from match_channels.json (checked %s): %d row(s) of %d walked, not_read %d, '
-          'outside_window %d, source_stale %d'
+          'outside_window %d, source_stale %d, stale read but the channel is known %d'
           % (lane_at or 'at no stated time', counts['from_lane_file'], len(rows), counts['not_read'],
-             counts['outside_window'], counts['source_stale']))
+             counts['outside_window'], counts['source_stale'], counts['stale_but_known']))
     # 2026-12-13 (parent): a counter names the file and the full field path, so no reader has to guess which field a
     # number belongs to. Three "contradictions" tonight were two similarly named fields counted by two readers.
     import field_path  # noqa: PLC0415 - one rule for naming a counted field
@@ -9037,8 +9048,28 @@ def settle_channel_provenance(doc):
     Returns (rows marked not_checked, rows marked none_available).
     """
     not_checked = none_available = 0
+    cleaned = 0
     for rec in doc.get('matches') or []:
         if (rec.get('channel_ar') or '').strip():
+            # 2026-12-13 (parent): this used to `continue`, so a verdict written when the row had no channel was
+            # never revisited - `none_available` ("the competition has not announced a carrier yet"), dated
+            # 2026-12-09T22:14:55Z, still sat on 5 rows whose channel had arrived, and 2 more said `not_checked`.
+            # No build could move it: the branch that would have was the one being skipped. A row that carries a
+            # channel gets a state that says so, and the verdict it displaced is kept whole in
+            # `channel_provenance_was`.
+            old = rec.get('channel_provenance')
+            if isinstance(old, dict) and str(old.get('state') or '') in (CHANNEL_STATE_NONE_AVAILABLE,
+                                                                        CHANNEL_STATE_NOT_CHECKED):
+                rec['channel_provenance_was'] = dict(old)
+                rec['channel_provenance'] = {
+                    'state': 'announced',
+                    'reason': 'the row carries a channel: %s' % rec.get('channel_ar'),
+                    'checked_at': (rec.get('channel_state_read_at') or rec.get('channel_read_at_utc')
+                                   or rec.get('read_at_utc')),
+                    'source': 'match_channels',
+                    'source_label': 'match_channels.json',
+                }
+                cleaned += 1
             continue
         state = str(rec.get('channel_state') or '').strip()
         note = (rec.get('channel_state_note_ar') or '').strip()
@@ -9062,6 +9093,9 @@ def settle_channel_provenance(doc):
             merged.update(prov)
             prov = merged
         rec['channel_provenance'] = prov
+    if cleaned:
+        print('channel_provenance: %d row(s) carried a "no channel" verdict beside a channel and were rewritten '
+              'to `announced`, the old verdict kept in channel_provenance_was' % cleaned)
     return not_checked, none_available
 
 

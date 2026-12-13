@@ -1,0 +1,88 @@
+"""The read-stamp guard measures what a reader gets, and says "not measured" instead of "clean".
+
+Three failures on 2026-12-13 are the reason for each case below: a count taken from the repo copy
+while the route served a different response; a zero that meant "nothing was read"; and a `grep`
+that found a key in a 7 MB file that the parsed object did not have.
+"""
+import importlib.util
+import pathlib
+
+import pytest
+
+HERE = pathlib.Path(__file__).resolve().parent
+SCRIPT = HERE.parent / "scripts" / "guard_read_at.py"
+
+
+def _guard():
+    spec = importlib.util.spec_from_file_location("guard_read_at", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def loader_from(mapping):
+    def load(name):
+        if name not in mapping:
+            raise LookupError("missing")
+        return mapping[name]
+
+    return load
+
+
+def test_every_accepted_spelling_counts_as_a_stamp():
+    g = _guard()
+    for key in g.READ_KEYS:
+        result = g.check(loader_from({"match_live.json": {key: "2026-12-13T00:00:00Z"}}), names=("match_live.json",))
+        assert result["count"] == 0, key
+        assert result["checked"] == 1
+
+
+def test_a_file_with_no_stamp_is_named_not_just_counted():
+    g = _guard()
+    result = g.check(
+        loader_from({"match_live.json": {"rows": []}, "match_center.json": {"read_at_utc": "x"}}),
+        names=("match_live.json", "match_center.json"),
+    )
+    assert result["count"] == 1
+    assert result["missing_read_at"] == ["match_live.json"]
+
+
+def test_a_missing_file_is_not_an_unstamped_file():
+    g = _guard()
+    result = g.check(loader_from({}), names=("team_crests.json",))
+    assert result["missing_read_at"] == []
+    assert result["absent"] == ["team_crests.json"]
+    assert result["checked"] == 0
+
+
+def test_nothing_measured_is_none_not_zero():
+    # the one answer that must never be wrong: zero problems out of zero files reads as clean
+    g = _guard()
+    result = g.check(loader_from({}), names=("team_crests.json", "match_live.json"))
+    assert result["checked"] == 0
+    assert result["count"] is None
+
+
+def test_a_null_stamp_does_not_count_as_a_stamp():
+    g = _guard()
+    result = g.check(loader_from({"match_live.json": {"read_at_utc": None}}), names=("match_live.json",))
+    assert result["count"] == 1
+
+
+def test_derived_and_generated_files_are_left_out_with_a_reason():
+    g = _guard()
+    result = g.check(
+        loader_from({"match_live.json": {"read_at_utc": "x"}}),
+        names=("match_live.json", "match_satellite_verified.json", "live_ticks.json"),
+    )
+    assert result["derived_from_files"] == ["match_satellite_verified.json"]
+    assert result["generated_per_request"] == ["live_ticks.json"]
+    assert result["checked"] == 1
+
+
+def test_a_substring_in_the_text_is_not_a_key():
+    # the grep that lied: the key was inside a row's text, not in the object
+    g = _guard()
+    payload = {"note": "rows carry read_at_utc after the overlay", "matches": [{"read_at_utc": "x"}]}
+    result = g.check(loader_from({"match_center.json": payload}), names=("match_center.json",))
+    assert result["count"] == 1, "a mention of the key is not the key"

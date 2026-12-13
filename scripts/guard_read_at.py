@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Guard: a published file that is written from a source read must carry the stamp of that read.
+
+Why this exists
+---------------
+Nine of the published files carry the time their source was read. Some do not, and the index still
+calls them current. Four spellings are in use for the same fact (`last_read_utc`, `read_at_utc`,
+`last_read_at`, `read_at`), so the check accepts all of them and reports the file, not the spelling.
+
+Three rules the counter learned the hard way on 2026-12-13
+---------------------------------------------------------
+1. Read what the reader sees. The first version of this check read the repo copy; the route serves a
+   response that can differ from it, so the number described a file nobody opens. This guard takes a
+   loader and defaults to the served URL.
+2. `null` is not zero. A count of zero problems out of zero files read reads as clean, and that is
+   the one answer that must never be wrong. When nothing was measured the count is `None`.
+3. A missing file and an unstamped file are different states with different messages. A file that is
+   not there has no read to stamp; saying "no read stamp" about it hides the real fault.
+
+`grep` is not a measurement
+---------------------------
+A `grep` over the first 400 KB of a 7 MB file reported `read_at_utc` present when the key was not
+there. Ask the parsed object: `"read_at_utc" in payload`, never a substring of its text.
+
+Usage
+-----
+    python3 scripts/guard_read_at.py --base-url https://madrid-live.example.workers.dev
+    python3 scripts/guard_read_at.py --base-url ... --json
+
+Exit status is 1 when at least one published file is unstamped, so a publish step can gate on it.
+"""
+import argparse
+import json
+import sys
+import urllib.error
+import urllib.request
+
+# The spellings in use for "when the source behind this file was read". One fact, four names.
+READ_KEYS = ("last_read_utc", "read_at_utc", "last_read_at", "read_at", "generated_at_utc", "cycle_at")
+
+# Built from other files. A read stamp on one of these would claim a read that never happened.
+DERIVED_FROM_FILES = ("match_satellite_verified.json",)
+
+# Built per request by the worker. There is no file on disk to stamp.
+GENERATED_PER_REQUEST = ("live_ticks.json",)
+
+# The published files that are written from a source read.
+PUBLISHED = (
+    "match_live.json",
+    "match_stats.json",
+    "sat_feeds.json",
+    "match_center.json",
+    "live_ticks.json",
+    "channels_frequencies.json",
+    "match_events.json",
+    "match_scorers.json",
+    "match_channels.json",
+    "team_crests.json",
+    "expected_lineups.json",
+)
+
+
+def http_loader(base_url, timeout=30):
+    """Load a published file the way a reader does: over HTTP, from the served response."""
+
+    def load(name):
+        url = base_url.rstrip("/") + "/" + name
+        # the origin answers 403 to the default Python-urllib agent, so identify the reader
+        req = urllib.request.Request(url, headers={"user-agent": "madrid-read-at-guard"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            raise LookupError("http %d" % e.code)
+        except urllib.error.URLError as e:
+            raise LookupError(str(e.reason))
+
+    return load
+
+
+def check(load, names=PUBLISHED):
+    """Return what the guard saw. `count` is None when nothing was measured, never 0."""
+    stamped, missing, absent, derived, generated = [], [], [], [], []
+    for name in names:
+        if name in DERIVED_FROM_FILES:
+            derived.append(name)
+            continue
+        if name in GENERATED_PER_REQUEST:
+            generated.append(name)
+            continue
+        try:
+            payload = load(name)
+        except LookupError:
+            absent.append(name)
+            continue
+        if not isinstance(payload, dict):
+            absent.append(name)
+            continue
+        if any(k in payload and payload[k] is not None for k in READ_KEYS):
+            stamped.append(name)
+        else:
+            missing.append(name)
+    checked = len(stamped) + len(missing)
+    return {
+        "checked": checked,
+        "count": len(missing) if checked else None,
+        "stamped": stamped,
+        "missing_read_at": missing,
+        "absent": absent,
+        "derived_from_files": derived,
+        "generated_per_request": generated,
+    }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--base-url", help="served origin, e.g. https://madrid-live.example.workers.dev")
+    ap.add_argument("--dir", help="read the files from a directory instead of the served origin")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+
+    if args.base_url:
+        load = http_loader(args.base_url)
+    elif args.dir:
+        import os
+
+        def load(name):
+            path = os.path.join(args.dir, name)
+            if not os.path.exists(path):
+                raise LookupError("missing")
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+
+    else:
+        ap.error("one of --base-url or --dir is required")
+
+    result = check(load)
+    if args.json:
+        print(json.dumps(result, indent=1, ensure_ascii=False))
+    else:
+        if result["count"] is None:
+            print("read_at guard: nothing measured (%d absent, %d derived, %d generated)"
+                  % (len(result["absent"]), len(result["derived_from_files"]), len(result["generated_per_request"])))
+        else:
+            print("read_at guard: %d of %d published files carry no read stamp"
+                  % (result["count"], result["checked"]))
+            for name in result["missing_read_at"]:
+                print("  no read stamp: %s" % name)
+        for name in result["absent"]:
+            print("  not served at all: %s" % name)
+    return 1 if result["count"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

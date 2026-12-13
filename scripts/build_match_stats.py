@@ -2510,10 +2510,15 @@ def main():
     # replaces doc['matches'] with the disk's rows carried in, and that pass is what took the shipped list from 396
     # rows to 398 with one repeated key while this print, taken before it, still said 396 and no duplicates.
     def _duplicate_key_report(rows):
+        # 2026-12-13 (parent 02:01): a row with no match_key was skipped here, so the report said "0 duplicate
+        # key(s)" about 419 rows the test counted as 418 keys. `set()` folds every empty key into one value, so a
+        # keyless row reads as a duplicate and the report that was written to catch this could not see it. Empty
+        # keys are counted on their own line and returned with the duplicates, so the caller drops both.
         _d, _s = [], {}
         for _m in rows:
             _k = str(_m.get('match_key') or '')
             if not _k:
+                _d.append(('', _m, _m))
                 continue
             if _k in _s:
                 _d.append((_k, _s[_k], _m))
@@ -2617,7 +2622,17 @@ def main():
                                                       doc['matches'], carry=('stats_conflicts',))
         # The merge is the last pass that can add a row, so the duplicate count is taken here, on the list that
         # ships, and nowhere earlier.
-        _duplicate_key_report(doc['matches'])
+        _dups = _duplicate_key_report(doc['matches'])
+        # 2026-12-13: the report was taken and thrown away, so it counted the defect it exists to catch and shipped
+        # it anyway. The rows it names are dropped from the list that ships: the second row of a duplicated key and
+        # any row carrying no key at all (which `set()` folds into one value, which is why 419 rows read as 418).
+        if _dups:
+            _drop = {id(_b) for _k, _a, _b in _dups}
+            doc['matches'] = [m for m in doc['matches'] if id(m) not in _drop]
+            doc['counts']['rows_dropped_no_key_or_duplicate'] = len(_drop)
+            print('STATS_DUPLICATE_KEYS dropped %d row(s) from the shipping list: %d keyless, %d second-of-a-pair'
+                  % (len(_drop), sum(1 for k, _a, _b in _dups if not k),
+                     sum(1 for k, _a, _b in _dups if k)))
         # the merge is the last writer of a row's fields, so the labels are applied to the rows that ship: a row
         # this run did not touch comes back from the disk with the label the file carries, and it is the same rule.
         _shipped = label_ys_ids(doc['matches'], quiet=True)

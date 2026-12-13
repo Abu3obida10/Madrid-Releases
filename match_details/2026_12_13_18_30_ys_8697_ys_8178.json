@@ -9,8 +9,8 @@
  "status": "live",
  "score": {
   "home": 0,
-  "away": 2,
-  "as_of": "2026-12-13T19:42:30.005Z",
+  "away": 3,
+  "as_of": "2026-12-13T20:21:40.104Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -34,7 +34,8 @@
   "stopped_removed.teams.away.next_match.match_url": "not_stated_by_sources: the sources read this cycle (no source at all) do not state stopped_removed at all",
   "first_read": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) state none of first_read, so the block is published without it",
   "channel.alt_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under alt_latin and no Arabic spelling is invented",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "goals": "goals_fewer_than_score: the goal list on this row says 0-2 and the score says 0-3, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -833,7 +834,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T20:15:44Z",
+ "written_at": "2026-12-13T20:22:38Z",
  "round": {
   "value": "الجولة 13",
   "source": "365scores game endpoint",
@@ -1196,7 +1197,7 @@
   },
   "value_source_banned_host": "www.fotmob.com"
  },
- "value_changed_at": "2026-12-13T20:15:44Z",
+ "value_changed_at": "2026-12-13T20:22:38Z",
  "name_language_fixes": {
   "moved": [
    "venue.name_ar"
@@ -1222,7 +1223,7 @@
    }
   },
   "stale_reading": true,
-  "read_age_hours": 78.6
+  "read_age_hours": 78.7
  },
  "channel": {
   "name_ar": "إم بي سي شاهد رياضة",
@@ -1551,8 +1552,7 @@
  },
  "data_as_of": "2026-12-08T14:24:23Z",
  "data_as_of_absent": {
-  "form": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all"
+  "form": "states_no_read_time: the block carries a value and states no read time at all"
  },
  "lineups": {
   "home": {
@@ -1817,7 +1817,9 @@
    }
   ]
  },
- "absent_reason": {},
+ "absent_reason": {
+  "goals": "the goal list on this row says 0-2 and the score says 0-3, so the list is dropped and the score stands; the fixture is read again next build"
+ },
  "player_stats": {
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4755310",
@@ -2456,55 +2458,70 @@
     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
     "served": null,
     "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
+   },
+   {
+    "key": "shots",
+    "label_ar": "التسديدات",
+    "home": 8,
+    "away": 14,
+    "state": "conflict",
+    "sources": [
+     {
+      "source": "FotMob",
+      "url": "https://www.fotmob.com/match/5881259",
+      "read_at_utc": "2026-12-13T20:00:39Z",
+      "home": 8,
+      "away": 14
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/5881259/x",
+      "read_at_utc": "2026-12-13T20:00:39Z",
+      "home": 7,
+      "away": 14
+     }
+    ],
+    "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
+    "served": null,
+    "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
+   },
+   {
+    "key": "shots_off_target",
+    "label_ar": "التسديد بعيداً عن المرمى",
+    "home": 3,
+    "away": 7,
+    "state": "conflict",
+    "sources": [
+     {
+      "source": "FotMob",
+      "url": "https://www.fotmob.com/match/5881259",
+      "read_at_utc": "2026-12-13T20:00:39Z",
+      "home": 3,
+      "away": 7
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/5881259/x",
+      "read_at_utc": "2026-12-13T20:00:39Z",
+      "home": 2,
+      "away": 7
+     }
+    ],
+    "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
+    "served": null,
+    "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
    }
   ]
  },
- "stopped": {
-  "fields": [
-   "goals_stale_dropped.expected.home",
-   "goals_stale_dropped.found.home"
-  ],
-  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-  "reasons": {
-   "goals_stale_dropped.expected.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
-   "goals_stale_dropped.found.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
-  }
- },
- "goals": [
-  {
-   "minute": 26,
-   "team": "away",
-   "player_ar": "كريستيان كوفاني",
-   "player_script": "ar",
-   "assist_script": "ar",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/195400",
-   "type": "goal",
-   "assist_ar": "موسى ديابي",
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/365scores",
-   "player_id": "195400",
-   "player_id_source": "365sports photo path"
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 0,
+   "away": 3
   },
-  {
-   "minute": 51,
-   "team": "away",
-   "player_ar": "أفونسو موريرا",
-   "player_script": "ar",
-   "assist_script": "ar",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/137310",
-   "type": "goal",
-   "assist_ar": "إبراهيم مازا",
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/365scores",
-   "player_id": "137310",
-   "player_id_source": "365sports photo path"
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "score_at_validation": "0-2"
+  "found": {
+   "home": 0,
+   "away": 2
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

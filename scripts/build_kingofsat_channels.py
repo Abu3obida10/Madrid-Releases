@@ -469,7 +469,12 @@ def apply_sat_review(doc, review=None):
                 if action == 'add_alternative':
                     fixed['primary_line'] = False
                     fixed['conflict_id'] = corr.get('conflict_id')
-                fixed.setdefault('sources', _review_source_strings(corr))
+                    # 2026-12-13 (parent): a source on an open alternative refutes a line, it does not establish
+                    # one. `sources` means "this transponder carries it" and stays off an open row; `disputed_by`
+                    # means "this source says it does not", which is the only thing an open row may cite.
+                    fixed.setdefault('disputed_by', _review_source_strings(corr))
+                else:
+                    fixed.setdefault('sources', _review_source_strings(corr))
                 fixed['review_sources'] = corr.get('sources') or []
                 fixed['reviewed_at'] = reviewed_at
                 lines.append(fixed)
@@ -578,6 +583,14 @@ def main(argv=None):
     read_at = max(r['answered_at_utc'] for r in reads)
     side_changed, side_stamp = save_feed(OUT, side, read_at=read_at)
     apply_sat_review(new)
+    # 2026-12-13 (parent): two processes write channels_frequencies.json and only apply_frequencies_patch.py derived
+    # `verified_in_round`. This one wrote the lines through, so a line that arrived from a fresh KingOfSat read landed
+    # with `verified_in_round: null` - a state field written as a hole, and a test that asks for a bool refused it.
+    # The rule lives in one place; this calls it, so the hourly lane and the patch lane cannot disagree about it.
+    from apply_frequencies_patch import verified_in_round as _verified_in_round  # noqa: PLC0415
+    for _row in new.get('channels') or []:
+        for _line in _row.get('satellites') or []:
+            _line['verified_in_round'] = _verified_in_round(_line)
     recount(new)
     freq_changed, freq_stamp = save_feed(FREQ, new, read_at=read_at)
     print('written %s (%s, %s) and annotated %s (%s, %s, with_two_sources=%d)' % (

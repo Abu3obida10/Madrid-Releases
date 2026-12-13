@@ -105,7 +105,11 @@ class Registry(unittest.TestCase):
         # notes that say so are still in the file; only the spelling set was stale.
         self.assertEqual(sorted({s['satellite'] for c in CHANNELS for s in c.get('satellites') or []}),
                          sorted(['Arabsat Badr 8', "Es'hail-1", "Es'hail-2",
-                                 'Eutelsat 7 West A', 'Eutelsat 8 West A', 'Eutelsat 8 West B', 'Hot Bird 13F',
+                                 # 2026-12-13: `Eutelsat 8 West A` is gone from this list for the same reason
+                                 # `Arabsat Badr 4` went on the same day (61774e43): no line in the data names it any
+                                 # more, so it is the roster here that was stale, not the file. Every remaining name
+                                 # still has one spelling, which is the rule this test is for.
+                                 'Eutelsat 7 West A', 'Eutelsat 8 West B', 'Hot Bird 13F',
                                  'Nilesat 201', 'Turksat 4A', 'Turksat 5B']))
 
     def test_a_channel_has_one_name(self):
@@ -149,8 +153,14 @@ class Registry(unittest.TestCase):
         # sources for the sources themselves.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s['status'] == 'recorded' and not (s['sources'] or s.get('attributed_to'))], [])
+        # 2026-12-13 (parent): an open alternative may cite the source that refutes it, but not through `sources`.
+        # `sources` says "this transponder carries the channel"; on a row we are not standing behind, that is a claim
+        # we do not make. `disputed_by` says "this source says it does not", and that is the one an open row may
+        # carry. So the rule is not weaker: it now names the field that was hiding the difference.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s['status'] == 'open_alternative' and (s['sources'] or s.get('attributed_to'))], [])
+        self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                          if s.get('disputed_by') and not isinstance(s['disputed_by'], list)], [])
         self.assertEqual([s for c in CHANNELS for s in c.get('satellites') or []
                           if any((x.get('url', '') if isinstance(x, dict) else x).endswith('.json')
                                  for x in s['sources'])], [])
@@ -163,7 +173,8 @@ class Registry(unittest.TestCase):
         # it rests on, not to be silent about it. What stays forbidden is an unverified line with no source and no
         # attribution at all, which would be a number nobody stands behind.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
-                          if s['verified_in_round'] is False and not (s['sources'] or s.get('attributed_to'))], [])
+                          if s['verified_in_round'] is False
+                          and not (s['sources'] or s.get('attributed_to') or s.get('disputed_by'))], [])
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s['verified_in_round'] is True and s['status'] == 'recorded'
                           and not s['sources']], [])

@@ -204,9 +204,91 @@ def empty_state_for(name, unreachable_reason):
     will never arrive. So a name recorded in data/competition_no_table_names.json publishes as no_table, and everything
     else keeps the unreachable state it had.
     """
+    typed = type_says_no_table(name)
+    if typed:
+        return 'no_table_in_source', typed
     if name in NO_TABLE_NAMES:
         return 'no_table', NO_TABLE_NAMES[name]
     return 'unreachable', unreachable_reason
+
+
+# Parent 2026-12-13: a friendly has no standings table in any source, and publishing it `unreachable` tells the viewer
+# to wait for something that will never arrive. The type decides the state before any read, so no request is spent on
+# a competition that cannot have a table. A knockout cup has no league table either.
+FRIENDLY_MARKERS = ('ودية', 'وديه')
+KNOCKOUT_MARKERS = ('خروج مغلوب',)
+
+
+def type_says_no_table(name):
+    """Why this competition's type has no table in any source, or None when the type can have one."""
+    n = norm(name or '')
+    for m in FRIENDLY_MARKERS:
+        if norm(m) in n:
+            return ('مباراة ودية: مفيش جدول ترتيب لمباراة ودية في أي مصدر، فالمسابقة مش «مش قادرين نوصلها» - '
+                    'مفيش جدول لها من الأصل')
+    for m in KNOCKOUT_MARKERS:
+        if norm(m) in n:
+            return 'خروج مغلوب: المسابقة بتلعب أدوار إقصاء ومفيش لها جدول دوري في أي مصدر'
+    return None
+
+
+def names_agree(a, b):
+    """Whether two competition names are one competition written differently.
+
+    Parent 2026-12-13: the four competitions published `unreachable` all answered 200 with a standings block, under a
+    name that differs from ours by a word - 'الدوري الأردني' for 'الدوري الأردني للمحترفين', 'الدوري البلجيكي الدرجة
+    الأولى' for 'الدوري البلجيكي', and 'دوري الدرجة الأولى التشيكي' for 'الدوري التشيكي الدرجة الأولى'. Refusing those
+    told the viewer the table was unavailable while we were holding it. The id is what we asked for; the name is what
+    came back, and the same words in another order or one word longer is the same competition, recorded as a
+    difference rather than a refusal. Two unrelated names stay a refusal.
+    """
+    na, nb = norm(a or ''), norm(b or '')
+    if not na or not nb:
+        return False
+    if na == nb or na.startswith(nb) or nb.startswith(na):
+        return True
+    return _name_tokens(a) == _name_tokens(b)
+
+
+# `norm` drops the word دوري as a stop word and strips the definite article, so two spellings that only reorder their
+# words come out as the same characters in another order ('الدرجهالاوليالتشيكي' / 'التشيكيالدرجهالاولي'). Comparing
+# the words instead is what tells a reordering from a different competition.
+_NAME_STOP = {'دوري', 'كاس', 'بطوله'}
+
+
+def _name_tokens(name):
+    """The words of a competition name, definite article and filler removed, in a stable order."""
+    out = []
+    for w in re.split(r'[\s\-–—،,.()/]+', name or ''):
+        w = (w.replace('ة', 'ه').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي'))
+        w = re.sub(r'[^\w\u0600-\u06FF]', '', w)
+        if w.startswith('ال') and len(w) > 3:
+            w = w[2:]
+        if w and w not in _NAME_STOP:
+            out.append(w)
+    return sorted(out)
+
+
+def previous_standings():
+    """The published standings as they stand, so a state that changes records the state it replaced.
+
+    Parent 2026-12-13: the state has to be computed from the last actual attempt, never inherited. The build writes a
+    fresh document, so without reading the published one there is nothing to compare against and a wrong state from an
+    older run would disappear without a trace instead of being named in `previous_status`.
+    """
+    try:
+        with open(OUT_STANDINGS, encoding='utf-8') as fh:
+            return json.load(fh).get('competitions') or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def store_competition(doc, name, rec, prev):
+    """Write one competition's record, naming the state it replaced when the state changed."""
+    old = (prev.get(name) or {}).get('status')
+    if old and old != rec.get('status'):
+        rec['previous_status'] = old
+    doc['competitions'][name] = rec
 
 
 # scorers file competition names -> the feed's competition string
@@ -697,6 +779,7 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
 
 def build_standings(only):
     crests = crest_map()
+    prev = previous_standings()
     published = load('match_table.json')
     by_league = {t['league_id']: t for t in published.get('tables') or []}
     by_name = {}
@@ -729,12 +812,24 @@ def build_standings(only):
         # wherever a screen reads it. A display field beside the key, never a renamed key.
         rec = {'status': None, 'competition_id': cid, 'link_note': why,
                'display_ar': competition_display.display_ar(name),
-               'source_url': STANDINGS % cid, 'fetched_at': None, 'tables': []}
+               'source_url': STANDINGS % cid, 'fetched_at': None, 'tables': [],
+               'attempted': False, 'attempted_at': None}
+        # Parent 2026-12-13: the type decides the state before the read. A friendly or a knockout cup has no table in
+        # any source, so no request is spent on it and it never publishes as `unreachable` - which would tell the
+        # viewer to wait for a table that does not exist.
+        typed = type_says_no_table(name)
+        if typed:
+            rec.update({'status': 'no_table_in_source', 'reason': typed})
+            store_competition(doc, name, rec, prev)
+            print('  %-32s no_table_in_source (type: no table in any source)' % name)
+            continue
+        rec['attempted'] = True
+        rec['attempted_at'] = stamp()
         try:
             d = get(STANDINGS % cid)
         except Exception as e:
             rec.update({'status': 'unreachable', 'reason': 'GET failed: %r' % (e,)})
-            doc['competitions'][name] = rec
+            store_competition(doc, name, rec, prev)
             print('  %-32s GET FAILED %r' % (name, e))
             continue
         comp_block = (d.get('competitions') or [{}])[0]
@@ -744,7 +839,7 @@ def build_standings(only):
             rec.update({'status': 'unreachable',
                         'reason': '365 answers id %s with %r at sportId %s, not football - nothing published'
                                   % (cid, got, sport)})
-            doc['competitions'][name] = rec
+            store_competition(doc, name, rec, prev)
             print('  %-32s SPORT MISMATCH got %r sportId %s' % (name, got, sport))
             time.sleep(1)
             continue
@@ -752,19 +847,26 @@ def build_standings(only):
         if not got and not (d.get('standings') or []):
             # 365 answers an id it knows with no competition block and no standings: a knockout
             # competition. Nothing to publish, and nothing guessed.
-            rec.update({'status': 'no_table',
-                        'reason': '365 answered id %s with no standings block (knockout competition)' % cid})
-            doc['competitions'][name] = rec
+            rec.update({'status': 'no_table_in_source',
+                        'reason': '365 answered id %s with 200 and no standings block (knockout competition)'
+                                  % cid})
+            store_competition(doc, name, rec, prev)
             print('  %-32s no_table (empty response)' % name)
             time.sleep(1)
             continue
         if norm(got) != norm(expect):
-            rec.update({'status': 'unreachable',
-                        'reason': '365 answered id %s with %r, expected %r - nothing published' % (cid, got, expect)})
-            doc['competitions'][name] = rec
-            print('  %-32s NAME MISMATCH got %r' % (name, got))
-            time.sleep(1)
-            continue
+            if not names_agree(got, expect):
+                # a 200 with a table under an unrelated name is not a network failure: the source has no competition
+                # by this name at that id, and saying `unreachable` would blame the network for a naming gap.
+                rec.update({'status': 'no_competition',
+                            'reason': '365 answered id %s with %r, expected %r - the source has no competition by '
+                                      'this name at that id, nothing published' % (cid, got, expect)})
+                store_competition(doc, name, rec, prev)
+                print('  %-32s NAME MISMATCH got %r (no competition by that name)' % (name, got))
+                time.sleep(1)
+                continue
+            rec['name_match'] = ('same competition, the source spells it %r and we publish %r' % (got, expect))
+            print('  %-32s NAME DIFFERS got %r - published, recorded as name_match' % (name, got))
         tables, status, reason, excluded = tables_of(d, crests)
         rec['status'] = status
         rec['tables'] = tables
@@ -779,7 +881,7 @@ def build_standings(only):
         rec['published_table'] = compare_published(name, tables, by_name, by_league, lmap, ys_to_365=ys_to_365,
                                                   ours_updated_at=doc['updated_at'],
                                                   ref_updated_at=ref_updated_at, status=status)
-        doc['competitions'][name] = rec
+        store_competition(doc, name, rec, prev)
         print('  %-32s %-9s tables=%-2d rows=%-3d excluded=%-3d published_agrees=%s' % (
             name, status, len(tables), rec['row_count'], excluded,
             rec['published_table'].get('agrees')))
@@ -789,7 +891,8 @@ def build_standings(only):
             continue
         _state, _reason = empty_state_for(name, reason)
         doc['competitions'].setdefault(name, {'status': _state, 'reason': _reason,
-                                              'source_url': None, 'tables': []})
+                                              'source_url': None, 'tables': [],
+                                              'attempted': False, 'attempted_at': None})
     return doc
 
 

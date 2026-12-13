@@ -71,5 +71,57 @@ class TestTeamBlocksCarried(unittest.TestCase):
         self.assertEqual([], carried)
 
 
+
+def conflict(key, home, away, source='FotMob'):
+    return {'key': key, 'label_ar': key, 'home': home, 'away': away, 'state': 'conflict',
+            'sources': [{'source': source, 'url': 'https://example/%s' % key, 'read_at_utc': '2026-12-13T14:00:00Z',
+                         'home': home, 'away': away}]}
+
+
+class TestStatsConflictsCarried(unittest.TestCase):
+    """A stop is not a reason to forget that two pages disagreed about a number.
+
+    Measured on the served tree 2026-12-13 19:09: 27 conflicts recorded by the stats lane, 14 published, 13 not
+    delivered - and every row carrying the lost ones was a stopped row whose published document already had a
+    `stats` block, so `_kept.get('stats')` was truthy and the freshly built block (the only one holding the
+    conflict) was never carried. The block itself must not be overwritten; the record beside it must arrive.
+    """
+
+    def test_a_conflict_the_published_block_lacks_is_added(self):
+        kept = {'rows': [{'key': 'possession', 'home': 55, 'away': 45}], 'source': 'match_stats.json'}
+        built = {'rows': [{'key': 'possession', 'home': 55, 'away': 45}], 'source': 'match_stats.json',
+                 'conflicts': [conflict('shots', 13, 11)]}
+        merged, keys = feed.stats_conflicts_carried(kept, built)
+        self.assertEqual([conflict('shots', 13, 11)], merged)
+        self.assertEqual(['shots'], keys)
+
+    def test_a_value_the_published_block_carries_is_not_overwritten(self):
+        kept = {'rows': [{'key': 'possession', 'home': 55, 'away': 45}],
+                'conflicts': [conflict('shots', 13, 11, 'YSscores')]}
+        built = {'rows': [{'key': 'possession', 'home': 50, 'away': 50}],
+                 'conflicts': [conflict('shots', 12, 12, 'FotMob')]}
+        merged, keys = feed.stats_conflicts_carried(kept, built)
+        self.assertIsNone(merged)
+        self.assertEqual([], keys)
+
+    def test_a_new_key_beside_an_old_one_keeps_both(self):
+        kept = {'conflicts': [conflict('shots', 13, 11)]}
+        built = {'conflicts': [conflict('shots', 9, 9), conflict('corners', 4, 7)]}
+        merged, keys = feed.stats_conflicts_carried(kept, built)
+        self.assertEqual(['shots', 'corners'], [c['key'] for c in merged])
+        self.assertEqual(13, merged[0]['home'])
+        self.assertEqual(['corners'], keys)
+
+    def test_nothing_to_carry_returns_no_merge(self):
+        self.assertEqual((None, []), feed.stats_conflicts_carried({}, {}))
+        self.assertEqual((None, []), feed.stats_conflicts_carried(None, {'conflicts': [conflict('shots', 1, 2)]}))
+        self.assertEqual((None, []), feed.stats_conflicts_carried({'conflicts': []}, None))
+
+    def test_the_stop_path_asks_for_the_carried_conflicts(self):
+        with open(os.path.join(ROOT, 'scripts', 'build_match_details_feed.py'), encoding='utf-8') as f:
+            source = f.read()
+        self.assertIn("stats_conflicts_carried(_kept.get('stats'), doc.get('stats'))", source)
+
+
 if __name__ == '__main__':
     unittest.main()

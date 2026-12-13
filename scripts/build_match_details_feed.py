@@ -6175,6 +6175,28 @@ CARRIED_BLOCKS = ('player_stats', 'lineups', 'channel', 'commentators', 'standin
 TEAM_CARRIED_BLOCKS = ('table_full', 'team_rating', 'top_scorer', 'assists_leader')
 
 
+def stats_conflicts_carried(kept_stats, built_stats):
+    """The disagreements this build read, added to a stopped row that already serves a `stats` block.
+
+    A stop withholds a value the build cannot prove; a conflict is the record that two pages stated different
+    values, which is not a value and cannot be withheld for lack of proof - it is the proof. The stop path carried
+    a block only when the published row had none, so a row whose published document already held `stats` kept the
+    old block and the disagreement this build read never arrived. Measured on the served tree 2026-12-13 19:09:
+    27 conflicts recorded by the stats lane, 14 published, 13 not delivered, every one of them on a stopped row
+    whose `stats` block was already there. Nothing here overwrites a value: an entry the published block already
+    carries for a key wins, and only keys it does not name are added.
+    """
+    if not isinstance(kept_stats, dict) or not isinstance(built_stats, dict):
+        return None, []
+    held = kept_stats.get('conflicts') or []
+    have = {c.get('key') for c in held if isinstance(c, dict)}
+    extra = [c for c in (built_stats.get('conflicts') or [])
+             if isinstance(c, dict) and c.get('key') not in have]
+    if not extra:
+        return None, []
+    return list(held) + extra, [c.get('key') for c in extra]
+
+
 def team_blocks_carried(kept_teams, built_teams):
     """The per-side team blocks this build read, added to a stopped row that does not carry them yet.
 
@@ -11012,6 +11034,9 @@ def main():
             # overwrites a value the published row already carries, and the reason that called it missing goes.
             _extra = {k: doc[k] for k in CARRIED_BLOCKS if doc.get(k) and not _kept.get(k)}
             _kept.update(_extra)
+            _conf_extra, _conf_keys = stats_conflicts_carried(_kept.get('stats'), doc.get('stats'))
+            if _conf_extra:
+                _kept['stats']['conflicts'] = _conf_extra
             _team_extra, _team_carried = team_blocks_carried(_kept.get('teams'), doc.get('teams'))
             if _team_extra:
                 _kept['teams'] = _team_extra

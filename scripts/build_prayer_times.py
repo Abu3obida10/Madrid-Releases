@@ -29,6 +29,7 @@ Usage:
 import argparse
 import datetime as dt
 import json
+import feed_stamp
 import math
 import sys
 from zoneinfo import ZoneInfo
@@ -176,6 +177,7 @@ def main(argv=None):
         "days": days,
     }
     with open(args.out, "w", encoding="utf-8") as handle:
+        feed_stamp.stamp_generated(document)
         json.dump(document, handle, ensure_ascii=False, indent=1)
         handle.write("\n")
     print("%s: %d days from %s, generated_at %s" % (args.out, len(days), days[0]["date"], generated))

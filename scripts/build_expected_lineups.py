@@ -24,6 +24,7 @@ import argparse
 import copy
 import datetime as dt
 import json
+import feed_stamp
 import os
 import sys
 
@@ -1416,6 +1417,7 @@ def main():
     _seen, _reordered, _nophoto = lineup_order.normalise(doc['fixtures'])
     print('display order: %d sides, %d reordered; players without a photo: %d' % (_seen, _reordered, _nophoto))
     with open(a.out, 'w', encoding='utf-8') as f:
+        feed_stamp.stamp_generated(doc)
         json.dump(doc, f, ensure_ascii=False, indent=1)
     print(json.dumps({'out': a.out, 'counts': doc['counts'], 'fill': doc['fill'],
                       'unmapped_reasons': sorted({u['reason'] for u in unmapped})}, ensure_ascii=False, indent=1))

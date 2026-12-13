@@ -827,6 +827,7 @@ def main():
         withdrawn = enforce_one_cid_per_ys_id(doc)
         if '--write' in sys.argv and (filled or withdrawn):
             mark_written(doc)                      # a write, not a build: built_at keeps the last real build
+            feed_stamp.stamp_generated(doc)   # the app measures this file's age by this field
             tmp = TABLE + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -1175,6 +1176,7 @@ def main():
                        'because 365scores does not publish them.')
         doc['block'] = 'tables: league_id -> standings, rows sorted by rank'
         write_attempt(doc, after, False)
+        feed_stamp.stamp_generated(doc)   # the app measures this file's age by this field
         tmp = TABLE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)

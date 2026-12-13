@@ -25,6 +25,7 @@ Usage:
 """
 import argparse
 import json
+import feed_stamp
 import os
 import re
 import sys
@@ -189,9 +190,9 @@ def main(argv=None):
                 if a.write:
                     tmp = path + '.tmp'
                     # a published document carries the clock the app measures its age by; this writer edits files
-                    # in place and does not go through save_feed (2026-12-13)
-                    if isinstance(doc, dict):
-                        doc['generated_utc'] = generated_now()
+                    # in place and does not go through save_feed, so it calls the one function that writes the
+                    # field instead of spelling the line itself (2026-12-13)
+                    feed_stamp.stamp_generated(doc)
                     with open(tmp, 'w', encoding='utf-8') as fh:
                         json.dump(doc, fh, ensure_ascii=False, indent=1)
                         fh.write('\n')

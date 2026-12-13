@@ -10,6 +10,7 @@ Rules (parent 2026-12-08):
 """
 import datetime as dt
 import json
+import feed_stamp
 import os
 import sys
 
@@ -200,6 +201,7 @@ def main():
     doc = build()
     p = os.path.join(ROOT, 'sources.json')
     with open(p, 'w', encoding='utf-8') as f:
+        feed_stamp.stamp_generated(doc)
         json.dump(doc, f, ensure_ascii=False, indent=1)
         f.write('\n')
     print('sources.json: %d sources, %d off' % (len(doc['sources']), len(doc['off'])))

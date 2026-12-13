@@ -20,6 +20,7 @@ Usage: build_match_details.py [--write] [--limit N] [--only-match KEY] [--skip-t
 """
 import datetime as dt
 import json
+import feed_stamp
 import os
 import re
 import sys
@@ -749,6 +750,7 @@ def write_if_changed(path, doc, stamp='updated_at'):
     elif old == doc:
         return False
     with open(path, 'w', encoding='utf-8') as f:
+        feed_stamp.stamp_generated(doc)
         json.dump(doc, f, ensure_ascii=False, indent=1)
     return True
 

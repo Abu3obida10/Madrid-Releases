@@ -17,6 +17,7 @@ Rules, each from a measurement:
 Usage: build_competition_standings_dedup.py [--write]
 """
 import json,re,os,sys,urllib.request,datetime
+import feed_stamp  # the one writer of generated_utc
 import build_competition_tables as B  # the followed list and its spellings have one owner
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 UA={'User-Agent':'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'}
@@ -162,6 +163,7 @@ def main():
                    'entries_with_keys':sum(1 for e in out.values() if e.get('keys'))},
          'merged_ids':dupmap,'dropped':dropped,'competitions':out}
     if '--write' in sys.argv:
+        feed_stamp.stamp_generated(doc)
         json.dump(doc,open(OUT,'w',encoding='utf-8'),ensure_ascii=False,indent=1)
         print('written',OUT)
     print('competitions',len(out),'rows',tot,'merged ids',len(dupmap),'keys merged',doc['counts']['keys_merged'],'dropped',len(dropped))

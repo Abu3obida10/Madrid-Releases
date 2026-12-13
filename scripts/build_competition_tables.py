@@ -31,6 +31,7 @@ Rules this builder keeps (parent, 2026-12-06):
 Usage: build_competition_tables.py [--write] [--only NAME ...]   (default: report only)
 """
 import json
+import feed_stamp
 import ar_text as ar  # the one Arabic fold: a comparison key and nothing else
 import competition_display  # one name per competition, one owner for the rule
 import declared_drops  # a shrink is allowed only where the manifest names every leaf it removes
@@ -3451,6 +3452,9 @@ def hold_shorter_forms(doc, on_disk):
 
 
 def write(path, doc, guard=True):
+    # 2026-12-13 (parent): every file this script publishes is read by the app, and the app measures its age by
+    # generated_utc. The stamp is written here, once, for every output rather than beside each json.dump.
+    feed_stamp.stamp_generated(doc)
     on_disk = None
     if guard and os.path.exists(path):
         on_disk = json.load(open(path, encoding='utf-8'))

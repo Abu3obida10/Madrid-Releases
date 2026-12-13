@@ -60,10 +60,14 @@ class ARowNeverNamesADeadFile(unittest.TestCase):
             W.upgrade_from_tree(entries, on_disk, '2026-12-13T11:00:00Z')
             self.assertEqual(entries[key]['file'], 'lineups/b_365.json')
 
-    def test_a_deleted_file_is_dead(self):
+    def test_a_missing_file_is_not_dead_here(self):
+        # Owner 2026-12-13 12:16: a file that is absent is `prune_lineups_index.py`'s case, not this rule's. When
+        # this returned True for a missing file, six tests in tests/test_index_lineups_window.py lost their rows:
+        # their fixtures name a `lineups/x.json` that is never created. Two rules deciding one fixture is how a run
+        # deletes what the other just wrote.
         with tempfile.TemporaryDirectory() as root:
             W.ROOT = root
-            self.assertTrue(W.sheet_is_dead('lineups/not-there.json'))
+            self.assertFalse(W.sheet_is_dead('lineups/not-there.json'))
 
 
 if __name__ == '__main__':

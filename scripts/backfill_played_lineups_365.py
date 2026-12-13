@@ -430,29 +430,84 @@ def live_shards():
     return out
 
 
+def all_sheets():
+    """Every shard on disk that carries both sides' starters, marked or not.
+
+    The reconcile below has to see the marked ones too: a mark can name a file that is itself marked, and that pair
+    is two sheets nobody can reach. Measured on the published tree at 2026-12-13T10:09Z: 29 fixtures carried a pair
+    where each file named the other as its replacement, the index pointed at one of them, and both were excluded - so
+    the centre fell from 379 sheets with eleven a side to 348, and 32 played fixtures lost their sheet.
+    """
+    out = []
+    if not os.path.isdir(LINEUP_DIR):
+        return out
+    for fn in sorted(os.listdir(LINEUP_DIR)):
+        if not fn.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(LINEUP_DIR, fn), encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not has_sheet(doc):
+            continue
+        out.append((fn, doc))
+    return out
+
+
 def reconcile(write, read_at):
-    """One live sheet per fixture: the newest attributable one, with every other live copy marked as replaced.
+    """One live sheet per fixture: the newest attributable one, and no mark that points at a dead file.
 
     Measured on the published tree at 2026-12-13 11:06: three fixtures carried two live files each under the two
     naming conventions lineups/ has used, and one of them carried a third. The lineups-index guard refuses that
     shape ("second copy") because the index can only name one of them, and the other is a sheet nobody can reach.
     Marking the loser superseded keeps it as the record and leaves one sheet the index can point at.
+
+    Owner 2026-12-13 12:10: the first version only looked at live files, so a pair that had already been marked
+    against each other was invisible to it - each file named the other, both were excluded, and the fixture showed
+    no sheet at all. This version looks at every sheet a fixture has, picks the newest attributable one as the
+    keeper, clears the keeper's own mark when it points at a dead file, and marks every other sheet against the
+    keeper. One direction per fixture, decided the same way every run, so a cycle cannot form.
     """
     by_key = {}
-    for fn, doc in live_shards():
+    for fn, doc in all_sheets():
         by_key.setdefault(doc.get('match_key'), []).append((fn, doc))
     fixed = []
     for key, group in by_key.items():
         if len(group) < 2:
             continue
-        usable = [g for g in group if attributable(g[1])]
+        usable = [g for g in group if attributable(g[1]) and not g[1].get('withdrawn')]
         if not usable:
             continue  # nothing here may be shown; choosing between two sheets nobody may read is not a fix
         keep = max(usable, key=lambda g: str(g[1].get('read_at_utc') or ''))
+        keeper = keep[1]
+        # the keeper is the sheet: a mark on it that names a file which is itself marked or gone is a cycle, and the
+        # keeper is what breaks it.
+        target = keeper.get('superseded_by_file')
+        if keeper.get('superseded_by') or keeper.get('withdrawn'):
+            target_doc = None
+            if target:
+                tpath = os.path.join(LINEUP_DIR, os.path.basename(target))
+                if os.path.exists(tpath):
+                    try:
+                        with open(tpath, encoding='utf-8') as f:
+                            target_doc = json.load(f)
+                    except (OSError, ValueError):
+                        target_doc = None
+            if target_doc is None or target_doc.get('superseded_by') or target_doc.get('withdrawn'):
+                for field in ('superseded_by', 'superseded_by_file', 'superseded_at_utc', 'superseded_reason'):
+                    keeper.pop(field, None)
+                keeper['reinstated_at_utc'] = read_at
+                keeper['reinstated_reason'] = ('its own replacement named a file that is itself superseded or gone; '
+                                               'this is the sheet for the fixture')
+                fixed.append(keep[0])
         for fn, doc in group:
             if fn == keep[0]:
                 continue
-            doc['superseded_by'] = keep[1].get('lineup_source') or '365scores'
+            if (doc.get('superseded_by') == (keeper.get('lineup_source') or '365scores')
+                    and doc.get('superseded_by_file') == keep[0]):
+                continue
+            doc['superseded_by'] = keeper.get('lineup_source') or '365scores'
             doc['superseded_by_file'] = keep[0]
             doc['superseded_at_utc'] = read_at
             doc['superseded_reason'] = ('a second sheet for this fixture; %s is the one the index names'
@@ -462,6 +517,10 @@ def reconcile(write, read_at):
                 with open(os.path.join(LINEUP_DIR, fn), 'w', encoding='utf-8') as f:
                     json.dump(doc, f, ensure_ascii=False, indent=1)
                     f.write('\n')
+        if write and keep[0] in fixed:
+            with open(os.path.join(LINEUP_DIR, keep[0]), 'w', encoding='utf-8') as f:
+                json.dump(keeper, f, ensure_ascii=False, indent=1)
+                f.write('\n')
     return fixed
 
 

@@ -60,6 +60,13 @@ def targets(centre, ids):
             out.append((key, gid, 'venue'))
         elif row.get('referee_ar_absent') and str(row.get('status') or '') == 'finished':
             out.append((key, gid, 'referee'))
+        elif (isinstance(row.get('score_home'), int) and isinstance(row.get('score_away'), int)
+              and not row.get('score_read_url') and not row.get('source_url')
+              and not ((row.get('score') or {}).get('verified_url'))):
+            # Owner 2026-12-13 (parent), (ج): a score the live lane folded from a tick names no page, so the centre
+            # publishes the number as unproven. The same game page this script already reads carries the score of
+            # that game, so the page is read here and the number is either proved by it or left unproven.
+            out.append((key, gid, 'score'))
     return out
 
 
@@ -85,7 +92,11 @@ def main(argv):
             continue
         venue = game.get('venue') or {}
         officials = [o.get('name') for o in (game.get('officials') or []) if o.get('name')]
+        _home = (game.get('homeCompetitor') or {}).get('score')
+        _away = (game.get('awayCompetitor') or {}).get('score')
         rec = {'match_key': key, 'game_365_id': gid, 'why': why,
+               'score_home': int(_home) if isinstance(_home, (int, float)) else None,
+               'score_away': int(_away) if isinstance(_away, (int, float)) else None,
                'venue_ar': (venue.get('name') or None),
                'venue_capacity': venue.get('capacity'),
                'referee_raw': (officials[0] if officials else None),
@@ -100,6 +111,8 @@ def main(argv):
     ref_hits = sum(1 for r in reads.values() if r['referee_raw'])
     want_venue = sum(1 for _k, _g, why in todo if why == 'venue')
     want_ref = sum(1 for _k, _g, why in todo if why == 'referee')
+    want_score = sum(1 for _k, _g, why in todo if why == 'score')
+    score_hits = sum(1 for k, r in reads.items() if r['why'] == 'score' and r.get('score_home') is not None)
     doc = {
         'schema': 1,
         'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
@@ -108,7 +121,8 @@ def main(argv):
                  'failed is listed under `failed` with the error, not silently dropped.'),
         'counts': {'looked_at': len(todo), 'read': len(reads), 'failed': len(failed),
                    'venue_wanted': want_venue, 'venue_found': venue_hits,
-                   'referee_wanted': want_ref, 'referee_found': ref_hits},
+                   'referee_wanted': want_ref, 'referee_found': ref_hits,
+                   'score_wanted': want_score, 'score_found': score_hits},
         'reads': reads,
         'failed': failed,
     }

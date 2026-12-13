@@ -28,6 +28,7 @@ Rules it follows (docs/publishing-rules.md):
 Usage: build_match_center.py [--no-network] [--print-summary]
 """
 import name_script
+import status_vocab  # one status vocabulary for every lane and every comparison (2026-12-13)
 import argparse
 
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
@@ -1280,7 +1281,8 @@ def apply_live(rec, lv, tick, now=None):
                         and bool((rec.get('score') or {}).get('verified_url')))
     if str(rec.get('status') or '').strip().lower() == 'finished':
         final = True
-    elif _verified_result and _word in ('scheduled', 'not_started', 'delayed') and _src in ('', 'schedule'):
+    elif (_verified_result and status_vocab.canonical(_word) in ('not_started', 'delayed')
+          and _src in ('', 'schedule')):
         # The row carries a result a source page confirmed (score_home/away with a verified_url), and the word
         # that would demote it was produced by the schedule - the tick says status_source 'schedule' - not by a
         # live read. A schedule cannot unplay a match whose result is already on the row, so it is restored to
@@ -1303,7 +1305,16 @@ def apply_live(rec, lv, tick, now=None):
         if text:
             rec['status_note'] = text
     elif lv.get('status') and not final:
-        rec['status'] = lv['status']
+        # The mirror's word is not the app's word. The tick lane writes 'NS' (scripts/live_job.py TICK_STATUS) and
+        # the app has no chip for it, so a row with no proved result used to carry 'NS' to the screen. The row now
+        # carries the state the word names; a word nobody has seen still goes on as written, because dropping it
+        # would hide what the source said, and it is marked so a reader can find it instead of guessing.
+        _state = status_vocab.canonical(lv.get('status'))
+        if _state == 'unknown':
+            rec['status'] = lv['status']
+            rec['status_unknown_word'] = str(lv.get('status')).strip()
+        else:
+            rec['status'] = _state
         # the mirror records the lane's own word for a kick-off that is late -
         # status 'scheduled' with status_note 'delayed'. 'scheduled' is not one of the four states the app knows, so
         # on its own it would be folded into an unknown chip and the source's statement lost with it. The app's word
@@ -3220,38 +3231,47 @@ def take_a_score_the_document_derived_from_its_goals(rows, details_dir=None):
     return taken
 
 
-def drop_an_unverified_score_from_the_centre(rows):
-    """A score nobody can prove is not published as a number, on the centre either.
+def mark_an_unverified_score_in_the_centre(rows):
+    """A score with no page behind it keeps its number and says so on the row.
 
-    The details document dropped it and the centre kept it: the hero reads match_center, so the frame still drew
-    0-1 for 2026-12-10|17:45|ys:9752|ys:7758 while the source it named says 2-0. Labelling the row `unverified` and
-    leaving the number is not the fix - every reader draws what it finds. The row keeps the state and the reason and
-    loses the number, and `score_was` records what was removed.
+    Owner 2026-12-13 (parent): "انشر الرقم ومعاه score_verified: false ... العلامة تبان على الشاشة". Until this,
+    the number was removed and the reason recorded, and the result was 52 of the 388 finished rows on the served
+    centre carrying no result at all (measured 18:39Z: 30 of them from 12-10, 13 from 12-07, 7 from 12-11), while
+    the score sat on the same row's own live mirror. Hiding a number the feed did read is a claim too, and "finished
+    with nothing" is the claim a viewer reads as broken.
+
+    The row keeps the number, carries score_verified: false, and keeps the reason under score_unproven - what it says
+    and how well it is backed, on the same row. A row whose score names the page it was read from carries
+    score_verified: true, so the field is never absent on a scored row and nobody has to guess what absence means.
     """
-    dropped = 0
+    marked = 0
     for rec in rows:
         state = str(rec.get('score_source_state') or '').strip()
-        has = isinstance(rec.get('score'), dict) or rec.get('score_home') is not None \
-            or rec.get('score_away') is not None
-        # Only the state the lane actually writes: `unverified` means a score with no page behind it. A row with no
-        # score_source_state at all makes no claim, and the two tests that hold a row's published state and proof
-        # fields are about exactly those rows.
-        if not has or state != 'unverified':
+        # A number, not a container that could hold one: 42 upcoming rows carry an empty score dict, and counting
+        # those as a published score put `score_verified: false` on a card with no number on it at all.
+        _s = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+        has = (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)) \
+            or (isinstance(_s.get('home'), int) and isinstance(_s.get('away'), int))
+        if not has:
             continue
-        rec['score_was'] = {'home': rec.get('score_home'), 'away': rec.get('score_away'),
-                            'source': (rec.get('score') or {}).get('source') if isinstance(rec.get('score'), dict)
-                            else None}
-        rec.pop('score', None)
-        rec['score_home'] = None
-        rec['score_away'] = None
-        rec['score_absent'] = {
-            'state': state or 'unverified',
-            'reason': 'the score on this row names no page it was read from, so it is not published as a number',
-        }
-        dropped += 1
-    print('score: %d row(s) carried a score no source proves; the number was removed and the reason recorded'
-          % dropped)
-    return dropped
+        if state == 'sourced':
+            rec['score_verified'] = True
+            # a marker from an earlier build is not this build's finding: the row that now names its page must not
+            # carry yesterday's "unproven" beside it
+            rec.pop('score_unproven', None)
+        else:
+            # 'unverified' and the missing annotation are the same fact about the row: nothing names the page the
+            # number was read from. The 52 rows this rule was written for carried no annotation at all, so a test
+            # for the word 'unverified' alone would have published them with no marker and no reason.
+            rec['score_verified'] = False
+            rec['score_unproven'] = {
+                'state': state or 'unannotated',
+                'reason': 'the score on this row names no page it was read from, so it is published as unproven',
+            }
+            marked += 1
+    print('score: %d row(s) carry a score with no page behind it; the number is published and marked '
+          'score_verified: false' % marked)
+    return marked
 
 
 def annotate_score_read(rows):
@@ -3613,7 +3633,7 @@ def annotate_score_source_state(rows):
             rec['score_contradicted_by'] = {'home': ver.get('home'), 'away': ver.get('away'),
                                             'source': ver.get('source'), 'source_url': ver.get('source_url'),
                                             'read_at_utc': ver.get('read_at_utc')}
-        elif sc.get('verified_url') or rec.get('source_url') or ver.get('agrees'):
+        elif sc.get('verified_url') or rec.get('source_url') or rec.get('score_read_url') or ver.get('agrees'):
             rec['score_source_state'] = 'sourced'
         else:
             rec['score_source_state'] = 'unverified'
@@ -5537,9 +5557,37 @@ def load_venue_referee_365_pages():
         if not gid or not at:
             continue
         page = {'page_id': str(gid), 'source_url': GAME_365_URL % gid, 'read_at_utc': at,
-                'stadium': r.get('venue_ar'), 'referee': r.get('referee_raw')}
+                'stadium': r.get('venue_ar'), 'referee': r.get('referee_raw'),
+                'score_home': r.get('score_home'), 'score_away': r.get('score_away')}
         out[str(key)] = {k: v for k, v in page.items() if v not in (None, '')}
     return out
+
+
+def name_the_page_a_lane_score_was_read_from(rec, page):
+    """score_read_url on a row whose number the 365scores game page states as well.
+
+    Owner 2026-12-13 (parent), (ج): a score the live lane folded from a tick names no page, so the centre published
+    the number as unproven - 52 of 388 finished rows. The same public game endpoint the venue and referee come from
+    carries the score of the row's own game, and the read record is written by the lane that reads it.
+
+    Measured 2026-12-13 on those 52 rows against the endpoint itself: 32 pages carried exactly the score on the row,
+    20 did not (16 with no number on the page, 4 with one side missing). Only a page that states the same number is
+    claimed here; the rest keep no page and stay unproven, because a url that does not carry the number proves
+    nothing.
+    """
+    if not isinstance(page, dict):
+        return False
+    ph, pa = page.get('score_home'), page.get('score_away')
+    if not isinstance(ph, int) or not isinstance(pa, int):
+        return False
+    if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+        return False
+    if (ph, pa) != (rec['score_home'], rec['score_away']):
+        return False
+    rec['score_read_url'] = page.get('source_url')
+    rec['score_read_at_utc'] = page.get('read_at_utc')
+    rec['score_read_url_source'] = 'webws.365scores.com/web/game (game %s)' % page.get('page_id')
+    return True
 
 
 def apply_365_page(rec, page):
@@ -7598,6 +7646,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     venue_filled = [0]
     ys_ref_filled = [0]
     v365_counts = [0, 0, 0, 0]
+    score_proof = [0]
     score_filled = [0]
     goals_absent = [0]
 
@@ -7683,6 +7732,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _v365 = v365_of(rec)
         if _v365:
             _s365, _r365, _l365 = apply_365_page(rec, _v365)
+            if name_the_page_a_lane_score_was_read_from(rec, _v365):
+                score_proof[0] += 1
             v365_counts[0] += _s365
             v365_counts[1] += _r365
             v365_counts[2] += _l365
@@ -7751,6 +7802,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _v365 = v365_of(rec)
         if _v365:
             _s365, _r365, _l365 = apply_365_page(rec, _v365)
+            if name_the_page_a_lane_score_was_read_from(rec, _v365):
+                score_proof[0] += 1
             v365_counts[0] += _s365
             v365_counts[1] += _r365
             v365_counts[2] += _l365
@@ -7855,7 +7908,6 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('missed penalties published from match_events.json: %d' % _missed)
     apply_announced_commentators(out)
     annotate_score_read(out)
-    drop_an_unverified_score_from_the_centre(out)
     _photos_withheld, _photo_ids_unresolved, _name_variants = \
         a_photo_belongs_to_the_name_beside_it(out, events_rows)
     if _photos_withheld or _photo_ids_unresolved or _name_variants:
@@ -7867,6 +7919,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     annotate_goals_state(out, page_keys=load_filgoal_page_keys())
     annotate_score_verification(out)
     annotate_score_source_state(out)
+    # The marking reads score_source_state, so it runs after the pass that computes it. It used to sit eleven lines
+    # above it, and the field it read was the value the previous build left in the document: the rows it hid were
+    # the previous build's verdict, one build behind. That is why the same code hid 52 finished rows on the worker's
+    # document and 8 on the repo copy at the same minute - different previous documents, not different data.
+    mark_an_unverified_score_in_the_centre(out)
     # a field nothing writes is a value from a build that no longer runs, and it reads like a live one
     _dead = drop_fields_with_no_writer(out)
     if _dead:
@@ -7910,7 +7967,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                                       _ref.get(REFEREE_NOT_READ, 0), _ref.get(REFEREE_PAGE_HAS_NONE, 0),
                                       _ref.get(REFEREE_LATIN_ONLY, 0)))
     print('365scores game page: read for %d row(s) · stadium filled %d · referee filled %d · latin-only name kept on the row %d'
-          % (v365_counts[3], v365_counts[0], v365_counts[1], v365_counts[2]))
+          ' · score proved by the same page %d' % (v365_counts[3], v365_counts[0], v365_counts[1], v365_counts[2],
+                                                  score_proof[0]))
     # and the name the row says was built by rule comes off, after the settle above has finished reading the field
     _gen_ref = sum(drop_generated_referee(rec) for rec in out)
     if _gen_ref:

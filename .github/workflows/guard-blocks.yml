@@ -1,0 +1,57 @@
+name: guard-blocks
+# Owner 2026-12-13 (parent): "any guard that fails in the same place 3 times in a row has to show a counter on /debug
+# - `guard_blocking:<name>` - so it is visible that it is not preventing a mistake, it is preventing work. A guard that
+# fails successfully is worse than no guard."
+#
+# The case: refresh-channels-frequencies failed at its pre-write test on every hourly run from 2026-12-12 18:17,
+# because the test refused a shape the file legitimately had. The lane was red for six hours, the served file sat
+# still, and nothing on /debug said a guard was the reason. This lane measures that and publishes it, so a reader of
+# /debug can tell "a source is down" from "a guard is holding the door shut".
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: guard-blocks
+  cancel-in-progress: false
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Record the lanes whose guard is blocking them
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/record_guard_blocks.py --write
+      - name: Commit and push only when the file changed
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          git config user.name "madrid-live-bot"
+          git config user.email "bot@madrid.local"
+          if git diff --quiet -- data/guard_blocks.json; then
+            echo "no change since the last run; nothing to commit"
+            exit 0
+          fi
+          git add -- data/guard_blocks.json
+          git commit -q -m "guard-blocks: which lanes are held shut by a guard, and for how many runs"
+          for attempt in 1 2 3 4 5; do
+            git fetch -q origin main
+            git rebase -q origin/main
+            if git push -q origin HEAD:main; then
+              echo "pushed on attempt $attempt"
+              exit 0
+            fi
+            sleep $(( attempt * 3 ))
+          done
+          echo "::error::push failed five times; the file is committed on this runner and not published"
+          exit 1

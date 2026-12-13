@@ -10,7 +10,6 @@
  "absent": {
   "venue.city": "probed_empty",
   "events": "no_events_row_for_this_fixture",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "h2h": "no_meetings",
@@ -33,8 +32,7 @@
   "stopped_removed.teams.home.next_match.is_home": "not_read_this_cycle",
   "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
   "assists_leader_away": "player_not_in_scorers",
-  "goals": "unverified_final_goals",
-  "score": "score_unverified: the row carries a score and names no page it was read from, so nothing can check it; a score nobody can prove is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
  "round": {
   "value": "مرحلة الدوري",
@@ -918,7 +916,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T13:33:58Z",
+ "written_at": "2026-12-13T13:36:08Z",
  "absent_dropped": {
   "status_365.status_id": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state status_365 at all",
   "status_365.value": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state status_365 at all",
@@ -980,7 +978,7 @@
   "players.home.numbers_absent": "source_not_permitted:www.fotmob.com"
  },
  "h2h": null,
- "value_changed_at": "2026-12-13T13:33:58Z",
+ "value_changed_at": "2026-12-13T13:36:08Z",
  "referee": {
   "name_ar": "بالازس بيركي",
   "name_ar_source": "source",
@@ -1000,7 +998,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 82.3
+  "read_age_hours": 82.4
  },
  "lineups": {
   "home": {
@@ -1634,7 +1632,9 @@
  },
  "data_as_of": "2026-12-08T14:24:07Z",
  "data_as_of_absent": {
-  "form": "states_no_read_time: the block carries a value and states no read time at all"
+  "score": "states_no_read_time: the block carries a value and states no read time at all",
+  "form": "states_no_read_time: the block carries a value and states no read time at all",
+  "goals": "states_no_read_time: the block carries a value and states no read time at all"
  },
  "player_stats": {
   "source": "365scores game endpoint",
@@ -1965,9 +1965,7 @@
    ]
   }
  },
- "absent_reason": {
-  "goals": "This finished match has no verified final score, and the goal list contains an event with no source page. The list is withheld so it cannot be counted as a final score."
- },
+ "absent_reason": {},
  "stats": {
   "rows": [
    {
@@ -2389,5 +2387,70 @@
   "reasons": {
    "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
   }
- }
+ },
+ "score": {
+  "home": 2,
+  "away": 2,
+  "score_state": "from_goals",
+  "source": "the goal list this document publishes",
+  "side_basis": "each goal row's own side",
+  "reason": "the row this document is published under states no score, and its own goal list names 2-2"
+ },
+ "goals": [
+  {
+   "minute": 6,
+   "team": "home",
+   "player_ar": "إبراهيم عثمان",
+   "player_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v34/Athletes/130012",
+   "type": "goal",
+   "assist_ar": null,
+   "assist_script": null,
+   "state": "single_source_filgoal_only",
+   "source_urls": []
+  },
+  {
+   "minute": 54,
+   "team": "home",
+   "player_ar": "ياسين عياري",
+   "player_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v67/Athletes/96810",
+   "type": "goal",
+   "assist_ar": null,
+   "assist_script": null,
+   "state": "single_source_filgoal_only",
+   "source_urls": []
+  },
+  {
+   "minute": 73,
+   "team": "away",
+   "player_ar": "إيدان ديوب",
+   "player_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/127392",
+   "type": "goal",
+   "assist_ar": null,
+   "assist_script": null,
+   "state": "single_source_filgoal_only",
+   "source_urls": []
+  },
+  {
+   "minute": 75,
+   "team": "away",
+   "player_ar": "إيدان ديوب",
+   "player_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/127392",
+   "type": "goal",
+   "assist_ar": null,
+   "assist_script": null,
+   "state": "single_source_filgoal_only",
+   "source_urls": []
+  }
+ ],
+ "goals_source": {
+  "source": "match_center.json",
+  "why": "this document read no goal list for the fixture and the centre publishes 4, so the list the card already draws is the one the details page draws",
+  "rows": 4,
+  "document_reason": "unverified_final_goals"
+ },
+ "score_at_validation": "2-2"
 }

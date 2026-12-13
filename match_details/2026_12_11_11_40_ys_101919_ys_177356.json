@@ -8,7 +8,6 @@
  "away_ar": "الفتح",
  "status": "finished",
  "absent": {
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "events": "no_events_row_for_this_fixture",
@@ -17,13 +16,13 @@
   "top_scorer_away": "player_not_in_scorers",
   "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
   "score.score_state": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "score": "score_unverified: the row carries a score and names no page it was read from, so nothing can check it; a score nobody can prove is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
  "round": {
   "value": "الجولة 15",
   "source": "ysscores match page",
   "source_url": "https://www.ysscores.com/ar/match/5970222/x",
-  "read_at_utc": "2026-12-11T01:22:16Z"
+  "read_at_utc": "2026-12-13T13:16:13Z"
  },
  "coaches": {
   "home": {
@@ -1647,12 +1646,13 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-13T13:33:58Z",
+ "value_changed_at": "2026-12-13T13:36:08Z",
  "data_as_of": "2026-12-09T11:50:04.954565+00:00",
  "data_as_of_absent": {
+  "score": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all"
  },
- "written_at": "2026-12-13T13:33:58Z",
+ "written_at": "2026-12-13T13:36:08Z",
  "form": {
   "home": {
    "last5": [
@@ -2579,13 +2579,20 @@
  },
  "stopped": {
   "fields": [
-   "lineups",
-   "score.score_state"
+   "lineups"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+   "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
   }
- }
+ },
+ "score": {
+  "home": 2,
+  "away": 1,
+  "score_state": "from_goals",
+  "source": "the goal list this document publishes",
+  "side_basis": "each goal row's own side",
+  "reason": "the row this document is published under states no score, and its own goal list names 2-1"
+ },
+ "score_at_validation": "2-1"
 }

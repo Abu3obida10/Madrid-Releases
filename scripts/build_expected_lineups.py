@@ -40,6 +40,7 @@ import listing_ttl  # noqa: E402  how long a day's listing may be reused
 import unmapped_coverage  # noqa: E402  why a fixture is unmapped: name, kickoff, or coverage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import tempfile
 
 GAME = 'https://webws.365scores.com/web/game/?' + b365.C365 + '&gameId=%s'
 SCHEMA = 'expected-lineups/1'
@@ -1128,7 +1129,10 @@ def window_action(t, now, past_hours, keep_hours, days):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
-    ap.add_argument('--out', default=os.path.join(ROOT, 'expected_lineups.json'))
+    # The default is a scratch path, not the repository: an output that lands in the tree by default
+    # dirties it for every caller who does not name one, and a run that writes where it was not asked
+    # looks exactly like a run that published (parent 2026-12-13). The lane names the path it publishes.
+    ap.add_argument('--out', default=os.path.join(tempfile.gettempdir(), 'expected_lineups.json'))
     ap.add_argument('--crosswalk', default=os.path.join(ROOT, 'ys_365_crosswalk.json'))
     ap.add_argument('--days', type=int, default=3, help='days ahead of today (Cairo) to read')
     ap.add_argument('--past-hours', type=int, default=2, help='how far back a fixture is still worth reading')

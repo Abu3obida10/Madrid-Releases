@@ -20,6 +20,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import tempfile
 from net_url import quote_url  # noqa: E402
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
@@ -95,7 +96,10 @@ def games_of(team_id):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--center', required=True)
-    ap.add_argument('--out', default=OUT)
+    # The default is a scratch path, not the repository: an output that lands in the tree by default
+    # dirties it for every caller who does not name one, and a run that writes where it was not asked
+    # looks exactly like a run that published (parent 2026-12-13). The lane names the path it publishes.
+    ap.add_argument('--out', default=os.path.join(tempfile.gettempdir(), 'team_archive.json'))
     ap.add_argument('--hours', type=float, default=72)
     ap.add_argument('--budget', type=float, default=100)
     ap.add_argument('--latin-file', default='')

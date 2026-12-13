@@ -39,6 +39,7 @@ import urllib.error
 import urllib.request
 
 import fixture_match          # the repo's own club matcher: the alias table first, then words and characters
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
@@ -211,7 +212,10 @@ def have_form(centre, games, target=FORM_TARGET):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--centre', default=CENTRE_FILE)
-    ap.add_argument('--out', default=OUT)
+    # The default is a scratch path, not the repository: an output that lands in the tree by default
+    # dirties it for every caller who does not name one, and a run that writes where it was not asked
+    # looks exactly like a run that published (parent 2026-12-13). The lane names the path it publishes.
+    ap.add_argument('--out', default=os.path.join(tempfile.gettempdir(), 'team_results_365.json'))
     ap.add_argument('--cache', default=None, help='directory of cached responses; a request already there is not made again')
     ap.add_argument('--max-requests', type=int, default=400)
     ap.add_argument('--pace', type=float, default=1.2, help='seconds between requests')

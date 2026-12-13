@@ -179,7 +179,7 @@ jobs:
           # result, so the ERR trap never sees it and the rest of the run continues.
           # `if ! cmd; then rc=$?` would record 0: the `!` inverts the status the `$?` reads. The else branch is
           # where the command's own status survives.
-          if python3 scripts/build_team_results_365.py > /tmp/team_results_365.log 2>&1; then
+          if python3 scripts/build_team_results_365.py --out data/team_results_365.json > /tmp/team_results_365.log 2>&1; then
             TEAM_RESULTS_RC=0
           else
             TEAM_RESULTS_RC=$?

@@ -170,6 +170,7 @@ jobs:
           cp -f match_events.json /tmp/match_events_prev.json 2>/dev/null || true
           python3 scripts/build_match_events.py --existing /tmp/match_events_prev.json --center match_center.json \
             --out ./match_events.json --report /tmp/match_events_report.json --limit 400 \
+            --cards-out match_cards.json \
             --state .events_cache/events_state.json
           python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/match_events_report.json"))["cursor_saved"] else "events cursor was not saved")'
           python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \

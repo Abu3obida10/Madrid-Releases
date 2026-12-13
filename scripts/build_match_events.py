@@ -28,6 +28,7 @@ import urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 import player_names_rule as names_rule  # the map decides an Arabic name, not this builder
+import tempfile
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -1033,7 +1034,10 @@ def main(argv=None):
     # detail reader takes 403, so the served live_ticks.json carried zero cards on 226 fixtures this file
     # records 784 cards for. match_events.json is 5.6 MB, too much to parse every cycle, so the cards ride
     # in a small file of their own, written here in the same run and the same commit.
-    ap.add_argument('--cards-out', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'match_cards.json'))
+    # The default is a scratch path, not the repository: an output that lands in the tree by default
+    # dirties it for every caller who does not name one, and a run that writes where it was not asked
+    # looks exactly like a run that published (parent 2026-12-13). The lane names the path it publishes.
+    ap.add_argument('--cards-out', default=os.path.join(tempfile.gettempdir(), 'match_cards.json'))
     ap.add_argument('--state', default='/tmp/events_state.json')
     ap.add_argument('--skip-fresh-minutes', type=float, default=25)
     # a row read longer ago than this is due again even when the cursor has long passed it

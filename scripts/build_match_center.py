@@ -43,6 +43,7 @@ import carry_mark  # a carried value says which file it came from and how old it
 import feed_stamp  # the one owner of a feed's markers: the write clock and the read clock
 from fix_competition_names import round_shape as shape_round  # one shape for a round, one owner for the rule
 import channel_early_reads  # the page read taken days ahead: the channel and the read time, never a commentator
+import derived_fields  # one place lists every field derived from a stamp
 import elgoal_weekly  # one aggregator's weekly table, as one source, never over a value a window read produced
 import datetime as dt
 import hashlib
@@ -8545,6 +8546,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected,
                    legacy_keys_own_key_dropped=legacy_own_dropped,
                    rekeyed_to_ids=rekeyed_to_ids)
+    # 2026-12-13 (parent): seven derived values outlived their stamp in one day, each found by a person.
+    # derived_fields.py is the list; this call is the rule.
+    summary['derived_stuck'] = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
     return doc, summary
 
 

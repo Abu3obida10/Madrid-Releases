@@ -27,6 +27,18 @@ def prev_doc(host='www.fotmob.com'):
 
 
 class TheBlockSaysWhy(unittest.TestCase):
+    def setUp(self):
+        # 2026-12-13 (parent): these cases carry a marker in the document and used to pass on it alone - the
+        # marker was read as the policy. With the owner's decision (856fc1eb1) only `publish_guard.BANNED_HOSTS`
+        # bans a host, so the ban is set here and each case tests the behaviour its name states: a value whose
+        # source is refused comes off, a value a permitted source supplied is left exactly as it is.
+        self._banned_hosts = b.publish_guard.BANNED_HOSTS
+        b.publish_guard.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        b.publish_guard.BANNED_HOSTS = self._banned_hosts
+
+
     def test_a_block_whose_values_are_banned_names_the_source_at_the_block(self):
         doc = {'referee': {'name_ar_absent': 'not_published'}}
         b.note_nested(doc, prev_doc(), reads=['365scores'])

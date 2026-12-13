@@ -1581,7 +1581,7 @@ def drop_banned_player_numbers(doc):
         for i, r in enumerate(rows):
             if not isinstance(r, dict):
                 continue
-            banned = r.get('value_source_banned_host') or (r.get('source_url') == 'not_permitted_source')
+            banned = _a_host_the_policy_forbids(r.get('value_source_banned_host'))
             if not banned or 'numbers' not in r:
                 continue
             r.pop('numbers', None)
@@ -2068,7 +2068,8 @@ def drop_a_value_whose_only_source_is_banned(doc):
             if isinstance(prov, dict):
                 for field in BANNED_SOURCE_DROPPED_FIELDS:
                     rec = prov.get(field)
-                    if not isinstance(rec, dict) or not rec.get('value_source_banned_host'):
+                    if not isinstance(rec, dict) or not _a_host_the_policy_forbids(
+                            rec.get('value_source_banned_host')):
                         continue
                     value = node.get(field)
                     if value in (None, '', [], {}):
@@ -2319,14 +2320,37 @@ def states_not_published(doc, path):
     return False
 
 
+def _a_host_the_policy_forbids(host):
+    """Whether this bare host is one the policy forbids right now.
+
+    2026-12-13 (parent): the marker stores a host and `publish_guard.is_banned_source` answers about a URL, so a
+    marker could never match the one predicate that owns the rule - the two were never going to agree. The host is
+    given back the scheme it was stripped of, so the rule stays in one place instead of being copied into each
+    reader where it can drift from it.
+    """
+    host = str(host or '').strip()
+    return bool(host) and publish_guard.is_banned_source('https://%s/' % host)
+
+
 def banned_source_paths(doc):
-    """path -> host, for every node in `doc` whose provenance records a source this lane may not read."""
+    """path -> host, for every node in `doc` whose provenance records a source this lane may not read.
+
+    2026-12-13 (parent): the marker in the previous document was being read as the policy. `value_source_banned_host`
+    was written when the owner had banned a host, and every later build read it back as "this source is still
+    banned" - so the ban lived on in the data after `publish_guard.BANNED_HOSTS` was emptied by the owner's decision
+    (856fc1eb1), and 151 of the 379 finished rows still carried `source_not_permitted:www.fotmob.com` over values
+    the file was holding. The policy is `publish_guard.is_banned_source`, the one predicate the write path uses; a
+    marker is a record of a past policy, never a rule of its own.
+    """
     out = {}
 
     def walk(node, path):
         if isinstance(node, dict):
             host = node.get('value_source_banned_host')
-            if host:
+            # the marker stores a bare host and `is_banned_source` answers about a URL, so the host is given the
+            # scheme it was stripped of - the predicate stays the one the write path uses, and the rule is not
+            # copied here where it could drift from it.
+            if host and _a_host_the_policy_forbids(host):
                 out['.'.join(path)] = host
             for k, v in node.items():
                 if k in ('value_source_banned_host', 'value_source_banned_was'):
@@ -3393,7 +3417,7 @@ def build_venue(rec, lu, vr, fg, pr=None):
         latin_source = (prov.get('name_latin') or {}).get('source_url')
         if str(cp.get('source_url') or '').startswith('https://') and cp.get('read_at_utc') \
                 and not publish_guard.is_banned_source(cp['source_url']) \
-                and (latin_source == 'not_permitted_source' or publish_guard.is_banned_source(latin_source or '')):
+                and publish_guard.is_banned_source(latin_source or ''):
             v.pop('name_latin', None)
             prov.pop('name_latin', None)
         v.pop('name_ar_absent', None)
@@ -3870,13 +3894,20 @@ def h2h_block_stated(block):
     return None
 
 
-def h2h_absence(block):
+def h2h_absence(block, source_read=None):
     """Why there is no head-to-head block this cycle, in one code, for `absent.h2h`.
 
     Call this only when no block was published. The three facts the old empty block spelled out on the card are
     still recorded, one level down and in one word: `no_meetings` (the two clubs have never met), `rows_unreadable` (the source states meetings that name only
     one side), `not_read` (the source counts finished meetings this build could not read a row from). None means the
     question does not apply: the row is not a dict at all.
+
+    2026-12-13 (parent): `no_meetings` was covering two different facts. A shard from 365scores or ESPN carries no
+    `h2h` field at all - measured on the served index, all 115 of the 379 finished rows carrying `no_meetings` had a
+    shard with no such key - so the row said "the clubs never met" about a question nobody asked. `source_read` is
+    False when the fixture has no entry in `match_h2h.json`, the one source that carries the field: that is
+    `source_has_no_h2h_field`, an absent source, not an absent fact. None keeps the older answers for a caller that
+    does not say.
     """
     if not isinstance(block, dict):
         return None
@@ -3888,6 +3919,10 @@ def h2h_absence(block):
         return 'rows_unreadable'
     if int(block.get('finished_matches') or 0):
         return 'not_read'
+    # a block that got this far carries no meetings, no unreadable rows and no count - so the only thing that can
+    # still tell the two apart is whether a source that carries the field was read for the fixture at all.
+    if source_read is False:
+        return 'source_has_no_h2h_field'
     return 'no_meetings'
 
 
@@ -6986,6 +7021,30 @@ SOURCE_ANSWER_TOKENS = frozenset({
 # `source_not_permitted` and `not_permitted_source` are one fact spelled two ways. Both are the source's answer,
 # so both bucket as absent; renaming either is a separate change, and two spellings of one fact is how the next
 # census ends up with a number that does not add up.
+
+
+def state_a_reason_where_none_was_written(doc):
+    """Every block that publishes nothing and explains nothing gets `reason_unrecorded`.
+
+    2026-12-13 (parent): 116 of the 379 finished rows published no referee block and said nothing about why. The
+    index called them `missing`, which it defines as a defect, and counted 120 rows with "no written reason" - and a
+    blank is not a state, it is the absence of one. The build's own vocabulary now has the word for it, so a reader
+    sees a value instead of a gap, and a block that goes missing again for a reason nobody has written says so.
+
+    The coverage state is unchanged: `reason_unrecorded` is not a token `field_state` recognises, so the block still
+    counts as `missing`. That is deliberate - the count of defects must not fall because the rows learned to say
+    they have no reason.
+    """
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = doc['absent'] = {}
+    written = 0
+    for block in COVERAGE_FIELDS:
+        if doc.get(block) or str(absent.get(block) or '').strip():
+            continue
+        absent[block] = 'reason_unrecorded'
+        written += 1
+    return written
 
 
 def field_state(has_value, absent_state):
@@ -10625,7 +10684,8 @@ def main():
             # the block is published only when it carries a meeting, so its absence is a code, not a sentence
             # (owner 2026-12-10). The published file's own row knows why; a fixture it does not cover falls back to
             # what this cycle read.
-            doc['absent']['h2h'] = (h2h_absence(pick(h2h, rec))
+            doc['absent']['h2h'] = (h2h_absence(pick(h2h, rec),
+                                               source_read=bool(_h2h_split_index().get(rec.get('match_key'))))
                                     or h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False, probed,
                                                          has_source_id=bool(pick(fotmob_map, rec))))
         # ---- coverage: which sources were read for venue and referee, and what each of them did not carry
@@ -10931,6 +10991,7 @@ def main():
         a_field_states_the_language_it_is_in(doc)
         stale_absent_dropped(doc, doc.get('absent'))
         drop_build_mark_reasons(doc)
+        state_a_reason_where_none_was_written(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # A proven id earns the row a read, but a read that comes back with nothing at
         # all does not put an entry in the index. The index's population is the fixtures something has been read

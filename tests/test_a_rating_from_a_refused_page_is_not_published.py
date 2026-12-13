@@ -20,6 +20,18 @@ def doc(home_row, away_row):
 
 
 class ARefusedRatingIsNotPublished(unittest.TestCase):
+    def setUp(self):
+        # 2026-12-13 (parent): these cases carry a marker in the document and used to pass on it alone - the
+        # marker was read as the policy. With the owner's decision (856fc1eb1) only `publish_guard.BANNED_HOSTS`
+        # bans a host, so the ban is set here and each case tests the behaviour its name states: a value whose
+        # source is refused comes off, a value a permitted source supplied is left exactly as it is.
+        self._banned_hosts = B.publish_guard.BANNED_HOSTS
+        B.publish_guard.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        B.publish_guard.BANNED_HOSTS = self._banned_hosts
+
+
     def test_a_banned_row_loses_its_numbers_and_keeps_the_reason(self):
         d = doc({'name_ar': 'محمد صلاح', 'value_source_banned_host': 'www.fotmob.com',
                  'numbers': {'goals': 10, 'rating': 8.02}},

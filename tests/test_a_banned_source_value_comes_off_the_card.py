@@ -31,6 +31,18 @@ def doc(photo_prov, colour_prov):
 
 
 class AValueWithNoPermittedSourceComesOff(unittest.TestCase):
+    def setUp(self):
+        # 2026-12-13 (parent): these cases carry a marker in the document and used to pass on it alone - the
+        # marker was read as the policy. With the owner's decision (856fc1eb1) only `publish_guard.BANNED_HOSTS`
+        # bans a host, so the ban is set here and each case tests the behaviour its name states: a value whose
+        # source is refused comes off, a value a permitted source supplied is left exactly as it is.
+        self._banned_hosts = B.publish_guard.BANNED_HOSTS
+        B.publish_guard.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        B.publish_guard.BANNED_HOSTS = self._banned_hosts
+
+
     def test_a_banned_colour_is_dropped_and_the_row_keeps_it(self):
         d = doc(BANNED, BANNED)
         got = B.drop_a_value_whose_only_source_is_banned(d)

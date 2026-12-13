@@ -2289,6 +2289,17 @@ class ABannedSourceIsNotALostValue(unittest.TestCase):
     `value_source_banned_host: www.fotmob.com`, and the row stopped for referee.country_ar among 27 paths.
     """
 
+    def setUp(self):
+        # 2026-12-13 (parent): these cases used to pass on the marker alone - `banned_source_paths` read
+        # `value_source_banned_host` out of the previous document as if it were the policy, so a test that set no
+        # policy still got a ban. With the owner's decision (856fc1eb1) the policy is the only thing that bans a
+        # host, so the ban is set here and the cases test what their names say.
+        self._banned_hosts = b.publish_guard.BANNED_HOSTS
+        b.publish_guard.BANNED_HOSTS = ('fotmob.com',)
+
+    def tearDown(self):
+        b.publish_guard.BANNED_HOSTS = self._banned_hosts
+
     def prev(self):
         return {'referee': {
             'name_latin': 'Federico La Penna', 'country': 'Italy',

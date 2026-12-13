@@ -46,7 +46,9 @@ class Fill(unittest.TestCase):
         doc = {'matches': matches}
         try:
             prev = json.load(open(M.CH))
-            for f in ('updated', 'updated_at'):
+            # 2026-12-13: `generated_utc` is a write marker like the other two (the app measures a file's age by it),
+            # so the fixture keeps it between runs for the same reason it keeps the version marker.
+            for f in ('updated', 'updated_at', 'generated_utc'):
                 if prev.get(f):
                     doc[f] = prev[f]
         except (IOError, OSError, ValueError):

@@ -22,9 +22,11 @@ import subprocess
 # definition of a write stamp: the served header and the writing revision describe the write, not the rows, so a
 # re-stamp of them is not a content change and must not move updated_at.
 from stamp_fields import (WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS, ATTEMPT_FIELDS,
-                          READ_CLOCK_FIELD, READ_CLOCK_FIELDS, CONTENT_STAMP_FIELD)
+                          READ_CLOCK_FIELD, READ_CLOCK_FIELDS, CONTENT_STAMP_FIELD, GENERATED_FIELD)
 
-STAMP_FIELDS = WRITE_STAMPS
+# `generated_utc` is a stamp, not content: it must not count as a change, or every write would move the stamps and
+# the file would never settle. It rides with the write stamps and is written on the same branch as them.
+STAMP_FIELDS = WRITE_STAMPS + (GENERATED_FIELD,)
 
 
 def now_z():
@@ -317,6 +319,10 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
         if isinstance(before, dict) and any(before.get(f) == stamp for f in stamp_fields):
             stamp = '%s#%s' % (stamp, hashlib.sha256(
                 json.dumps(body(doc), sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:8])
+        # the stamps go in last and in one order, whatever order the caller's document carried them in: a stamp that
+        # lands wherever the input happened to put it makes two identical documents two different files.
+        for f in tuple(stamp_fields) + (CONTENT_STAMP_FIELD, GENERATED_FIELD):
+            doc.pop(f, None)
         for f in stamp_fields:
             doc[f] = stamp
         # 2026-12-13 (owner 03:38): a body change moves `content_updated_at` with the other stamps, in the same
@@ -326,30 +332,53 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
         # that moved it.
         if CONTENT_STAMP_FIELD not in stamp_fields:
             doc[CONTENT_STAMP_FIELD] = stamp
+        # the app measures a file's age by `generated_utc`, so it is written on the same write that moved the body -
+        # and it is the plain instant, never the `#hash` collision marker, because the app parses it as a time.
+        doc[GENERATED_FIELD] = stamp.split('#', 1)[0]
     elif isinstance(before, dict):
         # nothing changed, so the marker stays exactly where the last real change put it (or stays absent),
         # and the caller is told the marker that is now in the file rather than the clock it asked for
         kept = None
+        vals = {}
         for f in stamp_fields:
             if f in before:
-                doc[f] = before[f]
+                vals[f] = before[f]
                 kept = kept or before[f]
-            else:
-                doc.pop(f, None)
         if kept:
             stamp = kept
+        # the stamps are written in one order here too, or a quiet run would emit the same fields in a different
+        # order from the run that moved them and the file would differ from itself (2026-12-13, generated_utc)
+        for f in tuple(stamp_fields) + (CONTENT_STAMP_FIELD, GENERATED_FIELD):
+            doc.pop(f, None)
+        for f in stamp_fields:
+            if f in vals:
+                doc[f] = vals[f]
         # 2026-12-13 (owner 03:00): `content_updated_at` names the instant of the last content change. A file written
         # before that name existed carries the same instant under `updated`/`updated_at`, so a no-op write can state
         # it without inventing a change: the field is filled from the stamp the file already holds, and the body is
         # untouched because a stamp field is stripped before the comparison.
         if kept and not doc.get(CONTENT_STAMP_FIELD):
             doc[CONTENT_STAMP_FIELD] = kept
+        if not doc.get(GENERATED_FIELD) and isinstance(before.get(GENERATED_FIELD), str):
+            doc[GENERATED_FIELD] = before[GENERATED_FIELD]
     else:
         for f in stamp_fields:
             doc.pop(f, None)
     # the gate runs on the document as it will be written, with the same narrowing the change test used: a caller
     # that declared which fields are content cannot be failed by a field it excluded on purpose
     stamp_gate(before, doc, content=content)
+    # 2026-12-13: the stamps go last, in one order, whatever order the caller's document carried them in. Two runs
+    # that produce the same document must produce the same bytes, and a stamp that lands wherever the input happened
+    # to put it breaks that: `generated_utc` arrived in a different position from the run that moved it, and the
+    # quiet-run test caught the file differing from itself.
+    _stamp_set = set(tuple(stamp_fields) + (CONTENT_STAMP_FIELD, GENERATED_FIELD))
+    _stamp_order = tuple(stamp_fields) + tuple(
+        f for f in (CONTENT_STAMP_FIELD, GENERATED_FIELD) if f not in stamp_fields)
+    _ordered = {k: v for k, v in doc.items() if k not in _stamp_set}
+    for _f in _stamp_order:
+        if _f in doc:
+            _ordered[_f] = doc[_f]
+    doc = _ordered
     tmp = path + ".tmp"
     _indent = None if os.path.basename(str(path)) in COMPACT_FEEDS else 1
     with io.open(tmp, "w", encoding="utf-8") as f:

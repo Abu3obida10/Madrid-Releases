@@ -94,6 +94,10 @@ jobs:
         # recorded in scripts/orphans_baseline.json, and a fix plus a regression in the same week still fails because
         # the comparison is by name, not by count.
         scripts/check_every_written_file_has_a_reader.py --ratchet
+        # 2026-12-13 (parent 03:51Z): the app measures a file's age by `generated_utc`. `match_center.json` carried
+        # `updated_at` alone, so the file the app draws first had no clock it knew how to read. A file the app reads
+        # without that stamp is red here; the writer now sets it on the same write that moves the body.
+        scripts/check_generated_utc.py --enforce
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

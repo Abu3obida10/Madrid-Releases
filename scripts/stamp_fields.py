@@ -22,6 +22,10 @@ WRITE_STAMPS = ("updated", "updated_at")
 # carries for this instant; neither says whether it moved because the rows moved or because the writer re-stamped.
 # `content_updated_at` is set by the same call to the same instant, and it is the name a gate compares.
 CONTENT_STAMP_FIELD = "content_updated_at"
+# 2026-12-13 (parent 03:51Z): the name the app measures a file's age by, in every file it reads. `match_center.json`
+# carried `updated_at` alone while the files beside it carried `generated_utc`, so the app had no clock for the one
+# file it draws first.
+GENERATED_FIELD = "generated_utc"
 WRITE_STAMPS = WRITE_STAMPS + (CONTENT_STAMP_FIELD,)
 MIRROR_FIELDS = ("generated_at",)
 

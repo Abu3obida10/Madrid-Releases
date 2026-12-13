@@ -409,3 +409,13 @@ jobs:
           echo "--- the last attempt said ---"
           tail -25 /tmp/push_attempt_$i.log || true
           exit 1
+          exit 1
+      - name: A lineup feed that stopped moving fails this lane
+        # 2026-12-13 (parent 20:44Z): measured on the served file, not one of 164 fixtures had been read inside the
+        # three hours before its own kickoff, the median read was 90.6 hours early, and 35 were read after their
+        # match had started - while this workflow ran green every few minutes and expected_lineups.json had not been
+        # written since 2026-12-12T22:57:57Z. A run that skips its build and still reports success is a lane that
+        # succeeds at doing nothing. The rule is the repo's own: the proof a writer is alive is the file's own last
+        # change, and a file older than the ceiling with a fixture inside the window is a red run, not a quiet one.
+        if: always()
+        run: python3 scripts/guard_lineups_are_not_frozen.py

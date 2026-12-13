@@ -35,6 +35,7 @@ import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
 import publish_guard  # a claim may not cite a page the owner forbids, and the row says what it held
+import strip_banned_residue  # 2026-12-13 (owner): a placeholder row does not name the host it lost
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
 import carry_mark  # a carried value says which file it came from and how old its read is
@@ -9545,6 +9546,13 @@ def main(argv=None):
     _restored = publish_guard.restore_banned_source_urls(doc)
     print('source urls restored: %d row field(s) rebuilt from the recorded host and path, %d left as they were, '
           '%d could not be rebuilt' % (_restored['restored'], _restored['kept'], _restored['unrestorable']))
+    # 2026-12-13 (owner): a row that reads the placeholder and still names the host it was removed from says
+    # "this field is banned", and nothing is banned. The URL was lost at the source - the shards carry the host and
+    # no page - so the host name comes off and the placeholder stays: missing, not forbidden.
+    _residue = strip_banned_residue.strip(doc)
+    print('banned residue: %d row(s) reading %s had %d field(s) removed, %d row(s) naming a page left alone, '
+          '%d left' % (_residue['rows'], publish_guard.NOT_PERMITTED_SOURCE, _residue['fields'],
+                       _residue['untouched'], _residue['left']))
     # 2026-12-13 (parent): a count that only walks through the log is a count nobody sees. The rows the old policy
     # removed and this build cannot put back are published beside the other counters, so "these rows still say
     # not_permitted_source, and here is why" is a fact on the file rather than a line in a run.

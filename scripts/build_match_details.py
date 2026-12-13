@@ -734,6 +734,10 @@ def write_if_changed(path, doc, stamp='updated_at'):
     # comparison below, so "unchanged" is judged on the document that would actually be written.
     import lineup_order
     lineup_order.normalise(doc)
+    # 2026-12-13 (owner): the fields that recorded a host ban come off every document written here, before the
+    # "unchanged" comparison, so a row that reads the placeholder does not also say which host it lost.
+    import strip_banned_residue
+    strip_banned_residue.strip(doc)
     try:
         old = json.load(open(path, encoding='utf-8'))
     except Exception:  # noqa: BLE001 - no previous file is simply a write

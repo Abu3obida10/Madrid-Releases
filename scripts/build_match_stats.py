@@ -48,6 +48,7 @@ from match_identity import app_stats_key  # noqa: E402
 import lineup_index_merge  # noqa: E402  this run's row changes onto match_stats.json at the write
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 import publish_guard  # noqa: E402  the one predicate for "a page the owner's rule forbids", shared with the gate
+import strip_banned_residue  # noqa: E402  2026-12-13 (owner): a placeholder row does not name the host it lost
 import published_state  # noqa: E402  the one state dictionary (docs/state-contract.md): the three axes, §S4
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2752,6 +2753,10 @@ def main():
     print('state contract: %d row(s) carry match_status, provenance_state and fields{stats} | '
           'stats_key_ignored %d | stat_value_not_numeric %d'
           % (_shaped, _stats_key_ignored, _stat_value_not_numeric))
+    # 2026-12-13 (owner): the fields that recorded a host ban come off the document at the write.
+    _residue = strip_banned_residue.strip(doc)
+    print('banned residue: %d row(s) reading %s had %d field(s) removed, %d row(s) naming a page left alone'
+          % (_residue['rows'], publish_guard.NOT_PERMITTED_SOURCE, _residue['fields'], _residue['untouched']))
     doc['last_read_at'] = now_z()
     _changed, _marker = save_feed(out_path, doc,
                                   content=lambda d: {k: v for k, v in d.items() if k != 'last_read_at'})

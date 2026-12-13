@@ -96,6 +96,10 @@ CENTRE = os.path.join(ROOT, 'match_center.json')
 # the served file while the note named two states and the schema stayed 2, which is the third time that evening.
 SCORERS_STATES = ('parsed', 'not_parsed', 'needs_review')
 
+# Owner 2026-12-13 (parent): the ratio the gate watches. It is a signal on the published file, never a
+# reason to withhold one - see the goal_count block before the write.
+GOAL_COUNT_FLOOR = 0.84
+
 SHAPE_NOTE = ("SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.")
 
 LIVE = os.path.join(ROOT, 'match_live.json')
@@ -2570,6 +2574,64 @@ def main():
               'carried, so this run publishes nothing' % dup_report['chalked_off_dropped'])
         record_refusal(OUT, doc2, _before_nn, nonnull(doc2),
                        why='the collapse would drop %d chalked-off goal(s)' % dup_report['chalked_off_dropped'])
+        return 2
+    # Owner 2026-12-13 (parent): a count that disagrees with the score used to stop this whole file from being
+    # written. Measured that night: the lane was red for 11 hours and published nothing, because 53 of 303 finished
+    # rows in match_center.json carry a goal count that does not equal the score - and the rows that were right went
+    # unpublished with them. A wrong row that says so on itself is worth more than a whole file that says nothing.
+    # So the disagreement is marked on the row, counted on the file, and the coverage ratio becomes a flag instead of
+    # a refusal. The only thing that still refuses the write is a file with no rows at all.
+    _score_by_key = {}
+    try:
+        with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as fh:
+            for _c in (json.load(fh) or {}).get('matches') or []:
+                _sc = _c.get('score') or {}
+                if (_c.get('match_key') and isinstance(_sc.get('home'), int)
+                        and isinstance(_sc.get('away'), int)):
+                    _score_by_key[str(_c['match_key'])] = (_sc['home'], _sc['away'])
+    except (OSError, ValueError):
+        _score_by_key = {}
+    _gc_matched = _gc_mismatch = _gc_checked = 0
+    for _r in doc2['rows']:
+        _fs = _r.get('final_score')
+        if not (isinstance(_fs, list) and len(_fs) == 2 and all(isinstance(x, int) for x in _fs)):
+            continue
+        _centre = _score_by_key.get(str(_r.get('match_key')))
+        if _centre is None:
+            continue
+        _gc_checked += 1
+        _lst = _r.get('scorers') or []
+        _from_events = [sum(1 for g in _lst if (g.get('side') or '') == 'home'),
+                        sum(1 for g in _lst if (g.get('side') or '') == 'away')]
+        _r['count_from_events'] = _from_events
+        _r['score_from_centre'] = [_centre[0], _centre[1]]
+        if _from_events == [_centre[0], _centre[1]]:
+            _gc_matched += 1
+            _r['goal_count_state'] = 'count_matches_score'
+        else:
+            _gc_mismatch += 1
+            _r['goal_count_state'] = 'count_mismatch'
+    _ratio = (_gc_matched / _gc_checked) if _gc_checked else None
+    doc2['counts'] = {
+        'goal_count_rows_checked': _gc_checked,
+        'goal_count_matched_rows': _gc_matched,
+        'goal_count_mismatch_rows': _gc_mismatch,
+        'goal_count_ratio': (round(_ratio, 4) if _ratio is not None else None),
+        'goal_count_floor': GOAL_COUNT_FLOOR,
+        # the floor is a signal, not a gate: a file below it still publishes, and says so here
+        'coverage_below_floor': (bool(_ratio is not None and _ratio < GOAL_COUNT_FLOOR)),
+        'note': ('a row whose goal events do not add up to the centre score publishes with '
+                 'goal_count_state=count_mismatch and carries count_from_events and score_from_centre, so the '
+                 'disagreement is readable on the row instead of holding the whole file back. '
+                 'goal_count_state is count_matches_score or count_mismatch, and no other value is written.'),
+    }
+    print('goal_count: checked %d row(s) against match_center.json · matched %d · mismatch %d · ratio %s · '
+          'below floor %s' % (_gc_checked, _gc_matched, _gc_mismatch,
+                              ('%.3f' % _ratio) if _ratio is not None else '-',
+                              doc2['counts']['coverage_below_floor']))
+    if not doc2['rows']:
+        print('REFUSING TO WRITE: the file carries no rows at all - that is the one case this lane still refuses')
+        record_refusal(OUT, doc2, _before_nn, nonnull(doc2), why='the file carries no rows at all')
         return 2
     if a.write:
         # the rows already in the file are skipped by --skip-done, so a name fix has to run

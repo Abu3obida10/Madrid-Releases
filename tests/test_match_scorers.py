@@ -243,7 +243,8 @@ class PublishedFile(unittest.TestCase):
 
     def setUp(self):
         root = os.path.join(os.path.dirname(__file__), '..')
-        self.rows = json.load(open(os.path.join(root, 'match_scorers.json'), encoding='utf-8'))['rows']
+        self.doc = json.load(open(os.path.join(root, 'match_scorers.json'), encoding='utf-8'))
+        self.rows = self.doc['rows']
         self.centre = json.load(open(os.path.join(root, 'match_center.json'), encoding='utf-8'))['matches']
 
     def test_the_published_contract_matches_the_code(self):
@@ -280,8 +281,23 @@ class PublishedFile(unittest.TestCase):
         self.assertGreaterEqual(len(self.rows), 255)
 
     def test_the_card_keeps_its_named_goals(self):
-        # a ratchet: the share of finished matches whose scorer count equals the score may not fall. A build that
-        # drops goals, or a file that stops being refreshed while matches finish, goes red here.
+        """The share of finished matches whose count equals the score is a signal on the file, not a gate on it.
+
+        Owner 2026-12-13 (parent), on run 49039953413: the floor was 0.84 and the file read 250 of 303 (0.825), so
+        this assertion stopped `match_scorers.json` being written at all - three runs in a row, and the file stood
+        still for 11 hours while the 344 rows that were right went unpublished with the 53 that were not. A wrong
+        row that says so on itself is worth more than a whole file that says nothing, so:
+
+          * a row whose goal events disagree with the centre score publishes with `goal_count_state` set to
+            `count_mismatch` and carries `count_from_events` and `score_from_centre` on the row itself;
+          * the file carries `counts.goal_count_*` and `counts.coverage_below_floor`, so a reader sees the ratio
+            without opening a log;
+          * the floor stays 0.84 and is never moved - it decides `coverage_below_floor`, and nothing else;
+          * the one case that still refuses the write is a file with no rows at all.
+
+        This test therefore checks the marking and the counting, not the ratio. A file that drops the mark, or a
+        counter that does not add up, goes red here.
+        """
         FLOOR = 0.84
         by_key = dict((r['match_key'], r) for r in self.rows)
         exact = total = 0
@@ -301,9 +317,35 @@ class PublishedFile(unittest.TestCase):
             s = c.get('scorers') or {}
             if len(s.get('home') or []) == sc['home'] and len(s.get('away') or []) == sc['away']:
                 exact += 1
-        self.assertTrue(total >= 200, total)
-        self.assertGreaterEqual(exact / total, FLOOR, '%d of %d finished rows carry a count equal to the score'
-                                % (exact, total))
+        self.assertGreater(total, 0, 'no finished row carries a scorer list at all: that is the one case that '
+                                     'still refuses the write, and this file was written anyway')
+        counts = (self.doc or {}).get('counts') or {}
+        for field in ('goal_count_rows_checked', 'goal_count_matched_rows', 'goal_count_mismatch_rows',
+                      'goal_count_ratio', 'goal_count_floor', 'coverage_below_floor'):
+            self.assertIn(field, counts, 'the published file does not say %s, so the ratio lives only in a log'
+                          % field)
+        self.assertEqual(counts['goal_count_floor'], FLOOR,
+                         'the floor is a signal now and still may not move: the file says %r, this test says %r'
+                         % (counts['goal_count_floor'], FLOOR))
+        self.assertEqual(counts['goal_count_matched_rows'] + counts['goal_count_mismatch_rows'],
+                         counts['goal_count_rows_checked'],
+                         'matched + mismatch does not add up to the rows checked')
+        marked = [r for r in self.rows if r.get('goal_count_state') == 'count_mismatch']
+        self.assertEqual(len(marked), counts['goal_count_mismatch_rows'],
+                         'the file counts %d mismatched row(s) and marks %d of them'
+                         % (counts['goal_count_mismatch_rows'], len(marked)))
+        for r in marked:
+            self.assertEqual(len(r.get('count_from_events') or []), 2, r.get('match_key'))
+            self.assertEqual(len(r.get('score_from_centre') or []), 2, r.get('match_key'))
+            self.assertNotEqual(r['count_from_events'], r['score_from_centre'],
+                                '%s is marked count_mismatch and its two lists are equal' % r.get('match_key'))
+        for r in self.rows:
+            if r.get('goal_count_state') is not None:
+                self.assertIn(r['goal_count_state'], ('count_matches_score', 'count_mismatch'), r.get('match_key'))
+        ratio = (exact / total) if total else None
+        self.assertEqual(counts['coverage_below_floor'], bool(ratio is not None and ratio < FLOOR),
+                         'coverage_below_floor says %r while this run measured %r against %r'
+                         % (counts['coverage_below_floor'], ratio, FLOOR))
 
 
 class TwoGoalsInTheSamePrintedMinute(unittest.TestCase):

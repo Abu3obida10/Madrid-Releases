@@ -24,8 +24,10 @@ jobs:
     timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
-      - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_match_scorers
+      # Owner 2026-12-13 (parent): the tests used to run before the build, so `tests.test_match_scorers` judged the
+      # file that was on the branch when the job started. A published file that predates a field therefore failed
+      # the check that exists to guard the file the run is about to write, and the lane could never catch up with
+      # its own schema. They run after the build now, on the file this run just wrote, and still before the push.
       - name: Refresh, state, commit, push (re-runs on top of the latest branch tip if the push races)
         run: |
           set -euo pipefail
@@ -43,6 +45,7 @@ jobs:
             || echo "filgoal goals: the fetch step failed, the merge reads the file that is already there"
           python3 scripts/build_match_scorers.py --write --skip-done --pace 12 --limit 200 --budget 3000 \
             --filgoal-goals data/filgoal_goals.json
+          python3 scripts/run_tests.py tests.test_match_scorers
           for i in 1 2 3 4; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
             cp match_scorers.json /tmp/ms.json

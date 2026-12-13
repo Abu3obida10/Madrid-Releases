@@ -70,6 +70,10 @@ REFEREE_FILL = os.path.join(ROOT, 'pipeline', 'referee_fill.json')
 # names how the spelling was obtained (`name_ar_source`), and a reviewed one names who reviewed it and when.
 REFEREE_AR_TABLE = os.path.join(ROOT, 'data', 'referee_names_ar.json')
 COMMENTATOR_ABSENT = os.path.join(ROOT, 'pipeline', 'commentator_absent.json')
+# the review's own decisions on fixtures whose published commentator the page does not support. A build applies
+# them every cycle, so a rebuild cannot put a name back that a read took off: see
+# `settle_commentator_against_its_own_page`.
+COMMENTATOR_REVIEW = os.path.join(ROOT, 'pipeline', 'commentator_review.json')
 # `read_not_delivered` is our own gap - a page this repo read printed a name the row
 # does not carry. It says nothing about the commentator, so it never becomes the card's sentence: a card reading
 # "not announced yet" while a page in this repo names him is a lie the file itself disproves.
@@ -4010,6 +4014,152 @@ def apply_commentator_absent(rec, ca):
         rec['commentator_absent_provenance'] = {k: prov[k] for k in ('source', 'source_url', 'read_at_utc')
                                                 if prov.get(k)}
     return 1
+
+
+def load_commentator_review():
+    """(match_key -> the review's decision, the review's own timestamp), or ({}, '') when the file is absent."""
+    try:
+        with open(COMMENTATOR_REVIEW, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}, ''
+    by_key = {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
+    return by_key, str(doc.get('reviewed_at') or '')
+
+
+def settle_commentator_against_its_own_page(rows, review):
+    """A name the fixture's own page does not print does not publish, and the name it displaced stays readable.
+
+    Owner 2026-12-13 (parent): 27 fixtures published a commentator that the page the row itself cites for it does
+    not print - 11 of them read and printing no name at all, 16 on a source that publishes no page for the fixture.
+    The reviewer's decisions are the input (`pipeline/commentator_review.json`) and the build applies them on every
+    cycle, so a rebuild cannot put a name back that a read took off. A key the file does not list is not touched,
+    and a row that already carries no name is left alone, so the second build changes nothing.
+
+    The list is the review's, not a predicate over the row: eight rows carry the same page state and the same
+    source as these 27 and their names were verified on their own pages, so a build that re-derived the list from
+    the row would take a verified name off a card. A decision read from a file is a decision; a rule that guesses
+    which rows the reviewer meant is not.
+
+    The blank is written as a decision, not a hole: `commentator_state` says nobody is announced yet,
+    `commentator_replaced` keeps the name that was there with the page and the read time behind the removal, and
+    `commentator_page_state` keeps the state the review found - 16 of the 27 were never read, and writing
+    `page_read_no_name` on them would put a read on a row that had none.
+    """
+    walked = len(rows or ())
+    blanked = 0
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        rv = review.get(rec.get('match_key'))
+        if not rv:
+            continue
+        old = (rec.get('commentator_ar') or '').strip()
+        if not old:
+            continue
+        rec['commentator_replaced'] = {
+            'from': old,
+            'reason': (rv.get('reason') or 'unverified_on_own_source'),
+            'at': rv.get('reviewed_at'),
+            'evidence_url': rv.get('evidence_url'),
+            'evidence_read_at': rv.get('evidence_read_at'),
+            'evidence_note': rv.get('evidence_note'),
+        }
+        rec['commentator_ar'] = None
+        rec['commentator_state'] = 'not_announced_yet'
+        rec['commentators'] = []
+        if rv.get('page_state'):
+            rec['commentator_page_state'] = rv['page_state']
+        blanked += 1
+    print('commentator_review: %d row(s) walked, %d key(s) in the review, %d name(s) taken off the card and kept '
+          'in commentator_replaced' % (walked, len(review or {}), blanked))
+    return blanked
+
+
+def settle_commentator_joined_by_middle_dot(rows, reviewed_at):
+    """One field, two men, two channels: the card prints the man of the channel it prints.
+
+    Owner 2026-12-13 (parent): 13 rows carried `commentator_ar` as two names joined by «·», because the fill joined
+    a fixture's per-channel pairs into one cell, so the card named both men beside one channel. The field keeps the
+    first name (the pair the channel lane wrote for the row's own `channel_ar`), the string that was there stays in
+    `commentator_split_from`, and the other man's `commentators[]` entry is marked
+    `display: only_with_this_channel` so the per-channel screen still draws him and the card does not.
+    """
+    walked = len(rows or ())
+    split = 0
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        cur = rec.get('commentator_ar') or ''
+        if '·' not in cur:
+            continue
+        parts = [x.strip() for x in cur.split('·') if x.strip()]
+        if len(parts) < 2:
+            continue
+        keep, rest = parts[0], parts[1:]
+        rec['commentator_ar'] = keep
+        rec['commentator_split_from'] = {
+            'field': cur,
+            'kept': keep,
+            'moved': rest,
+            'at': reviewed_at,
+            'rule': ('a second name belongs to another channel; it is not shown while that channel is not the one '
+                     'displayed'),
+        }
+        for nm in rest:
+            for c in (rec.get('commentators') or []):
+                if not isinstance(c, dict):
+                    continue
+                if ((c.get('commentator_ar') or '').strip() == nm and c.get('channel_ar')
+                        and c.get('channel_ar') != rec.get('channel_ar')):
+                    c['display'] = 'only_with_this_channel'
+        split += 1
+    print('commentator_split: %d row(s) walked, %d carried two names in one field' % (walked, split))
+    return split
+
+
+# The spellings the review checked against the pages that print the name. One man written two ways is not two
+# men, and the wrong spelling is the one that never appears on a page. `محمد المبروكي`, `نوفل باشي` and
+# `عبدالله الغامدي` are not here: the review found nothing to correct on them, and a name that is not in this
+# table is never touched.
+COMMENTATOR_SPELLINGS = {
+    'سعيد الكعبي': ('علي سعيد الكعبي',
+                    'filgoal.com/matches/375605 and the goal.com daily table of 29 Nov print the full name'),
+    'أحمد خير': ('أحمد الخير', 'the goal.com daily tables 1-13 Dec print «أحمد الخير»'),
+    'عيسى الحربين': ('عيسى الحربي',
+                     'the goal.com daily table of 4 Dec printed «عيسى الحربي»; one of the two spellings is a typo'),
+}
+
+
+def settle_commentator_spelling(rows, reviewed_at):
+    """A name is written the way the page that prints it writes it.
+
+    Owner 2026-12-13 (parent): six rows carried a spelling the pages do not print. The correction changes the
+    spelling only - it is the same man, so the row keeps `commentator_normalized` with what it said before and the
+    page behind the correction, and no name leaves a card here.
+    """
+    walked = len(rows or ())
+    renamed = 0
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        cur = rec.get('commentator_ar') or ''
+        key = cur.strip()
+        if not key:
+            continue
+        to, why = COMMENTATOR_SPELLINGS.get(key, (key, ''))
+        if to == key:
+            continue
+        rec['commentator_normalized'] = {'from': cur, 'to': to, 'kind': 'normalized_typo',
+                                         'at': reviewed_at, 'evidence': why}
+        rec['commentator_ar'] = to
+        for c in (rec.get('commentators') or []):
+            if isinstance(c, dict) and (c.get('commentator_ar') or '').strip():
+                c['commentator_ar'] = COMMENTATOR_SPELLINGS.get(c['commentator_ar'].strip(),
+                                                                (c['commentator_ar'],))[0]
+        renamed += 1
+    print('commentator_spelling: %d row(s) walked, %d renamed' % (walked, renamed))
+    return renamed
 
 
 FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
@@ -8710,6 +8860,9 @@ def main(argv=None):
     ca_by_key = load_commentator_absent()
     sources['pipeline/commentator_absent.json'] = (('ok %d rows' % len(ca_by_key)) if ca_by_key
                                                    else 'absent (no absent-reason lane)')
+    _rv_by_key, _ = load_commentator_review()
+    sources['pipeline/commentator_review.json'] = (('ok %d rows' % len(_rv_by_key)) if _rv_by_key
+                                                   else 'absent (no reviewed commentator decisions)')
     vr_n = len(load_venue_ref())
     sources['data/match_venue_ref.json'] = ('ok %d rows' % vr_n) if vr_n else 'absent (stadium/referee Arabic not filled)'
 
@@ -9105,6 +9258,15 @@ def main(argv=None):
     # 2026-12-12 (parent): a row that carries a name and says it has none is the contradiction the reader sees first.
     # `disputed` is not one of these: it records that two sources disagree, and a name beside it is the evidence of
     # the disagreement, not a contradiction.
+    # 2026-12-13 (parent): the review's three decisions, applied here so every build carries them and no rebuild
+    # can put back a name a read took off. The order is the review's: a name that leaves the card does not need its
+    # spelling fixed, and the split only ever looks at a field that is still two names. These run before the two
+    # settles below, so the state and the source field are read off the name this build finally decided.
+    _review, _reviewed_at = load_commentator_review()
+    _blanked = settle_commentator_against_its_own_page(doc.get('matches') or [], _review)
+    _split = settle_commentator_joined_by_middle_dot(doc.get('matches') or [], _reviewed_at)
+    _renamed = settle_commentator_spelling(doc.get('matches') or [], _reviewed_at)
+    print('commentator_review: %d blanked, %d split, %d renamed' % (_blanked, _split, _renamed))
     settle_commentator_source(doc.get('matches') or [])
     # the state is read off the name, so a row cannot hold a name and say there is none
     settle_commentator_state_from_the_name(doc.get('matches') or [])

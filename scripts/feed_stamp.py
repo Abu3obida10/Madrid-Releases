@@ -319,6 +319,13 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
                 json.dumps(body(doc), sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:8])
         for f in stamp_fields:
             doc[f] = stamp
+        # 2026-12-13 (owner 03:38): a body change moves `content_updated_at` with the other stamps, in the same
+        # branch. It was only ever added by the no-op branch below, so a fresh file was written without it and the
+        # next quiet run added it - the same body, two different files, and `test_a_second_run_changes_nothing`
+        # caught it on match_channels.json. A name that says when the content last moved has to be on the write
+        # that moved it.
+        if CONTENT_STAMP_FIELD not in stamp_fields:
+            doc[CONTENT_STAMP_FIELD] = stamp
     elif isinstance(before, dict):
         # nothing changed, so the marker stays exactly where the last real change put it (or stays absent),
         # and the caller is told the marker that is now in the file rather than the clock it asked for

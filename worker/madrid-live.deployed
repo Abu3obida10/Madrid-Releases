@@ -1,8 +1,4 @@
---6206b1d43584445f1eafaa478b809bcb81804a116b3f539fed2da18be207
-Content-Disposition: form-data; name="sources.js"
-
-export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---6206b1d43584445f1eafaa478b809bcb81804a116b3f539fed2da18be207
+--ad8b58ac313ac3cfc5d5b6df5ea84ce3a4642e2fedde906a46ca8f631287
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -218,7 +214,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T12:50Z#unknown-null-in-ticks';
+const BUILD='2026-12-13T12:56Z#stale-pin+digest-last-event';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
@@ -612,7 +608,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         score_home:(pu?null:(t.home_goals==null?null:t.home_goals)),
         score_away:(pu?null:(t.away_goals==null?null:t.away_goals)),
         minute:(t.minute_frozen?null:(t.minute_text||t.minute||null)),
-        stale:(docStale||t.score_is_current===false)});
+        stale:(docStale||t.score_is_current===false),
+        // 2026-12-13 (owner): the score reaches the screen in 1.5 s and an event took 15 s, because the digest
+        // carried scores only. The newest event rides along, seven fields, so a goal shows as fast as a score.
+        // History stays in live_ticks and match_events; only the last one is here, which keeps the file small.
+        last_event:(function(){ const ev=t.events; if(!Array.isArray(ev)||!ev.length) return null; const e=ev[ev.length-1];
+          return {seq:(e.seq==null?null:e.seq),type:(e.type||null),minute:(e.minute==null?null:e.minute),team:(e.team||null),
+                  player:(e.player_name||null),photo:(e.player_photo||null),id:(e.id||null)}; })()});
     }
     rows.sort((a,b)=>(a.key<b.key?-1:1));
     return {schema:1,build:BUILD,generated_utc:new Date(now).toISOString(),count:rows.length,
@@ -620,7 +622,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // old". With zero rows an envelope that says stale:true is technically honest and practically noise, and a
       // health field that cries on an empty night is a health field nobody reads. stale_ms still reports the age.
       stale:(rows.length>0&&docStale),stale_ms,stale_after_ms:DIGEST_STALE_MS,
-      note:'Every match in play now, six fields per row. Same tick map and same rules as match_live.json, projected: score_home/score_away are null where the source has no safe number (a shootout before the kicks are known), minute is null where the clock is frozen, stale marks a row whose score is not current. A slow score is never served as a live one.',
+      note:'Every match in play now, seven fields per row, the last of them the newest event.',note_was:'Every match in play now, six fields per row. Same tick map and same rules as match_live.json, projected: score_home/score_away are null where the source has no safe number (a shootout before the kicks are known), minute is null where the clock is frozen, stale marks a row whose score is not current. A slow score is never served as a live one.',
       matches:rows};
   }
   // 2026-12-13 (parent 00:14Z): the centre is a published file refreshed by an external run, and that run had not
@@ -957,16 +959,20 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // before the crosswalk rule keeps its row. 2026-12-10|17:45|ys:9752|ys:7758 still reads 0-1 from another
       // match for that reason. Every dynamic pin is re-asked here and a failing one is dropped.
       let dynRefused=0;
+      let stalePins=0;
       if(st.dyn){ for(const dk of Object.keys(st.dyn)){ const did=st.dyn[dk];
         const dg=(games||[]).find(x=>String(x.id)===String(did));
-        if(!dg) continue;
+        // 2026-12-13 (owner): a pin whose game has left the feed cannot be re-asked, and it used to be skipped in
+        // silence, so 2026-12-10|17:45|ys:9752|ys:7758 keeps reading another match's 0-1 for ever. The pin is not
+        // deleted - the score it holds was right when it was taken - but the row says it is not confirmed.
+        if(!dg){ st.pinEv[dk]={game:+did,ok:'unverified',why:'game_not_in_feed',source:'dyn',conf:'stale_pin'}; stalePins++; continue; }
         const dev=teamEvidence({key:dk},dg);
         if(dev.ok) continue;
         if(dev.why==='one_team_id'){ st.pinEv[dk]={game:+did,ok:'unverified',why:'one_team_id',source:'dyn',conf:'one'}; continue; }
         delete st.dyn[dk]; if(String(MAP365[did])===String(dk)) delete MAP365[did]; delete st.pinEv[dk]; REV=null; dynRefused++;
         if(ev.length<20) ev.push({key:dk,rejected:+did,why:'dyn_'+dev.why});
       } }
-      if(!need.length){ st.pinLog={t:new Date(now).toISOString(),need:0,games:0,pinned:0,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,ev}; return; }
+      if(!need.length){ st.pinLog={t:new Date(now).toISOString(),need:0,games:0,pinned:0,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,ev}; return; }
       // 2026-12-12 (parent): the pin was first-come per fixture. The first row to reach a game took it and the next
       // row was pushed onto its neighbour - measured on 226 historical pins, exactly one pin had a rival fixture
       // scoring the same game higher (0.92 against our 0.70), and that is the row that published Saburtalo 0-1 for
@@ -2919,7 +2925,7 @@ async function liveRoutes(req, env, u) {
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
---6206b1d43584445f1eafaa478b809bcb81804a116b3f539fed2da18be207
+--ad8b58ac313ac3cfc5d5b6df5ea84ce3a4642e2fedde906a46ca8f631287
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -3023,7 +3029,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---6206b1d43584445f1eafaa478b809bcb81804a116b3f539fed2da18be207
+--ad8b58ac313ac3cfc5d5b6df5ea84ce3a4642e2fedde906a46ca8f631287
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -3145,7 +3151,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---6206b1d43584445f1eafaa478b809bcb81804a116b3f539fed2da18be207
+--ad8b58ac313ac3cfc5d5b6df5ea84ce3a4642e2fedde906a46ca8f631287
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -3228,7 +3234,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---6206b1d43584445f1eafaa478b809bcb81804a116b3f539fed2da18be207
+--ad8b58ac313ac3cfc5d5b6df5ea84ce3a4642e2fedde906a46ca8f631287
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -3299,4 +3305,8 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---6206b1d43584445f1eafaa478b809bcb81804a116b3f539fed2da18be207--
+--ad8b58ac313ac3cfc5d5b6df5ea84ce3a4642e2fedde906a46ca8f631287
+Content-Disposition: form-data; name="sources.js"
+
+export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
+--ad8b58ac313ac3cfc5d5b6df5ea84ce3a4642e2fedde906a46ca8f631287--

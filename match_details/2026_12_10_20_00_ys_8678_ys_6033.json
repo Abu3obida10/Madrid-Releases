@@ -43,7 +43,10 @@
   "score.verified_source": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state score at all",
   "score.verified_url": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state score at all",
   "score.score_state": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state score but not this value, so the block is published without it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "score.away": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.home": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state score at all",
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state score at all"
  },
  "first_read": {
   "reads": [
@@ -716,7 +719,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-13T16:21:00Z",
+ "written_at": "2026-12-13T16:27:56Z",
  "round": {
   "value": "الجولة 6",
   "source": "365scores game endpoint",
@@ -884,7 +887,7 @@
   }
  },
  "h2h": null,
- "value_changed_at": "2026-12-13T16:21:00Z",
+ "value_changed_at": "2026-12-13T16:27:56Z",
  "referee": {
   "name_ar": "أناستاسيوس بابابيترو",
   "name_ar_source": "source",
@@ -904,7 +907,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 87.8
+  "read_age_hours": 87.9
  },
  "lineups": {
   "home": {
@@ -2321,21 +2324,30 @@
  },
  "stopped": {
   "fields": [
-   "score.score_state"
+   "score.away",
+   "score.home",
+   "score.side_basis",
+   "score.verified_at",
+   "score.verified_source",
+   "score.verified_url"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+   "score.away": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+   "score.home": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+   "score.side_basis": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+   "score.verified_at": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+   "score.verified_source": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+   "score.verified_url": "this build rebuilt score and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
   }
  },
  "score": {
   "home": 2,
   "away": 3,
-  "source": "365scores game endpoint",
-  "side_basis": "competitor order",
-  "verified_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828661",
-  "verified_at": "2026-12-13T16:20:29Z",
-  "verified_source": "365scores"
+  "score_state": "from_goals",
+  "source": "the goal list this document publishes",
+  "side_basis": "each goal row's own side",
+  "reason": "the row this document is published under states no score, and its own goal list names 2-3"
  },
  "goals_source": {
   "source": "match_center.json",

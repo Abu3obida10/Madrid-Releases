@@ -368,8 +368,14 @@ class DelayedIsAState(unittest.TestCase):
         self.assertIsNone(live['rows'][0].get('status'))
 
     def test_an_appended_delayed_row_carries_the_state_and_not_the_no_mapping_note(self):
+        # 2026-12-13: the fixture is 74 minutes late, not 299. `delayed` maps to `scheduled` only while the word
+        # can still be true - past DELAYED_MAX_MINUTES (180) the row says `unknown` with `delayed_window_passed`,
+        # which is the owner's rule of 2026-12-13 and has its own file
+        # (tests/test_a_delayed_row_stops_claiming_delayed.py). This test is about the state the row carries
+        # instead of a "no mapping" note, so it uses a row inside that window; the 13:45 kickoff it used to carry
+        # made it assert the rule that rule replaced.
         from live_from_lane import append_missing
-        key = '2026-12-07|13:45|ys:102141|ys:176352'
+        key = '2026-12-07|17:30|ys:102141|ys:176352'
         live = {'rows': []}
         lane = {'generated_utc': '2026-12-07T18:44:00Z',
                 'matches': {key: {'status': 'delayed', 'status_text': 'Delayed',

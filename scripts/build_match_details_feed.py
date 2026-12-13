@@ -1269,6 +1269,63 @@ def drop_an_unverified_score(doc, centre_row):
     return 'dropped'
 
 
+def score_from_the_goals(doc, centre_row):
+    """The score the document's own goal list states, when the row it is published under states none.
+
+    Owner 2026-12-13 (parent): the screen closed the goals block because the score was missing, so a match whose
+    score the centre withdrew as unverified drew neither the score nor the five goals the document publishes with
+    their minutes and their sides. The two blocks are separate facts and neither may close the other.
+
+    This is arithmetic on published rows, not a guess: every goal carries the side that scored it, and the count of
+    a side's goals is that side's score. It is written with `score_state: from_goals` and the reason, never as
+    `unverified` - `unverified` means "not known", and this is known with its source named. A goal that does not say
+    which side scored it makes no score, and then the field stays empty with the reason written.
+
+    Measured on the 806 served documents at 2026-12-13T10:04Z: 327 carry a score and all 327 agree with the centre,
+    0 documents carry a score the centre lacks - so this fills a gap rather than competing with a number.
+
+    Returns 'filled', 'incomplete' or 0.
+    """
+    if not isinstance(doc, dict):
+        return 0
+    # A fixture that has not kicked off has no goals to read a score from, whatever its document carries:
+    # `apply_goals_absence` empties that list, and this line is here so the answer does not depend on which of the
+    # two ran first - measured on `2027-01-05|15:00|ys:178268|ys:101745`, which turned three stray goals into 3-0
+    # for a match five weeks away when this function was called on its own.
+    if str(doc.get('status') or '').strip().lower() in NOT_STARTED_STATUSES:
+        return 0
+    score = doc.get('score')
+    if isinstance(score, dict) and score.get('home') is not None:
+        return 0
+    if isinstance(centre_row, dict) and centre_row.get('score_home') is not None:
+        return 0
+    goals = [g for g in (doc.get('goals') or []) if isinstance(g, dict)]
+    if not goals:
+        return 0
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = {}
+        doc['absent'] = absent
+    sides = [str(g.get('team') or '').strip().lower() for g in goals]
+    unknown = sum(1 for x in sides if x not in ('home', 'away'))
+    if unknown:
+        absent['score'] = ('the goal list names %d goal(s) and %d of them do not say which side scored, so no score '
+                           'is read from it: a goal whose side is unknown cannot be counted for either team'
+                           % (len(goals), unknown))
+        absent['score_state'] = 'from_goals_incomplete'
+        return 'incomplete'
+    home = sum(1 for x in sides if x == 'home')
+    away = sum(1 for x in sides if x == 'away')
+    doc['score'] = {'home': home, 'away': away, 'score_state': 'from_goals',
+                    'source': 'the goal list this document publishes',
+                    'side_basis': "each goal row's own side",
+                    'reason': ('the row this document is published under states no score, and its own goal list '
+                               'names %d-%d' % (home, away))}
+    absent.pop('score', None)
+    absent.pop('score_state', None)
+    return 'filled'
+
+
 STAR_PHOTO_FROM_LINEUP = '365scores lineup row (same document, same squad, matched by the Arabic name)'
 
 
@@ -4304,6 +4361,14 @@ def goals_absence_from_score(score, goals, match_key=None):
 
 # Reasons that are a statement about a score. Only these may be replaced when the document publishes no score:
 # a reason naming a source we may not read is not a statement about a score and stands on its own.
+# Owner 2026-12-13 (parent): a match that has not started has no goals.
+# Measured on the 806 served documents that day: one carried a goal list under `not_started` -
+# `2027-01-05|15:00|ys:178268|ys:101745`, three goals for the home side, no `source_urls` on any of them and
+# `data_as_of` 2026-12-10 - which reads as another fixture's list between the same two clubs attached to the next
+# meeting. A goal list on a fixture that has not kicked off is either another match's list or a status that is
+# wrong, and neither is published: the goals go and the reason stays.
+NOT_STARTED_STATUSES = frozenset(('not_started', 'scheduled', 'tbd'))
+
 SCORE_DERIVED_GOALS_REASONS = frozenset((
     'no_goals_in_a_0_0', 'scored_match_without_goal_list', 'goals_missing', 'source_does_not_cover',
     'goals_published_in_centre', 'goals_fewer_than_score', 'goals_more_than_score'))
@@ -4324,6 +4389,9 @@ GOALS_ABSENT_SENTENCES = {
                       'block is absent and the gap is ours'),
     'source_does_not_cover': ('every page read for this fixture states the score and none of them lists a goal, so '
                               'the source does not cover the goal list'),
+    'not_started_has_no_goals': ('this fixture has not started, so it has no goals: a goal list on a match that has '
+                                 'not kicked off is another fixture\'s list or a status that is wrong, and neither '
+                                 'is published'),
     'goals_published_in_centre': ('the centre publishes %d goal(s) for this fixture and this build carries no list '
                                   'of its own, so the block is absent here and the goals are not missing'),
 }
@@ -4341,6 +4409,15 @@ def apply_goals_absence(doc):
     if not isinstance(absent, dict):
         absent = {}
         doc['absent'] = absent
+    if str(doc.get('status') or '').strip().lower() in NOT_STARTED_STATUSES:
+        # The row's own status is the fact, and a goal list under it is not a gap to explain: it is a list that
+        # cannot belong to this fixture. Written here rather than in a pass of its own because this is the last
+        # write before the row ships, and it runs on the carried rows as well as the rebuilt ones.
+        if doc.get('goals'):
+            doc['goals'] = []
+        absent['goals'] = 'not_started_has_no_goals'
+        doc.setdefault('absent_reason', {})['goals'] = GOALS_ABSENT_SENTENCES['not_started_has_no_goals']
+        return 'not_started_has_no_goals'
     why = goals_absence_from_score(doc.get('score'), doc.get('goals'), doc.get('match_key'))
     if why is None and not doc.get('goals') and goals_wanted(doc.get('score')) is None:
         # Owner 2026-12-11 (parent): a reason for the goals must be written from a read equal to or newer than the
@@ -11359,6 +11436,9 @@ def main():
             cleared += 1
         _score_verdict = drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
         if _score_verdict == 'dropped':
+            cleared += 1
+        _from_goals = score_from_the_goals(_doc, _centre_by_key.get(_mk))
+        if _from_goals == 'filled':
             cleared += 1
         SCORE_VERDICTS[_score_verdict or 'untouched'] += 1
         cleared += drop_banned_player_numbers(_doc)

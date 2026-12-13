@@ -50,7 +50,10 @@ REFUSED_DIR = os.path.join(ROOT, 'health', 'refused')
 # made every refusal rewrite the served bytes, so a file nobody had rebuilt looked changed to any check that compares
 # content, and a reader opening the file a week later found a run log inside the data. The record lives beside the
 # file it describes, one file per published name, and the published file carries data only.
-ATTEMPT_DIR = os.path.join(ROOT, 'health', 'write_attempts')
+ATTEMPT_DIR = os.environ.get('MADRID_ATTEMPT_DIR') or os.path.join(ROOT, 'health', 'write_attempts')
+# The directory is also settable from the environment because some tests run a builder as a subprocess: a
+# module constant set in the parent process does not reach the child, and the child would write its record into
+# the repo's health/ where the next run finds it (2026-12-13).
 # 2026-12-13: `record_refusal` wrote the refused document under `health/refused/` through a name this module never
 # defined, so the copy raised NameError after the refusal block had already landed: the counter climbed on the file
 # while the evidence the block points at was never refreshed (the kept copy on main was from 06:33Z while the file
@@ -165,9 +168,11 @@ def record_refusal(path, doc, before, after, why=None, keep_refused=False, drops
     since = previous.get('since') if refusals > 1 and previous.get('since') else stamp()
     write_attempt(on_disk, after, True, before=before, refusals=refusals, why=why, since=since, drops=drops,
                   path=path)
-    # the published file keeps its values and loses the run log: the record is beside it now
+    # The published file is not written at all. A refusal means this build is not publishing, so the served bytes
+    # stay exactly as they are; the record of the attempt is the only thing this run leaves behind, and it lives
+    # beside the file (2026-12-13, parent: a record of a run is not a value of the file). The key is dropped from the
+    # document in memory so a caller that dumps it does not carry an old block forward.
     on_disk.pop(KEY, None)
-    _dump(path, on_disk)
     if keep_refused:
         try:
             # 2026-12-13 (parent): a refused document is evidence, not a feed - nothing reads it, and a file in the

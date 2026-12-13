@@ -18,7 +18,9 @@ Rules:
 """
 import datetime as dt
 import json
+import argparse
 import os
+import tempfile
 import re
 import sys
 
@@ -304,9 +306,17 @@ def build():
     return alias_doc, match_doc
 
 
-def main():
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='build the alias document and say why the satellite layer is not '
+                                             'written here')
+    ap.add_argument('--alias-out', default=os.path.join(tempfile.gettempdir(), 'channel_alias_ar.json'),
+                    help='where the alias document is written (default: a scratch path, never the repository)')
+    args = ap.parse_args(argv)
     a, m = build()
-    open(os.path.join(ROOT, 'channel_alias_ar.json'), 'w', encoding='utf8').write(
+    # The alias file is an output of this run, not a value of the served layer: the caller names where it goes and
+    # the default is a scratch path, so a run nobody aimed anywhere does not write into the tree (2026-12-13).
+    alias_out = args.alias_out or os.path.join(tempfile.gettempdir(), 'channel_alias_ar.json')
+    open(alias_out, 'w', encoding='utf8').write(
         json.dumps(a, ensure_ascii=False, indent=1) + '\n')
     # match_satellite_verified.json has one writer, derive_match_satellite.py, which
     # records the registry digest and builds the 328-match layer the app reads. This builder reads the older inputs
@@ -320,4 +330,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1:])

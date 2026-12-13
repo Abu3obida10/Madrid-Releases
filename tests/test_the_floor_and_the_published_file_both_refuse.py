@@ -8,6 +8,8 @@ the other protection stopped running.
 Both are now evaluated, every refusal is printed by name, and the floor belongs to a run that publishes the served
 file - not to any run that names a `--previous` in a scratch directory, which is a probe against a file.
 """
+import shutil
+import atexit
 import json
 import os
 import subprocess
@@ -18,7 +20,12 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
-import derive_match_satellite as dms  # noqa: E402
+import derive_match_satellite as dms
+import write_attempt as wt  # noqa: E402
+
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+CHILD_ENV = dict(os.environ, MADRID_ATTEMPT_DIR=wt.ATTEMPT_DIR)
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 
 SCRIPT = os.path.join(ROOT, 'scripts', 'derive_match_satellite.py')
 
@@ -126,7 +133,7 @@ class ARunThatPublishesIsHeldToBoth(unittest.TestCase):
         try:
             r = subprocess.run([sys.executable, SCRIPT, '--matches', _matches(os.path.join(self.tmp, 'm.json'), 200),
                                 '--frequencies', self.freq, '--out', out, '--previous', self.published],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, env=CHILD_ENV)
             self.assertEqual(r.returncode, 3, (r.stdout or '') + (r.stderr or ''))
             self.assertFalse(os.path.exists(out), 'a refused rebuild wrote its output anyway')
             refusing = [l for l in (r.stderr or '').splitlines() if l.startswith('refusing')]
@@ -144,7 +151,7 @@ class ARunThatPublishesIsHeldToBoth(unittest.TestCase):
         r = subprocess.run([sys.executable, SCRIPT, '--matches', _matches(os.path.join(self.tmp, 'm.json'), 100),
                             '--frequencies', self.freq, '--out', out,
                             '--previous', os.path.join(ROOT, 'match_satellite_verified.json')],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=CHILD_ENV)
         self.assertEqual(r.returncode, 3, (r.stdout or '') + (r.stderr or ''))
         refusing = [l for l in (r.stderr or '').splitlines() if l.startswith('refusing')]
         self.assertEqual(len(refusing), 2, r.stderr)
@@ -155,7 +162,7 @@ class ARunThatPublishesIsHeldToBoth(unittest.TestCase):
         r = subprocess.run([sys.executable, SCRIPT, '--matches', _matches(os.path.join(self.tmp, 'm.json'), 10),
                             '--frequencies', self.freq, '--out', out, '--previous',
                             _matches(os.path.join(self.tmp, 'small.json'), 10)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=CHILD_ENV)
         self.assertEqual(r.returncode, 0, (r.stdout or '') + (r.stderr or ''))
         self.assertTrue(os.path.exists(out))
 

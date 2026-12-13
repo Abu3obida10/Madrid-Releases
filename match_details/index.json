@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-13T21:28:11Z",
- "generated_at": "2026-12-13T21:28:11Z",
- "centre_updated_at": "2026-12-13T21:27:24Z",
- "source_read_at": "2026-12-13T21:27:24Z",
+ "updated_at": "2026-12-13T21:31:18Z",
+ "generated_at": "2026-12-13T21:31:18Z",
+ "centre_updated_at": "2026-12-13T20:40:03Z",
+ "source_read_at": "2026-12-13T20:40:03Z",
  "source_stamps": {
-  "match_center.json": "2026-12-13T21:27:24Z",
+  "match_center.json": "2026-12-13T20:40:03Z",
   "ys_match_page.json": "2026-12-13T13:23:54Z",
   "fotmob_match_ids.json": "2026-12-13T21:04:46Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. Blocks of name_ar_generated were removed from the served documents in dbaa86ae; they carried 237 lines of provenance naming a source this repo refuses to publish (value_source_banned_was), and that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it would describe something the document no longer has. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of five states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_read_this_cycle (the fixture was read and this field's page was not read in this cycle), not_probed (no page was read for this fixture at all, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the five up per field; only missing is a defect count. coverage_read_act_reasons says what the two not-read columns are made of, per field, because they collect every reason about the reading and a gap of ours can hide in them.",
- "centre_age_min": 0,
+ "centre_age_min": 51,
  "out_of_scope": {
   "count": 0,
   "rule": "data/scope_dropped.json - the centre dropped the fixture for being outside the 34 followed competitions, and this file does not read a fixture the centre does not carry",
@@ -92,8 +92,8 @@
   },
   "players": {
    "present": 750,
-   "checked_absent": 1,
-   "not_read_this_cycle": 41,
+   "checked_absent": 0,
+   "not_read_this_cycle": 42,
    "not_probed": 14,
    "missing": 0
   },
@@ -171,8 +171,8 @@
   },
   "players": {
    "present": 750,
-   "absent": 1,
-   "not_read_this_cycle": 41,
+   "absent": 0,
+   "not_read_this_cycle": 42,
    "unknown": 14,
    "lost": 0
   },
@@ -249,14 +249,14 @@
    "present": 750,
    "claimed": 750,
    "verified": 750,
-   "not_read": 55,
-   "no_block": 1,
+   "not_read": 56,
+   "no_block": 0,
    "total": 806,
    "rows_looked_at": 806,
    "pct": 93.1,
    "verified_pct": 93.1,
-   "checked_absent": 1,
-   "not_read_this_cycle": 41,
+   "checked_absent": 0,
+   "not_read_this_cycle": 42,
    "not_probed": 14,
    "missing": 0
   },
@@ -365,8 +365,8 @@
  },
  "form_full": {
   "form_full": 307,
-  "one_side_empty": 76,
-  "rows_looked_at": 792,
+  "one_side_empty": 90,
+  "rows_looked_at": 806,
   "counts": "form_full is five results on both sides - the only form block a screen can fill; one_side_empty is a block that would print half a card"
  },
  "arabic_chars_without_glyph": {
@@ -380,13 +380,13 @@
    "چ": 2
   },
   "strings_rewritten": 1,
-  "rows_looked_at": 792,
+  "rows_looked_at": 806,
   "counts": "letters the app font cannot draw, counted in the published Arabic fields before and after the pass; gaf and tcheh are left to the name tables, not to this pass"
  },
  "has_vs_document": {
-  "count": 41,
+  "count": 42,
   "by_field": {
-   "players": 41
+   "players": 42
   },
   "first": [
    {
@@ -432,7 +432,7 @@
     "document": false
    },
    {
-    "match_key": "2026-12-17|20:00|ys:10144|ys:10191",
+    "match_key": "2026-12-17|20:00|ys:10050|ys:8071",
     "field": "players",
     "claimed": true,
     "document": false
@@ -447,9 +447,9 @@
  },
  "details_reachability": {
   "details_files": 1264,
-  "reachable": 792,
-  "rekey": 32,
-  "out_of_scope": 440,
+  "reachable": 806,
+  "rekey": 34,
+  "out_of_scope": 424,
   "unexplained": 0,
   "rows_looked_at": 1264,
   "rekey_examples": [
@@ -521,9 +521,7 @@
    "scored_match_without_goal_list": 1
   },
   "teams": {},
-  "players": {
-   "no_source": 1
-  },
+  "players": {},
   "table_full": {
    "team_not_in_the_table": 55,
    "no_standings_for_competition": 94
@@ -531,46 +529,46 @@
  },
  "coverage_read_act_reasons": {
   "venue": {
-   "not_read_this_cycle": 23,
-   "not_in_centre": 14
+   "not_probed": 14,
+   "not_read_this_cycle": 23
   },
   "referee": {
    "not_read_this_cycle": 146,
    "source_not_read": 42,
-   "not_in_centre": 14
+   "not_probed": 14
   },
   "round": {
-   "not_in_centre": 14
+   "not_probed": 14
   },
   "coaches": {
-   "not_read_this_cycle": 12,
-   "not_in_centre": 14
+   "not_probed": 14,
+   "not_read_this_cycle": 12
   },
   "form": {
-   "not_in_centre": 14
+   "not_probed": 14
   },
   "h2h": {
    "not_read": 13,
-   "not_in_centre": 14
+   "not_probed": 14
   },
   "stats": {
-   "not_read_this_cycle": 15,
-   "not_in_centre": 14
+   "not_probed": 14,
+   "not_read_this_cycle": 15
   },
   "goals": {
+   "not_probed": 14,
    "not_read_this_cycle": 1,
-   "unverified_final_goals": 1,
-   "not_in_centre": 14
+   "unverified_final_goals": 1
   },
   "teams": {
-   "not_in_centre": 14
+   "not_probed": 14
   },
   "players": {
-   "not_read_this_cycle": 41,
-   "not_in_centre": 14
+   "not_read_this_cycle": 42,
+   "not_probed": 14
   },
   "table_full": {
-   "not_in_centre": 14
+   "not_probed": 14
   }
  },
  "coverage_missing_reasons": {
@@ -601,7 +599,7 @@
   "form": 787,
   "h2h": 267,
   "stats": 377,
-  "goals": 364,
+  "goals": 363,
   "teams": 792,
   "players": 750,
   "table_full": 643,
@@ -618,7 +616,7 @@
   "matches": 806,
   "conflicts": 57,
   "stats_conflicts_recorded": 42,
-  "stats_conflicts_published": 58,
+  "stats_conflicts_published": 54,
   "stats_conflicts_not_delivered": 0,
   "coach_photo_only": 3,
   "conflicts_dropped": 93,
@@ -2426,7 +2424,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -2629,7 +2627,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -2778,7 +2776,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -2937,7 +2935,7 @@
    "score": {
     "home": 4,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -3077,7 +3075,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -3306,7 +3304,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -3389,7 +3387,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "conflict_note": "published as match_center.json states it; https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4732597 states \"[3, 3]\" - the two were left as they are and not merged"
@@ -3581,7 +3579,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "conflict_note": "published as match_center.json states it; https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4735177 states \"[2, 0]\" - the two were left as they are and not merged"
@@ -3827,7 +3825,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -3986,7 +3984,7 @@
    "score": {
     "home": 1,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -4066,7 +4064,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -4218,7 +4216,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-13T21:27:14.846Z",
+    "as_of": "2026-12-13T20:39:51.839Z",
     "source": "live-lane/schedule",
     "side_basis": "match_key"
    },
@@ -4371,7 +4369,7 @@
    "score": {
     "home": 4,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -4490,7 +4488,7 @@
    "score": {
     "home": 0,
     "away": 6,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -4639,7 +4637,7 @@
    "score": {
     "home": 3,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -4815,7 +4813,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -4972,7 +4970,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -5148,7 +5146,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:24Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -5264,7 +5262,7 @@
    "home_ar": "كريستال بالاس",
    "away_ar": "مانشستر يونايتد",
    "kickoff_utc": "2026-12-13T19:00:00Z",
-   "status": "finished",
+   "status": "live",
    "has": {
     "venue": true,
     "referee": false,
@@ -5295,7 +5293,6 @@
     "top_scorer_home": "player_not_in_scorers",
     "assists_leader_home": "player_not_in_scorers",
     "channel.alt_ar": "the source states this field in Latin script, so the value is published under alt_latin and no Arabic spelling is invented",
-    "player_stats": "fotmob_source_banned: this fixture was carried by FotMob, which is not a permitted source, and no 365 game was proved for it, so no source states its per-player numbers",
     "lineups": "not_probed"
    },
    "conflicts": 0,
@@ -5318,7 +5315,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:39:51.839Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -5341,6 +5338,11 @@
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
+     "goals_stale_dropped.expected.away",
+     "goals_stale_dropped.expected.home",
+     "goals_stale_dropped.found.away",
+     "goals_stale_dropped.found.home",
+     "goals_stale_dropped.rule",
      "lineups.away.formation",
      "lineups.away.status",
      "lineups.away.status_label_ar",
@@ -5435,6 +5437,11 @@
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "goals_stale_dropped.expected.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "goals_stale_dropped.expected.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "goals_stale_dropped.found.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "goals_stale_dropped.rule": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "lineups.away.formation": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "lineups.away.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "lineups.away.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
@@ -5540,7 +5547,7 @@
     "form": true,
     "h2h": true,
     "stats": true,
-    "goals": true,
+    "goals": false,
     "teams": true,
     "players": true,
     "table_full": true,
@@ -5568,7 +5575,8 @@
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle",
     "teams.home.next_match_absent": "not_read_this_cycle",
-    "lineups": "not_probed"
+    "lineups": "not_probed",
+    "goals": "goals_more_than_score"
    },
    "conflicts": 0,
    "probed": true,
@@ -5588,9 +5596,9 @@
     "table_full": "present"
    },
    "score": {
-    "home": 1,
-    "away": 1,
-    "as_of": "2026-12-13T21:27:14.846Z",
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-13T20:39:51.839Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -5748,6 +5756,11 @@
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
+     "goals_stale_dropped.expected.away",
+     "goals_stale_dropped.expected.home",
+     "goals_stale_dropped.found.away",
+     "goals_stale_dropped.found.home",
+     "goals_stale_dropped.rule",
      "lineups.away.formation",
      "lineups.away.status",
      "lineups.away.status_label_ar",
@@ -5780,6 +5793,11 @@
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "goals_stale_dropped.expected.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "goals_stale_dropped.expected.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "goals_stale_dropped.found.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "goals_stale_dropped.rule": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "lineups.away.formation": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "lineups.away.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "lineups.away.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
@@ -5809,7 +5827,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:27:14.846Z",
+    "as_of": "2026-12-13T20:39:51.839Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -5868,11 +5886,10 @@
     "table_full": "present"
    },
    "score": {
-    "home": 2,
+    "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:27:14.846Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
+    "as_of": "2026-12-13T20:39:51.839Z",
+    "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
    "dropped": {
@@ -5895,11 +5912,6 @@
      "absent_dropped_because.table_full",
      "coaches.away.photo",
      "coaches.home.photo",
-     "goals_stale_dropped.expected.away",
-     "goals_stale_dropped.expected.home",
-     "goals_stale_dropped.found.away",
-     "goals_stale_dropped.found.home",
-     "goals_stale_dropped.rule",
      "lineups.away.formation",
      "lineups.away.status",
      "lineups.away.status_label_ar",
@@ -5980,11 +5992,6 @@
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.away.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "goals_stale_dropped.expected.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "goals_stale_dropped.expected.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "goals_stale_dropped.found.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "goals_stale_dropped.rule": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "lineups.away.formation": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "lineups.away.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "lineups.away.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
@@ -8641,6 +8648,7 @@
      "coaches.home.value_source_banned_was.at",
      "coaches.home.value_source_banned_was.host_removed",
      "coaches.home.value_source_banned_was.was",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -8674,6 +8682,7 @@
      "coaches.home.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "coaches.home.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "coaches.home.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
@@ -10676,6 +10685,7 @@
      "coaches.home.value_source_banned_was.at",
      "coaches.home.value_source_banned_was.host_removed",
      "coaches.home.value_source_banned_was.was",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -10707,6 +10717,7 @@
      "coaches.home.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.home.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.home.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
@@ -10850,6 +10861,7 @@
      "coaches.home.value_source_banned_was.at",
      "coaches.home.value_source_banned_was.host_removed",
      "coaches.home.value_source_banned_was.was",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -10881,6 +10893,7 @@
      "coaches.home.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.home.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.home.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
@@ -25974,7 +25987,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -26606,7 +26619,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -27286,7 +27299,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -28733,7 +28746,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -28955,7 +28968,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970214/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -29211,7 +29224,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970209/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -29319,7 +29332,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/6840745/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -29593,7 +29606,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/6840747/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -30013,7 +30026,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970206/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -30221,7 +30234,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/20493179/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -30315,7 +30328,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/6840748/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -30719,7 +30732,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970210/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -30800,7 +30813,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -31096,7 +31109,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -31343,7 +31356,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -31558,7 +31571,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -31776,7 +31789,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32097,7 +32110,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32323,7 +32336,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32548,7 +32561,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32789,7 +32802,7 @@
     "away": 1,
     "source": "unknown",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32854,7 +32867,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -33099,7 +33112,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -33287,7 +33300,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:27:14.846Z",
+    "as_of": "2026-12-13T20:39:51.839Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -33527,7 +33540,7 @@
    "score": {
     "home": 2,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -33953,7 +33966,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -36585,6 +36598,130 @@
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
    }
   },
+  "2027-01-08|NA|ys:102049|ys:101745": {
+   "competition_ar": "كأس الكونفيدرالية",
+   "home_ar": "الرجاء الرياضي",
+   "away_ar": "الأهلي المصري",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_08_na_ys_102049_ys_101745.json",
+   "no_read_reason_code": "reason_not_recorded",
+   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:8633|ys:8581": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "ريال مدريد",
+   "away_ar": "ليفانتي",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_8633_ys_8581.json",
+   "no_read_reason_code": "reason_not_recorded",
+   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
   "2027-01-13|18:00|ys:101754|ys:101745": {
    "competition_ar": "كأس الرابطة المصرية",
    "home_ar": "الشرقية إنبي",
@@ -36801,6 +36938,68 @@
    },
    "absent_dropped_because": {
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
+   }
+  },
+  "2027-01-15|NA|ys:101667|ys:101745": {
+   "competition_ar": "كأس الكونفيدرالية",
+   "home_ar": "بريميرو دي اوجوستو",
+   "away_ar": "الأهلي المصري",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_15_na_ys_101667_ys_101745.json",
+   "no_read_reason_code": "reason_not_recorded",
+   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
    }
   },
   "2027-01-16|17:30|ys:10252|ys:10260": {
@@ -37030,6 +37229,68 @@
    },
    "absent_dropped_because": {
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
+   }
+  },
+  "2027-01-17|NA|ys:9864|ys:8633": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "مالقا",
+   "away_ar": "ريال مدريد",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_17_na_ys_9864_ys_8633.json",
+   "no_read_reason_code": "reason_not_recorded",
+   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
    }
   },
   "2027-01-19|20:00|ys:8633|ys:9977": {
@@ -37513,6 +37774,68 @@
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
    }
   },
+  "2027-01-24|NA|ys:8633|ys:8603": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "ريال مدريد",
+   "away_ar": "ريال بيتيس",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_24_na_ys_8633_ys_8603.json",
+   "no_read_reason_code": "reason_not_recorded",
+   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
   "2027-01-27|20:00|ys:9728|ys:8633": {
    "competition_ar": "دوري أبطال أوروبا",
    "home_ar": "شاختار دونيتسك",
@@ -37789,7 +38112,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -38013,7 +38336,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -38246,7 +38569,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -38488,7 +38811,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -38901,7 +39224,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -38970,7 +39293,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -39217,7 +39540,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -39749,7 +40072,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -39972,7 +40295,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -40214,7 +40537,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -40440,7 +40763,7 @@
     "away": 4,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -40687,7 +41010,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -40913,7 +41236,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -41156,7 +41479,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -41407,7 +41730,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -41646,7 +41969,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -41897,7 +42220,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -42146,7 +42469,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -42372,7 +42695,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -42610,7 +42933,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -42755,7 +43078,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -43156,7 +43479,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -43228,7 +43551,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -43651,7 +43974,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -43729,7 +44052,7 @@
     "away": 6,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -43974,7 +44297,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -44186,7 +44509,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -44380,7 +44703,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -44551,7 +44874,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -44713,7 +45036,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -44880,7 +45203,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -45102,7 +45425,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -45426,7 +45749,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -45741,7 +46064,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -46257,7 +46580,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -46352,7 +46675,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -46681,7 +47004,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -47012,7 +47335,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -47337,7 +47660,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -47841,7 +48164,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -47946,7 +48269,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -48267,7 +48590,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -48600,7 +48923,7 @@
     "away": 5,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -49282,7 +49605,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -49369,7 +49692,7 @@
     "away": 4,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -49600,7 +49923,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -50000,7 +50323,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -50082,7 +50405,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -50365,7 +50688,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -50656,7 +50979,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -50901,7 +51224,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -51127,7 +51450,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -51375,7 +51698,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -51769,7 +52092,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -51978,7 +52301,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -52202,7 +52525,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -52419,7 +52742,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -52633,7 +52956,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -52703,7 +53026,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -52849,7 +53172,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -53125,7 +53448,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -53201,7 +53524,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -53337,7 +53660,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -53472,7 +53795,7 @@
    "score": {
     "home": 5,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -53752,7 +54075,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -53828,7 +54151,7 @@
    "score": {
     "home": 4,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -54110,7 +54433,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -54239,7 +54562,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source_url_source": "ysscores",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
@@ -54326,7 +54649,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -54423,7 +54746,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -54594,7 +54917,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -54888,7 +55211,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -55185,7 +55508,7 @@
    "score": {
     "home": 1,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -55317,7 +55640,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -55496,7 +55819,7 @@
    "score": {
     "home": 2,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -55811,7 +56134,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -55930,7 +56253,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -56200,7 +56523,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -56493,7 +56816,7 @@
    "score": {
     "home": 5,
     "away": 6,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -57373,7 +57696,6 @@
      "coaches.home.photo",
      "coaches.home.photo_read_at_utc",
      "coaches.home.photo_source_url",
-     "goals",
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
@@ -57398,7 +57720,6 @@
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_read_at_utc": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_source_url": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -59082,7 +59403,6 @@
      "coaches.home.photo",
      "coaches.home.photo_read_at_utc",
      "coaches.home.photo_source_url",
-     "goals",
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
@@ -59105,7 +59425,6 @@
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_read_at_utc": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_source_url": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -59482,7 +59801,6 @@
      "coaches.away.photo",
      "coaches.home.photo",
      "form",
-     "goals",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -59509,7 +59827,6 @@
      "coaches.away.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -60497,7 +60814,6 @@
      "coaches.home.photo",
      "coaches.home.photo_read_at_utc",
      "coaches.home.photo_source_url",
-     "goals",
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
@@ -60523,7 +60839,6 @@
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_read_at_utc": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_source_url": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -60743,7 +61058,6 @@
      "coaches.home.photo",
      "coaches.home.photo_read_at_utc",
      "coaches.home.photo_source_url",
-     "goals",
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
@@ -60768,7 +61082,6 @@
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_read_at_utc": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_source_url": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -61263,7 +61576,6 @@
      "coaches.home.photo",
      "coaches.home.photo_read_at_utc",
      "coaches.home.photo_source_url",
-     "goals",
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
@@ -61285,7 +61597,6 @@
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "coaches.home.photo_read_at_utc": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "coaches.home.photo_source_url": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -62126,7 +62437,6 @@
      "coaches.home.value_source_banned_was.host_removed",
      "coaches.home.value_source_banned_was.was",
      "form",
-     "goals",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -62166,7 +62476,6 @@
      "coaches.home.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -62373,7 +62682,6 @@
      "coaches.home.photo",
      "coaches.home.photo_read_at_utc",
      "coaches.home.photo_source_url",
-     "goals",
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
@@ -62395,7 +62703,6 @@
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_read_at_utc": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "coaches.home.photo_source_url": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -64971,7 +65278,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -65279,7 +65586,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -65455,7 +65762,7 @@
    "score": {
     "home": 4,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -65621,7 +65928,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -65739,7 +66046,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -65993,7 +66300,7 @@
    "score": {
     "home": 6,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -66159,7 +66466,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -66397,7 +66704,7 @@
    "score": {
     "home": 3,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -66623,7 +66930,7 @@
    "score": {
     "home": 6,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -66883,7 +67190,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -67130,7 +67437,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -67345,7 +67652,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -67440,7 +67747,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -67639,7 +67946,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -67805,7 +68112,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:27:14.846Z",
+    "as_of": "2026-12-13T20:39:51.839Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -70426,7 +70733,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -70564,7 +70871,7 @@
    "score": {
     "home": 4,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -70815,7 +71122,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -70994,7 +71301,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -71171,7 +71478,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -71404,7 +71711,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -71586,7 +71893,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -71808,7 +72115,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -71999,7 +72306,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -72169,7 +72476,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -72421,7 +72728,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -72548,7 +72855,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -72634,7 +72941,7 @@
    "score": {
     "home": 3,
     "away": 5,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -72776,7 +73083,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -73012,7 +73319,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -73093,7 +73400,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -73239,7 +73546,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -73412,7 +73719,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -73602,7 +73909,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -73808,7 +74115,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -73981,7 +74288,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -74142,7 +74449,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -74362,7 +74669,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -74469,7 +74776,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -74626,7 +74933,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -74781,7 +75088,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -75084,7 +75391,7 @@
    "score": {
     "home": 2,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -75522,7 +75829,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -75743,7 +76050,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -76116,7 +76423,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -76379,7 +76686,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -76613,7 +76920,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -76893,7 +77200,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -76986,7 +77293,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -77157,7 +77464,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -77284,7 +77591,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -77540,7 +77847,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -77649,7 +77956,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -77824,7 +78131,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -77980,7 +78287,7 @@
    "score": {
     "home": 0,
     "away": 5,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -78178,7 +78485,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -78345,7 +78652,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -78571,7 +78878,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -78696,7 +79003,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -78903,7 +79210,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -79096,7 +79403,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -79445,7 +79752,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -79690,7 +79997,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -79834,7 +80141,7 @@
    "score": {
     "home": 1,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -80641,7 +80948,7 @@
    "score": {
     "home": 1,
     "away": 5,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -80837,7 +81144,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -81026,7 +81333,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -81275,7 +81582,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -81407,7 +81714,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -81652,7 +81959,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -81796,7 +82103,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -82018,7 +82325,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -82266,7 +82573,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -82399,7 +82706,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -82610,7 +82917,7 @@
    "score": {
     "home": 6,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -83989,7 +84296,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -84195,7 +84502,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "conflict_note": "published as match_center.json states it; https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828859 states \"[2, 0]\" - the two were left as they are and not merged"
@@ -84350,7 +84657,7 @@
    "score": {
     "home": 0,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -84702,7 +85009,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -84757,7 +85064,6 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "goals",
      "goals_source.document_reason",
      "goals_source.rows",
      "goals_source.why",
@@ -84776,7 +85082,6 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
      "goals_source.document_reason": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
      "goals_source.rows": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
      "goals_source.why": "this build rebuilt goals_source and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
@@ -84930,7 +85235,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -85170,7 +85475,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -85445,7 +85750,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -85643,7 +85948,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -85780,7 +86085,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -85933,7 +86238,7 @@
    "score": {
     "home": 3,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -86616,7 +86921,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -86834,7 +87139,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -87015,7 +87320,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -87158,7 +87463,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -87370,7 +87675,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -87556,7 +87861,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -87728,7 +88033,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -87903,7 +88208,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -88008,7 +88313,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -88161,7 +88466,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -88350,7 +88655,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -88426,7 +88731,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -88554,7 +88859,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -88691,7 +88996,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -88866,7 +89171,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -89050,7 +89355,7 @@
    "score": {
     "home": 0,
     "away": 6,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -89292,7 +89597,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -89331,7 +89636,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -89459,7 +89764,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -89588,7 +89893,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -89720,7 +90025,7 @@
    "score": {
     "home": 5,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -89889,7 +90194,7 @@
    "score": {
     "home": 4,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -90055,7 +90360,7 @@
    "score": {
     "home": 1,
     "away": 4,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -90203,7 +90508,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -90333,7 +90638,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -90484,7 +90789,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -90710,7 +91015,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -90782,7 +91087,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -90931,7 +91236,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -91147,7 +91452,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -91221,7 +91526,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -91400,7 +91705,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -91716,7 +92021,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -91756,7 +92061,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -91999,7 +92304,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -92085,7 +92390,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -92327,7 +92632,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -92417,7 +92722,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -92579,7 +92884,7 @@
    "score": {
     "home": 4,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -92831,7 +93136,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -92921,7 +93226,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -93053,7 +93358,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -93219,7 +93524,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -93454,7 +93759,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -93857,16 +94162,16 @@
     "h2h": "source_has_no_h2h_field",
     "stats": "not_played",
     "goals": "not_started_has_no_goals",
-    "players": "no_source",
     "venue.city": "probed_empty",
     "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
-    "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (365 page) do not state players at all",
-    "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (365 page) do not state players at all",
-    "teams.away.city_ar_absent": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-    "teams.home.city_ar_absent": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-    "lineups": "not_probed",
+    "lineups": "not_read_this_cycle",
     "players.home.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it",
-    "players.away.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it"
+    "players.away.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it",
+    "players.away.stars_source": "not_read_this_cycle",
+    "players.home.stars_source": "not_read_this_cycle",
+    "teams.away.city_ar_absent": "not_read_this_cycle",
+    "teams.home.city_ar_absent": "not_read_this_cycle",
+    "players": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -93876,12 +94181,16 @@
     "teams.away.city_ar_absent",
     "teams.home.city_ar_absent"
    ],
-   "absent_reason": {
-    "goals": "this fixture has not started, so it has no goals: a goal list on a match that has not kicked off is another fixture's list or a status that is wrong, and neither is published",
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
    "key_mismatch": [],
    "file": "match_details/2026_12_17_20_00_ys_10050_ys_8071.json",
+   "absent_reason": {
+    "teams.away.city_ar_absent": "the previous build published this field and this cycle read no source that states it",
+    "teams.home.city_ar_absent": "the previous build published this field and this cycle read no source that states it",
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it",
+    "players.away.stars_source": "the previous build published this field and this cycle read no source that states it",
+    "players.home.stars_source": "the previous build published this field and this cycle read no source that states it",
+    "players": "the previous build published this field and this cycle read no source that states it"
+   },
    "coverage": {
     "venue": "present",
     "referee": "checked_absent",
@@ -93892,9 +94201,20 @@
     "stats": "checked_absent",
     "goals": "missing",
     "teams": "present",
-    "players": "checked_absent",
+    "players": "not_read_this_cycle",
     "table_full": "checked_absent"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "commentators.name_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it"
+    }
+   },
+   "score": null,
+   "competition_full_ar": null
   },
   "2026-12-17|20:00|ys:10144|ys:10191": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -93984,6 +94304,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "commentators.name_ar",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -93992,6 +94313,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
@@ -94081,6 +94403,7 @@
      "coaches.away.value_source_banned_was.at",
      "coaches.away.value_source_banned_was.host_removed",
      "coaches.away.value_source_banned_was.was",
+     "commentators.name_ar",
      "form",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
@@ -94103,6 +94426,7 @@
      "coaches.away.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "form": "this build rebuilt form and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -94236,6 +94560,7 @@
     "fields": [
      "absent_dropped_because.table_full",
      "coaches.home.photo",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.home.stars_source",
      "players.home.value_source_banned_host",
@@ -94251,6 +94576,7 @@
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.home.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
@@ -94333,6 +94659,7 @@
     "fields": [
      "absent_dropped_because.form",
      "absent_dropped_because.table_full",
+     "commentators.name_ar",
      "form",
      "players.away.stars_source",
      "players.home.stars_source",
@@ -94347,6 +94674,7 @@
     "reasons": {
      "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "form": "this build rebuilt form and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.home.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -94489,6 +94817,7 @@
      "coaches.away.value_source_banned_was.at",
      "coaches.away.value_source_banned_was.host_removed",
      "coaches.away.value_source_banned_was.was",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -94513,6 +94842,7 @@
      "coaches.away.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -94637,6 +94967,7 @@
     "fields": [
      "absent_dropped_because.table_full",
      "coaches.home.photo",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.home.stars_source",
      "players.home.value_source_banned_host",
@@ -94652,6 +94983,7 @@
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "coaches.home.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.home.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
      "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
@@ -94742,6 +95074,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "commentators.name_ar",
      "round.group",
      "teams.home.city_ar",
      "teams.home.city_ar_source"
@@ -94749,6 +95082,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
@@ -94832,6 +95166,7 @@
      "coaches.away.value_source_banned_was.at",
      "coaches.away.value_source_banned_was.host_removed",
      "coaches.away.value_source_banned_was.was",
+     "commentators.name_ar",
      "form",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
@@ -94853,6 +95188,7 @@
      "coaches.away.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "form": "this build rebuilt form and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -94966,12 +95302,14 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "commentators.name_ar",
      "teams.away.city_ar",
      "teams.away.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
     }
@@ -95091,6 +95429,7 @@
     "fields": [
      "absent_dropped_because.table_full",
      "coaches.away.photo",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -95103,6 +95442,7 @@
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "coaches.away.photo": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
@@ -95188,6 +95528,7 @@
      "coaches.away.value_source_banned_was.at",
      "coaches.away.value_source_banned_was.host_removed",
      "coaches.away.value_source_banned_was.was",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was.at",
@@ -95206,6 +95547,7 @@
      "coaches.away.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.away.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_was.at": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -95306,6 +95648,7 @@
     "fields": [
      "absent_dropped_because.table_full",
      "coaches",
+     "commentators.name_ar",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -95316,6 +95659,7 @@
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
@@ -95514,6 +95858,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "commentators.name_ar",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -95522,6 +95867,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -95629,6 +95975,7 @@
    },
    "stopped": {
     "fields": [
+     "commentators.name_ar",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -95636,6 +95983,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
@@ -97077,6 +97425,7 @@
      "coaches.home.value_source_banned_was.at",
      "coaches.home.value_source_banned_was.host_removed",
      "coaches.home.value_source_banned_was.was",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.home.stars_source",
      "players.home.value_source_banned_host",
@@ -97107,6 +97456,7 @@
      "coaches.home.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.home.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.home.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.home.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -97197,6 +97547,7 @@
      "coaches.home.value_source_banned_was.at",
      "coaches.home.value_source_banned_was.host_removed",
      "coaches.home.value_source_banned_was.was",
+     "commentators.name_ar",
      "players.away.stars_source",
      "players.home.stars_source",
      "teams.away.city_ar",
@@ -97214,6 +97565,7 @@
      "coaches.home.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "coaches.home.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "coaches.home.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
      "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
@@ -97437,6 +97789,7 @@
      "coaches.home.value_source_banned_was.at",
      "coaches.home.value_source_banned_was.host_removed",
      "coaches.home.value_source_banned_was.was",
+     "commentators.name_ar",
      "identity_365.away_365",
      "identity_365.home_365",
      "identity_365.rule",
@@ -97472,6 +97825,7 @@
      "coaches.home.value_source_banned_was.at": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.home.value_source_banned_was.host_removed": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
      "coaches.home.value_source_banned_was.was": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "commentators.name_ar": "this build rebuilt commentators and had no value at this path; the sources read this cycle (365 page) do not state it",
      "identity_365.away_365": "this build rebuilt identity_365 and had no value at this path; the sources read this cycle (365 page) do not state it",
      "identity_365.home_365": "this build rebuilt identity_365 and had no value at this path; the sources read this cycle (365 page) do not state it",
      "identity_365.rule": "this build rebuilt identity_365 and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -124855,7 +125209,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-13T21:20:17Z",
+    "as_of": "2026-12-13T20:32:14Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -135659,6 +136013,564 @@
    "competition_full_ar": null,
    "last_read_at": "2026-12-07T00:52:58Z"
   },
+  "2027-01-10|NA|ys:9866|ys:8560": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "ألافيس",
+   "away_ar": "ريال سوسيداد",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_9866_ys_8560.json",
+   "no_read_reason_code": "page_found_for_other_fixture",
+   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:8315|ys:10205": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "أتلتيك بلباو",
+   "away_ar": "فياريال",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_8315_ys_10205.json",
+   "no_read_reason_code": "page_found_for_other_fixture",
+   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:9906|ys:8696": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "أتلتيكو مدريد",
+   "away_ar": "راسينغ",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_9906_ys_8696.json",
+   "no_read_reason_code": "reason_not_recorded",
+   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:9783|ys:8370": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "لاكورونيا",
+   "away_ar": "رايو فاييكانو",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_9783_ys_8370.json",
+   "no_read_reason_code": "page_found_for_other_fixture",
+   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:10268|ys:8305": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "إلتشي",
+   "away_ar": "خيتافي",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_10268_ys_8305.json",
+   "no_read_reason_code": "page_for_the_same_two_clubs",
+   "no_read_reason": "a page names both clubs but states a different kickoff, so it is another meeting of the same two (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:8558|ys:8603": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "إسبانيول",
+   "away_ar": "ريال بيتيس",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_8558_ys_8603.json",
+   "no_read_reason_code": "page_found_for_other_fixture",
+   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:8371|ys:8634": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "أوساسونا",
+   "away_ar": "برشلونة",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_8371_ys_8634.json",
+   "no_read_reason_code": "page_for_the_same_two_clubs",
+   "no_read_reason": "a page names both clubs but states a different kickoff, so it is another meeting of the same two (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:8302|ys:9910": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "إشبيلية",
+   "away_ar": "سيلتا فيجو",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_8302_ys_9910.json",
+   "no_read_reason_code": "page_found_for_other_fixture",
+   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
+  "2027-01-10|NA|ys:10267|ys:9864": {
+   "competition_ar": "الدوري الإسباني",
+   "home_ar": "فالنسيا",
+   "away_ar": "مالقا",
+   "kickoff_utc": null,
+   "status": "not_started",
+   "has": {
+    "venue": false,
+    "referee": false,
+    "round": false,
+    "coaches": false,
+    "form": false,
+    "h2h": false,
+    "stats": false,
+    "goals": false,
+    "teams": false,
+    "players": false,
+    "table_full": false,
+    "team_rating": false,
+    "lineups": false
+   },
+   "has_city": false,
+   "absent": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed",
+    "lineups": "not_probed"
+   },
+   "conflicts": 0,
+   "probed": false,
+   "index_only": true,
+   "file": "match_details/2027_01_10_na_ys_10267_ys_9864.json",
+   "no_read_reason_code": "page_found_for_other_fixture",
+   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
+   "kickoff_time_unknown": true,
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
+   "coverage": {
+    "venue": "not_probed",
+    "referee": "not_probed",
+    "round": "not_probed",
+    "coaches": "not_probed",
+    "form": "not_probed",
+    "h2h": "not_probed",
+    "stats": "not_probed",
+    "goals": "not_probed",
+    "teams": "not_probed",
+    "players": "not_probed",
+    "table_full": "not_probed"
+   },
+   "absent_reason": {
+    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+   }
+  },
   "2027-01-10|11:30|ys:10171|ys:8543": {
    "competition_ar": "الدوري الإيطالي",
    "home_ar": "كومو",
@@ -139925,1000 +140837,6 @@
    "absent_dropped_because": {
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
    }
-  },
-  "2027-01-08|NA|ys:102049|ys:101745": {
-   "competition_ar": "كأس الكونفيدرالية",
-   "home_ar": "الرجاء الرياضي",
-   "away_ar": "الأهلي المصري",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_08_na_ys_102049_ys_101745.json",
-   "no_read_reason_code": "reason_not_recorded",
-   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "الرجاء الرياضي x الأهلي المصري",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:10267|ys:9864": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "فالنسيا",
-   "away_ar": "مالقا",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_10267_ys_9864.json",
-   "no_read_reason_code": "page_found_for_other_fixture",
-   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "فالنسيا x مالقا",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:10268|ys:8305": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "إلتشي",
-   "away_ar": "خيتافي",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_10268_ys_8305.json",
-   "no_read_reason_code": "page_for_the_same_two_clubs",
-   "no_read_reason": "a page names both clubs but states a different kickoff, so it is another meeting of the same two (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "إلتشي x خيتافي",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:8302|ys:9910": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "إشبيلية",
-   "away_ar": "سيلتا فيجو",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_8302_ys_9910.json",
-   "no_read_reason_code": "page_found_for_other_fixture",
-   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "إشبيلية x سيلتا فيجو",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:8315|ys:10205": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "أتلتيك بلباو",
-   "away_ar": "فياريال",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_8315_ys_10205.json",
-   "no_read_reason_code": "page_found_for_other_fixture",
-   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "أتلتيك بلباو x فياريال",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:8371|ys:8634": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "أوساسونا",
-   "away_ar": "برشلونة",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_8371_ys_8634.json",
-   "no_read_reason_code": "page_for_the_same_two_clubs",
-   "no_read_reason": "a page names both clubs but states a different kickoff, so it is another meeting of the same two (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "أوساسونا x برشلونة",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:8558|ys:8603": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "إسبانيول",
-   "away_ar": "ريال بيتيس",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_8558_ys_8603.json",
-   "no_read_reason_code": "page_found_for_other_fixture",
-   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "إسبانيول x ريال بيتيس",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:8633|ys:8581": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "ريال مدريد",
-   "away_ar": "ليفانتي",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_8633_ys_8581.json",
-   "no_read_reason_code": "reason_not_recorded",
-   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "ريال مدريد x ليفانتي",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:9783|ys:8370": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "لاكورونيا",
-   "away_ar": "رايو فاييكانو",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_9783_ys_8370.json",
-   "no_read_reason_code": "page_found_for_other_fixture",
-   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "لاكورونيا x رايو فاييكانو",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:9866|ys:8560": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "ألافيس",
-   "away_ar": "ريال سوسيداد",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_9866_ys_8560.json",
-   "no_read_reason_code": "page_found_for_other_fixture",
-   "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "ألافيس x ريال سوسيداد",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-10|NA|ys:9906|ys:8696": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "أتلتيكو مدريد",
-   "away_ar": "راسينغ",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_10_na_ys_9906_ys_8696.json",
-   "no_read_reason_code": "reason_not_recorded",
-   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "أتلتيكو مدريد x راسينغ",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-15|NA|ys:101667|ys:101745": {
-   "competition_ar": "كأس الكونفيدرالية",
-   "home_ar": "بريميرو دي اوجوستو",
-   "away_ar": "الأهلي المصري",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_15_na_ys_101667_ys_101745.json",
-   "no_read_reason_code": "reason_not_recorded",
-   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "بريميرو دي اوجوستو x الأهلي المصري",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-17|NA|ys:9864|ys:8633": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "مالقا",
-   "away_ar": "ريال مدريد",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_17_na_ys_9864_ys_8633.json",
-   "no_read_reason_code": "reason_not_recorded",
-   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "مالقا x ريال مدريد",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
-  },
-  "2027-01-24|NA|ys:8633|ys:8603": {
-   "competition_ar": "الدوري الإسباني",
-   "home_ar": "ريال مدريد",
-   "away_ar": "ريال بيتيس",
-   "kickoff_utc": null,
-   "status": "not_started",
-   "has": {
-    "venue": false,
-    "referee": false,
-    "round": false,
-    "coaches": false,
-    "form": false,
-    "h2h": false,
-    "stats": false,
-    "goals": false,
-    "teams": false,
-    "players": false,
-    "table_full": false,
-    "team_rating": false,
-    "lineups": false
-   },
-   "has_city": false,
-   "absent": {
-    "venue": "not_in_centre",
-    "referee": "not_in_centre",
-    "round": "not_in_centre",
-    "coaches": "not_in_centre",
-    "form": "not_in_centre",
-    "h2h": "not_in_centre",
-    "stats": "not_in_centre",
-    "goals": "not_in_centre",
-    "teams": "not_in_centre",
-    "players": "not_in_centre",
-    "table_full": "not_in_centre",
-    "lineups": "not_in_centre"
-   },
-   "conflicts": 0,
-   "probed": false,
-   "index_only": true,
-   "file": "match_details/2027_01_24_na_ys_8633_ys_8603.json",
-   "no_read_reason_code": "reason_not_recorded",
-   "no_read_reason": "the read that failed for this fixture did not record why, so the reason is not known (this fixture is followed and nothing has been read for it, so every block is not_probed: the row is in the index so the population includes it)",
-   "kickoff_time_unknown": true,
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
-   "coverage": {
-    "venue": "not_probed",
-    "referee": "not_probed",
-    "round": "not_probed",
-    "coaches": "not_probed",
-    "form": "not_probed",
-    "h2h": "not_probed",
-    "stats": "not_probed",
-    "goals": "not_probed",
-    "teams": "not_probed",
-    "players": "not_probed",
-    "table_full": "not_probed"
-   },
-   "absent_reason": {
-    "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
-   },
-   "carried_forward": "this cycle did not rebuild this entry; the last published row is kept",
-   "carried_from": "match_details/index.json",
-   "carried_read_at": "2026-12-13T21:04:31Z",
-   "carried_read_at_kind": "read",
-   "centre_missing": {
-    "fixture": "ريال مدريد x ريال بيتيس",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "centre_state": "not_in_centre"
   }
  },
  "held": null,
@@ -141389,78 +141307,14 @@
    ]
   }
  },
- "ghosts": {
-  "dropped": {},
-  "centre_missing": {
-   "2027-01-08|NA|ys:102049|ys:101745": {
-    "fixture": "الرجاء الرياضي x الأهلي المصري",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:10267|ys:9864": {
-    "fixture": "فالنسيا x مالقا",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:10268|ys:8305": {
-    "fixture": "إلتشي x خيتافي",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:8302|ys:9910": {
-    "fixture": "إشبيلية x سيلتا فيجو",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:8315|ys:10205": {
-    "fixture": "أتلتيك بلباو x فياريال",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:8371|ys:8634": {
-    "fixture": "أوساسونا x برشلونة",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:8558|ys:8603": {
-    "fixture": "إسبانيول x ريال بيتيس",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:8633|ys:8581": {
-    "fixture": "ريال مدريد x ليفانتي",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:9783|ys:8370": {
-    "fixture": "لاكورونيا x رايو فاييكانو",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:9866|ys:8560": {
-    "fixture": "ألافيس x ريال سوسيداد",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-10|NA|ys:9906|ys:8696": {
-    "fixture": "أتلتيكو مدريد x راسينغ",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-15|NA|ys:101667|ys:101745": {
-    "fixture": "بريميرو دي اوجوستو x الأهلي المصري",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-17|NA|ys:9864|ys:8633": {
-    "fixture": "مالقا x ريال مدريد",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   },
-   "2027-01-24|NA|ys:8633|ys:8603": {
-    "fixture": "ريال مدريد x ريال بيتيس",
-    "rule": "the centre carries no row for these two teams; the last published row is kept and marked rather than deleting a match the centre is short of"
-   }
-  },
-  "rekeyed": {},
-  "rekey_blocked": {},
-  "rule": "a row whose two teams the centre keys on another kickoff moves to the centre key and keeps its read; a row whose two teams the centre keys more than once, or on a key the index already carries, is left and named; a carried row whose two teams the centre does not carry at all is kept and marked"
- },
  "carried_no_read": {
-  "carried": 14,
+  "carried": 0,
   "no_read": 0,
-  "reason": "14 value(s) here were written from an older file instead of read this cycle, and 0 of them name no read at all - a value whose source is unknown, not merely an old one"
+  "reason": "0 value(s) here were written from an older file instead of read this cycle, and 0 of them name no read at all - a value whose source is unknown, not merely an old one"
  },
  "carried_stale": {
   "hours": 6,
-  "carried": 14,
+  "carried": 0,
   "older_than_hours": 0,
   "fields": "the score, the status and the kickoff: the fields that change. A name, a venue or a referee is not judged by age",
   "reason": "0 carried value(s) here rest on a read older than 6 hours. This is an age, not a defect: it is reported for the fields that change"

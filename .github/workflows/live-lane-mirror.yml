@@ -65,6 +65,14 @@ jobs:
             # carries the published rows the run did not read, and a 62-second pace made one round half an hour;
             # the parent set 2 seconds, one request at a time, stop on the first 429/403/401.
             python3 scripts/live_job.py --max-pages 40 --pause 2 --merge-published --read-error "worker lane unreadable" || echo "::error::the fallback live_job also failed"
+          elif python3 scripts/lane_gap.py; then
+            # Owner 2026-12-13 (parent): the lane answered and still left four in-play rows 6 to 27 minutes old while
+            # the file said `live`. "The lane answered" was being read as "the lane is keeping up", so the second
+            # reader on a second egress stayed idle while the first fell behind. The gate is the app's own 120 s
+            # (lane_blocked.GATE_S), and the decision is a function under test (scripts/lane_gap.py), not a shell
+            # condition: a threshold written in YAML is a threshold nothing tests.
+            echo "::warning::in-play rows past the gate - reading them on this egress instead"
+            python3 scripts/live_job.py --max-pages 40 --pause 2 --merge-published --read-error "in-play rows past the gate" || echo "::error::the fallback live_job also failed"
           fi
           python3 scripts/mirror_exit.py "$rc"
       - name: A stale live_ticks.json fails the run, live match or not

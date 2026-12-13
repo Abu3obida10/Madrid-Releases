@@ -166,6 +166,12 @@ def stamp_served(lane, now=None, state=None):
     if age is None or age > LANE_STALE_S:
         print('lane document: %s old (generated_utc %s) - published as %s, not live'
               % ('unknown age' if age is None else '%d s' % age, lane.get('generated_utc'), lane['lane_state']))
+    # Owner 2026-12-13 (parent): the header above answers "how old are these bytes", which is not the question the
+    # screen asks. Measured 17:10Z-17:40Z: a challenge every five minutes and the first attempt after every pause
+    # challenged again, four of twelve in-play rows 6 to 27 minutes old, and the file said `lane_state: live` with
+    # `age_s: 4`. The two facts travel with the document now: whether the lane behind it could read at all, and
+    # which in-play rows are past the app's own gate. Never measured as "not blocked" when /debug was not read.
+    lane_blocked.stamp_into(lane, now=now)
     return lane
 
 
@@ -175,6 +181,7 @@ def stamp_served(lane, now=None, state=None):
 # the rows. Taken from the one definition, so a field another reader counts as a write stamp cannot be counted as
 # content here.
 from stamp_fields import BODY_IGNORED_FIELDS as LANE_MARKER_FIELDS
+import lane_blocked  # whether the lane behind these rows could read at all, and which in-play rows are past the gate
 
 
 # Owner 2026-12-09 (parent 00:16Z): the served row carried `stale: false` while the worker's own rule says true for
@@ -1725,6 +1732,9 @@ def main():
     ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
     ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     a = ap.parse_args()
+    # One check of the worker's own account of its read path, before anything is published. Not inside a publish
+    # function: a publish that reaches the network makes every unit test depend on the worker being readable.
+    lane_blocked.cached_state()
     try:
         if a.input:
             raw = open(a.input, 'rb').read()

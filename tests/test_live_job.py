@@ -1,6 +1,12 @@
 import datetime as dt, json, os, shutil, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 import live_job as L
+import write_attempt as wt  # noqa: E402  the job records its attempt through this module
+
+# the attempt record for a run belongs in a throwaway directory here, not in the repo's health/write_attempts/
+wt.ATTEMPT_DIR = tempfile.mkdtemp(prefix='gate_attempts_')
+import atexit  # noqa: E402
+atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 
 NOW = dt.datetime(2026, 12, 1, 11, 0, tzinfo=dt.timezone.utc)
 PAGE = ('<script type="application/ld+json">{"startDate":"2026-12-01T10:00:00+00:00"}</script>'
@@ -154,11 +160,17 @@ class TicksHeader(unittest.TestCase):
         # A run with no rows carries the published map: no row is added, dropped or re-valued. The one field that
         # does move is the per-row read age, and it is None here because this row carries no read clock at all -
         # a row written before the clock existed has no age to report, and None says that where 0 would lie.
-        carried = {k: {f: v for f, v in row.items() if f != 'score_read_age_s'}
+        # 2026-12-13 (parent): this run computes two fields on every carried row - the read age and the state that
+        # says which kind of unknown the age is. Both are this writer's, neither is content the published map owns,
+        # so both are excluded from the comparison and then pinned below. Excluding the new one alone would have
+        # left the test passing on a file that already carried it and failing on one that did not, which is a test
+        # about the fixture rather than about the writer.
+        carried = {k: {f: v for f, v in row.items() if f not in ('score_read_age_s', 'score_read_state')}
                    for k, row in doc['matches'].items()}
         self.assertEqual(carried, self.prev['matches'])
         for row in doc['matches'].values():
             self.assertIsNone(row['score_read_age_s'])
+            self.assertEqual(row['score_read_state'], 'never_read')
 
     def test_a_row_this_run_changed_moves_the_stamp(self):
         L.write_ticks([{'canon': '2026-12-08|11:00|ys:1|ys:2', 'status': 'live', 'minute': '45',

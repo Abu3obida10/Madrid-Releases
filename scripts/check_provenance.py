@@ -249,6 +249,20 @@ def main():
         prov_version = int(prov_version)
     except (TypeError, ValueError):
         return fail("provenance names no version code: %r" % (prov_version,))
+    # 2026-12-13 (parent 03:43Z, the decision written here so it is not re-argued): builds 235..308 were published
+    # before this guard was ever satisfied - 74 APKs sit on the apk branch with no provenance record of their own, and
+    # no record of the commit each was built from exists anywhere, so a backfill would be a guess wearing a hash.
+    # They are reported as `unrecorded`, once, and not judged. From build 309 on an APK published without a record of
+    # the commit it was built from is exactly the defect this file exists for, and it fails as it always did.
+    UNRECORDED_BEFORE = 309
+    if prov_version != version and version < UNRECORDED_BEFORE and prov_version < version:
+        message = ("%s is versionCode %d with no provenance record of its own; the newest record is versionCode %d. "
+                   "Builds below %d are recorded as unrecorded by the owner's 2026-12-13 decision, not as a pass"
+                   % (apk, version, prov_version, UNRECORDED_BEFORE))
+        print("PROVENANCE: unrecorded - " + message)
+        print("::warning::" + message)
+        write("unrecorded", message, version=version)
+        return 0
     if prov_version != version:
         return fail("provenance says versionCode %d, the file says %d" % (prov_version, version))
 

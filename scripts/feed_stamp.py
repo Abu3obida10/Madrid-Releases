@@ -34,6 +34,19 @@ def now_z():
     return dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def stamp_generated(doc):
+    """Write the age marker the app measures a feed by, from the one clock.
+
+    Owner 2026-12-13 (parent): ten files the app reads carried no `generated_utc`, so the screen could not say how
+    old they were - and `build_match_h2h.py` had already grown its own copy of this line, because its writer does not
+    go through save_feed. A rule copied by hand is a rule that will be forgotten in the eleventh file, so the line
+    lives here and every writer calls it instead of writing its own.
+    """
+    if isinstance(doc, dict):
+        doc[GENERATED_FIELD] = now_z()
+    return doc
+
+
 def _without_read_clock(doc):
     """The document without its read clock. `save_feed` compares this, so a read that found nothing new does not move
     the marker; `body()` keeps the clock, so a commit that moves only it is still a commit worth making."""

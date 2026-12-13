@@ -153,6 +153,30 @@ def scan(path):
     return writes, reads
 
 
+# Owner 2026-12-13 (parent): a refused document is evidence, not a feed. It is kept so the rows a build would have
+# dropped can be named afterwards, nothing reads it, and it lives under health/refused/. Naming it here is the point:
+# a file moved out of the scan without a line is a guard that stopped looking, and this one says out loud which
+# files it deliberately does not ask a reader for, and why.
+EVIDENCE_DIRS = ('health/refused',)
+
+# This guard's own record. It is written by the ratchet and read by the ratchet, so asking it for a reader is the
+# guard asking itself whether it exists - the same reason state.json and manifest.json are not judged.
+OWN_RECORDS = {'health/reader_ratchet.json'}
+
+
+def evidence_files():
+    """Published files that are evidence rather than data: listed, never asked for a reader."""
+    out = []
+    for rel in EVIDENCE_DIRS:
+        full = os.path.join(ROOT, rel)
+        if not os.path.isdir(full):
+            continue
+        for name in sorted(os.listdir(full)):
+            if name.endswith('.json'):
+                out.append(rel + '/' + name)
+    return out
+
+
 def published_files():
     out = []
     for name in sorted(os.listdir(ROOT)):
@@ -163,7 +187,10 @@ def published_files():
         for name in sorted(os.listdir(health)):
             if name.endswith('.json'):
                 out.append('health/' + name)
-    return out
+    # The evidence directories are a deliberate exception, and they are subtracted here rather than never looked at,
+    # so the count of what was set aside is a number the report can print.
+    evidence = set(evidence_files()) | OWN_RECORDS
+    return [f for f in out if f not in evidence]
 
 
 def app_readers():
@@ -270,6 +297,9 @@ def main(argv):
         judged = len(files)
         print('judged %d · accepted %d · refused %d · sources_without_consumer %d'
               % (judged, judged - len(orphans), len(orphans), len(orphans)))
+        ev = evidence_files()
+        print('set aside as evidence, not asked for a reader: %d (%s)'
+              % (len(ev), ', '.join(EVIDENCE_DIRS)))
         print('RESULT: %s' % ('CLEAN' if not orphans else 'ORPHANS'))
     if args.ratchet is not None:
         path = args.ratchet

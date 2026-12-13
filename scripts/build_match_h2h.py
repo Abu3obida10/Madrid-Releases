@@ -38,6 +38,7 @@ in build_match_h2h_ar.py. Usage: build_match_h2h.py [--write] [--days N] [--limi
        build_match_h2h.py --recount [--write]  # recompute counts from the file, no fetch
 """
 import json
+import feed_stamp
 import os
 import re
 import sys
@@ -507,8 +508,9 @@ def main():
                                     old.get('run') or old)
         doc['note'] = NOTE
         doc['updated_at'] = now()
-        # the app measures this file's age by generated_utc; this writer does not go through save_feed (2026-12-13)
-        doc['generated_utc'] = doc['updated_at']
+        # the app measures this file's age by generated_utc; this writer does not go through save_feed, so it calls
+        # the one function that writes that field rather than spelling the line again (2026-12-13)
+        feed_stamp.stamp_generated(doc)
         if '--write' in sys.argv:
             with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)

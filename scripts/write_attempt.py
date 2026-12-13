@@ -123,7 +123,12 @@ def record_refusal(path, doc, before, after, why=None, keep_refused=False, drops
     _dump(path, on_disk)
     if keep_refused:
         try:
-            kept = (path[:-5] if path.endswith('.json') else path) + '.refused.json'
+            # 2026-12-13 (parent): a refused document is evidence, not a feed - nothing reads it, and a file in the
+            # served root says "I am data" to every reader who finds it. It lives under health/refused/ now, which no
+            # reader scans, and the guard that counts published files without a reader stops counting it.
+            kept_dir = os.path.join(ROOT, 'health', 'refused')
+            os.makedirs(kept_dir, exist_ok=True)
+            kept = os.path.join(kept_dir, os.path.basename(path))
             _dump(kept, doc)
             print('  the refused document is kept at %s' % kept)
         except OSError as e:                                     # noqa: BLE001 - a kept copy is not the guard

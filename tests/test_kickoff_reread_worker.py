@@ -577,6 +577,22 @@ class TheZoneIsMeasuredPerRead(unittest.TestCase):
         self.assertEqual(3, len(out['zone_unknown']))
         self.assertIn('no single offset holds for more than half', out['zone_unknown'][0]['why'])
 
+    def test_a_read_with_no_measurable_zone_counts_zero_anchors_on_the_entry(self):
+        """Owner 2026-12-13 (parent): the weak rule has to be countable from the published file.
+
+        A read with fewer than two anchors falls back to the zone the page declares. The entry says so with
+        `rule: declared_zone_no_measurement` and `anchors: 0`, so the number of reads that used the weak rule can be
+        counted without opening a run log.
+        """
+        clocks = [(('06', '30', '\u0635'), ['8543', '8686'])]
+        rows = [qrow('2026-12-13|11:30|ys:8543|ys:8686', '2026-12-13T11:30:00Z', 0)]
+        out = w.plan(rows, self.listing(clocks))
+        self.assertEqual([], out['corrections'], 'the weak rule moves nothing')
+        entry = (out['recorded'] + out['refused'])[0]['entry']
+        self.assertEqual('declared_zone_no_measurement', entry['zone_offsets']['rule'])
+        self.assertEqual(0, entry['zone_offsets']['anchors'])
+        self.assertEqual(0, entry['zone_offsets']['agree'])
+
     def test_a_page_that_declares_gmt_is_taken_as_it_stands(self):
         clocks = [(('07', '00', '\u0645'), ['9826', '10260'])]
         rows = [qrow('2026-12-13|19:00|ys:9826|ys:10260', '2026-12-13T19:00:00Z', 0)]

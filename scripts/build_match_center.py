@@ -8245,8 +8245,6 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     pass_order.ran('mark_a_score_its_events_contradict',
                    reads_computed=('score', 'score_read_url'),
                    writes=('score_verified', 'score_unproven', 'score_note_ar'))
-    _no_kickoff = drop_rows_without_a_kickoff(out)
-    pass_order.ran('drop_rows_without_a_kickoff', reads_computed=('kickoff_utc',), writes=())
     no_row_is_published_without_a_state(out)
     pass_order.ran('no_row_is_published_without_a_state', reads_computed=('status',), writes=('status',))
     # a field nothing writes is a value from a build that no longer runs, and it reads like a live one
@@ -8466,6 +8464,19 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # outside his 34 cannot be a field that "went backwards", or the drop could never publish
     dropped_keys = {d['match_key'] for d in scope_dropped}
     prev_in_scope = [r for r in prev_rows if r.get('match_key') not in dropped_keys]
+    # 2026-12-13 (parent 22:37): a row with no kickoff_utc is not published in matches[]. It is dropped HERE, before
+    # the shrink guard, and it goes into held[] whole with its reason - the shape the guard already allows for a key
+    # that carries no time. Dropping it after the guard is what stopped the lane: the first build refused with
+    # "refusing to publish 792 rows over the published 806" and four runs in a row published nothing, because the
+    # guard could not tell a deliberate drop from a lost row.
+    _no_kickoff = drop_rows_without_a_kickoff(out)
+    pass_order.ran('drop_rows_without_a_kickoff', reads_computed=('kickoff_utc',), writes=())
+    if _no_kickoff:
+        held.extend({'match_key': d['match_key'],
+                     'reason': 'kickoff_utc is null: the row has no kickoff time to publish',
+                     'row': next((r for r in prev_rows if r.get('match_key') == d['match_key']), d)}
+                    for d in _no_kickoff)
+        held_keys = [h['match_key'] for h in held if h['match_key'] not in {r.get('match_key') for r in out}]
     guard_rows(out, prev_in_scope, merged_keys, held_keys, [d['match_key'] for d in scope_dropped])
     guard_fields(out, prev_in_scope, merged_rows, family_keys(), held)
     # 2026-12-11 (parent): this block used to write the cycle's own drop list over the file, and a cycle that dropped

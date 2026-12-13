@@ -1,0 +1,27 @@
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -1000,6 +1000,16 @@
+     const stale_ms=lastOk?now-lastOk:null;
+     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
+     const baseAge=src.updated_at?Math.max(0,now-Date.parse(src.updated_at)):null;
++    /* 2026-12-13 (parent 03:43Z): "no live matches" and "the lane stopped" must not look the same on the screen.
++       content_stale says the base is old; it cannot say whether anything was meant to be live. This counts the rows
++       that are live by the same rule the idle check uses - status LIVE/HT and a read inside 60 minutes - so the app
++       can print "no matches now" instead of a card that reads as frozen. A row with no read at all is not counted
++       here: the stale guard above already turned an old read into "unknown", and a schedule-built row never claims
++       LIVE in the first place. */
++    const __liveRows=rows.filter(r=>{ if(!r||typeof r!=='object') return false;
++      const s=String(r.status||'').toUpperCase(); if(!(s==='LIVE'||s==='HT')) return false;
++      const t=r.read_at_utc?Date.parse(r.read_at_utc):(r.lastSeenAt||r.minute_at||NaN);
++      return !isNaN(t)&&(now-t)<=60*60e3; }).length;
+     const doc=Object.assign({},src,{rows,derive_ms:-1,
+       status_enum:['not_started','live','finished','scheduled','postponed','unknown'],
+       note:((src.note||'')+' Status also takes "scheduled" and "postponed" - the values the base publishes - and "unknown" when a schedule-generated status outlived its window with no score; status_enum lists the full set.'),
+@@ -1009,6 +1019,7 @@
+       // content was 2 h 57 m old - false reassurance, worse than a wrong number. Content staleness now comes
+       // from base_age_s and says so in its own name; response_age_s is the lane age and nothing more.
+       stale_ms,content_stale:(baseAge==null?true:baseAge>3600e3),content_stale_after_s:3600,
++      live_rows:__liveRows,no_live_matches:(__liveRows===0),
+       response_age_s:(stale_ms==null?null:Math.round(stale_ms/1000)),
+       overlay:{rows_touched:touched,rows_added:added,ticks_n:Object.keys(ticks).length,touched_sample:sample,ys_urls_verified:ys_urls_n,ys_urls_cached:(this.st.ysuOk||0),
+         base_rows:(src.rows||[]).length,base_fetched_at:base.fetched_at||null,base_err:MLBErr||null,ch_err:CHBErr||null,base_ms}});

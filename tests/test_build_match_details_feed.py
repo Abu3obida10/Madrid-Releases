@@ -2323,3 +2323,36 @@ class ABannedSourceIsNotALostValue(unittest.TestCase):
         doc = {'referee': {'name_ar_absent': 'not_published'}}
         b.note_nested(doc, prev, reads=['365scores'])
         self.assertIn('referee.country', (doc.get('stopped') or {}).get('fields') or [])
+
+
+class AnUnreadFollowedRowStillStatesItsChannel(unittest.TestCase):
+    """Owner 2026-12-13 (parent): a followed fixture nothing was read for keeps the broadcaster the centre states.
+
+    Measured on 2027-01-15|NA|ys:101667|ys:101745 (Premiero de Agosto x Al Ahly, Confederation Cup, a favourite):
+    the centre states «بي إن سبورت 3» and match_satellite_verified.json carries the row with `has_satellite_row`, and
+    the document carried no `channel` block at all - the unread path was written before the block existed, so the
+    card for a favourite's match showed no station. The block is the same shape channel_block builds everywhere else,
+    and a row that states no channel still publishes no block.
+    """
+
+    rec = {'match_key': '2027-01-15|NA|ys:101667|ys:101745', 'kickoff_utc': None,
+           'competition_ar': 'كأس الكونفيدرالية', 'competition_full_ar': 'كأس الكونفيدرالية',
+           'home_ar': 'بريميرو دي اوجوستو', 'away_ar': 'الأهلي المصري',
+           'status': 'not_started', 'followed': True, 'channel_ar': 'بي إن سبورت 3',
+           'channel_state': 'confirmed',
+           'channel_provenance': {'source_label': 'match_center.json', 'source_url': 'https://example/page'}}
+
+    def test_the_channel_block_is_the_same_shape_as_every_other_document(self):
+        doc, _row = b.unread_followed_row(self.rec, 'كأس الكونفيدرالية', None, '2026-12-13T06:43:45Z')
+        self.assertIn('channel', doc)
+        self.assertEqual('بي إن سبورت 3', doc['channel']['name_ar'])
+        self.assertEqual(set(b.channel_block(self.rec) or {}), set(doc['channel']),
+                         'the same keys the ordinary document carries, not a new shape')
+        self.assertIsNone(doc['kickoff_utc'], 'a fixture with no kickoff stays a fixture with no kickoff')
+
+    def test_a_row_that_states_no_channel_publishes_no_block(self):
+        rec = dict(self.rec)
+        rec.pop('channel_ar')
+        rec.pop('channel_state')
+        doc, _row = b.unread_followed_row(rec, 'كأس الكونفيدرالية', None, '2026-12-13T06:43:45Z')
+        self.assertNotIn('channel', doc)

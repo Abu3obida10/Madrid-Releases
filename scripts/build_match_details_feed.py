@@ -7878,7 +7878,7 @@ def _carry_the_centres_kickoff_statement(rec, target):
     return target
 
 
-def unread_followed_row(rec, comp, fg=None):
+def unread_followed_row(rec, comp, fg=None, centre_updated_at=None):
     """The document and the index row for a followed fixture nothing has been read for.
 
     A fixture the feed follows belongs in the index even when nothing has been
@@ -7903,6 +7903,15 @@ def unread_followed_row(rec, comp, fg=None):
            'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
            'status': rec.get('status'), 'score': rec.get('score'),
            'absent': dict(absent), 'conflicts': [], 'renderings': [], 'probed': False, 'index_only': True}
+    # Owner 2026-12-13 (parent): the broadcaster the centre states travels with an unread document too. Measured on
+    # 2027-01-15|NA|ys:101667|ys:101745 (Premiero de Agosto x Al Ahly, Confederation Cup, a favourite): the centre
+    # states «بي إن سبورت 3» and match_satellite_verified.json carries the row, the document carried no `channel`
+    # block at all because this path was written before the block existed - so the card showed the match with no
+    # station. The block is the same shape channel_block builds for every other document; nothing is invented, and a
+    # row that states no channel still publishes no block.
+    _channel = channel_block(rec, centre_updated_at)
+    if _channel:
+        doc['channel'] = _channel
     code = unread_reason_code(fg, rec) or 'reason_not_recorded'
     _carry_the_centres_kickoff_statement(rec, doc)
     why = NO_READ_REASONS[code]
@@ -9748,7 +9757,7 @@ def main():
                     if not (isinstance(fg_reason, dict) and fg_reason.get('error')) \
                             and id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
                         fg_reason = {'proved_page_not_read': True}
-                    _nd, _nr = unread_followed_row(rec, comp, fg_reason)
+                    _nd, _nr = unread_followed_row(rec, comp, fg_reason, (center or {}).get('updated_at'))
                     if fill_referee_from_the_live_layer(_nd, ys_layer.get(mk), mk):
                         # the index says the same thing the document does: the field is there, so it is not
                         # also listed as a block nothing was probed for

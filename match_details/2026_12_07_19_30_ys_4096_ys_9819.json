@@ -83,10 +83,8 @@
   "events.events[3].player_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under player_latin and no Arabic spelling is invented",
   "events.events[1].player_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under player_latin and no Arabic spelling is invented",
   "events.events[0].player_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under player_latin and no Arabic spelling is invented",
-  "score.score_state": "not_stated_by_sources: the sources read this cycle (lineup file) do not state score at all",
-  "score.away": "not_stated_by_sources: the sources read this cycle (lineup file) do not state score at all",
-  "score.home": "not_stated_by_sources: the sources read this cycle (lineup file) do not state score at all",
-  "score.side_basis": "not_stated_by_sources: the sources read this cycle (lineup file) do not state score at all"
+  "score.score_state": "not_stated_by_sources: the sources read this cycle (lineup file) state score but not this value, so the block is published without it",
+  "score": "score_unverified: the row carries a score and names no page it was read from, so nothing can check it; a score nobody can prove is not published"
  },
  "venue": {
   "name_latin": "Nethermoor Park",
@@ -251,7 +249,7 @@
      "source": "365scores game endpoint",
      "key": 4905488,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4905488",
-     "read_at_utc": "2026-12-13T12:20:47Z",
+     "read_at_utc": "2026-12-13T12:31:35Z",
      "had": true
     }
    ],
@@ -289,12 +287,12 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-13T12:21:09Z",
+ "written_at": "2026-12-13T12:31:59Z",
  "round": {
   "value": "الدور 2",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4905488",
-  "read_at_utc": "2026-12-13T12:20:47Z"
+  "read_at_utc": "2026-12-13T12:31:35Z"
  },
  "absent_dropped": {
   "goals": "removed_unwitnessed",
@@ -343,7 +341,11 @@
   "players": "not_stated_by_sources: the sources read this cycle state no players for this fixture, so the value the previous build published is not restated without a source that states it",
   "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (lineup file) do not state players at all",
   "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (lineup file) do not state players at all",
-  "stats.verified_by_map": "source_not_permitted:www.fotmob.com"
+  "stats.verified_by_map": "source_not_permitted:www.fotmob.com",
+  "score": "not_stated_by_sources: the sources read this cycle (lineup file) state none of score, so the block is published without it",
+  "score.away": "not_stated_by_sources: the sources read this cycle (lineup file) do not state score at all",
+  "score.home": "not_stated_by_sources: the sources read this cycle (lineup file) do not state score at all",
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (lineup file) do not state score at all"
  },
  "goals": [
   {
@@ -1167,7 +1169,7 @@
   }
  },
  "h2h": null,
- "value_changed_at": "2026-12-13T12:21:09Z",
+ "value_changed_at": "2026-12-13T12:31:59Z",
  "channel": {
   "state": "box_overdue",
   "state_note_ar": "كان المتوقع إعلان ناقل هذه المباراة ولم يُعلن حتى انقضاء موعد بدايتها، ويحتاج إدخال هذه المسابقة في data/channel_boxes_by_competition.json إلى مراجعة من صفحتها",
@@ -1188,19 +1190,13 @@
   "fields": [
    "coaches",
    "players",
-   "score.away",
-   "score.home",
-   "score.score_state",
-   "score.side_basis"
+   "score.score_state"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
    "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
    "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file) do not state it",
-   "score.away": "this build rebuilt score and had no value at this path; the sources read this cycle (lineup file) do not state it",
-   "score.home": "this build rebuilt score and had no value at this path; the sources read this cycle (lineup file) do not state it",
-   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (lineup file) do not state it",
-   "score.side_basis": "this build rebuilt score and had no value at this path; the sources read this cycle (lineup file) do not state it"
+   "score.score_state": "this build rebuilt score and had no value at this path; the sources read this cycle (lineup file) do not state it"
   }
  },
  "scorers": {
@@ -1355,7 +1351,6 @@
  },
  "data_as_of": "2026-12-08T06:33:48Z",
  "data_as_of_absent": {
-  "score": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
@@ -2508,14 +2503,5 @@
  },
  "rejected_stop_names": [
   "lineups"
- ],
- "score": {
-  "home": 2,
-  "away": 4,
-  "score_state": "from_goals",
-  "source": "the goal list this document publishes",
-  "side_basis": "each goal row's own side",
-  "reason": "the row this document is published under states no score, and its own goal list names 2-4"
- },
- "score_at_validation": "2-4"
+ ]
 }

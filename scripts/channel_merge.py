@@ -2229,6 +2229,16 @@ def main():
               'commentator the row does not carry | %d verdict(s) with no read time, not written'
               % (_box_health.get('commentator_reads', 0), _comm['took_the_box'],
                  _comm['named_not_carried'], _box_health.get('verdict_with_no_time', 0)))
+    # 2026-12-13 (parent): two sources naming two channels -> both values are published, none is preferred. The
+    # evidence is `pipeline/channel_two_values.json`; this module is the only writer of match_channels.json, so the
+    # layer module never writes the feed itself.
+    try:
+        import channel_two_values as _two_values  # noqa: PLC0415 - the layer module beside this one
+        _tv = _two_values.apply_to_rows(file_rows, _two_values.load(_two_values.EVIDENCE, {}))
+        log['channel_two_values'] = _tv
+    except Exception as _e:  # noqa: BLE001 - a layer that cannot load must not stop the feed it explains
+        print('channel two values: skipped (%r)' % (_e,))
+        log['channel_two_values'] = {'error': repr(_e)}
     normalise_commentator_spellings(file_rows)
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:

@@ -125,6 +125,14 @@ jobs:
         # row the served copy still carries until the build publishes, and names it, so a different fixture arriving
         # at the same count fails.
         scripts/guard_announced_needs_a_name.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
+        # 2026-12-13 (parent 17:08Z): the Ahly card read «مفيش ناقل» while the row held the channel, because two of
+        # our own fields said otherwise - a `none_available` verdict written on 2026-12-09 when the row had no
+        # channel and never revisited (7 rows), and `source_stale` on 358 of the 360 rows that name a channel, a
+        # word about the age of a read that a reader takes as silence. Both are fixed in the build; this reads the
+        # served file. `channel_state_known_elsewhere` exempts a row BY NAME: the lane's page printing no
+        # broadcaster while another source names one is a documented case, and a blanket exemption for "rows with
+        # a channel" would swallow the one row that does contradict itself.
+        scripts/guard_channel_state_describes_the_channel.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
         # 2026-12-13 (parent 03:42): the events lane's own cycle counters. A big carried file says nothing about what
         # this run read: candidates, built_this_run and skipped_budget have to account for the rows the run actually
         # read, or the file is being republished rather than rebuilt. It takes the file as an argument, so it needs a

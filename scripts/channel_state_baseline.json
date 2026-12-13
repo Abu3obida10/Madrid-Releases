@@ -1,0 +1,19 @@
+{
+ "_note": "Rows on the served match_center.json that name a channel and still say, somewhere, that there is no channel. Two checks: a `channel_provenance` verdict of none_available/not_checked beside a channel, and a `channel_state` word that says we do not know beside a channel. The target is zero for both. A row with `channel_state_known_elsewhere` is exempt and that exemption is the documented case, not a blanket for rows that have a channel: six rows are the lane's page printing no broadcaster while another source names one.",
+ "_measured": {
+  "at": "2026-12-13T17:10Z",
+  "source": "a local build of match_center.json from origin/main 9f65f0749 (806 rows, 368 naming a channel)",
+  "verdict_without_a_channel": 0,
+  "state_says_unknown": 1,
+  "before_the_fix": {"verdict_without_a_channel": 7, "state_says_unknown": 358}
+ },
+ "decided_by": "publisher lane (task agent), 2026-12-13T17:10Z",
+ "decided_at": "2026-12-13T17:10Z",
+ "verdict_without_a_channel": {"total": 0, "keys": []},
+ "state_says_unknown": {
+  "total": 1,
+  "keys": ["2026-12-31|15:10|ys:1523706|ys:101911 (not_announced_yet)"],
+  "why": "the lane's own row (match_channels.json) carries `channel = «ثمانية 2»` beside `channel_state = not_yet`, `channel_kind = none`, `pairs: []` and `broadcasts: []`. The centre publishes the flat name and the lane's word together. Reported to the parent 2026-12-13T17:10Z as a row that contradicts itself, with the question of which side is wrong; not fixed here. It comes out of this file when that is decided."
+ },
+ "contract": "docs/state-contract.md - a field and the state that describes it move in the same step"
+}

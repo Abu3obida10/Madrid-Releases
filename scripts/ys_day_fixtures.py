@@ -977,9 +977,10 @@ def main(argv=None):
             print('  +', r['match_key'], '|', r['competition_ar'], '|', r['home_ar'], 'v', r['away_ar'])
         return 0
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    with open(args.out, 'w', encoding='utf-8') as fh:
-        json.dump(doc, fh, ensure_ascii=False, indent=1)
-        fh.write('\n')
+    # 2026-12-13 (parent 03:49Z): the channels merge reads this file while the listing writes it. In place, a reader
+    # between the truncate and the last byte saw half a layer; the whole file is written and moved into place instead.
+    from write_json_atomic import write_json
+    write_json(args.out, doc)
     print('wrote %s (%d rows)' % (args.out, len(rows)))
     return 0
 

@@ -61,9 +61,9 @@ def main(argv):
                  'unchanged layer_source_read_at is a reader that fired and refused its layer'),
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, 'w', encoding='utf-8') as fh:
-        json.dump(doc, fh, ensure_ascii=False, indent=1)
-        fh.write('\n')
+    # the lane reads this record at the end of the same run; a half file there reads as "the listing never ran"
+    from write_json_atomic import write_json
+    write_json(OUT, doc)
     print('day_listing_last_run: exit_code %d, layer_source_read_at %s, layer_rows %s' % (args.exit_code, read_at, rows))
     return 0
 

@@ -26,12 +26,13 @@ name: fetch-fifa-officials
 # it there, and not before. `workflow_dispatch` below is the door the dispatcher enters through; it is what makes
 # this lane callable at all, and it must stay.
 #
-# The cron stays as a fallback and is not deleted: a dispatcher that is itself down should still leave the lane one
-# clock. When it fires it is the same read either way, and `concurrency` keeps two writers off the file.
+# 2026-12-13 (parent 03:43Z): the fallback cron is gone. A lane that declares manual-only and still carries a live
+# cron is a failure in workflow_lane_guard - "declared manual-only and still carries a live cron" - and the cron had
+# already fired zero times: a promise nobody keeps is worse than no promise. The lane has one clock now, and it is
+# named on the line below so nobody has to guess where the fire comes from.
+#
+# manual-only: madrid-centre-dispatch in the worker is the clock (dueAt()); this lane has no clock of its own
 on:
-  # fallback clock only - the dispatcher is the real one, see the note above
-  schedule:
-    - cron: '41 * * * *'
   # the dispatcher's door. Without it madrid-centre-dispatch has nothing to call, and the lane has no clock at all.
   workflow_dispatch:
 concurrency:

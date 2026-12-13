@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-13T03:06:54Z",
- "generated_at": "2026-12-13T03:06:54Z",
- "centre_updated_at": "2026-12-13T03:06:15Z",
- "source_read_at": "2026-12-13T03:06:15Z",
+ "updated_at": "2026-12-13T03:17:30Z",
+ "generated_at": "2026-12-13T03:17:30Z",
+ "centre_updated_at": "2026-12-13T02:41:21Z",
+ "source_read_at": "2026-12-13T02:41:21Z",
  "source_stamps": {
-  "match_center.json": "2026-12-13T03:06:15Z",
+  "match_center.json": "2026-12-13T02:41:21Z",
   "ys_match_page.json": "2026-12-13T01:28:30Z",
   "fotmob_match_ids.json": "2026-12-13T02:52:40Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. Blocks of name_ar_generated were removed from the served documents in dbaa86ae; they carried 237 lines of provenance naming a source this repo refuses to publish (value_source_banned_was), and that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it would describe something the document no longer has. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of five states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_read_this_cycle (the fixture was read and this field's page was not read in this cycle), not_probed (no page was read for this fixture at all, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the five up per field; only missing is a defect count. coverage_read_act_reasons says what the two not-read columns are made of, per field, because they collect every reason about the reading and a gap of ours can hide in them.",
- "centre_age_min": 0,
+ "centre_age_min": 36,
  "out_of_scope": {
   "count": 0,
   "rule": "data/scope_dropped.json - the centre dropped the fixture for being outside the 34 followed competitions, and this file does not read a fixture the centre does not carry",
@@ -68,11 +68,11 @@
    "missing": 0
   },
   "goals": {
-   "present": 318,
-   "checked_absent": 449,
+   "present": 319,
+   "checked_absent": 445,
    "not_read_this_cycle": 0,
-   "not_probed": 39,
-   "missing": 0
+   "not_probed": 40,
+   "missing": 2
   },
   "teams": {
    "present": 791,
@@ -147,10 +147,10 @@
    "lost": 0
   },
   "goals": {
-   "present": 318,
-   "absent": 449,
+   "present": 319,
+   "absent": 445,
    "not_read_this_cycle": 0,
-   "unknown": 39,
+   "unknown": 42,
    "lost": 0
   },
   "teams": {
@@ -207,19 +207,19 @@
    "missing": 0
   },
   "goals": {
-   "present": 318,
-   "claimed": 318,
-   "verified": 318,
-   "not_read": 39,
-   "no_block": 449,
+   "present": 319,
+   "claimed": 319,
+   "verified": 319,
+   "not_read": 40,
+   "no_block": 445,
    "total": 806,
    "rows_looked_at": 806,
-   "pct": 39.5,
-   "verified_pct": 39.5,
-   "checked_absent": 449,
+   "pct": 39.6,
+   "verified_pct": 39.6,
+   "checked_absent": 445,
    "not_read_this_cycle": 0,
-   "not_probed": 39,
-   "missing": 0
+   "not_probed": 40,
+   "missing": 2
   },
   "h2h": {
    "present": 319,
@@ -506,10 +506,9 @@
    "cited_page_is_another_match": 3
   },
   "goals": {
-   "goals_published_in_centre": 13,
-   "no_goals_in_a_0_0": 21,
+   "goals_published_in_centre": 11,
+   "no_goals_in_a_0_0": 20,
    "not_played": 412,
-   "scored_match_without_goal_list": 1,
    "probed_empty": 2
   },
   "teams": {},
@@ -551,7 +550,7 @@
   },
   "goals": {
    "not_probed": 15,
-   "unverified_final_goals": 24
+   "unverified_final_goals": 25
   },
   "teams": {
    "not_probed": 15
@@ -576,7 +575,10 @@
    "no written reason": 11
   },
   "stats": {},
-  "goals": {},
+  "goals": {
+   "the goal list read for this fixture says 1-0 and the score says 0-0, so the list is not published and the score stands": 1,
+   "the goal list read for this fixture says 4-1 and the score says 4-0, so the list is not published and the score stands": 1
+  },
   "teams": {},
   "players": {},
   "table_full": {}
@@ -589,7 +591,7 @@
   "form": 786,
   "h2h": 319,
   "stats": 354,
-  "goals": 318,
+  "goals": 319,
   "teams": 791,
   "players": 749,
   "table_full": 642,
@@ -718,7 +720,7 @@
    },
    "goals": {
     "fixtures": 51,
-    "with_field": 14,
+    "with_field": 15,
     "state": "published"
    },
    "teams": {
@@ -2125,7 +2127,7 @@
    },
    "goals": {
     "fixtures": 36,
-    "with_field": 15,
+    "with_field": 16,
     "state": "published"
    },
    "teams": {
@@ -24770,7 +24772,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T03:06:05.363Z",
+    "as_of": "2026-12-13T02:41:11.462Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -25211,13 +25213,7 @@
      "teams.home.top_scorer.stated_by": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 1,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null
   },
   "2026-12-17|20:00|ys:189689|ys:8633": {
@@ -40629,13 +40625,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 5,
-    "away": 6,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -45577,13 +45567,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 1,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -45812,13 +45796,7 @@
      "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
-   "score": {
-    "home": 3,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "dropped": {
     "fields": [
      "coaches.away.name_ar",
@@ -45984,13 +45962,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 4,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -46120,13 +46092,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 1,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -46224,13 +46190,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 2,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "last_read_at": "2026-12-10T13:42:35Z",
    "stopped": {
@@ -46411,13 +46371,7 @@
    "probed": true,
    "key_mismatch": [],
    "file": "match_details/2026_12_07_18_15_ys_101895_ys_101656.json",
-   "score": {
-    "home": 6,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "dropped": {
     "fields": [
      "goals_witness.rule",
@@ -46567,13 +46521,7 @@
    "probed": true,
    "file": "match_details/2026_12_07_18_15_ys_2529_ys_102117.json",
    "key_mismatch": null,
-   "score": {
-    "home": 1,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "dropped": {
     "fields": [
      "referee.country"
@@ -46753,13 +46701,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 3,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "last_read_at": "2026-12-10T13:42:35Z",
    "stopped": {
@@ -46921,13 +46863,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 6,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "stopped": {
     "fields": [
@@ -47432,13 +47368,7 @@
     "players": "present",
     "table_full": "checked_absent"
    },
-   "score": {
-    "home": 0,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -47707,7 +47637,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-13T03:06:05.363Z",
+    "as_of": "2026-12-13T02:41:11.462Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -52648,13 +52578,7 @@
     "players": "present",
     "table_full": "checked_absent"
    },
-   "score": {
-    "home": 2,
-    "away": 4,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -52904,7 +52828,7 @@
    },
    "has_city": false,
    "absent": {
-    "goals": "no_goals_in_a_0_0",
+    "goals": "the goal list read for this fixture says 1-0 and the score says 0-0, so the list is not published and the score stands",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
@@ -52989,13 +52913,7 @@
    "probed": true,
    "key_mismatch": [],
    "file": "match_details/2026_12_07_14_00_ys_5936_ys_5977.json",
-   "score": {
-    "home": 0,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "dropped": {
     "fields": [
      "goals",
@@ -53036,7 +52954,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "checked_absent",
+    "goals": "missing",
     "teams": "present",
     "players": "present",
     "table_full": "present"
@@ -53176,13 +53094,7 @@
    "probed": true,
    "key_mismatch": [],
    "file": "match_details/2026_12_07_15_00_ys_685307_ys_1068865.json",
-   "score": {
-    "home": 2,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "dropped": {
     "fields": [
      "goals_witness.rule",
@@ -53400,13 +53312,7 @@
    "probed": true,
    "key_mismatch": [],
    "file": "match_details/2026_12_07_16_00_ys_6585_ys_78789.json",
-   "score": {
-    "home": 2,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "dropped": {
     "fields": [
      "goals_witness.rule",
@@ -53669,13 +53575,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 0,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -53826,13 +53726,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 1,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -55955,13 +55849,7 @@
     "venue.source_kind": "not_read_this_cycle"
    },
    "status": "finished",
-   "score": {
-    "home": 1,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "kickoff_utc": "2026-12-10T17:45:00Z",
    "competition_ar": "الدوري الأوروبي",
    "competition_full_ar": null,
@@ -56087,13 +55975,7 @@
     "venue.capacity": "not_read_this_cycle"
    },
    "status": "finished",
-   "score": {
-    "home": 2,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "kickoff_utc": "2026-12-10T17:45:00Z",
    "competition_ar": "الدوري الأوروبي",
    "competition_full_ar": null,
@@ -56226,13 +56108,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 1,
-    "away": 4,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -56846,13 +56722,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 1,
-    "away": 5,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -56996,13 +56866,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 2,
-    "away": 3,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -57145,13 +57009,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 3,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -57300,13 +57158,7 @@
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 2,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "no_read_reason": "the sources read this cycle (filgoal page, lineup file, probe page) do not state no_read_reason at all",
@@ -57426,13 +57278,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 3,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -57587,13 +57433,7 @@
      "referee.name_ar_via": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 1,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "no_read_reason": "the sources read this cycle (lineup file) do not state no_read_reason at all",
@@ -57722,13 +57562,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 2,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "last_read_at": "2026-12-10T13:42:43Z",
    "dropped": {
@@ -57911,13 +57745,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 2,
-    "away": 3,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -58079,13 +57907,7 @@
      "referee.name_ar_via": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 3,
-    "away": 3,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "no_read_reason": "the sources read this cycle (filgoal page, lineup file) do not state no_read_reason at all",
@@ -58183,7 +58005,7 @@
     "stopped_removed.teams.home.next_match.is_home": "not_read_this_cycle",
     "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
     "assists_leader_home": "player_not_in_scorers",
-    "goals": "goals_published_in_centre",
+    "goals": "the goal list read for this fixture says 4-1 and the score says 4-0, so the list is not published and the score stands",
     "referee.read_age_hours": "not_read_this_cycle",
     "referee.stale_reading": "not_read_this_cycle",
     "status_365.status_id": "not_read_this_cycle",
@@ -58201,18 +58023,12 @@
     "form": "present",
     "h2h": "checked_absent",
     "stats": "present",
-    "goals": "checked_absent",
+    "goals": "missing",
     "teams": "present",
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 4,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -58360,13 +58176,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 6,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -59424,13 +59234,7 @@
      "players.home.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 1,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "last_read_at": "2026-12-10T13:42:45Z",
    "dropped": {
@@ -59558,13 +59362,7 @@
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 0,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -59704,13 +59502,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 0,
-    "away": 4,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "last_read_at": "2026-12-10T13:42:45Z",
    "stopped": {
@@ -59979,7 +59771,7 @@
     "top_scorer_away": "player_not_in_scorers",
     "assists_leader_home": "player_not_in_scorers",
     "assists_leader_away": "player_not_in_scorers",
-    "goals": "goals_published_in_centre",
+    "goals": "unverified_final_goals",
     "referee.read_age_hours": "not_read_this_cycle",
     "referee.stale_reading": "not_read_this_cycle"
    },
@@ -59995,19 +59787,13 @@
     "form": "present",
     "h2h": "checked_absent",
     "stats": "not_read_this_cycle",
-    "goals": "checked_absent",
+    "goals": "not_probed",
     "teams": "present",
     "players": "present",
     "table_full": "present"
    },
    "last_read_at": "2026-12-10T11:50:50Z",
-   "score": {
-    "home": 2,
-    "away": 3,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "status": "the sources read this cycle (filgoal page, lineup file) do not state status at all",
@@ -60169,13 +59955,7 @@
      "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 0,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -60400,13 +60180,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 2,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -60573,13 +60347,7 @@
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 2,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "no_read_reason": "the sources read this cycle (lineup file, probe page) do not state no_read_reason at all",
@@ -60717,13 +60485,7 @@
      "referee.name_ar_via": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 1,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "no_read_reason": "the sources read this cycle (lineup file, probe page) do not state no_read_reason at all",
@@ -60785,7 +60547,7 @@
     "form": true,
     "h2h": true,
     "stats": false,
-    "goals": false,
+    "goals": true,
     "teams": true,
     "players": true,
     "table_full": true,
@@ -60817,7 +60579,6 @@
     "assists_leader_home": "player_not_in_scorers",
     "assists_leader_away": "player_not_in_scorers",
     "first_read": "the sources read this cycle (filgoal page, lineup file, 365 page) state none of first_read, so the block is published without it",
-    "goals": "no_goals_in_a_0_0",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle",
     "teams.away.next_match_absent": "not_read_this_cycle",
@@ -60838,18 +60599,12 @@
     "form": "present",
     "h2h": "present",
     "stats": "not_read_this_cycle",
-    "goals": "checked_absent",
+    "goals": "present",
     "teams": "present",
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 0,
-    "away": 0,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -60905,7 +60660,8 @@
    },
    "absent_dropped_because": {
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
-   }
+   },
+   "goals_witness": null
   },
   "2026-12-10|14:45|ys:205687|ys:550433": {
    "absent": {
@@ -60913,7 +60669,7 @@
     "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
     "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
     "events": "no_events_row_for_this_fixture",
-    "goals": "scored_match_without_goal_list",
+    "goals": "probed_empty",
     "venue.city": "probed_empty",
     "venue_365": "the 365 game names الفيصلي x الخليج, not this fixture",
     "player_stats": "the 365 game names الفيصلي x الخليج, not this fixture, so its player numbers are not published",
@@ -60923,13 +60679,7 @@
     "referee.name_latin": "not_read_this_cycle"
    },
    "status": "finished",
-   "score": {
-    "home": 3,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "kickoff_utc": "2026-12-10T14:45:00Z",
    "competition_ar": "دوري روشن السعودي",
    "competition_full_ar": null,
@@ -61415,13 +61165,7 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": {
-    "home": 0,
-    "away": 3,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "no_read_reason": "the sources read this cycle (lineup file) do not state no_read_reason at all",
@@ -61513,7 +61257,7 @@
    },
    "has_city": false,
    "absent": {
-    "goals": "probed_empty",
+    "goals": "no_goals_in_a_0_0",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "events": "no_events_row_for_this_fixture",
@@ -61576,7 +61320,13 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-13T02:32:30Z",
+    "source": "live-lane/365scores",
+    "side_basis": "match_key"
+   },
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -61702,7 +61452,13 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": null,
+   "score": {
+    "home": 2,
+    "away": 3,
+    "as_of": "2026-12-13T02:32:30Z",
+    "source": "live-lane/365scores",
+    "side_basis": "match_key"
+   },
    "competition_full_ar": null,
    "dropped": {
     "fields": [
@@ -61785,7 +61541,13 @@
     "first_read": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state none of first_read, so the block is published without it"
    },
    "status": "finished",
-   "score": null,
+   "score": {
+    "home": 1,
+    "away": 3,
+    "as_of": "2026-12-13T02:32:30Z",
+    "source": "live-lane/365scores",
+    "side_basis": "match_key"
+   },
    "kickoff_utc": "2026-12-11T19:30:00Z",
    "competition_ar": "الدوري الألماني",
    "competition_full_ar": null,
@@ -61871,7 +61633,13 @@
     "goals": "unverified_final_goals"
    },
    "status": "finished",
-   "score": null,
+   "score": {
+    "home": 1,
+    "away": 1,
+    "as_of": "2026-12-13T02:32:30Z",
+    "source": "live-lane/365scores",
+    "side_basis": "match_key"
+   },
    "kickoff_utc": "2026-12-11T19:45:00Z",
    "competition_ar": "الدوري الفرنسي",
    "competition_full_ar": null,
@@ -61983,13 +61751,7 @@
      "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 2,
-    "away": 1,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -62075,13 +61837,7 @@
      "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": {
-    "home": 2,
-    "away": 2,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -62169,7 +61925,13 @@
      "lineups": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
-   "score": null,
+   "score": {
+    "home": 1,
+    "away": 1,
+    "as_of": "2026-12-13T02:32:30Z",
+    "source": "live-lane/365scores",
+    "side_basis": "match_key"
+   },
    "competition_full_ar": null,
    "absent_dropped": {
     "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -62259,7 +62021,13 @@
     "players": "present",
     "table_full": "present"
    },
-   "score": null,
+   "score": {
+    "home": 1,
+    "away": 0,
+    "as_of": "2026-12-13T02:32:30Z",
+    "source": "live-lane/365scores",
+    "side_basis": "match_key"
+   },
    "competition_full_ar": null,
    "last_read_at": "2026-12-10T13:43:22Z",
    "stopped": {
@@ -86825,13 +86593,7 @@
     "table_full": "present"
    },
    "last_read_at": "2026-12-10T11:50:50Z",
-   "score": {
-    "home": 0,
-    "away": 3,
-    "as_of": "2026-12-13T02:32:30Z",
-    "source": "live-lane/365scores",
-    "side_basis": "match_key"
-   },
+   "score": null,
    "competition_full_ar": null,
    "dropped": {
     "fields": [

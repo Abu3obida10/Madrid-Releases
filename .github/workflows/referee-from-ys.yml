@@ -1,0 +1,53 @@
+name: referee-from-ys
+# The referee on the match screen, taken from the ysscores match page this repo already reads for the score.
+#
+# Why: the referee field is empty on the fixtures Mostafa watches most. FIFA carries no Egyptian competition, ESPN,
+# PulseLive, OpenLigaDB and AS.com publish the crew only after the match, and ysscores carries the referee in the same
+# "معلومات اللقاء" block as the stadium. ys_match_page.json already holds it on 325 of its 680 pages; nothing surfaced
+# it, so the screen showed an empty field on matches whose referee had been read weeks earlier.
+#
+# What it owns: data/referee_source.json, and the referee field of data/match_venue_ref.json. It reads
+# ys_match_page.json (written by the channel lane) and match_center.json, and writes one row per fixture: present with
+# referee_source "ysscores" plus the page url and read time, or absent with a reason. It opens no page of its own and
+# never writes the centre.
+#
+# match_venue_ref.json is settled on the same rule as the lineup shards: its 410 referees came from the banned
+# pipeline with the links stripped, so they are not a value a screen may read. A fixture with a ysscores referee is
+# superseded by it; the rest lose the value and say source_not_attributable. The old value stays on the row as
+# referee_unattributed_value - the record is kept, it is just not displayed.
+#
+# The guard runs before the write: a present row with no ysscores source, no page url or no read time fails the job,
+# and so does an absent row with no reason. A referee we cannot attribute does not get published.
+on:
+  schedule:
+    - cron: '53 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: referee-from-ys
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard the rows before writing them
+        run: python3 scripts/write_referee_from_ys.py --check
+      - name: Write the referee file
+        run: python3 scripts/write_referee_from_ys.py
+      - name: Commit and push
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          B="${GITHUB_REF_NAME}"
+          git checkout -B "$B"
+          git add data/referee_source.json data/match_venue_ref.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "referee: from the ysscores match page"
+          for i in 1 2 3; do
+            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
+            git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
+          done
+          exit 1

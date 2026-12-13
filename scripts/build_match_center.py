@@ -4735,6 +4735,73 @@ def apply_ys_ref(rec, ys_ref):
                           witness={'source_url': ys_ref.get('url'), 'read_at_utc': ys_ref.get('fetched_at')})
 
 
+REFEREE_SOURCE = os.path.join(ROOT, 'data', 'referee_source.json')
+
+
+def load_referee_source(path=None):
+    """match_key -> the row `scripts/write_referee_from_ys.py` wrote for it, or {} when the file is absent.
+
+    2026-12-13 (parent 03:23): the referee lane had a writer and no reader, so 210 names sat in a file the centre
+    never opened and the screen drew an empty cell. The file is the one place a referee is stated together with the
+    page it came off and the moment it was read, so the centre reads it here rather than re-deriving a name from
+    another store: one row per fixture, and a row that is not `present` writes no name.
+    """
+    try:
+        with open(path or REFEREE_SOURCE, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return {str(r.get('match_key')): r for r in (doc.get('rows') or []) if isinstance(r, dict) and r.get('match_key')}
+
+
+def apply_referee_source(rec, row):
+    """The referee this file states for the fixture, with the page and the read time it was read from.
+
+    A row that is not `present` is a statement about why there is no referee, and this lane does not write it over
+    the cell: the reason travels in `referee_source_absent`, so a card can say "not published yet" instead of
+    drawing a blank. A name with no page or no read time is refused here as well as in the writer, because a name
+    nobody can re-check is the thing this repo refuses everywhere else.
+    """
+    if not isinstance(row, dict):
+        return 0
+    if str(row.get('state') or '') != 'present':
+        if row.get('reason'):
+            rec['referee_source_absent'] = row['reason']
+        return 0
+    name = (row.get('referee') or '').strip()
+    if not name or str(row.get('referee_source') or '') != 'ysscores':
+        return 0
+    url = (row.get('source_url') or '').strip()
+    when = (row.get('read_at_utc') or '').strip()
+    if not (url and when):
+        return 0
+    prov = rec.get('referee_ar_provenance') if isinstance(rec.get('referee_ar_provenance'), dict) else {}
+    cur = (rec.get('referee_ar') or '').strip()
+    if cur == name:
+        if not prov:
+            rec['referee_ar_provenance'] = {'source': 'ysscores', 'source_label': 'data/referee_source.json',
+                                            'source_url': url, 'read_at_utc': when}
+        return 0
+    if cur:
+        # 2026-12-13 (parent 03:26): a page read with both teams, the kickoff and a read time behind it outranks a
+        # name that came from one of our own lanes or from nowhere. But two reads that disagree are not a ranking
+        # problem: the current name stays and the disagreement is recorded, because a conflict written down is a
+        # fact and a conflict overwritten is a lie. `referee_conflicts` carries both sides with their times.
+        other_url = (prov.get('source_url') or '').strip()
+        other_when = (prov.get('read_at_utc') or '').strip()
+        if other_url and other_when:
+            rec.setdefault('referee_conflicts', []).append({
+                'kept': {'referee': cur, 'source': prov.get('source') or None,
+                         'source_url': other_url or None, 'read_at_utc': other_when or None},
+                'ysscores': {'referee': name, 'source': 'ysscores', 'source_url': url, 'read_at_utc': when}})
+            return 0
+        rec['referee_ar_previous'] = cur
+    rec['referee_ar'] = name
+    rec['referee_ar_provenance'] = {'source': 'ysscores', 'source_label': 'data/referee_source.json',
+                                    'source_url': url, 'read_at_utc': when}
+    return 1
+
+
 def apply_ys_page_stadium(rec, page):
     """The stadium the fixture's own ysscores page prints, written with that page and its read time behind it.
 
@@ -6752,6 +6819,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     vf_by_key = load_venue_fill()
     _ref_ar_table = load_referee_ar_table()
     rf_by_key = load_referee_fill()
+    # the referee lane's own file: one row per fixture, with the page and the read time behind every name
+    _refsrc_by_key = load_referee_source()
     ca_by_key = load_commentator_absent()
     fg_commentators = load_filgoal_commentators()
     fg_pages = load_filgoal_pages()
@@ -6892,6 +6961,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         mark_commentator_page_not_recorded(rec)
         settle_commentator_page_state(rec, page_index, fg_pages)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
+        apply_referee_source(rec, _refsrc_by_key.get(rec.get('match_key')))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         goals_absent[0] += mark_absent_goals(rec, sc_for.get(id(old)))
         out.append(rec)
@@ -6959,6 +7029,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         mark_commentator_page_not_recorded(rec)
         settle_commentator_page_state(rec, page_index, fg_pages)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
+        apply_referee_source(rec, _refsrc_by_key.get(rec.get('match_key')))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)
 

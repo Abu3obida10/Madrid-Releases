@@ -3234,8 +3234,11 @@ def take_a_score_the_document_derived_from_its_goals(rows, details_dir=None):
     return taken
 
 
-CLAIMS_THE_PAGE_WAS_READ = ('sources_read_none_named_one', 'page_has_no_stadium', 'named_in_latin_only',
-                            'not_published')
+READ_CARRIED_NOTHING = 'read_carried_nothing'
+READ_RETURNED_NO_PAGE = 'read_returned_no_page'
+NO_READ_ISSUED = 'no_read_issued'
+
+CLAIMS_THE_PAGE_WAS_READ = ('sources_read_none_named_one', 'page_has_no_stadium', 'named_in_latin_only',                            'not_published')
 
 
 def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=None):
@@ -3266,17 +3269,17 @@ def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=N
                     # 2026-12-13 (parent): a screen reads this field, so the value is a key, not a sentence. The
                     # sentence moves to `_note` beside it - the reader who wants the page and the lane still has
                     # them, and the code that branches on the reason compares one token.
-                    rec[absent + '_reason'] = 'read_carried_nothing'
+                    rec[absent + '_reason'] = READ_CARRIED_NOTHING
                     rec[absent + '_note'] = ('the page was read on %s (%s) and carried nothing for this field'
                                              % (attempt.get('at'), attempt.get('lane')))
                 elif attempt:
                     rec[absent] = 'not_read'
-                    rec[absent + '_reason'] = 'read_returned_no_page'
+                    rec[absent + '_reason'] = READ_RETURNED_NO_PAGE
                     rec[absent + '_note'] = ('a read was issued on %s (%s) and did not return a page'
                                              % (attempt.get('at'), attempt.get('lane')))
                 else:
                     rec[absent] = 'not_probed'
-                    rec[absent + '_reason'] = 'no_read_issued'
+                    rec[absent + '_reason'] = NO_READ_ISSUED
                     rec[absent + '_note'] = 'no read was ever issued for this field on this row'
                 counts['stadium' if field == 'stadium_ar' else 'referee'] += 1
                 state = rec[absent]
@@ -3290,7 +3293,7 @@ def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=N
                     # 2026-12-13 (parent): a screen reads this field, so the value is a key, not a sentence. The
                     # sentence moves to `_note` beside it - the reader who wants the page and the lane still has
                     # them, and the code that branches on the reason compares one token.
-                    rec[absent + '_reason'] = 'read_carried_nothing'
+                    rec[absent + '_reason'] = READ_CARRIED_NOTHING
                     rec[absent + '_note'] = ('the page was read on %s (%s) and carried nothing for this field'
                                              % (attempt.get('at'), attempt.get('lane')))
                     counts['states_corrected'] = counts.get('states_corrected', 0) + 1

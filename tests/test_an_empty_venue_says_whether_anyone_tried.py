@@ -23,7 +23,8 @@ class AnEmptyCellSaysWhetherAnyoneTried(unittest.TestCase):
         self.assertEqual(counts['referee'], 1)
         self.assertEqual(rows[0]['stadium_ar_absent'], 'not_probed')
         self.assertEqual(rows[0]['referee_ar_absent'], 'not_probed')
-        self.assertIn('no read was ever issued', rows[0]['stadium_ar_absent_reason'])
+        self.assertEqual(rows[0]["stadium_ar_absent_reason"], b.NO_READ_ISSUED)
+        self.assertIn("no read was ever issued", rows[0]["stadium_ar_absent_note"])
 
     def test_a_read_the_record_holds_is_copied_onto_the_row(self):  # the unified shape: a list per fixture
         attempt = {'at': '2026-12-13T16:00:00Z', 'url': 'https://webws.365scores.com/web/game/?gameId=1',
@@ -33,7 +34,8 @@ class AnEmptyCellSaysWhetherAnyoneTried(unittest.TestCase):
         self.assertEqual(rows[0]['stadium_ar_absent'], 'sources_read_none_named_one')
         self.assertEqual(rows[0]['stadium_ar_read_attempt'], attempt)
         self.assertEqual(rows[0]['referee_ar_read_attempt'], attempt)
-        self.assertIn('carried nothing', rows[0]['stadium_ar_absent_reason'])
+        self.assertEqual(rows[0]["stadium_ar_absent_reason"], b.READ_CARRIED_NOTHING)
+        self.assertIn("carried nothing", rows[0]["stadium_ar_absent_note"])
 
     def test_a_value_on_the_row_is_left_alone(self):
         rows = [{'match_key': 'k', 'stadium_ar': 'استاد القاهرة الدولي', 'referee_ar': 'محمد عادل'}]

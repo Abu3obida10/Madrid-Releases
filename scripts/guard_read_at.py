@@ -36,7 +36,8 @@ import urllib.error
 import urllib.request
 
 # The spellings in use for "when the source behind this file was read". One fact, four names.
-READ_KEYS = ("last_read_utc", "read_at_utc", "last_read_at", "read_at", "generated_at_utc", "cycle_at")
+READ_KEYS = ("last_read_utc", "read_at_utc", "last_read_at", "read_at", "generated_utc",
+             "generated_at_utc", "cycle_at")
 
 # Built from other files. A read stamp on one of these would claim a read that never happened.
 DERIVED_FROM_FILES = ("match_satellite_verified.json",)
@@ -98,8 +99,8 @@ def check(load, names=PUBLISHED):
             continue
         if any(k in payload and payload[k] is not None for k in READ_KEYS):
             stamped.append(name)
-        else:
-            missing.append(name)
+            continue
+        missing.append(name)
     checked = len(stamped) + len(missing)
     return {
         "checked": checked,

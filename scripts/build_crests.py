@@ -14,6 +14,7 @@ import urllib.request, urllib.parse
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feed_stamp
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
@@ -342,6 +343,11 @@ doc = {
     'generated_utc': now,
     'teams': sorted(final, key=lambda t: (t['name_ar'] or t['name_latin'] or '')),
 }
+# 2026-12-13 (parent): this file is written from source reads (ys team pages, BUDGET seconds of network) and
+# carried no age marker, so the app could not say how old it is. It goes through the one function that writes the
+# marker, not a line of its own here - two writers with their own copy of a rule is how one definition becomes
+# three that disagree.
+feed_stamp.stamp_generated(doc)
 with open(OUT, 'w', encoding='utf-8') as f:
     json.dump(doc, f, ensure_ascii=False, indent=1)
 

@@ -4024,6 +4024,15 @@ def player_identity_of(row, photo_key='player_photo'):
     m = re.search(r'Athletes/(\d+)', str(row.get(photo_key) or ''))
     if m:
         return m.group(1), '365sports photo path'
+    # 2026-12-13 (parent): a sofascore lineup row states its player id in the same place 365 does - inside the photo
+    # path (`https://api.sofascore.com/api/v1/player/2690531/image`) - and no field carried it, so two different
+    # players who share an Arabic name were indistinguishable on the screen and in any join. Measured on the 1,423
+    # served documents at 2026-12-13T12:11Z: 0 of 2,970 lineup rows carried `player_id`, and the one document with
+    # a name on both sides (`2026-12-10|15:00|ys:139526|ys:585662`, محمود أوكا) held two different sofascore ids,
+    # 2690531 and 1508227. The source is named in the field, so an id from another source is never read as 365's.
+    m = re.search(r'/player/(\d+)/image', str(row.get(photo_key) or ''))
+    if m:
+        return m.group(1), 'sofascore player id in the photo path'
     return None, None
 
 
@@ -8684,8 +8693,16 @@ def lineups_carried(lineup_entry, absent):
         s = lineup_entry.get(side) or {}
         rows = []
         for p in (s.get('starters') or []):
-            row = {k: p[k] for k in ('name_ar', 'name_latin', 'shirt_number', 'position', 'position_ar', 'photo')
+            row = {k: p[k] for k in ('name_ar', 'name_latin', 'shirt_number', 'position', 'position_ar', 'photo',
+                                     'player_id', 'player_id_source')
                    if p.get(k) not in (None, '')}
+            # 2026-12-13 (parent): a lineup row carries the player id the source states, so two players with one
+            # Arabic name are two rows a reader (and a join) can tell apart. The id is read from the photo path when
+            # the lane did not write it as a field, and the field names its source.
+            _pid, _pid_src = player_identity_of(row, photo_key='photo')
+            if _pid and not row.get('player_id'):
+                row['player_id'] = _pid
+                row['player_id_source'] = _pid_src
             # owner rule 2026-12-11: a field named `_ar` never carries a Latin spelling. The lineup lane wrote the
             # Latin original into `name_ar` for a player it had no Arabic for (260 rows in expected_lineups.json on
             # this date), and the screen prints what it is handed, so the field read Latin while claiming Arabic.

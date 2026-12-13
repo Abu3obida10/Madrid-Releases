@@ -51,7 +51,7 @@ class Run(unittest.TestCase):
         L.TICKS = self._ticks
         shutil.rmtree(self.d)
 
-    def test_fetch_fills_live_and_cards_and_respects_window(self):
+    def test_fetch_fills_live_and_leaves_the_hidden_cards_file_alone(self):
         calls = []
         def fetch(u):
             calls.append(u); return LIST if '/fixtures' in u else PAGE
@@ -62,10 +62,13 @@ class Run(unittest.TestCase):
         row = live['rows'][0]
         self.assertEqual((row['status'], row['score_home'], row['score_away']), ('live', 1, 0))
         self.assertEqual(row['match_key'], 'k1')
+        # 2026-12-13 (parent 20:42Z): this run used to fill ys_cards.json - a file with a writer and no reader in the
+        # app, which the worker hides by decision. The writer is gone, so the file the setUp still plants is left
+        # exactly as it was found: this pins the removal, not the old fill.
         cards = json.load(open(os.path.join(self.d, 'ys_cards.json')))
-        self.assertEqual(len(cards['rows']), 2)
+        self.assertEqual(len(cards['rows']), 1)
         self.assertEqual(cards['rows'][0]['referee'], 'keep')
-        self.assertEqual(cards['rows'][1]['referee'], '\u062d\u0643\u0645 \u0645\u062b\u0627\u0644')
+        self.assertEqual(cards['generated_at'], 'old')
 
     def test_stops_on_429_and_keeps_partial(self):
         def fetch(u):

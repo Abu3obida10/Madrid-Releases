@@ -52,7 +52,15 @@ REPO_SERVED = ('repo', 'repo-fresh', 'repo-passthrough')
 # today: combined_match_table.json moved from the repo root to data/ because the root pass-through stamped a
 # hand-built copy from 2026-12-07 with the request clock, and no launcher reads it. The decision and its evidence are
 # in scripts/served_readers_evidence.json.
-REMOVED_FROM_SERVING = {'combined_match_table.json'}
+REMOVED_FROM_SERVING = {'combined_match_table.json', 'ys_cards.json', 'live_news.json'}
+# 2026-12-13 (parent 20:42Z): the worker hides two more names by decision (`__LV_HIDDEN` in
+# worker/madrid-live.deployed): ys_cards.json has no reader in the app - the name appears only in doc comments in
+# Published.kt, never as a load() or a URL - and live_news.json had no reader and no writer. Both were in the old
+# reference as served, so every run since they were hidden counted two disappearances, refused to overwrite the
+# reference, and the reference went 85 hours stale: a checker that could never have an opinion about today. A file
+# taken out of serving on purpose is not a disappearance - the same rule that already covered
+# combined_match_table.json - and tests/test_a_hidden_file_is_not_a_vanished_file.py fails if the worker hides a
+# name this set does not carry.
 
 # 2026-12-10: a file whose bytes never change is the shape this checker could not see. Every verdict above asks
 # whether a file is valid and whether it lost rows; a lane that runs green and writes nothing, or a file with no

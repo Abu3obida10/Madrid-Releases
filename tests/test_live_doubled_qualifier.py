@@ -72,16 +72,16 @@ class Published(unittest.TestCase):
         row = [x for x in live['rows'] if x.get('match_key') == carried['match_key']][0]
         self.assertEqual(row['home_ar'], 'الجيش العراقي')
 
-    def test_a_card_already_published_is_repaired_where_it_stands(self):
-        # a card keeps the name it was created with: repairing only the live rows leaves this file doubled
+    def test_the_hidden_cards_file_is_not_touched_at_all(self):
+        # 2026-12-13 (parent 20:42Z): this repair ran inside the ys_cards.json block. That file has no reader in the
+        # app and the worker hides it, so the writer is gone - and with it this repair. The file a run finds is the
+        # file it leaves, doubled name included: repairing a file nobody reads is work with no reader either.
         json.dump({'source': 'YSscores', 'generated_at': 'old', 'rows': [
             {'id': '2530', 'home': 'الأهلي السعودي السعودي', 'away': 'شباب الأهلي', 'referee': None, 'stadium': None}]},
             open(os.path.join(self.d, 'ys_cards.json'), 'w'))
+        before = open(os.path.join(self.d, 'ys_cards.json'), 'rb').read()
         L.run(NOW, 40, 0, False, fetch=self._fetch, sleep=lambda s: None)
-        cards = json.load(open(os.path.join(self.d, 'ys_cards.json')))
-        row = [c for c in cards['rows'] if str(c.get('id')) == '2530'][0]
-        self.assertEqual(row['home'], 'الأهلي السعودي')
-        self.assertEqual(row['away'], 'شباب الأهلي')
+        self.assertEqual(before, open(os.path.join(self.d, 'ys_cards.json'), 'rb').read())
 
     def test_no_published_name_carries_a_doubled_word(self):
         L.run(NOW, 40, 0, False, fetch=self._fetch, sleep=lambda s: None)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hourly refresh of match_live.json and the stadium/referee fields of ys_cards.json for matches near kickoff.
+"""Hourly refresh of match_live.json for matches near kickoff.
 
 Politeness (fixed by the data owners): honest UA, ONE GET per page, 62 s between GETs, static HTML only, no ysscores
 live endpoints, stop at once on 403/429. At most MAX_PAGES GETs per run (the run is hourly, so the ceiling is ~55/h).
@@ -590,8 +590,6 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     # match_key is the fallback key: it is the fixture's identity in both files and it does not change here.
     old = {str(r.get('ys_match_id') or ''): r for r in _published if r.get('ys_match_id')}
     old_by_key = {r.get('match_key'): r for r in _published if r.get('match_key')}
-    cards_p = os.path.join(ROOT, 'ys_cards.json')
-    cards = load(cards_p)
     win = []
     for m in feed:
         ko = parse_iso(m.get('kickoff_utc'))
@@ -768,7 +766,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
             # whether the lane is holding a bad rebuild back or has not run for six hours.
             _on_disk = load(lp) if os.path.exists(lp) else {}
             record_refusal(lp, out, nonnull(_on_disk), nonnull(out), why=refusal)
-            return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=0,
+            return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped,
                         refused=refusal, rows=len(out['rows']), published=len(old))
     if skip_match_live:
         print('match_live.json is not written by this run (--skip-match-live): the guard does not apply to it')
@@ -786,35 +784,13 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         print('live_ticks rows touched:', write_ticks(
             [{k: v for k, v in r.items() if k != 'kickoff_passed_s'} for r in out['rows']],
             now, read_error=read_error))
-    # ys_cards.json: fill stadium/referee only where a page printed them; create the row when it is missing. Other rows untouched.
-    by_id = {str(r.get('id')): r for r in cards['rows']}
-    changed = 0
-    for mid, r in rows.items():
-        if not r.get('read_at_utc'):
-            continue
-        c = by_id.get(mid)
-        if c is None:
-            m = next(x for x in win if str(x['ys_match_id']) == mid)
-            c = {'id': mid, 'source': 'YSscores', 'kickoff_utc': r['kickoff_utc'], 'home': r['home_ar'], 'away': r['away_ar'],
-                 'channels': [{'channel': p.get('channel'), 'commentator': p.get('commentator')} for p in (m.get('pairs') or []) if p.get('channel')],
-                 'fetched_at': r['read_at_utc'], 'referee': None, 'stadium': None}
-            cards['rows'].append(c); by_id[mid] = c; changed += 1
-        for src, dst in (('referee_ar', 'referee'), ('stadium_ar', 'stadium')):
-            if r.get(src) and c.get(dst) != r[src]:
-                c[dst] = r[src]; c['fetched_at'] = r['read_at_utc']; changed += 1
-    # the same doubled qualifier reached this file and stays here: a card keeps the name it was created with, so 8
-    # published cards said الأهلي السعودي السعودي after the rows above stopped printing it. The card is repaired
-    # where it stands, on every run, so the file heals without waiting for each fixture to be read again.
-    for c in cards['rows']:
-        for side in ('home', 'away'):
-            _fixed = repair_doubled_qualifier(c.get(side))
-            if _fixed != c.get(side):
-                c[side] = _fixed; changed += 1
-    if changed:
-        if 'generated_at' in cards:
-            cards['generated_at'] = iso(now)
-        dump(cards_p, cards)
-    return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=changed,
+    # 2026-12-13 (parent 20:42Z): ys_cards.json has no reader in the app - measured on the release branch, the
+    # name appears only in doc comments in Published.kt, never as a load() or a URL - and the worker hides it by
+    # decision (__LV_HIDDEN). This lane kept writing it every cycle, so a file nobody could read was produced
+    # every hour and a guard failed on it every run. A file with a writer and no reader is a defect; the writer
+    # goes, the file is deleted from the repo, and the name stays hidden. The undo is this block, the file and
+    # the name in __LV_HIDDEN, together.
+    return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped,
                 score_retries=score_retries)
 
 

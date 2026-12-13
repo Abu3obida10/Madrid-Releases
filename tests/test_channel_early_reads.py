@@ -132,10 +132,21 @@ class TheFileItself(unittest.TestCase):
         self.assertIsNone(rec['channel_ar'])
 
     def test_the_committed_snapshot_carries_no_commentator_and_no_null_channel(self):
+        """The snapshot is shared: the commentator lane writes its own state into the same rows.
+
+        This used to refuse any `commentator` key in the file at all, which was true when this lane was its only
+        writer and false since: 47 of 171 rows carry `commentator_state` with `commentator_read_at_utc`, and 20 of
+        those say `not_announced_yet` with no name, which is the commentator lane's honest answer rather than a
+        half-written claim. The rule that still holds is the one this file is about - this lane never writes a
+        commentator field (its WRITABLE list is the contract, tested above), and a name that is published carries
+        the time it was read. A blanket ban here failed every run for a fact that is correct.
+        """
         rows = cer.load()
         self.assertTrue(rows)
         for key, row in rows.items():
-            self.assertFalse([k for k in row if 'commentator' in k], key)
+            # a published name is a claim about a read, so it carries the read; a state with no name is a state
+            if row.get('commentator_ar'):
+                self.assertTrue(row.get('commentator_read_at_utc'), key)
             if row.get('channel_state') == 'not_listed':
                 self.assertFalse(row.get('channel_ar'), key)
             if row.get('channel_state') == 'named':

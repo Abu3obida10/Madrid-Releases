@@ -176,7 +176,24 @@ def main(argv=None):
             # An APK whose manifest cannot be read is a fact to report, not a pass: the one number the updater
             # turns on would be unknown, and an unknown is not agreement.
             return V.could_not_read('update manifest', "the APK's own manifest", exc)
-    bad = check(manifest, files, apk_bytes, apk_version)
+    found = check(manifest, files, apk_bytes, apk_version)
+    # Parent 2026-12-13: `version_disagrees` is a decision, not a defect. update.json is held at the version the owner
+    # confirmed runs on his own television, and it moves by his word only - the file is what makes the TV pull a new
+    # build by itself, and there is no way back from a swap he did not watch. So the newest APK on the branch being
+    # newer is the expected state between a build and its confirmation, and a guard that shouts FAIL at it teaches
+    # people to walk past red. It is printed as `expected`, with the reason, and it never fails the lane. The other
+    # disagreements - a missing field, an apkUrl that is not on the branch, a size or sha that does not match, an APK
+    # whose own manifest disagrees - are still failures.
+    EXPECTED = {
+        'version_disagrees': ('update.json is held at the version the owner confirmed on his television; the newest '
+                              'APK on the branch is newer until he confirms it, and it moves by his word, not by this '
+                              'guard'),
+    }
+    expected = [(n, d) for n, d in found if n in EXPECTED]
+    bad = [(n, d) for n, d in found if n not in EXPECTED]
+    for name, detail in expected:
+        print('  expected %-24s %s' % (name, detail))
+        print('  %-34s %s' % ('', EXPECTED[name]))
     for name, detail in bad:
         print('  FAIL  %-28s %s' % (name, detail))
     counts = {}
@@ -197,6 +214,9 @@ def main(argv=None):
     if bad:
         print('update manifest: NOT OK - %d disagreement(s) between update.json and the %s branch'
               % (len(bad), a.branch))
+    elif expected:
+        print('update manifest: OK - %d expected difference(s) held by decision, 0 failure(s)'
+              % len(expected))
     if not ok:
         return 1
     if bad:

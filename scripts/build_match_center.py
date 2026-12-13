@@ -4725,7 +4725,34 @@ def load_commentator_review():
     return by_key, str(doc.get('reviewed_at') or '')
 
 
-def settle_commentator_against_its_own_page(rows, review):
+def load_commentator_fill_reads(path=None):
+    """{match_key: {read_at, name, page_url, sources}} - the newest read the fill itself stands on, per fixture.
+
+    2026-12-13 (parent 23:21): a rejection in `commentator_review.json` is a decision with a date on its evidence,
+    and it was applied forever - a name read again, later, on its own source could never win because the build
+    compared nothing. This is the other side of that comparison: what the fill read, when, and off which page.
+    """
+    try:
+        with open(path or COMMENTATOR_FILL, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for r in doc.get('rows') or []:
+        key = str(r.get('match_key') or '').strip()
+        if not key:
+            continue
+        reads = [str(r.get('read_at') or '')] + [str(x.get('read_at') or '') for x in (r.get('sources') or [])]
+        reads = [x for x in reads if x]
+        out[key] = {'read_at': max(reads) if reads else '',
+                    'name': str(r.get('commentator_ar') or '').strip() or None,
+                    'page_url': r.get('page_url'),
+                    'state': r.get('state'),
+                    'sources': [x.get('name') for x in (r.get('sources') or []) if x.get('name')]}
+    return out
+
+
+def settle_commentator_against_its_own_page(rows, review, fill_reads=None):
     """A name the fixture's own page does not print does not publish, and the name it displaced stays readable.
 
     Owner 2026-12-13 (parent): 27 fixtures published a commentator that the page the row itself cites for it does
@@ -4747,6 +4774,8 @@ def settle_commentator_against_its_own_page(rows, review):
     walked = len(rows or ())
     blanked = 0
     moved = 0
+    restored = 0
+    undated = 0
     for rec in rows or ():
         if not isinstance(rec, dict):
             continue
@@ -4761,6 +4790,29 @@ def settle_commentator_against_its_own_page(rows, review):
         old = (rec.get('commentator_ar') or '').strip()
         if not old:
             continue
+        # 2026-12-13 (parent 23:21): a decision with no date on its evidence is not applied at all - an undated
+        # rejection is a permanent one by accident, and six names were held off the card by evidence read on
+        # 2026-12-11 and 2026-12-12 while the fill had read the same fixtures again on 2026-12-13 at 18:45 and 20:44.
+        evidence_at = str(rv.get('evidence_read_at') or '')
+        if not evidence_at:
+            undated += 1
+            continue
+        # The other side of the comparison: the newest read the fill stands on, for this fixture, on its own
+        # source. When that read is NEWER than the evidence behind the rejection and states the same name off a
+        # page, the rejection rested on an older read and the name goes back on the card with the reason written.
+        newer = (fill_reads or {}).get(rec.get('match_key')) or {}
+        if (newer.get('read_at') and newer['read_at'] > evidence_at and newer.get('name')
+                and newer.get('name') == old and newer.get('page_url')):
+            rec['commentator_recheck'] = {
+                'restored': True,
+                'read_at': newer['read_at'],
+                'source': ', '.join(newer.get('sources') or []) or None,
+                'page_url': newer.get('page_url'),
+                'why': ('the rejection rested on a read at %s; this fixture was read again on its own source at %s '
+                        'and the page states the name, so the newer read stands' % (evidence_at, newer['read_at'])),
+            }
+            restored += 1
+            continue
         rec['commentator_replaced'] = {
             'from': old,
             'reason': (rv.get('reason') or 'unverified_on_own_source'),
@@ -4768,6 +4820,14 @@ def settle_commentator_against_its_own_page(rows, review):
             'evidence_url': rv.get('evidence_url'),
             'evidence_read_at': rv.get('evidence_read_at'),
             'evidence_note': rv.get('evidence_note'),
+            # 2026-12-13 (parent 23:21): a rejection that stands says when it was last checked, so a rejection
+            # with no recheck is not one that was never looked at again by accident.
+            'rechecked_at': (fill_reads or {}).get(rec.get('match_key'), {}).get('read_at'),
+        }
+        rec['commentator_recheck'] = {
+            'restored': False,
+            'read_at': (fill_reads or {}).get(rec.get('match_key'), {}).get('read_at'),
+            'why': 'the newest read of this fixture still does not confirm the name on its own source',
         }
         # 2026-12-13 (parent): "any step that edits a field edits the state that describes it in the same step".
         # The two numbers are printed together because they can only be equal when that holds: a name off the
@@ -4783,8 +4843,9 @@ def settle_commentator_against_its_own_page(rows, review):
             rec['commentator_page_state'] = rv['page_state']
         blanked += 1
     print('commentator_review: %d row(s) walked, %d key(s) in the review, %d name(s) taken off the card and kept '
-          'in commentator_replaced, %d of their states moved with them'
-          % (walked, len(review or {}), blanked, moved))
+          'in commentator_replaced, %d of their states moved with them | %d restored by a newer read of the same '
+          'source, %d decision(s) not applied because they carry no evidence date'
+          % (walked, len(review or {}), blanked, moved, restored, undated))
     return blanked
 
 
@@ -10410,7 +10471,8 @@ def main(argv=None):
     # spelling fixed, and the split only ever looks at a field that is still two names. These run before the two
     # settles below, so the state and the source field are read off the name this build finally decided.
     _review, _reviewed_at = load_commentator_review()
-    _blanked = settle_commentator_against_its_own_page(doc.get('matches') or [], _review)
+    _blanked = settle_commentator_against_its_own_page(doc.get('matches') or [], _review,
+                                                 load_commentator_fill_reads())
     _split = settle_commentator_joined_by_middle_dot(doc.get('matches') or [], _reviewed_at)
     _renamed = settle_commentator_spelling(doc.get('matches') or [], _reviewed_at)
     print('commentator_review: %d blanked, %d split, %d renamed' % (_blanked, _split, _renamed))

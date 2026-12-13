@@ -166,6 +166,11 @@ jobs:
         # The block is built again from the centre's own results and our competition lists; this fails on any
         # teamInfo value that still names not_permitted_source or FotMob, by match_key.
         scripts/check_team_info_names_a_permitted_source.py match_stats.json 'match_details/*.json'
+        # 2026-12-13 (parent 23:21): six commentator names were held off the card by a review whose evidence was
+        # read on 2026-12-11 and 2026-12-12 while the fill had read the same fixtures again on 2026-12-13 at
+        # 18:45 and 20:44. The build compares the two dates now; this fails on a rejection nobody re-checked and
+        # on a row a newer read restored that still carries no name.
+        scripts/check_a_rejection_is_not_older_than_its_evidence.py match_center.json
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

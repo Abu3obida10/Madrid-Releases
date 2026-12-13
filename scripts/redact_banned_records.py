@@ -27,6 +27,10 @@ import publish_guard  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ('value_source_banned_was',)
+# A field that names where a value came from. Owner 2026-12-13 (parent 03:42): these are the references the guard
+# counts, so these are the ones that have to be short. An image field is not here - see publish_guard.IMAGE_FIELDS.
+SOURCE_FIELDS = ('source_url', 'source', 'page_url', 'other_url', 'kickoff_corrected_source',
+                 'referee_source_url', 'read_url', 'source_link')
 
 
 def _strip_hosts(text):
@@ -130,6 +134,17 @@ def rewrite(node, hits):
             if isinstance(v, str) and publish_guard.is_banned_source(v):
                 node[field] = _shape(v)
                 hits['records'] += 1
+                changed = True
+        for field in SOURCE_FIELDS:
+            v = node.get(field)
+            if isinstance(v, str) and publish_guard.is_banned_source(v):
+                # A live field stays a string: `backfill_confirmed_lineups.py` and others read `source_url` as a
+                # page to fetch, and an object there would break a reader rather than shorten a reference. So the
+                # field takes the marker the whole tree already understands and the record of what it was goes
+                # beside it - the shape `publish_guard.record_banned_source` has written since 2026-12-11.
+                publish_guard.record_banned_source(node, v)
+                node[field] = publish_guard.NOT_PERMITTED_SOURCE
+                hits['sources'] += 1
                 changed = True
         for k, v in list(node.items()):
             if k.endswith('_dropped') and isinstance(v, dict):

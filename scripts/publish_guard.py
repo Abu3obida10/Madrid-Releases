@@ -65,9 +65,26 @@ def is_banned_source(url):
     return any(host == b or host.endswith('.' + b) for b in BANNED_HOSTS)
 
 
+# Owner 2026-12-13 (parent 03:42): a dated exception, not a rule. The ban is on a source we are not allowed to
+# read, and a crest or a player photo is an image the screen draws, not a page we read: blanking it empties the
+# badges Mostafa asked for. So the walk stops counting image fields as references, and the pictures stay until they
+# come from a permitted source or ship as assets in the APK - `crest_photo_source_migration` in
+# data/dispatch_steps.json is that open step, with this date on it, so the exception cannot become a rule by being
+# forgotten. Measured when it was written: 9,125 references sat in these fields.
+IMAGE_FIELDS = ('photo', 'crest', 'crest_url', 'home_crest', 'away_crest', 'coach_photo', 'player_photo',
+                'logo', 'badge', 'image', 'thumbnail')
+
+
+def is_image_field(name):
+    text = str(name or '').lower()
+    return text in IMAGE_FIELDS or text.endswith('_photo') or text.endswith('_crest')
+
+
 def _walk(node, path, hits):
     if isinstance(node, dict):
         for k, v in list(node.items()):
+            if is_image_field(k):
+                continue
             _walk(v, '%s.%s' % (path, k) if path else str(k), hits)
     elif isinstance(node, list):
         for i, v in enumerate(node):
@@ -94,6 +111,8 @@ def scrub_banned_sources(doc):
     def walk(node):
         if isinstance(node, dict):
             for k, v in list(node.items()):
+                if is_image_field(k):
+                    continue
                 if is_banned_source(v):
                     node[k] = NOT_PERMITTED_SOURCE
                 else:

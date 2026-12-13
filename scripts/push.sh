@@ -216,9 +216,16 @@ while : ; do
   if git fetch -q origin main 2>/dev/null; then
     if [ "${PUSH_NO_REBASE:-0}" = "1" ]; then
       if ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
-        echo "not rebasing: origin/main has moved and PUSH_NO_REBASE=1 asks the caller to rebuild on it" >&2
-        echo "rebuild needed: origin/main is $(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?') commit(s) ahead" >&2
-        exit 4
+        # Owner 2026-12-13 (parent 03:54Z): a rebuild costs the lane its whole run, and most rejections are not a
+        # conflict at all - main moved on files this commit never touched. So the rebase is tried first: if it lands
+        # cleanly the built file survives and nothing is rebuilt. Only a rebase that actually conflicts sends the
+        # caller back to a rebuild (exit 4), which is the case PUSH_NO_REBASE was written for.
+        if ! git rebase -q origin/main 2>/tmp/push-rebase.err; then
+          git rebase --abort 2>/dev/null || true
+          echo "rebuild needed: the rebase onto origin/main conflicted, so the caller rebuilds on the new tip" >&2
+          echo "rebuild needed: origin/main is $(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?') commit(s) ahead" >&2
+          exit 4
+        fi
       fi
     elif ! git rebase -q origin/main 2>/tmp/push-rebase.err; then
       git rebase --abort 2>/dev/null || true
@@ -232,7 +239,14 @@ while : ; do
   fi
   behind=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?')
   if [ "$attempt" -ge "$ATTEMPTS" ]; then
-    echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead of this one" >&2
+    # Owner 2026-12-13 (parent 03:54Z): a commit that cannot reach main must not vanish with the runner. It goes to a
+    # branch, and the line says where - a run that built something and lost it silently is worse than a failed run.
+    rescue="rescue/push-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD 2>/dev/null || echo nosha)"
+    if bash -c "${PUSH_CMD/HEAD:main/HEAD:refs/heads/$rescue}" 2>/dev/null; then
+      echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead. The commit is kept on branch $rescue" >&2
+    else
+      echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead. Could not keep the commit on a branch either; its sha is $(git rev-parse HEAD 2>/dev/null || echo '?')" >&2
+    fi
     exit 1
   fi
   # 2s, 4s, 8s, 16s, then 30s: a one-second wait keeps landing in the same window, and a fixed wait makes every

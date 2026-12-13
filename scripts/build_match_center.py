@@ -4868,6 +4868,7 @@ def commentator_provenance_line(rows):
     said = [r for r in named if (r.get('commentator_provenance') or {}).get('said_by')]
     from_a_list = [r for r in named
                    if (r.get('commentator_provenance') or {}).get('source_kind') == 'list_page']
+    mismatched = [r for r in named if (r.get('commentator_provenance') or {}).get('said_by_page_mismatch')]
     # The number that matters is not "how many have no page" - it is which
     # of the eight things is true about each one. A count nobody can act on is not a report; the states are.
     states = {}
@@ -4879,9 +4880,10 @@ def commentator_provenance_line(rows):
             states[st] = n
     breakdown = ' | '.join('%s %d' % (k, v) for k, v in states.items()) or 'no state written'
     return ('commentators: %d named | %d with a page and a read time | %d with no page (%d of them checked and '
-            'printed nobody) | %d confirmed by another page | %d with a named source | %d from a list page\n'
+            'printed nobody) | %d confirmed by another page | %d with a named source | %d from a list page | '
+            '%d whose credited source is not the page host\n'
             'commentator pages: %s' % (len(named), len(with_page), len(no_page), len(checked), len(confirmed),
-                                        len(said), len(from_a_list), breakdown))
+                                        len(said), len(from_a_list), len(mismatched), breakdown))
 
 
 def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
@@ -5006,6 +5008,25 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
         else:
             prov.pop('source_kind', None)
         changed += 1
+    # 2026-12-13: the source credited with the name and the page the name rests on are two fields, and on 14
+    # served rows they named different sites - `said_by: ysscores` beside a page on btolat, elgoal, goal.com or
+    # live-feed. Neither field is wrong alone; the pair is a contradiction a reader cannot see, because both look
+    # like provenance. The host goes on the row beside the credit, and the row says the two do not match.
+    _said = str(prov.get('said_by') or '').strip().lower()
+    _host = _host_of(prov.get('source_url') or '')
+    _mismatch = bool(_said and _host and _said not in _host)
+    if _mismatch:
+        if prov.get('said_by_page_mismatch') is not True:
+            prov['said_by_page_mismatch'] = True
+            changed += 1
+        if prov.get('said_by_page_host') != _host:
+            prov['said_by_page_host'] = _host
+            changed += 1
+    else:
+        for _k in ('said_by_page_mismatch', 'said_by_page_host'):
+            if _k in prov:
+                prov.pop(_k, None)
+                changed += 1
     if changed or rec.get('commentator_provenance') is not prov:
         rec['commentator_provenance'] = prov
     return changed

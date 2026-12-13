@@ -168,10 +168,13 @@ def say_why_there_is_no_id(entry, old, attempt):
         entry['id_absent'] = status
         entry['id_attempted_at_utc'] = (attempt or {}).get('attempted_at_utc')
         return 'no_fotmob_id'
-    move_state(entry, old, 'not_attempted')
-    entry['id_absent'] = 'not_attempted'
+    # 2026-12-13 (owner): the name the centre and published_state.py moved to in diff3. This file was the one
+    # writer still emitting the old token - measured on the served match_stats.json: 2 rows on `not_attempted`
+    # while the centre and the details index carried none, and a rebuild from here would add more.
+    move_state(entry, old, 'never_attempted')
+    entry['id_absent'] = 'never_attempted'
     entry.pop('id_attempted_at_utc', None)
-    return 'not_attempted'
+    return 'never_attempted'
 
 
 def move_row_state(row, new):

@@ -157,6 +157,10 @@ jobs:
         # pair, and the owner's screen read 2-0 on a match that was 2-1. This reads the served files, so it sees
         # the overlay and not only what the builder wrote.
         scripts/check_a_live_row_shows_the_tick.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
+        # 2026-12-13 (parent 22:48): the pace the worker sets is what decides how old a live row is when it is
+        # served, and the owner judges the pipeline by exactly that number. Measured at 20:47Z: the oldest of seven
+        # live rows was 145 s old against the app's 120 s gate. This reads the served document and names the row.
+        scripts/check_a_live_row_is_read_within_120s.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

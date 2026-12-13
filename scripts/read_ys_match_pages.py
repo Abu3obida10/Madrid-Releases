@@ -192,7 +192,8 @@ def recount(doc):
 # of them, because the parse has not produced `pairs` since 2026-12-11.
 STATED_FIELDS = ('comp', 'round', 'stadium', 'referee')
 # what the lane records about the read itself, on the page it leaves behind
-READ_FIELDS = ('read_at_utc', 'read_url', 'for_match_key', 'kickoff_utc_read', 'attendance_state')
+READ_FIELDS = ('read_at_utc', 'read_url', 'for_match_key', 'kickoff_utc_read', 'attendance_state',
+               'referee_reread_before_kickoff')
 
 
 def parse_page(html):
@@ -390,6 +391,52 @@ def new_targets(pages, centre_rows, now=None):
     return {mid: rec for mid, rec in out.items() if mid not in collisions}
 
 
+# ---- the page that said "no referee" gets one more look before the match --------------------------------
+# Owner 2026-12-13 (parent): a page that answered "no referee" was re-read only when its own stamp passed
+# `--max-age-days` (two days), and the one rule that read it again did so AFTER kickoff - which is too late, because
+# a referee is announced before the match, not after it. Measured that day on the served centre: of the seven
+# fixtures inside the 72-hour window with no referee, five had had their page read and the page named nobody, and
+# those reads were three to thirty-seven hours old - the next read was due after kickoff or not at all.
+#
+# So a page whose row says `page_has_no_referee` is read once more when its kickoff is between two and six hours
+# away, and only then: the window is where an announcement lands. One read per match in that window - the page
+# records `referee_reread_before_kickoff` - so a page that answers "no referee" again is not asked a third time
+# before the same match.
+REFEREE_REREAD_WINDOW_HOURS = (2, 6)
+
+
+def referee_rereads(pages, centre_rows, now):
+    """{page id: row} for the pages due one pre-kickoff re-read because their fixture still has no referee."""
+    low, high = REFEREE_REREAD_WINDOW_HOURS
+    out = {}
+    for rec in centre_rows or []:
+        if str(rec.get('referee_source_absent') or '') != 'page_has_no_referee':
+            continue
+        if (rec.get('referee_ar') or '').strip() or (rec.get('referee_latin') or '').strip():
+            continue
+        at = parse_at(rec.get('kickoff_utc'))
+        if not at:
+            continue
+        hours = (at - now).total_seconds() / 3600.0
+        if not (low <= hours <= high):
+            continue
+        mid = row_named_match_id(rec)
+        if not mid:
+            # measured 2026-12-13: none of the rows that said page_has_no_referee carried a source_url, so the id
+            # the row names is empty for exactly the rows this rule is for. The page already records the fixture it
+            # was read for, so the page is found by that instead of by a url the row does not hold.
+            for pid, page in pages.items():
+                if isinstance(page, dict) and page.get('for_match_key') == rec.get('match_key'):
+                    mid = str(pid)
+                    break
+        if not mid or str(mid) not in pages:
+            continue
+        if (pages.get(str(mid)) or {}).get('referee_reread_before_kickoff'):
+            continue
+        out[str(mid)] = rec
+    return out
+
+
 GMT_STAMP = re.compile(r'\b[A-Z][a-z]{2}, (\d{1,2}) ([A-Z][a-z]{2}) (\d{4}) (\d\d):(\d\d):(\d\d) GMT')
 
 
@@ -422,13 +469,15 @@ def main():
         return 2
     centre = (load(CENTRE, {}) or {}).get('matches') or []
     fresh = new_targets(pages, centre, now=datetime.datetime.utcnow())
+    # the pages that said "no referee" and whose match is two to six hours away: one more read, before kickoff
+    rereads = referee_rereads(pages, centre, datetime.datetime.utcnow())
     # a fixture whose own row names the page, so `--pages <id>` can read one the centre never mapped
     by_page = pages_the_rows_name((load(MC, {}) or {}).get('matches') or [])
-    todo = args.pages or (sorted(fresh) + targets_in_order(pages, centre, args.max_age_days))
+    todo = args.pages or (sorted(rereads) + sorted(fresh) + targets_in_order(pages, centre, args.max_age_days))
     if args.limit:
         todo = todo[:args.limit]
-    print('pages in the file: %d | stale: %d | reading this run: %d | delay %.1fs'
-          % (len(pages), len(targets_in_order(pages, centre, args.max_age_days)), len(todo), args.delay))
+    print('pages in the file: %d | stale: %d | no-referee re-reads due: %d | reading this run: %d | delay %.1fs'
+          % (len(pages), len(targets_in_order(pages, centre, args.max_age_days)), len(rereads), len(todo), args.delay))
     if args.dry_run:
         print('would read: %s' % ' '.join(todo[:40]))
         return 0
@@ -505,6 +554,11 @@ def main():
         ok += 1
         pages[pid] = next_page(pages.get(pid), got, now_utc(), URL % pid)
         page = pages[pid]
+        if str(pid) in rereads:
+            # read once in the window. Whether it named a referee or not, it is not asked again before this match.
+            page['referee_reread_before_kickoff'] = page['read_at_utc']
+            if not (page.get('referee') or '').strip():
+                print('  %s -> still no referee in the pre-kickoff re-read' % pid)
         _row = fresh.get(str(pid)) or by_page.get(str(pid)) or {}
         _key = page.get('for_match_key') or _row.get('match_key')
         if _key:

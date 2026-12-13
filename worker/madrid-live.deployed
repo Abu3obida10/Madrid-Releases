@@ -1,4 +1,4 @@
---1852858097bdae0617c8c1f5b6a35506ff5550cc16602879fc7ddcba1612
+--6130a4a1ec831ba60094ceacfbd27106157a0ae2ef5d5c7cb7b643f5273b
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -102,7 +102,7 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---1852858097bdae0617c8c1f5b6a35506ff5550cc16602879fc7ddcba1612
+--6130a4a1ec831ba60094ceacfbd27106157a0ae2ef5d5c7cb7b643f5273b
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -224,7 +224,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---1852858097bdae0617c8c1f5b6a35506ff5550cc16602879fc7ddcba1612
+--6130a4a1ec831ba60094ceacfbd27106157a0ae2ef5d5c7cb7b643f5273b
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -307,7 +307,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---1852858097bdae0617c8c1f5b6a35506ff5550cc16602879fc7ddcba1612
+--6130a4a1ec831ba60094ceacfbd27106157a0ae2ef5d5c7cb7b643f5273b
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -378,11 +378,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---1852858097bdae0617c8c1f5b6a35506ff5550cc16602879fc7ddcba1612
+--6130a4a1ec831ba60094ceacfbd27106157a0ae2ef5d5c7cb7b643f5273b
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---1852858097bdae0617c8c1f5b6a35506ff5550cc16602879fc7ddcba1612
+--6130a4a1ec831ba60094ceacfbd27106157a0ae2ef5d5c7cb7b643f5273b
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -641,7 +641,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-13T13:35Z#range-this-st+player-id+xw-door';
+const BUILD='2026-12-13T13:40Z#delayed-unknown-not-live';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
@@ -911,6 +911,7 @@ export class Hub{
         __r.live_read_age_min=(__age==null?null:Math.round(__age)); __r.kickoff_age_min=(__kAge==null?null:Math.round(__kAge));
         __r.stale_status_was=__r.status;
         __r.status='unknown'; __r.status_source=(__byKick?'kickoff_age_guard':'stale_guard'); __r.minute=null; __r.minute_text=null; __r.stale=true;
+        __r.status_note=(__byKick?(__kAge>=KICKOFF_AGE_UNKNOWN_MIN?('kickoff '+Math.round(__kAge)+' min ago, no read that moved it'):('kickoff '+Math.round(__kAge)+' min ago, last read '+Math.round(__age==null?0:__age)+' min ago')):__r.status_note);
         __r.status_text=(__byKick?KICKOFF_AGE_UNKNOWN_TEXT:'غير معروف — آخر قراءة أقدم من '+LIVE_READ_MAX_MIN+' دقيقة');
         __g.stale_live++; if(__byKick) __g.kick_live=(__g.kick_live||0)+1;
         if(__g.keys.length<10) __g.keys.push(__k+' @'+(__age==null?'?':Math.round(__age))+'m ko'+(__kAge==null?'?':Math.round(__kAge))+'m'); }
@@ -1029,7 +1030,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const rows=[];
     for(const k of Object.keys(ms)){
       const t=ms[k]; if(!t) continue;
-      if(!mlLiveTick(t)||mlDelayedTick(t)) continue;
+      /* 2026-12-13 (todo-01M9DHCHEB9DXB8GMWYDGNDTJG): UNKNOWN is not "not final yet", it is "we do not know", and
+         mlLiveTick only excludes the final words. Measured before this line: a row the kickoff-age guard had turned
+         UNKNOWN still came out of the digest as a live row (liveDigest count 1 for one UNKNOWN row). */
+      if(!mlLiveTick(t)||mlDelayedTick(t)||String(t.status||'').toUpperCase()==='UNKNOWN') continue;
       const pu=(t.score_state==='penalties_unknown');
       rows.push({key:k,status:'live',
         score_home:(pu?null:(t.home_goals==null?null:t.home_goals)),
@@ -1209,10 +1213,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         const hasData=(t.minute!=null||t.minute_text!=null)&&t.home_goals!=null&&t.away_goals!=null;
         const dly=mlDelayedTick(t)&&!hasData;
         const fin=ML_FINAL.has(stw)&&t.home_goals!=null&&t.away_goals!=null&&!hasData;
-        const live=hasData||(!dly&&mlLiveTick(t));
+        const live=hasData||(!dly&&mlLiveTick(t)&&stw!=='UNKNOWN');
         const at=new Date(now).toISOString();
         rows.push({match_key:k,ys_match_id:null,date:k.slice(0,10),kickoff_utc:ko,home_ar:nm,away_ar:aw,
-          competition_ar:c.competition||c.competition_ar||null,status:live?'live':(fin?'finished':'scheduled'),
+          competition_ar:c.competition||c.competition_ar||null,status:live?'live':(fin?'finished':(stw==='UNKNOWN'?'unknown':'scheduled')),
           status_note:dly?'delayed':((live||fin)?null:('source status: '+(t.status||'unknown'))),
           status_source_word:(t.status==null?null:String(t.status)),
           ticks_status:t.status||null,ticks_status_text:t.status_text||null,
@@ -3383,4 +3387,4 @@ async function liveRoutes(req, env, u) {
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
---1852858097bdae0617c8c1f5b6a35506ff5550cc16602879fc7ddcba1612--
+--6130a4a1ec831ba60094ceacfbd27106157a0ae2ef5d5c7cb7b643f5273b--

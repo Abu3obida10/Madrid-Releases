@@ -50,4 +50,38 @@ const build = (m) => {
   assert.equal(r.home_goals_invalid, -1);
   assert.ok(st.err.some((e) => e.ch === 'range'), 'the invalid score is logged');
 }
-console.log('worker smoke: 2 cases pass');
+
+// 3. a delayed row does not freeze for ever: past the kickoff window it is unknown, not delayed
+const koKey = (minAgo) => {
+  const d = new Date(now - minAgo * 60e3);
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}|${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}|ys:1|ys:2`;
+};
+{
+  const k = koKey(250);
+  const { out } = build({ [k]: row({ status: 'DELAYED', status365: 'DELAYED', status365_text: 'Delayed',
+    minute: null, minute_text: null, minute_at: now - 250 * 60e3, h: null, a: null, lastSeenAt: now - 240 * 60e3 }) });
+  const r = out.matches[k];
+  assert.equal(String(r.status).toLowerCase(), 'unknown',
+    'a row still saying delayed 250 min after kickoff must not stay delayed');
+}
+// 4. a genuinely delayed row inside the window keeps saying delayed
+{
+  const k = koKey(20);
+  const { out } = build({ [k]: row({ status: 'DELAYED', status365: 'DELAYED', status365_text: 'Delayed',
+    minute: null, minute_text: null, minute_at: now - 20 * 60e3, h: null, a: null, lastSeenAt: now - 60e3 }) });
+  const r = out.matches[k];
+  assert.equal(String(r.status).toUpperCase(), 'DELAYED', '20 min after kickoff the row is still delayed');
+}
+
+// 5. a row whose status is UNKNOWN is not a live row: it must not reach the live digest or a channel-added row
+{
+  const k = koKey(250);
+  const inst = Object.create(Hub.prototype);
+  inst.st = { m: { [k]: row({ status: 'UNKNOWN', status365: 'UNKNOWN', minute: null, minute_text: null,
+    minute_at: now - 250 * 60e3, h: null, a: null, lastSeenAt: now - 240 * 60e3 }) },
+    off: {}, fx: [], ok: { s: { at: now } }, s365: {}, lsFields: {}, pinEv: {}, ysu: {}, err: [], ver: 0 };
+  const d = inst.liveDigest(now);
+  assert.equal(d.count, 0, 'an UNKNOWN row is not in play');
+}
+console.log('worker smoke: 5 cases pass');

@@ -7871,6 +7871,69 @@ def _hours_between(stamp, read):
     return (b - a).total_seconds() / 3600.0
 
 
+def referee_has_page_source(prov):
+    """A label or a review date is not a timestamped source-page read."""
+    if not isinstance(prov, dict) or not str(prov.get('source') or '').strip():
+        return False
+    url = str(prov.get('source_url') or '')
+    if prov.get('name_source') == 'generated' or prov.get('name_ar_source') in (
+            'generated', 'reviewed_transliteration') or prov.get('value_source_banned_host'):
+        return False
+    if not re.match(r'^https?://[^/\s]+(?:/|$)', url) or publish_guard.is_banned_source(url):
+        return False
+    try:
+        return dt.datetime.fromisoformat(str(prov.get('read_at_utc') or '').replace('Z', '+00:00')).tzinfo is not None
+    except ValueError:
+        return False
+
+
+def settle_referee_source_contract(doc, previous_rows):
+    """Keep unverifiable legacy names labelled unknown; never introduce a new one."""
+    prior = {r['match_key']: r for r in previous_rows or [] if r.get('match_key')}
+    sourced = total = 0
+    for r in doc.get('matches') or []:
+        old = prior.get(r.get('match_key')) or {}
+        legacy = str(old.get('referee_ar') or '').strip()
+        name = str(r.get('referee_ar') or '').strip()
+        prov = r.get('referee_ar_provenance') or {}
+        if name and referee_has_page_source(prov):
+            sourced += 1
+            total += 1
+            continue
+        dropped = r.get('referee_dropped') or {}
+        old_prov = old.get('referee_ar_provenance') or {}
+        if (legacy and not referee_has_page_source(old_prov)
+                and old_prov.get('name_source') != 'generated'
+                and old_prov.get('name_ar_source') != 'generated'
+                and not old.get('referee_generated_kept')
+                and (name == legacy or (not name and dropped.get('value') == legacy
+                                        and dropped.get('reason') == REFEREE_ABSENT_REMOVED))):
+            # Retain the audit record, not an unsupported claim about a read.
+            old_claim = dict(old_prov.get('previous_claim') or old_prov)
+            if old_claim == {'source': None}:
+                old_claim = {}
+            r['referee_ar'] = legacy
+            r['referee_ar_provenance'] = {'source': None}
+            if old_claim:
+                r['referee_ar_provenance']['previous_claim'] = old_claim
+            r['referee_ar_witness'] = 'unknown'
+            r.pop('referee_ar_absent', None)
+            r.pop('referee_ar_absent_reason', None)
+            _clear_absent(r, 'referee_ar')
+            total += 1
+        elif name:
+            r['referee_dropped'] = {'value': name, 'reason': REFEREE_ABSENT_REMOVED,
+                                    'provenance': dict(prov)}
+            r['referee_ar'] = None
+            r['referee_ar_provenance'] = {'source': None}
+            r.pop('referee_ar_witness', None)
+            r['referee_ar_absent'] = REFEREE_LATIN_ONLY if r.get('referee_latin') else REFEREE_ABSENT_REMOVED
+            r['referee_ar_absent_reason'] = 'name_not_witnessed'
+    doc['referee_with_source'] = sourced
+    doc['referee_total'] = total
+    return sourced, total
+
+
 def settle_referee_reading(doc, stamp=None):
     """The Arabic referee stays on the row and says how old its reading is (parent 2026-12-10, third patch).
 
@@ -8714,6 +8777,8 @@ def main(argv=None):
         if rec['kickoff_passed_s']:
             _passed += 1
     print('kickoff passed: %d row(s) carry kickoff_passed_s' % _passed)
+    _ref_src, _ref_total = settle_referee_source_contract(doc, prev_doc.get('matches'))
+    print('referee_with_source=%d referee_total=%d' % (_ref_src, _ref_total))
     _vc = attach_value_ages(doc['matches'], _stamp_now)
     for _f in ('commentator', 'referee', 'stadium'):
         print('value age %-11s fresh %-3d stale %-3d stored %-3d missing %d'
@@ -8728,7 +8793,8 @@ def main(argv=None):
     # held[] is rebuilt by every build, so the file has to be written when the record
     # changes even if no match row did - otherwise a stale record survives every run that has no other news.
     if before == after and json.dumps(prev_doc.get('held') or [], ensure_ascii=False, sort_keys=True) == \
-            json.dumps(doc.get('held') or [], ensure_ascii=False, sort_keys=True):
+            json.dumps(doc.get('held') or [], ensure_ascii=False, sort_keys=True) and \
+            all(prev_doc.get(k) == doc.get(k) for k in ('referee_with_source', 'referee_total')):
         print('no content change: file left alone')
         return 0
 

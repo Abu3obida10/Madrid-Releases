@@ -3007,6 +3007,59 @@ def apply_announced_commentators(rows, path=None):
     return filled
 
 
+def take_a_score_the_document_derived_from_its_goals(rows, details_dir=None):
+    """A row whose score the centre could not prove takes the score its document read off its own goal list.
+
+    Owner 2026-12-13 (parent): 6 finished matches published `score: null` and 3 of them had a document that states
+    the score from its own goals (`score_state: from_goals`). A finished match with null on the card is a screen
+    defect the reader sees; the document's number is arithmetic on rows it publishes, and it says so.
+
+    Only a document that derives the number from its goals is taken - never a document's own unproven value - and
+    the row records `score_source: goals_derived` with the document it came from. Returns how many rows took one.
+    """
+    directory = details_dir or DETAILS
+    if not isinstance(rows, list) or not os.path.isdir(directory):
+        return 0
+    by_key = {}
+    for fn in os.listdir(directory):
+        m = DETAIL_NAME.match(fn)
+        if not m:
+            continue
+        y, mo, d, hh, mm, a, b = m.groups()
+        by_key['%s-%s-%s|%s:%s|ys:%s|ys:%s' % (y, mo, d, hh, mm, a, b)] = fn
+    taken = 0
+    for rec in rows:
+        if not isinstance(rec, dict) or rec.get('score_home') is not None:
+            continue
+        fn = by_key.get(str(rec.get('match_key') or ''))
+        if not fn:
+            continue
+        try:
+            with open(os.path.join(directory, fn), encoding='utf-8') as f:
+                doc = json.load(f)
+        except Exception:  # noqa: BLE001 - an unreadable document is no evidence, not a failed build
+            continue
+        if doc.get('match_key') != rec.get('match_key'):
+            continue
+        score = doc.get('score')
+        if not isinstance(score, dict) or score.get('score_state') != 'from_goals':
+            continue
+        home, away = score.get('home'), score.get('away')
+        if home is None or away is None:
+            continue
+        rec['score_home'] = int(home)
+        rec['score_away'] = int(away)
+        rec['score'] = {'home': int(home), 'away': int(away)}
+        rec['score_source'] = 'goals_derived'
+        rec['score_source_document'] = {'match_key': doc.get('match_key'), 'file': fn,
+                                        'score_state': 'from_goals',
+                                        'why': ('the centre could prove no score for this fixture and its document '
+                                                'states one from the goal list it publishes')}
+        rec.pop('score_absent', None)
+        taken += 1
+    return taken
+
+
 def drop_an_unverified_score_from_the_centre(rows):
     """A score nobody can prove is not published as a number, on the centre either.
 
@@ -7512,6 +7565,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     apply_announced_commentators(out)
     annotate_score_read(out)
     drop_an_unverified_score_from_the_centre(out)
+    _goals_derived = take_a_score_the_document_derived_from_its_goals(out)
+    if _goals_derived:
+        print("a score read off the document's own goal list taken by the centre: %d" % _goals_derived)
     annotate_goals_state(out, page_keys=load_filgoal_page_keys())
     annotate_score_verification(out)
     annotate_score_source_state(out)

@@ -1279,6 +1279,68 @@ the 0-0 the centre holds.
 """
 
 
+# The reasons that say "this build has no goal list", which is the only case the centre may fill. A list withheld
+# because it contradicts the score is not a gap, and neither is a 0-0.
+GOALS_ABSENT_REASONS_THE_CENTRE_MAY_FILL = frozenset((
+    'unverified_final_goals', 'scored_match_without_goal_list', 'goals_missing', 'source_does_not_cover',
+    'goals_published_in_centre'))
+
+
+def goals_from_the_centre(doc, centre_row):
+    """The goal list the centre publishes, when this document has none and the gap is ours.
+
+    Owner 2026-12-13 (parent): 32 finished matches carried a score and an empty goal list, and 31 of them had the
+    scorers in `match_center.json` all along - the card named the scorers while the details page opened an empty
+    block. A block does not close because another block's data is missing, and an empty list beside a score is the
+    worst of the two: the reader cannot tell "nobody scored" from "we lost the list".
+
+    The rows are copied from the centre with the centre's own fields, and the document says where they came from
+    (`goals_source`) and why its own list was empty. Measured on the served set that day: 32 such documents, 31 of
+    them filled from the centre, 1 with no scorers anywhere.
+
+    Returns the number of rows taken.
+    """
+    if not isinstance(doc, dict) or doc.get('goals'):
+        return 0
+    if not isinstance(centre_row, dict):
+        return 0
+    absent = doc.get('absent') if isinstance(doc.get('absent'), dict) else {}
+    reason = str(absent.get('goals') or '').split(':', 1)[0].strip()
+    if reason and reason not in GOALS_ABSENT_REASONS_THE_CENTRE_MAY_FILL:
+        return 0
+    sc = centre_row.get('scorers')
+    if not isinstance(sc, dict):
+        return 0
+    rows = []
+    for side in ('home', 'away'):
+        for s in sc.get(side) or []:
+            if not isinstance(s, dict):
+                continue
+            kind = str(s.get('type') or 'goal')
+            if kind not in ('goal', 'penalty_goal', 'own_goal'):
+                continue
+            name = s.get('player')
+            if not name:
+                continue
+            rows.append({'minute': s.get('minute'), 'team': side, 'player_ar': name,
+                         'player_script': name_script.script_of(name),
+                         'player_photo': s.get('photo'), 'type': kind, 'assist_ar': None,
+                         'assist_script': None, 'state': s.get('state'), 'source_urls': []})
+    if not rows:
+        return 0
+    doc['goals'] = rows
+    doc['goals_source'] = {
+        'source': 'match_center.json',
+        'why': ('this document read no goal list for the fixture and the centre publishes %d, so the list the card '
+                'already draws is the one the details page draws' % len(rows)),
+        'rows': len(rows), 'document_reason': reason or None}
+    if isinstance(doc.get('absent'), dict):
+        doc['absent'].pop('goals', None)
+    if isinstance(doc.get('absent_reason'), dict):
+        doc['absent_reason'].pop('goals', None)
+    return len(rows)
+
+
 def score_from_the_goals(doc, centre_row):
     """The score the document's own goal list states, when the row it is published under states none.
 
@@ -11567,6 +11629,9 @@ def main():
         # reached the screen. A head-to-head that says where its rows came from and not which page is the one
         # question a reader asks of it, so the two fields are filled here and nothing else about the block moves.
         if carry_h2h_provenance(_doc, (h2h or {}).get(_mk)):
+            cleared += 1
+        _goals_filled = goals_from_the_centre(_doc, _centre_by_key.get(_mk))
+        if _goals_filled:
             cleared += 1
         _score_verdict = drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
         if _score_verdict == 'dropped':

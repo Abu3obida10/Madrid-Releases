@@ -9163,6 +9163,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # 2026-12-13 (parent): the file is written from source reads and carried only `updated_at`, which is derived
     # from the content and can stand still for hours while nothing new is read. `last_read_at` is the newest read a
     # row in this file stands on, written by the one function that owns the read clock.
+    _age = stamp_status_age(out)
+    print('status_as_of: stamped %d row(s), %d with a written reason' % (_age['stamped'], _age['absent']))
     feed_stamp.stamp_read_clock(doc, newest_read(out))
     # the marker is derived from the content, not from the clock. It used to be the build
     # second, so two different files written in the same second carried the same stamp - which is how a served
@@ -9207,6 +9209,37 @@ def _ts(value):
         return dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
     except (TypeError, ValueError):
         return None
+
+
+# 2026-12-14 (parent 14:12 Cairo): the published status had no age. `score.as_of` says when the score was read and
+# `status_as_of` was not written at all - the served centre carried the key on 0 of 859 rows, so a screen could not
+# tell a status read a minute ago from one read five days ago, and «طازة» and «قديم» looked the same. The stamp is the
+# read that produced the status, in the same ISO shape as `score.as_of`; a row with no read behind it publishes
+# `null` AND a written reason, never a guess and never the build clock.
+STATUS_AGE_FIELDS = ('channel_state_read_at', 'read_at_utc', 'score_read_at_utc')
+
+
+def stamp_status_age(rows):
+    """`status_as_of` on every row, from the read that stated the status, plus the reason when there is none."""
+    stamped = absent = 0
+    for rec in rows or []:
+        if not isinstance(rec, dict):
+            continue
+        for field in STATUS_AGE_FIELDS:
+            value = rec.get(field)
+            if isinstance(value, str) and value.strip():
+                rec['status_as_of'] = value
+                rec['status_as_of_source'] = field
+                rec.pop('status_as_of_absent', None)
+                stamped += 1
+                break
+        else:
+            rec['status_as_of'] = None
+            rec['status_as_of_absent'] = (
+                'no_read_stamped_this_row: none of %s carries a time on this row, so the status it publishes has '
+                'no «since when»; the build clock is not used for it' % ', '.join(STATUS_AGE_FIELDS))
+            absent += 1
+    return {'stamped': stamped, 'absent': absent}
 
 
 def newest_read(rows):

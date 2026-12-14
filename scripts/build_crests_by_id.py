@@ -58,11 +58,11 @@ def by_id(rows):
     return out
 
 
-def build(source, published, stamp=None):
+def build(source, published, stamp=None, probe=None):
     """The new crests_by_id document: (document, report). Never drops an id, never invents a crest."""
     stamp = stamp or now_utc()
     old = by_id((published or {}).get('teams'))
-    rows, kept, updated, added, inherited, differed = [], 0, 0, 0, 0, 0
+    rows, kept, updated, added, inherited, differed, replaced = [], 0, 0, 0, 0, 0, 0
     seen = set()
     for tid, row in sorted(by_id((source or {}).get('teams')).items()):
         crest = str(row.get('crest') or '').strip()
@@ -79,9 +79,26 @@ def build(source, published, stamp=None):
             # instead of discovering the swap on a card.
             entry = dict(was)
             if str(was.get('crest') or '').strip() != crest:
-                entry['crest_catalogue'] = crest
-                entry['crest_state'] = 'published_kept_catalogue_differs'
                 differed += 1
+                entry['crest_catalogue'] = crest
+                if probe is not None and not entry.get('crest_probe'):
+                    # 2026-12-14 (parent 13:59 Cairo): what matters is that the logo LOADS, not which host it came
+                    # from. A published url that answers 200 with image bytes stays; one that 404s, is blocked or
+                    # returns nothing is replaced by the catalogue's, and the dead url stays on the entry so the
+                    # swap is auditable. The probe is recorded, so a later run does not re-probe what it already
+                    # answered unless the url itself changes.
+                    verdict = probe(entry['crest'])
+                    entry['crest_probe'] = verdict
+                    if not verdict.get('ok'):
+                        entry['crest_dead'] = entry['crest']
+                        entry['crest'] = crest
+                        entry['crest_source'] = (was.get('crest_source') or '') + ' replaced: published url did not load'
+                        entry['crest_state'] = 'replaced_dead_published_url'
+                        replaced += 1
+                    else:
+                        entry['crest_state'] = 'published_kept_catalogue_differs'
+                else:
+                    entry['crest_state'] = 'published_kept_catalogue_differs'
             rows.append(entry)
             kept += 1
             continue
@@ -119,14 +136,35 @@ def build(source, published, stamp=None):
         'teams': rows,
     }
     report = {'count': len(rows), 'kept': kept, 'updated': updated, 'added': added, 'inherited': inherited,
-              'catalogue_differs': differed, 'checked_at': stamp}
+              'catalogue_differs': differed, 'replaced_dead': replaced, 'checked_at': stamp}
     return doc, report
+
+
+
+def probe_crest(url, timeout=20):
+    """{'ok': bool, 'status': int|None, 'at': stamp} for one crest url: a 200 with bytes that are an image."""
+    import urllib.error
+    import urllib.request
+    at = now_utc()
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (compatible; madrid-feed/1.0)'})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            head = r.read(2048)
+            ctype = (r.headers.get('content-type') or '').lower()
+            path = url.lower().split('?')[0]
+            ok = (r.status == 200 and len(head) > 0
+                  and ('image' in ctype or path.endswith(('.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif'))))
+            return {'ok': bool(ok), 'status': r.status, 'content_type': ctype[:40], 'bytes_read': len(head), 'at': at}
+    except Exception as exc:  # noqa: BLE001 - a dead url is a verdict, not a crash
+        return {'ok': False, 'status': None, 'error': '%s: %s' % (type(exc).__name__, str(exc)[:60]), 'at': at}
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--probe', action='store_true',
+                    help='load every published crest url the catalogue disagrees with, and replace the dead ones')
     ap.add_argument('--source', default=SOURCE)
     ap.add_argument('--out', default=OUT)
     a = ap.parse_args(argv)
@@ -135,9 +173,10 @@ def main(argv=None):
         return 2
     source = json.load(open(a.source, encoding='utf-8'))
     published = json.load(open(a.out, encoding='utf-8')) if os.path.exists(a.out) else {}
-    doc, rep = build(source, published)
+    doc, rep = build(source, published, probe=probe_crest if a.probe else None)
     print('crests_by_id: %(count)d team(s) - kept %(kept)d (of which %(catalogue_differs)d where the catalogue '
-          'disagrees), added %(added)d, inherited %(inherited)d' % rep)
+          'disagrees, %(replaced_dead)d replaced because the published url did not load), added %(added)d, '
+          'inherited %(inherited)d' % rep)
     body = json.dumps(doc, ensure_ascii=False, indent=1) + '\n'
     if a.check:
         current = open(a.out, encoding='utf-8').read() if os.path.exists(a.out) else ''

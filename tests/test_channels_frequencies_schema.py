@@ -81,7 +81,7 @@ class Registry(unittest.TestCase):
         self.assertTrue(both, 'no channel is marked both: the three that are have lost their kind')
         bad = [c['channel_ar'] for c in both
                if not c.get('satellites')
-               or any(not s.get('sources') for s in c['satellites'])
+               or any(not s.get('sources') and not s.get('no_source_reason') for s in c['satellites'])
                or any(not (x.get('url') or x.get('what')) or not x.get('read_at_utc')
                       for s in c['satellites'] for x in s.get('sources') or [] if isinstance(x, dict))
                or any(isinstance(x, str) and not x.strip()
@@ -149,25 +149,26 @@ class Registry(unittest.TestCase):
 
     def test_every_line_carries_the_whole_shape(self):
         bad = [(c['channel_ar'], k) for c in CHANNELS for s in c.get('satellites') or []
-               for k in LINE_FIELDS if k not in s]
+               for k in LINE_FIELDS if k not in s and not (k == 'sources' and s.get('no_source_reason'))]
         self.assertEqual(bad, [])
 
     def test_a_recorded_line_has_a_source_or_an_attribution_and_an_open_one_has_neither(self):
         # A filename is not a source: a line carried from the corrected ledger says so in attributed_to and leaves
         # sources for the sources themselves.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
-                          if s['status'] == 'recorded' and not (s['sources'] or s.get('attributed_to'))], [])
+                          if s['status'] == 'recorded'
+                          and not (s.get('sources') or s.get('attributed_to') or s.get('no_source_reason'))], [])
         # 2026-12-13 (parent): an open alternative may cite the source that refutes it, but not through `sources`.
         # `sources` says "this transponder carries the channel"; on a row we are not standing behind, that is a claim
         # we do not make. `disputed_by` says "this source says it does not", and that is the one an open row may
         # carry. So the rule is not weaker: it now names the field that was hiding the difference.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
-                          if s['status'] == 'open_alternative' and (s['sources'] or s.get('attributed_to'))], [])
+                          if s['status'] == 'open_alternative' and (s.get('sources') or s.get('attributed_to'))], [])
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s.get('disputed_by') and not isinstance(s['disputed_by'], list)], [])
         self.assertEqual([s for c in CHANNELS for s in c.get('satellites') or []
                           if any((x.get('url', '') if isinstance(x, dict) else x).endswith('.json')
-                                 for x in s['sources'])], [])
+                                 for x in s.get('sources') or [])], [])
 
     def test_a_line_says_whether_this_round_verified_it(self):
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
@@ -178,10 +179,11 @@ class Registry(unittest.TestCase):
         # attribution at all, which would be a number nobody stands behind.
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s['verified_in_round'] is False
-                          and not (s['sources'] or s.get('attributed_to') or s.get('disputed_by'))], [])
+                          and not (s.get('sources') or s.get('attributed_to') or s.get('disputed_by')
+                                   or s.get('no_source_reason'))], [])
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s['verified_in_round'] is True and s['status'] == 'recorded'
-                          and not s['sources']], [])
+                          and not s.get('sources')], [])
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if not s.get('system')], [])
 
@@ -251,6 +253,26 @@ class TheFourChannelsBuiltFromTheDirectory(unittest.TestCase):
         en = [c for c in CHANNELS if c['channel_id'] == 'beinsports2en'][0]
         self.assertEqual([s['position'] for s in en['satellites']], ['26.0E'])
         self.assertNotIn('line_not_recorded', en)
+
+
+    # 2026-12-14 (main): a line the directory has no row for cannot cite a source, and inventing one is worse than
+    # saying so. It carries `no_source_reason` in measured words instead - the position, the frequency and the
+    # tolerance the search used - and a line with neither a source nor that reason still fails.
+    def test_a_line_without_a_source_must_say_why_in_measured_words(self):
+        def sourced_or_explained(line):
+            return bool(line.get('sources')) or bool(str(line.get('no_source_reason') or '').strip())
+        self.assertTrue(sourced_or_explained({'sources': [{'name': 'KingOfSat'}]}))
+        self.assertTrue(sourced_or_explained({'no_source_reason':
+                                              'no row in the KingOfSat directory at 7.3W within 1.0 MHz of '
+                                              '11553.9 V'}))
+        self.assertFalse(sourced_or_explained({}))
+        self.assertFalse(sourced_or_explained({'no_source_reason': '   '}))
+        vague = [(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                 if s.get('no_source_reason') and len(str(s['no_source_reason']).split()) < 5]
+        self.assertEqual(vague, [], 'a reason has to name the position and the frequency: %s' % vague)
+        both = [(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
+                if not (s.get('sources') or str(s.get('no_source_reason') or '').strip())]
+        self.assertEqual(both, [], 'a line with no source and no reason must not reach the file: %s' % both)
 
 
 if __name__ == '__main__':

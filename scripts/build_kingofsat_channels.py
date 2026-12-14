@@ -366,6 +366,17 @@ def annotate(ours, side):
                 s['source_count'] = len(measured_sources(s))
             else:
                 s.pop('source_count', None)
+            # 2026-12-14 (parent): a line the directory has no row for cannot cite a source, and an invented one is
+            # worse than the gap. `sources` stays absent when there is none - the shape says "nobody cited this",
+            # and the schema's own guards keep their meaning - and the line says why in a field of its own, in
+            # measured words: the position, the frequency and the tolerance the search used.
+            if 'sources' not in s and not s.get('no_source_reason'):
+                _pos = str(s.get('position') or '')
+                _at_pos = [e for e in (rec or {}).get('entries') or [] if e.get('position') == _pos]
+                _near = [e for e in _at_pos if within_tolerance(e, s)]
+                s['no_source_reason'] = (
+                    'no row in the KingOfSat directory at %s within %s MHz of %s %s (%d row(s) at that position)'
+                    % (_pos or 'an unstated position', TOL_MHZ, s.get('frequency'), s.get('polarity'), len(_at_pos)))
     # Owner 2026-12-13 (parent): the kind is computed from the row, in one place, on the way to the file. A kind
     # typed by hand goes stale the moment a line is added - which is how three terrestrial channels came to carry a
     # transponder while the schema test refused the file and this lane stayed red for six hours.

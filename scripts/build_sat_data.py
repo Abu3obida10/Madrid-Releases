@@ -256,7 +256,9 @@ def build(raw_files, now):
             lines = [x for x in (c.get('satellites') or []) if x.get('frequency')]
             if lines:
                 reg[c['channel_id']] = {'channel_ar': c.get('channel_ar'), 'lines': len(lines),
-                                        'statuses': sorted({x.get('status') for x in lines if x.get('status')})}
+                                        'statuses': sorted({x.get('status') for x in lines if x.get('status')}),
+                                        'detail': [{'frequency': x.get('frequency'), 'position': pos_label(x.get('position')),
+                                                    'polarity': x.get('polarity')} for x in lines]}
     for ch in channels.values():
         r = reg.get(ch['id'])
         if r:
@@ -270,6 +272,48 @@ def build(raw_files, now):
             ch['status'] = 'unverified'
             ch['evidence'] = ('channel_sat_map.json only: channels_frequencies.json carries no row with a '
                               'frequency for this channel, so the capture is all this row has')
+    # 2026-12-14 (parent 23:08): one transponder per (channel, satellite). A second line on a DIFFERENT satellite is
+    # a real fact and stays; a second one on the SAME satellite drew one channel twice in the channel window - `onsport`
+    # carried 11977 and 12015 at 7.0W and the phone showed both, because `channel_merge.py` copies every transponder
+    # this file holds. The registry is the source of truth for a channel it carries: its own line wins, then the
+    # capture's default, then the first. What is dropped is kept on the row in `dropped_transponders`, never lost.
+    for ch in channels.values():
+        rows = [x for x in ch['satellites'] if x.get('frequency_mhz')]
+        if len(rows) < 2:
+            continue
+        wanted = {d['position']: d for d in (reg.get(ch['id'], {}).get('detail') or []) if d.get('position')}
+        by_pos, dropped = {}, []
+        for x in rows:
+            pos = x.get('position')
+            if pos not in by_pos:
+                by_pos[pos] = x
+                continue
+            keep = by_pos[pos]
+            want = wanted.get(pos)
+            def score(y):
+                s = 1 if y.get('is_default') else 0
+                if want and abs(float(y.get('frequency_mhz')) - float(want['frequency'] or 0)) <= 2:
+                    s += 2
+                    if str(y.get('polarity') or '').upper() == str(want.get('polarity') or '').upper():
+                        s += 1
+                return s
+            if score(x) > score(keep):
+                dropped.append(keep)
+                by_pos[pos] = x
+            else:
+                dropped.append(x)
+        if dropped:
+            ch['satellites'] = [x for x in ch['satellites'] if x not in dropped]
+            ch['dropped_transponders'] = [{'frequency_mhz': x.get('frequency_mhz'), 'position': x.get('position'),
+                                            'polarity': x.get('polarity'), 'why': 'a second transponder on the same satellite'}
+                                           for x in dropped]
+            if ch.get('default_transponder_id') not in [x.get('transponder_id') for x in ch['satellites']]:
+                d = [x for x in ch['satellites'] if x.get('frequency_mhz')] or ch['satellites']
+                if d:
+                    ch['default_transponder_id'] = d[0].get('transponder_id')
+                    for x in ch['satellites']:
+                        x['is_default'] = x is d[0]
+
     coverage = {
         'satellites': len(sats),
         'transponders': len(tps),

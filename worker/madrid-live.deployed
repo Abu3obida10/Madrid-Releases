@@ -524,7 +524,7 @@ function __detailGap(liveN,favLive){
 function __pinGate(rows,pinEv){
   const dropped=[];
   for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
-    const pe=(pinEv||{})[k]; if(!pe||pe.ok==='verified') continue;
+    const pe=(pinEv||{})[k]; if(!pe||pe.ok==='verified'){ if(typeof r.home_goals==='number'&&typeof r.away_goals==='number') r.score_known=true; continue; }
     /* 2026-12-14 (parent 14:28 Cairo): the gate is for the rows where a wrong number actually costs someone
        something - a match being played. A finished row's score was read from its own page; an old verdict on
        its pin does not make that score wrong, and blanking it throws a true number away to hide a stale stamp. */
@@ -535,12 +535,13 @@ function __pinGate(rows,pinEv){
        the row publishes it with score_confidence low and score_state pin_unverified, so the screen has a number
        and the row says what it is worth. A null score on a live match is an empty screen, not caution. */
     const __gs=(r.goals_meta&&r.goals_meta.score_from_sources)||null;
-    if(__gs&&Number.isFinite(Number(__gs.home))&&Number.isFinite(Number(__gs.away))){
-      r.home_goals=Number(__gs.home); r.away_goals=Number(__gs.away);
+    const __ev2=((Array.isArray(r.goals)&&r.goals.length>0)||((r.goals_meta&&r.goals_meta.sources_seen)||[]).length>0);
+    if(__gs&&__ev2&&Number.isFinite(Number(__gs.home))&&Number.isFinite(Number(__gs.away))){
+      r.home_goals=Number(__gs.home); r.away_goals=Number(__gs.away); r.score_known=true;
       r.score_source='goals_meta'; r.score_confidence='low'; r.score_state='pin_unverified';
       r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had,published_from:'goals_meta',confidence:'low'};
     } else {
-      r.home_goals=null; r.away_goals=null;
+      r.home_goals=null; r.away_goals=null; r.score_known=false;
       r.score_365_folded=null; r.score_365_state='pin_unverified';
       r.score_source=null; r.score_state='pin_unverified';
       r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had};
@@ -556,7 +557,8 @@ function __liveScoreGate(rows){
   for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
     if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())) continue;
     const gs=r.goals_meta&&r.goals_meta.score_from_sources; if(!gs) continue;
-    if(typeof r.home_goals!=='number'||typeof r.away_goals!=='number') missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null}); }
+    if(typeof r.home_goals!=='number'||typeof r.away_goals!=='number') missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null});
+    else if(r.score_known!==true) missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null,why:'number_without_score_known'}); }
   return missing;
 }
 function __rangeCheckRow(row,ch,st){
@@ -605,8 +607,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T21:42Z#59f5ca2d#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='59f5ca2d';
+const BUILD='2026-12-14T21:47Z#e36ea2de#f07d499bd#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='e36ea2de';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -930,13 +932,23 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
            is on build 527 watching live matches now; a null score is an empty screen, not caution. When the merge is the
            only witness the row says so: score_confidence low, score_source goals_meta, and the number is there. */
         if(ms[k].goals_meta&&ms[k].goals_meta.score_from_sources){ const __s=ms[k].goals_meta.score_from_sources;
-          if(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'){ ms[k].home_goals=__s.home; ms[k].away_goals=__s.away; ms[k].score_source='goals_meta'; ms[k].score_confidence='low'; } }
+          /* Owner 2026-12-14 (parent 23:47 Cairo): score_from_sources is {0,0} when the pool is empty, so writing it
+   unconditionally would move the lie from the row's default to the merge. The fill needs evidence: at least one
+   goal in the list or at least one source seen. Without evidence the row stays empty and says so. */
+const __ev=((Array.isArray(ms[k].goals)&&ms[k].goals.length>0)||((ms[k].goals_meta&&ms[k].goals_meta.sources_seen)||[]).length>0);
+if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number')){ ms[k].home_goals=__s.home; ms[k].away_goals=__s.away; ms[k].score_source='goals_meta'; ms[k].score_confidence='low'; ms[k].score_known=true; }
+else if(!__ev){ ms[k].score_known=(typeof ms[k].home_goals==='number'&&typeof ms[k].away_goals==='number'); } }
         ms[k].goals_meta={held:(__mg.held||[]).length,extra_goals:__mg.extra_goals,score_from_sources:__mg.score_from_sources,unnamed:__mg.unnamed,disputed:__mg.disputed,sources_seen:__mg.sources_seen}; } }
         /* Owner 2026-12-14 (parent 23:34 Cairo): this runs AFTER goals_meta is written, which is the whole point -
            the first version of this block sat above the assignment and could never fire. A live row publishes the
            score the merge computed; when the merge is the only witness the row says so. */
         if(ms[k].goals_meta&&ms[k].goals_meta.score_from_sources){ const __s=ms[k].goals_meta.score_from_sources;
-          if(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'){ ms[k].home_goals=__s.home; ms[k].away_goals=__s.away; ms[k].score_source='goals_meta'; ms[k].score_confidence='low'; } } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+          /* Owner 2026-12-14 (parent 23:47 Cairo): score_from_sources is {0,0} when the pool is empty, so writing it
+   unconditionally would move the lie from the row's default to the merge. The fill needs evidence: at least one
+   goal in the list or at least one source seen. Without evidence the row stays empty and says so. */
+const __ev=((Array.isArray(ms[k].goals)&&ms[k].goals.length>0)||((ms[k].goals_meta&&ms[k].goals_meta.sources_seen)||[]).length>0);
+if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number')){ ms[k].home_goals=__s.home; ms[k].away_goals=__s.away; ms[k].score_source='goals_meta'; ms[k].score_confidence='low'; ms[k].score_known=true; }
+else if(!__ev){ ms[k].score_known=(typeof ms[k].home_goals==='number'&&typeof ms[k].away_goals==='number'); } } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -982,7 +994,7 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
         score_365_folded:null,score_365_state:'absent',shootout:null,score_source:null,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
-        home_goals:0,away_goals:0,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
+        home_goals:null,away_goals:null,score_known:false,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
     /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>KICKOFF_AGE_UNKNOWN_MIN*60e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);}
     /* 2026-12-10 (parent 17:00Z): the app's freshness gate reads this file's build time, and the file is rebuilt on every
        request, so a match whose score stopped being read still looks live. A row's score is as old as the read behind it:

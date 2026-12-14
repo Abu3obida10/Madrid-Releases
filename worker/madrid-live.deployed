@@ -542,8 +542,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T14:04Z#f080b876#068cc577b#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='f080b876';
+const BUILD='2026-12-14T16:59Z#bbbb7ffc#8732f3c24#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='bbbb7ffc';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -2214,7 +2214,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        line when it trips, and nothing retries until the hour turns. */
     const __hr=Math.floor(t/3600e3);
     if(!st.detH||st.detH.h!==__hr){ st.detH={h:__hr,n:0}; st.detCapLogged=0; }
-    if(st.detH.n>=400){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({t:now,ch:'detail',e:'hourly detail cap 400 reached - detail reads stop until the hour turns'}); } return; }
+    if(st.detH.n>=2000){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
     if(st.active&&(st.lateStreak||0)>=2&&!liveN){ st.dstat=Object.assign(st.dstat||{},{breaker_at:new Date(t).toISOString(),breaker_gaps:st.lateGaps||null}); return; }
     /* 2026-12-13 (parent 05:56Z, REMOVED): this read `if(st.active&&sl<1800) return;` - sl is the age of the 365 LIST
        poll, and the list is polled every 5-10 s during a match, so the condition was always true while a match was
@@ -2223,8 +2223,26 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        lastSeenAt, so the row read stale after 180 s and the overlay called a live match finished. The per-match
        rotation below replaces it; the guard is gone on purpose, not by accident. */
     const q=st.enq; if(q&&q.length&&t-((q[0]&&q[0].q)||t)>15000){ await this.enrich365(); return; }
-    const c=this.detailCands(t)[0]; if(!c) return;
-    st.ld=t; this.bump('det'); if(st.detH) st.detH.n=(st.detH.n||0)+1; const ds=(st.dstat=st.dstat||{n:0});
+    /* Owner 2026-12-14 (parent 17:11 Cairo, decision): the read was one match per cycle, so a row waited
+       (cycle x live rows) - 200 s at twenty rows on 2026-12-17. The read itself measured 21 ms median on the
+       route (5 samples of the 365 detail URL, 7.1 KB each), so the wait was rotation, not the network. Five
+       reads per cycle, favourite first in the queue: at twenty rows the per-row interval is 40 s, at four rows
+       it is one cycle. The hourly cap moves 400 -> 2,000 for the reason it existed at all - it guards this
+       worker's own budget, and a detail read is a subrequest, not a request against the 100,000. The real guard
+       is the 2,500/hour on alarms + polls + http, which lives with the channel sweep. */
+    const __cands=this.detailCands(t); if(!__cands.length) return;
+    /* detailCands sorts by stalest-first with the favourite only as a tiebreak, so a favourite that was read
+       five seconds ago sorts behind every row read a minute ago. Taking the first five would then read the
+       favourite once per live-rows/5 cycles - 40 s at twenty rows - which is not what "his match first" means.
+       The favourite is put in the batch explicitly, and the rest of the batch is the stalest of the others. */
+    const __fav=cands=>cands.find(c=>c.fav===1)||null;
+    const __f=__fav(__cands); const __batch=[]; if(__f) __batch.push(__f);
+    for(const c of __cands){ if(__batch.length>=5) break; if(__f&&c.k===__f.k) continue; __batch.push(c); }
+    st.ld=t; this.bump('det',__batch.length); if(st.detH) st.detH.n=(st.detH.n||0)+__batch.length;
+    await Promise.allSettled(__batch.map(c=>this.__detOne(c,t,now)));
+  }
+  async __detOne(c,t,now){
+    const st=this.st, dt=this.dt; const ds=(st.dstat=st.dstat||{n:0});
     try{ const r=await fetch(DET365+c.id,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)});
       if(r.status===403||r.status===429){ this.detailHalt(now,'http '+r.status); this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status);

@@ -38,7 +38,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'channels_lane', 'state', 'livefeed.json')
 URL = 'https://live-feed.net/tv-guide'
 UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36')
-_ART = re.compile(r'<article class="sch-match"(.*?)</article>', re.S)
+# 2026-12-14 (parent): the card is 22 articles, and 8 of them carry `class="sch-match sch-match-warm"` - a live
+# card, warm. Matching the class by equality read 14 of 22: measured on the 16:43Z card, the reader reported 14
+# matches / 101 channels / 132 rows where the page holds 22 / 137 / 195, and the 8 it dropped included Zed x
+# Petrojet and a match that was in play with no channel on it. Any class that names `sch-match` is the card.
+_ART = re.compile(r'<article class="sch-match(?: [^"]*)?"(.*?)</article>', re.S)
 _ATTR = re.compile(r'data-([a-z-]+)="([^"]*)"')
 _ROW = re.compile(r'<div class="sch-ch-row">(.*?)(?=<div class="sch-ch-row">|$)', re.S)
 _NAME = re.compile(r'class="sch-ch-name"><strong>(.*?)</strong>', re.S)

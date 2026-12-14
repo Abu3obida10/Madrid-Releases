@@ -539,8 +539,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T13:51Z#f67244e0#b7f5118a8#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='f67244e0';
+const BUILD='2026-12-14T13:55Z#44fee392#b3e32d405#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='44fee392';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -1485,12 +1485,6 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       /* 2026-12-14 (parent 15:34 Cairo): the Al Ahly verdict says game_not_in_feed while the game is in the feeds read
          from outside. Which of the three links is missing - the pool, the dyn entry, or MAP365 - is published here so
          the answer is measured on the next cycle instead of argued. */
-      { const __ALK='2026-12-14|18:00|ys:101745|ys:139526', __ALG=4804786;
-        st.pinAlAhly={at:new Date(now).toISOString(),pool_n:(games||[]).length,
-          pool_has:!!(games||[]).find(x=>String(x.id)===String(__ALG)),
-          dyn_has:(st.dyn&&st.dyn[__ALK]!=null)?st.dyn[__ALK]:null,
-          map365:MAP365[__ALG]!=null?MAP365[__ALG]:null,
-          verdict:(st.pinEv&&st.pinEv[__ALK])||null}; }
       let staticChecked=0, staticRefused=0, staticUnverified=0;
       st.pinEv=st.pinEv||{};
       for(const [sid,sk] of Object.entries(MAP365)){
@@ -1532,6 +1526,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         delete st.dyn[dk]; if(String(MAP365[did])===String(dk)) delete MAP365[did]; delete st.pinEv[dk]; REV=null; dynRefused++;
         if(ev.length<20) ev.push({key:dk,rejected:+did,why:'dyn_'+dev.why});
       } }
+      /* 2026-12-14 (parent 15:55 Cairo): recorded AFTER the audit loop. Placed before it, the field showed the verdict
+         from the previous cycle and made a fixed verdict look unchanged across two readings. */
+      { const __ALK='2026-12-14|18:00|ys:101745|ys:139526', __ALG=4804786;
+        st.pinAlAhly={at:new Date(now).toISOString(),pool_n:(games||[]).length,
+          pool_has:!!(games||[]).find(x=>String(x.id)===String(__ALG)),
+          dyn_has:(st.dyn&&st.dyn[__ALK]!=null)?st.dyn[__ALK]:null,
+          map365:MAP365[__ALG]!=null?MAP365[__ALG]:null,
+          verdict:(st.pinEv&&st.pinEv[__ALK])||null}; }
       if(!need.length){ st.pinLog={t:new Date(now).toISOString(),need:0,games:0,pinned:0,orphan_verdicts_cleared:orphanCleared,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,ev}; return; }
       // 2026-12-12 (parent): the pin was first-come per fixture. The first row to reach a game took it and the next
       // row was pushed onto its neighbour - measured on 226 historical pins, exactly one pin had a rival fixture

@@ -94,6 +94,28 @@ def within_tolerance(a, b):
     return fa is not None and fb is not None and abs(fa - fb) <= TOL_MHZ
 
 
+ALIASES = os.path.join(ROOT, 'data', 'kingofsat_name_aliases.json')
+_ALIAS_CACHE = None
+
+
+def alias_keys(channel_id):
+    """The directory's own names for a channel whose row carries no Latin name of its own.
+
+    2026-12-14 (parent 06:39 EET): `norm_name` keeps only a-z0-9, so an Arabic-only name keyed as '' or as a bare
+    digit and the channel could never be confirmed however right its frequency was - mbc and algeria-six sat at
+    source_count 0 with 19 directory rows unreachable. The names live in data/kingofsat_name_aliases.json, each one
+    a spelling the directory itself prints, so this widens the match without inventing an identity.
+    """
+    global _ALIAS_CACHE
+    if _ALIAS_CACHE is None:
+        try:
+            _ALIAS_CACHE = (json.load(open(ALIASES, encoding='utf-8')) or {}).get('aliases') or {}
+        except Exception:  # noqa: BLE001 - no alias file means no aliases, never a crash
+            _ALIAS_CACHE = {}
+    rec = _ALIAS_CACHE.get(channel_id) or {}
+    return {norm_name(n) for n in (rec.get('names') or []) if n}
+
+
 def norm_name(n):
     """One key for one channel name: drop the display words, spell numbers one way, fix the known spellings."""
     n = (n or '').lower().replace('&amp;', '&')
@@ -189,7 +211,8 @@ def confirmed(channel, directory, operator=None):
     agreement and never hidden.
     """
     key = norm_name(channel.get('ledger_name') or channel.get('channel_ar'))
-    cands = [d for d in directory if norm_name(d['channel']) == key]
+    keys = {key} | alias_keys(channel.get('channel_id'))
+    cands = [d for d in directory if norm_name(d['channel']) in keys]
     good, bad = [], []
     for s in channel.get('satellites') or []:
         hit = None

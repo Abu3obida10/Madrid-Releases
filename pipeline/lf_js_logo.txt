@@ -1,0 +1,19 @@
+const dec = s => { const ta = document.createElement('textarea'); ta.innerHTML = s; return ta.value.replace(/\\"/g, '"'); };
+const out = [];
+document.querySelectorAll('[data-match-card]').forEach(el => {
+  const names = [...el.querySelectorAll('.sch-i18n-name')].slice(0,2).map(n => ({en:n.getAttribute('data-i18n-en'), ar:n.getAttribute('data-i18n-ar')}));
+  if (names.length < 2) return;
+  const html = dec(el.getAttribute('data-full-channels') || '');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const rows = [...doc.querySelectorAll('.sch-ch-row')].map(r => {
+    let group = null;
+    const body = r.closest('.sch-sat-group-body');
+    if (body) { const b = body.parentElement.querySelector('.sch-sat-group-label'); group = b ? b.textContent.trim() : null; }
+    const q = s => { const n = r.querySelector(s); return n ? n.textContent.trim() : null; };
+    const img = r.querySelector('img');
+    const logo = img ? (img.getAttribute('src') || img.getAttribute('data-src') || null) : null;
+    return {channel: q('.sch-ch-name strong'), commentator: (q('.sch-ch-commentator') || '').replace('🎤','').trim() || null, satellite: q('.sch-ch-sat-name'), tp: q('.sch-ch-tp'), online: !!r.querySelector('.sch-ch-online'), group: group, logo: logo, img_count: r.querySelectorAll('img').length};
+  });
+  out.push({league_en: el.getAttribute('data-league-title'), league_ar: el.getAttribute('data-league-title-ar'), server_date: el.getAttribute('data-server-date'), server_time: el.getAttribute('data-server-time'), teams: names, channels: rows});
+});
+return {read_at: new Date().toISOString(), count: out.length, matches: out};

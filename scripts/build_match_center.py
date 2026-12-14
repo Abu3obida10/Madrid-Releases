@@ -9344,9 +9344,17 @@ def load(path):
         return json.load(f)
 
 
+# The instant this build last read a source over HTTP. Parent 2026-12-14: match_center.json shipped with no read
+# stamp, so scripts/guard_read_at.py failed on it and the file could not say whether a cycle had looked at all. The
+# stamp is taken here, where the read happens, and never from the build clock at write time.
+LAST_READ_AT = None
+
+
 def fetch(url):
+    global LAST_READ_AT
     req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        LAST_READ_AT = dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
         return json.loads(r.read().decode('utf-8'))
 
 
@@ -10745,6 +10753,10 @@ def main(argv=None):
     # the curated-table fill used to run here, after the referee cell had already settled. That is what published a
     # row carrying `referee_ar` and `referee_ar_absent` at once: the fill wrote the name back over a state the settle
     # had just set. It now runs before the cell settle (see `_ref_curated` above), so the settle is the last writer.
+    if LAST_READ_AT:
+        doc['last_read_at'] = LAST_READ_AT
+    else:
+        print('::warning:: match_center.json is being written with no read stamp: this build read no source over HTTP')
     changed, marker = save_feed(CENTER, doc)
     _glyph = arabic_fields.normalise_arabic_letters(doc)
     print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'

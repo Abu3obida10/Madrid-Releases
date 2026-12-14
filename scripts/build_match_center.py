@@ -9807,6 +9807,29 @@ def comparable_rows(rs):
     return json.dumps([_strip(r) for r in (rs or [])], ensure_ascii=False, sort_keys=True)
 
 
+def sync_kickoff_gmt(rows):
+    """Make kickoff_gmt a copy of kickoff_utc instead of a second claim that can drift.
+
+    kickoff_gmt is the same fact in another field. Every path that corrected a kickoff updated kickoff_utc and
+    left kickoff_gmt on the old value, so 16 rows on the 2026-12-14T12:18:50Z build carried two different times
+    eleven hours apart on the same row. Deriving it here, on every build, is the only way the two stay equal.
+    """
+    fixed = 0
+    for rec in rows or []:
+        if not isinstance(rec, dict):
+            continue
+        ku = rec.get('kickoff_utc')
+        if not isinstance(ku, str) or len(ku) < 16:
+            continue
+        want = ku[11:16]
+        if rec.get('kickoff_gmt') != want:
+            if rec.get('kickoff_gmt') is not None:
+                rec['kickoff_gmt_was'] = rec.get('kickoff_gmt')
+            rec['kickoff_gmt'] = want
+            fixed += 1
+    return fixed
+
+
 def attach_value_ages(rows, now=None):
     """`values{}` on every row: the read date, its age, the state and the source, for each value the card prints.
 
@@ -10561,6 +10584,12 @@ def main(argv=None):
              _rc['referee_name_from_other_lane'], _rc['referee_name_no_provenance']))
     print('referee names by lane: %s' % ', '.join('%s %d' % kv for kv in
                                                   _rc['referee_name_from_other_lane_by_source'].items()))
+    # 2026-12-14 (parent 14:33 Cairo): kickoff_gmt is the same claim as kickoff_utc in a second field, and it
+    # drifted on its own every time the kickoff was corrected - 16 of 859 rows on the 12:18:50Z build said a
+    # different hour from the row's own kickoff_utc. It is generated from kickoff_utc on every build here, so
+    # the two cannot disagree again, and the old value is kept as kickoff_gmt_was where it differed.
+    _gmt_fixed = sync_kickoff_gmt(doc['matches'])
+    print('kickoff_gmt from kickoff_utc: %d row(s) corrected' % _gmt_fixed)
     _vc = attach_value_ages(doc['matches'], _stamp_now)
     for _f in ('commentator', 'referee', 'stadium'):
         print('value age %-11s fresh %-3d stale %-3d stored %-3d missing %d'

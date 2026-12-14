@@ -287,3 +287,22 @@ The pattern, and this file is worth more with it named than with the case: this 
 `kickoff_passed_s`, a `rows_still_marked_live`, an `mc_bytes` in characters, and this age from the oldest witness.
 The class is "a number nobody can act on", and the fix is always the same: measure the thing the name says, from the
 value that carries it, and let a field that cannot be measured say so instead of reporting a number.
+
+## The file guards judge a temporary copy, not the file that is published
+
+Recorded 2026-12-14 (parent 12:02 Cairo). `scripts/build_competition_tables.py:3649` decides every refusal from
+
+    if guard and os.path.exists(path):
+        on_disk = json.load(open(path, encoding='utf-8'))
+
+and `path` in the lane is a temporary file: the run log reads `written /tmp/tmpx0r9tegf/competition_scorers.json`.
+So the guards compare the new document against an intermediate copy, never against the file on `main` that the app
+reads. Two consequences, both measured the same day:
+
+* A refusal stops a document the user never sees. `competition_scorers.json` and `competition_standings.json` were
+  refused for sixteen hours while the published files did not change at all.
+* The temporary path belongs to the run, so if the same path is written twice in one run the second write is judged
+  against the first - a copy that is itself incomplete - rather than against what is published.
+
+The lesson: a guard that judges a file must read the file that ships. A comparison against a scratch copy measures
+the build's own steps, and a refusal on a scratch copy is a refusal on something nobody is looking at.

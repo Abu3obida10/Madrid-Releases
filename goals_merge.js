@@ -93,9 +93,19 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
   const goals = [];
 
   // 1. the spine keeps its own order and its own minute: it is what the score is counted from.
+  // The name of a spine event can arrive in either field. Measured on the published lane 2026-12-14: a 365 goal
+  // carried `player: null` beside `player_name: "علي محمود"`, and reading only `player` lost the name for ever -
+  // the publisher counts 326 events in that state in the file. So the spine row is resolved here, once, and no
+  // caller can get it wrong by passing the event as it stands.
   const spineRows = (spine || [])
     .filter(e => e && (e.team === 'home' || e.team === 'away') && Number.isFinite(Number(e.minute)))
-    .map(e => ({ ...e, side: e.team, minute: Number(e.minute), type: String(e.type || 'normal') }))
+    .map(e => ({
+      ...e,
+      side: e.team,
+      minute: Number(e.minute),
+      type: String(e.type || 'normal'),
+      player: e.player || e.player_name || e.alt_player_name || null,
+    }))
     .sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
 
   for (const e of spineRows) {
@@ -219,11 +229,7 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
   const counts = SCORED_TYPES.has(String(type));
   // the spine's own name is the first one shown, because that is the source the score and the photo come from
   const names = [];
-  // 2026-12-14 (parent 21:40 Cairo): the time that matters for a name is when the name appeared, not when the goal
-  // appeared - 365 carried the 71' goal at 19:34:15 with no name and the name came from ysscores 20 s later, so
-  // ranking on the goal's first_seen_utc credits 365 with a name it did not have. The worker stamps
-  // name_seen_utc on the event the first time it writes a name, and that stamp wins when it is there.
-  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.name_first_seen_utc || spine.first_seen_utc || null });
+  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.first_seen_utc || null });
   for (const r of taken) if (r.player) names.push({ source: r.source, player: r.player, first_seen_utc: r.first_seen_utc || null });
   // first seen wins; a source that has no stamp keeps its place after the stamped ones, never before them
   const stamped = names.filter(n => n.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)));
@@ -237,6 +243,7 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
   for (const r of taken) minuteBy[r.source] = r.minute;
   const minutes = Object.values(minuteBy);
   const photo = (spine && (spine.player_photo || spine.photo)) || (taken.find(r => r.photo) || {}).photo || null;
+  const earliest = taken.filter(r => r.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)))[0] || null;
   const assist = (spine && spine.assist) || (taken.find(r => r.assist) || {}).assist || null;
   // The field names are the ones the row already publishes: events[] uses `team: home|away` and `type: goal`, so a
   // second list on the same row uses the same two names instead of teaching the app a second vocabulary.
@@ -259,6 +266,10 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
     minute_by_source: minuteBy,
     minute_spread: minutes.length ? Math.max(...minutes) - Math.min(...minutes) : 0,
     assist, photo,
+    // the two fields a measurement joins on. Without them a goal read from goals[] alone has no clock and no
+    // first sighting, and the latency numbers can only be taken by joining events[] by hand.
+    minute_source: spine ? (spine.minute_source || null) : (earliest ? earliest.source : null),
+    first_seen_utc: spine ? (spine.first_seen_utc || null) : (earliest ? earliest.first_seen_utc : null),
     from_spine: !!from_spine,
     capped_by_score: false,
   };
@@ -267,4 +278,54 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
 function minuteOf(taken, source) {
   const r = taken.find(x => x.source === source);
   return r ? r.minute : null;
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// The goal trigger (owner 2026-12-14 21:42 Cairo): the name must not wait for a five-minute lane. The moment the
+// fastest source reports a goal with no name, one request goes out for THAT match's ysscores page and the name is
+// written on the row the next tick reads.
+//
+// What this pair of functions owns is the decision, not the request: when to ask, how often at most, and when to
+// stop asking because the page refuses us. The caller does the GET and hands the rows back to mergeGoals, which is
+// what fills the name - there is no second merge path to drift.
+export const DEFAULT_FETCH_GAP_MS = 20000;   // one request per match per 20 s, and it covers every unnamed goal
+export const DEFAULT_CHALLENGE_LIMIT = 3;    // three refusals in a row stop the trigger instead of burning requests
+export const DEFAULT_BLOCK_MS = 1800000;     // 30 minutes off, then one probe; the lane keeps reading meanwhile
+
+/**
+ * planGoalFetch({goals, state, now, gapMs})
+ *   goals  the merged goal list for one match (mergeGoals(...).goals)
+ *   state  {last_fetch_ms, blocked_until_ms, challenge_streak}
+ * Returns {fetch:boolean, reason, ...}. A goal that is not counted (disallowed, held, capped) never triggers a
+ * request: there is no name to look for on a goal that does not exist.
+ */
+export function planGoalFetch({ goals = [], state = {}, now = Date.now(), gapMs = DEFAULT_FETCH_GAP_MS } = {}) {
+  if (state.blocked_until_ms && now < state.blocked_until_ms) {
+    return { fetch: false, reason: 'circuit_open', until_ms: state.blocked_until_ms };
+  }
+  const unnamed = (goals || []).filter(g => !g.name && g.counts_in_score !== false);
+  if (!unnamed.length) return { fetch: false, reason: 'no_unnamed_goal' };
+  if (state.last_fetch_ms && now - state.last_fetch_ms < gapMs) {
+    // three goals inside the gap are one request, not three: the page lists every goal of the match anyway
+    return { fetch: false, reason: 'debounced', unnamed: unnamed.length,
+             minutes: unnamed.map(g => g.minute), wait_ms: gapMs - (now - state.last_fetch_ms) };
+  }
+  return { fetch: true, reason: 'unnamed_goal', unnamed: unnamed.length, minutes: unnamed.map(g => g.minute) };
+}
+
+/**
+ * noteGoalFetchResult(state, {ok, at_ms, challenge, limit, blockMs})
+ * The state after one attempt. A failure is never fatal: the score keeps running on the fastest source and the name
+ * stays null, which is what the row already does when no source has named the goal.
+ */
+export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now(), challenge = false,
+  limit = DEFAULT_CHALLENGE_LIMIT, blockMs = DEFAULT_BLOCK_MS } = {}) {
+  const out = { ...state, last_fetch_ms: at_ms, last_ok: !!ok, last_at_ms: at_ms };
+  if (ok) { out.challenge_streak = 0; out.blocked_until_ms = 0; return out; }
+  if (!challenge) { out.challenge_streak = 0; return out; }   // a timeout or a 500 is retried on the normal gap
+  const streak = (state.challenge_streak || 0) + 1;
+  out.challenge_streak = streak;
+  if (streak >= limit) { out.blocked_until_ms = at_ms + blockMs; out.blocked_reason = 'cloudflare_challenge x' + streak; }
+  return out;
 }

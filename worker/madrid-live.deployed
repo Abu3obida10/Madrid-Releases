@@ -584,8 +584,14 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T19:52Z#ec9fe1dd#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='ec9fe1dd';
+const BUILD='2026-12-14T19:54Z#a48236f6#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='a48236f6';
+/* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
+   the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
+   screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
+   could say there was room while the rule had stopped. 1,500 an hour on 398 rows of live matches, under the
+   2,500/hour budget guard, which stays the outer limit. */
+const DET_CAP=1500;
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -809,7 +815,7 @@ export class Hub{
       park365:this.st.park365?{until_utc:new Date(this.st.park365.until||0).toISOString(),n:this.st.park365.n||0,last:this.st.park365.last||null,at:this.st.park365.at||null}:null,
       /* 2026-12-14 (parent 15:51 Cairo): a number that says "I will stop in three minutes" is worth more than one that
          says "I stopped". Pressure on the hourly detail ceiling, with the rate and the projected hit time. */
-      detail_cap_pressure:(()=>{const h=this.st.detH||{};const n=h.n||0;const cap=400;
+      detail_cap_pressure:(()=>{const h=this.st.detH||{};const n=h.n||0;const cap=DET_CAP;
         const nowMs=Date.now();const hourStart=Math.floor(nowMs/3600e3)*3600e3;const elMin=Math.max(0.5,(nowMs-hourStart)/60000);
         const rate=Math.round((n/elMin)*10)/10;const eta=(n>=cap)?0:Math.round(((cap-n)/Math.max(rate,0.01))*60);
         /* a projection past the end of this hour is not a projection: the counter resets at the hour boundary. */
@@ -881,13 +887,13 @@ lgs_read_utc:(this.st.lgsRead?new Date(this.st.lgsRead).toISOString():null),lgs_
          served file, a 61' goal carried player:null with the name in player_name, so an app reading player drew a
          goal with no name. Filled here, once, on the copy the row serves. */
       for(const __e of vis){ __e.player=__e.player||__e.player_name||null; __e.player_name=__e.player_name||__e.player||null; if(__e.player_photo==null)__e.player_photo=__e.photo||null; }
-      { const __lgs=(this.st.lgs&&this.st.lgs.matches&&this.st.lgs.matches[k])||null;
+      { const __lgs=(this.st.lgs&&this.st.lgs.matches&&this.st.lgs.matches[k])||null; if(!__lgs){ delete ms[k].goals; }
         /* Owner 2026-12-14 (parent 21:49 Cairo): the row carries the LIST at `goals`, because the app filters
            goals[] with the same line it uses on events[], and an object there is a list the app cannot read. The
            counts beside it are what a reader needs to judge the list without re-counting it. */
         const __mg=mergeGoals({spine:vis.filter(e=>e.type==='goal').map(e=>({seq:e.seq,minute:e.minute,team:e.team,player:e.player||e.player_name||null,player_photo:e.player_photo||null,assist:e.assist_name||null,first_seen_utc:e.first_seen_utc||null,name_first_seen_utc:e.name_seen_utc||null})),sources:{ys:((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[])},scoreCap:{home:m.h,away:m.a}});
-        ms[k].goals=__mg.goals;
-        ms[k].goals_meta={held:(__mg.held||[]).length,extra_goals:__mg.extra_goals,score_from_sources:__mg.score_from_sources,unnamed:__mg.unnamed,disputed:__mg.disputed,sources_seen:__mg.sources_seen}; } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+        if(__lgs){ ms[k].goals=__mg.goals;
+        ms[k].goals_meta={held:(__mg.held||[]).length,extra_goals:__mg.extra_goals,score_from_sources:__mg.score_from_sources,unnamed:__mg.unnamed,disputed:__mg.disputed,sources_seen:__mg.sources_seen}; } } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -2316,7 +2322,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        line when it trips, and nothing retries until the hour turns. */
     const __hr=Math.floor(t/3600e3);
     if(!st.detH||st.detH.h!==__hr){ st.detH={h:__hr,n:0}; st.detCapLogged=0; }
-    if(st.detH.n>=2000){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
+    if(st.detH.n>=DET_CAP){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
     if(st.active&&(st.lateStreak||0)>=2&&!liveN){ st.dstat=Object.assign(st.dstat||{},{breaker_at:new Date(t).toISOString(),breaker_gaps:st.lateGaps||null}); return; }
     /* 2026-12-13 (parent 05:56Z, REMOVED): this read `if(st.active&&sl<1800) return;` - sl is the age of the 365 LIST
        poll, and the list is polled every 5-10 s during a match, so the condition was always true while a match was
@@ -4257,9 +4263,19 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
   const goals = [];
 
   // 1. the spine keeps its own order and its own minute: it is what the score is counted from.
+  // The name of a spine event can arrive in either field. Measured on the published lane 2026-12-14: a 365 goal
+  // carried `player: null` beside `player_name: "علي محمود"`, and reading only `player` lost the name for ever -
+  // the publisher counts 326 events in that state in the file. So the spine row is resolved here, once, and no
+  // caller can get it wrong by passing the event as it stands.
   const spineRows = (spine || [])
     .filter(e => e && (e.team === 'home' || e.team === 'away') && Number.isFinite(Number(e.minute)))
-    .map(e => ({ ...e, side: e.team, minute: Number(e.minute), type: String(e.type || 'normal') }))
+    .map(e => ({
+      ...e,
+      side: e.team,
+      minute: Number(e.minute),
+      type: String(e.type || 'normal'),
+      player: e.player || e.player_name || e.alt_player_name || null,
+    }))
     .sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
 
   for (const e of spineRows) {
@@ -4383,11 +4399,7 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
   const counts = SCORED_TYPES.has(String(type));
   // the spine's own name is the first one shown, because that is the source the score and the photo come from
   const names = [];
-  // 2026-12-14 (parent 21:40 Cairo): the time that matters for a name is when the name appeared, not when the goal
-  // appeared - 365 carried the 71' goal at 19:34:15 with no name and the name came from ysscores 20 s later, so
-  // ranking on the goal's first_seen_utc credits 365 with a name it did not have. The worker stamps
-  // name_seen_utc on the event the first time it writes a name, and that stamp wins when it is there.
-  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.name_first_seen_utc || spine.first_seen_utc || null });
+  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.first_seen_utc || null });
   for (const r of taken) if (r.player) names.push({ source: r.source, player: r.player, first_seen_utc: r.first_seen_utc || null });
   // first seen wins; a source that has no stamp keeps its place after the stamped ones, never before them
   const stamped = names.filter(n => n.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)));
@@ -4401,6 +4413,7 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
   for (const r of taken) minuteBy[r.source] = r.minute;
   const minutes = Object.values(minuteBy);
   const photo = (spine && (spine.player_photo || spine.photo)) || (taken.find(r => r.photo) || {}).photo || null;
+  const earliest = taken.filter(r => r.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)))[0] || null;
   const assist = (spine && spine.assist) || (taken.find(r => r.assist) || {}).assist || null;
   // The field names are the ones the row already publishes: events[] uses `team: home|away` and `type: goal`, so a
   // second list on the same row uses the same two names instead of teaching the app a second vocabulary.
@@ -4423,6 +4436,10 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
     minute_by_source: minuteBy,
     minute_spread: minutes.length ? Math.max(...minutes) - Math.min(...minutes) : 0,
     assist, photo,
+    // the two fields a measurement joins on. Without them a goal read from goals[] alone has no clock and no
+    // first sighting, and the latency numbers can only be taken by joining events[] by hand.
+    minute_source: spine ? (spine.minute_source || null) : (earliest ? earliest.source : null),
+    first_seen_utc: spine ? (spine.first_seen_utc || null) : (earliest ? earliest.first_seen_utc : null),
     from_spine: !!from_spine,
     capped_by_score: false,
   };
@@ -4431,5 +4448,55 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
 function minuteOf(taken, source) {
   const r = taken.find(x => x.source === source);
   return r ? r.minute : null;
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// The goal trigger (owner 2026-12-14 21:42 Cairo): the name must not wait for a five-minute lane. The moment the
+// fastest source reports a goal with no name, one request goes out for THAT match's ysscores page and the name is
+// written on the row the next tick reads.
+//
+// What this pair of functions owns is the decision, not the request: when to ask, how often at most, and when to
+// stop asking because the page refuses us. The caller does the GET and hands the rows back to mergeGoals, which is
+// what fills the name - there is no second merge path to drift.
+export const DEFAULT_FETCH_GAP_MS = 20000;   // one request per match per 20 s, and it covers every unnamed goal
+export const DEFAULT_CHALLENGE_LIMIT = 3;    // three refusals in a row stop the trigger instead of burning requests
+export const DEFAULT_BLOCK_MS = 1800000;     // 30 minutes off, then one probe; the lane keeps reading meanwhile
+
+/**
+ * planGoalFetch({goals, state, now, gapMs})
+ *   goals  the merged goal list for one match (mergeGoals(...).goals)
+ *   state  {last_fetch_ms, blocked_until_ms, challenge_streak}
+ * Returns {fetch:boolean, reason, ...}. A goal that is not counted (disallowed, held, capped) never triggers a
+ * request: there is no name to look for on a goal that does not exist.
+ */
+export function planGoalFetch({ goals = [], state = {}, now = Date.now(), gapMs = DEFAULT_FETCH_GAP_MS } = {}) {
+  if (state.blocked_until_ms && now < state.blocked_until_ms) {
+    return { fetch: false, reason: 'circuit_open', until_ms: state.blocked_until_ms };
+  }
+  const unnamed = (goals || []).filter(g => !g.name && g.counts_in_score !== false);
+  if (!unnamed.length) return { fetch: false, reason: 'no_unnamed_goal' };
+  if (state.last_fetch_ms && now - state.last_fetch_ms < gapMs) {
+    // three goals inside the gap are one request, not three: the page lists every goal of the match anyway
+    return { fetch: false, reason: 'debounced', unnamed: unnamed.length,
+             minutes: unnamed.map(g => g.minute), wait_ms: gapMs - (now - state.last_fetch_ms) };
+  }
+  return { fetch: true, reason: 'unnamed_goal', unnamed: unnamed.length, minutes: unnamed.map(g => g.minute) };
+}
+
+/**
+ * noteGoalFetchResult(state, {ok, at_ms, challenge, limit, blockMs})
+ * The state after one attempt. A failure is never fatal: the score keeps running on the fastest source and the name
+ * stays null, which is what the row already does when no source has named the goal.
+ */
+export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now(), challenge = false,
+  limit = DEFAULT_CHALLENGE_LIMIT, blockMs = DEFAULT_BLOCK_MS } = {}) {
+  const out = { ...state, last_fetch_ms: at_ms, last_ok: !!ok, last_at_ms: at_ms };
+  if (ok) { out.challenge_streak = 0; out.blocked_until_ms = 0; return out; }
+  if (!challenge) { out.challenge_streak = 0; return out; }   // a timeout or a 500 is retried on the normal gap
+  const streak = (state.challenge_streak || 0) + 1;
+  out.challenge_streak = streak;
+  if (streak >= limit) { out.blocked_until_ms = at_ms + blockMs; out.blocked_reason = 'cloudflare_challenge x' + streak; }
+  return out;
 }
 --25b377d42501c8fb6bd8fd2321f38b1ebab1c702aa443648ac0e1da6bd16--

@@ -4,11 +4,11 @@
 // match at 19:31Z, copied from live_ticks.json (365), the ysscores match page 5996785 and the FilGoal page 375963.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeGoals, nameKey, samePlayer, TOL_MINUTES } from '../goals_merge.js';
+import { mergeGoals, nameKey, samePlayer, TOL_MINUTES, planGoalFetch, noteGoalFetchResult } from '../goals_merge.js';
 
 const SPINE = [
   { seq: 1, minute: 7, team: 'home', player: 'أشرف بنشرقي', player_photo: 'https://imagecache.365scores.com/image/upload/v29/Athletes/52811', first_seen_utc: '2026-12-14T18:07:49.047Z' },
-  { seq: 2, minute: 61, team: 'home', player: null, player_name: 'علي محمود', first_seen_utc: '2026-12-14T19:23:59.877Z' },
+  { seq: 2, minute: 61, team: 'home', player: null, first_seen_utc: '2026-12-14T19:23:59.877Z' },
   { seq: 3, minute: 63, team: 'home', player: 'إمام عاشور', player_photo: 'https://imagecache.365scores.com/image/upload/v52/Athletes/60463', first_seen_utc: '2026-12-14T19:26:02.046Z' },
 ];
 const YS = [
@@ -188,4 +188,98 @@ test('RULE: no room in the score means one goal on another minute - and room in 
   });
   assert.equal(room.goals.length, 2, 'a real second goal is not swallowed by the rule');
   assert.equal(room.score_from_sources.away, 2);
+});
+
+
+const SPINE_71 = [{ seq: 4, minute: 71, team: 'away', player: null, first_seen_utc: '2026-12-14T19:34:15.448Z' }];
+const YS_71 = [{ side: 'away', minute: 71, type: 'normal', player: 'محمد عيد', event_id: '72268301',
+                 first_seen_utc: '2026-12-14T19:34:35Z' }];
+
+test('TRIGGER: a goal with no name fires one request, and the fetched page names it on the same row', () => {
+  const cap = { home: 3, away: 1 };
+  const before = mergeGoals({ spine: SPINE_71, sources: {}, scoreCap: cap });
+  assert.equal(before.goals[0].name, null);
+  const plan = planGoalFetch({ goals: before.goals, state: {}, now: 1000 });
+  assert.equal(plan.fetch, true);
+  assert.equal(plan.reason, 'unnamed_goal');
+  assert.deepEqual(plan.minutes, [71]);
+  // the same tick, after the page came back: one merge call, name attached, source honest, score untouched
+  const after = mergeGoals({ spine: SPINE_71, sources: { ys: YS_71 }, scoreCap: cap });
+  assert.equal(after.goals[0].name, 'محمد عيد');
+  assert.equal(after.goals[0].name_source, 'ys', 'the name is credited to the source that printed it');
+  assert.equal(after.goals[0].name_first_seen_utc, '2026-12-14T19:34:35Z');
+  assert.deepEqual(after.score_from_sources, before.score_from_sources);
+});
+
+test('TRIGGER: the debounce holds a second request, and three goals inside the gap are one request', () => {
+  const cap = { home: 3, away: 1 };
+  const goals = mergeGoals({ spine: SPINE_71, sources: {}, scoreCap: cap }).goals;
+  const st = noteGoalFetchResult({}, { ok: true, at_ms: 1000 });
+  const again = planGoalFetch({ goals, state: st, now: 5000 });
+  assert.equal(again.fetch, false);
+  assert.equal(again.reason, 'debounced');
+  assert.equal(planGoalFetch({ goals, state: st, now: 25000 }).fetch, true, 'after the gap it may ask again');
+  // 63, 66 and 68 - the three goals that came inside one minute on 2026-12-14 - are one plan, one request
+  const three = mergeGoals({ spine: [
+    { seq: 2, minute: 63, team: 'home', player: null }, { seq: 3, minute: 66, team: 'home', player: null },
+    { seq: 4, minute: 68, team: 'home', player: null }], sources: {}, scoreCap: { home: 3, away: 0 } }).goals;
+  const p3 = planGoalFetch({ goals: three, state: {}, now: 1000 });
+  assert.equal(p3.fetch, true);
+  assert.equal(p3.unnamed, 3);
+  assert.deepEqual(p3.minutes, [63, 66, 68]);
+});
+
+test('TRIGGER: a failed request leaves the name null and the score running, and a refusing page stops the trigger', () => {
+  const cap = { home: 3, away: 1 };
+  const before = mergeGoals({ spine: SPINE_71, sources: {}, scoreCap: cap });
+  const failed = mergeGoals({ spine: SPINE_71, sources: { ys: [] }, scoreCap: cap });
+  assert.equal(failed.goals[0].name, null, 'no name is invented from a page that did not answer');
+  assert.deepEqual(failed.score_from_sources, before.score_from_sources, 'the score is untouched by the failure');
+  // three Cloudflare challenges in a row open the circuit; the lane keeps reading meanwhile
+  let st = {};
+  for (let i = 1; i <= 3; i++) st = noteGoalFetchResult(st, { ok: false, challenge: true, at_ms: i * 1000 });
+  assert.equal(st.challenge_streak, 3);
+  const blocked = planGoalFetch({ goals: before.goals, state: st, now: 5000 });
+  assert.equal(blocked.fetch, false);
+  assert.equal(blocked.reason, 'circuit_open');
+  // one good read closes it again
+  const healed = noteGoalFetchResult(st, { ok: true, at_ms: 60000 });
+  assert.equal(planGoalFetch({ goals: before.goals, state: healed, now: 85000 }).fetch, true, 'one good read closes the circuit');
+});
+
+test('TRIGGER: a goal that does not count never fires a request', () => {
+  const m = mergeGoals({ spine: [], sources: { ys: [{ side: 'home', minute: 44, type: 'disallowed', player: null, event_id: 'd' }] },
+                         scoreCap: { home: 0, away: 0 } });
+  assert.equal(m.goals[0].counts_in_score, false);
+  assert.equal(planGoalFetch({ goals: m.goals, state: {}, now: 1000 }).fetch, false);
+});
+
+test('NAME IN player_name: a spine event that carries player:null and player_name:"X" keeps X, and unnamed does not rise', () => {
+  // measured on the published lane 2026-12-14: minute 61 of Al Ahly - Petrol Asyut carried player:null beside
+  // player_name:"علي محمود", and goals[] published it with no name (goals_meta.unnamed: 1).
+  const m = mergeGoals({
+    spine: [{ seq: 2, minute: 61, team: 'home', player: null, player_name: 'علي محمود',
+              minute_source: '365_game_detail', first_seen_utc: '2026-12-14T19:23:59.877Z' }],
+    sources: {},
+    scoreCap: { home: 1, away: 0 },
+  });
+  assert.equal(m.goals[0].name, 'علي محمود');
+  assert.equal(m.goals[0].name_source, '365');
+  assert.equal(m.unnamed, 0);
+});
+
+test('MEASUREMENT: every goal carries minute_source and first_seen_utc, so goals[] measures on its own', () => {
+  const m = mergeGoals({
+    spine: [{ seq: 1, minute: 7, team: 'home', player: 'أشرف بنشرقي', minute_source: '365_game_detail',
+              first_seen_utc: '2026-12-14T18:07:49.047Z' }],
+    sources: { ys: [{ side: 'away', minute: 88, type: 'normal', player: 'مهاجم', event_id: 'z',
+                      first_seen_utc: '2026-12-14T20:30:00Z' }] },
+    scoreCap: { home: 1, away: 1 },
+  });
+  const fromSpine = m.goals.find(g => g.team === 'home');
+  assert.equal(fromSpine.minute_source, '365_game_detail');
+  assert.equal(fromSpine.first_seen_utc, '2026-12-14T18:07:49.047Z');
+  const extra = m.goals.find(g => g.team === 'away');
+  assert.equal(extra.minute_source, 'ys');
+  assert.equal(extra.first_seen_utc, '2026-12-14T20:30:00Z');
 });

@@ -200,6 +200,11 @@ class Registry(unittest.TestCase):
         self.assertEqual([c['id'] for c in DOC['conflicts'] if len(c['values']) != 2], [])
 
     def test_the_counts_block_describes_the_file(self):
+        # 2026-12-14 (main): this counts the block `build_kingofsat_channels.recount` rewrites, so before the write it
+        # measures the file the run is about to repair. The lane sets LANE_PHASE=before_write for its pre-write step;
+        # the same test runs for real after the write, in the push gate, where it judges the output.
+        if os.environ.get('LANE_PHASE') == 'before_write':
+            self.skipTest('the counts block is rewritten by the builder: this test runs after the write')
         c = DOC['counts']
         self.assertEqual(c['channels'], len(CHANNELS))
         self.assertEqual(c['lines'], sum(len(x.get('satellites') or []) for x in CHANNELS))

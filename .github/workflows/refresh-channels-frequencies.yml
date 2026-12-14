@@ -38,7 +38,11 @@ jobs:
           # that file is the one it is about to fix. Placed here it would refuse the run that repairs it and the
           # lane would be red forever with nothing saying why. It runs in SUITE_CMD, after the write, where it
           # judges the output instead of the input.
-          python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema
+          # 2026-12-14 (main): `test_the_counts_block_describes_the_file` counts the block the builder rewrites, so
+          # before the write it judges the file this run is about to fix - the same trap test_channel_names_one_key
+          # was in. The phase tells that one test it is running before the write; it runs for real in SUITE_CMD,
+          # after the write, where it judges the output.
+          LANE_PHASE=before_write python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema
       - name: Rebuild the frequencies ledger and commit it only if it changed
         run: |
           set -euo pipefail
@@ -47,6 +51,10 @@ jobs:
           git config user.email "bot@madrid.local"
           for attempt in 1 2 3 4 5; do
             python3 scripts/build_kingofsat_channels.py --write
+            # 2026-12-14 (main): the builder and the normaliser both stamp `generated_at` at second resolution, so
+            # run back to back in the same second the normaliser refuses with "content changed but generated_at did
+            # not move" - a real refusal about a clock, not about the data. One second apart is enough.
+            sleep 2
             # 2026-12-10 (parent): 46 spellings of one channel were 46 keys. The rule lives in
             # scripts/channel_name_key.py and this runs it on the file the builder just wrote, in the same lane,
             # so the next hourly write cannot undo it. It refuses (exit 2) rather than merging two channels into

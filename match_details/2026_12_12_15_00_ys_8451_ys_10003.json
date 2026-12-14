@@ -1273,7 +1273,7 @@
    "state": "present"
   },
   "goals": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "teams": {
    "state": "present"
@@ -1285,12 +1285,12 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-14T08:17:14Z",
+ "value_changed_at": "2026-12-14T08:26:22Z",
  "data_as_of": "2026-12-09T22:14:18Z",
  "data_as_of_absent": {
   "goals": "states_no_read_time: the block carries a value and states no read time at all"
  },
- "written_at": "2026-12-14T08:17:14Z",
+ "written_at": "2026-12-14T08:26:22Z",
  "absent_dropped": {
   "h2h.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state h2h at all",
   "h2h.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) do not state h2h at all",
@@ -1390,7 +1390,8 @@
   "goals_stale_dropped.found.away": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.found.home": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.rule": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state goals_stale_dropped at all",
-  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state lineups at all"
+  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (venue/ref page, lineup file, 365 page) do not state lineups at all",
+  "goals": "goals_published_in_centre"
  },
  "commentators": {
   "state": "not_listed",
@@ -2108,15 +2109,6 @@
   }
  },
  "absent_reason": {},
- "stopped": {
-  "fields": [
-   "goals_stale_dropped.found.away"
-  ],
-  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-  "reasons": {
-   "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
-  }
- },
  "goals_source": {
   "source": "match_center.json",
   "why": "this document read no goal list for the fixture and the centre publishes 2, so the list the card already draws is the one the details page draws",
@@ -2149,5 +2141,9 @@
    "source_urls": []
   }
  ],
- "score_at_validation": "1-1"
+ "score_at_validation": "1-1",
+ "goals_witness": {
+  "state": "none",
+  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ }
 }

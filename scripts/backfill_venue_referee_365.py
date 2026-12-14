@@ -12,9 +12,16 @@ token:
       game.officials[].name    the referee, in Arabic or the source's own spelling
 
 Measured before writing this, on a sample of 12 rows from each gap: the venue came back 12/12 and the referee 12/12
-on the stadium-absent rows, and 12/12 and 11/12 on the finished referee-absent rows. The upcoming rows are a
-different case - a referee is appointed 24-48 hours before kickoff and 365 does not have it earlier (1 of 10 tested),
-so this script leaves them alone and the centre records `not_appointed_yet` instead.
+on the stadium-absent rows, and 12/12 and 11/12 on the finished referee-absent rows.
+
+The upcoming rows were left alone on a measurement that no longer holds. The first version said 365 had a referee
+for 1 of 10 upcoming rows, so the lane skipped them and the centre wrote `not_appointed_yet`. Measured again on
+2026-12-14 12:18, on the four Egyptian league fixtures of that day: the page carried an official on 4 of 4, and the
+same is true of the two Italian fixtures checked beside them. What 365 does not carry for those fixtures is an
+ARABIC spelling - it answers `Mohamed Maarouf`, `Tarek Magdy`, `Matteo Marchetti` even on `langId=27` - so an
+upcoming fixture now gets its page read and its name lands in `referee_latin`, never in `referee_ar`, and the absent
+reason says `arabic_name_not_published` instead of claiming the appointment does not exist. The Arabic name comes
+from the matchday crew record (scripts/apply_efa_referee_crews.py).
 
 It writes a read record and never edits the centre. A guard that writes the file it guards is a guard that writes
 the tree it guards; the lane that owns match_center.json applies this record in its own commit.
@@ -79,6 +86,15 @@ def targets(centre, ids):
             out.append((key, gid, 'venue'))
         elif row.get('referee_ar_absent') and str(row.get('status') or '') == 'finished':
             out.append((key, gid, 'referee'))
+        elif (_within_48h(row.get('kickoff_utc'))
+              and not str(row.get('referee_ar') or '').strip()
+              and not str(row.get('referee_latin') or '').strip()):
+            # 2026-12-14 (parent): an appointment lands the night before and 365 has it - measured 4 of 4 on the
+            # day's Egyptian fixtures. The page states it in Latin, so this read can only ever fill
+            # `referee_latin`; the point of the read is that the centre stops saying "not appointed" about a
+            # fixture whose appointment is published. Only inside 48 hours, so the page cap is spent where the
+            # answer exists rather than on a matchday a week away.
+            out.append((key, gid, 'referee_upcoming'))
         elif (str(row.get('status') or '') in ('finished', 'live')
               and not str(row.get('referee_ar') or '').strip()
               and str(row.get('referee_latin') or '').strip()):
@@ -150,7 +166,7 @@ def main(argv):
     venue_hits = sum(1 for r in reads.values() if r['venue_ar'])
     ref_hits = sum(1 for r in reads.values() if r['referee_raw'])
     want_venue = sum(1 for _k, _g, why in todo if why == 'venue')
-    want_ref = sum(1 for _k, _g, why in todo if why == 'referee')
+    want_ref = sum(1 for _k, _g, why in todo if why in ('referee', 'referee_upcoming'))
     want_score = sum(1 for _k, _g, why in todo if why == 'score')
     score_hits = sum(1 for k, r in reads.items() if r['why'] == 'score' and r.get('score_home') is not None)
     doc = {

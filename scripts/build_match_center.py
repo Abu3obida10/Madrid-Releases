@@ -33,6 +33,7 @@ import pass_order  # a pass may not read a field this build computes later (2026
 import read_attempts  # one read record for every lane: {at, url, outcome, lane} (2026-12-13)
 import argparse
 
+import apply_efa_referee_crews as efa_referee_crews  # the matchday crew record, one owner for the join
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
 import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
@@ -7342,7 +7343,10 @@ def settle_stadium(rec, pages=(), latin=None):
 
 REFEREE_REASON_BY_STATE = {
     REFEREE_NOT_READ: 'no_source',
-    REFEREE_LATIN_ONLY: 'no_source',
+    # 2026-12-14 (parent): a referee the source prints in Latin and not in Arabic is not "no source" - the
+    # source was read and it named the man. The stadium's own table has said `arabic_name_not_published` for this
+    # state all along; the referee's said `no_source`, which is the same fact under a name that hides it.
+    REFEREE_LATIN_ONLY: 'arabic_name_not_published',
     'sources_read_none_named_one': 'no_source',
     # the two states below are defined further down the file; the values are the contract either way
     'removed_unwitnessed': 'name_not_witnessed',
@@ -7365,10 +7369,13 @@ def settle_absent_reasons(rows, quiet=False):
     one blank to every reader - including the owner, whose complaint was that the match information is missing the
     referee and the coaches.
 
-    A future fixture's referee is not a gap: an appointment lands 24-48 hours before kickoff, and measured on the
-    ten soonest upcoming rows with no referee, 365scores had one for 1 of 10. So a `not_read` state on a match that
-    has not started is `not_appointed_yet`, and the same state on a match that has finished is `no_source`. The
-    reason is written only where it is missing: a reason a lane already wrote is a decision and is left alone.
+    A reason is a statement about the READ, never about the world. The first version of this wrote
+    `not_appointed_yet` for a `not_read` state on a match that had not started, and on 2026-12-14 that label was
+    caught lying: the Al Ahly x Petrol Asyut fixture said "not appointed yet" while the FA's referees committee had
+    published the crew the night before (parent 12:18). The lane had read one page, that page carried no referee, and
+    the reason turned one page's silence into a claim about the appointment. So the same state now says
+    `source_carried_nothing` - what was read - and a match that has finished says `no_source`. The reason is written
+    only where it is missing: a reason a lane already wrote is a decision and is left alone.
     """
     looked = filled = 0
     for rec in rows or ():
@@ -7380,7 +7387,7 @@ def settle_absent_reasons(rows, quiet=False):
                 state = str(rec.get('referee_ar_absent'))
                 reason = REFEREE_REASON_BY_STATE.get(state, 'no_source')
                 if state == REFEREE_NOT_READ and str(rec.get('status') or '') != 'finished':
-                    reason = 'not_appointed_yet'
+                    reason = 'source_carried_nothing'
                 rec['referee_ar_absent_reason'] = reason
                 filled += 1
         if rec.get('stadium_ar_absent'):
@@ -8407,6 +8414,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     idx = Index(prev_rows)
     vf_by_key = load_venue_fill()
     _ref_ar_table = load_referee_ar_table()
+    # the matchday crew a public Arabic newspaper printed, and the crew each fixture's own page states, applied
+    # here (2026-12-14). Two records, one applier: both carry a page and a read time, and both leave a row that
+    # already names a referee alone.
+    _efa_crews = (efa_referee_crews.load()
+                  + efa_referee_crews.load(os.path.join(ROOT, 'data', 'row_page_reads.json')))
+    _efa_counts = {'matched': 0, 'filled': 0, 'already_named': 0}
     rf_by_key = load_referee_fill()
     # the referee lane's own file: one row per fixture, with the page and the read time behind every name
     _refsrc_by_key = load_referee_source()
@@ -8546,6 +8559,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             v365_counts[2] += _l365
             v365_counts[3] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
+        efa_referee_crews.apply(rec, _efa_crews, set_venue_name=set_venue_name, counts=_efa_counts)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
@@ -8616,6 +8630,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             v365_counts[2] += _l365
             v365_counts[3] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
+        efa_referee_crews.apply(rec, _efa_crews, set_venue_name=set_venue_name, counts=_efa_counts)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))

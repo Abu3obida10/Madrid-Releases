@@ -4,6 +4,11 @@ Owner 2026-12-13 (parent): 394 of the 504 rows whose `referee_ar_absent` was set
 111 rows whose `stadium_ar_absent` was set carried none. A blank reason made "the referee has not been appointed
 yet" and "no source has it" the same blank, so a reader could not tell a fixture that is simply early from a
 fixture whose referee was never found.
+
+Owner 2026-12-14 (parent): the reason that was written for the early fixture, `not_appointed_yet`, was itself a
+claim about the world that one page's silence cannot support - the FA had announced the crew the night before on a
+fixture carrying it. A reason now states what the read did (`source_carried_nothing`), and a name the source prints
+only in Latin says `arabic_name_not_published` rather than `no_source`.
 """
 import os
 import sys
@@ -21,10 +26,20 @@ def row(**kw):
 
 class AnAbsentRefereeSaysWhy(unittest.TestCase):
 
-    def test_a_match_that_has_not_started_says_not_appointed_yet(self):
+    def test_a_match_that_has_not_started_says_source_carried_nothing(self):
         rows = [row(referee_ar_absent='not_read', status='not_started')]
         B.settle_absent_reasons(rows, quiet=True)
-        self.assertEqual(rows[0]['referee_ar_absent_reason'], 'not_appointed_yet')
+        self.assertEqual(rows[0]['referee_ar_absent_reason'], 'source_carried_nothing')
+
+    def test_no_reason_claims_the_appointment_does_not_exist(self):
+        # the whole point of the 2026-12-14 change: a reason may say what was read, never what is true about the
+        # appointment, because the lane reads one page and the appointment is announced somewhere else.
+        states = [B.REFEREE_NOT_READ, B.REFEREE_LATIN_ONLY, 'sources_read_none_named_one',
+                  'removed_unwitnessed', 'removed_generated']
+        rows = [row(referee_ar_absent=s) for s in states]
+        B.settle_absent_reasons(rows, quiet=True)
+        for r in rows:
+            self.assertNotIn('appoint', str(r['referee_ar_absent_reason']))
 
     def test_a_finished_match_says_no_source(self):
         rows = [row(referee_ar_absent='not_read', status='finished')]
@@ -37,13 +52,13 @@ class AnAbsentRefereeSaysWhy(unittest.TestCase):
         B.settle_absent_reasons(rows, quiet=True)
         self.assertEqual(rows[0]['referee_ar_absent_reason'], 'no_arabic_name_in_source')
 
-    def test_the_meaningful_states_are_not_flattened_into_not_appointed_yet(self):
+    def test_the_meaningful_states_are_not_flattened_into_one_reason(self):
         rows = [row(referee_ar_absent='named_in_latin_only'),
                 row(referee_ar_absent='sources_read_none_named_one'),
                 row(referee_ar_absent='removed_unwitnessed')]
         B.settle_absent_reasons(rows, quiet=True)
         self.assertEqual([r['referee_ar_absent_reason'] for r in rows],
-                         ['no_source', 'no_source', 'name_not_witnessed'])
+                         ['arabic_name_not_published', 'no_source', 'name_not_witnessed'])
 
     def test_a_stadium_absent_field_gets_a_reason_too(self):
         rows = [row(stadium_ar_absent='not_read'),

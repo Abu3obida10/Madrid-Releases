@@ -69,11 +69,22 @@ def load(path=PATH):
     """The crew rows a reader recorded, and nothing else. A row without a name, a date or both teams is dropped."""
     doc = _load_json(path)
     rows = []
-    for r in (doc.get('crew') or doc.get('rows') or []):
+    rows_in = doc.get('crew') or doc.get('rows') or doc.get('reads') or []
+    if isinstance(rows_in, dict):
+        rows_in = list(rows_in.values())
+    for r in rows_in:
         if not isinstance(r, dict):
             continue
         # a record carries the fixture's date when it knows it, and the day the story was printed when it does
         # not - `_crew_dates` is the one place that difference is resolved
+        if r.get('match_key'):
+            # a row read from the fixture's own page: it carries the key, and it may carry an honest
+            # "the page was read and states no referee" instead of a name
+            if r.get('referee_ar') and ARABIC_RE.search(str(r.get('referee_ar'))):
+                rows.append(r)
+            elif r.get('referee_carried_nothing'):
+                rows.append(r)
+            continue
         if not ((r.get('date_cairo') or r.get('article_date_cairo'))
                 and r.get('home_ar') and r.get('away_ar') and r.get('referee_ar')):
             continue
@@ -163,6 +174,10 @@ def _is_egyptian(rec):
 
 def match(rec, crews):
     """The one crew row this fixture's own facts select, or None when none or more than one does."""
+    key = str(rec.get('match_key') or '')
+    by_key = [c for c in crews if c.get('match_key') and str(c.get('match_key')) == key]
+    if by_key:
+        return by_key[0] if len(by_key) == 1 else None
     date = _cairo_date(rec.get('kickoff_utc')) or str(rec.get('date') or '')[:10]
     if not date or not _is_egyptian(rec):
         return None
@@ -197,6 +212,19 @@ def apply(rec, crews, set_venue_name=None, counts=None, label=None):
         return 0
     name = str(crew.get('referee_ar') or '').strip()
     if not name or not ARABIC_RE.search(name):
+        # the page was read and states no referee. That is a different fact from "no source", and the row's reason
+        # is rewritten to say it - with the read time, so a reader can see when somebody last looked.
+        if crew.get('referee_carried_nothing') and not (rec.get('referee_ar') or '').strip():
+            at = crew.get('read_at_utc')
+            rec['referee_ar_absent'] = 'sources_read_none_named_one'
+            rec['referee_ar_absent_reason'] = 'read_carried_nothing'
+            rec['referee_ar_absent_note'] = (
+                'the fixture\'s own page was read on %s (%s) and states no referee'
+                % (at or 'an unrecorded time', crew.get('source_url') or 'no url'))
+            rec['referee_ar_read_attempt'] = {'at': at, 'url': crew.get('source_url'),
+                                              'outcome': 'read', 'lane': 'row_page_reads'}
+            if counts is not None:
+                counts['carried_nothing'] = counts.get('carried_nothing', 0) + 1
         return 0
     witness = {'source_url': crew.get('source_url'),
                'read_at_utc': crew.get('read_at_utc') or crew.get('article_published_cairo')}

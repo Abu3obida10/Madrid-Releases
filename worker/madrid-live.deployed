@@ -584,8 +584,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T20:52Z#144a1458#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='144a1458';
+const BUILD='2026-12-14T21:03Z#a9624a09#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='a9624a09';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -887,12 +887,17 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
          served file, a 61' goal carried player:null with the name in player_name, so an app reading player drew a
          goal with no name. Filled here, once, on the copy the row serves. */
       for(const __e of vis){ __e.player=__e.player||__e.player_name||null; __e.player_name=__e.player_name||__e.player||null; if(__e.player_photo==null)__e.player_photo=__e.photo||null; }
-      { const __lgs=(this.st.lgs&&this.st.lgs.matches&&this.st.lgs.matches[k])||null; if(!__lgs){ delete ms[k].goals; }
+      /* Owner 2026-12-14 (parent 23:03 Cairo): a LIVE row carries its goal list whether or not it has a score yet.
+         Measured: Benfica x Braga at 48' had two goal events (one disallowed at 27') and no goals[] at all, because the
+         gate below was a live SOURCE rather than a live ROW. Life is the condition, not a number. */
+      { const __lgs=(this.st.lgs&&this.st.lgs.matches&&this.st.lgs.matches[k])||null;
+        const __rowLive=['LIVE','HT','1H','2H','ET','P'].includes(String(ms[k].status||'').toUpperCase());
+        if(!__lgs && !__rowLive){ delete ms[k].goals; }
         /* Owner 2026-12-14 (parent 21:49 Cairo): the row carries the LIST at `goals`, because the app filters
            goals[] with the same line it uses on events[], and an object there is a list the app cannot read. The
            counts beside it are what a reader needs to judge the list without re-counting it. */
         const __mg=mergeGoals({spine:vis.filter(e=>e.type==='goal').map(e=>({seq:e.seq,minute:e.minute,team:e.team,player:e.player||e.player_name||null,player_photo:e.player_photo||null,assist:e.assist_name||null,first_seen_utc:e.first_seen_utc||null,minute_source:e.minute_source||null,name_first_seen_utc:e.name_seen_utc||null})),sources:{ys:((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[])},scoreCap:{home:m.h,away:m.a}});
-        if(__lgs){ ms[k].goals=__mg.goals;
+        if(__lgs||__rowLive){ ms[k].goals=__mg.goals;
         ms[k].goals_meta={held:(__mg.held||[]).length,extra_goals:__mg.extra_goals,score_from_sources:__mg.score_from_sources,unnamed:__mg.unnamed,disputed:__mg.disputed,sources_seen:__mg.sources_seen}; } } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen

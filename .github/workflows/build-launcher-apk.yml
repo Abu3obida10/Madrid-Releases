@@ -1,0 +1,135 @@
+name: build-launcher-apk
+
+# Builds the launcher's release APK from Abu3obida10/Real-TV @ build-tree (which
+# carries the base/497 tree) on a public repository's free runner, and leaves the
+# bytes on the `out-497` branch of THIS repository, unsigned.
+#
+# Why here: Actions does not run on Real-TV (a private repo with no minutes
+# left), and this repository's runners are proven to work. Nothing of Real-TV's
+# source is committed here - the checkout lives in the runner's workspace and
+# only the APK is published.
+#
+# The build needs three things the tree does not guess at:
+#   -PnoSigning   launcher/build.gradle:214-231 throws on any packagingRelease
+#                 task when no signing config is present, unless this is passed.
+#   network       preReleaseBuild depends on refreshDynamicAssets (:475), which
+#                 fetches the dynamic books from their hosts.
+#   the size gate assembleRelease is finalized by verifyReleaseApkSize (:520),
+#                 ceiling 6,100,000 bytes (:502).
+on:
+  push:
+    branches: [ci/launcher-apk]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-launcher-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: checkout the launcher tree
+        uses: actions/checkout@v4
+        with:
+          repository: Abu3obida10/Real-TV
+          ref: build-tree
+          token: ${{ secrets.REALTV_TOKEN }}
+          path: src
+
+      - name: which commit is this
+        run: |
+          cd src
+          echo "src commit: $(git rev-parse HEAD)"
+          grep -n 'versionCode\|versionName' launcher/build.gradle | head -3
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+
+      - name: assembleRelease, unsigned
+        id: build
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
+            -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
+
+      - name: publish the apk on out-497
+        id: publish
+        if: steps.build.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(ls src/launcher/build/outputs/apk/release/*.apk | head -1)
+          bytes=$(stat -c%s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          code=$(sed -n 's/^ *versionCode \([0-9][0-9]*\).*/\1/p' src/launcher/build.gradle | head -1)
+          name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
+          srcsha=$(git -C src rev-parse --short=7 HEAD)
+          out="arda-v${name}-${code}-${srcsha}-unsigned.apk"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          work="$RUNNER_TEMP/out"
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 -b out-497 "$url" "$work" 2>/dev/null; then
+            mkdir -p "$work"; git -C "$work" init -q -b out-497
+            git -C "$work" remote add origin "$url"
+          fi
+          cp "$apk" "$work/$out"
+          cp "$apk" "$work/arda-latest-unsigned.apk"
+          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=build-tree\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\n' \
+            "$name" "$code" "$bytes" "$sha" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > "$work/build-report.txt"
+          cd "$work"
+          git config user.name "arda-build-bot"
+          git config user.email "arda-build-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "v${name} (${code}): ${srcsha} unsigned release apk from CI"
+          git push -q origin "HEAD:out-497"
+          echo "published $out ($bytes bytes) sha256 $sha"
+
+      - name: record the outcome on out-497
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/outlog"
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 -b out-497 "$url" "$work" 2>/dev/null; then
+            mkdir -p "$work"; git -C "$work" init -q -b out-497
+            git -C "$work" remote add origin "$url"
+          fi
+          {
+            echo "run: ${GITHUB_RUN_ID} attempt ${GITHUB_RUN_ATTEMPT}"
+            echo "event: ${GITHUB_EVENT_NAME}"
+            echo "build: ${{ steps.build.outcome }}"
+            echo "publish: ${{ steps.publish.outcome }}"
+            echo "finished_at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- build.log (last 120 lines) ---"
+            tail -n 120 build.log 2>/dev/null || echo "(no build.log)"
+          } > "$work/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"
+          cd "$work"
+          git config user.name "arda-build-bot"
+          git config user.email "arda-build-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "run ${GITHUB_RUN_ID}: build ${{ steps.build.outcome }}"
+          git push -q origin out-497

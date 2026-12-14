@@ -9858,11 +9858,15 @@ def settle_score_verified(rows):
 
     The contract (owner 2026-12-14 16:37 Cairo):
       * a row with no score at all -> None. No number, no verdict.
-      * a row with a score that is not proven -> False, even when it carries score_note_ar and score_unproven.
+      * a row with a score that is not proven -> False.
       * a proven score -> True.
-    Measured on the 2026-12-14T14:36Z centre: 378 true, 24 false and 67 null, and every one of the 91 rows carrying
-    score_unproven was inside that 67 - so a reader testing `score_verified === false` counted 67 unproven scores as
-    proven. null means "no score", never "not sure".
+    null means "this row has no score", never "not sure".
+
+    What was actually broken on the 2026-12-14T14:34Z centre, measured with jq over the key and not by reading the file:
+    469 rows carried the key (378 true, 24 false, 67 null) and 390 rows carried no key at all. All 67 nulls had no score
+    (`score` absent or both sides null), so their value already matched the rule - the defect was that the other 390
+    no-score rows omitted the key instead of writing null, which made the three states read as four. Every one of the
+    24 rows carrying score_unproven and score_note_ar was already False; none of them was hiding inside the nulls.
     """
     fixed = 0
     for rec in rows or []:
@@ -9871,10 +9875,9 @@ def settle_score_verified(rows):
         sc = rec.get('score') or {}
         has = isinstance(sc, dict) and sc.get('home') is not None and sc.get('away') is not None
         want = None if not has else (True if rec.get('score_verified') is True else False)
-        if rec.get('score_verified') != want or 'score_verified' not in rec:
-            if rec.get('score_verified') != want:
-                fixed += 1
-            rec['score_verified'] = want
+        if rec.get('score_verified') != want:
+            fixed += 1
+        rec['score_verified'] = want
     return fixed
 
 

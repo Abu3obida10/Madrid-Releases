@@ -126,14 +126,44 @@ jobs:
 
       # One line per screen: the name and whether it opened. The gradle step above already
       # fails the run on a red test, so this is the reading, not the gate.
-      - name: which screens opened
+      # The counts, from the JUnit XML rather than from the console: gradle prints no summary on a
+      # green run, and the awk that used to sit here read one line at a time - so a <skipped/> on its
+      # own line was reported as "RED" for a test that never ran. A report that calls a skip a failure
+      # is worse than no report: it teaches whoever reads it to distrust the word RED.
+      - name: the counts
         if: always()
         run: |
-          echo "screen: result"
-          for f in src/launcher/build/test-results/testDebugUnitTest/*SmokeEveryScreenTest.xml; do
-            [ -f "$f" ] || continue
-            awk -F'"' '/<testcase /{ if ($0 ~ /\/>$/) print "screen " $2 " opened"; else if ($0 ~ /<skipped/) print "screen " $2 " SKIPPED"; else print "screen " $2 " RED" } /<(failure|error) message=/{ print "reason: " substr($0,1,200) }' "$f"
-          done
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          files = sorted(glob.glob('src/launcher/build/test-results/testDebugUnitTest/*.xml'))
+          total = failed = skipped = 0
+          names = []
+          for f in files:
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception as exc:
+                  print('unreadable: %s (%s)' % (f, exc))
+                  continue
+              for tc in root.iter('testcase'):
+                  total += 1
+                  bad = tc.find('failure') is not None or tc.find('error') is not None
+                  if bad:
+                      failed += 1
+                      names.append('%s.%s' % (tc.get('classname') or '', tc.get('name') or ''))
+                      print('FAILED %s.%s' % (tc.get('classname') or '', tc.get('name') or ''))
+                      node = tc.find('failure') if tc.find('failure') is not None else tc.find('error')
+                      msg = (node.get('message') or '')[:300] if node is not None else ''
+                      if msg:
+                          print('  reason: ' + msg)
+                  if tc.find('skipped') is not None:
+                      skipped += 1
+                      print('SKIPPED %s.%s' % (tc.get('classname') or '', tc.get('name') or ''))
+                  if (tc.get('classname') or '').endswith('SmokeEveryScreenTest'):
+                      print('screen %s %s' % (tc.get('name') or '', 'RED' if bad else ('SKIPPED' if tc.find('skipped') is not None else 'opened')))
+          print('classes: %d | tests: %d | passed: %d | failed: %d | skipped: %d' % (len(files), total, total - failed - skipped, failed, skipped))
+          if names:
+              print('failed: ' + ', '.join(names))
+          PY
 
       # The path the harness actually wrote to, whatever it turned out to be.
       - name: where the frames went

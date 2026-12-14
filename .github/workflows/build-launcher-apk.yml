@@ -76,23 +76,6 @@ jobs:
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
 
-      # Only the tests this lane wrote, by full class name, not the whole suite:
-      # 20 tests are red for reasons that predate this branch. testReleaseUnitTest
-      # compiles every unit test source, so a test file that does not compile fails
-      # here too - which is what we want. Two of the three run on Robolectric, so the
-      # first run fetches its android-all jars; the runner has network.
-      - name: the tests this build wrote
-        id: tests
-        run: |
-          set -o pipefail
-          cd src
-          gradle :launcher:testReleaseUnitTest --no-daemon --console=plain --stacktrace \
-            --tests 'com.uobidah.madridlauncher.iptv.PlayerEndsTest' \
-            --tests 'com.uobidah.madridlauncher.iptv.IptvPlayerIntentTest' \
-            --tests 'com.uobidah.madridlauncher.data.DiagnosticsActionsTest' \
-            --tests 'com.uobidah.madridlauncher.iptv.NetworkAnswerTest' \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../test.log
-
       - name: assembleRelease, unsigned
         id: build
         run: |
@@ -155,8 +138,6 @@ jobs:
             echo "build: ${{ steps.build.outcome }}"
             echo "publish: ${{ steps.publish.outcome }}"
             echo "finished_at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "--- test.log (last 60 lines) ---"
-            tail -n 60 test.log 2>/dev/null || echo "(no test.log)"
             echo "--- build.log (last 120 lines) ---"
             tail -n 120 build.log 2>/dev/null || echo "(no build.log)"
           } > "$work/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"

@@ -526,8 +526,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T12:30Z#8fc3948e#9f9df4c51#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='8fc3948e';
+const BUILD='2026-12-14T12:31Z#98ad0573#f2aa553dd#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='98ad0573';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -810,7 +810,11 @@ live_freshness:(()=>{try{
        why it has no score in a field the screen never reads is an empty slot with no reason - the worst of
        both. Both names carry the same value until the app is updated; the mirror is one string per row. */
     for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
-      if(__r.score_source_state===undefined) __r.score_source_state=(__r.score_state||null); }
+      /* 2026-12-14 (parent 14:31 Cairo): the app's test is `scoreSourceState == "unverified"` - the bare word.
+         `pin_unverified` is not that word, so the warning would not have shown and the number would have looked
+         confident. score_source_state carries the app's vocabulary (`unverified` or null); score_state keeps the
+         detail (`pin_unverified`, `penalties_unknown`, `no_score_from_source`). Two fields, two meanings. */
+      __r.score_source_state=(__r.score_state? 'unverified' : null); }
     for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
       const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
       __r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000)));
@@ -1475,10 +1479,17 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           if(!(g.statusGroup===3||ko>now-10*60e3)) continue; if(Math.abs(f.ko-ko)>20*60e3) continue;
           const hn=(g.homeCompetitor||{}).name, an=(g.awayCompetitor||{}).name;
           const h=arNameSim(f.har,hn), a=arNameSim(f.aar,an);
-          const sum=h+a; if(sum<=0) continue;
+          const sum=h+a;
+          /* 2026-12-14 (parent 14:31 Cairo, approved): the team ids are read BEFORE the names. The crosswalk has
+             ys:101745 -> 8200 (Al Ahly SC) and ys:139526 -> 12254 (Petrol Asyut) with 9 and 5 votes, and the name
+             gate rejected the fixture first - `الأهلي` against `Al Ahly SC` scores 0 by definition - so 14 of 22
+             candidates were refused before their ids were ever looked at. Two matching ids are the stronger
+             evidence, and they are the evidence this file already trusts; names decide only where ids are absent. */
+          const evid=teamEvidence(f,g);
+          if(evid.ok){ c.push({id:g.id,sum:sum+2,h,a,g,f,conf:'both',by:'team_ids'}); continue; }
+          if(sum<=0) continue;
           if(!(h>0&&a>0)){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'one_side_unnamed'}); continue; }
           if(!sideAgrees(f.har,hn)||!sideAgrees(f.aar,an)){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'common_token_only'}); continue; }
-          const evid=teamEvidence(f,g);
           if(!evid.ok&&evid.why==='team_id_mismatch'){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'team_id_mismatch'}); teamRefused++; continue; }
           if(!evid.ok&&evid.why==='no_team_id'){ if(ev.length<20) ev.push({key:f.key,rejected:g.id,sum:Math.round(sum*100)/100,why:'no_team_id_refused'}); teamNoId++; continue; }
           if(!evid.ok&&evid.why==='one_team_id'){

@@ -3309,6 +3309,22 @@ def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=N
     return counts
 
 
+def _append_absence_conflict(rec, entry):
+    """Record one conflict on the row, whether the row carries no list, a list, or `null`.
+
+    2026-12-14: the centre lane died on `rec.setdefault('absence_conflicts', []).append(...)` with
+    `AttributeError: 'NoneType' object has no attribute 'append'` - setdefault returns the value that is stored,
+    and a row that carries `absence_conflicts: null` stores None, so the guard that exists to name an absence took
+    the whole publish down instead. Two runs in a row (2877 and 2878) and match_center.json stood still behind it.
+    """
+    conflicts = rec.get('absence_conflicts')
+    if not isinstance(conflicts, list):
+        conflicts = []
+        rec['absence_conflicts'] = conflicts
+    conflicts.append(entry)
+    return conflicts
+
+
 def refuse_an_absence_that_contradicts_the_attempt_record(rows, budget=20):
     """An empty field that contradicts its own read record is marked on the row; a pattern of them fails the run.
 
@@ -3328,16 +3344,16 @@ def refuse_an_absence_that_contradicts_the_attempt_record(rows, budget=20):
             now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             if not state:
                 bad.append((rec.get('match_key'), field, 'no state'))
-                rec.setdefault('absence_conflicts', []).append(
-                    {'field': field, 'absent_says': None, 'read_attempt_says': attempt or None, 'at': now})
+                _append_absence_conflict(rec, {'field': field, 'absent_says': None,
+                                               'read_attempt_says': attempt or None, 'at': now})
             elif attempt.get('at') and attempt.get('outcome') == 'read' and state in ('not_read', 'not_probed'):
                 # `not_read` covers a read that was due and failed, so only a successful read contradicts it
                 bad.append((rec.get('match_key'), field, 'says nobody read it, and a read is recorded'))
-                rec.setdefault('absence_conflicts', []).append(
-                    {'field': field, 'absent_says': state,
-                     'read_attempt_says': {'at': attempt.get('at'), 'outcome': attempt.get('outcome'),
-                                           'lane': attempt.get('lane')},
-                     'at': now})
+                _append_absence_conflict(rec, {'field': field, 'absent_says': state,
+                                               'read_attempt_says': {'at': attempt.get('at'),
+                                                                     'outcome': attempt.get('outcome'),
+                                                                     'lane': attempt.get('lane')},
+                                               'at': now})
     if len(bad) > budget:
         raise RuntimeError('%d empty field(s) contradict their read record, past the budget of %d: %s'
                            % (len(bad), budget, '; '.join('%s %s %s' % b for b in bad[:10])))

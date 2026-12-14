@@ -617,6 +617,17 @@ def main(argv=None):
     read_at = max(r['answered_at_utc'] for r in reads)
     side_changed, side_stamp = save_feed(OUT, side, read_at=read_at)
     apply_sat_review(new)
+    # 2026-12-14 (parent 17:41): a channel the KingOfSat directory does not carry can still have a frequency -
+    # the live-feed card prints `tp` and a satellite group for it, and a line written from that card is the only
+    # way it reaches the screen (the app resolves a frequency by channel name from this file). The registry wins:
+    # a card line is only written for a channel with no line, only for a position this registry tracks, and it
+    # says `freq_source: card` with the card's read time as its witness. A card older than an hour is refused
+    # outright and the run prints card_stale instead of using it.
+    try:
+        import merge_card_frequencies as _card  # noqa: PLC0415 - the one place the card merge lives
+        print('card lines: %s' % json.dumps(_card.apply(new), ensure_ascii=False))
+    except Exception as _card_exc:  # noqa: BLE001 - a card that cannot be read never stops the directory write
+        print('card lines skipped: %s' % _card_exc)
     # 2026-12-13 (parent): two processes write channels_frequencies.json and only apply_frequencies_patch.py derived
     # `verified_in_round`. This one wrote the lines through, so a line that arrived from a fresh KingOfSat read landed
     # with `verified_in_round: null` - a state field written as a hole, and a test that asks for a bool refused it.

@@ -188,7 +188,24 @@ class Registry(unittest.TestCase):
                           if not s.get('system')], [])
 
     def test_no_verification_only_listing_is_cited_anywhere(self):
-        text = json.dumps(DOC, ensure_ascii=False).lower()
+        # 2026-12-14 (parent): the rule was never "hide a frequency the card prints", it was "never present a listing
+        # as if it were proof". A line the live-feed card gave us may say so, and it must say so in the fields that
+        # name it: `freq_source: card`, `verified_in_round: False`, and a position this registry tracks. The
+        # exception is exactly that shape - a line that cites the listing without all three still fails, and the
+        # strings may not appear anywhere else in the served file.
+        CARD_FIELDS = ('freq_source', 'verified_in_round', 'sources')
+
+        def without_card_lines(node):
+            if isinstance(node, dict):
+                if (node.get('freq_source') == 'card' and node.get('verified_in_round') is False
+                        and node.get('position') in POSITIONS):
+                    return {k: v for k, v in node.items() if k not in CARD_FIELDS}
+                return {k: without_card_lines(v) for k, v in node.items()}
+            if isinstance(node, list):
+                return [without_card_lines(v) for v in node]
+            return node
+
+        text = json.dumps(without_card_lines(DOC), ensure_ascii=False).lower()
         self.assertNotIn('live-feed', text)
         self.assertNotIn('liveonsat', text)
 

@@ -114,7 +114,7 @@ def alias_refused_doc(refused):
     return {'count': len(refused), 'by_reason': by_reason, 'first': refused[:10]}
 
 
-def apply_alias_additions(teams):
+def apply_alias_additions(teams, path=None):
     """Names the canon must carry that no feed supplies.
 
     Owner 2026-12-06 05:47Z: this file rebuilds from the published copy, so a name added to team_canon.json by hand
@@ -122,8 +122,11 @@ def apply_alias_additions(teams):
     The additions live in a file in the repo instead, applied after the build and after the merge, so a rebuild keeps
     them and no one has to wait for an empty window to add a name.
     """
-    paths = [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'canon_alias_additions.json'),
-             '/downloads/data/canon_alias_additions.json']
+    # 2026-12-14 (parent 21:45 Cairo): the path is an argument so a test reads the file it wrote, not whichever
+    # copy happens to exist on the machine running the test (/downloads holds a live copy).
+    paths = ([path] if path else
+             [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'canon_alias_additions.json'),
+              '/downloads/data/canon_alias_additions.json'])
     doc = None
     for p in paths:
         if os.path.exists(p):
@@ -133,19 +136,32 @@ def apply_alias_additions(teams):
         return 0, 0
     added = created = 0
     for a in doc.get('additions') or []:
-        cid, name = a.get('cid'), a.get('name_ar')
-        if not cid or not name:
+        cid = a.get('cid')
+        name_ar, name_latin = a.get('name_ar'), a.get('name_latin')
+        if not cid or not (name_ar or name_latin):
             continue
         rec = teams.get(cid)
         if rec is None:
-            teams[cid] = {'cid': cid, 'names_ar': [name], 'names_latin': [], 'fotmob_ids': [],
+            teams[cid] = {'cid': cid, 'names_ar': [name_ar] if name_ar else [],
+                          'names_latin': [name_latin] if name_latin else [], 'fotmob_ids': [],
                           'source': a.get('source') or 'data/canon_alias_additions.json'}
             created += 1
         else:
-            names = rec.setdefault('names_ar', [])
-            if name not in names:
-                names.append(name)
-                added += 1
+            # 2026-12-14 (parent 21:45 Cairo): a club is written one way in Arabic and another in Latin, and the
+            # crosswalk matches on names_latin as well as names_ar. Bank El Ahly here and National Bank there are
+            # the same club - four independent pages carry the same match, the same score and the same position -
+            # so a Latin spelling has to be teachable from this file too, or the alias can only be written in the
+            # half of the table the 365 matcher does not read.
+            if name_ar:
+                names = rec.setdefault('names_ar', [])
+                if name_ar not in names:
+                    names.append(name_ar)
+                    added += 1
+            if name_latin:
+                latin = rec.setdefault('names_latin', [])
+                if name_latin not in latin:
+                    latin.append(name_latin)
+                    added += 1
     return added, created
 
 

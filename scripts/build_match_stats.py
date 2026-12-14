@@ -2771,6 +2771,22 @@ def main():
                           'cache_no_expiry': CACHE_NO_EXPIRY})
     print('H2H_MEETINGS built %d row(s) from match_h2h.json | carried %d the source no longer holds'
           % (h2h_built_rows, h2h_carried_rows))
+    # Owner 2026-12-14 (parent): "عدّاد بيقول ١٢٧ و٤٦ صف فاضي هو نفس العيب اللي البند ده اتفتح عشانه." The two counters
+    # were computed when `counts` was built, and the passes after that point fill and reshape `stats` - so the published
+    # file said stats_empty 127 while 46 rows carried no `stats` at all. They are measured here, on the document that is
+    # about to be written, and both numbers are printed so a future drift shows up in the log and not only on the file.
+    _shipped = doc.get('matches') or []
+    _empty_now = [m for m in _shipped if not m.get('stats')]
+    _unrec_now = [m for m in _empty_now if not m.get('stats_absent')]
+    print('STATS_EMPTY measured on the document: %d row(s) with no stats (%d of them name no reason) | the counters '
+          'said %s and %s' % (len(_empty_now), len(_unrec_now),
+                              (doc.get('counts') or {}).get('stats_empty'),
+                              (doc.get('counts') or {}).get('stats_empty_unrecorded')))
+    doc['counts']['stats_empty'] = len(_empty_now)
+    doc['counts']['stats_empty_unrecorded'] = len(_unrec_now)
+    doc['counts']['stats_empty_definition'] = ('a row whose `stats` is empty in this file; '
+                                               'stats_empty_unrecorded is the part of it that carries no stats_absent')
+    doc['counts']['stats_empty_unrecorded_rows'] = [m.get('match_key') for m in _unrec_now][:20]
     # the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:

@@ -54,7 +54,9 @@ class TestAFinishedRowOutsideTheWindowIsAWrittenRule(unittest.TestCase):
         KEEP = '2026-12-12|20:00|ys:9|ys:9'
         prev = _index({OLD: _row('2026-11-29T11:30:00Z'), KEEP: _row('2026-12-12T20:00:00Z')})
         new = _index({KEEP: _row('2026-12-12T20:00:00Z')})
-        lost = bmdf.coverage_lost(prev, new, ghosts_dropped={OLD})
+        lost = bmdf.coverage_lost(prev, new, ghosts_dropped={OLD: {'read': {
+            'source': 'match_center.json',
+            'read_at': bmdf.datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'rows': 9}}})
         assert not lost, 'a finished row outside the window is accounted for once the rule names it'
 
     def test_a_row_inside_the_window_is_not_covered_by_the_rule(self):

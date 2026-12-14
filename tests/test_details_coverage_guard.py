@@ -20,6 +20,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import build_match_details_feed as feed  # noqa: E402
 
+# a removal points at a read taken in this cycle; without one it is a silent loss (parent 2026-12-14)
+def _now():
+    return feed.datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def READ():
+    return {"source": "match_center.json", "read_at": _now(), "rows": 12}
+
+
 
 def index(rows, present, checked_absent, missing=0):
     """A previous or new index carrying only what the guard reads."""
@@ -69,7 +78,7 @@ class TheDropIsJudgedOnWhatTheRowSays(unittest.TestCase):
         # a ghost leaves the index by a written rule and its fields leave with it
         prev = index({"a": row(True), "ghost": row(True)}, 383, 425)
         new = index({"a": row(True)}, 382, 425)
-        self.assertEqual(feed.coverage_lost(prev, new, ghosts_dropped={"ghost": {"reason": "another date"}}), {})
+        self.assertEqual(feed.coverage_lost(prev, new, ghosts_dropped={"ghost": {"reason": "another date", "read": READ()}}), {})
 
     def test_a_reason_on_another_field_does_not_account_for_this_one(self):
         prev = index({"a": row(True)}, 383, 425)

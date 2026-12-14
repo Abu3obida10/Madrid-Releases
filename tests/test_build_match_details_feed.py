@@ -2271,7 +2271,9 @@ class ADropByAWrittenRuleIsNotASilentLoss(unittest.TestCase):
         self.assertTrue(b.coverage_lost(self.prev(), self.new()))
 
     def test_the_same_drop_passes_when_it_is_the_written_rule(self):
-        self.assertEqual(b.coverage_lost(self.prev(), self.new(), {'b'}), {})
+        self.assertEqual(b.coverage_lost(self.prev(), self.new(), {'b': {'read': {
+            'source': 'match_center.json',
+            'read_at': b.datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'rows': 2}}}), {})
 
     def test_a_silent_drop_beside_a_rule_drop_still_refuses(self):
         prev = self.prev()

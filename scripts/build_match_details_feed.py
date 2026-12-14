@@ -2921,6 +2921,7 @@ def settle_ghosts(centre_rows, index_rows, carried):
             if mk in centre_keys:
                 continue
             dropped[mk] = {
+                'read': dict(CENTRE_READ),
                 'fixture': fixture, 'index_date': own, 'centre_keys': sorted(centre_keys),
                 'centre_dates': sorted({k.split('|')[0] for k in centre_keys}),
                 'rule': 'the centre keys these two teams on another kickoff, so this row is not that fixture and '
@@ -6931,6 +6932,44 @@ def state_coach_photo_only(doc):
     return 1
 
 
+# The read record a removed row has to point at. Parent 2026-12-14: a ghost named by the builder is not evidence -
+# the builder can write any excuse it likes. A drop is justified only when the row is absent from a source that was
+# READ in this cycle, and the read says when and how many rows it returned. The stamp is the source artifact's own
+# (match_center.json's updated_at), never the build clock, and `rows` is counted from that artifact.
+CENTRE_READ = {}
+GHOST_READ_MAX_AGE_H = 6
+
+
+def _ghost_read_ok(record, cycle_stamp=None):
+    """True when this removal points at a read taken in this cycle that returned rows."""
+    if not isinstance(record, dict):
+        return False
+    if 'read' in record:
+        record = record.get('read') or {}
+        if not isinstance(record, dict):
+            return False
+    source = str(record.get('source') or '')
+    read_at = str(record.get('read_at') or '')
+    try:
+        rows = int(record.get('rows') or 0)
+    except (TypeError, ValueError):
+        rows = 0
+    if not source or not read_at or rows <= 0:
+        return False
+    try:
+        at = datetime.datetime.strptime(read_at.replace('Z', ''), '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return False
+    ref = cycle_stamp or datetime.datetime.utcnow()
+    if isinstance(ref, str):
+        try:
+            ref = datetime.datetime.strptime(ref.replace('Z', ''), '%Y-%m-%dT%H:%M:%S')
+        except ValueError:
+            ref = datetime.datetime.utcnow()
+    age_h = (ref - at).total_seconds() / 3600.0
+    return -1 <= age_h <= GHOST_READ_MAX_AGE_H
+
+
 def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
     """The rows that carried a block last build and this one dropped without saying why.
 
@@ -6954,7 +6993,12 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
     lost = {}
     prev_rows = (prev_idx.get('matches') or {}) if isinstance(prev_idx, dict) else {}
     new_rows = (new_idx.get('matches') or {}) if isinstance(new_idx, dict) else {}
-    ghosts = set(ghosts_dropped or {})
+    _named = ghosts_dropped or {}
+    if isinstance(_named, (set, list, tuple)):
+        # a bare key carries no read record, so nothing can be checked and nothing is excused
+        ghosts = set()
+    else:
+        ghosts = {k for k, v in _named.items() if _ghost_read_ok(v)}
     prev_counts = prev_idx.get('coverage_counts') or {}
     new_counts = new_idx.get('coverage_counts') or {}
     for field in COVERAGE_GATED_FIELDS:
@@ -9986,6 +10030,9 @@ def main():
 
     center = load('match_center.json') or {}
     rows = center.get('matches') or []
+    CENTRE_READ.update({'source': 'match_center.json',
+                        'read_at': center.get('updated_at') or center.get('generated_utc'),
+                        'rows': len(rows)})
     venue_ref = (load('data/match_venue_ref.json') or {}).get('matches') or {}
     fg_pages = (load('data/filgoal_match_pages.json') or {}).get('matches') or {}
     # The Egyptian FA's own appointment for a match, when it has published one for that day. Read by
@@ -11834,7 +11881,11 @@ def main():
                 continue
             if not in_refresh_window(_pr):
                 _after_window.add(_mk)
-        _rule_dropped = (set(ghosts_dropped or ()) | set(_dropped_out_of_scope or ()) | _after_window)
+        _rule_dropped = {}
+        for _k, _v in (ghosts_dropped or {}).items():
+            _rule_dropped[_k] = _v if isinstance(_v, dict) else {'read': dict(CENTRE_READ)}
+        for _k in list(_dropped_out_of_scope or ()) + list(_after_window or ()):
+            _rule_dropped.setdefault(_k, {'read': dict(CENTRE_READ)})
         if _after_window:
             print('coverage: %d row(s) left the index as dropped_after_the_window - finished, and outside the '
                   '%d-hour read window' % (len(_after_window), REFRESH_WINDOW_HOURS))

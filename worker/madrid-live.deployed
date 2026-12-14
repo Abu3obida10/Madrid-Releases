@@ -392,6 +392,23 @@ const LANE_GATE_S=120;
    read is under LIVE_READ_MAX_MIN minutes old, and its kickoff is under KICKOFF_AGE_UNKNOWN_MIN minutes ago. This
    window was 30 written inline twice in __effStatus and 60 in the tick guard: three spellings of one word. */
 const LIVE_READ_MAX_MIN=30;
+/* 2026-12-14 (parent 09:49 Cairo): a row the worker still calls LIVE eighteen to thirty-eight hours after its last
+   read is a bug, not a slow source - six rows were doing exactly that on 2026-12-14 (the oldest, 2026-12-12|17:30
+   ys:101918/ys:101916, still LIVE 0-1 at 53' while the centre has it FT 2-1). The rule now: a live claim ends when
+   the last read is this many minutes old, and the row says why.
+   This does not undo the 2026-12-13 decision below it - that decision refused a THIRTY-minute limit because the read
+   lane's own ceiling is 41.3 minutes per hourly pass, so a match being played could be demoted between two reads.
+   Sixty is above that ceiling, so the measured case that decision protected cannot fire here. The two constants are
+   kept apart on purpose: LIVE_READ_MAX_MIN (30) is the read guard's window, LIVE_CLAIM_MAX_MIN (60) is the claim's. */
+const LIVE_CLAIM_MAX_MIN=60;
+function __claimOf(m,now,k){
+  const s=__effStatus(m,now,k);
+  if(!['LIVE','HT'].includes(String(s||'').toUpperCase())) return {status:s,demoted:false};
+  const ageMin=(m&&m.lastSeenAt)?Math.round((now-m.lastSeenAt)/60000):null;
+  if(ageMin!=null&&ageMin>=LIVE_CLAIM_MAX_MIN)
+    return {status:((typeof m.h==='number'&&typeof m.a==='number')?'FT':'UNKNOWN'),demoted:true,age_min:ageMin};
+  return {status:s,demoted:false};
+}
 const KICKOFF_AGE_STALE_UNKNOWN_MIN=90;
 const KICKOFF_AGE_DEAD_READ_MIN=30;
 const KICKOFF_AGE_UNKNOWN_TEXT='\u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641 \u2014 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0644\u062d\u0638\u064a\u0629 \u0648\u0642\u0641\u062a\u060c \u0648\u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u0622\u062e\u0631 \u0645\u0627 \u0627\u062a\u0642\u0631\u0623';
@@ -610,7 +627,7 @@ export class Hub{
     }
     if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
     // path the DO did not know, under a JSON content-type - so a missing file was a silent success for anything
     // that only read the status code, and a JSON parse error for anything that read the body. The root keeps a
@@ -643,7 +660,11 @@ export class Hub{
       // release, alpha25/alpha26, preview-*, live-score-from-lane, match-details-lane, standings-wip) - so the
       // honest change is removal, not a second meaning for the same word. Freshness has its own fields: `stale`,
       // `score_read_age_s`, `read_at_utc`, and `stale` already says so for a live row past 180 s.
-      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__effStatus(m,now,k),status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st); const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+      else if(typeof m.h!=='number'||typeof m.a!=='number'){ /* 2026-12-14 (parent 09:51 Cairo): a row the source has
+      not scored yet was published 0-0 as a finished result - `m.h` is null, and `null - 0` is a number. A match with
+      no score is published with no score: the goals stay null and score_state says why. 0-0 is a result, and this
+      row does not have one. */ hg=null; ag=null; scoreSource=null; scoreState='no_score_from_source'; }
+    else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__claimOf(m,now,k).status,claim_demoted:__claimOf(m,now,k).demoted,claim_demoted_age_min:__claimOf(m,now,k).age_min??null,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st); const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -700,6 +721,12 @@ export class Hub{
     for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
       const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
       __r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000)));
+      /* 2026-12-14 (parent 09:49 Cairo): the claim that was dropped has to say why on the row, not only in a counter.
+         The read age is the fact - `score_read_age_s` already carries it, computed here at serve - so no second name
+         for the same number is added. */
+      if(__r.claim_demoted){ __r.stale=true;
+        __r.stale_reason='last read '+(__r.claim_demoted_age_min!=null?__r.claim_demoted_age_min+' min ago':'before this document')+', over the '+LIVE_CLAIM_MAX_MIN+'-minute live claim; published as '+__r.status;
+      }
       /* 2026-12-13 (parent 11:59): one source of truth with the stale threshold. `score_is_current` was removed
          on 2026-12-11 because it measured where a score came from and called that current - it read true on 233
          finished rows whose score had been read 6.7 days earlier. The app does not read this field in the
@@ -1890,11 +1917,19 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        needs is the rows that are live AND were read in the last hour: the idle guard in this same file already
        computes exactly that (`live_rows_read_within_60m`), so this is that definition, not a new one. Both
        numbers are published - `live_n` is what the pace used, `live_n_all` is every row still marked live. */
-    const __nowMs=Date.now(); let liveN=0, liveAll=0;
+    const __nowMs=Date.now(); let liveN=0, liveAll=0, liveExpired=0;
     for(const m of Object.values(st.m)){ const s=String((m&&(m.status365||m.status))||'').toUpperCase();
-      if(s!=='LIVE'&&s!=='HT') continue; liveAll++;
-      if((__nowMs-(m.lastSeenAt||m.minute_at||0))<=3600e3) liveN++; }
-    st.liveN=liveN; st.liveNAll=liveAll;
+      if(s!=='LIVE'&&s!=='HT') continue;
+      /* 2026-12-14 (parent 09:49 Cairo): `live_n_all` counted every row still carrying the word LIVE, however old the
+         read behind it. Measured that morning: six rows, last read 18.6 to 38.6 hours earlier, kept the counter at 6
+         while `live_n` (read within 60 min) was 0 - a row nobody had read since yesterday was still counted as live.
+         A claim now expires at LIVE_CLAIM_MAX_MIN, the same limit the published row uses, and the expired ones are
+         counted separately instead of disappearing. */
+      const __age=(__nowMs-(m.lastSeenAt||m.minute_at||0));
+      if(__age>LIVE_CLAIM_MAX_MIN*60e3){ liveExpired++; continue; }
+      liveAll++;
+      if(__age<=3600e3) liveN++; }
+    st.liveN=liveN; st.liveNAll=liveAll; st.liveNExpired=liveExpired;
     /* 2026-12-13 (parent 05:56Z, approved): one detail read every 60 s per match, at most six matches in the
        rotation, so the worst case is 360 reads an hour instead of the 720 an unguarded 5 s gap would cost at six
        live rows. */
@@ -2872,26 +2907,38 @@ async function __keyBridges(){
   try{
     const [rs,rc]=await Promise.all([
       fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json",{headers:{"user-agent":"MadridTV-personal-app"}}),
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",{headers:{"user-agent":"MadridTV-personal-app"}})
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",{headers:{"user-agent":"MadridTV-personal-app"}}),
+      /* 2026-12-14 (parent 09:49 Cairo): the centre passed MC_MAX_BYTES (9,061,986 against 8,388,608), so every route
+         was served without the overlay. The bundle reads two fields from it - generated_utc and legacy_keys - so the
+         slim file is asked for first (76,862 bytes, 0.32 ms to parse, measured 2026-12-14) and the full file stays as
+         the fallback for the day the slim one is missing or unreadable. A missing slim file is never a failure. */
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.slim.json",{headers:{"user-agent":"MadridTV-personal-app"}})
     ]);
     if(!rs.ok){ __KB={...__KB,at:now,error:'http_'+rs.status}; return __KB; }
     const st=await rs.json();
-    let ch=null, __skip=null;
-    if(!rc.ok){ __skip='match_center.json http '+rc.status; }
+    let ch=null, __skip=null, __csrc=null, __cbytes=null;
+    if(rslim&&rslim.ok){
+      try{ const __ts=await rslim.text(); __cbytes=__ts.length; ch=JSON.parse(__ts); __csrc='match_center.slim.json'; }
+      catch(e){ __skip='match_center.slim.json did not parse: '+String((e&&e.message)||e).slice(0,60); ch=null; }
+    } else { __skip='match_center.slim.json http '+(rslim?rslim.status:'no request'); }
+    if(ch&&!Array.isArray(ch.matches)){ __skip='match_center.slim.json carries no matches array'; ch=null; }
+    if(!ch){
+    if(!rc.ok){ __skip=(__skip?__skip+'; ':'')+'match_center.json http '+rc.status; }
     else{
       const __txt=await rc.text();
+      __cbytes=__txt.length;
       if(__txt.length>MC_MAX_BYTES){
-        __skip='match_center.json is '+__txt.length+' bytes, over the '+MC_MAX_BYTES+' byte limit this isolate parses; served without the centre overlay';
+        __skip=(__skip?__skip+'; ':'')+'match_center.json is '+__txt.length+' bytes, over the '+MC_MAX_BYTES+' byte limit this isolate parses; served without the centre overlay';
         MCB=null; MCBAt=0;
       } else {
-        try{ ch=JSON.parse(__txt); }catch(e){ __skip='match_center.json did not parse: '+String((e&&e.message)||e).slice(0,60); }
+        try{ ch=JSON.parse(__txt); __csrc='match_center.json'; }catch(e){ __skip='match_center.json did not parse: '+String((e&&e.message)||e).slice(0,60); }
       }
-    }
+    }}
     if(ch&&Array.isArray(ch.matches)&&!(MCB&&MCBAt>now-120e3)){ MCB=ch; MCBAt=now; }
     const map=(st&&st.key_map&&typeof st.key_map==='object')?st.key_map:{};
     const legacy={};
     for(const c of ((ch&&ch.matches)||[])){ if(!c||!c.match_key) continue; for(const lk of (c.legacy_keys||[])) if(lk&&lk!==c.match_key) legacy[lk]=c.match_key; }
-    __KB={at:now,map,legacy,map_n:Object.keys(map).length,legacy_n:Object.keys(legacy).length,error:null,centre_skipped:__skip};
+    __KB={at:now,map,legacy,map_n:Object.keys(map).length,legacy_n:Object.keys(legacy).length,error:null,centre_skipped:__skip,centre_source:__csrc,centre_bytes:__cbytes};
   }catch(e){ __KB={...__KB,at:now,error:String((e&&e.message)||e).slice(0,80)}; }
   return __KB;
 }

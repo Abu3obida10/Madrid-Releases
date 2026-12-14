@@ -297,6 +297,13 @@ jobs:
                 echo "::warning::CENTRE LANE: the details rebuild left paths unstaged: $(git status --porcelain | tr '\n' ' ')"
               fi
             fi
+            # 2026-12-14 (parent): match_center.json passed the worker's 8 MB parse ceiling, so the worker served
+            # with centre_skipped and the live scores went missing. The slim file is the centre's identity only, and
+            # it is written here, in the same run as the centre, so it can never be a hand-made snapshot. It refuses
+            # when the centre carries no generated_utc: a slim copy with a stamp of its own would look fresher than
+            # the file it came from.
+            python3 scripts/build_center_slim.py --write
+            git add match_center.slim.json
             git add match_center.json state.json
             git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi
@@ -325,7 +332,7 @@ jobs:
             if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary'; else _suite=':'; fi
             if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD="$_suite" bash scripts/push.sh; then
               cat /tmp/push.out
-              python3 scripts/push_verify.py --files match_center.json state.json data/score_backfill.json
+              python3 scripts/push_verify.py --files match_center.json match_center.slim.json state.json data/score_backfill.json
               exit 0
             fi
             echo "push raced; discarding this build and rebuilding on the new base"

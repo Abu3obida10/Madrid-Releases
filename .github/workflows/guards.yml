@@ -274,6 +274,11 @@ jobs:
         # when the newest one is older than the limit, so a file nobody refreshes turns red instead of staying green.
         scripts/lineup_alias_evidence_guard.py
         scripts/publish_guard.py
+        # 2026-12-14 (parent): `pipeline/channels_freq_feed.json` was schema v1 and 44 hours old, and a layer rebuilt
+        # from it every cycle: the card printed a frequency the registry had already corrected. assert_fresh.py asks
+        # whether a step wrote a file; this asks whether what is inside is still true. It runs bare on the manifest it
+        # carries, and fails naming the file, its stamp, its age and the limit it broke.
+        scripts/assert_content_age.py
         # 2026-12-11: the freshness of a published file measured on the field that means alive for THAT file.
         # It runs bare, it exits 0 on today's tree, and nothing called it: a guard with no call site is a file.
         # 2026-12-11 (owner): `live_news.json` had not been written since 2026-12-06T15:47:41Z and nothing noticed,

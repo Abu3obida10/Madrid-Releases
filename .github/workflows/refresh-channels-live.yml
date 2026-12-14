@@ -71,6 +71,15 @@ jobs:
           else
             echo "::warning::CHANNELS LANE: day listing FAILED at $(date -u +%H:%M:%SZ)"
           fi
+          # 2026-12-14 (parent): the layer this step rebuilds reads pipeline/channels_freq_feed.json for the
+          # frequency a card prints, and that file sat in the repo at schema v1 for 44 hours: the card kept printing
+          # mbcaction 26.0E 12283.5 after the registry had corrected it to 12399.7, and nothing failed. A build that
+          # reads an old file publishes an old number. The guard names the file, its stamp, its age and the limit it
+          # broke, and stops the lane before it writes anything.
+          if ! python3 scripts/assert_content_age.py; then
+            echo "::error::CHANNELS LANE: an input file is older than its limit or carries the wrong schema; refusing to build on it"
+            exit 1
+          fi
           echo "CHANNELS LANE: starting refresh_channels.py at $(date -u +%H:%M:%SZ)"
           # 2026-12-08 (parent): this used to be a warning, so a merge that threw published 496 rows with 331
           # fixtures missing and the run was green for days. The build still publishes what it computed (the file is

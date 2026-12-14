@@ -185,7 +185,13 @@ jobs:
         # which is what a silently dead runner looks like. A step timeout does not prevent that death; it turns it
         # into a failure, and a failure releases the concurrency group that a hang holds for hours. The build
         # command also carries its own `timeout` for the same reason one level down.
-        timeout-minutes: 6
+        #
+        # 2026-12-14: six minutes was below the build's own duration, so a build that SUCCEEDED was killed before it
+        # could push - run 3015 wrote match_center.json at 15:41:25Z (857 rows) and the step timed out at 15:36:56Z+6m
+        # with the file still uncommitted, which is how main sat 42 minutes stale with a green build behind it. The
+        # timeout stays below the job's 15 so a dead runner still fails and releases the group; it now sits above the
+        # work it wraps instead of inside it.
+        timeout-minutes: 13
         env:
           REBUILD_KEYS: ${{ inputs.rebuild_keys }}
         run: |

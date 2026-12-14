@@ -995,7 +995,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const key=(base.updated_at||'')+'|'+sig.join(';');
     const etag='"c'+((this.st&&this.st.ver)||0)+'-'+__h32(key)+'"';
     const CH={'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*',etag};
-    if(CBODY&&CBODY.key===key) return new Response(CBODY.text,{headers:{...CH,'x-source':'derived-centre','x-overlay-rows':String(CBODY.rows)}});
+    if(CBODY&&CBODY.key===key) return new Response(CBODY.text,{headers:{...CH,'x-source':'derived-centre','x-overlay-rows':String(CBODY.rows),'x-centre-source':String(CBODY.src||'unknown'),'x-centre-rows':String(CBODY.shapeRows),'x-centre-shape-keys':String(CBODY.shapeKeys)}});
     const ov={rows_touched:0,status_changed:0,score_changed:0,terminal_tick:0,tick_newer:0,ticks_n:Object.keys(tm).length,base_updated_at:base.updated_at||null,applied_at:new Date(now).toISOString(),
       rule:'FT tick beats a non-terminal row (same key = same fixture); live/HT/delayed needs a tick read newer than the row as_of; the published file is not modified'};
     for(const d of dec){ const row=d.row; ov[d.why]++;
@@ -1030,9 +1030,23 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     ov.newest_row_stamp=(__n>0?new Date(__n).toISOString():null);
     ov.stamp_gap_s=(isFinite(__b)&&__n>__b)?Math.round((__n-__b)/1000):0;
     base.overlay=ov;
+    /* 2026-12-14 (parent 12:33 Cairo): one URL must answer one shape. When the slim file cannot be read, __keyBridges
+       falls back to the full match_center.json - 87 keys on a row where the app reads 7 - and this route served it as
+       it stood, so /match_center.json answered two different documents from the same address. Measured 12:31Z: one
+       read in seven returned 793 rows with 87 keys and a 00:09:49Z stamp, six returned the slim 859 rows with 7 keys.
+       The full document is not replaced here, it is projected to the slim shape, because a 503 would draw an empty
+       centre and an empty screen is worse than an old one. The shape that was served is on the response, so a reader
+       never has to open the document to know what it got. */
+    const __slimOk=(typeof __KB!=='undefined'&&__KB&&__KB.centre_source==='match_center.slim.json');
+    if(!__slimOk&&Array.isArray(base.matches)){
+      base.matches=base.matches.map(r=>r?{match_key:r.match_key,legacy_keys:r.legacy_keys,status:r.status,kickoff_utc:r.kickoff_utc,score:r.score,status_as_of:r.status_as_of,updated_at:r.updated_at}:r);
+    }
+    const __shapeRows=(base.matches||[]).length;
+    const __shapeKeys=Object.keys(((base.matches||[])[0])||{}).length;
+    const __shapeSrc=__slimOk?'match_center.slim.json':'projected-from-full';
     const text=JSON.stringify(base);
-    CBODY={key,text,rows:ov.rows_touched};
-    return new Response(text,{headers:{...CH,'x-source':'derived-centre','x-overlay-rows':String(ov.rows_touched)}});
+    CBODY={key,text,rows:ov.rows_touched,src:__shapeSrc,shapeRows:__shapeRows,shapeKeys:__shapeKeys};
+    return new Response(text,{headers:{...CH,'x-source':'derived-centre','x-overlay-rows':String(ov.rows_touched),'x-centre-source':__shapeSrc,'x-centre-rows':String(__shapeRows),'x-centre-shape-keys':String(__shapeKeys)}});
   }
   async derivedMatchLive(){
     const now=Date.now(); const t0=(typeof performance!=='undefined'?performance.now():Date.now());

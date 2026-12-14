@@ -584,8 +584,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T21:35Z#1afbc916#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='1afbc916';
+const BUILD='2026-12-14T21:38Z#d5d642be#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='d5d642be';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -910,7 +910,12 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
            only witness the row says so: score_confidence low, score_source goals_meta, and the number is there. */
         if(ms[k].goals_meta&&ms[k].goals_meta.score_from_sources){ const __s=ms[k].goals_meta.score_from_sources;
           if(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'){ ms[k].home_goals=__s.home; ms[k].away_goals=__s.away; ms[k].score_source='goals_meta'; ms[k].score_confidence='low'; } }
-        ms[k].goals_meta={held:(__mg.held||[]).length,extra_goals:__mg.extra_goals,score_from_sources:__mg.score_from_sources,unnamed:__mg.unnamed,disputed:__mg.disputed,sources_seen:__mg.sources_seen}; } } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+        ms[k].goals_meta={held:(__mg.held||[]).length,extra_goals:__mg.extra_goals,score_from_sources:__mg.score_from_sources,unnamed:__mg.unnamed,disputed:__mg.disputed,sources_seen:__mg.sources_seen}; } }
+        /* Owner 2026-12-14 (parent 23:34 Cairo): this runs AFTER goals_meta is written, which is the whole point -
+           the first version of this block sat above the assignment and could never fire. A live row publishes the
+           score the merge computed; when the merge is the only witness the row says so. */
+        if(ms[k].goals_meta&&ms[k].goals_meta.score_from_sources){ const __s=ms[k].goals_meta.score_from_sources;
+          if(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'){ ms[k].home_goals=__s.home; ms[k].away_goals=__s.away; ms[k].score_source='goals_meta'; ms[k].score_confidence='low'; } } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the

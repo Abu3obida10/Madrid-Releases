@@ -129,20 +129,17 @@ jobs:
           echo "screen: result"
           for f in src/launcher/build/test-results/testDebugUnitTest/*SmokeEveryScreenTest.xml; do
             [ -f "$f" ] || continue
-            python3 - "$f" <<'PYEOF'
-import sys, xml.etree.ElementTree as ET
+            python3 -c 'import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
-for case in root.iter('testcase'):
-    name = case.get('name')
-    bad = case.find('failure') is not None or case.find('error') is not None
-    skipped = case.find('skipped') is not None
-    print('screen %-14s %s' % (name, 'SKIPPED' if skipped else ('RED' if bad else 'opened')))
-for case in root.iter('testcase'):
-    for f in list(case.findall('failure')) + list(case.findall('error')):
-        first = (f.get('message') or '').strip().splitlines()
+for case in root.iter("testcase"):
+    bad = case.find("failure") is not None or case.find("error") is not None
+    skip = case.find("skipped") is not None
+    print("screen", case.get("name"), "SKIPPED" if skip else ("RED" if bad else "opened"))
+for case in root.iter("testcase"):
+    for f in list(case.findall("failure")) + list(case.findall("error")):
+        first = (f.get("message") or "").strip().splitlines()
         if first:
-            print('reason %s: %s' % (case.get('name'), first[0][:200]))
-PYEOF
+            print("reason", case.get("name"), ":", first[0][:200])' "$f"
           done
 
       # The path the harness actually wrote to, whatever it turned out to be.

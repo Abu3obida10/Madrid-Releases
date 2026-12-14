@@ -83,6 +83,7 @@ jobs:
       - name: the published feeds the tests read
         run: |
           sudo mkdir -p /downloads && sudo chown "$USER" /downloads
+          rm -f /tmp/missing
           for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
                    channels_frequencies.json news.json live_ticks.json; do
             if curl -fsSL --retry 3 -o "/downloads/$f" \
@@ -90,12 +91,22 @@ jobs:
               echo "got $f $(wc -c < "/downloads/$f") bytes"
             else
               echo "MISSING $f"
+              echo "$f" >> /tmp/missing
             fi
           done
           ls -l /downloads
+          if [ -s /tmp/missing ]; then
+            echo "the feeds above are published in main and were not fetched:"
+            cat /tmp/missing
+            exit 1
+          fi
 
+      # The cap is the point: the suite took 5m22s with the feeds missing and 17 minutes and
+      # still counting with them present, and the APK must not wait behind it. At 18 minutes the
+      # step is killed, continue-on-error keeps the job alive, and the build runs on.
       - name: unit tests (reported, never blocking the apk)
         continue-on-error: true
+        timeout-minutes: 18
         run: |
           cd src
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
@@ -111,14 +122,6 @@ jobs:
           print(f"tests={t} failures={f} errors={e} skipped={s} xml_files={len(glob.glob('launcher/build/test-results/**/*.xml', recursive=True))}")
           if t==0: raise SystemExit("ZERO TESTS PARSED - the glob is wrong")
           PY
-      - name: upload test results
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: src/launcher/build/test-results/**
-          if-no-files-found: error
       - name: assembleRelease, unsigned
         id: build
         run: |
@@ -163,6 +166,100 @@ jobs:
           git push -q origin "HEAD:out-497"
           echo "published $out ($bytes bytes) sha256 $sha"
 
+      # The second gradle run below rewrites test-results for its own task, so the
+      # suite's own XML is copied out first: the verdict and the test-results artifact
+      # read the copy, and the frames run keeps its own.
+      - name: keep the suite's results before the frames run
+        if: always()
+        run: |
+          if [ -d src/launcher/build/test-results ]; then
+            rm -rf src/launcher/build/test-results-suite
+            cp -a src/launcher/build/test-results src/launcher/build/test-results-suite
+            echo "kept $(find src/launcher/build/test-results-suite -name '*.xml' | wc -l) xml files"
+          else
+            echo "no test-results to keep"
+          fi
+
+      - name: upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: src/launcher/build/test-results-suite/**
+          if-no-files-found: error
+      # Frames are drawn by the tests themselves, and this box is the only one that can
+      # compile: the render lane has 1 core, 1993 MB, and compileDebugKotlin is killed at
+      # 120 seconds. The filter is skipped while no *FramesTest exists in the tree, and it
+      # says so instead of failing for a test that was never written.
+      - name: the frames
+        if: always()
+        run: |
+          cd src
+          if grep -rql "FramesTest" launcher/src/test --include=*.kt; then
+            gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+              --tests '*FramesTest' \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+          else
+            echo "no *FramesTest class in this tree yet - nothing to draw"
+          fi
+
+      # A frame that is black, empty or clipped is a failure, not a picture, so the
+      # dimensions and the byte size of every one are printed here, measured.
+      - name: what the frames are
+        if: always()
+        run: |
+          dir=src/launcher/build/screenshots
+          if [ ! -d "$dir" ]; then echo "no screenshots directory at $dir"; exit 1; fi
+          n=0
+          for f in "$dir"/*.png; do
+            [ -e "$f" ] || continue
+            n=$((n+1))
+            echo "$(basename "$f") | $(file -b "$f") | $(stat -c%s "$f") bytes"
+          done
+          echo "frames: $n"
+          if [ "$n" -eq 0 ]; then echo "no frames were drawn"; exit 1; fi
+
+      - name: the frames, as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: src/launcher/build/screenshots/**
+          if-no-files-found: error
+
+      # The render lane cannot compile: 1 core, 1993 MB, and its 116-second build is
+      # killed at 120. A built tree lets it run the tests and draw frames in seconds.
+      - name: the built tree
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-build
+          path: |
+            src/launcher/build/outputs/**
+            src/launcher/build/intermediates/**
+            src/launcher/build/tmp/kotlin-classes/**
+            src/launcher/build/test-results/**
+            src/launcher/build/screenshots/**
+          retention-days: 1
+          if-no-files-found: warn
+      # The tests never stop the APK, but a red suite has to be a red run: the verdict
+      # is a step, not a line buried in the log.
+      - name: the test verdict
+        if: always()
+        run: |
+          cd src
+          python3 - <<'PYV'
+          import glob, sys, xml.etree.ElementTree as ET
+          t=f=e=0
+          for p in glob.glob('launcher/build/test-results-suite/**/*.xml', recursive=True):
+              r=ET.parse(p).getroot()
+              t+=int(r.get('tests',0)); f+=int(r.get('failures',0)); e+=int(r.get('errors',0))
+          print(f"verdict: tests={t} failures={f} errors={e}")
+          if t==0:
+              sys.exit("no test results were parsed - the verdict cannot be green")
+          if f or e:
+              sys.exit(f"the suite is red: {f} failures, {e} errors of {t} tests")
+          PYV
       - name: record the outcome on out-497
         if: always()
         env:

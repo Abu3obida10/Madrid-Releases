@@ -307,6 +307,19 @@ jobs:
             # five times, and the two competition files stayed unpublished for sixteen hours. The commit carries the
             # files this lane builds, by name; a generated file more than one lane writes does not ride in it.
             git add -- $BUILT
+            # Owner 2026-12-14 (parent 12:35 and 12:39 Cairo): the commit carried the built files by name, so every
+            # other file the run wrote stayed in the tree and scripts/push.sh refused to push it - measured on run
+            # 2912 (11:00Z): 'refusing to push: uncommitted: state.json' four times, and on the first attempt
+            # 'uncommitted: data/coach_photos.json health/player_names_ar.json health/write_attempts/...'. A tree the
+            # run itself dirtied is this run's to publish or to put back, and push.sh is right to refuse a sha that
+            # describes something else. So: stage every file this run wrote, rebuild state.json from that tree, and
+            # stage it too - state.json describes what is committed, so it is built last, from what is staged.
+            for _f in data/coach_photos.json health/player_names_ar.json; do
+              [ -f "$_f" ] && git add -- "$_f"
+            done
+            if [ -d health/write_attempts ]; then git add -- health/write_attempts; fi
+            python3 scripts/make_state.py
+            git add -- state.json
             if git diff --cached --quiet; then
               # 2026-12-11 (parent): "nothing staged" is not "nothing to publish". After a lost rebase the reset
               # drops every built file this job did not copy back, nothing is staged, and this branch reported

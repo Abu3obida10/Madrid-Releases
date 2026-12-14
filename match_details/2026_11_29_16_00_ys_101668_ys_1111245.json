@@ -23,6 +23,7 @@
   "venue.city": "probed_empty",
   "coaches.home.name_ar": "not_stated_by_sources: the match page names the coach in Latin script only; no Arabic name is invented",
   "events": "no_events_row_for_this_fixture",
+  "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full_home": "no_table_in_match_stats",
   "team_rating_home": "not_stated_in_match_stats",
   "top_scorer_home": "not_stated_in_match_stats",
@@ -39,8 +40,7 @@
   "stopped_removed.referee.read_age_hours": "not_read_this_cycle",
   "stopped_removed.referee.stale_reading": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
-  "lineups": "no_starters_stated"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
  "round": {
   "value": "الجولة 1",
@@ -93,7 +93,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 168.3
+  "read_age_hours": 168.4
  },
  "coaches": {
   "home": {
@@ -751,8 +751,8 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-14T01:22:53Z",
- "written_at": "2026-12-14T01:22:53Z",
+ "value_changed_at": "2026-12-13T18:35:14Z",
+ "written_at": "2026-12-14T01:26:45Z",
  "absent_dropped": {
   "h2h.no_meetings_ar": "not_stated_by_sources: the sources read this cycle (365 page, probe page) state h2h but not this value, so the block is published without it",
   "h2h": "no_meetings",
@@ -773,8 +773,8 @@
   "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state teams but not this value, so the block is published without it",
   "form.home": "no_team_page",
   "players": "not_stated_by_sources: the sources read this cycle state no players for this fixture, so the value the previous build published is not restated without a source that states it",
-  "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state players but not this value, so the block is published without it",
-  "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state players but not this value, so the block is published without it",
+  "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page, probe page) do not state players at all",
+  "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page, probe page) do not state players at all",
   "coaches.away.name_ar": "not_stated_by_sources: the match page names the coach in Latin script only; no Arabic name is invented",
   "coaches.away.name_ar_source_url": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state coaches but not this value, so the block is published without it",
   "coaches.away.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state coaches but not this value, so the block is published without it",
@@ -789,9 +789,7 @@
   "teams.away.next_match.value_source_banned_was.was": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state teams but not this value, so the block is published without it",
   "table_full": "reason_unrecorded",
   "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state none of absent_dropped_because, so the block is published without it",
-  "absent_dropped_because.table_full": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state absent_dropped_because at all",
-  "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state lineups at all"
+  "absent_dropped_because.table_full": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state absent_dropped_because at all"
  },
  "channel": {
   "name_ar": "بي إن سبورت إكسترا 3",
@@ -1512,7 +1510,6 @@
  },
  "data_as_of": "2026-12-05T12:33:12Z",
  "data_as_of_absent": {
-  "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
  "form": {
@@ -1959,16 +1956,19 @@
    "stars_source": "365scores game endpoint, player_stats rows"
   }
  },
+ "stopped": {
+  "fields": [
+   "players"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state it"
+  }
+ },
  "rejected_stop_names": [
   "lineups"
  ],
  "absent_dropped_because": {
   "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
- },
- "lineups": {
-  "predicted": {
-   "absent": "not_enough_lineups",
-   "note": "a predicted XI needs 3 lineups for the same club; measured 2026-12-14: 222 clubs carry one and none carries three"
-  }
  }
 }

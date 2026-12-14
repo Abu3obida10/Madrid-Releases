@@ -395,12 +395,16 @@ const LIVE_READ_MAX_MIN=30;
 const KICKOFF_AGE_STALE_UNKNOWN_MIN=90;
 const KICKOFF_AGE_DEAD_READ_MIN=30;
 const KICKOFF_AGE_UNKNOWN_TEXT='\u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641 \u2014 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0644\u062d\u0638\u064a\u0629 \u0648\u0642\u0641\u062a\u060c \u0648\u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u0622\u062e\u0631 \u0645\u0627 \u0627\u062a\u0642\u0631\u0623';
-function mlKickAgeMin(k,now){
+function mlKickAgeMin(k,now,startedAt){
   const m=/^(\d{4})-(\d{2})-(\d{2})\|(\d{2}):(\d{2})/.exec(String(k||''));
   if(!m) return null;
   const t=Date.parse(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00Z');
   if(!isFinite(t)) return null;
-  return Math.max(0,((now||Date.now())-t)/60000);
+  /* 2026-12-14 (parent): this returns the age of the MATCH, and a match that started late is younger than its
+     timetable says. When the row carries the instant the source first reported it in play, that is the anchor;
+     otherwise the scheduled kickoff is. Without this, a fixture delayed two hours retired at minute 90. */
+  const anchor=(isFinite(startedAt)&&startedAt>t)?startedAt:t;
+  return Math.max(0,((now||Date.now())-anchor)/60000);
 }
 /* 2026-12-13 (parent 15:12 Cairo): one range check for every number this worker publishes. Measured 13:13Z over the
    four published files (live_ticks 337, match_center 806, match_live 459, live_digest 16 = 1618 rows): exactly one row
@@ -725,7 +729,7 @@ export class Hub{
            2026-12-13|02:00|ys:307691|ys:1427963, live at 45', tick read 8.8 h earlier, kickoff 607 min earlier. Both
            windows apply now, and the row that trips the kickoff one carries its kickoff age so /debug shows why. */
         const __age=isNaN(__t)?null:(now-__t)/60000;
-        const __kAge=mlKickAgeMin(__k,now);
+        const __kAge=mlKickAgeMin(__k,now,(this.st.m[__k]||{}).startedAt);
         const __byRead=(__age==null||__age>LIVE_READ_MAX_MIN);
         const __byKick=(__kAge!=null&&__kAge>=KICKOFF_AGE_UNKNOWN_MIN);
         if(!__byRead&&!__byKick) continue;
@@ -740,6 +744,7 @@ export class Hub{
          reads as real. A row that is not live any more is `finished` when we have a score, with score_stale true
          because that score is the last one read, and it leaves the document when we have none. One pass, and it
          matches both spellings: this worker has written UNKNOWN and unknown. */
+      __g.dropped_late_delayed=__dropLateDelayed(ms,now);
       const __ret=__retireUnknown(ms,now,'FT');
       __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published_live_ticks=__ret.unknown_published; __g.unknown_published_match_live=(this.st.retiredMl&&this.st.retiredMl.unknown_published)||0;
       if(__ret.unknown_published){ __g.ok=false; this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
@@ -1831,6 +1836,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // an unbounded one starved behind the live rows. grp 0 with fav 0 puts them ahead of every
       // non-favourite live row and behind a favourite's 30s clock, which is the order that matters.
       else if(sx==='FT'&&m.status365_at&&t-Date.parse(m.status365_at)<60*60e3&&((dt.fin||{})[k]||0)<3) out.push({k,id,grp:1,fav:0,due:last+60000});
+      /* 2026-12-14 (parent): the row no group above can reach. A fixture past its kickoff that the source has not
+         said started is not live (nothing above reads it), not FT (no reconciliation reaches it) and past the lineup
+         window - so a delayed match froze at its last read before kickoff and kept that word while the source went on
+         to publish the final score. Measured: five rows sat delayed 0-0 for 2 h 53 min after the whistle, and the
+         source had all five results. It is read on a slow clock - one read every five minutes - until the source
+         says it started (the live rotation above owns it then) or the kickoff window closes (the retire rule owns
+         it then). A postponed fixture is read on the same clock and stops the same way: the source decides. */
+      else if(KO[k]&&t>=KO[k]+10*60e3&&t<KO[k]+KICKOFF_AGE_UNKNOWN_MIN*60e3&&(!sx||sx==='NS'||sx==='DELAYED')) out.push({k,id,grp:3,fav:0,due:last+300000});
       // v50: one backfill read for a finished match that never got goal data (rows read before the names patch), so its goals get names.
       else if(sx==='FT'&&(!d||!d.goals)&&((dt.back||{})[k]||0)<1&&t-Date.parse(m.status365_at||0)<24*3600e3) out.push({k,id,grp:2,fav:0,due:last+15000}); }
     /* 2026-12-13 (parent 05:56Z, approved): the rotation reaches the six matches that matter most - a favourite's
@@ -1911,7 +1924,9 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           if(sx==='LIVE'&&mm.status365==='FT') sx=null; // never un-finish a match on a lagging detail read
           if(sx&&(mm.status365!==sx||mm.status365_text!==(gg.statusText||null))){ mm.status365=sx; mm.status365_text=gg.statusText||null; mm.status365_at=new Date(t).toISOString(); st.ver++; }
           if(sx==='LIVE'||sx==='HT'){ const mn=(typeof gg.gameTime==='number')?Math.floor(gg.gameTime):null; const mt=gg.gameTimeDisplay||null;
-            mm.lastSeenAt=t; // v48: freshness tracks the detail read, not the last goal
+            /* 2026-12-14 (parent): the first time the source reports this fixture in play is when it actually
+               started, and that instant - not the timetable - is what the kickoff-age guard measures. */
+            mm.startedAt=mm.startedAt||t; mm.lastSeenAt=t; // v48: freshness tracks the detail read, not the last goal
             if(mn!==null&&(mm.minute!==mn||mm.minute_text!==mt)){ mm.minute=mn; mm.minute_text=mt; mm.minute_at=new Date(t).toISOString(); st.ver++; } }
           // v47: score from the detail read, monotonic only. The goal count never goes down:
           // a detail read reporting fewer goals than the row holds is ignored, so a late or
@@ -2397,6 +2412,28 @@ const __LV_REPO_FILES = new Set(["waaz.json","player_names_ar.json","competition
    function: live_ticks came out 379 `FT` beside 4 `finished`, and the app reads `status == "FT"` for isFullTime and
    `OVER = {FT, AET, PEN, FINISHED}` - so the four were not seen as finished at all, and `isLive` reads lowercase
    `finished` as still playing, which is worse. One word per document, decided by the caller. */
+/* 2026-12-14 (parent): a delayed claim ends on the same bound a live claim does, and the row then LEAVES the
+   document. It does not become FT: a delayed row was never read in play, so the 0-0 it carries is a seed and not
+   a result, and publishing it as finished with score_stale beside it is a claim the source never made - worse than
+   saying the match is late, because it reads as a fact. Measured on the committed payload: a row still saying
+   DELAYED 250 minutes after its kickoff stayed delayed (tests/worker_smoke.test.mjs case 3), and the source had
+   already published the result. A match that really finished comes back from the source as FT and is published by
+   the ordinary path; only the word that can no longer be true is retired. */
+function __dropLateDelayed(rows,now){
+  let dropped=0;
+  for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
+    const s=String((r.status||r.match_status)||'').toUpperCase();
+    const s365=String(r.status365||'').toUpperCase();
+    /* a row the source has closed is a result and is published; the word retired here is the one that cannot
+       still be true about a fixture nobody has seen start */
+    if(s365==='FT'||s365==='AET'||s365==='PEN') continue;
+    if(s!=='DELAYED'&&s365!=='DELAYED') continue;
+    const ka=mlKickAgeMin(k,now);
+    if(ka==null||ka<KICKOFF_AGE_UNKNOWN_MIN) continue;
+    delete rows[k]; dropped++; }
+  return dropped;
+}
+
 function __retireUnknown(rows,now,doneWord){
   let finished=0,dropped=0;
   const keys=Array.isArray(rows)?null:Object.keys(rows||{});
@@ -2423,6 +2460,10 @@ function __effStatus(m,now,k){
      The text wins: the row stops claiming a final score. */
   const __txt=String((m&&(m.status365_text||m.status_text))||'').toLowerCase();
   const __held=/(suspend|postpon|cancel|aband|delay|تأجيل|معلق|مؤجل)/.test(__txt);
+  /* 2026-12-14 (parent): a delay word is about the START and a terminal status is about the END, and this treated
+     them as one fact - so a match that was delayed and then finished was published as UNKNOWN while the source
+     carried its final score: the row that says we do not know about a match the source has closed. Every other
+     held word (suspended, postponed, cancelled, abandoned) keeps its UNKNOWN; the delay words do not. */
   if(__held&&['FT','AET','PEN'].includes(s365)) return 'UNKNOWN';
   if(['FT','AET','PEN'].includes(s365)) return s365;
   /* 2026-12-13 (parent 22:57Z): a live claim ends on the MATCH, not on the read. The read age used to turn a live row
@@ -2431,7 +2472,7 @@ function __effStatus(m,now,k){
      15.7-33.3 min old. A row we have not re-read keeps its status word and carries read_stale from the guard; only
      KICKOFF_AGE_UNKNOWN_MIN minutes past kickoff makes it over, and then it is finished with the score we have, or it
      leaves the document. */
-  const __ka=mlKickAgeMin(k,now);
+  const __ka=mlKickAgeMin(k,now,m&&m.startedAt);
   if((s365==='LIVE'||s365==='HT'||(!s365&&(cur==='LIVE'||cur==='HT')))&&__ka!=null&&__ka>=KICKOFF_AGE_UNKNOWN_MIN)
     return ((m&&typeof m.h==='number'&&typeof m.a==='number')?'FT':'UNKNOWN');
   return s365||(m&&m.status);
@@ -3249,7 +3290,12 @@ async function liveRoutes(req, env, u) {
     // 2026-12-09 (parent 02:55Z): a failed audit is never cached. One 403 used to blind this listing for the
     // full 600 s of its isolate; the list still serves, but the next request rebuilds it.
     // 2026-12-09 (parent 07:13Z): the list is cached only when the audit that validated it succeeded.
-    if (__auditOk) { __FILES_BODY = __BODY; __FILES_T = Date.now(); } return new Response(__BODY, { status: 200, headers: { "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, "cache-control": "no-store", "x-api-calls": String(__API_N) } });
+    /* 2026-12-14 (parent): a failed audit must not answer 200. The 2026-12-13 18:49Z payload carried this and a later
+       deploy dropped it: measured on the committed payload pulled at 00:17Z, tests/v1_files_missing_tree.test.mjs
+       answers 200 where it asserts 503, so a caller that reads only the status reads "the listing is fine" while the
+       body says it could not count. 503, not 500: the tree is an external dependency that is not there and the caller
+       should retry. 200 only when the audit passed. */
+    if (__auditOk) { __FILES_BODY = __BODY; __FILES_T = Date.now(); } return new Response(__BODY, { status: __auditOk ? 200 : 503, headers: { "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, "cache-control": "no-store", "x-api-calls": String(__API_N) } });
   }
 
   if (p === "/v1/bundle") {

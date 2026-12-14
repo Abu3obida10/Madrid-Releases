@@ -10,7 +10,7 @@
  "score": {
   "home": 1,
   "away": 1,
-  "as_of": "2026-12-14T22:18:38Z",
+  "as_of": "2026-12-14T22:23:32Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -35,8 +35,7 @@
   "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
   "channel.alt_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under alt_latin and no Arabic spelling is invented",
   "score.score_state": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) state score but not this value, so the block is published without it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
-  "goals": "goals_fewer_than_score: the goal list on this row says 1-0 and the score says 1-1, so the list is dropped and the score stands; the fixture is read again next build"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
  "first_read": {
   "reads": [
@@ -763,7 +762,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-14T22:23:08Z",
+ "written_at": "2026-12-14T22:29:29Z",
  "round": {
   "value": "الجولة 16",
   "source": "365scores game endpoint",
@@ -861,7 +860,13 @@
   "teams.home.next_match.match_url": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) state teams but not this value, so the block is published without it",
   "goals": "goals_fewer_than_score",
   "stats": "probed_empty",
-  "score.side_basis": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) state score but not this value, so the block is published without it"
+  "score.side_basis": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) state score but not this value, so the block is published without it",
+  "goals_stale_dropped": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) state none of goals_stale_dropped, so the block is published without it",
+  "goals_stale_dropped.expected.away": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.expected.home": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.found.away": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.found.home": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.rule": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state goals_stale_dropped at all"
  },
  "coaches": {
   "home": {
@@ -1122,7 +1127,7 @@
   },
   "value_source_banned_host": "www.fotmob.com"
  },
- "value_changed_at": "2026-12-14T22:23:08Z",
+ "value_changed_at": "2026-12-14T22:29:29Z",
  "name_language_fixes": {
   "moved": [
    "venue.name_ar"
@@ -1454,7 +1459,9 @@
   }
  },
  "data_as_of": "2026-12-08T14:24:27Z",
- "data_as_of_absent": {},
+ "data_as_of_absent": {
+  "goals": "states_no_read_time: the block carries a value and states no read time at all"
+ },
  "form": {
   "home": {
    "last5": [
@@ -1797,9 +1804,7 @@
    "note": "a predicted XI needs 3 lineups for the same club; measured 2026-12-14: 222 clubs carry one and none carries three"
   }
  },
- "absent_reason": {
-  "goals": "the goal list on this row says 1-0 and the score says 1-1, so the list is dropped and the score stands; the fixture is read again next build"
- },
+ "absent_reason": {},
  "referee": {
   "sources": [
    {
@@ -2569,15 +2574,46 @@
    }
   ]
  },
- "goals_stale_dropped": {
-  "expected": {
-   "home": 1,
-   "away": 1
+ "goals": [
+  {
+   "minute": 16,
+   "team": "home",
+   "player_ar": "خافي هيرنانديز",
+   "player_script": "ar",
+   "assist_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v27/Athletes/180080",
+   "type": "goal",
+   "assist_ar": "روبرتو فيرنانديز",
+   "name_missing_reason": null,
+   "source_urls": [],
+   "source": "live-lane/365scores"
   },
-  "found": {
-   "home": 1,
-   "away": 0
-  },
-  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
- }
+  {
+   "minute": 84,
+   "team": "away",
+   "player_ar": "ألايكس موريبا",
+   "player_script": "ar",
+   "assist_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/87308",
+   "type": "goal",
+   "assist_ar": "فيليوت سفيدبيرج",
+   "name_missing_reason": null,
+   "source_urls": [],
+   "source": "live-lane/365scores"
+  }
+ ],
+ "stopped": {
+  "fields": [
+   "goals_stale_dropped.found.away"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it"
+  }
+ },
+ "goals_witness": {
+  "state": "none",
+  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ },
+ "score_at_validation": "1-1"
 }

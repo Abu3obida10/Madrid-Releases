@@ -83,16 +83,18 @@ jobs:
       # every screen test dies before it composes with "Unable to resolve activity for
       # ... ComponentActivity". build.gradle:146-152 says exactly that, and names
       # testDebugUnitTest as the task to judge the harness on.
-      - name: the league picker's focus test
+      # Every test in the package, named as one filter. A fixed list of class names is how a
+      # test gets written, compiled and never run: PrayerBannerOnceTest, AudioRouteLabelTest and
+      # ReciterCountLineTest all sat in that hole. The wide filter still refuses a class outside
+      # com.uobidah.madridlauncher, so nothing is picked up by accident either.
+      - name: every test in the launcher package
         id: tests
         continue-on-error: false
         run: |
           set -o pipefail
           cd src
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
-            --tests 'com.uobidah.madridlauncher.harness.LeaguePickerFocusTest' \
-            --tests 'com.uobidah.madridlauncher.harness.SmokeEveryScreenTest' \
-            --tests 'com.uobidah.madridlauncher.feature.deen.ui.reciters.ReciterCountLineTest' \
+            --tests 'com.uobidah.madridlauncher.*' \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../test.log
 
       # The frames are the answer, so they are uploaded whether the test passed or not.

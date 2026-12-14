@@ -30,11 +30,27 @@ class AChannelIsNeverContradicted(unittest.TestCase):
         self.assertEqual(M.apply_read_state(row, None), 'announced')
         self.assertEqual(row['channel_state'], 'announced')
 
-    def test_an_unrecorded_source_is_written_as_unknown_not_invented(self):
+    def test_the_source_is_named_and_the_missing_part_is_named(self):
+        """`unknown` understated it: the channel comes from the channel registry, and what was never recorded is
+        which entry. The row names the source and the gap instead of saying nobody knows where the value came from."""
         row = {'match_key': 'k', 'channel': 'تطبيق ثمانية', 'channel_state': 'not_yet'}
         M.apply_read_state(row, None)
-        self.assertEqual(row['channel_provenance']['source'], 'unknown')
-        self.assertIn('no record of the read', row['channel_provenance']['note'])
+        self.assertEqual(row['channel_provenance']['source'], 'channel_registry')
+        self.assertIn('was not recorded', row['channel_provenance']['note'])
+
+    def test_no_row_in_the_published_file_still_says_the_source_is_unknown(self):
+        import json
+        path = os.path.join(ROOT, 'match_channels.json')
+        if not os.path.exists(path):
+            self.skipTest('no published channels file here')
+        rows = json.load(open(path, encoding='utf-8')).get('matches') or []
+        # 415 rows carry a channel and no provenance block at all - a wider gap than this fix, and asserting on it
+        # here would make this test red for a reason it does not own. What it owns is the rows this fix touched:
+        # none of them may still say the source is unknown.
+        unknown = [r.get('match_key') for r in rows
+                   if isinstance(r.get('channel_provenance'), dict)
+                   and r['channel_provenance'].get('source') == 'unknown']
+        self.assertEqual(unknown[:5], [], '%d row(s) still say the source is unknown' % len(unknown))
 
     def test_a_recorded_source_is_not_overwritten(self):
         row = {'match_key': 'k', 'channel': 'تطبيق ثمانية', 'channel_state': 'not_yet',

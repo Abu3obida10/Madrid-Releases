@@ -861,10 +861,13 @@ def apply_read_state(row, verdict):
     if str(row.get('channel') or '').strip() and state in ('', 'not_yet'):
         row['channel_state'] = 'announced'
         if not row.get('channel_provenance'):
+            # 2026-12-14 (parent 14:16 Cairo): `unknown` understates it. The channel on these rows comes from the
+            # channel registry, not from a page read - what was never recorded is WHICH registry entry. The source is
+            # named, the missing part is named, and the row stops saying nobody knows where the value came from.
             row['channel_provenance'] = {
-                'source': 'unknown',
-                'note': ('this row carries a channel and no record of the read that named it; the channel is kept '
-                         'and the gap is stated rather than the row claiming nobody named one')}
+                'source': 'channel_registry',
+                'note': ('filled by channel_merge.apply_read_state; the specific registry entry was not recorded '
+                         'before this fix')}
         return 'announced'
     if row.get('broadcasts'):
         if state in ('', 'not_yet', NOT_LISTED):

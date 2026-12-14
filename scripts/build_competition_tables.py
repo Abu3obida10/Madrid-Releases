@@ -3056,6 +3056,26 @@ def _folded_rows(rec):
     return out
 
 
+def _cross_check_conflicts(rec):
+    """How many conflicts the cross-check on this competition reports in the document being written.
+
+    None when there is no cross-check at all: an absent reading is not a zero, and a fold may not lean on it.
+    """
+    total = None
+    for t in (rec.get('tables') or []):
+        for c in (t.get('cross_check') or []):
+            if not isinstance(c, dict):
+                continue
+            n = c.get('conflict')
+            if isinstance(n, int):
+                total = (total or 0) + n
+    if isinstance(rec.get('cross_check'), list):
+        for c in rec['cross_check']:
+            if isinstance(c, dict) and isinstance(c.get('conflict'), int):
+                total = (total or 0) + c['conflict']
+    return total
+
+
 def resolve_folds(doc, on_disk):
     """The file being replaced, with every fold this build declares resolved into the key that carries the rows.
 
@@ -3121,7 +3141,14 @@ def resolve_folds(doc, on_disk):
                 problems.append('%s / %s: %d row(s) folded into %s and that key does not carry them: %s'
                                 % (name, key, len(missing), target, ', '.join(missing[:5])))
                 continue
-            thin = sorted('%s / %s' % (l, f) for l, fields in rows for f in (fields - carried[l]))
+            # Owner 2026-12-14 (parent 12:39 Cairo): a `conflict` record is the cross-check's own note that two
+            # sources disagree, so it disappears when the disagreement does - not because someone declared it away.
+            # The allowance is tied to the reading in THIS run: the target's own cross_check must report zero
+            # conflicts. A fixed declaration would silence the guard on this competition for good; a reading that
+            # comes back with a conflict refuses again the same night it appears.
+            _cc = _cross_check_conflicts(target_rec)
+            thin = sorted('%s / %s' % (l, f) for l, fields in rows for f in (fields - carried[l])
+                          if not (f == 'conflict' and _cc == 0))
             if thin:
                 problems.append('%s / %s: the row(s) folded into %s do not carry %d field(s) the folded copy had: %s'
                                 % (name, key, target, len(thin), ', '.join(thin[:5])))

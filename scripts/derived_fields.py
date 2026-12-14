@@ -277,7 +277,7 @@ def report_long_stuck(recorded, rows=None, limit=3):
     a row past the limit is printed as an error naming the row and the field. It does not stop the build - the row
     still publishes with its mark - because a single row may not hold 850 others.
     """
-    fields = (recorded or {}).get('fields') or {}
+    fields = (recorded or {}).get('live') or (recorded or {}).get('fields') or {}
     out = []
     for field, info in fields.items():
         for key, seen in ((info or {}).get('builds') or {}).items():
@@ -311,41 +311,44 @@ def record(doc, rows, path=None, now=None, recorded=None):
         rec = doc_rows.get(key) or {}
         out['rows'][key] = {'fields': sorted({i['field'] for i in items}), 'values': items,
                             'age_hours': _age_hours(rec, now), 'kickoff_utc': rec.get('kickoff_utc')}
-    # Owner 2026-12-15 (parent 00:18 Cairo): the record keeps a FIELD map that outlives the backlog. Every field the
-    # guard has ever seen is here with when it was first seen and which rows it is stuck on; a row's build count goes
-    # up while it stays stuck and its entry leaves when the value moves. The row list above stays as it was, so a
-    # reader of the old shape sees no change.
+    # Owner 2026-12-15 (parent 00:21 Cairo): two maps, two jobs. `known` is append-only - every (field, row) pair the
+    # guard has ever seen - and it is what keeps a value from looking new after a clean build wiped the live list.
+    # `live` is what is stuck now, with a build count per row; a row that stops being stuck leaves `live` and stays in
+    # `known`. The old `rows` list stays exactly as it was so an existing reader sees no change.
     recorded = recorded if recorded is not None else read_record(path)
-    fields = {}
-    for field, info in ((recorded or {}).get('fields') or {}).items():
-        if isinstance(info, dict):
-            fields[field] = {'first_seen_build': info.get('first_seen_build'),
-                             'rows': list(info.get('rows') or []),
-                             'builds': dict(info.get('builds') or {})}
     stamp = now.isoformat().replace('+00:00', 'Z')
-    for key, items in sorted(by_key.items()):
-        for item in items:
-            field = item['field']
-            entry = fields.setdefault(field, {'first_seen_build': stamp, 'rows': [], 'builds': {}})
-            entry.setdefault('first_seen_build', stamp)
-            entry.setdefault('builds', {})
-            if key not in entry['rows']:
-                entry['rows'].append(key)
-    # a row that is no longer stuck leaves the field's row list, and its build count goes with it: the record measures
-    # what is stuck now, not what was ever stuck.
+    known = {}
+    for field, info in ((recorded or {}).get('known') or {}).items():
+        if isinstance(info, dict):
+            known[field] = {'first_seen_build': info.get('first_seen_build'),
+                            'rows': sorted(set(info.get('rows') or []))}
+    for field, info in ((recorded or {}).get('fields') or {}).items():   # migrate the first version's field map
+        if isinstance(info, dict):
+            entry = known.setdefault(field, {'first_seen_build': info.get('first_seen_build'), 'rows': []})
+            entry['rows'] = sorted(set(entry['rows']) | set(info.get('rows') or []))
+    live = {}
+    for field, info in ((recorded or {}).get('live') or {}).items():
+        if isinstance(info, dict):
+            live[field] = {'rows': list(info.get('rows') or []), 'builds': dict(info.get('builds') or {})}
     current = {}
     for key, items in by_key.items():
         for item in items:
             current.setdefault(item['field'], set()).add(key)
-    for field, entry in fields.items():
-        now_rows = current.get(field) or set()
-        entry['rows'] = sorted(now_rows)
-        for key in list(entry.get('builds') or {}):
-            if key not in now_rows:
-                entry['builds'].pop(key, None)
-        for key in now_rows:
-            entry['builds'][key] = int(entry['builds'].get(key) or 0) + 1
-    out['fields'] = {f: e for f, e in sorted(fields.items()) if e.get('rows') or e.get('builds')}
+    for field, keys in current.items():
+        entry = known.setdefault(field, {'first_seen_build': stamp, 'rows': []})
+        entry['rows'] = sorted(set(entry['rows']) | keys)
+        lv = live.setdefault(field, {'rows': [], 'builds': {}})
+        lv['rows'] = sorted(keys)
+        for key in list(lv['builds']):
+            if key not in keys:
+                lv['builds'].pop(key, None)
+        for key in keys:
+            lv['builds'][key] = int(lv['builds'].get(key) or 0) + 1
+    for field in list(live):
+        if field not in current:
+            live[field] = {'rows': [], 'builds': {}}     # resolved: out of live, still in known
+    out['known'] = {f: e for f, e in sorted(known.items())}
+    out['live'] = {f: e for f, e in sorted(live.items()) if e.get('rows') or e.get('builds')}
     directory = os.path.dirname(path)
     if directory and not os.path.isdir(directory):
         os.makedirs(directory)
@@ -376,7 +379,8 @@ def stop_on_new(rows, recorded=None, path=None):
     # on three consecutive commits). A record that carries neither a row nor a field is treated exactly like a record
     # that is not there yet: this build records what it found and publishes it, and a value that appears AFTER this run
     # is the one that stops the build.
-    if recorded is None or not ((recorded or {}).get('fields') or (recorded or {}).get('rows')):
+    if recorded is None or not ((recorded or {}).get('known') or (recorded or {}).get('fields')
+                                or (recorded or {}).get('rows')):
         print('derived_fields: no record yet at %s - this build records the %d known value(s) and publishes them; '
               'a value that appears after this run stops the build' % (path or STALE_PATH, len(rows or [])))
         return []
@@ -385,10 +389,22 @@ def stop_on_new(rows, recorded=None, path=None):
     # {"rows": 0, "fields": ""} on three consecutive commits, so the "known backlog publishes with a mark" path could
     # never engage and the guard stopped the build on six ordinary values. A guard that halts the run on something
     # that is not a defect is itself the defect.
-    known_fields = set(recorded.get('fields') or {})
-    for _key, info in (recorded.get('rows') or {}).items():
-        known_fields |= set((info or {}).get('fields') or [])
-    new = [r for r in (rows or []) if r[1] not in known_fields]
+    # Owner 2026-12-15 (parent 00:21 Cairo): the record is split in two. `known` is every (field, row) pair this
+    # project has ever seen and it only ever grows; `live` is what is stuck now and it resets. The guard stops on a pair
+    # that is not in `known` - a genuinely new value - and a pair it has seen passes and increments its counter. The
+    # field-level test this replaced could not tell a new value from a known one on a build whose record happened to be
+    # empty, which is how two builds were stopped by six ordinary values on 2026-12-14.
+    known_pairs = set()
+    for field, info in (recorded.get('known') or {}).items():
+        for key in (info or {}).get('rows') or []:
+            known_pairs.add((field, key))
+    for _key, info in (recorded.get('rows') or {}).items():      # the shape written before the split
+        for field in (info or {}).get('fields') or []:
+            known_pairs.add((field, _key))
+    for field, info in (recorded.get('fields') or {}).items():   # the field map written by the first version
+        for key in (info or {}).get('rows') or []:
+            known_pairs.add((field, key))
+    new = [r for r in (rows or []) if (r[1], r[0]) not in known_pairs]
     if new:
         raise SystemExit('::error:: derived_fields: the build stopped before writing match_center.json - %d value(s) '
                          'on a FIELD the record has never carried (%s): %s'

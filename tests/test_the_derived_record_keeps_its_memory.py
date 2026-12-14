@@ -1,9 +1,10 @@
-"""The derived-fields record keeps a memory of every field it has ever seen, and counts how long a row stays stuck.
+"""The derived-fields record is two maps: what has ever been seen, and what is stuck now.
 
-Owner 2026-12-15 (parent 00:18 Cairo): the record stood at {"rows": 0, "fields": ""} on three consecutive commits, so
-the guard's "a known backlog publishes with a mark" path could never engage and it stopped the build on six ordinary
-values. A field once seen is known and passes; a field never seen stops the build; a row stuck past three builds is
-named as an error instead of sitting there quietly; and a value that moves leaves the record.
+Owner 2026-12-15 (parent 00:21 Cairo): `known` is every (field, row) pair the guard has ever seen and only ever grows;
+`live` is what is stuck now with a build count per row. The guard stops on a pair that is not in `known`, passes and
+counts a pair that is, names a row stuck past three builds, and a resolved row leaves `live` while staying in `known`.
+The field-level test this replaces could not tell a new value from a known one on a build whose record was empty, which
+is how six ordinary values stopped two builds on 2026-12-14.
 """
 import json
 import os
@@ -26,66 +27,65 @@ def _doc(*keys):
     return {'matches': [{'match_key': k, 'updated_at': '2026-12-14T20:00:00Z'} for k in keys]}
 
 
-def test_a_field_the_record_has_seen_does_not_stop_the_build():
+def test_a_pair_the_record_has_seen_does_not_stop_the_build():
     path = _tmp()
-    d.record(_doc('a'), [('a', 'commentator_state', 's', 'not_announced_yet', 'why')], path=path)
+    d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path)
     recorded = d.read_record(path)
-    # a later build where the same field is stuck on a different row: known, so it publishes
-    assert d.stop_on_new([('b', 'commentator_state', 's', 'x', 'why')], recorded) == []
+    assert d.stop_on_new([('a', 'commentator_state', 's', 'v', 'why')], recorded) == []
 
 
-def test_a_field_never_seen_stops_the_build():
+def test_a_pair_never_seen_stops_the_build():
     path = _tmp()
     d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path)
     recorded = d.read_record(path)
     try:
-        d.stop_on_new([('b', 'channel_state', 's', 'v', 'why')], recorded)
+        d.stop_on_new([('b', 'commentator_state', 's', 'v', 'why')], recorded)
     except SystemExit as e:
-        assert 'channel_state' in str(e)
+        assert 'commentator_state' in str(e)
     else:
-        raise AssertionError('an unseen field must stop the build')
+        raise AssertionError('an unseen pair must stop the build')
 
 
-def test_the_first_seen_build_is_kept_and_the_build_count_goes_up():
-    path = _tmp()
-    first = d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path)
-    seen = first['fields']['commentator_state']['first_seen_build']
-    second = d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path,
-                      recorded=d.read_record(path))
-    entry = second['fields']['commentator_state']
-    assert entry['first_seen_build'] == seen
-    assert entry['builds']['a'] == 2
-
-
-def test_a_resolved_value_leaves_the_record():
+def test_known_keeps_a_pair_after_the_value_is_resolved_and_live_lets_it_go():
     path = _tmp()
     d.record(_doc('a', 'b'), [('a', 'commentator_state', 's', 'v', 'why'),
                               ('b', 'commentator_state', 's', 'v', 'why')], path=path)
     after = d.record(_doc('a', 'b'), [('a', 'commentator_state', 's', 'v', 'why')], path=path,
                      recorded=d.read_record(path))
-    assert after['fields']['commentator_state']['rows'] == ['a']
-    assert 'b' not in after['fields']['commentator_state']['builds']
+    assert after['known']['commentator_state']['rows'] == ['a', 'b']
+    assert after['live']['commentator_state']['rows'] == ['a']
+    assert 'b' not in after['live']['commentator_state']['builds']
+    # and the pair that was resolved is still known, so it can never stop the build again
+    assert d.stop_on_new([('b', 'commentator_state', 's', 'v', 'why')], after) == []
 
 
-def test_a_row_stuck_past_three_builds_is_named_as_an_error(capsys=None):
+def test_a_clean_build_does_not_forget_what_it_has_seen():
+    path = _tmp()
+    d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path)
+    clean = d.record(_doc('a'), [], path=path, recorded=d.read_record(path))
+    assert clean['known']['commentator_state']['rows'] == ['a']
+    assert d.stop_on_new([('a', 'commentator_state', 's', 'v', 'why')], clean) == []
+
+
+def test_the_build_count_goes_up_while_a_row_stays_stuck():
     path = _tmp()
     recorded = None
     for _ in range(4):
         recorded = d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path, recorded=recorded)
+    assert recorded['live']['commentator_state']['builds']['a'] == 4
     out = d.report_long_stuck(recorded, limit=3)
-    assert out and out[0][0] == 'a' and out[0][1] == 'commentator_state' and out[0][2] > 3
+    assert out and out[0][0] == 'a' and out[0][2] > 3
+
+
+def test_an_empty_record_is_a_record_with_no_memory_and_does_not_stop_the_build():
+    path = _tmp()
+    with open(path, 'w', encoding='utf-8') as fh:
+        json.dump({'rows': {}, 'count': 0}, fh)
+    assert d.stop_on_new([('a', 'commentator_state', 's', 'v', 'why')], d.read_record(path)) == []
 
 
 def test_the_old_shape_still_reads():
     path = _tmp()
     with open(path, 'w', encoding='utf-8') as fh:
         json.dump({'rows': {'k': {'fields': ['commentator_state']}}, 'count': 1}, fh)
-    assert d.stop_on_new([('k2', 'commentator_state', 's', 'v', 'why')], d.read_record(path)) == []
-
-
-def test_an_empty_record_is_a_record_with_no_memory_and_does_not_stop_the_build():
-    path = _tmp()
-    with open(path, 'w', encoding='utf-8') as fh:
-        json.dump({'rows': {}, 'count': 0, 'fields': {}}, fh)
-    # measured 2026-12-14: the record stood at {"rows": 0, "fields": ""} and stopped two builds on six ordinary values
-    assert d.stop_on_new([('a', 'commentator_state', 's', 'v', 'why')], d.read_record(path)) == []
+    assert d.stop_on_new([('k', 'commentator_state', 's', 'v', 'why')], d.read_record(path)) == []

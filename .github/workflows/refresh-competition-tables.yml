@@ -314,8 +314,11 @@ jobs:
             # run itself dirtied is this run's to publish or to put back, and push.sh is right to refuse a sha that
             # describes something else. So: stage every file this run wrote, rebuild state.json from that tree, and
             # stage it too - state.json describes what is committed, so it is built last, from what is staged.
+            # `[ -f x ] && git add` as the last command of a loop body returns 1 when the file is absent, and
+            # `set -e` ends the step there: an if/then is the form that cannot take the step down over a file that
+            # was never written.
             for _f in data/coach_photos.json health/player_names_ar.json; do
-              [ -f "$_f" ] && git add -- "$_f"
+              if [ -f "$_f" ]; then git add -- "$_f"; fi
             done
             if [ -d health/write_attempts ]; then git add -- health/write_attempts; fi
             python3 scripts/make_state.py

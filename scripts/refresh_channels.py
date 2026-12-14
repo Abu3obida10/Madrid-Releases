@@ -845,6 +845,13 @@ def main(argv):
         for _side in ('home', 'away'):
             if m.get(_side + '_name_ar'):
                 m[_side] = m[_side + '_name_ar']
+    # Owner 2026-12-14 (parent): a row that names the fixture carried no way to reach the transponder published in
+    # channels_frequencies.json, so a channel with a recorded frequency reached the screen with nothing under it.
+    # Runs before every write of this file, so a row the layers below add carries it too.
+    _sats = channel_merge.attach_satellites(feed.get('matches') or [])
+    print('satellites attached to match_channels.json: by id %d, by name %d, channel known but no transponder %d, '
+          'channel not in the registry %d (null, never invented)'
+          % (_sats['by_id'], _sats['by_name'], _sats['empty'], _sats['absent']))
     _changed, _stamp = _save_feed(path, feed, scope={'merged': False, 'by': 'refresh_channels'})
     print('match_channels.json written, version marker %s (%s)' % (_stamp, 'moved' if _changed else 'unchanged'))
     # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the
@@ -884,6 +891,13 @@ def main(argv):
                   'centre, %d qualified' % (_names_again['from_table'], _names_again['from_centre'],
                                             _names_again['qualified']))
         filled, corrected = fill_channel_kinds(feed)
+        # Owner 2026-12-14 (parent): a row that names the fixture carried no way to reach the transponder published in
+        # channels_frequencies.json, so a channel with a recorded frequency reached the screen with nothing under it.
+        # Runs before every write of this file, so a row the layers below add carries it too.
+        _sats = channel_merge.attach_satellites(feed.get('matches') or [])
+        print('satellites attached to match_channels.json: by id %d, by name %d, channel known but no transponder %d, '
+              'channel not in the registry %d (null, never invented)'
+              % (_sats['by_id'], _sats['by_name'], _sats['empty'], _sats['absent']))
         _changed, _stamp = _save_feed(path, feed, scope={'merged': False, 'by': 'refresh_channels'})
         print('channel_kind filled on %d pairs, corrected on %d, version marker %s' % (filled, corrected, _stamp))
     except Exception as e:

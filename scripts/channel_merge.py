@@ -135,6 +135,68 @@ def registry_channels():
         return []
 
 
+def attach_satellites(rows, channels=None):
+    """Every row carries the satellites of the channel it was broadcast on, or null when no transponder is recorded.
+
+    Owner 2026-12-14 (parent): "match_channels.json مالهاش خانة تردد أصلًا ... مصدرها channels_frequencies.json بالاسم،
+    واللي مش موجود يبقى null مش سطر مخترع." The frequencies were published all along in the file the app reads, and the
+    row that names the fixture carried no way to reach them, so a channel with a recorded transponder reached the screen
+    with nothing under it.
+
+    The candidates are tried in the order the row itself states them: the row's own `channel` (the primary it draws),
+    then each broadcast's `channel_id` (the registry's own id, exact), then each broadcast's channel name. The first
+    candidate whose registry entry carries a transponder wins, and `satellites_from` says which one it was. When no
+    candidate has a transponder the value is null, and `satellites_from` still names the channel that was found, so a
+    null reads as "this channel has none recorded" and not as "nobody looked". Nothing is ever synthesised: the list is
+    the registry's own, copied. Returns the counts the run prints.
+    """
+    chans = channels if channels is not None else registry_channels()
+    by_id, by_name = {}, {}
+    for c in chans or []:
+        cid = str(c.get('channel_id') or '').strip()
+        if cid:
+            by_id.setdefault(cid, c)
+        for nm in [c.get('channel_ar'), c.get('name_key')] + list(c.get('aliases_ar') or []):
+            nm = str(nm or '').strip()
+            if nm:
+                by_name.setdefault(nm, c)
+                by_name.setdefault(norm(nm), c)
+    out = {'by_id': 0, 'by_name': 0, 'absent': 0, 'empty': 0}
+    for row in rows or []:
+        cands = []
+        if str(row.get('channel') or '').strip():
+            cands.append(('name', str(row.get('channel')).strip()))
+        for b in (row.get('broadcasts') or []):
+            if not isinstance(b, dict):
+                continue
+            if str(b.get('channel_id') or '').strip():
+                cands.append(('channel_id', str(b.get('channel_id')).strip()))
+            if str(b.get('channel') or '').strip():
+                cands.append(('name', str(b.get('channel')).strip()))
+        found, how, sats = None, None, []
+        for kind, key in cands:
+            c = by_id.get(key) if kind == 'channel_id' else (by_name.get(key) or by_name.get(norm(key)))
+            if not c:
+                continue
+            if found is None:
+                found, how = c, kind + ':' + key
+            got = [s for s in (c.get('satellites') or []) if isinstance(s, dict)]
+            if got:
+                found, how, sats = c, kind + ':' + key, got
+                break
+        row['satellites'] = sats or None
+        row['satellites_from'] = how
+        if not found:
+            out['absent'] += 1
+        elif not sats:
+            out['empty'] += 1
+        elif how.startswith('channel_id'):
+            out['by_id'] += 1
+        else:
+            out['by_name'] += 1
+    return out
+
+
 def _rid(nm):
     return ar .fold (nm ,form =None ,keep =r'[^0-9a-z\u0600-\u06ff]+')
 

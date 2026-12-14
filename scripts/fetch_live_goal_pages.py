@@ -32,7 +32,9 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import scripts_ys_events as ys_events          # noqa: E402
+import ys_events                              # noqa: E402  (scripts/ys_events.py - the reader's own module
+# name; the lane failed at 19:41Z with ModuleNotFoundError: No module named 'scripts_ys_events' because the import
+# named a file that does not exist under that name)
 import filgoal_events                          # noqa: E402
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)

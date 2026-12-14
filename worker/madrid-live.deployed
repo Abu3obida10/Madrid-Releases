@@ -563,22 +563,29 @@ function __scoreKnownPass(rows){
   return known;
 }
 function __liveScoreGate(rows){
-  const missing=[];
+  const missing=[], skipped={};
+  const __skip=(k,why)=>{ skipped[why]=(skipped[why]||0)+1; };
   for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
     if(r.score_known===true&&(typeof r.home_goals!=='number'||typeof r.away_goals!=='number'))
       missing.push({key:k,status:r.status,why:'known_but_empty'});
-    /* Owner 2026-12-15 (parent 23:51 Cairo): the finished row is checked too. The score it publishes comes from
-       hg/ag, and a finished row whose source folded score carries numbers while the published score is empty is
-       the same defect one step further down the page. */
+    /* Owner 2026-12-15 (parent 00:04 Cairo): the finished row is checked too, and the two honest reasons for an empty
+       score are named rather than counted as defects. Measured 2026-12-14 22:00Z: all six flagged rows were honest -
+       five shootouts (score_state penalties_unknown, folded includes penalties) and one 365scores -1 meaning "no score".
+       A guard that cries on correct work gets ignored, so the two are skipped AND counted, so a later zero is a zero
+       on purpose and not a guard that fell asleep. */
     const __fold=r.score_365_folded;
     if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())){
-      if(__fold&&Number.isFinite(Number(__fold.home))&&Number.isFinite(Number(__fold.away))&&(typeof r.home_goals!=='number'||typeof r.away_goals!=='number'))
-        missing.push({key:k,status:r.status,folded:__fold,why:'ft_folded_but_empty'});
+      const __empty=(typeof r.home_goals!=='number'||typeof r.away_goals!=='number');
+      if(__fold&&__empty&&Number.isFinite(Number(__fold.home))&&Number.isFinite(Number(__fold.away))){
+        if(String(r.score_state||'')==='penalties_unknown'||/penalt/i.test(String(__fold.includes||''))) __skip(k,'penalties_unknown');
+        else if(Number(__fold.home)<0||Number(__fold.away)<0) __skip(k,'negative_folded');
+        else missing.push({key:k,status:r.status,folded:__fold,why:'ft_folded_but_empty'});
+      }
       continue; }
     const gs=r.goals_meta&&r.goals_meta.score_from_sources; if(!gs) continue;
     if(typeof r.home_goals!=='number'||typeof r.away_goals!=='number') missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null});
     else if(r.score_known!==true) missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null,why:'number_without_score_known'}); }
-  return missing;
+  return {missing,skipped};
 }
 function __rangeCheckRow(row,ch,st){
   if(!row||typeof row!=='object') return 0;
@@ -626,8 +633,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T21:57Z#f59671a6#508e363ae#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='f59671a6';
+const BUILD='2026-12-14T22:04Z#b67fe27f#f0042083d#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='b67fe27f';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -811,12 +818,14 @@ export class Hub{
         const __lt=__translateTicks(this.ticks(oq,u.searchParams.get('detail')==='1'));
 /* Owner 2026-12-15 (parent 00:00 Cairo): the last thing before the file leaves. score_known is computed here from the
    two fields, and the rows that still disagree are counted and named in /debug instead of shipping silently. */
-{ const __kn=__scoreKnownPass(__lt&&__lt.matches); const __bad=__liveScoreGate(__lt&&__lt.matches);
+{ const __kn=__scoreKnownPass(__lt&&__lt.matches); const __g=__liveScoreGate(__lt&&__lt.matches);
+  const __bad=__g.missing, __sk=__g.skipped||{};
   this.st.scoreKnownN=__kn; this.st.scoreKnownAt=new Date().toISOString();
-  if(__bad.length){ this.st.scoreGateN=__bad.length; this.st.scoreGateAt=new Date().toISOString(); this.st.scoreGateRows=__bad.slice(0,5);
-    const __e='score gate: '+__bad.length+' row(s) disagree: '+__bad.slice(0,3).map(x=>x.key+' '+(x.why||'')).join(' | ');
-    if(!(this.st.err||[]).some(x=>x&&x.ch==='score_gate'&&String(x.e).startsWith('score gate: '+__bad.length))) this.st.err.push({t:Date.now(),ch:'score_gate',e:__e.slice(0,200)}); }
-  else { this.st.scoreGateN=0; } }
+  this.st.scoreGateN=__bad.length; this.st.scoreGateAt=new Date().toISOString(); this.st.scoreGateSkipped=__sk;
+  const __skTxt='skipped '+Object.keys(__sk).map(x=>x+':'+__sk[x]).join(' ');
+  const __e='score gate: '+__bad.length+' disagree; '+(__skTxt==='skipped '?'skipped none':__skTxt)+( __bad.length?(' | '+__bad.slice(0,3).map(x=>x.key+' '+(x.why||'')).join(' | ')):'' );
+  this.st.err=(this.st.err||[]).filter(x=>x&&x.ch!=='score_gate'); this.st.err.push({t:Date.now(),ch:'score_gate',e:__e.slice(0,220)}); }
+
         if(__KB&&__KB.centre_skipped) __lt.centre_skipped=__KB.centre_skipped;
         return new Response(JSON.stringify(__lt),{headers:{...H,etag}});
       }catch(e){

@@ -555,7 +555,14 @@ function __pinGate(rows,pinEv){
 function __liveScoreGate(rows){
   const missing=[];
   for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
-    if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())) continue;
+    /* Owner 2026-12-15 (parent 23:51 Cairo): the finished row is checked too. The score it publishes comes from
+       hg/ag, and a finished row whose source folded score carries numbers while the published score is empty is
+       the same defect one step further down the page. */
+    const __fold=r.score_365_folded;
+    if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())){
+      if(__fold&&Number.isFinite(Number(__fold.home))&&Number.isFinite(Number(__fold.away))&&(typeof r.home_goals!=='number'||typeof r.away_goals!=='number'))
+        missing.push({key:k,status:r.status,folded:__fold,why:'ft_folded_but_empty'});
+      continue; }
     const gs=r.goals_meta&&r.goals_meta.score_from_sources; if(!gs) continue;
     if(typeof r.home_goals!=='number'||typeof r.away_goals!=='number') missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null});
     else if(r.score_known!==true) missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null,why:'number_without_score_known'}); }
@@ -607,8 +614,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T21:47Z#e36ea2de#f07d499bd#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='e36ea2de';
+const BUILD='2026-12-14T21:52Z#c6060de7#508e363ae#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='c6060de7';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -905,7 +912,7 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
       not scored yet was published 0-0 as a finished result - `m.h` is null, and `null - 0` is a number. A match with
       no score is published with no score: the goals stay null and score_state says why. 0-0 is a result, and this
       row does not have one. */ hg=null; ag=null; scoreSource=null; scoreState='no_score_from_source'; }
-    else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__claimOf(m,now,k).status,claim_demoted:__claimOf(m,now,k).demoted,claim_demoted_age_min:__claimOf(m,now,k).age_min??null,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st);
+    else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__claimOf(m,now,k).status,claim_demoted:__claimOf(m,now,k).demoted,claim_demoted_age_min:__claimOf(m,now,k).age_min??null,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,score_known:(hg!=null&&ag!=null),away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st);
       /* Owner 2026-12-14 (parent 21:35 Cairo): player and player_name are one name in two fields - measured on the
          served file, a 61' goal carried player:null with the name in player_name, so an app reading player drew a
          goal with no name. Filled here, once, on the copy the row serves. */

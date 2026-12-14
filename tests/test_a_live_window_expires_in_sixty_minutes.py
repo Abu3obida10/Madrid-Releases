@@ -18,7 +18,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 
-from live_from_lane import stamp_availability, FRESH_STALE_AFTER_MIN, FRESH_STALE_AFTER_H  # noqa: E402
+from live_from_lane import (stamp_availability, stamp_tick_availability, availability_for,  # noqa: E402
+                            FRESH_STALE_AFTER_MIN, FRESH_STALE_AFTER_H)
 
 NOW = '2026-12-14T10:26:00Z'
 
@@ -92,6 +93,29 @@ class ALiveWindowExpiresInSixtyMinutes(unittest.TestCase):
         self.assertEqual(1, live['rows_not_available'])
         self.assertEqual(1, live['rows_finished'])
         self.assertEqual(1, live['rows_upcoming'])
+
+
+class TheTickCarriesTheSameVerdict(unittest.TestCase):
+    def test_a_tick_read_past_the_hour_is_not_available(self):
+        lane = {'matches': {'k': {'status': 'LIVE', 'kickoff_utc': '2026-12-14T09:00:00Z',
+                                  'read_at_utc': '2026-12-14T09:00:00Z'}}}
+        stamp_tick_availability(lane, NOW)
+        a = lane['matches']['k']['availability']
+        self.assertEqual('not_available', a['state'])
+        self.assertEqual('مش متاحة', a['ar'])
+
+    def test_a_tick_read_just_now_is_live(self):
+        lane = {'matches': {'k': {'status': 'LIVE', 'kickoff_utc': '2026-12-14T09:00:00Z',
+                                  'read_at_utc': '2026-12-14T10:25:00Z'}}}
+        stamp_tick_availability(lane, NOW)
+        self.assertEqual('live', lane['matches']['k']['availability']['state'])
+
+    def test_the_worker_row_and_the_file_row_are_decided_by_one_function(self):
+        row = {'status': 'FT', 'read_at_utc': '2026-12-05T23:06:52Z', 'score_as_of_utc': '2026-12-05T23:06:52Z'}
+        self.assertEqual(availability_for(row, __import__('datetime').datetime(2026, 12, 14, 10, 26,
+                                                                             tzinfo=__import__('datetime').timezone.utc)),
+                         {'state': 'finished', 'ar': 'نتيجة نهائية', 'reason': None, 'read_age_min': 12199,
+                          'as_of': '2026-12-05T23:06:52Z'})
 
 
 if __name__ == '__main__':

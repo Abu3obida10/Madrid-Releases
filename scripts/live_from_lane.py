@@ -1748,6 +1748,41 @@ def _live_window(row, now):
     return ko is not None and ko <= now
 
 
+def availability_for(row, now):
+    """The one place a row's availability is decided: a live window expires in 60 minutes, a result does not.
+
+    Owner 2026-12-14 (parent 12:56 Cairo): the live row the worker serves comes from a tick, so the tick carries this
+    field and the worker only inherits it. One place computes it - here - and everything else copies.
+    """
+    if not isinstance(row, dict):
+        return {'state': 'not_available', 'ar': NOT_AVAILABLE_AR, 'reason': 'not_a_row', 'read_age_min': None}
+    t = _fresh_parse(row.get('read_at_utc'))
+    age_min = None if (t is None or now is None) else int((now - t).total_seconds() // 60)
+    if _live_window(row, now):
+        if age_min is None:
+            return {'state': 'not_available', 'ar': NOT_AVAILABLE_AR, 'reason': 'no_read_clock', 'read_age_min': None}
+        if age_min > FRESH_STALE_AFTER_MIN:
+            return {'state': 'not_available', 'ar': NOT_AVAILABLE_AR,
+                    'reason': 'no_read_in_%d_min' % FRESH_STALE_AFTER_MIN, 'read_age_min': age_min}
+        return {'state': 'live', 'ar': 'متاحة', 'reason': None, 'read_age_min': age_min}
+    st = str(row.get('status') or row.get('match_status') or '').strip().upper()
+    if st in FINISHED_WORDS:
+        return {'state': 'finished', 'ar': 'نتيجة نهائية', 'reason': None,
+                'read_age_min': age_min, 'as_of': row.get('score_as_of_utc')}
+    return {'state': 'upcoming', 'ar': 'لسه ما بدأتش', 'reason': None, 'read_age_min': age_min}
+
+
+def stamp_tick_availability(lane, now_iso):
+    """The same field on the tick rows, because the worker's live row comes from a tick and only inherits it."""
+    now = _fresh_parse(now_iso)
+    rows = (lane or {}).get('matches')
+    seq = rows.values() if isinstance(rows, dict) else (rows if isinstance(rows, list) else [])
+    for row in seq:
+        if isinstance(row, dict):
+            row['availability'] = availability_for(row, now)
+    return lane
+
+
 def stamp_availability(live, now_iso):
     """Write `data_as_of` and one availability per row: a live window expires in 60 minutes, a result does not.
 
@@ -1765,25 +1800,7 @@ def stamp_availability(live, now_iso):
             newest = t
     counts = {'live': 0, 'not_available': 0, 'finished': 0, 'upcoming': 0}
     for r in rows:
-        t = _fresh_parse((r or {}).get('read_at_utc'))
-        age_min = None if (t is None or now is None) else int((now - t).total_seconds() // 60)
-        if _live_window(r, now):
-            if age_min is None:
-                r['availability'] = {'state': 'not_available', 'ar': NOT_AVAILABLE_AR,
-                                     'reason': 'no_read_clock', 'read_age_min': None}
-            elif age_min > FRESH_STALE_AFTER_MIN:
-                r['availability'] = {'state': 'not_available', 'ar': NOT_AVAILABLE_AR,
-                                     'reason': 'no_read_in_%d_min' % FRESH_STALE_AFTER_MIN, 'read_age_min': age_min}
-            else:
-                r['availability'] = {'state': 'live', 'ar': 'متاحة', 'reason': None, 'read_age_min': age_min}
-        else:
-            st = str(r.get('status') or r.get('match_status') or '').strip().upper()
-            if st in FINISHED_WORDS:
-                r['availability'] = {'state': 'finished', 'ar': 'نتيجة نهائية', 'reason': None,
-                                     'read_age_min': age_min, 'as_of': r.get('score_as_of_utc')}
-            else:
-                r['availability'] = {'state': 'upcoming', 'ar': 'لسه ما بدأتش', 'reason': None,
-                                     'read_age_min': age_min}
+        r['availability'] = availability_for(r, now)
         counts[r['availability']['state']] = counts.get(r['availability']['state'], 0) + 1
     live['data_as_of'] = newest.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if newest else None
     live['data_age_s'] = None if (newest is None or now is None) else int((now - newest).total_seconds())
@@ -1848,6 +1865,7 @@ def main():
             # choice, and a reader that parses ISO does not need them; `check_generated_utc.py` now refuses the
             # long form, so a second writer cannot reintroduce it.
             lane['generated_utc'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            stamp_tick_availability(lane, dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
             ch2, stamp2 = publish_lane(a.root, lane)
             print('lane paused: live_ticks published as paused with %d row(s) carried | changed %s | marker %s'
                   % (len(lane.get('matches') or {}), ch2, stamp2))
@@ -2048,6 +2066,7 @@ def main():
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served
     # header is stamped here, at the one place both publish paths reach, so a document that came from a repo copy
     # cannot keep claiming the age the copy was written with.
+    stamp_tick_availability(lane, dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
     ch2, stamp2 = publish_lane(a.root, lane)
     print('live_ticks changed:', ch2, '| marker', stamp2)
     print('rows changed:', n, 'lane generated', lane.get('generated_utc'))

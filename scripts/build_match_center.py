@@ -2515,7 +2515,7 @@ def guard_rows(out, prev_rows, merged=(), held=(), out_of_scope=()):
     raise ValueError('refusing to publish %d rows over the published %d' % (len(out), len(prev_rows)))
 
 
-def guard_fields(out, prev_rows, merged_rows=(), family_keys=(), held_rows=()):
+def guard_fields(out, prev_rows, merged_rows=(), family_keys=(), held_rows=(), dropped_rows=()):
     """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too.
 
     A row merged into another takes its values with it, so that much is allowed and nothing more. 2026-12-07
@@ -2542,6 +2542,9 @@ def guard_fields(out, prev_rows, merged_rows=(), family_keys=(), held_rows=()):
             allowed += sum(1 for r in out if r.get('match_key') in family_keys
                            and r.get('channel_state') == 'family_only')
         allowed += sum(1 for r in held_whole if r.get(f))
+        # a row dropped on purpose (stale_unknown_dropped) takes its fields with it; the drop is named in the
+        # document, so its fields are accounted for and not the silent shrink this guard refuses
+        allowed += sum(1 for r in dropped_rows if r.get(f))
         # the parent's own names for the written reason: stadium_dropped / stadium_refused on the row
         reason_keys = (f.replace('_ar', '') + '_dropped', f.replace('_ar', '') + '_refused', f + '_dropped')
         allowed += sum(1 for r in out if not r.get(f) and any(
@@ -3474,7 +3477,7 @@ def no_row_is_published_without_a_state(rows, now=None):
 
 
 STALE_UNKNOWN_AFTER = dt.timedelta(hours=3)
-STALE_UNKNOWN_DROPPED = {'count': 0, 'rows': []}
+STALE_UNKNOWN_DROPPED = {'count': 0, 'rows': [], 'full': []}
 
 
 def drop_rows_the_app_cannot_place(rows, now=None):
@@ -3492,6 +3495,7 @@ def drop_rows_the_app_cannot_place(rows, now=None):
     """
     now = now or dt.datetime.now(dt.timezone.utc)
     kept, dropped = [], []
+    rows_original = list(rows)
     for rec in rows:
         raw = str(rec.get('status') or '').strip().lower()
         placed = raw in APP_STATUSES
@@ -3517,6 +3521,10 @@ def drop_rows_the_app_cannot_place(rows, now=None):
         rows[:] = kept
     STALE_UNKNOWN_DROPPED['count'] = len(dropped)
     STALE_UNKNOWN_DROPPED['rows'] = dropped
+    # the whole row, not the published record: the coverage guard counts the fields that left with it, and a field
+    # that vanished because its row was dropped on purpose is not the silent shrink that guard exists to stop.
+    STALE_UNKNOWN_DROPPED['full'] = [r for r in rows_original if r.get('match_key') in
+                                     set(d.get('match_key') for d in dropped)] if dropped else []
     if dropped:
         print('dropped %d row(s) the app cannot place: %s'
               % (len(dropped), ', '.join(str(d.get('match_key')) for d in dropped[:6])))
@@ -8878,7 +8886,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                     for d in _no_kickoff)
         held_keys = [h['match_key'] for h in held if h['match_key'] not in {r.get('match_key') for r in out}]
     guard_rows(out, prev_in_scope, merged_keys, held_keys, [d['match_key'] for d in scope_dropped])
-    guard_fields(out, prev_in_scope, merged_rows, family_keys(), held)
+    guard_fields(out, prev_in_scope, merged_rows, family_keys(), held,
+                 dropped_rows=STALE_UNKNOWN_DROPPED.get('full') or ())
     # 2026-12-11 (parent): this block used to write the cycle's own drop list over the file, and a cycle that dropped
     # 216 rows while a record of 365 stood on disk left 135 rows unexplained. The record is merged, not regenerated,
     # and it is written whenever the merge differs from what is on disk - including when a row came back in.

@@ -63,11 +63,21 @@ def test_a_row_with_a_score_is_never_dropped_for_its_status_word():
     assert len(rows) == 1
 
 
+def test_a_dropped_row_hands_its_fields_to_the_coverage_guard():
+    """The guard refuses a field that shrinks with no reason. A row dropped on purpose takes its channel with it, so
+    the guard has to be told which rows left, or the whole centre build stops - it did, at 15:30:35Z."""
+    rows = [{'match_key': 'k1', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': 'unknown',
+             'channel_primary': 'beIN 1'}]
+    drop(rows)
+    assert [r['match_key'] for r in b.STALE_UNKNOWN_DROPPED['full']] == ['k1']
+    assert b.STALE_UNKNOWN_DROPPED['full'][0].get('channel_primary') == 'beIN 1'
+
+
 def test_the_record_is_reset_when_nothing_is_dropped():
     drop([{'match_key': 'k1', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': 'unknown'}])
     assert b.STALE_UNKNOWN_DROPPED['count'] == 1
     drop([{'match_key': 'k2', 'kickoff_utc': '2026-12-14T20:00:00Z', 'status': 'not_started'}])
-    assert b.STALE_UNKNOWN_DROPPED == {'count': 0, 'rows': []}
+    assert b.STALE_UNKNOWN_DROPPED['count'] == 0 and b.STALE_UNKNOWN_DROPPED['rows'] == []
 
 
 def test_the_gate_reports_the_drop_with_its_count_and_keys():

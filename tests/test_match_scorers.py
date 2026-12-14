@@ -425,3 +425,48 @@ class TwoGoalsInTheSamePrintedMinute(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OnlyTheGoalsThatCount(unittest.TestCase):
+    """`scorers` is the event log; `goals` is what the score is made of.
+
+    Owner 2026-12-15 01:44 Cairo: on `2026-12-10|18:00|ys:101752|ys:101745` the list carried 5 entries for a 1-2,
+    two of them `disallowed`, and a screen reading `scorers` without checking `type` drew 4 away goals on a 2. The
+    screen reads `goals` now and needs to know nothing about types.
+    """
+
+    def test_a_disallowed_goal_is_an_event_and_not_a_goal(self):
+        rows = [{'match_key': 'k', 'scorers': [
+            {'side': 'home', 'minute': 11, 'type': 'normal', 'player_name_ar': 'أ'},
+            {'side': 'away', 'minute': 15, 'type': 'normal', 'player_name_ar': 'ب'},
+            {'side': 'away', 'minute': 33, 'type': 'disallowed', 'player_name_ar': 'ج'},
+            {'side': 'away', 'minute': 69, 'type': 'normal', 'player_name_ar': 'د'},
+            {'side': 'away', 'minute': 89, 'type': 'disallowed', 'player_name_ar': 'ه'},
+        ]}]
+        M.publish_only_the_goals_that_count(rows)
+        self.assertEqual([g['player_name_ar'] for g in rows[0]['goals']], ['أ', 'ب', 'د'])
+        self.assertEqual(len(rows[0]['scorers']), 5, 'the event log is not touched')
+        self.assertEqual(M.goal_count(rows[0]['goals'], 'home'), 1)
+        self.assertEqual(M.goal_count(rows[0]['goals'], 'away'), 2)
+
+    def test_a_penalty_is_a_goal_and_an_own_goal_keeps_the_side_it_is_recorded_on(self):
+        rows = [{'match_key': 'k', 'scorers': [
+            {'side': 'home', 'minute': 10, 'type': 'penalty'},
+            {'side': 'away', 'minute': 20, 'type': 'own'},
+        ]}]
+        M.publish_only_the_goals_that_count(rows)
+        self.assertEqual([g['side'] for g in rows[0]['goals']], ['home', 'away'])
+
+    def test_a_row_with_no_scorers_gets_an_empty_list_and_never_a_missing_field(self):
+        rows = [{'match_key': 'k'}, {'match_key': 'k2', 'scorers': []}]
+        self.assertEqual(M.publish_only_the_goals_that_count(rows), 0)
+        self.assertEqual(rows[0]['goals'], [])
+        self.assertEqual(rows[1]['goals'], [])
+
+    def test_the_goals_list_is_the_event_log_without_its_non_goals(self):
+        rows = [{'match_key': 'k', 'scorers': [
+            {'side': 'home', 'minute': 10, 'type': 'normal'},
+            {'side': 'home', 'minute': 55, 'type': 'disallowed'},
+        ]}]
+        M.publish_only_the_goals_that_count(rows)
+        self.assertEqual(rows[0]['goals'], [rows[0]['scorers'][0]])

@@ -798,6 +798,27 @@ def goal_count(scorers, side):
     return sum(1 for e in (scorers or []) if e.get('side') == side and (e.get('type') or 'normal') in GOAL_ENTRY_TYPES)
 
 
+def publish_only_the_goals_that_count(rows):
+    """`scorers` is the event log on the card; `goals` is what the score is made of.
+
+    Owner 2026-12-15 01:44 Cairo: a disallowed goal is an event, not a goal, and it sits in `scorers` marked
+    `type: disallowed`. On `2026-12-10|18:00|ys:101752|ys:101745` the list carried 5 entries for a 1-2 - two of
+    them disallowed - and a screen that reads `scorers` without checking `type` drew 4 away goals on a 2. Measured
+    on the published file the same night: 33 rows where the entry count differs from the score and the counted
+    goals match it exactly.
+
+    So every row carries `goals`: the entries that count, in the order they were scored, with the same fields. The
+    side is the side the entry records - an own goal is recorded on the side that benefits, which is the side its
+    point went to (checked on all 19 own-goal rows: every one matches the score without flipping).
+    """
+    for r in rows or []:
+        if not isinstance(r, dict):
+            continue
+        r['goals'] = [e for e in (r.get('scorers') or [])
+                      if isinstance(e, dict) and (e.get('type') or 'normal') in GOAL_ENTRY_TYPES]
+    return sum(len(r.get('goals') or []) for r in rows or [] if isinstance(r, dict))
+
+
 def dedupe(scorers):
     """One goal printed twice is one goal: same side, same player, same minute, same type.
 
@@ -3130,6 +3151,10 @@ def main():
     # `photo_absent`: `not_in_source` when the row has a photo field the source left empty, `not_looked_up` when the
     # entry carries no photo field at all - the second is our gap and is named as one.
     _pa = {'not_in_source': 0, 'not_looked_up': 0}
+    # Before the count, so the row that carries `goals` and the counter that measures it are the same list.
+    _goals_published = publish_only_the_goals_that_count(doc2['rows'])
+    print('goals: %d goal(s) published across %d row(s) as `goals`, beside the full event log in `scorers`'
+          % (_goals_published, len(doc2['rows'])))
     for _r in doc2['rows']:
         for _e in (_r.get('scorers') or []):
             if not isinstance(_e, dict):

@@ -82,12 +82,15 @@ class NoRowIsPublishedWithoutAState(unittest.TestCase):
                 {'match_key': 'stated', 'kickoff_utc': '2026-12-10T18:00:00Z', 'status': 'finished'}]
         counts = b.no_row_is_published_without_a_state(rows, now=now)
         self.assertEqual(rows[0]['status'], 'not_started')
-        self.assertIsNone(rows[1].get('status'))
+        # 2026-12-14: this row briefly stayed null and the drop rule took 179 rows like it out of the published
+        # centre. It carries a word again, and the reason beside it - the drop only ever refuses a word.
+        self.assertEqual(rows[1]['status'], 'unknown')
         self.assertEqual(rows[2]['status'], 'finished')
-        self.assertEqual(counts, {'not_started': 1, 'left_null': 1})
+        self.assertEqual(counts, {'not_started': 1, 'unknown': 1})
+        self.assertEqual(rows[1]['status_absent']['state'], 'unknown')
         self.assertNotIn('status_absent', rows[2])
 
-    def test_no_word_outside_the_app_vocabulary_is_ever_written(self):
+    def test_the_two_passes_together_leave_no_word_outside_the_app_vocabulary(self):
         import datetime as dt
         now = dt.datetime(2026, 12, 13, 18, 0, tzinfo=dt.timezone.utc)
         rows = [{'match_key': 'ahead', 'kickoff_utc': '2026-12-13T20:00:00Z'},

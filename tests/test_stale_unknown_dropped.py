@@ -30,10 +30,13 @@ def test_a_word_the_app_cannot_place_on_a_fixture_long_over_is_dropped_and_named
     assert b.STALE_UNKNOWN_DROPPED['count'] == 1
 
 
-def test_a_null_status_on_a_fixture_long_over_is_dropped_too():
-    rows = [{'match_key': 'k1', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': None}]
-    assert len(drop(rows)) == 1
-    assert rows == []
+def test_a_null_status_that_names_its_reason_stays_in_the_file():
+    """179 rows like this were taken out of the published centre on 2026-12-14T15:44Z by a condition that read
+    "not in the vocabulary" as "not a word". The gate keeps this shape legal: a row that says why it has no state."""
+    rows = [{'match_key': 'k1', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': None,
+             'status_unresolved': 'kickoff passed more than three hours ago and no result was read'}]
+    assert drop(rows) == []
+    assert len(rows) == 1
 
 
 def test_a_postponed_row_stays_because_the_source_said_so():
@@ -102,3 +105,15 @@ def test_the_gate_reports_a_centre_that_stopped_naming_its_drops():
     checks = {c['check']: c for c in res['errors']}
     assert 'stale_unknown_dropped' in checks
     assert checks['stale_unknown_dropped']['count'] == 1
+
+
+def test_a_drop_over_the_ceiling_stops_the_build_instead_of_publishing():
+    """The 179-row drop on 2026-12-14T15:44Z was published because nothing compared the count with what was approved."""
+    rows = [{'match_key': 'k%d' % i, 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': 'unknown'} for i in range(11)]
+    try:
+        drop(rows)
+    except RuntimeError as exc:
+        assert 'refusing to publish' in str(exc)
+    else:
+        raise AssertionError('a drop of 11 rows over a ceiling of 10 must stop the build')
+    assert len(rows) == 11   # nothing was removed before the refusal

@@ -3453,7 +3453,7 @@ def no_row_is_published_without_a_state(rows, now=None):
     resolve_status wrote, because in play and not started cannot be told apart from that row.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
-    counts = {'not_started': 0, 'left_null': 0}
+    counts = {'not_started': 0, 'unknown': 0}
     for rec in rows:
         if str(rec.get('status') or '').strip():
             continue
@@ -3467,16 +3467,22 @@ def no_row_is_published_without_a_state(rows, now=None):
                                               'so the fixture has not started'}
             counts['not_started'] += 1
         else:
-            # nothing is invented here. resolve_status already wrote status_unresolved with its reason, and a row
-            # inside the play window genuinely cannot say which of the two states it is in.
-            counts['left_null'] += 1
-    if counts['not_started'] or counts['left_null']:
-        print('a row with no state read: %d published as not_started (kickoff ahead), %d left null with its reason '
-              '(no word the app knows would be true)' % (counts['not_started'], counts['left_null']))
+            # 2026-12-14: this branch briefly left the row null with its reason, and the drop rule below then took
+            # 179 rows out of the published centre - every one of them a row that names its reason and that the gate
+            # already calls a legal shape. The word comes back, and the drop only ever sees a word it can refuse.
+            rec['status'] = 'unknown'
+            rec['status_absent'] = {'state': 'unknown',
+                                    'reason': 'no lane read a state for this row and its kickoff has passed, so this '
+                                              'build does not know what happened to the fixture'}
+            counts['unknown'] = counts.get('unknown', 0) + 1
+    if counts['not_started'] or counts['unknown']:
+        print('a row with no state read: %d published as not_started (kickoff ahead), %d as unknown with its reason '
+              '(kickoff passed and nothing was read)' % (counts['not_started'], counts['unknown']))
     return counts
 
 
 STALE_UNKNOWN_AFTER = dt.timedelta(hours=3)
+STALE_UNKNOWN_MAX = 10
 STALE_UNKNOWN_DROPPED = {'count': 0, 'rows': [], 'full': []}
 
 
@@ -3498,7 +3504,10 @@ def drop_rows_the_app_cannot_place(rows, now=None):
     rows_original = list(rows)
     for rec in rows:
         raw = str(rec.get('status') or '').strip().lower()
-        placed = raw in APP_STATUSES
+        # a null status is not this rule's business: the gate's own contract keeps a row that names its reason in
+        # status_unresolved legal, and 179 of those were taken out of the published centre by a condition that read
+        # "not in the vocabulary" as "not a word". Only a WORD outside the four is refused here.
+        placed = (not raw) or raw in APP_STATUSES
         home, away = score_pair(rec)
         scored = home is not None and away is not None
         ko = kickoff_instant(rec)
@@ -3517,6 +3526,14 @@ def drop_rows_the_app_cannot_place(rows, now=None):
             })
             continue
         kept.append(rec)
+    # Owner 2026-12-14 (parent): "لو الشيل أكتر من ١٠ أضعاف المتوقع، الرن يفشل وميكوميتش." The approved set was two
+    # rows; a rule that takes ten times that is a rule that is wrong, and the centre must not publish its mistake. This
+    # fires before the file is written, so the published centre keeps the rows it had and the run goes red instead.
+    if len(dropped) > STALE_UNKNOWN_MAX:
+        raise RuntimeError('refusing to publish: %d row(s) would be dropped as stale_unknown, over the ceiling of %d '
+                           '(the approved set was two). The rule is wrong, not the rows: %s'
+                           % (len(dropped), STALE_UNKNOWN_MAX,
+                              ', '.join(str(d.get('match_key')) for d in dropped[:8])))
     if dropped:
         rows[:] = kept
     STALE_UNKNOWN_DROPPED['count'] = len(dropped)

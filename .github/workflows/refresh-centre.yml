@@ -225,6 +225,18 @@ jobs:
               if [ "$_rc" != "0" ]; then
                 echo "CENTRE LANE: the build could not be re-committed ($_rc); building again on the new base"
                 SKIP_BUILD=0
+              else
+                # 2026-12-14 (parent): `restore_built_centre` puts the built paths back on the new tip and stages
+                # them, and NOTHING committed them - so the push found an unchanged HEAD, printed "Everything
+                # up-to-date", and the run went green with the centre unpublished. Measured on run 3036: built
+                # 16:42:28, `re-committing 873 path(s) from 0cc8f2b76 onto 9e3cf40`, push raced, then the third
+                # attempt restored `5 path(s) from 9e3cf40bd onto 9e3cf40` - the tip onto itself - and exited 0.
+                # The re-commit this loop is named for is this line: without it the restore can never publish.
+                if git diff --cached --quiet; then
+                  echo "::error::CENTRE LANE: the restore from $OURS staged no change, so this attempt cannot publish"
+                  exit 1
+                fi
+                git commit -qm "centre: rebuilt from match_channels + the worker's live route (re-committed from $OURS)"
               fi
             fi
             if [ "$SKIP_BUILD" = "0" ]; then
@@ -360,6 +372,18 @@ jobs:
             if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary'; else _suite=':'; fi
             if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD="$_suite" bash scripts/push.sh; then
               cat /tmp/push.out
+              # 2026-12-14 (parent): a push that has nothing to send is not a publish. `git push` says "Everything
+              # up-to-date" and exits 0, and this lane read that as success: run 3036 finished green at 16:46:05
+              # having published nothing while the centre stood at 16:36:54 for fourteen minutes. The next attempt
+              # re-commits the build onto the new tip; if every attempt ends here, the loop below fails the run.
+              if grep -qi 'Everything up-to-date' /tmp/push.out; then
+                echo "::error::CENTRE LANE: the push reported 'Everything up-to-date' - nothing was published, so this attempt did not deliver the build"
+                echo "push published nothing; keeping this build and re-committing it on the new base"
+                OURS=$(git rev-parse HEAD)
+                SKIP_BUILD=1
+                sleep 5
+                continue
+              fi
               python3 scripts/push_verify.py --files match_center.json match_center.slim.json state.json data/score_backfill.json
               exit 0
             fi

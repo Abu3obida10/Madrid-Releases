@@ -98,7 +98,16 @@ def targets(centre, hours):
         url = rec.get('candidate_url') or rec.get('commentator_page_url')
         if not url:
             continue
-        if str(rec.get('referee_ar') or '').strip() and str(rec.get('stadium_ar') or '').strip():
+        # a row with a name but no source behind it is still a row this lane has work for: the name is right and
+        # the attribution is missing, and only a page read can put one there.
+        # a name is settled only when the page it is attributed to IS the page this lane would read. A name
+        # attributed to some other page - or to none - is still work: the value may be right and the attribution
+        # wrong, and only reading the row's own page can say which.
+        prov = rec.get('referee_ar_provenance') or {}
+        host = re.sub(r'^https?://([^/]+).*$', r'\1', str(url))
+        attributed_here = (str(prov.get('source_url') or '').strip() == str(url).strip()
+                           and str(prov.get('source') or '').strip() in host)
+        if str(rec.get('referee_ar') or '').strip() and attributed_here:
             continue
         out.append((rec, url))
     out.sort(key=lambda t: str(t[0].get('kickoff_utc') or ''))
@@ -109,7 +118,9 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--hours', type=int, default=24)
-    ap.add_argument('--pause', type=float, default=0.4)
+    ap.add_argument('--pause', type=float, default=1.2)
+    ap.add_argument('--max-pages', type=int, default=40,
+                    help='the page cap for one cycle: the source answers 429 when it is pushed')
     a = ap.parse_args(argv)
 
     with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as fh:
@@ -117,19 +128,35 @@ def main(argv):
     todo = targets(centre, a.hours)
     if a.limit:
         todo = todo[:a.limit]
+    capped = todo[a.max_pages:]
+    todo = todo[:a.max_pages]
     print('rows with a page of their own and a gap: %d (next %dh)' % (len(todo), a.hours))
 
     reads, failed = {}, []
+    # 2026-12-14 24:00: the source answered 429 after ~25 pages in one pass. A lane that keeps knocking after a
+    # refusal is a lane that gets the whole site closed to it, so three refusals in a row stop the pass and the
+    # rest are recorded as not read this cycle rather than as "the page had nothing".
+    consecutive_429 = 0
     for rec, url in todo:
         key = str(rec.get('match_key') or '')
         at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         try:
             text = _text(_get(url))
+            consecutive_429 = 0
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, ValueError) as e:
             failed.append({'match_key': key, 'source_url': url, 'error': str(e)[:120], 'read_at_utc': at})
+            if '429' in str(e):
+                consecutive_429 += 1
+                if consecutive_429 >= 3:
+                    for rec2, url2 in todo[todo.index((rec, url)) + 1:]:
+                        failed.append({'match_key': str(rec2.get('match_key') or ''), 'source_url': url2,
+                                       'error': 'not read this cycle: the source refused three reads in a row',
+                                       'read_at_utc': at})
+                    break
+                time.sleep(20)
             continue
         referee, stadium, latin = read_page(text)
-        row = {'match_key': key, 'source_url': url, 'read_at_utc': at}
+        row = {'match_key': key, 'source': 'ysscores', 'source_url': url, 'read_at_utc': at}
         if referee and ARABIC.search(referee):
             row['referee_ar'] = referee
         elif latin:
@@ -152,7 +179,8 @@ def main(argv):
                  'Nothing here is transliterated.'),
         'source': 'the candidate_url each row carries',
         'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-        'counts': {'looked_at': len(todo), 'read': len(reads), 'failed': len(failed),
+        'counts': {'looked_at': len(todo) + len(capped), 'read': len(reads), 'failed': len(failed),
+                   'capped_out': len(capped), 'max_pages': a.max_pages,
                    'referee_named': sum(1 for r in reads.values() if r.get('referee_ar')),
                    'referee_latin_only': sum(1 for r in reads.values() if r.get('referee_latin')),
                    'referee_carried_nothing': sum(1 for r in reads.values() if r.get('referee_carried_nothing')),

@@ -194,6 +194,25 @@ def match(rec, crews):
     return None
 
 
+# The publication a record row came from, read off the page it names. A record that carries no `source` still
+# carries the url it was read from, and the host in that url is evidence; a default is not.
+_HOST_TOKENS = {'ysscores.com': 'ysscores', 'youm7.com': 'youm7.com', '365scores.com': '365scores',
+                'filgoal.com': 'filgoal.com', 'kooora.com': 'kooora.com'}
+
+
+def source_of(crew):
+    stated = str((crew or {}).get('source') or '').strip()
+    if stated:
+        return stated
+    m = re.search(r'https?://([^/]+)/?', str((crew or {}).get('source_url') or ''))
+    if not m:
+        return ''
+    host = m.group(1).lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    return _HOST_TOKENS.get(host, host)
+
+
 def apply(rec, crews, set_venue_name=None, counts=None, label=None):
     """Write the announced referee onto the row, with the announcement's page and date behind it.
 
@@ -209,6 +228,24 @@ def apply(rec, crews, set_venue_name=None, counts=None, label=None):
     if (rec.get('referee_ar') or '').strip():
         if counts is not None:
             counts['already_named'] = counts.get('already_named', 0) + 1
+        # the name stays; the attribution is repaired when the record says the same name came from another page.
+        # 2026-12-14: ten rows published a name with `youm7.com` behind it because the record that filled them
+        # carried no `source` and the applier had a default. A name attributed to a page that never printed it is
+        # the same defect as a name nobody can check, so the provenance is corrected even though the value is not.
+        held = str(rec.get('referee_ar') or '').strip()
+        if held == str(crew.get('referee_ar') or '').strip():
+            prov = rec.get('referee_ar_provenance') or {}
+            src = source_of(crew)
+            if src and prov.get('source') != src:
+                rec['referee_ar_provenance'] = {
+                    'source': src, 'source_label': label or PATH_LABEL,
+                    'source_url': crew.get('source_url'),
+                    'read_at_utc': crew.get('read_at_utc') or crew.get('article_published_cairo'),
+                    'source_repaired_from': prov.get('source'),
+                }
+                if counts is not None:
+                    counts['provenance_repaired'] = counts.get('provenance_repaired', 0) + 1
+                return 0
         return 0
     name = str(crew.get('referee_ar') or '').strip()
     if not name or not ARABIC_RE.search(name):
@@ -230,7 +267,15 @@ def apply(rec, crews, set_venue_name=None, counts=None, label=None):
                'read_at_utc': crew.get('read_at_utc') or crew.get('article_published_cairo')}
     # the row says which publication printed it; the label says which record it was applied from. Neither is
     # guessed here, because a provenance that names the wrong file is worse than none.
-    source = str(crew.get('source') or 'youm7.com')
+    # the source is the publication the row was read from. It is never defaulted to whichever record happens to be
+    # loaded first: on 2026-12-14 a record written by the row-page lane landed with `youm7.com` as its source
+    # because the row carried no `source` and this line had a default. A name is published only when the record
+    # says where it came from - otherwise the provenance is a guess wearing a source's clothes.
+    source = source_of(crew)
+    if not source:
+        if counts is not None:
+            counts['refused_no_source'] = counts.get('refused_no_source', 0) + 1
+        return 0
     label = label or PATH_LABEL
     if set_venue_name is not None:
         wrote = set_venue_name(rec, 'referee_ar', name, source, label, witness=witness)

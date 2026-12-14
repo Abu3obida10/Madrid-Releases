@@ -131,3 +131,32 @@ class TheFaCrewReachesItsFixture(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ANameIsAttributedToThePageThatPrintedIt(unittest.TestCase):
+    """The value is never changed to fix an attribution; the attribution is what moves.
+
+    Owner 2026-12-15 00:00: ten rows published the right referee with `youm7.com` behind it because the record that
+    filled them carried no `source` and the applier had a default. A name attributed to a page that never printed it
+    is as unusable as a name nobody can check, so the applier repairs the provenance and leaves the name alone.
+    """
+
+    RECORD = [{'match_key': '2026-12-15|15:00|ys:1|ys:2', 'referee_ar': 'محمد الغازي', 'source': 'ysscores',
+               'source_url': 'https://www.ysscores.com/ar/match/5996786/x', 'read_at_utc': '2026-12-14T22:00:00Z'}]
+
+    def test_the_same_name_from_another_page_gets_its_source_corrected(self):
+        r = row(match_key='2026-12-15|15:00|ys:1|ys:2', kickoff_utc='2026-12-15T15:00:00Z',
+                competition_ar='الدوري المصري', home_ar='الجونة', away_ar='أبو قير للأسمدة',
+                referee_ar='محمد الغازي',
+                referee_ar_provenance={'source': 'youm7.com', 'source_url': 'https://www.youm7.com/story/x'})
+        self.assertEqual(E.apply(r, self.RECORD), 0)
+        self.assertEqual(r['referee_ar'], 'محمد الغازي')
+        self.assertEqual(r['referee_ar_provenance']['source'], 'ysscores')
+        self.assertEqual(r['referee_ar_provenance']['source_repaired_from'], 'youm7.com')
+
+    def test_a_record_with_no_source_publishes_nothing(self):
+        rec = [{'match_key': '2026-12-15|15:00|ys:1|ys:2', 'referee_ar': 'محمد الغازي', 'read_at_utc': None}]
+        r = row(match_key='2026-12-15|15:00|ys:1|ys:2', kickoff_utc='2026-12-15T15:00:00Z',
+                competition_ar='الدوري المصري', home_ar='الجونة', away_ar='أبو قير للأسمدة')
+        self.assertEqual(E.apply(r, rec), 0)
+        self.assertFalse(r.get('referee_ar'))

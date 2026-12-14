@@ -3043,7 +3043,7 @@ def apply_announced_commentators(rows, path=None):
         # this branch read any nameless row as "the lane has withdrawn it". The absence is kept here and judged
         # against the row it would change, below: only a read of that row's own page may take its name off.
         absence_for[key] = commentator_absence.read_from_a_fill_row(r)
-    filled = stated = cleared = held = 0
+    filled = stated = cleared = held = verdicts = 0
     for rec in rows:
         key = str(rec.get('match_key') or '')
         name = said.get(key)
@@ -3108,10 +3108,41 @@ def apply_announced_commentators(rows, path=None):
                     if str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc') or '').strip()
                     else 'never_attempted')
             cleared += 1
+            continue
+        absence = absence_for.get(key)
+        if absence is not None and not str(rec.get('commentator_ar') or '').strip():
+            # 2026-12-14 08:45 Cairo (parent): a page that printed nobody is a result, and the centre has to say so
+            # on the row - three fixtures sat at a 62.7h read clock with `not_announced_yet` while their pages had
+            # been read at 04:48Z and printed «غير مدرج». This function is the centre's own reader of this file;
+            # until now it took the announced rows and dropped every other verdict on the floor.
+            may, why = commentator_absence.may_remove_a_name(absence)
+            verdict = str(absence.get('verdict_state') or '').strip().lower()
+            if may and verdict in ('not_listed', 'not_published_yet', 'not_announced_yet'):
+                changed = 0
+                if str(rec.get('commentator_state') or '').strip() != verdict:
+                    rec['commentator_state'] = verdict
+                    changed += 1
+                note = str(absence.get('note') or '').strip()
+                if note and str(rec.get('commentator_note_ar') or '').strip() != note:
+                    rec['commentator_note_ar'] = note
+                    changed += 1
+                for field, value in (('commentator_source_url', absence.get('source_url') or None),
+                                     ('commentator_read_at_utc', absence.get('read_at_utc') or None)):
+                    if rec.get(field) != value:
+                        rec[field] = value
+                        changed += 1
+                block = {'source_url': absence.get('source_url'), 'read_at_utc': absence.get('read_at_utc'),
+                         'read_from': absence.get('read_in') or 'commentator_lane'}
+                if rec.get('name_checked_no_name') != block:
+                    rec['name_checked_no_name'] = block
+                    changed += 1
+                if changed:
+                    verdicts += 1
     print('commentator: %d row(s) took an announced name from commentator_fill.json (%d announced in the file), '
           '%d row(s) had its state written beside the name, %d row(s) had a name withdrawn, '
-          '%d name(s) held because the row that would have withdrawn them read no page'
-          % (filled, len(said), stated, cleared, held))
+          '%d name(s) held because the row that would have withdrawn them read no page, '
+          '%d row(s) with no name took the verdict of a page that was read and printed nobody'
+          % (filled, len(said), stated, cleared, held, verdicts))
     return filled
 
 

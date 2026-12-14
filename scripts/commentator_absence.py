@@ -121,6 +121,10 @@ def read_from_a_fill_row(row):
         # the sentence written for the card, not the page state, so it does not get to decide this question
         state = 'page_read_no_name'
     return {'page_state': state, 'source_url': url, 'read_at_utc': at,
+            # the word the lane wrote for the card, kept apart from the page state: one says what the page did,
+            # the other says what the row is to print
+            'verdict_state': _first(row, 'state', 'note_state', 'commentator_state'),
+            'note': _first(row, 'display', 'note_ar'),
             'read_in': _first(checked, 'read_from') or 'pipeline/commentator_fill.json'}
 
 

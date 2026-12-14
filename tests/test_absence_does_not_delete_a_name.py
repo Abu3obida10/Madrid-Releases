@@ -272,5 +272,57 @@ class TheFillMayNotWithdrawWhatItDidNotRead(unittest.TestCase):
         self.assertEqual(once, json.dumps(rec, sort_keys=True, ensure_ascii=False))
 
 
+class TheCentreSaysAPagePrintedNobody(unittest.TestCase):
+    """Owner 2026-12-14 08:45 Cairo (parent): three fixtures sat at a 62.7h read clock with `not_announced_yet`
+    while their pages had been read and printed «غير مدرج». The centre's reader took the announced rows and dropped
+    every other verdict, so a read that happened looked like a read nobody did."""
+
+    def fill(self, rows):
+        fd, path = tempfile.mkstemp(suffix='.json')
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump({'rows': rows}, f, ensure_ascii=False)
+        self.addCleanup(os.unlink, path)
+        return path
+
+    def test_a_read_that_printed_nobody_lands_on_the_row(self):
+        rec = {'match_key': '2026-12-15|14:50|ys:101911|ys:101919', 'commentator_ar': None,
+               'commentator_state': 'not_announced_yet'}
+        path = self.fill([{'match_key': rec['match_key'], 'state': 'not_listed', 'commentator_ar': None,
+                           'page_url': YS, 'read_at': '2026-12-14T04:48:10Z', 'display': 'مش مدرج',
+                           'name_checked_no_name': {'source_url': YS, 'read_at_utc': '2026-12-14T04:48:10Z',
+                                                    'read_from': 'commentator_lane'}}])
+        m.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_state'], 'not_listed')
+        self.assertEqual(rec['commentator_note_ar'], 'مش مدرج')
+        self.assertEqual(rec['commentator_read_at_utc'], '2026-12-14T04:48:10Z')
+        self.assertEqual(rec['name_checked_no_name']['source_url'], YS)
+
+    def test_a_read_that_is_not_a_result_puts_no_state_on_the_row(self):
+        rec = {'match_key': '2026-12-15|14:50|ys:101911|ys:101919', 'commentator_ar': None,
+               'commentator_state': 'not_announced_yet'}
+        path = self.fill([{'match_key': rec['match_key'], 'state': 'not_listed', 'commentator_ar': None,
+                           'page_url': YS_PLACEHOLDER, 'read_at': '2026-12-14T04:48:10Z', 'display': 'مش مدرج'}])
+        m.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_state'], 'not_announced_yet')
+        self.assertNotIn('name_checked_no_name', rec)
+
+    def test_a_row_with_a_name_keeps_it(self):
+        rec = a_row()
+        path = self.fill([{'match_key': rec['match_key'], 'state': 'not_listed', 'commentator_ar': None,
+                           'page_url': YS, 'read_at': '2026-12-14T04:48:10Z', 'display': 'مش مدرج'}])
+        m.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_ar'], 'محمد محمود عفيفي')
+
+    def test_the_second_build_changes_nothing(self):
+        rec = {'match_key': '2026-12-15|14:50|ys:101911|ys:101919', 'commentator_ar': None,
+               'commentator_state': 'not_announced_yet'}
+        path = self.fill([{'match_key': rec['match_key'], 'state': 'not_listed', 'commentator_ar': None,
+                           'page_url': YS, 'read_at': '2026-12-14T04:48:10Z', 'display': 'مش مدرج'}])
+        m.apply_announced_commentators([rec], path)
+        once = json.dumps(rec, sort_keys=True, ensure_ascii=False)
+        m.apply_announced_commentators([rec], path)
+        self.assertEqual(once, json.dumps(rec, sort_keys=True, ensure_ascii=False))
+
+
 if __name__ == '__main__':
     unittest.main()

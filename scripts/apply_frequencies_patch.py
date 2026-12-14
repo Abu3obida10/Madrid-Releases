@@ -174,6 +174,41 @@ def moved_since(path, read_body):
     return {'updated_at': stamp, 'unreadable': False}
 
 
+def apply_registry_ops(by_id, ops_entries):
+    """Set-only corrections on named registry lines: `registry_ops` from a match-channels-patch/1 file.
+
+    2026-12-14 (parent 13:41 Cairo): the audit labelled every non-primary line «تردد إضافي على قمر تاني», which is
+    false on a line that sits on the SAME position as the primary (`mbcaction` 11553.9 V at 7.3W beside 11559 V).
+    The correction is a label and a role on two named lines, so it is applied here, by the one writer of this file,
+    instead of by hand or by a second writer. A line the patch names but the file does not carry is reported and
+    nothing is invented: the frequency and the position together identify one line, and a miss is a miss.
+    """
+    notes, missing, changed, problems = [], [], 0, []
+    for entry in ops_entries or []:
+        cid = entry.get('channel_id')
+        row = by_id.get(cid)
+        if row is None:
+            missing.append(cid)
+            continue
+        for op in entry.get('ops') or []:
+            if str(op.get('list') or '') != 'satellites':
+                problems.append('%s: unknown list %r' % (cid, op.get('list')))
+                continue
+            freq, pos = op.get('frequency'), op.get('position')
+            hits = [s for s in row.get('satellites') or []
+                    if s.get('frequency') == freq and str(s.get('position') or '') == str(pos)]
+            if len(hits) != 1:
+                problems.append('%s: %s %s matches %d line(s), not 1' % (cid, freq, pos, len(hits)))
+                continue
+            line = hits[0]
+            for k, v in (op.get('set') or {}).items():
+                if line.get(k) != v:
+                    line[k] = v
+                    changed += 1
+                    notes.append('%s %s %s: %s set' % (cid, freq, pos, k))
+    return {'changed': changed, 'missing_channels': missing, 'problems': problems, 'notes': notes}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--patch', required=True)
@@ -189,6 +224,10 @@ def main(argv=None):
     by_id = {c.get('channel_id'): c for c in doc.get('channels') or []}
     notes, dropped_all, missing = [], [], []
     touched = 0
+    registry = apply_registry_ops(by_id, patch.get('registry_ops'))
+    notes.extend(registry['notes'])
+    missing.extend(registry['missing_channels'])
+    touched += 1 if registry['changed'] else 0
     for entry in patch.get('entries') or []:
         row = by_id.get(entry.get('channel_id'))
         if row is None:
@@ -217,7 +256,8 @@ def main(argv=None):
         'channels': [e.get('channel_id') for e in patch.get('entries') or []],
     }
     out = {'touched': touched, 'missing_channels': missing, 'dropped_lines': dropped_all,
-           'verified_in_round_flipped': reflag, 'counts': counts, 'notes': notes}
+           'verified_in_round_flipped': reflag, 'counts': counts, 'notes': notes,
+           'registry_ops': {'lines_changed': registry['changed'], 'problems': registry['problems']}}
     if a.write:
         # Owner 2026-12-09 (parent): this path wrote the file itself and moved `updated_at` only, so `generated_at`
         # stood still while the content moved. The XTRA 1 patch on 2026-12-07 did exactly that and the file has

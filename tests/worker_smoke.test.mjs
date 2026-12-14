@@ -60,14 +60,20 @@ const koKey = (minAgo) => {
   assert.ok(st.err.some((e) => e.ch === 'range'), 'the invalid score is logged');
 }
 
-// 3. a delayed row does not freeze for ever: past the kickoff window it is unknown, not delayed
+// 3. a delayed row does not freeze for ever: past the kickoff window it leaves the document
+//
+// Owner 2026-12-14 (parent): this used to assert `unknown`. That word is not published any more - the 2026-12-13
+// 23:50 rule is that "we do not know" is never a status the screen shows - and the next thing that happened to such
+// a row was worse than the freeze: it was retired as FT with the 0-0 it was seeded with, score_stale beside it, so a
+// fixture that never started was published as a finished result nobody read. A row that was never in play has no
+// result to publish. It leaves the document; the card falls back to the centre, which is a fact. A match that really
+// finished comes back from the source as FT and is published by the ordinary path.
 {
   const k = koKey(250);
   const { out } = build({ [k]: row({ status: 'DELAYED', status365: 'DELAYED', status365_text: 'Delayed',
     minute: null, minute_text: null, minute_at: now - 250 * 60e3, h: null, a: null, lastSeenAt: now - 240 * 60e3 }) });
-  const r = out.matches[k];
-  assert.equal(String(r.status).toLowerCase(), 'unknown',
-    'a row still saying delayed 250 min after kickoff must not stay delayed');
+  assert.equal(out.matches[k], undefined,
+    'a row still saying delayed 250 min after kickoff is not published: no invented result, no stale word');
 }
 // 4. a genuinely delayed row inside the window keeps saying delayed
 {

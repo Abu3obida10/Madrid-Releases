@@ -24,8 +24,28 @@ import os
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'match_center.json')
 OUT = os.path.join(ROOT, 'match_center.slim.json')
-NOTE = ('slim centre: the two fields the worker key bridges read - match_key and legacy_keys - plus the stamp. '
-        'Built by scripts/build_center_slim.py; match_center.json stays the file every other lane reads.')
+NOTE = ('slim centre: what the worker reads from the centre - match_key, legacy_keys, status, kickoff_utc, '
+        'score{home,away,as_of}, status_as_of, updated_at - plus the stamp. Built by scripts/build_center_slim.py; '
+        'match_center.json stays the file every other lane reads.')
+# 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
+# __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
+# /match_center.json from it - status, kickoff_utc and score are what that route overlays ticks onto. Measured on the
+# served route that morning: 859 rows carrying `match_key` and `legacy_keys` and nothing else, so the document the app
+# falls back to had no score at all. These are the fields the derived centre reads, and nothing more.
+
+
+def _row(m):
+    """The fields derivedCentre() reads off a centre row, and no others."""
+    sc = m.get('score') or {}
+    return {
+        'match_key': m.get('match_key'),
+        'legacy_keys': m.get('legacy_keys') or [],
+        'status': m.get('status'),
+        'kickoff_utc': m.get('kickoff_utc'),
+        'score': ({'home': sc.get('home'), 'away': sc.get('away'), 'as_of': sc.get('as_of')} if sc else None),
+        'status_as_of': m.get('status_as_of'),
+        'updated_at': m.get('updated_at'),
+    }
 
 
 def slim(doc):
@@ -33,8 +53,8 @@ def slim(doc):
         'schema': doc.get('schema'),
         'generated_utc': doc.get('generated_utc'),
         'note': NOTE,
-        'matches': [{'match_key': m.get('match_key'), 'legacy_keys': m.get('legacy_keys') or []}
-                    for m in (doc.get('matches') or []) if m.get('match_key')],
+        'updated_at': doc.get('updated_at'),
+        'matches': [_row(m) for m in (doc.get('matches') or []) if m.get('match_key')],
     }
 
 

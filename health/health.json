@@ -1,20 +1,20 @@
 {
  "schema": 1,
- "generated_at": "2026-12-14T16:25:29Z",
- "commit": "82996e38ff4dff9356b2d958ad72a27186a6d935",
+ "generated_at": "2026-12-14T16:30:49Z",
+ "commit": "a159497797e2865cdfe451b87ad99566ba3587ba",
  "ref": "main",
  "ok": false,
  "summary": {
   "files": 73,
-  "files_ok": 40,
-  "files_failed": 33,
+  "files_ok": 41,
+  "files_failed": 32,
   "files_absent": 0,
-  "errors": 69,
+  "errors": 68,
   "warnings": 41,
   "regressions": 13,
   "reports": 85,
   "blocking": 11,
-  "reporting": 12028,
+  "reporting": 12031,
   "unclassified": [
    "goals_not_recorded_up",
    "stats_conflicts_delivered"
@@ -44,7 +44,7 @@
   "match_center.json: kickoff_unverified - 1 (finished rows whose score was read before minute 95 and whose kickoff_utc comes from a listing read or a single source: the read time is measured from a clock this feed cannot defend, so it reports here instead of blocking score_read_before_end_up: 2026-12-13|20:30|ys:6713|ys:5806 (kickoff listing_read))",
   "match_center.json: legacy_key_crosslink - 1 (a legacy key on this row is another row's current match_key, so a join on it lands on the wrong fixture)",
   "match_center.json: score_verified_url_conflict - 1 (a row names one site and points at another)",
-  "match_stats.json: stats_conflict_up - 36 (stat fields whose sources disagree rose above the recorded ceiling of 5 (41 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it)",
+  "match_stats.json: stats_conflict_up - 37 (stat fields whose sources disagree rose above the recorded ceiling of 5 (42 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it)",
   "match_stats.json: guard_row_state_outside_vocabulary - 1 (row carries a state that no writer in build_match_stats.py puts in that field: the row state is a phase and the vocabulary is listed in MATCH_STATS_ROW_STATES, so a value outside it is a writer nobody described (or a state written by hand). It reads 0 today, and 0 here means no writer is out of vocabulary - not that no row disagrees: disagreement lives in stats[].status, counted by stats_conflict_fields and stats_field_conflict_rows)",
   "match_satellite_verified.json: placeholder - 71 (placeholder string where a value belongs)",
   "match_satellite_verified.json: frequency_channel_unknown - 15 (broadcast channel_id does not resolve in channels_frequencies.json)",
@@ -52,8 +52,8 @@
   "live_ticks.json: placeholder - 204 (placeholder string where a value belongs)",
   "live_ticks.json: live_score_centre_unverified - 2 (2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-14|15:00|ys:585662|ys:103017 (live 2-1, centre 1-1, centre source live-lane/365scores))",
   "news.json: news_health_block_disagrees - 10 (10 disagreement(s) between the news block and its own counters (recorded 0 on 2026-12-09T07:30Z): the block is read as health it does not have)",
-  "news.json: dash - 8 (em/en dash used as a value in a rendered field)",
-  "news.json: placeholder - 7 (placeholder string where a value belongs)",
+  "news.json: dash - 9 (em/en dash used as a value in a rendered field)",
+  "news.json: placeholder - 9 (placeholder string where a value belongs)",
   "channels_frequencies.json: template_junk - 264 (builder template leaked into a displayed value)",
   "channels_frequencies.json: placeholder - 31 (placeholder string where a value belongs)",
   "channels_frequencies.json: dash - 13 (em/en dash used as a value in a rendered field)",
@@ -85,7 +85,6 @@
   "match_channels.json: clock_zone_absent_with_reason - 20 (20 row(s) state no zone and every source on them says why: the page that printed the clock states none, so the record is absent with its reason instead of carrying a zone nobody read)",
   "match_events.json: photo_placeholder - 27 (a player photo points at the source's own stand-in image, so the screen draws a silhouette)",
   "match_live.json: placeholder - 350 (placeholder string where a value belongs)",
-  "match_table.json: stamp_frozen - 1 (content changed since the previous run (ed2e831e211e -> 2d02a959c79f) but updated still reads 2026-12-14T01:44:18Z)",
   "match_team_numbers.json: template_junk - 1134 (builder template leaked into a displayed value)",
   "sat_frequencies.json: placeholder - 31 (placeholder string where a value belongs)",
   "sat_frequencies.json: template_junk - 31 (builder template leaked into a displayed value)",
@@ -100,7 +99,8 @@
   "match_stats.json: REGRESSION field_lost_records - fotmob_match_id carried by 435 -> 405: 3 row(s) are still in the file and no longer carry it: 2026-11-29|16:00|ys:101668|ys:1111245, 2026-12-06|16:00|ys:1799393|ys:101668, 2026-12-07|16:00|ys:6585|ys:78789 (records 443 -> 424)",
   "live_ticks.json: REGRESSION metric_above_target - live_score_vs_centre 0 -> 2: a defect counter rose above the accepted number 0 and its target is zero - a fall lowers the reference, a rise never raises it",
   "expected_lineups.json: REGRESSION complete_ratio_dropped - complete 56.2% -> 37.0% (baseline 56.2%, allowance 2.2 pts) with complete count 63 -> 61",
-  "match_details/index.json: REGRESSION metric_worse - venue_subfield_missing 29.2% -> 40.8% over 935 -> 872 rows measured: 110 record(s) that were present and fine are defective now: 2026-11-29|11:30|ys:8600|ys:8535, 2026-11-29|12:00|ys:8668|ys:8650, 2026-11-29|14:00|ys:7943|ys:9875, 2026-11-29|14:05|ys:10204|ys:10261, 2026-11-29|14:05|ys:8472|ys:8586, 2026-11-29|14:05|ys:9879|ys:8678 (+104 more)"
+  "match_details/index.json: REGRESSION metric_worse - venue_subfield_missing 29.2% -> 40.8% over 935 -> 872 rows measured: 110 record(s) that were present and fine are defective now: 2026-11-29|11:30|ys:8600|ys:8535, 2026-11-29|12:00|ys:8668|ys:8650, 2026-11-29|14:00|ys:7943|ys:9875, 2026-11-29|14:05|ys:10204|ys:10261, 2026-11-29|14:05|ys:8472|ys:8586, 2026-11-29|14:05|ys:9879|ys:8678 (+104 more)",
+  "match_details/index.json: REGRESSION metric_worse - not_probed_this_cycle 15.5% -> 14.8% over 935 -> 872 rows measured: 14 record(s) that were present and fine are defective now: 2026-12-11|19:30|ys:9790|ys:10189, 2026-12-11|19:45|ys:8583|ys:9941, 2026-12-12|14:00|ys:8529|ys:7881, 2026-12-12|14:30|ys:10269|ys:8149, 2026-12-12|14:30|ys:8460|ys:8232, 2026-12-12|14:30|ys:8722|ys:178475 (+8 more)"
  ],
  "reason_fields": [
   {
@@ -290,10 +290,10 @@
   {
    "file": "match_stats.json",
    "check": "stats_conflict_up",
-   "count": 36,
+   "count": 37,
    "blocking": false,
-   "detail": "stat fields whose sources disagree rose above the recorded ceiling of 5 (41 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it",
-   "text": "match_stats.json: stats_conflict_up - 36 (stat fields whose sources disagree rose above the recorded ceiling of 5 (41 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it)"
+   "detail": "stat fields whose sources disagree rose above the recorded ceiling of 5 (42 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it",
+   "text": "match_stats.json: stats_conflict_up - 37 (stat fields whose sources disagree rose above the recorded ceiling of 5 (42 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it)"
   },
   {
    "file": "match_stats.json",
@@ -354,18 +354,18 @@
   {
    "file": "news.json",
    "check": "dash",
-   "count": 8,
+   "count": 9,
    "blocking": false,
    "detail": "em/en dash used as a value in a rendered field",
-   "text": "news.json: dash - 8 (em/en dash used as a value in a rendered field)"
+   "text": "news.json: dash - 9 (em/en dash used as a value in a rendered field)"
   },
   {
    "file": "news.json",
    "check": "placeholder",
-   "count": 7,
+   "count": 9,
    "blocking": false,
    "detail": "placeholder string where a value belongs",
-   "text": "news.json: placeholder - 7 (placeholder string where a value belongs)"
+   "text": "news.json: placeholder - 9 (placeholder string where a value belongs)"
   },
   {
    "file": "channels_frequencies.json",
@@ -616,14 +616,6 @@
    "text": "match_live.json: placeholder - 350 (placeholder string where a value belongs)"
   },
   {
-   "file": "match_table.json",
-   "check": "stamp_frozen",
-   "count": 1,
-   "blocking": false,
-   "detail": "content changed since the previous run (ed2e831e211e -> 2d02a959c79f) but updated still reads 2026-12-14T01:44:18Z",
-   "text": "match_table.json: stamp_frozen - 1 (content changed since the previous run (ed2e831e211e -> 2d02a959c79f) but updated still reads 2026-12-14T01:44:18Z)"
-  },
-  {
    "file": "match_team_numbers.json",
    "check": "template_junk",
    "count": 1134,
@@ -742,6 +734,14 @@
    "blocking": false,
    "detail": "venue_subfield_missing 29.2% -> 40.8% over 935 -> 872 rows measured: 110 record(s) that were present and fine are defective now: 2026-11-29|11:30|ys:8600|ys:8535, 2026-11-29|12:00|ys:8668|ys:8650, 2026-11-29|14:00|ys:7943|ys:9875, 2026-11-29|14:05|ys:10204|ys:10261, 2026-11-29|14:05|ys:8472|ys:8586, 2026-11-29|14:05|ys:9879|ys:8678 (+104 more)",
    "text": "match_details/index.json: REGRESSION metric_worse - venue_subfield_missing 29.2% -> 40.8% over 935 -> 872 rows measured: 110 record(s) that were present and fine are defective now: 2026-11-29|11:30|ys:8600|ys:8535, 2026-11-29|12:00|ys:8668|ys:8650, 2026-11-29|14:00|ys:7943|ys:9875, 2026-11-29|14:05|ys:10204|ys:10261, 2026-11-29|14:05|ys:8472|ys:8586, 2026-11-29|14:05|ys:9879|ys:8678 (+104 more)"
+  },
+  {
+   "file": "match_details/index.json",
+   "check": "REGRESSION metric_worse",
+   "count": 0,
+   "blocking": false,
+   "detail": "not_probed_this_cycle 15.5% -> 14.8% over 935 -> 872 rows measured: 14 record(s) that were present and fine are defective now: 2026-12-11|19:30|ys:9790|ys:10189, 2026-12-11|19:45|ys:8583|ys:9941, 2026-12-12|14:00|ys:8529|ys:7881, 2026-12-12|14:30|ys:10269|ys:8149, 2026-12-12|14:30|ys:8460|ys:8232, 2026-12-12|14:30|ys:8722|ys:178475 (+8 more)",
+   "text": "match_details/index.json: REGRESSION metric_worse - not_probed_this_cycle 15.5% -> 14.8% over 935 -> 872 rows measured: 14 record(s) that were present and fine are defective now: 2026-12-11|19:30|ys:9790|ys:10189, 2026-12-11|19:45|ys:8583|ys:9941, 2026-12-12|14:00|ys:8529|ys:7881, 2026-12-12|14:30|ys:10269|ys:8149, 2026-12-12|14:30|ys:8460|ys:8232, 2026-12-12|14:30|ys:8722|ys:178475 (+8 more)"
   }
  ],
  "regressions": [
@@ -916,12 +916,12 @@
   },
   {
    "check": "metric_no_baseline",
-   "detail": "stats_field_conflict_rows is counted now (23 record(s)) and the baseline carries no entry for it: counted and not compared - the baseline moves only when someone dispatches the gate with rebaseline: true (last accepted 2026-12-09T15:11:02Z)",
+   "detail": "stats_field_conflict_rows is counted now (24 record(s)) and the baseline carries no entry for it: counted and not compared - the baseline moves only when someone dispatches the gate with rebaseline: true (last accepted 2026-12-09T15:11:02Z)",
    "file": "match_stats.json"
   },
   {
    "check": "metric_no_baseline",
-   "detail": "stats_conflict_fields is counted now (41 record(s)) and the baseline carries no entry for it: counted and not compared - the baseline moves only when someone dispatches the gate with rebaseline: true (last accepted 2026-12-09T15:11:02Z)",
+   "detail": "stats_conflict_fields is counted now (42 record(s)) and the baseline carries no entry for it: counted and not compared - the baseline moves only when someone dispatches the gate with rebaseline: true (last accepted 2026-12-09T15:11:02Z)",
    "file": "match_stats.json"
   },
   {
@@ -946,17 +946,17 @@
   },
   {
    "check": "records_moved_in_window",
-   "detail": "records 240 -> 95 (baseline 240): the rows are a rolling window, so the count is read by its window, its floor and its change between builds",
+   "detail": "records 240 -> 97 (baseline 240): the rows are a rolling window, so the count is read by its window, its floor and its change between builds",
    "file": "news.json"
   },
   {
    "check": "field_lost_by_departed_rows",
-   "detail": "title_ar carried by 240 -> 95 while records went 240 -> 95: every row that carried it and no longer does has left the file",
+   "detail": "title_ar carried by 240 -> 97 while records went 240 -> 97: every row that carried it and no longer does has left the file",
    "file": "news.json"
   },
   {
    "check": "field_lost_by_departed_rows",
-   "detail": "published_at carried by 240 -> 95 while records went 240 -> 95: every row that carried it and no longer does has left the file",
+   "detail": "published_at carried by 240 -> 97 while records went 240 -> 97: every row that carried it and no longer does has left the file",
    "file": "news.json"
   },
   {
@@ -1001,7 +1001,7 @@
   },
   {
    "check": "field_dropped_explained",
-   "detail": "4518 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_goals_in_a_0_0 1 (2026-12-07|14:00|ys:5936|ys:5977 lost goals: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_meetings 2 (2026-12-01|15:00|ys:1763776|ys:78797 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-04|12:40|ys:1699505|ys:1523706 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | not_read_this_cycle 2411 (2026-12-13|16:30|ys:8226|ys:9823 lost status_365.status_id: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|16:30|ys:8226|ys:9823 lost status_365.value: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | reason_in_absent 198 (2026-12-13|16:30|ys:8226|ys:9823 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|18:30|ys:8697|ys:8178 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_has_no_h2h_field 14 (2026-12-01|18:00|ys:96927|ys:8696 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|18:30|ys:96925|ys:7732 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_not_permitted:www.fotmob.com 1889 (2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_host: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_was.at: a field the previous build published has no value in this build; the row is stopped and the last published version stands)",
+   "detail": "4518 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_goals_in_a_0_0 1 (2026-12-07|14:00|ys:5936|ys:5977 lost goals: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_meetings 2 (2026-12-01|15:00|ys:1763776|ys:78797 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-04|12:40|ys:1699505|ys:1523706 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | not_in_centre 3 (2026-12-10|17:45|ys:480291|ys:8687 lost referee.read_age_hours: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-10|17:45|ys:480291|ys:8687 lost referee.stale_reading: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | not_read_this_cycle 2408 (2026-12-13|16:30|ys:8226|ys:9823 lost status_365.status_id: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|16:30|ys:8226|ys:9823 lost status_365.value: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | reason_in_absent 198 (2026-12-13|16:30|ys:8226|ys:9823 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|18:30|ys:8697|ys:8178 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_has_no_h2h_field 14 (2026-12-01|18:00|ys:96927|ys:8696 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|18:30|ys:96925|ys:7732 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_not_permitted:www.fotmob.com 1889 (2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_host: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_was.at: a field the previous build published has no value in this build; the row is stopped and the last published version stands)",
    "file": "match_details/index.json"
   },
   {
@@ -1249,8 +1249,8 @@
   "check": "match_details_baseline",
   "baseline": "data/match_details_baseline_2026-12-07.json",
   "baseline_sha256": "f7e28b4f49d4af4f7afd1040f0ce5f51adab733bea2418d5b49d04c777aa1686",
-  "served_sha256": "706f3b576cb8455f78892db62909ce6b033663a90561d4257c3c63e5ed7c2fb5",
-  "served_updated_at": "2026-12-14T16:11:16Z",
+  "served_sha256": "acbb73130edaf66f356a210e4b70c563dd4a679b7f05551ea253d7e6c3509d87",
+  "served_updated_at": "2026-12-14T16:25:33Z",
   "down": {
    "key_mismatch": [
     {
@@ -38435,6 +38435,708 @@
      "window": "finished"
     }
    ],
+   "referee.country": [
+    {
+     "key": "2026-11-29|13:00|ys:164856|ys:1171766",
+     "fixture": "مانيما x سينجيدا",
+     "kickoff_utc": "2026-11-29T13:00Z",
+     "kickoff_cairo": "2026-11-29T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-29|14:00|ys:8583|ys:8592",
+     "fixture": "أوكسير x مارسيليا",
+     "kickoff_utc": "2026-11-29T14:00Z",
+     "kickoff_cairo": "2026-11-29T16:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-29|14:05|ys:9826|ys:8667",
+     "fixture": "كريستال بالاس x هال سيتي",
+     "kickoff_utc": "2026-11-29T14:05Z",
+     "kickoff_cairo": "2026-11-29T16:05",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-29|15:15|ys:9783|ys:8634",
+     "fixture": "لاكورونيا x برشلونة",
+     "kickoff_utc": "2026-11-29T15:15Z",
+     "kickoff_cairo": "2026-11-29T17:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-29|16:15|ys:9941|ys:9851",
+     "fixture": "تولوز x رين",
+     "kickoff_utc": "2026-11-29T16:15Z",
+     "kickoff_cairo": "2026-11-29T18:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-29|17:00|ys:8686|ys:6504",
+     "fixture": "روما x مونزا",
+     "kickoff_utc": "2026-11-29T17:00Z",
+     "kickoff_cairo": "2026-11-29T19:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-29|19:45|ys:9748|ys:9829",
+     "fixture": "ليون x موناكو",
+     "kickoff_utc": "2026-11-29T19:45Z",
+     "kickoff_cairo": "2026-11-29T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-30|12:30|ys:5936|ys:5898",
+     "fixture": "إيطاليا تحت 17 x طاجيكستان تحت 17",
+     "kickoff_utc": "2026-11-30T12:30Z",
+     "kickoff_cairo": "2026-11-30T14:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-30|15:00|ys:6710|ys:78789",
+     "fixture": "المكسيك تحت 17 x الأرجنتين تحت 17",
+     "kickoff_utc": "2026-11-30T15:00Z",
+     "kickoff_cairo": "2026-11-30T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
+     "fixture": "تشيلي تحت 17 x المغرب تحت 17",
+     "kickoff_utc": "2026-11-30T15:30Z",
+     "kickoff_cairo": "2026-11-30T17:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|10:00|ys:8699|ys:614354",
+     "fixture": "كاشيوا ريسول x كونغ آن هانوي",
+     "kickoff_utc": "2026-12-01T10:00Z",
+     "kickoff_cairo": "2026-12-01T12:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|12:15|ys:4177|ys:421346",
+     "fixture": "بكين جوان x راتشابوري",
+     "kickoff_utc": "2026-12-01T12:15Z",
+     "kickoff_cairo": "2026-12-01T14:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|12:30|ys:685307|ys:2464951",
+     "fixture": "مالي تحت 17 x الدومينيكان تحت 17",
+     "kickoff_utc": "2026-12-01T12:30Z",
+     "kickoff_cairo": "2026-12-01T14:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|13:00|ys:5974|ys:78792",
+     "fixture": "كوريا الجنوبية تحت 17 x اليابان تحت 17",
+     "kickoff_utc": "2026-12-01T13:00Z",
+     "kickoff_cairo": "2026-12-01T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|13:30|ys:6593|ys:5966",
+     "fixture": "صربيا تحت 17 x الصين تحت 17",
+     "kickoff_utc": "2026-12-01T13:30Z",
+     "kickoff_cairo": "2026-12-01T15:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|15:00|ys:1763776|ys:78797",
+     "fixture": "مصر تحت 17 x كولومبيا تحت 17",
+     "kickoff_utc": "2026-12-01T15:00Z",
+     "kickoff_cairo": "2026-12-01T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|15:30|ys:482939|ys:180621",
+     "fixture": "فنزويلا تحت 17 x الجزائر تحت 17",
+     "kickoff_utc": "2026-12-01T15:30Z",
+     "kickoff_cairo": "2026-12-01T17:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|15:30|ys:74659|ys:1763780",
+     "fixture": "فرنسا تحت 17 x أوغندا تحت 17",
+     "kickoff_utc": "2026-12-01T15:30Z",
+     "kickoff_cairo": "2026-12-01T17:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|17:00|ys:8150|ys:8722",
+     "fixture": "هولشتاين كيل x كولن",
+     "kickoff_utc": "2026-12-01T17:00Z",
+     "kickoff_cairo": "2026-12-01T19:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|18:00|ys:96927|ys:8696",
+     "fixture": "ريوس ريديس x راسينغ",
+     "kickoff_utc": "2026-12-01T18:00Z",
+     "kickoff_cairo": "2026-12-01T20:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|19:00|ys:8393|ys:8306",
+     "fixture": "ألباسيتي x لاس بالماس",
+     "kickoff_utc": "2026-12-01T19:00Z",
+     "kickoff_cairo": "2026-12-01T21:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|20:00|ys:1686598|ys:8603",
+     "fixture": "ايكستريمادورا x ريال بيتيس",
+     "kickoff_utc": "2026-12-01T20:00Z",
+     "kickoff_cairo": "2026-12-01T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|20:00|ys:8554|ys:10268",
+     "fixture": "قرطاجنة x إلتشي",
+     "kickoff_utc": "2026-12-01T20:00Z",
+     "kickoff_cairo": "2026-12-01T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-01|20:00|ys:8669|ys:9902",
+     "fixture": "كوفنتري x إبسويتش تاون",
+     "kickoff_utc": "2026-12-01T20:00Z",
+     "kickoff_cairo": "2026-12-01T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|17:00|ys:8178|ys:178475",
+     "fixture": "باير ليفركوزن x لايبزيج",
+     "kickoff_utc": "2026-12-02T17:00Z",
+     "kickoff_cairo": "2026-12-02T19:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|18:00|ys:8229|ys:8372",
+     "fixture": "سانت اندرو x ايبار",
+     "kickoff_utc": "2026-12-02T18:00Z",
+     "kickoff_cairo": "2026-12-02T20:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|19:00|ys:4032|ys:7854",
+     "fixture": "ميرانديس x ليغانيس",
+     "kickoff_utc": "2026-12-02T19:00Z",
+     "kickoff_cairo": "2026-12-02T21:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|19:00|ys:8288|ys:9867",
+     "fixture": "إلدينسي x تنريفي",
+     "kickoff_utc": "2026-12-02T19:00Z",
+     "kickoff_cairo": "2026-12-02T21:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|19:30|ys:8455|ys:9826",
+     "fixture": "تشيلسي x كريستال بالاس",
+     "kickoff_utc": "2026-12-02T19:30Z",
+     "kickoff_cairo": "2026-12-02T21:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|19:30|ys:8456|ys:8463",
+     "fixture": "مانشستر سيتي x ليدز يونايتد",
+     "kickoff_utc": "2026-12-02T19:30Z",
+     "kickoff_cairo": "2026-12-02T21:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|19:45|ys:9810|ys:9789",
+     "fixture": "آينتراخت فرانكفورت x بوروسيا دورتموند",
+     "kickoff_utc": "2026-12-02T19:45Z",
+     "kickoff_cairo": "2026-12-02T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|19:45|ys:9911|ys:8406",
+     "fixture": "بوخوم x أوغسبورغ",
+     "kickoff_utc": "2026-12-02T19:45Z",
+     "kickoff_cairo": "2026-12-02T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|20:00|ys:189674|ys:8661",
+     "fixture": "ماخاداهوندا x ريال مايوركا",
+     "kickoff_utc": "2026-12-02T20:00Z",
+     "kickoff_cairo": "2026-12-02T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-02|20:15|ys:9937|ys:9825",
+     "fixture": "برينتفورد x أرسنال",
+     "kickoff_utc": "2026-12-02T20:15Z",
+     "kickoff_cairo": "2026-12-02T22:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|10:00|ys:194011|ys:67386",
+     "fixture": "ماتشيدا زيلفيا x تامبينس",
+     "kickoff_utc": "2026-12-03T10:00Z",
+     "kickoff_cairo": "2026-12-03T12:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|10:00|ys:67366|ys:165169",
+     "fixture": "ليون سيتي x تاي بو",
+     "kickoff_utc": "2026-12-03T10:00Z",
+     "kickoff_cairo": "2026-12-03T12:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|10:00|ys:8008|ys:165250",
+     "fixture": "أديلايد x باثوم يونايتد",
+     "kickoff_utc": "2026-12-03T10:00Z",
+     "kickoff_cairo": "2026-12-03T12:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|12:15|ys:165165|ys:1114226",
+     "fixture": "كيتشي x كوتشينغ",
+     "kickoff_utc": "2026-12-03T12:15Z",
+     "kickoff_cairo": "2026-12-03T14:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|13:00|ys:5936|ys:6589",
+     "fixture": "إيطاليا تحت 17 x بلجيكا تحت 17",
+     "kickoff_utc": "2026-12-03T13:00Z",
+     "kickoff_cairo": "2026-12-03T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|15:00|ys:5977|ys:482938",
+     "fixture": "البرازيل تحت 17 x المغرب تحت 17",
+     "kickoff_utc": "2026-12-03T15:00Z",
+     "kickoff_cairo": "2026-12-03T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|18:00|ys:1394299|ys:8302",
+     "fixture": "أتلتيكو باسو x إشبيلية",
+     "kickoff_utc": "2026-12-03T18:00Z",
+     "kickoff_cairo": "2026-12-03T20:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-03|20:00|ys:189624|ys:8371",
+     "fixture": "أموريبييتا x أوساسونا",
+     "kickoff_utc": "2026-12-03T20:00Z",
+     "kickoff_cairo": "2026-12-03T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|12:40|ys:1699505|ys:1523706",
+     "fixture": "نيوم x الخلود",
+     "kickoff_utc": "2026-12-04T12:40Z",
+     "kickoff_cairo": "2026-12-04T14:40",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|12:55|ys:550433|ys:8577",
+     "fixture": "الخليج السعودي x الاتحاد السعودي",
+     "kickoff_utc": "2026-12-04T12:55Z",
+     "kickoff_cairo": "2026-12-04T14:55",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|13:00|ys:685307|ys:482939",
+     "fixture": "مالي تحت 17 x فنزويلا تحت 17",
+     "kickoff_utc": "2026-12-04T13:00Z",
+     "kickoff_cairo": "2026-12-04T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|15:15|ys:2530|ys:205687",
+     "fixture": "الأهلي السعودي x الفيصلي السعودي",
+     "kickoff_utc": "2026-12-04T15:15Z",
+     "kickoff_cairo": "2026-12-04T17:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|17:30|ys:101918|ys:101919",
+     "fixture": "النصر السعودي x القادسية السعودي",
+     "kickoff_utc": "2026-12-04T17:30Z",
+     "kickoff_cairo": "2026-12-04T19:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|19:30|ys:9823|ys:8460",
+     "fixture": "بايرن ميونخ x بادربورن",
+     "kickoff_utc": "2026-12-04T19:30Z",
+     "kickoff_cairo": "2026-12-04T21:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|19:45|ys:9941|ys:9847",
+     "fixture": "تولوز x باريس سان جيرمان",
+     "kickoff_utc": "2026-12-04T19:45Z",
+     "kickoff_cairo": "2026-12-04T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-04|20:00|ys:9866|ys:8558",
+     "fixture": "ألافيس x إسبانيول",
+     "kickoff_utc": "2026-12-04T20:00Z",
+     "kickoff_cairo": "2026-12-04T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|12:15|ys:582749|ys:177356",
+     "fixture": "الفيحاء x الفتح",
+     "kickoff_utc": "2026-12-05T12:15Z",
+     "kickoff_cairo": "2026-12-05T14:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|12:30|ys:8455|ys:8650",
+     "fixture": "تشيلسي x ليفربول",
+     "kickoff_utc": "2026-12-05T12:30Z",
+     "kickoff_cairo": "2026-12-05T14:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|12:30|ys:8549|ys:10170",
+     "fixture": "ميدلزبره x دربي كاونتي",
+     "kickoff_utc": "2026-12-05T12:30Z",
+     "kickoff_cairo": "2026-12-05T14:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|12:30|ys:8559|ys:8655",
+     "fixture": "بولتون وانديررز x بلاكبيرن روفرز",
+     "kickoff_utc": "2026-12-05T12:30Z",
+     "kickoff_cairo": "2026-12-05T14:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|13:00|ys:102134|ys:164856",
+     "fixture": "ريد أروس x مانيما",
+     "kickoff_utc": "2026-12-05T13:00Z",
+     "kickoff_cairo": "2026-12-05T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|13:00|ys:7866|ys:316652",
+     "fixture": "أورلاندو بايرتس x نهضة بركان",
+     "kickoff_utc": "2026-12-05T13:00Z",
+     "kickoff_cairo": "2026-12-05T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|13:00|ys:8696|ys:9783",
+     "fixture": "راسينغ x لاكورونيا",
+     "kickoff_utc": "2026-12-05T13:00Z",
+     "kickoff_cairo": "2026-12-05T15:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|14:00|ys:6504|ys:10171",
+     "fixture": "مونزا x كومو",
+     "kickoff_utc": "2026-12-05T14:00Z",
+     "kickoff_cairo": "2026-12-05T16:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|14:30|ys:8178|ys:9788",
+     "fixture": "باير ليفركوزن x مونشنغلادباخ",
+     "kickoff_utc": "2026-12-05T14:30Z",
+     "kickoff_cairo": "2026-12-05T16:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|14:30|ys:8406|ys:8722",
+     "fixture": "أوغسبورغ x كولن",
+     "kickoff_utc": "2026-12-05T14:30Z",
+     "kickoff_cairo": "2026-12-05T16:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:10252|ys:9826",
+     "fixture": "أستون فيلا x كريستال بالاس",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:8119|ys:10104",
+     "fixture": "روثيرهام x بريستول روفرز",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:8451|ys:8658",
+     "fixture": "تشارلتون اثلتيك x برمنجام سيتي",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:8463|ys:9902",
+     "fixture": "ليدز يونايتد x إبسويتش تاون",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:8528|ys:8283",
+     "fixture": "ويغان أثليتيك x بارنسلي",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:8678|ys:8667",
+     "fixture": "بورنموث x هال سيتي",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:9786|ys:8680",
+     "fixture": "شيسترفيلد x تشيلتنهام",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:9799|ys:8351",
+     "fixture": "بورت فايل x ليتون أورينت",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:9850|ys:9841",
+     "fixture": "نورويتش سيتي x ريكسهام",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:00|ys:9916|ys:10196",
+     "fixture": "يورك سيتي x كارلايل يونايتد",
+     "kickoff_utc": "2026-12-05T15:00Z",
+     "kickoff_cairo": "2026-12-05T17:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|15:15|ys:8370|ys:8581",
+     "fixture": "رايو فاييكانو x ليفانتي",
+     "kickoff_utc": "2026-12-05T15:15Z",
+     "kickoff_cairo": "2026-12-05T17:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|16:00|ys:102102|ys:165084",
+     "fixture": "النادي الإفريقي x يانج افريكانز",
+     "kickoff_utc": "2026-12-05T16:00Z",
+     "kickoff_cairo": "2026-12-05T18:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|16:15|ys:8639|ys:8583",
+     "fixture": "ليل x أوكسير",
+     "kickoff_utc": "2026-12-05T16:15Z",
+     "kickoff_cairo": "2026-12-05T18:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|17:00|ys:9891|ys:8636",
+     "fixture": "فروزينوني x إنتر ميلان",
+     "kickoff_utc": "2026-12-05T17:00Z",
+     "kickoff_cairo": "2026-12-05T19:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|17:15|ys:4454|ys:8197",
+     "fixture": "دوفر x ليستر سيتي",
+     "kickoff_utc": "2026-12-05T17:15Z",
+     "kickoff_cairo": "2026-12-05T19:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|17:30|ys:10205|ys:8560",
+     "fixture": "فياريال x ريال سوسيداد",
+     "kickoff_utc": "2026-12-05T17:30Z",
+     "kickoff_cairo": "2026-12-05T19:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|19:00|ys:102199|ys:102035",
+     "fixture": "الأهلي طرابلس x الجيش الملكي",
+     "kickoff_utc": "2026-12-05T19:00Z",
+     "kickoff_cairo": "2026-12-05T21:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|19:45|ys:8588|ys:9746",
+     "fixture": "لانس x لو هافر",
+     "kickoff_utc": "2026-12-05T19:45Z",
+     "kickoff_cairo": "2026-12-05T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|19:45|ys:9848|ys:8689",
+     "fixture": "ستراسبورج x لوريان",
+     "kickoff_utc": "2026-12-05T19:45Z",
+     "kickoff_cairo": "2026-12-05T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|19:45|ys:9875|ys:9888",
+     "fixture": "نابولي x ليتشي",
+     "kickoff_utc": "2026-12-05T19:45Z",
+     "kickoff_cairo": "2026-12-05T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|20:00|ys:6350|ys:10284",
+     "fixture": "بارو x كيدرمينستر",
+     "kickoff_utc": "2026-12-05T20:00Z",
+     "kickoff_cairo": "2026-12-05T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|20:00|ys:8634|ys:9910",
+     "fixture": "برشلونة x سيلتا فيجو",
+     "kickoff_utc": "2026-12-05T20:00Z",
+     "kickoff_cairo": "2026-12-05T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-05|20:00|ys:9937|ys:8456",
+     "fixture": "برينتفورد x مانشستر سيتي",
+     "kickoff_utc": "2026-12-05T20:00Z",
+     "kickoff_cairo": "2026-12-05T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|11:30|ys:10233|ys:9804",
+     "fixture": "جنوى x تورينو",
+     "kickoff_utc": "2026-12-06T11:30Z",
+     "kickoff_cairo": "2026-12-06T13:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|14:00|ys:10242|ys:9748",
+     "fixture": "تروا x ليون",
+     "kickoff_utc": "2026-12-06T14:00Z",
+     "kickoff_cairo": "2026-12-06T16:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|14:00|ys:10261|ys:8472",
+     "fixture": "نيوكاسل يونايتد x سندرلاند",
+     "kickoff_utc": "2026-12-06T14:00Z",
+     "kickoff_cairo": "2026-12-06T16:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|14:00|ys:8543|ys:8524",
+     "fixture": "لاتسيو x أتالانتا",
+     "kickoff_utc": "2026-12-06T14:00Z",
+     "kickoff_cairo": "2026-12-06T16:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|16:00|ys:164919|ys:517894",
+     "fixture": "حوريا x بيراميدز",
+     "kickoff_utc": "2026-12-06T16:00Z",
+     "kickoff_cairo": "2026-12-06T18:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|16:15|ys:9851|ys:8521",
+     "fixture": "رين x بريست",
+     "kickoff_utc": "2026-12-06T16:15Z",
+     "kickoff_cairo": "2026-12-06T18:15",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|19:00|ys:1111245|ys:8153",
+     "fixture": "إف سي نواذيبو x الترجي",
+     "kickoff_utc": "2026-12-06T19:00Z",
+     "kickoff_cairo": "2026-12-06T21:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|19:45|ys:8564|ys:10167",
+     "fixture": "ميلان x بارما",
+     "kickoff_utc": "2026-12-06T19:45Z",
+     "kickoff_cairo": "2026-12-06T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|19:45|ys:8592|ys:9831",
+     "fixture": "مارسيليا x نيس",
+     "kickoff_utc": "2026-12-06T19:45Z",
+     "kickoff_cairo": "2026-12-06T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|16:00|ys:101919|ys:101904",
+     "fixture": "القادسية السعودي x الشمال",
+     "kickoff_utc": "2026-12-07T16:00Z",
+     "kickoff_cairo": "2026-12-07T18:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|17:30|ys:7881|ys:7943",
+     "fixture": "فينيزيا x ساسولو",
+     "kickoff_utc": "2026-12-07T17:30Z",
+     "kickoff_cairo": "2026-12-07T19:30",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|19:45|ys:8535|ys:8529",
+     "fixture": "فيورنتينا x كالياري",
+     "kickoff_utc": "2026-12-07T19:45Z",
+     "kickoff_cairo": "2026-12-07T21:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|20:00|ys:8302|ys:9864",
+     "fixture": "إشبيلية x مالقا",
+     "kickoff_utc": "2026-12-07T20:00Z",
+     "kickoff_cairo": "2026-12-07T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-08|20:00|ys:10260|ys:178475",
+     "fixture": "مانشستر يونايتد x لايبزيج",
+     "kickoff_utc": "2026-12-08T20:00Z",
+     "kickoff_cairo": "2026-12-08T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-09|17:45|ys:8603|ys:10171",
+     "fixture": "ريال بيتيس x كومو",
+     "kickoff_utc": "2026-12-09T17:45Z",
+     "kickoff_cairo": "2026-12-09T19:45",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-09|20:00|ys:8640|ys:9906",
+     "fixture": "آيندهوفن x أتلتيكو مدريد",
+     "kickoff_utc": "2026-12-09T20:00Z",
+     "kickoff_cairo": "2026-12-09T22:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-09|20:00|ys:9825|ys:8633",
+     "fixture": "أرسنال x ريال مدريد",
+     "kickoff_utc": "2026-12-09T20:00Z",
+     "kickoff_cairo": "2026-12-09T22:00",
+     "window": "finished"
+    }
+   ],
    "teams.home.next_match.value_source_banned_host": [
     {
      "key": "2026-11-29|13:00|ys:164856|ys:1171766",
@@ -55308,6 +56010,52 @@
      "window": "upcoming"
     }
    ],
+   "referee.name_ar": [
+    {
+     "key": "2026-11-29|14:05|ys:9826|ys:8667",
+     "fixture": "كريستال بالاس x هال سيتي",
+     "kickoff_utc": "2026-11-29T14:05Z",
+     "kickoff_cairo": "2026-11-29T16:05",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-07|13:45|ys:102141|ys:176352",
+     "fixture": "باختاكور x تراکتورسازي",
+     "kickoff_utc": "2026-12-07T13:45Z",
+     "kickoff_cairo": "2026-12-07T15:45",
+     "window": "finished"
+    }
+   ],
+   "referee.name_ar_via": [
+    {
+     "key": "2026-11-29|14:05|ys:9826|ys:8667",
+     "fixture": "كريستال بالاس x هال سيتي",
+     "kickoff_utc": "2026-11-29T14:05Z",
+     "kickoff_cairo": "2026-11-29T16:05",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|14:00|ys:10242|ys:9748",
+     "fixture": "تروا x ليون",
+     "kickoff_utc": "2026-12-06T14:00Z",
+     "kickoff_cairo": "2026-12-06T16:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|14:00|ys:10261|ys:8472",
+     "fixture": "نيوكاسل يونايتد x سندرلاند",
+     "kickoff_utc": "2026-12-06T14:00Z",
+     "kickoff_cairo": "2026-12-06T16:00",
+     "window": "finished"
+    },
+    {
+     "key": "2026-12-06|19:45|ys:8592|ys:9831",
+     "fixture": "مارسيليا x نيس",
+     "kickoff_utc": "2026-12-06T19:45Z",
+     "kickoff_cairo": "2026-12-06T21:45",
+     "window": "finished"
+    }
+   ],
    "coaches.home.name_latin": [
     {
      "key": "2026-11-29|16:00|ys:101668|ys:1111245",
@@ -56797,575 +57545,6 @@
      "fixture": "ريال باماكو x الصفاقسي",
      "kickoff_utc": "2026-12-06T16:00Z",
      "kickoff_cairo": "2026-12-06T18:00",
-     "window": "finished"
-    }
-   ],
-   "referee.country": [
-    {
-     "key": "2026-11-29|16:15|ys:9941|ys:9851",
-     "fixture": "تولوز x رين",
-     "kickoff_utc": "2026-11-29T16:15Z",
-     "kickoff_cairo": "2026-11-29T18:15",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-29|19:00|ys:101628|ys:1426272",
-     "fixture": "اتحاد العاصمة x ريال باماكو",
-     "kickoff_utc": "2026-11-29T19:00Z",
-     "kickoff_cairo": "2026-11-29T21:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-29|19:00|ys:102769|ys:164919",
-     "fixture": "الهلال السوداني x حوريا",
-     "kickoff_utc": "2026-11-29T19:00Z",
-     "kickoff_cairo": "2026-11-29T21:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-30|12:30|ys:5936|ys:5898",
-     "fixture": "إيطاليا تحت 17 x طاجيكستان تحت 17",
-     "kickoff_utc": "2026-11-30T12:30Z",
-     "kickoff_cairo": "2026-11-30T14:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-30|12:30|ys:5941|ys:5796",
-     "fixture": "كرواتيا تحت 17 x أوروغواي تحت 17",
-     "kickoff_utc": "2026-11-30T12:30Z",
-     "kickoff_cairo": "2026-11-30T14:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-30|13:00|ys:5977|ys:5965",
-     "fixture": "البرازيل تحت 17 x موزمبيق تحت 17",
-     "kickoff_utc": "2026-11-30T13:00Z",
-     "kickoff_cairo": "2026-11-30T15:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-30|13:30|ys:6589|ys:7795",
-     "fixture": "بلجيكا تحت 17 x السعودية تحت 17",
-     "kickoff_utc": "2026-11-30T13:30Z",
-     "kickoff_cairo": "2026-11-30T15:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
-     "fixture": "تشيلي تحت 17 x المغرب تحت 17",
-     "kickoff_utc": "2026-11-30T15:30Z",
-     "kickoff_cairo": "2026-11-30T17:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-11-30|15:30|ys:6585|ys:8700",
-     "fixture": "إسبانيا تحت 17 x أوزبكستان تحت 17",
-     "kickoff_utc": "2026-11-30T15:30Z",
-     "kickoff_cairo": "2026-11-30T17:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|10:00|ys:8699|ys:614354",
-     "fixture": "كاشيوا ريسول x كونغ آن هانوي",
-     "kickoff_utc": "2026-12-01T10:00Z",
-     "kickoff_cairo": "2026-12-01T12:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|13:30|ys:6593|ys:5966",
-     "fixture": "صربيا تحت 17 x الصين تحت 17",
-     "kickoff_utc": "2026-12-01T13:30Z",
-     "kickoff_cairo": "2026-12-01T15:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|15:00|ys:1763776|ys:78797",
-     "fixture": "مصر تحت 17 x كولومبيا تحت 17",
-     "kickoff_utc": "2026-12-01T15:00Z",
-     "kickoff_cairo": "2026-12-01T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|15:30|ys:482939|ys:180621",
-     "fixture": "فنزويلا تحت 17 x الجزائر تحت 17",
-     "kickoff_utc": "2026-12-01T15:30Z",
-     "kickoff_cairo": "2026-12-01T17:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|17:00|ys:10269|ys:8480",
-     "fixture": "شتوتجارت x دينامو دريسدين",
-     "kickoff_utc": "2026-12-01T17:00Z",
-     "kickoff_cairo": "2026-12-01T19:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|17:00|ys:8150|ys:8722",
-     "fixture": "هولشتاين كيل x كولن",
-     "kickoff_utc": "2026-12-01T17:00Z",
-     "kickoff_cairo": "2026-12-01T19:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|18:00|ys:161849|ys:8581",
-     "fixture": "أنتقيرة x ليفانتي",
-     "kickoff_utc": "2026-12-01T18:00Z",
-     "kickoff_cairo": "2026-12-01T20:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|18:00|ys:96927|ys:8696",
-     "fixture": "ريوس ريديس x راسينغ",
-     "kickoff_utc": "2026-12-01T18:00Z",
-     "kickoff_cairo": "2026-12-01T20:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|18:30|ys:96925|ys:7732",
-     "fixture": "هويسكا x جيرونا",
-     "kickoff_utc": "2026-12-01T18:30Z",
-     "kickoff_cairo": "2026-12-01T20:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|19:45|ys:9788|ys:8262",
-     "fixture": "مونشنغلادباخ x دارمشتات",
-     "kickoff_utc": "2026-12-01T19:45Z",
-     "kickoff_cairo": "2026-12-01T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|20:00|ys:1686598|ys:8603",
-     "fixture": "ايكستريمادورا x ريال بيتيس",
-     "kickoff_utc": "2026-12-01T20:00Z",
-     "kickoff_cairo": "2026-12-01T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-01|20:00|ys:8554|ys:10268",
-     "fixture": "قرطاجنة x إلتشي",
-     "kickoff_utc": "2026-12-01T20:00Z",
-     "kickoff_cairo": "2026-12-01T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-02|18:00|ys:4701|ys:9783",
-     "fixture": "بورتوجاليتي x لاكورونيا",
-     "kickoff_utc": "2026-12-02T18:00Z",
-     "kickoff_cairo": "2026-12-02T20:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-02|18:00|ys:8229|ys:8372",
-     "fixture": "سانت اندرو x ايبار",
-     "kickoff_utc": "2026-12-02T18:00Z",
-     "kickoff_cairo": "2026-12-02T20:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-02|19:00|ys:8288|ys:9867",
-     "fixture": "إلدينسي x تنريفي",
-     "kickoff_utc": "2026-12-02T19:00Z",
-     "kickoff_cairo": "2026-12-02T21:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-02|19:00|ys:9865|ys:7878",
-     "fixture": "ألميريا x غرناطة",
-     "kickoff_utc": "2026-12-02T19:00Z",
-     "kickoff_cairo": "2026-12-02T21:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-02|19:30|ys:8667|ys:10203",
-     "fixture": "هال سيتي x نوتنجهام فورست",
-     "kickoff_utc": "2026-12-02T19:30Z",
-     "kickoff_cairo": "2026-12-02T21:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-02|20:30|ys:8634|ys:9906",
-     "fixture": "برشلونة x أتلتيكو مدريد",
-     "kickoff_utc": "2026-12-02T20:30Z",
-     "kickoff_cairo": "2026-12-02T22:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-03|10:00|ys:67366|ys:165169",
-     "fixture": "ليون سيتي x تاي بو",
-     "kickoff_utc": "2026-12-03T10:00Z",
-     "kickoff_cairo": "2026-12-03T12:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-03|14:00|ys:5941|ys:78789",
-     "fixture": "كرواتيا تحت 17 x الأرجنتين تحت 17",
-     "kickoff_utc": "2026-12-03T14:00Z",
-     "kickoff_cairo": "2026-12-03T16:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-03|14:40|ys:101916|ys:101915",
-     "fixture": "الشباب السعودي x الاتفاق السعودي",
-     "kickoff_utc": "2026-12-03T14:40Z",
-     "kickoff_cairo": "2026-12-03T16:40",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-03|16:00|ys:6585|ys:120233",
-     "fixture": "إسبانيا تحت 17 x أيرلندا تحت 17",
-     "kickoff_utc": "2026-12-03T16:00Z",
-     "kickoff_cairo": "2026-12-03T18:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-03|20:00|ys:189624|ys:8371",
-     "fixture": "أموريبييتا x أوساسونا",
-     "kickoff_utc": "2026-12-03T20:00Z",
-     "kickoff_cairo": "2026-12-03T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-03|20:00|ys:8586|ys:9879",
-     "fixture": "توتنهام هوتسبر x فولهام",
-     "kickoff_utc": "2026-12-03T20:00Z",
-     "kickoff_cairo": "2026-12-03T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-03|20:00|ys:9885|ys:7943",
-     "fixture": "يوفنتوس x ساسولو",
-     "kickoff_utc": "2026-12-03T20:00Z",
-     "kickoff_cairo": "2026-12-03T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-04|12:55|ys:550433|ys:8577",
-     "fixture": "الخليج السعودي x الاتحاد السعودي",
-     "kickoff_utc": "2026-12-04T12:55Z",
-     "kickoff_cairo": "2026-12-04T14:55",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-04|14:00|ys:201142|ys:1068865",
-     "fixture": "اليونان تحت 17 x السنغال تحت 17",
-     "kickoff_utc": "2026-12-04T14:00Z",
-     "kickoff_cairo": "2026-12-04T16:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-04|16:00|ys:149599|ys:165091",
-     "fixture": "ديربان سيتي x عزام يونايتد",
-     "kickoff_utc": "2026-12-04T16:00Z",
-     "kickoff_cairo": "2026-12-04T18:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-04|20:00|ys:8657|ys:8654",
-     "fixture": "شيفيلد يونايتد x وست هام يونايتد",
-     "kickoff_utc": "2026-12-04T20:00Z",
-     "kickoff_cairo": "2026-12-04T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-04|20:00|ys:9866|ys:8558",
-     "fixture": "ألافيس x إسبانيول",
-     "kickoff_utc": "2026-12-04T20:00Z",
-     "kickoff_cairo": "2026-12-04T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|12:15|ys:582749|ys:177356",
-     "fixture": "الفيحاء x الفتح",
-     "kickoff_utc": "2026-12-05T12:15Z",
-     "kickoff_cairo": "2026-12-05T14:15",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|12:30|ys:8427|ys:10003",
-     "fixture": "بريستول سيتي x سوانزي سيتي",
-     "kickoff_utc": "2026-12-05T12:30Z",
-     "kickoff_cairo": "2026-12-05T14:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|12:30|ys:8455|ys:8650",
-     "fixture": "تشيلسي x ليفربول",
-     "kickoff_utc": "2026-12-05T12:30Z",
-     "kickoff_cairo": "2026-12-05T14:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|13:00|ys:102134|ys:164856",
-     "fixture": "ريد أروس x مانيما",
-     "kickoff_utc": "2026-12-05T13:00Z",
-     "kickoff_cairo": "2026-12-05T15:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|14:00|ys:6504|ys:10171",
-     "fixture": "مونزا x كومو",
-     "kickoff_utc": "2026-12-05T14:00Z",
-     "kickoff_cairo": "2026-12-05T16:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|14:30|ys:8149|ys:9790",
-     "fixture": "يونيون برلين x هامبورج",
-     "kickoff_utc": "2026-12-05T14:30Z",
-     "kickoff_cairo": "2026-12-05T16:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|14:40|ys:582739|ys:101911",
-     "fixture": "الرياض x الحزم",
-     "kickoff_utc": "2026-12-05T14:40Z",
-     "kickoff_cairo": "2026-12-05T16:40",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:10194|ys:10172",
-     "fixture": "ستوك سيتي x كوينز بارك رينجرز",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:10260|ys:8669",
-     "fixture": "مانشستر يونايتد x كوفنتري",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:8344|ys:8430",
-     "fixture": "كارديف سيتي x لينكولن سيتي",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:8462|ys:8659",
-     "fixture": "بورتسموث x وست بروميتش",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:8493|ys:10262",
-     "fixture": "روشديل x نيوبورت كونتي",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:8528|ys:8283",
-     "fixture": "ويغان أثليتيك x بارنسلي",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:8602|ys:8466",
-     "fixture": "وولفرهامبتون x ساوثهامبتون",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:9786|ys:8680",
-     "fixture": "شيسترفيلد x تشيلتنهام",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:9798|ys:10007",
-     "fixture": "ريدينج x ستوكبورت كونتي",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:9799|ys:8351",
-     "fixture": "بورت فايل x ليتون أورينت",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:9833|ys:10253",
-     "fixture": "إكستر سيتي x ستيفنيج",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:9850|ys:9841",
-     "fixture": "نورويتش سيتي x ريكسهام",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|15:00|ys:9916|ys:10196",
-     "fixture": "يورك سيتي x كارلايل يونايتد",
-     "kickoff_utc": "2026-12-05T15:00Z",
-     "kickoff_cairo": "2026-12-05T17:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|16:15|ys:8639|ys:8583",
-     "fixture": "ليل x أوكسير",
-     "kickoff_utc": "2026-12-05T16:15Z",
-     "kickoff_cairo": "2026-12-05T18:15",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|17:15|ys:4454|ys:8197",
-     "fixture": "دوفر x ليستر سيتي",
-     "kickoff_utc": "2026-12-05T17:15Z",
-     "kickoff_cairo": "2026-12-05T19:15",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|17:30|ys:10203|ys:10204",
-     "fixture": "نوتنجهام فورست x برايتون",
-     "kickoff_utc": "2026-12-05T17:30Z",
-     "kickoff_cairo": "2026-12-05T19:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|17:30|ys:9810|ys:8697",
-     "fixture": "آينتراخت فرانكفورت x فيردر بريمن",
-     "kickoff_utc": "2026-12-05T17:30Z",
-     "kickoff_cairo": "2026-12-05T19:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|19:00|ys:102043|ys:102769",
-     "fixture": "المغرب الفاسي x الهلال السوداني",
-     "kickoff_utc": "2026-12-05T19:00Z",
-     "kickoff_cairo": "2026-12-05T21:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|19:00|ys:102199|ys:102035",
-     "fixture": "الأهلي طرابلس x الجيش الملكي",
-     "kickoff_utc": "2026-12-05T19:00Z",
-     "kickoff_cairo": "2026-12-05T21:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|19:45|ys:8588|ys:9746",
-     "fixture": "لانس x لو هافر",
-     "kickoff_utc": "2026-12-05T19:45Z",
-     "kickoff_cairo": "2026-12-05T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|19:45|ys:9829|ys:8121",
-     "fixture": "موناكو x أنجيه",
-     "kickoff_utc": "2026-12-05T19:45Z",
-     "kickoff_cairo": "2026-12-05T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-05|19:45|ys:9848|ys:8689",
-     "fixture": "ستراسبورج x لوريان",
-     "kickoff_utc": "2026-12-05T19:45Z",
-     "kickoff_cairo": "2026-12-05T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|12:15|ys:1114695|ys:8483",
-     "fixture": "سالزبري x بلاكبول",
-     "kickoff_utc": "2026-12-06T12:15Z",
-     "kickoff_cairo": "2026-12-06T14:15",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|14:30|ys:10189|ys:9789",
-     "fixture": "شالكة x بوروسيا دورتموند",
-     "kickoff_utc": "2026-12-06T14:30Z",
-     "kickoff_cairo": "2026-12-06T16:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|14:30|ys:282396|ys:8346",
-     "fixture": "فايلد x لوتون تاون",
-     "kickoff_utc": "2026-12-06T14:30Z",
-     "kickoff_cairo": "2026-12-06T16:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|16:00|ys:165110|ys:101745",
-     "fixture": "أسكو كارا x الأهلي المصري",
-     "kickoff_utc": "2026-12-06T16:00Z",
-     "kickoff_cairo": "2026-12-06T18:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|16:15|ys:9851|ys:8521",
-     "fixture": "رين x بريست",
-     "kickoff_utc": "2026-12-06T16:15Z",
-     "kickoff_cairo": "2026-12-06T18:15",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|17:30|ys:674304|ys:8175",
-     "fixture": "باركواي x بارنت",
-     "kickoff_utc": "2026-12-06T17:30Z",
-     "kickoff_cairo": "2026-12-06T19:30",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|19:45|ys:8564|ys:10167",
-     "fixture": "ميلان x بارما",
-     "kickoff_utc": "2026-12-06T19:45Z",
-     "kickoff_cairo": "2026-12-06T21:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-06|20:00|ys:9906|ys:8603",
-     "fixture": "أتلتيكو مدريد x ريال بيتيس",
-     "kickoff_utc": "2026-12-06T20:00Z",
-     "kickoff_cairo": "2026-12-06T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-07|16:00|ys:101919|ys:101904",
-     "fixture": "القادسية السعودي x الشمال",
-     "kickoff_utc": "2026-12-07T16:00Z",
-     "kickoff_cairo": "2026-12-07T18:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-09|17:45|ys:8603|ys:10171",
-     "fixture": "ريال بيتيس x كومو",
-     "kickoff_utc": "2026-12-09T17:45Z",
-     "kickoff_cairo": "2026-12-09T19:45",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-09|20:00|ys:8588|ys:8402",
-     "fixture": "لانس x بودو غليمت",
-     "kickoff_utc": "2026-12-09T20:00Z",
-     "kickoff_cairo": "2026-12-09T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-09|20:00|ys:8640|ys:9906",
-     "fixture": "آيندهوفن x أتلتيكو مدريد",
-     "kickoff_utc": "2026-12-09T20:00Z",
-     "kickoff_cairo": "2026-12-09T22:00",
-     "window": "finished"
-    },
-    {
-     "key": "2026-12-09|20:00|ys:9825|ys:8633",
-     "fixture": "أرسنال x ريال مدريد",
-     "kickoff_utc": "2026-12-09T20:00Z",
-     "kickoff_cairo": "2026-12-09T22:00",
      "window": "finished"
     }
    ],
@@ -101739,15 +101918,6 @@
      "window": "finished"
     }
    ],
-   "referee.name_ar": [
-    {
-     "key": "2026-12-07|13:45|ys:102141|ys:176352",
-     "fixture": "باختاكور x تراکتورسازي",
-     "kickoff_utc": "2026-12-07T13:45Z",
-     "kickoff_cairo": "2026-12-07T15:45",
-     "window": "finished"
-    }
-   ],
    "venue.country": [
     {
      "key": "2026-12-07|13:45|ys:102141|ys:176352",
@@ -103001,13 +103171,13 @@
   "present": true,
   "exit_code": 0,
   "ok": true,
-  "ran_at": "2026-12-14T15:51:24Z",
-  "fixes_updated_at": "2026-12-14T15:51:24Z",
-  "fixes_age_hours": 0.6,
-  "fixes_matches": 457,
+  "ran_at": "2026-12-14T16:17:35Z",
+  "fixes_updated_at": "2026-12-14T16:17:34Z",
+  "fixes_age_hours": 0.2,
+  "fixes_matches": 467,
   "log_tail": [
    "budget 700s of this run, read 300, deferred 0, reason: the queue finished",
-   "found 267, unverified 20, not found 12, no team ids 1",
+   "found 279, unverified 20, not found 0, no team ids 1",
    "written"
   ]
  },
@@ -103762,7 +103932,7 @@
    "content": "39dcfc9d3a990dc3397dc5a393cafad9de562350cf508646a014cb4cbf6a8a3f",
    "stamp": "2026-12-14T16:09:34Z",
    "stamp_field": "updated_at",
-   "age_minutes": 15.3,
+   "age_minutes": 20.6,
    "coverage_records": 406,
    "content_records": 406,
    "content_fields": {
@@ -103887,9 +104057,9 @@
      "rows": []
     },
     "stats_field_conflict_rows": {
-     "count": 23,
+     "count": 24,
      "total": 424,
-     "ratio": 0.0542,
+     "ratio": 0.0566,
      "detail": "row carries at least one stat field whose two sources disagree: the FotMob value is published with both values kept in sources[]",
      "rows": [
       "2026-11-29|14:05|ys:10204|ys:10261",
@@ -103900,9 +104070,9 @@
      ]
     },
     "stats_conflict_fields": {
-     "count": 41,
+     "count": 42,
      "total": 5072,
-     "ratio": 0.0081,
+     "ratio": 0.0083,
      "detail": "stat fields whose two sources disagree: the FotMob value is published with disagreement true and both values kept in sources[]",
      "rows": [
       "2026-11-29|14:05|ys:10204|ys:10261",
@@ -103924,8 +104094,8 @@
     },
     {
      "check": "stats_conflict_up",
-     "count": 36,
-     "detail": "stat fields whose sources disagree rose above the recorded ceiling of 5 (41 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it",
+     "count": 37,
+     "detail": "stat fields whose sources disagree rose above the recorded ceiling of 5 (42 now): a new disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it",
      "sample": [
       [
        "2026-11-29|14:05|ys:10204|ys:10261",
@@ -103953,8 +104123,8 @@
    "warnings": [
     {
      "check": "fotmob_id_unresolved",
-     "count": 52,
-     "detail": "52 row(s) carry a fotmob_match_id that resolves to no fixture this gate can check",
+     "count": 50,
+     "detail": "50 row(s) carry a fotmob_match_id that resolves to no fixture this gate can check",
      "sample": [
       [
        "2026-11-29|11:30|ys:8600|ys:8535",
@@ -104115,7 +104285,7 @@
     },
     {
      "check": "stats_field_conflict_rows",
-     "count": 23,
+     "count": 24,
      "detail": "row carries at least one stat field whose two sources disagree: the FotMob value is published with both values kept in sources[]",
      "sample": [
       "2026-11-29|14:05|ys:10204|ys:10261",
@@ -104127,7 +104297,7 @@
     },
     {
      "check": "stats_conflict_fields",
-     "count": 41,
+     "count": 42,
      "detail": "stat fields whose two sources disagree: the FotMob value is published with disagreement true and both values kept in sources[]",
      "sample": [
       [
@@ -104159,21 +104329,21 @@
      "sample": []
     }
    ],
-   "bytes": 7134121,
-   "sha256": "c4eb6db05a816cb0af45f5d8ecd393b03003a75dbc41e08ea3f1bf6f86596770",
-   "canon": "36e66741d72d031e33da4460ff7c7afba4d3f7022b27647317cc0955df6b15ab",
-   "substantive": "6eee7d86e47665fb99beecc1b06f3cba60fb81ee876aead055f3a712826d8863",
-   "source_stamp": "2026-12-14T15:36:41Z",
+   "bytes": 7134225,
+   "sha256": "0998716532ff56ceed1b40370fc34f482428e5cb3d3ea822f3e25062e706fbb3",
+   "canon": "697ae6d05456829dabf2215d226ad238028b045c4ea6772dbb6097f50af75426",
+   "substantive": "914d4ce17a8330db57f5a69081526f24c5b3ff2a0f5e373b2b6a8c7b74601bcb",
+   "source_stamp": "2026-12-14T16:22:48Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-14T15:36:41Z",
-    "updated": "2026-12-14T15:36:41Z",
-    "generated_utc": "2026-12-14T15:36:41Z"
+    "updated_at": "2026-12-14T16:22:48Z",
+    "updated": "2026-12-14T16:22:48Z",
+    "generated_utc": "2026-12-14T16:22:48Z"
    },
-   "content": "ab6c026cb3e70f475661bc26158fc7c28b86b52fa2e7b79f85c69fbde1efb99e",
-   "stamp": "2026-12-14T15:36:41Z",
+   "content": "0131229c3dff323780eb1c25b097fe60cd51a58e7a854f1e69a699984051681b",
+   "stamp": "2026-12-14T16:22:48Z",
    "stamp_field": "updated_at",
-   "age_minutes": 48.2,
+   "age_minutes": 7.4,
    "coverage_records": 424,
    "content_records": 424,
    "content_fields": {
@@ -104184,7 +104354,7 @@
     "sources_read": 181
    },
    "complete_ratio": 1.0,
-   "fotmob_id_resolved": 353,
+   "fotmob_id_resolved": 355,
    "photos": {
     "checked": 0,
     "invalid": 0,
@@ -104354,18 +104524,18 @@
     }
    ],
    "bytes": 2064407,
-   "sha256": "5e0d42114a5db62a07da17732a5702159f591dce4a3779974d586d010ede262a",
-   "canon": "d6b7cb8715830b06613aa0738712990aa90d4eeac67e2e84591e0dcc000a494b",
+   "sha256": "f58e29d74bf530c614d1109ab6edb6815698b55e70ce2cea09cb778e0a1cdd3f",
+   "canon": "ce3de0bbf8bc426d3d78b244d296f87edb26b2e778f92336d237679d051a699f",
    "substantive": "6b6aa7ca420303bf7dee1e8bd69765d04a0635433c1d9b3047553c889cda35c0",
-   "source_stamp": "2026-12-14T16:09:36+00:00",
+   "source_stamp": "2026-12-14T16:23:16+00:00",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-14T16:09:36+00:00"
+    "generated_at": "2026-12-14T16:23:16+00:00"
    },
    "content": "876264957ec2a2c5b4a58ae661a066e0f4401ddfd018d9045c9c1a3a80947c5a",
-   "stamp": "2026-12-14T16:09:36+00:00",
+   "stamp": "2026-12-14T16:23:16+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 15.2,
+   "age_minutes": 6.9,
    "coverage_records": 388,
    "content_records": 388,
    "content_fields": {
@@ -104424,7 +104594,7 @@
    "content": "8bec7245424aca09540d19566e4510a06c51a229171c6d618dd264a7c821b31f",
    "stamp": "2026-12-14T11:59:46Z",
    "stamp_field": "checked_at",
-   "age_minutes": 265.1,
+   "age_minutes": 270.4,
    "coverage_records": 845,
    "content_records": 845,
    "content_fields": {
@@ -104480,7 +104650,7 @@
    "content": "c5a214479dac6637c1615b644a7d4dc7ee1051b4043b6899f56504b3e913bff5",
    "stamp": "2026-12-14T04:29:02Z",
    "stamp_field": "generated_at",
-   "age_minutes": 715.8,
+   "age_minutes": 721.1,
    "coverage_records": 823,
    "content_records": 823,
    "content_fields": {
@@ -104517,8 +104687,8 @@
      "ratio": 1.0
     },
     "events": {
-     "present": 366,
-     "ratio": 0.9361
+     "present": 367,
+     "ratio": 0.9386
     }
    },
    "metrics": {
@@ -104617,32 +104787,32 @@
     }
    ],
    "warnings": [],
-   "bytes": 2934643,
-   "sha256": "d93fbbb7f1db144d0a39c1884c88c5d5d2775d2e24300c01f45ad1d8cf26b25e",
-   "canon": "5d8e31acda4de9aa7c7672ad8eff7699302b51614efb252a414f9ca02eac3c5d",
-   "substantive": "68b56d547f47a4ff70826e5297aa6016356350e9628324ce1491f6689f338f0d",
-   "source_stamp": "2026-12-14T16:20:12Z",
+   "bytes": 2938539,
+   "sha256": "dbcb6a078556912415f4cc4a97b26a850ae1fba467fa99ab1a75acac1d725ca1",
+   "canon": "a6b9f406a28d7b6f0d12f1c845683b7facc5defc0c988eed5e6c44240978a0d9",
+   "substantive": "3ddfbd4e5349aab7af31d2b172c503b184c6c3ed03a52c716f87fbce8783a05d",
+   "source_stamp": "2026-12-14T16:26:13Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-14T16:20:12Z",
-    "updated": "2026-12-14T16:20:12Z",
-    "generated_utc": "2026-12-14T16:20:12Z"
+    "updated_at": "2026-12-14T16:26:13Z",
+    "updated": "2026-12-14T16:26:13Z",
+    "generated_utc": "2026-12-14T16:26:13Z"
    },
-   "content": "9eb3110d903bdab97f76beab7d1ae55f2835a967eabff1cdfdeaae8fb0a3ae60",
-   "stamp": "2026-12-14T16:20:12Z",
+   "content": "dc603443169e2061df80bd5bc03ace1dba2c8be46aff8f91ada4eae39bc85bae",
+   "stamp": "2026-12-14T16:26:13Z",
    "stamp_field": "updated_at",
-   "age_minutes": 4.6,
+   "age_minutes": 3.9,
    "coverage_records": 391,
    "content_records": 391,
    "content_fields": {
     "minute": 145,
     "score_365_folded": 391,
-    "events": 366
+    "events": 367
    },
    "complete_ratio": 0.9847,
    "clock_field": "minute",
    "photos": {
-    "checked": 4959,
+    "checked": 4970,
     "invalid": 0,
     "placeholder": 0
    },
@@ -104655,25 +104825,25 @@
   "news.json": {
    "file": "news.json",
    "status": "fail",
-   "records": 95,
-   "complete": 95,
+   "records": 97,
+   "complete": 97,
    "partial": 0,
    "empty": 0,
    "fields": {
     "title_ar": {
-     "present": 95,
+     "present": 97,
      "ratio": 1.0
     },
     "published_at": {
-     "present": 95,
+     "present": 97,
      "ratio": 1.0
     }
    },
    "metrics": {
     "title_truncated": {
-     "count": 10,
-     "total": 95,
-     "ratio": 0.1053,
+     "count": 8,
+     "total": 97,
+     "ratio": 0.0825,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
       "3040b47066ef",
@@ -104687,9 +104857,14 @@
    "errors": [
     {
      "check": "dash",
-     "count": 8,
+     "count": 9,
      "detail": "em/en dash used as a value in a rendered field",
      "sample": [
+      [
+       "268c79700af2",
+       "lineup_absent",
+       "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
+      ],
       [
        "086fcd0600ad",
        "lineup_absent",
@@ -104709,41 +104884,36 @@
        "6ea6b4a232dc",
        "lineup_absent",
        "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
-      ],
-      [
-       "dbdc3ea9501c",
-       "lineup_absent",
-       "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
       ]
      ]
     },
     {
      "check": "placeholder",
-     "count": 7,
+     "count": 9,
      "detail": "placeholder string where a value belongs",
      "sample": [
+      [
+       "fe942999ae18",
+       "body_have",
+       "none"
+      ],
       [
        "f961fe4eb339",
        "body_have",
        "none"
       ],
       [
+       "4a894c732cbc",
+       "body_have",
+       "none"
+      ],
+      [
+       "05444e695839",
+       "body_have",
+       "none"
+      ],
+      [
        "71e051f56313",
-       "body_have",
-       "none"
-      ],
-      [
-       "9d00651bc2bb",
-       "body_have",
-       "none"
-      ],
-      [
-       "6c184053a082",
-       "body_have",
-       "none"
-      ],
-      [
-       "c8d56c31efeb",
        "body_have",
        "none"
       ]
@@ -104769,6 +104939,11 @@
      "detail": "em/en dash inside a prose field",
      "sample": [
       [
+       "268c79700af2",
+       "body_ar",
+       "كارلوس إيسبي سجل أهدافاً أكثر من فينيسيوس هذا الموسم، رغم أنه لم يبدأ أي مباراة "
+      ],
+      [
        "086fcd0600ad",
        "body_ar",
        "372,2 مليون يورو من الإيرادات التجارية مبيعات القمصان ترتفع بنسبة 40٪ 185,8 مليو"
@@ -104787,17 +104962,12 @@
        "a4fe871883a4",
        "body_ar",
        "وضع نموذج إحصائي مانشستر يونايتد، أمام احتمال الهبوط إلى دوري الدرجة الأولى الإن"
-      ],
-      [
-       "9d43c874d0f0",
-       "body_ar",
-       "الآس، إنزو ألفيس يقترب من تحقيق حلمه باللعب مع الفريق الأول لريال مدريد. اللاعب "
       ]
      ]
     },
     {
      "check": "title_truncated",
-     "count": 10,
+     "count": 8,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "sample": [
       [
@@ -104823,27 +104993,27 @@
      ]
     }
    ],
-   "bytes": 334685,
-   "sha256": "038774540b45cd9c0787b951868135dec204a4c36f3d691d2c5251bf30783897",
-   "canon": "ae2a367fd312bd934c16209519fc8c148e6e9373ccd924600a8a234ccb39ef81",
-   "substantive": "c38d642a4a82fe81ed408a1bde1e9b9fda6558b601309c474c4768ae63555c9d",
-   "source_stamp": "2026-12-14T16:17:45Z",
+   "bytes": 335764,
+   "sha256": "a30d39d16ec005654229d72365742bbafa8ae5e4068de5cc5a2404fb3dc65b00",
+   "canon": "bedd14528306bd9f8130c431c072280625c36a206f45a6c21c1da4879113c5f0",
+   "substantive": "ec96406fbd21eee5668d16344b569ae4d28f33c50ef51136c4ea32f9fb95c7f6",
+   "source_stamp": "2026-12-14T16:23:45Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-14T16:17:45Z",
-    "generated_utc": "2026-12-14T16:19:27Z",
-    "refreshed_at": "2026-12-14T16:17:45Z"
+    "updated_at": "2026-12-14T16:23:45Z",
+    "generated_utc": "2026-12-14T16:25:53Z",
+    "refreshed_at": "2026-12-14T16:23:45Z"
    },
-   "content": "3d2437f8cf269e33898532cd4338129bfe6c2ba2ef665ebb4e8a58deb61d7b59",
-   "stamp": "2026-12-14T16:17:45Z",
+   "content": "0530200a8474801bf6b3c2e4a01e45e47aad7958dc4ea1d9b47975aa194eae55",
+   "stamp": "2026-12-14T16:23:45Z",
    "stamp_field": "updated_at",
-   "age_minutes": 7.1,
-   "coverage_records": 95,
-   "content_records": 95,
+   "age_minutes": 6.4,
+   "coverage_records": 97,
+   "content_records": 97,
    "content_fields": {
-    "title_ar": 95,
-    "published_at": 95
+    "title_ar": 97,
+    "published_at": 97
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -104855,7 +105025,7 @@
     "checked": 10,
     "ok": 10
    },
-   "coverage_rows": 95
+   "coverage_rows": 97
   },
   "player_names_ar.json": {
    "file": "player_names_ar.json",
@@ -104893,7 +105063,7 @@
    "content": "31f75c24499e3ef0bf09b63ed56308adc7b7590251be6ee524eff5f10cc27f99",
    "stamp": "2026-12-14T15:52:31Z",
    "stamp_field": "updated_at",
-   "age_minutes": 32.3,
+   "age_minutes": 37.6,
    "coverage_records": 7734,
    "content_records": 7734,
    "content_fields": {
@@ -105050,7 +105220,7 @@
    "content": "0a8d4f97c4403465f371fbb10ebf49c43267528c463b2ad9f61d44ea1e4e9321",
    "stamp": "2026-12-14T16:00:12Z",
    "stamp_field": "updated_at",
-   "age_minutes": 24.6,
+   "age_minutes": 30.0,
    "coverage_records": 345,
    "content_records": 343,
    "content_fields": {
@@ -105133,8 +105303,8 @@
    "content": "9b9f64c6f3ef8bf594b7f9b543cd20fe6befc2df668e87fce92445a2415a547b",
    "stamp": "2026-12-12T22:57:40Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2487.2,
-   "age_unproven": 2487,
+   "age_minutes": 2492.5,
+   "age_unproven": 2492,
    "coverage_records": 165,
    "content_records": 61,
    "content_fields": {
@@ -105181,11 +105351,11 @@
      "ratio": 0.4083,
      "detail": "the ground publishes without a part the screen does not draw; the row no longer stops for it",
      "rows": [
-      "2026-12-13|16:15|ys:9851|ys:9829",
       "2026-12-13|16:30|ys:8226|ys:9823",
       "2026-12-13|17:30|ys:8560|ys:8305",
       "2026-12-13|18:30|ys:8697|ys:8178",
-      "2026-12-14|15:00|ys:205189|ys:80591"
+      "2026-12-14|15:00|ys:205189|ys:80591",
+      "2026-12-14|18:00|ys:517894|ys:687954"
      ]
     },
     "not_probed_this_cycle": {
@@ -105408,10 +105578,6 @@
      "detail": "the ground publishes without a part the screen does not draw; the row no longer stops for it",
      "sample": [
       [
-       "2026-12-13|16:15|ys:9851|ys:9829",
-       "venue.name_latin"
-      ],
-      [
        "2026-12-13|16:30|ys:8226|ys:9823",
        "venue.capacity,venue.country_code,venue.name_latin"
       ],
@@ -105426,6 +105592,10 @@
       [
        "2026-12-14|15:00|ys:205189|ys:80591",
        "venue.name_latin"
+      ],
+      [
+       "2026-12-14|18:00|ys:517894|ys:687954",
+       "venue.capacity,venue.name_latin"
       ]
      ]
     },
@@ -105552,20 +105722,20 @@
      ]
     }
    ],
-   "bytes": 10816907,
-   "sha256": "706f3b576cb8455f78892db62909ce6b033663a90561d4257c3c63e5ed7c2fb5",
-   "canon": "d91229bfc023c0322486d047935212fc8f4a1dbfc559693e1d9b69d540deca83",
-   "substantive": "4061f0eaf499564241b61d1471a2d13f33134d75ea3acf1011baf00ca0845f94",
-   "source_stamp": "2026-12-14T16:11:16Z",
+   "bytes": 10823463,
+   "sha256": "acbb73130edaf66f356a210e4b70c563dd4a679b7f05551ea253d7e6c3509d87",
+   "canon": "c9338811fa7435c38585c805e07ca3c4e3b2a10f1737f5c49eeb87b26c5d41d5",
+   "substantive": "ddd1a019fc8cfd297369178520c40b0387b81606d8b4302765be6c2a6e5c72cf",
+   "source_stamp": "2026-12-14T16:25:33Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-14T16:11:16Z",
-    "generated_at": "2026-12-14T16:11:16Z"
+    "updated_at": "2026-12-14T16:25:33Z",
+    "generated_at": "2026-12-14T16:25:33Z"
    },
-   "content": "435a090bcebb234f7588fd4eed15a6d4a8aab30f58aa9fab8fa3563f504d0a72",
-   "stamp": "2026-12-14T16:11:16Z",
+   "content": "33ffac90686decc27f81548d3f24f15fe948c5e122ff3dacaa977404b372a014",
+   "stamp": "2026-12-14T16:25:33Z",
    "stamp_field": "updated_at",
-   "age_minutes": 13.6,
+   "age_minutes": 4.6,
    "coverage_records": 872,
    "content_records": 872,
    "content_fields": {
@@ -105587,7 +105757,7 @@
    "reports": [
     {
      "check": "field_dropped_explained",
-     "detail": "4518 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_goals_in_a_0_0 1 (2026-12-07|14:00|ys:5936|ys:5977 lost goals: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_meetings 2 (2026-12-01|15:00|ys:1763776|ys:78797 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-04|12:40|ys:1699505|ys:1523706 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | not_read_this_cycle 2411 (2026-12-13|16:30|ys:8226|ys:9823 lost status_365.status_id: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|16:30|ys:8226|ys:9823 lost status_365.value: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | reason_in_absent 198 (2026-12-13|16:30|ys:8226|ys:9823 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|18:30|ys:8697|ys:8178 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_has_no_h2h_field 14 (2026-12-01|18:00|ys:96927|ys:8696 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|18:30|ys:96925|ys:7732 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_not_permitted:www.fotmob.com 1889 (2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_host: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_was.at: a field the previous build published has no value in this build; the row is stopped and the last published version stands)",
+     "detail": "4518 field(s) left a row and the row records both what happened and why: cited_page_is_another_match 3 (2026-12-07|16:00|ys:101919|ys:101904 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-07|18:15|ys:101895|ys:101656 lost stats: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_goals_in_a_0_0 1 (2026-12-07|14:00|ys:5936|ys:5977 lost goals: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | no_meetings 2 (2026-12-01|15:00|ys:1763776|ys:78797 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-04|12:40|ys:1699505|ys:1523706 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | not_in_centre 3 (2026-12-10|17:45|ys:480291|ys:8687 lost referee.read_age_hours: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-10|17:45|ys:480291|ys:8687 lost referee.stale_reading: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | not_read_this_cycle 2408 (2026-12-13|16:30|ys:8226|ys:9823 lost status_365.status_id: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|16:30|ys:8226|ys:9823 lost status_365.value: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | reason_in_absent 198 (2026-12-13|16:30|ys:8226|ys:9823 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-13|18:30|ys:8697|ys:8178 lost first_read.why: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_has_no_h2h_field 14 (2026-12-01|18:00|ys:96927|ys:8696 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-01|18:30|ys:96925|ys:7732 lost h2h: a field the previous build published has no value in this build; the row is stopped and the last published version stands) | source_not_permitted:www.fotmob.com 1889 (2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_host: a field the previous build published has no value in this build; the row is stopped and the last published version stands; 2026-12-16|18:00|ys:7732|ys:9866 lost players.away.value_source_banned_was.at: a field the previous build published has no value in this build; the row is stopped and the last published version stands)",
      "file": "match_details/index.json"
     }
    ],
@@ -105677,7 +105847,7 @@
    "content": "7699dc6b339787d7072a9a2c666e93ccb6345af66822ab3ada3dc247031ad9a6",
    "stamp": "2026-12-14T15:52:42Z",
    "stamp_field": "updated_at",
-   "age_minutes": 32.1,
+   "age_minutes": 37.5,
    "coverage_records": 85,
    "content_records": 57,
    "content_fields": {
@@ -105768,7 +105938,7 @@
    "content": "b951349777dcdc5a33855d56db93ab6f15a18f4d7a0f6cc91be13d13c934ebd7",
    "stamp": "2026-12-14T15:54:39Z",
    "stamp_field": "updated_at",
-   "age_minutes": 30.2,
+   "age_minutes": 35.5,
    "coverage_records": 40,
    "content_records": 38,
    "content_fields": {
@@ -105825,7 +105995,7 @@
    "content": "e62d7af5b624f012cb9135956408b67363af41d0fc9224d6d63112c2e3bb092c",
    "stamp": "2026-12-14T05:39:34Z",
    "stamp_field": "generated_at",
-   "age_minutes": 645.3,
+   "age_minutes": 650.6,
    "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
@@ -106067,8 +106237,8 @@
    "content": "09beb2951f60c6ec0d1189934543341adef48cfe0631540d0207632dc3671983",
    "stamp": "2026-12-14T08:09:27Z",
    "stamp_field": "updated_at",
-   "age_minutes": 495.4,
-   "age_unproven": 495,
+   "age_minutes": 500.7,
+   "age_unproven": 501,
    "coverage_records": 425,
    "content_records": 403,
    "content_fields": {
@@ -106110,7 +106280,7 @@
    "content": "7b297d8c8be60e38c2be19167f96eda1afc11638c475fc8d141453514e6654ef",
    "stamp": "2026-12-13T11:41:56Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1722.9,
+   "age_minutes": 1728.2,
    "coverage_records": 390,
    "content_records": 0,
    "content_fields": {},
@@ -106178,7 +106348,7 @@
    "content": "711504ebae0ba95b8556dc73b561c3f0e21f6f44cb43e887ffe4d590522cc96a",
    "stamp": "2026-12-14T05:39:34Z",
    "stamp_field": "generated_at",
-   "age_minutes": 645.3,
+   "age_minutes": 650.6,
    "coverage_records": 693,
    "content_records": 0,
    "content_fields": {},
@@ -106283,7 +106453,7 @@
    "content": "264ab5f99bfe5079154240f248996d1b6b37c653bef90b11b764be39b313ff46",
    "stamp": "2026-12-07T17:43:30+02:00",
    "stamp_field": "generated_at",
-   "age_minutes": 10121.3,
+   "age_minutes": 10126.7,
    "coverage_records": 495,
    "content_records": 0,
    "content_fields": {},
@@ -106323,7 +106493,7 @@
    "content": "d19b8f99c3ac695dc9e2c9c2b6a1d2f8757fb659766cdce129a1af071bc02079",
    "stamp": "2026-12-07T05:58:00Z",
    "stamp_field": "generated_at",
-   "age_minutes": 10706.8,
+   "age_minutes": 10712.2,
    "coverage_records": 83,
    "content_records": 0,
    "content_fields": {},
@@ -106363,7 +106533,7 @@
    "content": "e2d912cb6ce44dc32eac19fb79589fa11f7b0066cf4685068582a3f7eed7a06a",
    "stamp": "2026-12-12T17:10:29Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2834.4,
+   "age_minutes": 2839.7,
    "coverage_records": 84,
    "content_records": 0,
    "content_fields": {},
@@ -106495,7 +106665,7 @@
    "content": "feffe6d89edf96e02fbfdfe781aa06f3ec3dcc637b414b9f474e177a77823584",
    "stamp": "2026-12-14T15:54:42Z",
    "stamp_field": "generated_at",
-   "age_minutes": 30.1,
+   "age_minutes": 35.5,
    "coverage_records": 92,
    "content_records": 0,
    "content_fields": {},
@@ -106542,7 +106712,7 @@
    "content": "7f4bb13eab13493b0b176dae119a54300712844d84c6d77449d1f4aec4c2860b",
    "stamp": "2026-12-08T06:19:00Z",
    "stamp_field": "updated_at",
-   "age_minutes": 9245.8,
+   "age_minutes": 9251.2,
    "coverage_records": 13,
    "content_records": 0,
    "content_fields": {},
@@ -106615,7 +106785,7 @@
    "content": "86f35a73214491a98ea5456a3ea85f8bf5d5b47bd290221dc5b0db935a152343",
    "stamp": "2026-12-14T12:20:08Z",
    "stamp_field": "generated_at",
-   "age_minutes": 244.7,
+   "age_minutes": 250.0,
    "coverage_records": 13,
    "content_records": 0,
    "content_fields": {},
@@ -106642,19 +106812,19 @@
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 1491,
-   "sha256": "067cd8ecc85e007cba47f3a2eae974af85b7567804710a33318fb15838ac1c47",
-   "canon": "93a88ca6314e3c43037266e2cb80023ae3daa4f8045e476065ef1224b24055ee",
-   "substantive": "16fab79d4ae06c640dff2fc299df32973164db02ef846812cd307dc94a244ff5",
-   "source_stamp": "2026-12-14T16:14:48Z",
+   "bytes": 1490,
+   "sha256": "7ca097c2d1b27cef75ded0e8c59d06f9c475479f13bdd884ce358e200e3b10c2",
+   "canon": "56bc6cdc0d00ca606119fc6942afa167e3e35d0e08f5653204813968871b9bad",
+   "substantive": "2b3898597b042cf54da4017f055f6d9ffc913a50f6696aee343e88f57ff9f934",
+   "source_stamp": "2026-12-14T16:23:51Z",
    "merged_keys": 0,
    "stamps": {
-    "cycle_at": "2026-12-14T16:14:48Z"
+    "cycle_at": "2026-12-14T16:23:51Z"
    },
-   "content": "16fab79d4ae06c640dff2fc299df32973164db02ef846812cd307dc94a244ff5",
-   "stamp": "2026-12-14T16:14:48Z",
+   "content": "2b3898597b042cf54da4017f055f6d9ffc913a50f6696aee343e88f57ff9f934",
+   "stamp": "2026-12-14T16:23:51Z",
    "stamp_field": "cycle_at",
-   "age_minutes": 10.0,
+   "age_minutes": 6.3,
    "coverage_records": 5,
    "content_records": 0,
    "content_fields": {},
@@ -106727,7 +106897,7 @@
    "content": "ab80df307eff816775c2e4a91c6584a15a05d5ccc7db46e0c5227eda6bd52f83",
    "stamp": "2026-11-28T12:55:52Z",
    "stamp_field": "generated_at",
-   "age_minutes": 23249.0,
+   "age_minutes": 23254.3,
    "coverage_records": 14,
    "content_records": 0,
    "content_fields": {},
@@ -106767,7 +106937,7 @@
    "content": "31c5b7dd4c476aa6e37e6872bf4ff82c619f771066c560f0dca720a9a8d00c48",
    "stamp": "2026-12-07T17:43:30+02:00",
    "stamp_field": "generated_at",
-   "age_minutes": 10121.3,
+   "age_minutes": 10126.7,
    "coverage_records": 1,
    "content_records": 0,
    "content_fields": {},
@@ -106840,7 +107010,7 @@
    "content": "064eb78677a1e04bbbe225429e93112e43816f22f2281050e2a63318d4a30cd7",
    "stamp": "2026-12-14T08:04:55.297480Z",
    "stamp_field": "generated_at",
-   "age_minutes": 499.9,
+   "age_minutes": 505.2,
    "coverage_records": 8,
    "content_records": 0,
    "content_fields": {},
@@ -106880,7 +107050,7 @@
    "content": "379a3fe8ed9303f089412a349080a56508f5e82eddb27941e0a23f99f6611e3e",
    "stamp": "2026-12-14T05:40:31Z",
    "stamp_field": "generated_at",
-   "age_minutes": 644.3,
+   "age_minutes": 649.6,
    "coverage_records": 337,
    "content_records": 0,
    "content_fields": {},
@@ -106900,8 +107070,8 @@
   "kickoff_map.json": {
    "file": "kickoff_map.json",
    "status": "fail",
-   "records": 283,
-   "complete": 283,
+   "records": 280,
+   "complete": 280,
    "partial": 0,
    "empty": 0,
    "fields": {},
@@ -106921,36 +107091,36 @@
        "kickoff_cairo"
       ],
       [
-       "#42",
+       "#41",
+       "kickoff_cairo"
+      ],
+      [
+       "#127",
        "kickoff_cairo"
       ],
       [
        "#128",
-       "kickoff_cairo"
-      ],
-      [
-       "#129",
        "kickoff_cairo"
       ]
      ]
     }
    ],
    "warnings": [],
-   "bytes": 263720,
-   "sha256": "7b3a119347b54359322241f9d34514d0a01a28dfd0daedd4b559a76dedf2d45c",
-   "canon": "395494decb23f5b9c0af4bbc0b0406bf437db099385782e29b25b4529d1fc05b",
-   "substantive": "9c7d84186a20ee29db0e9fd253779562c77db7a9eb01171127a7d02e677f7bbf",
-   "source_stamp": "2026-12-14T16:03:12.897089Z",
+   "bytes": 261430,
+   "sha256": "b03279f487d6719444c29b4a963f56b7e889bb6b8879d82086e8223db05d4db5",
+   "canon": "903b51ddabd77c76c9bed8abc913a2e3690a1dd9858638416e4b601b67c28f6b",
+   "substantive": "6c1dcf5e0adf4f6fc2e261fbe0c814e9655c3774375b8f71e16e7555c491fdce",
+   "source_stamp": "2026-12-14T16:23:51.077401Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-14T16:03:12.897089Z",
-    "generated_at": "2026-12-14T16:03:12.897089Z"
+    "updated_at": "2026-12-14T16:23:51.077401Z",
+    "generated_at": "2026-12-14T16:23:51.077401Z"
    },
-   "content": "ef9a5d188ffd1adb7cadb927e6a067afd6ee9941ec56519a8dcf44a2eeb89676",
-   "stamp": "2026-12-14T16:03:12.897089Z",
+   "content": "7bdf135cc683a7fb7d3ffe5f669ebe53bd3cfe77a34cc035aef0172b9e3269ca",
+   "stamp": "2026-12-14T16:23:51.077401Z",
    "stamp_field": "updated_at",
-   "age_minutes": 21.6,
-   "coverage_records": 283,
+   "age_minutes": 6.3,
+   "coverage_records": 280,
    "content_records": 0,
    "content_fields": {},
    "complete_ratio": 1.0,
@@ -106964,7 +107134,7 @@
     "ok": 0,
     "note": "skipped"
    },
-   "coverage_rows": 283
+   "coverage_rows": 280
   },
   "league_scorers_ar.json": {
    "file": "league_scorers_ar.json",
@@ -106989,7 +107159,7 @@
    "content": "89a4146637d1064a1943d154df7d44f64e0e244136d8638f45678494c5e62756",
    "stamp": "2026-12-14T04:01:51Z",
    "stamp_field": "updated_at",
-   "age_minutes": 743.0,
+   "age_minutes": 748.3,
    "coverage_records": 22,
    "content_records": 0,
    "content_fields": {},
@@ -107028,7 +107198,7 @@
    "content": "cb7f5b33fd2882077ec73a25eaab96cb6d6bf90c1340184843cb455f9528d99b",
    "stamp": "2026-12-14T14:38:10Z",
    "stamp_field": "updated",
-   "age_minutes": 106.7,
+   "age_minutes": 112.0,
    "coverage_records": 33,
    "content_records": 0,
    "content_fields": {},
@@ -107082,7 +107252,7 @@
    "content": "941fb7381e83ae6458eb1c65bf8e6fdd11842ad693875b9e6c4feecf37c9ce6f",
    "stamp": "2026-12-14T12:19:34Z",
    "stamp_field": "updated_at",
-   "age_minutes": 245.3,
+   "age_minutes": 250.6,
    "coverage_records": 38,
    "content_records": 0,
    "content_fields": {},
@@ -107121,7 +107291,7 @@
    "content": "7224c45d6b88e6fa868ce2028cad4eedca15c70487914f00555f9fec9af9d863",
    "stamp": "2026-12-14T04:00:15Z",
    "stamp_field": "updated",
-   "age_minutes": 744.6,
+   "age_minutes": 749.9,
    "coverage_records": 4,
    "content_records": 0,
    "content_fields": {},
@@ -107160,7 +107330,7 @@
    "content": "c1ced7698a670671095bd40eb4248581009048791c83424393e1b6e04fdcc5c2",
    "stamp": "2026-11-27T23:53:00Z",
    "stamp_field": "updated",
-   "age_minutes": 24031.8,
+   "age_minutes": 24037.2,
    "coverage_records": 47,
    "content_records": 0,
    "content_fields": {},
@@ -107228,7 +107398,7 @@
    "content": "1f20ffb433640bdf00b174af8b5cb02b738204ee2e8c2e900fd465978b57db07",
    "stamp": "2026-11-28T00:17:18Z",
    "stamp_field": "updated",
-   "age_minutes": 24007.5,
+   "age_minutes": 24012.9,
    "coverage_records": 39,
    "content_records": 0,
    "content_fields": {},
@@ -107268,7 +107438,7 @@
    "content": "770c65e180b5d4f526178a7356bcc75b06bad4bb2e9cc5c913d2f9be1ff00fa4",
    "stamp": "2026-12-14T16:21:45Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3.1,
+   "age_minutes": 8.4,
    "coverage_records": 26,
    "content_records": 0,
    "content_fields": {},
@@ -107309,7 +107479,7 @@
    "content": "a0a7ff03e40b0f060dec84544b2f34b02ffe2517b7f657a085eee7d7f95041f0",
    "stamp": "2026-12-14T04:07:33Z",
    "stamp_field": "updated_at",
-   "age_minutes": 737.3,
+   "age_minutes": 742.6,
    "coverage_records": 502,
    "content_records": 0,
    "content_fields": {},
@@ -107362,7 +107532,7 @@
    "content": "f1953b1f8ca37e6aff52484464811d58d41a6aa3667cf5615dfc6575f0a3884c",
    "stamp": "2026-12-14T05:01:16.638Z",
    "stamp_field": "updated_at",
-   "age_minutes": 683.6,
+   "age_minutes": 688.9,
    "coverage_records": 50,
    "content_records": 0,
    "content_fields": {},
@@ -107585,7 +107755,7 @@
    "content": "ea1cc7bee99a19b7cb44084b84a2bec9b5bffe3e11aa8a6274bc81ea188530ea",
    "stamp": "2026-12-14T16:02:10Z",
    "stamp_field": "updated_at",
-   "age_minutes": 22.7,
+   "age_minutes": 28.0,
    "coverage_records": 1207,
    "content_records": 0,
    "content_fields": {},
@@ -107645,20 +107815,20 @@
     }
    ],
    "warnings": [],
-   "bytes": 6629671,
-   "sha256": "9b289e7cb131d5e2d47ee7eb16607619e3d825e75c651c4b8aee09b8b429b6fe",
-   "canon": "c092b5a2f0646d12c9626cef497bc194648d1d7db9847b84c6df1bba23bc8d79",
-   "substantive": "05a7af3c8673efd449c00faff9695e16138e70d7466255b1eafaf4db0bdbe9c9",
-   "source_stamp": "2026-12-14T15:37:07Z",
+   "bytes": 6629631,
+   "sha256": "690b20e799da1279271bd8f159fa8ca1a4cd6ee0ead7d52f00a48e47d5b408cc",
+   "canon": "27fa1228c9c58d8ad4b82661cd4f6cacae29011fd8109ea2a9887f65cec3aee8",
+   "substantive": "eda6685613bac53d3687ba342e30d48d424f9c53898c3954546376503c34fdcb",
+   "source_stamp": "2026-12-14T16:23:15Z",
    "merged_keys": 190,
    "stamps": {
-    "updated_at": "2026-12-14T15:37:07Z",
-    "generated_utc": "2026-12-14T15:37:07Z"
+    "updated_at": "2026-12-14T16:23:15Z",
+    "generated_utc": "2026-12-14T16:23:15Z"
    },
-   "content": "337addb178fb35904ec8c9d8795ce5fba056da76e27449a25a9c6adc6009054e",
-   "stamp": "2026-12-14T15:37:07Z",
+   "content": "f2735a1c874abf7817a716be70118ca3a849b3951eb0d8c79cf8332518f003c0",
+   "stamp": "2026-12-14T16:23:15Z",
    "stamp_field": "updated_at",
-   "age_minutes": 47.7,
+   "age_minutes": 6.9,
    "coverage_records": 382,
    "content_records": 0,
    "content_fields": {},
@@ -107686,18 +107856,18 @@
    "errors": [],
    "warnings": [],
    "bytes": 1706857,
-   "sha256": "edec5b8f1655690ac8535417c30fb56e498ee2d1dfbb4bbeb0ae441be9701932",
-   "canon": "957c9ea6a00c87f61d12b43c992bcf068da07ac31fadb423ebd7d97a26912d74",
-   "substantive": "e5dcf24b1d9ebf231436888f68502a35ef6cd1a3b7c76e80455a6edf402130a3",
-   "source_stamp": "2026-12-14T15:43:52Z",
+   "sha256": "ed2fc7d1e95810effe027117a683ab93eab2aa2d9de91e84a5171621b97c81a0",
+   "canon": "52088ddc6b034eb63cb78051cb7a9cf8c0f82baab78ef082d849ba799cba6bbb",
+   "substantive": "c431308ef8bcb0ba9b5921acfc597b9074ad645249190896d1a7f7edbbf438a8",
+   "source_stamp": "2026-12-14T16:14:58Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-14T15:43:52Z"
+    "updated_at": "2026-12-14T16:14:58Z"
    },
-   "content": "18600513cb0794b58b32de17155d2d2fd3de5b2fc32851b1633f354e3c6f3ed7",
-   "stamp": "2026-12-14T15:43:52Z",
+   "content": "3dedfdd3dade81a69afc6602d347e7ed9adf1d974dc762320ceffc48a3bee53d",
+   "stamp": "2026-12-14T16:14:58Z",
    "stamp_field": "updated_at",
-   "age_minutes": 41.0,
+   "age_minutes": 15.2,
    "coverage_records": 435,
    "content_records": 0,
    "content_fields": {},
@@ -107759,20 +107929,20 @@
    ],
    "warnings": [],
    "bytes": 1400764,
-   "sha256": "44c09c1cef6bc7a03dd4b4882056e0398bc6f416eb4acf353ccab9f5c56eba0f",
-   "canon": "6a2318fb412240feab2d96d24ea2367e30423dcde9780fb1118f4147043c9823",
-   "substantive": "f3a4ab52415815402e32e7d71a34bc344337c9ec8e6485f7677195b1bf95af88",
-   "source_stamp": "2026-12-14T16:20:12Z",
+   "sha256": "b1901f5eefff48e81b98fc8a137ef031abf7d6f0bdf8828721851962f27664b4",
+   "canon": "633e02dfa0c322a103f7c92ddde5221c7a8d6da896127dd07250a463a80cd0d7",
+   "substantive": "1123f3044f943748d3708b63e285d1e81b000a04ff2b47169ad105a4f9e74dd5",
+   "source_stamp": "2026-12-14T16:26:13Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-14T16:20:12Z",
-    "updated": "2026-12-14T16:20:12Z",
-    "generated_utc": "2026-12-14T16:20:12Z"
+    "updated_at": "2026-12-14T16:26:13Z",
+    "updated": "2026-12-14T16:26:13Z",
+    "generated_utc": "2026-12-14T16:26:13Z"
    },
-   "content": "ad95d2d89eabccc1abf17d3555403b43b477368e402134ebf360953bb9816ba6",
-   "stamp": "2026-12-14T16:20:12Z",
+   "content": "320931e56c9ec55f36d039d380026dbdbeba5e7184e46780a5763f6b25eb4a8c",
+   "stamp": "2026-12-14T16:26:13Z",
    "stamp_field": "updated_at",
-   "age_minutes": 4.6,
+   "age_minutes": 3.9,
    "coverage_records": 398,
    "content_records": 0,
    "content_fields": {},
@@ -107791,27 +107961,14 @@
   },
   "match_table.json": {
    "file": "match_table.json",
-   "status": "fail",
+   "status": "ok",
    "records": 26,
    "complete": 26,
    "partial": 0,
    "empty": 0,
    "fields": {},
    "metrics": {},
-   "errors": [
-    {
-     "check": "stamp_frozen",
-     "count": 1,
-     "detail": "content changed since the previous run (ed2e831e211e -> 2d02a959c79f) but updated still reads 2026-12-14T01:44:18Z",
-     "sample": [
-      "updated",
-      "2026-12-14T01:44:18Z",
-      "2026-12-14T01:44:18Z",
-      "ed2e831e211e",
-      "2d02a959c79f"
-     ]
-    }
-   ],
+   "errors": [],
    "warnings": [],
    "bytes": 309366,
    "sha256": "2d02a959c79f4ec6e92998a793c22676ba4f594aac54ccd61746413527658b32",
@@ -107829,7 +107986,7 @@
    "content": "d446f330f42076db84d0e617ec169e2a3418f1df4e264d9816b0d4cf0b47e7ee",
    "stamp": "2026-12-14T16:20:43Z",
    "stamp_field": "updated_at",
-   "age_minutes": 4.1,
+   "age_minutes": 9.4,
    "coverage_records": 26,
    "content_records": 0,
    "content_fields": {},
@@ -107901,7 +108058,7 @@
    "content": "2dab57dd138efaa46e2b75924eea990cebd6c13a10518f69b25205feeff3bdd0",
    "stamp": "2026-12-14T16:11:29Z",
    "stamp_field": "updated_at",
-   "age_minutes": 13.4,
+   "age_minutes": 18.7,
    "coverage_records": 857,
    "content_records": 0,
    "content_fields": {},
@@ -107941,7 +108098,7 @@
    "content": "b4148d39889e4277313f9b044298766cc7b9aac62626492f69cb1f0f2567be29",
    "stamp": "2026-12-06",
    "stamp_field": "generated_at",
-   "age_minutes": 12504.8,
+   "age_minutes": 12510.2,
    "coverage_records": 7,
    "content_records": 0,
    "content_fields": {},
@@ -108046,7 +108203,7 @@
    "content": "17318bf8e7dad5c993123cd4b0fedc32c3ad1ce6d45d7582cb959eadca43234f",
    "stamp": "2026-12-14T05:39:34Z",
    "stamp_field": "generated_at",
-   "age_minutes": 645.3,
+   "age_minutes": 650.6,
    "coverage_records": 284,
    "content_records": 0,
    "content_fields": {},
@@ -108138,7 +108295,7 @@
    "content": "2780bad92e97f7f6c22e1a26515380e876da038c9dc11a17c33177b3e664d34c",
    "stamp": "2026-12-04T04:31:41.831919Z",
    "stamp_field": "generated_at",
-   "age_minutes": 15113.1,
+   "age_minutes": 15118.5,
    "coverage_records": 171,
    "content_records": 0,
    "content_fields": {},
@@ -108212,7 +108369,7 @@
    "content": "2d65918ca64bec9e415d1ed657f96a56c15734e0b25e6c7148fc3ac629cd06da",
    "stamp": "2026-12-14T16:09:35Z",
    "stamp_field": "generated_at",
-   "age_minutes": 15.3,
+   "age_minutes": 20.6,
    "coverage_records": 18,
    "content_records": 0,
    "content_fields": {},
@@ -108240,19 +108397,19 @@
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 12553,
-   "sha256": "381ef1b5a816703af1ae5e4cea5edc03bfe279c029e464ab8fa80bb77de69443",
-   "canon": "1ea4ec3e56339c7f9a341ba2d3627999746907b6c45d77d5fc07a34d7cf43846",
-   "substantive": "9e3ff61db18580d862ab21435bd295cf2a9d19e68bf3d2d4d39f9a148ada9536",
-   "source_stamp": "2026-12-14T16:21:46Z",
+   "bytes": 12583,
+   "sha256": "d0ff64f6b0d9bb9d16367807d06ee7f304af7b34c1629189f60d640a795e927b",
+   "canon": "2a724c74ddb96f50299d3b2076922822dd91b3034e5c99f3032d0f29718be597",
+   "substantive": "9205d6211c19339e673695e4a23abb6289c486196d7d9936f3a3bf844d099839",
+   "source_stamp": "2026-12-14T16:26:45Z",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-14T16:21:46Z"
+    "generated_at": "2026-12-14T16:26:45Z"
    },
-   "content": "9e3ff61db18580d862ab21435bd295cf2a9d19e68bf3d2d4d39f9a148ada9536",
-   "stamp": "2026-12-14T16:21:46Z",
+   "content": "9205d6211c19339e673695e4a23abb6289c486196d7d9936f3a3bf844d099839",
+   "stamp": "2026-12-14T16:26:45Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3.1,
+   "age_minutes": 3.4,
    "coverage_records": 64,
    "content_records": 0,
    "content_fields": {},
@@ -108292,7 +108449,7 @@
    "content": "e9588271d9c804ac490d476dc98ddd59dd6e46c066fd6238a35b0b6a8e6d7221",
    "stamp": "2026-12-12T13:30:30Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3054.3,
+   "age_minutes": 3059.7,
    "coverage_records": 410,
    "content_records": 0,
    "content_fields": {},
@@ -108332,7 +108489,7 @@
    "content": "a3901f4bde18a9ef8bd48f21456de1a1e7526cc7c8fe9115e4c461d6c37cc6fa",
    "stamp": "2026-12-07T09:53:41Z",
    "stamp_field": "generated_at",
-   "age_minutes": 10471.2,
+   "age_minutes": 10476.5,
    "coverage_records": 784,
    "content_records": 0,
    "content_fields": {},
@@ -108372,7 +108529,7 @@
    "content": "c610702a762c03f9c43efe9be956a739162d7aee4b520705f21ddc90c09f5036",
    "stamp": "2026-12-07T05:58:32Z",
    "stamp_field": "generated_at",
-   "age_minutes": 10706.3,
+   "age_minutes": 10711.6,
    "coverage_records": 828,
    "content_records": 0,
    "content_fields": {},
@@ -108412,7 +108569,7 @@
    "content": "b93778ac461054e9dbb51599c4ee1cdbf6c36d7e7f00e911a45319b141d6613f",
    "stamp": "2026-12-14T16:21:45Z",
    "stamp_field": "generated_at",
-   "age_minutes": 3.1,
+   "age_minutes": 8.4,
    "coverage_records": 438,
    "content_records": 0,
    "content_fields": {},
@@ -108452,7 +108609,7 @@
    "content": "536aac5cddc4892fe4c8fd5e5a93a55e40b64728607f830c49ccb9e2af0ebe89",
    "stamp": "2026-12-06T01:16:35Z",
    "stamp_field": "updated_at",
-   "age_minutes": 12428.3,
+   "age_minutes": 12433.6,
    "coverage_records": 98,
    "content_records": 0,
    "content_fields": {},
@@ -108491,7 +108648,7 @@
    "content": "69c4a3758effe78debcb481d1717b6377e25770a5035accda755907c17a375a8",
    "stamp": "2026-12-10T23:20:26Z",
    "stamp_field": "generated_at",
-   "age_minutes": 5344.4,
+   "age_minutes": 5349.7,
    "coverage_records": 393,
    "content_records": 0,
    "content_fields": {},
@@ -108564,7 +108721,7 @@
    "content": "7b9bcc01c352670506e14d2397c90921650a27712d77882a9b8259dbf134a64e",
    "stamp": "2026-12-05T23:53:00.890Z",
    "stamp_field": "generated_at",
-   "age_minutes": 12511.8,
+   "age_minutes": 12517.1,
    "coverage_records": 268,
    "content_records": 0,
    "content_fields": {},
@@ -108603,7 +108760,7 @@
    "content": "64900252820f747b3949b1a7d370d335b07a4eec4765fb34dada845f8d8d3565",
    "stamp": "2026-12-14T11:36:51Z",
    "stamp_field": "generated_at",
-   "age_minutes": 288.0,
+   "age_minutes": 293.3,
    "coverage_records": 754,
    "content_records": 0,
    "content_fields": {},
@@ -108751,22 +108908,22 @@
   },
   "kickoff_map_provenance": {
    "status": "ok",
-   "records": 16,
-   "complete": 16,
+   "records": 15,
+   "complete": 15,
    "partial": 0,
    "empty": 0,
    "fields": {
-    "corroborated": 16,
-    "two_independent_sources": 16
+    "corroborated": 15,
+    "two_independent_sources": 15
    },
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "coverage_rows": 16
+   "coverage_rows": 15
   },
   "banned_source_coverage": {
    "status": "ok",
-   "records": 3493,
+   "records": 3494,
    "complete": 0,
    "partial": 0,
    "empty": 0,
@@ -108774,7 +108931,7 @@
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "coverage_rows": 3493
+   "coverage_rows": 3494
   },
   "worker_payload": {
    "file": "worker_payload",
@@ -108815,13 +108972,13 @@
    "complete": 0,
    "complete_ratio": 0.0,
    "bytes": 230777,
-   "sha256": "eff9d3a251609d71b8a684d0506cf29683c481c955e7c72b1f82a526bfef51d6",
-   "canon": "31fa36f5ed6f47bd1e43bdfcb4b1783d824b36ec3e4c2ed55bf5bb36aca3332c",
+   "sha256": "4ae783ba21c97e78ff6121ef56ecb8b7338e3439b022e23e120b4edad7a4d9dd",
+   "canon": "0edcf56df5d36fd2200b816bbbb70380c31ed868a629d5aa4c384fe7f0b74e73",
    "content": "3014629c6b2272b9beae45ce390c0fbc56b1d9a8a97d8e4e06eb5883fe6c6258",
    "substantive": "3014629c6b2272b9beae45ce390c0fbc56b1d9a8a97d8e4e06eb5883fe6c6258",
-   "stamp": "2026-12-14T15:37:07Z",
+   "stamp": "2026-12-14T16:23:15Z",
    "stamps": {
-    "updated_at": "2026-12-14T15:37:07Z"
+    "updated_at": "2026-12-14T16:23:15Z"
    },
    "stamp_scan": true,
    "coverage_rows": 0

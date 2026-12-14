@@ -633,8 +633,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T22:46Z#17f3b375#c7f0f4c6eb#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='17f3b375';
+const BUILD='2026-12-14T22:48Z#8c9abb1f#5ff1736d#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='8c9abb1f';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -973,7 +973,7 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
            same side is that cancelled goal, so it never enters the pool and never raises the score. The disallowed
            event stays in events[] and is drawn struck through; it is simply not counted twice. */
         sources:{ys:__notCancelled((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:__notCancelled((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[])},scoreCap:{home:m.h,away:m.a}});
-        if(__lgs||__rowLive){ ms[k].goals=__mg.goals; __fillGoalNamesFromMatchGoals(k,ms[k].goals);
+        if(__lgs||__rowLive){ ms[k].goals=__mg.goals;
         /* Owner 2026-12-14 (parent 23:34 Cairo): a live row publishes the score the merge already computed. The user
            is on build 527 watching live matches now; a null score is an empty screen, not caution. When the merge is the
            only witness the row says so: score_confidence low, score_source goals_meta, and the number is there. */
@@ -3042,30 +3042,8 @@ export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName(
 // Appended to madrid-live. Existing routes (/live_ticks.json, /live_news.json, /start, /stop,
 // /ramp, /debug) and the Hub durable object are untouched: liveRoutes returns null for any
 // path it does not own, and the default fetch continues exactly as before.
-const __LV_FILES = new Set(["waaz.json","player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_alerts.json","match_live.json","live_ticks.json","match_scorers.json","match_center.json","match_channels.json","cycle_stamp.json","league_scorers.json","team_crests.json","match_events.json","match_stats.json","favorites_fixtures.json","state.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","crests_by_id.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json","sources.json"]);
-/* Owner 2026-12-15 (parent 00:46 Cairo): the goals file the centre lane writes carries the Arabic name of every
-   goal its own page stated. The live tick knew the minute and the side and published "no name" for 733 goals
-   whose match was already in that file. This reads it once every five minutes, beside the other repo files, and
-   names a goal from it by match, side and minute - never by guess: a goal with no entry in the file stays
-   nameless, and a minute that finds two candidates is refused. A failed read keeps the previous copy. */
-let __MG={at:0,doc:null};
-async function __matchGoalsBridge(){
-  const now=Date.now(); if(__MG.doc&&now-__MG.at<300000) return __MG.doc;
-  try{ const r=await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_goals.json",{headers:{"user-agent":"MadridTV-personal-app"}});
-    if(r&&r.ok){ const j=await r.json(); if(j&&j.goals&&typeof j.goals==="object") __MG={at:now,doc:j}; } }catch(e){}
-  return __MG.doc; }
-function __fillGoalNamesFromMatchGoals(key,goals){
-  const doc=__MG.doc; if(!doc||!doc.goals||!Array.isArray(goals)||!goals.length) return 0;
-  const list=doc.goals[key]; if(!Array.isArray(list)||!list.length) return 0;
-  let n=0;
-  for(const g of goals){ if(!g||g.name) continue;
-    const side=String(g.team||"").toLowerCase(); const m=Number(g.minute);
-    if(side!=="home"&&side!=="away") continue; if(!isFinite(m)) continue;
-    const hits=list.filter(x=>x&&String(x.team||"").toLowerCase()===side&&x.player&&isFinite(Number(x.minute))&&Math.abs(Number(x.minute)-m)<=2);
-    if(hits.length!==1) continue;
-    g.name=hits[0].player; g.name_source="match_goals"; g.name_sources=["match_goals"]; g.state="single_source"; n++; }
-  return n; }
-const __LV_REPO_FILES = new Set(["match_goals.json","waaz.json","player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json"]);
+const __LV_FILES = new Set(["match_goals.json","waaz.json","player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_alerts.json","match_live.json","live_ticks.json","match_scorers.json","match_center.json","match_channels.json","cycle_stamp.json","league_scorers.json","team_crests.json","match_events.json","match_stats.json","favorites_fixtures.json","state.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","crests_by_id.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json","sources.json"]);
+const __LV_REPO_FILES = new Set(["waaz.json","player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json"]);
 
 /* 2026-12-13 (owner 03:54Z): the status a row is served with is computed here, not read off the stored row. A tracked
    row kept `status: LIVE` after its source said the match was over - 309 of them, two for days - because the only
@@ -3554,7 +3532,6 @@ const MC_MAX_BYTES=8*1024*1024;
 async function __keyBridges(){
   const now=Date.now();
   if(__KB.at&&now-__KB.at<120000) return __KB;
-  try{ await __matchGoalsBridge(); }catch(e){}
   try{
     const [rs,rc,rslim]=await Promise.all([
       fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json",{headers:{"user-agent":"MadridTV-personal-app"}}),

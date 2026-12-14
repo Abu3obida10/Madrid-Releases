@@ -76,6 +76,31 @@ jobs:
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
 
+      - name: unit tests (reported, never blocking the apk)
+        continue-on-error: true
+        run: |
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" || true
+          echo "=== tests/failures ==="
+          python3 - <<'PY' || echo "no xml"
+          import glob, xml.etree.ElementTree as ET
+          t=f=e=s=0
+          for p in glob.glob('launcher/build/test-results/**/*.xml', recursive=True):
+              r=ET.parse(p).getroot()
+              t+=int(r.get('tests',0)); f+=int(r.get('failures',0))
+              e+=int(r.get('errors',0)); s+=int(r.get('skipped',0))
+          print(f"tests={t} failures={f} errors={e} skipped={s} xml_files={len(glob.glob('launcher/build/test-results/**/*.xml', recursive=True))}")
+          if t==0: raise SystemExit("ZERO TESTS PARSED - the glob is wrong")
+          PY
+      - name: upload test results
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: src/launcher/build/test-results/**
+          if-no-files-found: error
       - name: assembleRelease, unsigned
         id: build
         run: |

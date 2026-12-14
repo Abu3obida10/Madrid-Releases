@@ -23,6 +23,7 @@ import feed_stamp
 import kickoff_policy  # the zone-kind vocabulary, one owner
 import match_identity
 import merge_log_identity
+import placeholder_values
 import os
 import re
 import sys
@@ -354,6 +355,59 @@ def collapse_one_row_per_channel(doc, registry=None):
         if touched:
             st['matches'] += 1
     return st
+
+
+def drop_duplicate_channel_rows(file_rows):
+    """One row per (match, channel_id), as the LAST step before the file is written.
+
+    Owner 2026-12-14, from the screen: the same channel printed twice in one match, once in Arabic and once in
+    Latin («أون سبورت» beside «ON Sport», «ستارزبلاي» beside «StarzPlay»). The collapse above already carries the
+    rule, but it runs before the passes that ADD rows - `channel_two_values` publishes both values when two
+    sources name two channels, and a lane can append a row of its own - so a twin created after the collapse
+    reached the file. A rule that must hold in the served file has to run against the rows the file is written
+    from, in the same step.
+
+    This pass only removes an exact repeat of a `channel_id` that is already in the same match. It does not
+    repair ids, does not touch a row without a channel_id, and does not drop a generic parent beside its own
+    specific channel - those belong to `collapse_one_row_per_channel`, which stays where it is. The Arabic name
+    wins, then the row carrying more sources, then more tags; every dropped row is returned so the log can name
+    it.
+    """
+    def is_arabic(name):
+        return any('\u0600' <= ch <= '\u06ff' for ch in (name or ''))
+
+    def score(row):
+        return (1 if is_arabic(row.get('channel')) else 0,
+                len(row.get('sources') or []), len(row.get('tags') or []))
+
+    dropped = []
+    for m in file_rows:
+        for key in ('broadcasts', 'pairs'):
+            rows_ = m.get(key) or []
+            if len(rows_) < 2:
+                continue
+            keep, by_id = [], {}
+            for r in rows_:
+                cid = (r.get('channel_id') or '').strip()
+                if not cid:
+                    keep.append(r)
+                    continue
+                if cid not in by_id:
+                    by_id[cid] = r
+                    keep.append(r)
+                else:
+                    have = by_id[cid]
+                    if score(r) > score(have):
+                        keep[keep.index(have)] = r
+                        by_id[cid] = r
+                        gone = have
+                    else:
+                        gone = r
+                    dropped.append({'match_key': m.get('match_key'), 'list': key, 'channel_id': cid,
+                                    'dropped_channel': gone.get('channel'), 'kept_channel': by_id[cid].get('channel')})
+            if len(keep) != len(rows_):
+                m[key] = keep
+    return dropped
 
 
 def fill_channel_ids_on_every_row(rows, chans=None):
@@ -1663,8 +1717,13 @@ def platform_value(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE):
     value = 0
     for r in (rows or []):
         for b in (r.get('broadcasts') or []):
-            if b.get('platform') and (b.get('channel_kind') or '') not in kinds_without_one:
-                value += 1
+            if not b.get('platform') or (b.get('channel_kind') or '') in kinds_without_one:
+                continue
+            # 2026-12-14 (parent): «unknown» is a word for an absent value. Counting it made twelve rows look
+            # valued on both sides of the guard and hid which ones were really empty.
+            if placeholder_values.not_a_placeholder(b.get('platform')) is None:
+                continue
+            value += 1
     return value
 
 
@@ -1769,6 +1828,94 @@ def reject_channel_name_platforms(rows, doc=None):
 # every writer of that file can reach it. This was a second copy here, and a later writer that moved the file could
 # not update the numbers it left behind: the served file carried 330/315/15 while the log said 329/314/15.
 platform_counts = merge_log_identity.platform_counts
+
+
+def platforms_not_carried(rows, prev_platform):
+    """The previous file's platformed broadcasts this run does not carry, named.
+
+    Owner 2026-12-14 (parent 01:31Z): the count guard refuses with two numbers and no names, so nobody can say which
+    nine values went. This walks the previous file's keys and asks, for each one that carried a platform, whether
+    this run carries it under any of the keys identity is trusted by. What is left is the answer, and it is printed
+    when the guard refuses.
+
+    Each entry says whether the match itself is gone from this run (`match_left`): a fixture that left the centre
+    cannot keep its value, and the floor must not count a row the run was never given. A row that survives is a
+    real loss and still blocks.
+    """
+    present = set()
+    for r in rows:
+        mk = r.get('match_key')
+        for b in r.get('broadcasts') or []:
+            if not b.get('platform'):
+                continue
+            present.add(row_key(mk, b))
+            if b.get('channel'):
+                present.add((mk, ('name', norm(b['channel']))))
+                present.add((None, ('name', norm(b['channel']))))
+            if b.get('channel_ledger_name'):
+                present.add((mk, ('name', norm(b['channel_ledger_name']))))
+                present.add((None, ('name', norm(b['channel_ledger_name']))))
+    matches_now = {r.get('match_key') for r in rows}
+    missing = []
+    for k, was in prev_platform.items():
+        if not was:
+            continue
+        mk, ident = k
+        if k in present:
+            continue
+        if (None, ident) in present:
+            continue
+        missing.append({'match_key': mk, 'identity': '%s:%s' % (ident[0], ident[1]),
+                        'platform': was, 'match_left': mk not in matches_now})
+    return missing
+
+
+def carry_platform_before_the_guard(rows, prev_platform, stamp=''):
+    """A platform the file already carried is put back on the row before the guard is asked.
+
+    Owner 2026-12-14 (parent 01:31Z): `channel_merge.py --write` refused every run with
+    «platform value would fall to 1300 from the 1309 this file already carries». The values were not gone from the
+    world - they were gone from this run's rows, because a rebuilt row can come back under the other spelling of
+    its name (the file carries the Arabic display name and the ledger name beside it), or with no name the map
+    knows at all. `platform_losses` could not name them either, so nothing was subtracted from the floor and the
+    count guard stopped the file.
+
+    This pass puts the value back where the file already had one, so the guard is asked about a file that carries
+    what it carried. It is a carry, not an excuse: a row that is not in the file any more, or a row whose platform
+    was refused as a channel name (`platform_rejected`), is left alone and still blocks.
+
+    Keys are tried in the order identity is trusted: the row's id, then its exact folded name, then the ledger name
+    the file keeps beside it, then the same three with the match dropped (one channel, one platform).
+    """
+    put_back = []
+    for r in rows:
+        mk = r.get('match_key')
+        for b in r.get('broadcasts') or []:
+            if b.get('platform') or b.get('platform_rejected'):
+                continue
+            name = b.get('channel')
+            if not name:
+                continue
+            cands = [row_key(mk, b), (mk, ('name', norm(name)))]
+            if b.get('channel_ledger_name'):
+                cands.append((mk, ('name', norm(b['channel_ledger_name']))))
+            cands += [(None, ('name', norm(name)))]
+            if b.get('channel_ledger_name'):
+                cands.append((None, ('name', norm(b['channel_ledger_name']))))
+            was = None
+            for k in cands:
+                if prev_platform.get(k):
+                    was = prev_platform[k]
+                    break
+            # 2026-12-14 (parent 02:36Z): «unknown» is not a platform, it is a word for not having one. Carrying it
+            # back would have counted twelve rows as carried and put the word on the card - the carry has to move a
+            # VALUE, so a placeholder is treated exactly like an empty field.
+            if not was or placeholder_values.not_a_placeholder(was) is None:
+                continue
+            b['platform'] = was
+            b['platform_carried_from_previous_file'] = stamp or True
+            put_back.append({'match_key': mk, 'channel': name, 'channel_id': b.get('channel_id'), 'platform': was})
+    return put_back
 
 
 def platform_refusal(entries, value, null, floor=None, comparable=None):
@@ -1982,6 +2129,12 @@ def main():
             # exact normalised name - the same criterion the platform fill above already uses for a channel.
             if b.get('channel'):
                 prev_platform.setdefault((m['match_key'], ('name', norm(b['channel']))), b.get('platform'))
+            # 2026-12-14 (parent 01:31Z, the guard that refused every run: 1309 -> 1300): the file now carries the
+            # Arabic display name and the ledger name beside it, so a rebuilt row can come back under the other
+            # spelling and every key lookup misses it - the value is there, under a name this map never held. The
+            # ledger name is registered as a second fallback, exact after folding, same as the display name.
+            if b.get('channel_ledger_name'):
+                prev_platform.setdefault((m['match_key'], ('name', norm(b['channel_ledger_name']))), b.get('platform'))
             prev_merged[(row_key(m['match_key'], b), norm(b.get('platform')))] = \
                 (b.get('channel'), b.get('commentator_ar'))
             # owner 2026-12-07: the card reads these, so a rewrite carries them forward instead of dropping
@@ -2097,6 +2250,9 @@ def main():
             if _b.get('platform') and _b.get('channel'):
                 prev_by_name.setdefault((_m['match_key'], norm(_b['channel'])), _b['platform'])
                 prev_by_name.setdefault((None, norm(_b['channel'])), _b['platform'])
+                if _b.get('channel_ledger_name'):
+                    prev_by_name.setdefault((_m['match_key'], norm(_b['channel_ledger_name'])), _b['platform'])
+                    prev_by_name.setdefault((None, norm(_b['channel_ledger_name'])), _b['platform'])
     plats = platform_names()
     # 2026-12-11 (parent): the fills run on every row in the published file. The rows a merge pass may rewrite
     # stay `rows`; these three only write a platform where none exists. The hidden rows are already in the file
@@ -2127,6 +2283,15 @@ def main():
     _ids_filled = fill_channel_ids_on_every_row(file_rows)
     if _ids_filled:
         print('channel ids filled on rows no merge pass reaches: %d' % _ids_filled)
+    # 2026-12-14 (parent): a value the file already carried goes back on the row before the guard is asked. The
+    # guard stays exactly as it is; what changes is that it is no longer asked about a file missing values the
+    # previous one had only because a name was spelled the other way round.
+    _carried = carry_platform_before_the_guard(file_rows, prev_platform,
+                                              (prev or {}).get('describes_updated_at') or '')
+    # 2026-12-14 (parent 02:36Z): the line prints even when it carried nothing - a silent zero reads as a pass
+    # that never ran, and the whole point of the line is that a reader can tell a carry of 0 from no carry at all.
+    print('platform carried from the file this run replaces: %d | %s'
+          % (len(_carried), ', '.join('%s=%s' % (x['channel'], x['platform']) for x in _carried[:5]) or 'none'))
     entries, value, null = platform_counts(file_rows)
     recorded, blocking = platform_losses(prev_platform, file_rows)
     # 2026-12-11: the floor and this run's own count are made over the same rows - the ones that can carry a
@@ -2134,14 +2299,38 @@ def main():
     # either; subtracting it there while excluding it here would lower the floor by a row the count never held.
     _dropped = sum(1 for x in recorded
                    if (x.get('channel_kind') or '') not in FLOOR_KINDS_WITHOUT_ONE)
-    floor = None if prev_value is None else prev_value - _dropped
+    # 2026-12-14 (parent): the floor is measured on the file this run replaces, but a fixture that left the centre
+    # is not in this run at all - its row was never given to us, so its platform cannot be carried, and counting it
+    # in the floor asks this run for a value it has no row to put on. Those values are subtracted and counted, the
+    # same way the rules' own drops already are; a value on a match this run still carries is not subtracted and
+    # still blocks.
+    _now_matches = {r.get('match_key') for r in file_rows}
+    _left_value = 0
+    for _m in all_rows:
+        if _m.get('match_key') in _now_matches:
+            continue
+        for _b in _m.get('broadcasts') or []:
+            if _b.get('platform') and (_b.get('channel_kind') or '') not in FLOOR_KINDS_WITHOUT_ONE:
+                _left_value += 1
+    floor = None if prev_value is None else prev_value - _dropped - _left_value
     comparable = platform_value(file_rows)
     print('platform (the guard\'s basis, measured before the write): entries %d value %d null %d '
-          '(value floor %d: %d on the file this run replaces, less %d the rules dropped; this run %d on the same '
-          'basis, terrestrial rows excluded)'
-          % (entries, value, null, floor, prev_value, _dropped, comparable))
+          '(value floor %s: %s on the file this run replaces, less %d the rules dropped and %d on fixtures that '
+          'left the centre; this run %d on the same basis, terrestrial rows excluded)'
+          % (entries, value, null, 'none' if floor is None else floor, prev_value, _dropped, _left_value, comparable))
     refusal = platform_refusal(entries, value, null, floor, comparable)
     if refusal:
+        # 2026-12-14 (parent): a refusal that cannot name its rows cannot be fixed. The rows are printed before the
+        # refusal, and a value whose match has left this run is not a lost value - the fixture was not given to us.
+        _missing = platforms_not_carried(file_rows, prev_platform)
+        _left = [x for x in _missing if x['match_left']]
+        _lost = [x for x in _missing if not x['match_left']]
+        if _missing:
+            print('platform values this run does not carry: %d (%d whose match left the centre, %d on a match this '
+                  'run still carries)' % (len(_missing), len(_left), len(_lost)))
+            for x in _missing[:25]:
+                print('  %s %s %s platform=%s' % ('MATCH-LEFT' if x['match_left'] else 'LOST',
+                                                  x['match_key'], x['identity'], x['platform']))
         print(refusal)
         # Parent 2026-12-11: a run that refuses records the attempt, so a log with no identity can be read as "ran
         # and refused, here is why" instead of "never ran". Nothing is measured, so nothing is stamped.
@@ -2239,7 +2428,15 @@ def main():
     except Exception as _e:  # noqa: BLE001 - a layer that cannot load must not stop the feed it explains
         print('channel two values: skipped (%r)' % (_e,))
         log['channel_two_values'] = {'error': repr(_e)}
+    log['platform_carried_from_previous_file'] = {'count': len(_carried), 'rows': _carried}
     normalise_commentator_spellings(file_rows)
+    # 2026-12-14 (parent): the last step before the write is the one that decides what the file says. A twin
+    # created by a pass that ran after the collapse is still a twin in the served file.
+    _dupes = drop_duplicate_channel_rows(file_rows)
+    # prints on every run for the same reason as the carry line: 0 dropped is a number, not silence.
+    print('duplicate channel rows dropped before the write: %d | %s'
+          % (len(_dupes), ', '.join('%s=%s' % (x['channel_id'], x['dropped_channel']) for x in _dupes[:5]) or 'none'))
+    log['duplicate_rows_dropped'] = {'count': len(_dupes), 'rows': _dupes}
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',

@@ -129,17 +129,7 @@ jobs:
           echo "screen: result"
           for f in src/launcher/build/test-results/testDebugUnitTest/*SmokeEveryScreenTest.xml; do
             [ -f "$f" ] || continue
-            python3 -c 'import sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-for case in root.iter("testcase"):
-    bad = case.find("failure") is not None or case.find("error") is not None
-    skip = case.find("skipped") is not None
-    print("screen", case.get("name"), "SKIPPED" if skip else ("RED" if bad else "opened"))
-for case in root.iter("testcase"):
-    for f in list(case.findall("failure")) + list(case.findall("error")):
-        first = (f.get("message") or "").strip().splitlines()
-        if first:
-            print("reason", case.get("name"), ":", first[0][:200])' "$f"
+            awk -F'"' '/<testcase /{ if ($0 ~ /\/>$/) print "screen " $2 " opened"; else print "screen " $2 " RED" } /<(failure|error) message=/{ print "reason: " substr($0,1,200) }' "$f"
           done
 
       # The path the harness actually wrote to, whatever it turned out to be.

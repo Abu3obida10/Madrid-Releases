@@ -684,3 +684,20 @@ Four instances of the same shape on 2026-12-11, which is why it is written down 
 
 The test to apply to any new guard: **if this guard fires, what should still happen?** If the answer is "the publish",
 the guard is not fatal, whatever it protects.
+
+## A lane that returns early never stamps its file
+
+Owner 2026-12-14 (parent 12:34 Cairo). `scripts/live_from_lane.py` took its `paused` branch (the lane document says
+`paused: true`, which is every hour with no match in play) and returned before `stamp_availability()` ran. Measured
+on `origin/main` at 10:41Z, after two lane runs on a quiet day: `match_live.json` carried 411 rows, no `rows_live`,
+no `data_as_of` on the root, no `availability` on any row, and `stale_after_h: 24` - the values it was published with
+hours earlier. A reader could not tell an old file from a fresh one, and the freshness gate had nothing to judge.
+
+The shape to watch for: **the field that says how old a file is was written on the path that only runs when there is
+something new.** A quiet day is exactly when that field matters most.
+
+Two things came out of fixing it, and both are rules now:
+- the stamp runs on the paused path too, and writes only when it actually changes;
+- it writes only to a file the root owns. A scratch root with no copy of the feed is not the publisher, and
+  re-stamping the repo's file from it made a test run modify a published file - caught by
+  `tests/test_live_ticks_stamp.py`, which is the guard that exists to stop exactly that.

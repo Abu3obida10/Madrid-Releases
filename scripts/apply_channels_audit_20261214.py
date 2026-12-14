@@ -78,6 +78,52 @@ BEIN_EN = {
 
 BAR = ('confirmed', 'broadcaster_confirmed')
 
+# Owner 2026-12-14: a number nobody published never reaches a card. Every fractional transponder centre on this file
+# now carries the integer a listing publishes for the same carrier, and frequency_tune_kind says `stated` - the value
+# is the publisher's, not a rounding. Four of the stored tunes were one MHz out (11679, 12400, 12524, 12688): a
+# receiver keyed to those would miss the carrier.
+#
+# Keyed by (position, centre) because one transponder carries several channels. Each source line names the transponder
+# it was read from, so the match is checkable: position, polarity, symbol rate and FEC agree with the line's own.
+TUNE = {
+    ('7.3W', 11679.4): (11680,
+                        "LyngSat Eutelsat 7 West A https://www.lyngsat.com/Eutelsat-7-West-A.html (read "
+                        "2026-12-14): 11680 H tp C25 MENA, TDA, DVB-S2 8PSK 27500 2/3 - the integer form of the "
+                        "11679.40 centre KingOfSat measures"),
+    ('26.0E', 12523.9): (12523,
+                         "LyngSat Badr 8 https://www.lyngsat.com/Badr-8.html (read 2026-12-14): 12523 V tp 2 "
+                         "EMENA FSS, TDA, DVB-S2 8PSK 30000 2/3 - the integer form of the 12523.90 centre"),
+    ('7.3W', 11470.9): (11471,
+                        "ChannelSat https://channelsat.com/satellites/pos-7W/11471-v (read 2026-12-14): "
+                        "11471 MHz V, SR 29950, FEC 3/4, DVB-S2 8PSK, NW Africa, Arriadia SID 3 - the integer form "
+                        "of the 11470.90 centre"),
+    ('7.3W', 12245.2): (12245,
+                        "LyngSat Eutelsat 7 West A https://www.lyngsat.com/Eutelsat-7-West-A.html (read "
+                        "2026-12-14): 12245 V tp E28 MENA, BeIn, DVB-S2 8PSK 27500 2/3 - the integer form of the "
+                        "12245.20 centre"),
+    ('26.0E', 12399.7): (12399,
+                         "LyngSat Badr 8 https://www.lyngsat.com/Badr-8.html (read 2026-12-14): 12399 V tp 36 "
+                         "MENA BSS, GOBX, DVB-S2 8PSK 27500 3/4 - the integer form of the 12399.70 centre"),
+    ('7.0W', 12148.8): (12149,
+                        "LyngSat Nilesat 201 https://www.lyngsat.com/Nilesat-201.html (read 2026-12-14): 12149 H "
+                        "tp 23 Middle East, Saudi Broadcasting Authority, DVB-S 27500 3/4 - the integer form of "
+                        "the 12148.80 centre"),
+    ('8.0W', 12687.5): (12687,
+                        "LyngSat Eutelsat 8 West B https://www.lyngsat.com/Eutelsat-8-West-B.html (read "
+                        "2026-12-14): 12687 H tp FEM9 MENA, Menasat, DVB-S 27500 7/8 - the integer form of the "
+                        "12687.50 centre"),
+}
+
+# Three Al Kass lines carried frequency_tune_kind `stated` with no stated value on them: the kind claimed a publisher
+# the line never quoted. Al Kass's own page states 12245, and LyngSat Badr 8 lists the same carrier as 12245 V tp 28
+# 27500 3/4, so the value the kind promised is the value that goes on.
+STATED_MISSING = {
+    ('26.0E', 12245): (12245,
+                       "alkass.net/frequencies (the broadcaster's own page states 12245 V on the 26.0E carrier; LyngSat "
+                       "Badr 8 https://www.lyngsat.com/Badr-8.html read 2026-12-14 lists it as 12245 V tp 28 27500 "
+                       "3/4, Al Kass)"),
+}
+
 # The channels whose flag is a stated decision and not the position rule's pick. The reason for each lives beside the
 # rule in tests/test_primary_line.py (STATED_PRIMARY), which is where a decision is recorded - by channel id, never as a
 # count or a pattern. beIN's own frequencies page, read 2026-12-14, names beIN 1 and 2 in the 8.0W 11013 H block, which
@@ -282,8 +328,11 @@ def notes(doc, changes):
         '2026-12-14: the full-audit pass. Four contradicted lines came off the display (Xtra 8 and Xtra 9, both '
         'positions each) and their values stayed in frequency_dropped; Thmanyah 1-3 raised to broadcaster_confirmed; '
         'beIN Sports 2 English gained the line on beIN\'s own page; the encryption vocabulary closed to five values; '
-        '`language` added as null on every row; counts recounted (lines said 124 while 115 were published). Every '
-        'change is in channel_repair_log.json and in scripts/apply_channels_audit_20261214.py.')
+        '`language` added as null on every row; counts recounted (lines said 124 while 115 were published). Second '
+        'pass, same day: every fractional centre on this file now carries the integer its carrier publishes '
+        '(frequency_tune + source, kind stated) - four of them were one MHz out and a receiver keyed to them would '
+        'miss the carrier - and five lines that cited one source counted zero. Every change is in '
+        'channel_repair_log.json and in scripts/apply_channels_audit_20261214.py.')
 
 
 REPAIR_LOG = os.path.join(ROOT, 'pipeline', 'channel_repair_log.json')
@@ -361,6 +410,59 @@ def settle_stated(doc, stated, changes):
             now=got)
 
 
+def published_tunes(doc, changes):
+    """Every fractional centre takes the integer its carrier's listing publishes, and nothing else prints.
+
+    A fractional centre with no published integer is refused rather than rounded: the whole point of the field is that
+    rounding picks the neighbouring integer on some carriers, and a card that prints one of those sends the viewer to
+    a carrier that is not there.
+    """
+    left = []
+    for c in doc['channels']:
+        for s in c.get('satellites') or []:
+            f = s.get('frequency')
+            if not isinstance(f, (int, float)):
+                continue
+            if s.get('frequency_tune') is not None:
+                continue          # already a published integer, recorded before this pass
+            if float(f) == int(f):
+                # an integer centre needs no tune: the number a viewer types is the number on the line. The only
+                # integer-centre line that needs one is the one whose kind claims a publisher it never quoted.
+                if s.get('frequency_tune_kind') != 'stated':
+                    continue
+                hit = STATED_MISSING.get((s.get('position'), float(f)))
+            else:
+                hit = TUNE.get((s.get('position'), float(f)))
+            if hit is None:
+                left.append((c['channel_id'], s.get('position'), f))
+                continue
+            tune, source = hit
+            if (s.get('frequency_tune'), s.get('frequency_tune_source'), s.get('frequency_tune_mhz'),
+                    s.get('frequency_tune_kind')) == (tune, source, tune, 'stated'):
+                continue
+            was = s.get('frequency_tune_mhz')
+            s['frequency_tune'] = tune
+            s['frequency_tune_source'] = source
+            s['frequency_tune_mhz'] = tune
+            s['frequency_tune_kind'] = 'stated'
+            log(changes, 'tune_published', channel=c['channel_id'], position=s.get('position'), centre=f,
+                was=was, now=tune)
+    if left:
+        raise SystemExit('REFUSED: a fractional centre with no published integer: %s' % left)
+
+
+def source_counters(doc, changes):
+    """A line that cites one source counts one. Five lines said zero while carrying a source."""
+    for c in doc['channels']:
+        for s in c.get('satellites') or []:
+            n = len(s.get('sources') or [])
+            if s.get('source_count') != n and (s.get('sources') or []):
+                was = s.get('source_count')
+                s['source_count'] = n
+                log(changes, 'source_count_fixed', channel=c['channel_id'], position=s.get('position'),
+                    was=was, now=n)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
@@ -376,6 +478,8 @@ def main(argv=None):
     raise_thmanyah(doc, changes)
     bein_english(doc, changes)
     enc = encryption_vocabulary(doc, changes)
+    published_tunes(doc, changes)
+    source_counters(doc, changes)
     language_field(doc, changes)
     counts(doc, changes)
     notes(doc, changes)

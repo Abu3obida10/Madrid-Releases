@@ -109,8 +109,12 @@ class Registry(unittest.TestCase):
                                  # `Arabsat Badr 4` went on the same day (61774e43): no line in the data names it any
                                  # more, so it is the roster here that was stale, not the file. Every remaining name
                                  # still has one spelling, which is the rule this test is for.
+                                 # 2026-12-14: `Turksat 4A` is gone for the same reason as the two names above - the
+                                 # line that named it (beIN Sports 1 Turkey 12073 V) came off the display on an
+                                 # earlier pass and lives in frequency_dropped now. Every remaining name still has
+                                 # one spelling, which is the rule this test is for.
                                  'Eutelsat 7 West A', 'Eutelsat 8 West B', 'Hot Bird 13F',
-                                 'Nilesat 201', 'Turksat 4A', 'Turksat 5B']))
+                                 'Nilesat 201', 'Turksat 5B']))
 
     def test_a_channel_has_one_name(self):
         # A null is not a name: three channels read from the 26E directory on 2026-12-11 carry no Arabic name

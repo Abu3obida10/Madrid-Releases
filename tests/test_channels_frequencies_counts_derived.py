@@ -7,10 +7,15 @@ computed from the file is removed rather than left standing.
 """
 import importlib.util
 import os
+import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+# 2026-12-14: the builder imports freq_sources by bare name, so loading it through a file spec without putting
+# scripts/ on the path raised ModuleNotFoundError and this module never ran - the counts block had no test at all
+# while it was publishing `lines: 124` over 115 published lines. A fixture has to carry what the step imports.
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 _spec = importlib.util.spec_from_file_location('bk', os.path.join(ROOT, 'scripts', 'build_kingofsat_channels.py'))
 bk = importlib.util.module_from_spec(_spec)

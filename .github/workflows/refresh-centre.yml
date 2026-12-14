@@ -204,9 +204,30 @@ jobs:
           # minutes here and was killed by the step timeout having published nothing, and the next scheduled run
           # four minutes later takes the new tip anyway. Two attempts, one short wait, then fail and let the next
           # run have it. The cost of a lost race is now one cycle, not twelve minutes of a dead run.
+          # 2026-12-14 (parent): "الـpush يرفض -> أعد الكوميت بس، مش البناء." Measured on run 3015: build 99 s, the push
+          # was refused, the loop rebuilt from the new base for another 100 s and the step was killed with the built
+          # file still uncommitted - 10.5 minutes of wall clock for 99 seconds of work. A refused push now re-commits
+          # the build that already exists; the build only runs again when there is nothing to re-commit.
+          SKIP_BUILD=0
+          OURS=''
           for i in 1 2 3; do
             if [ "$i" -gt 1 ]; then sleep 5; fi
             git fetch -q origin main && git reset -q --hard origin/main
+            if [ "$SKIP_BUILD" = "1" ]; then
+              set +e
+              python3 scripts/restore_built_centre.py --from "$OURS"
+              _rc=$?
+              set -e
+              if [ "$_rc" = "3" ]; then
+                echo "CENTRE LANE: the new tip already publishes a newer centre; nothing to push"
+                exit 0
+              fi
+              if [ "$_rc" != "0" ]; then
+                echo "CENTRE LANE: the build could not be re-committed ($_rc); building again on the new base"
+                SKIP_BUILD=0
+              fi
+            fi
+            if [ "$SKIP_BUILD" = "0" ]; then
             # 2026-12-11 (parent): the `|| echo` came off. A reader that fails and prints a sentence is a reader
             # nobody can see failing: this lane published nothing for three hours behind a green run, and the
             # detail lanes had the same shape. A builder that fails fails the run. If a step is not critical
@@ -327,6 +348,7 @@ jobs:
             if [ -e pipeline/elgoal_weekly.json ]; then git add pipeline/elgoal_weekly.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"
+            fi   # end of the build block: a re-commit skips every line above and goes straight to the push
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and
             # the outer loop rebuilds from the new base instead.
@@ -341,9 +363,10 @@ jobs:
               python3 scripts/push_verify.py --files match_center.json match_center.slim.json state.json data/score_backfill.json
               exit 0
             fi
-            echo "push raced; discarding this build and rebuilding on the new base"
+            echo "push raced; keeping this build and re-committing it on the new base"
             echo "   the remote said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
-            git reset -q --hard HEAD^
+            OURS=$(git rev-parse HEAD)
+            SKIP_BUILD=1
             sleep 5
           done
           echo "::error::centre could not push after 3 attempts (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"

@@ -465,8 +465,11 @@ function __detailGap(liveN,favLive){
      the cycle was 20 s and one row is read per cycle, so per-row was gap x liveN. The target is under 30 s per
      row, so the cycle is now 27 s / liveN with a 9 s floor: 27 s at one row, 13.5 s at two, 9 s at three, which
      is 400 reads an hour at three rows - the ceiling is exactly what binds above three, not the rotation. */
-  const n=Math.max(1,liveN|0);
-  return Math.max(9000,Math.min(30000,Math.round(27000/n)));
+  /* 2026-12-14 (parent 15:29 Cairo): the floor is physical - 400 reads an hour is one read every 9 s, and one row
+     is read per cycle - so the cycle stays 9 s and the per-row interval is 9 x live rows: 9 s at one row, 18 s at
+     two, 27 s at three, 72 s at eight. Under three rows that is inside the app's 30 s gate; past three the quota
+     is what makes a row wait, and the wait is shared equally. */
+  return 9000;
 }
 function __pinGate(rows,pinEv){
   const dropped=[];
@@ -531,8 +534,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T13:29Z#f0479b26#1a3418199#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='f0479b26';
+const BUILD='2026-12-14T13:31Z#3f56a4e7#b1034bd80#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='3f56a4e7';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -831,6 +834,13 @@ live_freshness:(()=>{try{
        built from the schedule has none, and the loop below still gives it the field. */
     /* 2026-12-14 (parent 14:20 Cairo): the pin gate runs before the age pass, so a row that loses its
        score for an unverified pin is also never given a score age it no longer has. */
+    /* 2026-12-14 (parent 15:29 Cairo): a verdict written before a deploy looked exactly like a fresh one - the Al Ahly
+       row carried game_not_in_feed without the field the new build adds, and nothing on the row said it was old. Every
+       verdict now carries verdict_age_s at serve time, and past one pin cycle (5 min) it says stale:true. */
+    for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue; const __pe=__r.pin_evidence;
+      if(!__pe||typeof __pe!=='object') continue; const __vt=__pe.verdict_at?Date.parse(__pe.verdict_at):NaN;
+      __r.pin_evidence=Object.assign({},__pe,{verdict_age_s:isFinite(__vt)?Math.round((now-__vt)/1000):null,
+        stale:(!isFinite(__vt))?true:((now-__vt)>5*60e3)}); }
     { const __pd=__pinGate(ms,this.st.pinEv||{}); if(__pd.length){ this.st.pinGateN=__pd.length; this.st.pinGateAt=new Date(now).toISOString(); } }
     /* 2026-12-14 (parent 14:30 Cairo): the app reads `score_source_state`, not `score_state`. A row that says
        why it has no score in a field the screen never reads is an empty slot with no reason - the worst of

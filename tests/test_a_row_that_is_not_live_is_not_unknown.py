@@ -88,14 +88,22 @@ const asObject = {
   c: {status: 'LIVE', home_goals: 0, away_goals: 0},
   d: {status: 'finished', home_goals: 2, away_goals: 2},
 };
-const rObj = retireUnknown(asObject, now);
+const rObj = retireUnknown(asObject, now, 'finished');
 out.retired = {keys: Object.keys(asObject), a: asObject.a, counts: rObj};
 const asArray = [
   {match_key: 'a', status: 'UNKNOWN', home_goals: 3, away_goals: 1},
   {match_key: 'b', status: 'unknown', home_goals: null, away_goals: null},
   {match_key: 'c', status: 'LIVE', home_goals: 0, away_goals: 0},
+  // the mirror-appended shape measured on the served match_live.json at 00:14Z: no `status` key at all, the word is
+  // in `match_status`, and there is no score
+  {match_key: 'd', status: null, match_status: 'unknown', state: 'appended_by_mirror'},
 ];
-const rArr = retireUnknown(asArray, now);
+const rArr = retireUnknown(asArray, now, 'finished');
+// the live_ticks word is FT, the match_live word is finished - the caller decides, because the app reads `status ==
+// "FT"` for isFullTime and `OVER = {FT, AET, PEN, FINISHED}`, and reads lowercase `finished` as still live
+const objFT = {x: {status: 'UNKNOWN', home_goals: 1, away_goals: 0}};
+retireUnknown(objFT, now, 'FT');
+out.words = {obj: objFT.x.status, arr: rArr.finished};
 out.retiredArray = {keys: asArray.map(r => r.match_key), counts: rArr, first: asArray[0]};
 console.log(JSON.stringify(out));
 '''
@@ -146,11 +154,18 @@ class ARowThatIsNotLiveIsNotUnknown(unittest.TestCase):
         self.assertNotIn('b', self.r['retired']['keys'])
         self.assertEqual(1, self.r['retired']['counts']['dropped'])
 
+    def test_the_word_is_the_documents_own(self):
+        # live_ticks rows are FT, match_live rows are lowercase finished; the app reads status == "FT" and OVER with
+        # uppercase FINISHED, so one shared word would hide four finished rows from isFullTime
+        self.assertEqual('FT', self.r['words']['obj'])
+        self.assertEqual(1, self.r['words']['arr'])
+
     def test_no_unknown_is_left_to_publish(self):
         self.assertEqual(0, self.r['retired']['counts']['unknown_published'])
+        self.assertEqual(0, self.r['retiredArray']['counts']['unknown_published'])
 
     def test_the_match_live_document_gets_the_same_rule(self):
-        self.assertEqual(['a', 'c'], self.r['retiredArray']['keys'])
+        self.assertEqual(['a', 'c'], self.r['retiredArray']['keys'], 'the mirror row with no status must be dropped too')
         self.assertEqual('finished', self.r['retiredArray']['first']['status'])
         self.assertTrue(self.r['retiredArray']['first']['score_stale'])
         self.assertEqual(0, self.r['retiredArray']['counts']['unknown_published'])

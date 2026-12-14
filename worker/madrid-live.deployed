@@ -966,8 +966,8 @@ export class Hub{
          reads as real. A row that is not live any more is `finished` when we have a score, with score_stale true
          because that score is the last one read, and it leaves the document when we have none. One pass, and it
          matches both spellings: this worker has written UNKNOWN and unknown. */
-      const __ret=__retireUnknown(ms,now);
-      __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published=__ret.unknown_published;
+      const __ret=__retireUnknown(ms,now,'FT');
+      __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published_live_ticks=__ret.unknown_published; __g.unknown_published_match_live=(this.st.retiredMl&&this.st.retiredMl.unknown_published)||0;
       if(__ret.unknown_published){ __g.ok=false; this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;
       const __sig=__g.keys.join(',');
@@ -1341,7 +1341,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         __r.status_text=KICKOFF_AGE_UNKNOWN_TEXT;
         __kn++; }
       this.st.kickGuardN=__kn;
-      const __retMl=__retireUnknown(rows,now);
+      const __retMl=__retireUnknown(rows,now,'finished');
       this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published};
       if(__retMl.unknown_published) this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_published+' row(s) of match_live'}); }
     const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
@@ -2618,22 +2618,27 @@ const __LV_REPO_FILES = new Set(["waaz.json","player_names_ar.json","competition
    real. A row that is not live any more is `finished` when we have a score, with score_stale true because that score
    is the last one read, and it leaves the document when we have none. One function, both documents (live_ticks and
    match_live) and both spellings, because this worker has written UNKNOWN and unknown.
-   rows: an array, or a key->row object. Returns the counts the caller publishes. */
-function __retireUnknown(rows,now){
+   rows: an array, or a key->row object. doneWord: the finished word THIS document uses - `FT` in live_ticks, whose
+   rows are all FT, and `finished` in match_live, whose rows are all lowercase. Measured on the first deploy of this
+   function: live_ticks came out 379 `FT` beside 4 `finished`, and the app reads `status == "FT"` for isFullTime and
+   `OVER = {FT, AET, PEN, FINISHED}` - so the four were not seen as finished at all, and `isLive` reads lowercase
+   `finished` as still playing, which is worse. One word per document, decided by the caller. */
+function __retireUnknown(rows,now,doneWord){
   let finished=0,dropped=0;
   const keys=Array.isArray(rows)?null:Object.keys(rows||{});
   const list=Array.isArray(rows)?rows:(keys||[]).map(k=>rows[k]);
   const dropIdx=[];
   for(let i=0;i<list.length;i++){ const r=list[i]; if(!r||typeof r!=='object') continue;
-    if(String(r.status||'').toUpperCase()!=='UNKNOWN') continue;
+    if(String((r.status||r.match_status)||'').toUpperCase()!=='UNKNOWN') continue;
     r.minute=null; r.minute_text=null; r.status_text=null;
     if(typeof r.home_goals==='number'&&typeof r.away_goals==='number'){
-      r.stale_status_was=r.status; r.status='finished'; r.score_stale=true; r.status_source='out_of_live_with_score'; finished++;
+      r.stale_status_was=(r.status||r.match_status); r.status=doneWord; if('match_status' in r) r.match_status=doneWord;
+      r.score_stale=true; r.status_source='out_of_live_with_score'; finished++;
     } else { dropIdx.push(i); dropped++; } }
   if(keys){ for(const i of dropIdx) delete rows[keys[i]]; }
   else { for(const i of dropIdx.slice().reverse()) rows.splice(i,1); }
   const after=Array.isArray(rows)?rows:(Object.keys(rows||{}).map(k=>rows[k]));
-  return {finished,dropped,unknown_published:after.filter(r=>String((r&&r.status)||'').toUpperCase()==='UNKNOWN').length};
+  return {finished,dropped,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length};
 }
 function __effStatus(m,now,k){
   const s365=String((m&&m.status365)||'').toUpperCase();

@@ -77,8 +77,8 @@ assert.equal(H.KICKOFF_AGE_UNKNOWN_TEXT, 'غير معروف — القراءة �
   // the guard still stages its verdict as `unknown`; what may not survive is the publishing of it, so the retirement
   // pass is defined once and runs on both documents
   assert.equal(payload.split('function __retireUnknown(').length - 1, 1, 'the retirement pass must be defined once');
-  assert.equal(payload.split('__retireUnknown(ms,now)').length - 1, 1, 'live_ticks must retire its UNKNOWN rows');
-  assert.equal(payload.split('__retMl=__retireUnknown(rows,now)').length - 1, 1, 'match_live must retire its UNKNOWN rows');
+  assert.equal(payload.split("__retireUnknown(ms,now,'FT')").length - 1, 1, 'live_ticks must retire its UNKNOWN rows, in the word live_ticks uses');
+  assert.equal(payload.split("__retMl=__retireUnknown(rows,now,'finished')").length - 1, 1, 'match_live must retire its UNKNOWN rows, in the word match_live uses');
   assert.equal(/KICKOFF_AGE_STALE_UNKNOWN_MIN&&__r\.stale===true/.test(payload), false, 'the stale flag must not decide the band');
   assert.equal(payload.split('const KICKOFF_AGE_UNKNOWN_MIN=').length - 1, 1, 'the constant must be defined exactly once');
   assert.equal(payload.includes('__mins<150'), false, 'the __dst line must read the constant');

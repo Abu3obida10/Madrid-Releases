@@ -263,7 +263,14 @@ jobs:
             # are taken here, immediately before the commit, so the log describes the file that ships.
             python3 scripts/lane_run_step.py --step merge_log_last_writer -- python3 scripts/merge_log_describes_the_last_writer.py --write --after "merge_channel_fill_reconcile,channels_side_order,apply_kickoff_contract,one_spelling_last,lane_counters,ys_channel_layer_apply,kickoff_reread_queue"
             sha256sum match_channels.json | cut -d' ' -f1 > /tmp/built_channels.sha
-            git add -A -- . ':(exclude)match_channels.json'
+            # 2026-12-14 (parent 02:24 Cairo): the push died on a rebase conflict in files every lane rewrites.
+            # Measured on run 399 at 00:22:14Z: `CONFLICT (content)` in state.json, match_satellite_verified.json and
+            # health/write_attempts/match_satellite_verified.json on all four attempts, then "channels lane could not
+            # push after 4 attempts" - match_channels.json never left the runner, and the file stayed at 22:32:04Z.
+            # The decision match-channels-file.yml already took for state.json applies here: a generated index every
+            # lane rewrites is not this lane's to publish, and a commit that always conflicts is a publish that
+            # never happens. The layer files this lane exists to publish stay in.
+            git add -A -- . ':(exclude)match_channels.json' ':(exclude)state.json' ':(exclude)match_satellite_verified.json' ':(exclude)health/write_attempts/match_satellite_verified.json'
             # 2026-12-11: the merge log reached main twice recording a file the commit did not carry. The log and
             # the file it describes go in together or the run goes red before the push.
             # 2026-12-12 (parent): the line above excludes match_channels.json on purpose (one publisher), and this

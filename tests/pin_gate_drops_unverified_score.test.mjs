@@ -10,13 +10,15 @@ assert.ok(m, '__pinGate must exist in the payload');
 const __pinGate = new Function(`${m[0]}; return __pinGate;`)();
 
 const rows = {
-  'verified':   { home_goals: 2, away_goals: 1, score_365_folded: '2-1', score_365_state: 'folded', score_source: '365_score', score_state: null },
-  'stale':      { home_goals: 0, away_goals: 0, score_365_folded: '0-0', score_365_state: 'folded', score_source: '365_score', score_state: null },
-  'nopin':      { home_goals: 1, away_goals: 0, score_365_folded: '1-0', score_365_state: 'folded', score_source: '365_score', score_state: null },
+  'verified':   { status: 'LIVE', home_goals: 2, away_goals: 1, score_365_folded: '2-1', score_365_state: 'folded', score_source: '365_score', score_state: null },
+  'stale':      { status: 'LIVE', home_goals: 0, away_goals: 0, score_365_folded: '0-0', score_365_state: 'folded', score_source: '365_score', score_state: null },
+  'nopin':      { status: 'HT',   home_goals: 1, away_goals: 0, score_365_folded: '1-0', score_365_state: 'folded', score_source: '365_score', score_state: null },
+  'finished':   { status: 'FT',   home_goals: 2, away_goals: 2, score_365_folded: '2-2', score_365_state: 'folded', score_source: '365_score', score_state: null },
 };
 const pins = {
   'verified': { game: 1, ok: 'verified', conf: 'both' },
   'stale':    { game: 4795655, ok: 'unverified', why: 'game_not_in_feed', source: 'dyn', conf: 'stale_pin' },
+  'finished': { game: 4700001, ok: 'unverified', why: 'game_not_in_feed', source: 'dyn', conf: 'stale_pin' },
 };
 
 const dropped = __pinGate(rows, pins);
@@ -34,4 +36,10 @@ assert.equal(rows['stale'].score_state, 'pin_unverified', 'the row says why it h
 assert.equal(rows['stale'].score_source, null, 'no source is claimed for a score that is not published');
 assert.deepEqual(rows['stale'].score_dropped.pin, pins['stale'], 'the evidence stays on the row');
 assert.equal(rows['stale'].score_dropped.had_score, true, 'the row records that a number was withheld');
-console.log('pin gate: 12 assertions passed');
+
+// the owner's correction (14:28 Cairo): a finished row keeps the score its own page gave it
+assert.equal(rows['finished'].home_goals, 2, 'an FT row keeps its score: an old pin verdict does not make it wrong');
+assert.equal(rows['finished'].away_goals, 2, 'an FT row keeps its score');
+assert.equal(rows['finished'].score_state, null, 'an FT row is not relabelled');
+assert.equal(rows['finished'].score_dropped, undefined, 'nothing is recorded as withheld on an FT row');
+console.log('pin gate: 16 assertions passed');

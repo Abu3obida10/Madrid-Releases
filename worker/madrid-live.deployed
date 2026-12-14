@@ -467,6 +467,10 @@ function __pinGate(rows,pinEv){
   const dropped=[];
   for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
     const pe=(pinEv||{})[k]; if(!pe||pe.ok==='verified') continue;
+    /* 2026-12-14 (parent 14:28 Cairo): the gate is for the rows where a wrong number actually costs someone
+       something - a match being played. A finished row's score was read from its own page; an old verdict on
+       its pin does not make that score wrong, and blanking it throws a true number away to hide a stale stamp. */
+    if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())) continue;
     const had=(r.home_goals!=null||r.away_goals!=null);
     r.home_goals=null; r.away_goals=null;
     r.score_365_folded=null; r.score_365_state='pin_unverified';
@@ -522,8 +526,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T12:28Z#b7b782e2#f84de36bb#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='b7b782e2';
+const BUILD='2026-12-14T12:29Z#d238a8f4#a248dca37#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='d238a8f4';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -1391,6 +1395,15 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // deletes the entry and says so in pinLog.ev; a key with no team id keeps working and is marked unverified,
       // because 98 of the 101 static keys are name slugs (`tottenham-hotspur|fulham-fc`) that carry no ys id to
       // check at all - absent is not wrong.
+      /* 2026-12-14 (parent 14:28 Cairo): a verdict with no pin behind it is a stamp with nothing under it. The
+         live row of 12:15Z carried `game_not_in_feed` while its game sat in the feed - the verdict outlived the
+         pin that produced it, and the row published it as current. Every verdict whose key is no longer pinned and
+         no longer mapped is dropped here, so the next audit has to earn a fresh one. */
+      { let __orph=0; const __mapped=new Set(Object.values(MAP365));
+        for(const __k of Object.keys(st.pinEv||{})){
+          if((st.dyn&&st.dyn[__k])||__mapped.has(__k)) continue;
+          delete st.pinEv[__k]; __orph++; }
+        st.pinLog=st.pinLog||{}; st.pinLog.orphan_verdicts_cleared=__orph; }
       let staticChecked=0, staticRefused=0, staticUnverified=0;
       st.pinEv=st.pinEv||{};
       for(const [sid,sk] of Object.entries(MAP365)){
@@ -1417,10 +1430,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         // 2026-12-13 (owner): a pin whose game has left the feed cannot be re-asked, and it used to be skipped in
         // silence, so 2026-12-10|17:45|ys:9752|ys:7758 keeps reading another match's 0-1 for ever. The pin is not
         // deleted - the score it holds was right when it was taken - but the row says it is not confirmed.
-        if(!dg){ st.pinEv[dk]={game:+did,ok:'unverified',why:'game_not_in_feed',source:'dyn',conf:'stale_pin'}; stalePins++; continue; }
+        if(!dg){ st.pinEv[dk]={game:+did,ok:'unverified',why:'game_not_in_feed',source:'dyn',conf:'stale_pin',verdict_at:new Date(now).toISOString()}; stalePins++; continue; }
         const dev=teamEvidence({key:dk},dg);
         if(dev.ok) continue;
-        if(dev.why==='one_team_id'){ st.pinEv[dk]={game:+did,ok:'unverified',why:'one_team_id',source:'dyn',conf:'one'}; continue; }
+        if(dev.why==='one_team_id'){ st.pinEv[dk]={game:+did,ok:'unverified',why:'one_team_id',source:'dyn',conf:'one',verdict_at:new Date(now).toISOString()}; continue; }
         delete st.dyn[dk]; if(String(MAP365[did])===String(dk)) delete MAP365[did]; delete st.pinEv[dk]; REV=null; dynRefused++;
         if(ev.length<20) ev.push({key:dk,rejected:+did,why:'dyn_'+dev.why});
       } }
@@ -1591,7 +1604,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           if(verdict==='no_team_id'||verdict==='team_id_mismatch'){ xwRefused++; continue; }
           if(verdict==='one_team_id'&&Math.abs((fz.ko||0)-Date.parse(gg.startTime||''))!==0){ xwRefused++; continue; }
           st.pinEv=st.pinEv||{};
-          st.pinEv[k]={game:+id,ok:(verdict==='both'?'verified':'unverified'),why:(verdict==='both'?undefined:'one_team_id'),source:'xw',conf:(verdict==='both'?'both':'one')};
+          st.pinEv[k]={game:+id,ok:(verdict==='both'?'verified':'unverified'),why:(verdict==='both'?undefined:'one_team_id'),source:'xw',conf:(verdict==='both'?'both':'one'),verdict_at:new Date(now).toISOString()};
         }
         st.dyn[k]=id; MAP365[id]=k; n++; }
       for(const k of Object.keys(st.dyn)) if(Date.parse(k.slice(0,10)+'T00:00:00Z')<now-3*86400e3){ delete MAP365[st.dyn[k]]; delete st.dyn[k]; }

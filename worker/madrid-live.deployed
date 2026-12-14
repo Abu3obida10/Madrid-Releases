@@ -584,8 +584,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T19:50Z#c4cd21f9#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='c4cd21f9';
+const BUILD='2026-12-14T19:52Z#ec9fe1dd#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='ec9fe1dd';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -2428,6 +2428,16 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       row.coverage=dt.det[k]?'full':'score_only';
       const rows=dt.sc[k]||[]; const evs=row.events.filter(e=>e.type==='goal'&&e.state!=='cancelled'); const rg=resolveGoals(evs,rows);
       const gcnt={}; row.events=row.events.map(e=>{ if(e.type!=='goal') return e; const r=rg.get(e.seq); if(e.state==='cancelled') return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; if(r) return {...e,player_name:r.name,player_photo:r.photo,name_state:'matched',assist_name:r.assist}; const g=this.goalFrom365(dt.det[k],e,gcnt,dt); if(g) return {...e,...g}; return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; });
+            /* Owner 2026-12-14 (parent 21:51 Cairo): the name a goal list shows is resolved HERE - resolveGoals and the
+         365 member list write player_name on the row's events after the row is built - so the merge in ticks()
+         ran before the name existed and every goal whose name arrived this way read unnamed for ever. The same
+         unification that fills player on events fills it here, and a goal with no name takes the name its own
+         event now carries, with the source that printed it. */
+      for(const __e of row.events){ if(__e.type==='goal'&&(__e.player||__e.player_name)){ __e.player=__e.player||__e.player_name; __e.player_name=__e.player_name||__e.player; } }
+      if(Array.isArray(row.goals)&&row.goals.length){
+        for(const __g of row.goals){ if(__g.name) continue; const __e=(row.events||[]).find(x=>x.type==='goal'&&x.seq===__g.seq); if(!__e) continue; const __nm=__e.player||__e.player_name||null; if(!__nm) continue;
+          __g.name=__nm; __g.name_source=__e.name_source||'365'; __g.name_first_seen_utc=__e.name_seen_utc||__e.first_seen_utc||null; __g.name_sources=[__g.name_source]; __g.state='single_source'; __g.source_count=1; }
+        if(row.goals_meta) row.goals_meta=Object.assign({},row.goals_meta,{unnamed:row.goals.filter(g=>!g.name).length,disputed:row.goals.filter(g=>g.name_disputed).length}); }
       const d=dt.det[k]; if(d) row.updated_detail_utc=new Date(d.at).toISOString();
       if(!d) continue;
       const pl=id=>{ const p=d.pl&&d.pl[id]; return p?{id:+id,name:p.name,photo:(p.aid&&dt.ph[p.aid])||null}:{id:id??null,name:null,photo:null}; };

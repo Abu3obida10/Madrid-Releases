@@ -8,9 +8,9 @@
  "away_ar": "بترول أسيوط",
  "status": "live",
  "score": {
-  "home": 1,
+  "home": 3,
   "away": 0,
-  "as_of": "2026-12-14T19:18:36.433Z",
+  "as_of": "2026-12-14T19:27:35.929Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -37,7 +37,8 @@
   "lineups_away": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
   "channel.alt_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under alt_latin and no Arabic spelling is invented",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
-  "lineups": "not_probed"
+  "lineups": "not_probed",
+  "goals": "goals_fewer_than_score: the goal list on this row says 1-0 and the score says 3-0, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "round": {
   "value": "الجولة 11",
@@ -1041,7 +1042,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-14T19:20:14Z",
+ "written_at": "2026-12-14T19:29:13Z",
  "absent_dropped": {
   "venue.name_ar": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) state venue but not this value, so the block is published without it",
   "scorers": "no_scorers_table_for_competition",
@@ -1164,10 +1165,10 @@
   "referee": "not_stated_by_sources: the sources read this cycle state no referee for this fixture, so the value the previous build published is not restated without a source that states it",
   "referee.read_age_hours": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) state referee but not this value, so the block is published without it",
   "referee.stale_reading": "not_stated_by_sources: the sources read this cycle (venue/ref page, 365 page) state referee but not this value, so the block is published without it",
-  "goals": "no_goals_in_a_0_0",
+  "goals": "goals_fewer_than_score",
   "stats": "probed_empty"
  },
- "value_changed_at": "2026-12-14T19:20:14Z",
+ "value_changed_at": "2026-12-14T19:29:13Z",
  "channel": {
   "state": "not_published_yet",
   "state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
@@ -1501,12 +1502,12 @@
  "data_as_of": "2026-12-10T15:21:46Z",
  "data_as_of_absent": {
   "form": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
  "stopped": {
   "fields": [
+   "goals",
    "referee",
    "teams.away.assists_leader.computed",
    "teams.away.assists_leader.player_is_arabic",
@@ -1523,6 +1524,7 @@
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
+   "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
    "referee": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
    "teams.away.assists_leader.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
    "teams.away.assists_leader.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
@@ -1621,7 +1623,8 @@
   ]
  },
  "absent_reason": {
-  "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
+  "lineups": "no lineup file for this fixture; nobody has read a lineup for it",
+  "goals": "the goal list on this row says 1-0 and the score says 3-0, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "absent_dropped_because": {
   "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
@@ -1651,29 +1654,8 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 6.6
+  "read_age_hours": 6.8
  },
- "goals": [
-  {
-   "minute": 7,
-   "team": "home",
-   "player_ar": "أشرف بنشرقي",
-   "player_script": "ar",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/52811",
-   "type": "goal",
-   "assist_ar": null,
-   "assist_script": null,
-   "state": "live_ticks_365",
-   "player_id": "52811",
-   "player_id_source": "365sports photo path",
-   "source_urls": []
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "score_at_validation": "1-0",
  "stats": {
   "rows": [
    {
@@ -2016,5 +1998,16 @@
    "page_away": null,
    "checked_at_utc": "2026-12-14T16:25:43Z"
   }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 3,
+   "away": 0
+  },
+  "found": {
+   "home": 1,
+   "away": 0
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

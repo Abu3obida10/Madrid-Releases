@@ -81,3 +81,42 @@ class TestTheBuilderKeepsIt(unittest.TestCase):
         before = src[:i]
         self.assertIn('scorers_display_ar', before, 'the builder writes the scorers file without applying the names')
         self.assertIn('disagreements', before, 'the builder does not fail on a name disagreement')
+
+
+class TestAShortReadIsRetried(unittest.TestCase):
+    """A single short read must not freeze the file: retry once, then believe what the second read says."""
+
+    def setUp(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('bct_retry', os.path.join(root, 'scripts', 'build_competition_tables.py'))
+        self.src = open(os.path.join(root, 'scripts', 'build_competition_tables.py'), encoding='utf-8').read()
+
+    def test_short_read_is_recognised(self):
+        self.assertIn('def short_read(rows, prev_rows)', self.src)
+        self.assertIn('return prev_rows is not None and rows < prev_rows', self.src)
+
+    def test_a_retry_only_wins_when_it_brings_the_rows_back(self):
+        self.assertIn('def retry_wins(retry_rows, prev_rows)', self.src)
+        self.assertIn('return prev_rows is not None and retry_rows >= prev_rows', self.src)
+
+    def test_the_read_loop_actually_retries(self):
+        self.assertIn('SHORT %d < %d rows, re-reading once', self.src)
+        self.assertIn('retry_wins(_rows2, _prev_rows)', self.src)
+
+    def test_the_behaviour(self):
+        import sys as _s
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        _s.path.insert(0, os.path.join(root, 'scripts'))
+        ns = {}
+        import re
+        for fn in ('_prev_row_count', 'short_read', 'retry_wins'):
+            m = re.search(r'^def %s\(.*?(?=^def |\Z)' % fn, self.src, re.S | re.M)
+            exec(m.group(0), ns)
+        self.assertFalse(ns['short_read'](36, 36))
+        self.assertTrue(ns['short_read'](35, 36))
+        self.assertFalse(ns['short_read'](35, None))
+        self.assertTrue(ns['retry_wins'](36, 36))
+        self.assertFalse(ns['retry_wins'](35, 36))
+        self.assertEqual(ns['_prev_row_count']({'x': {'row_count': 36}}, 'x'), 36)
+        self.assertIsNone(ns['_prev_row_count']({}, 'x'))

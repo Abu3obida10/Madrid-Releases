@@ -593,6 +593,30 @@ def _tables_of(d, crests):
 
 
 
+def _prev_row_count(prev, name):
+    """The row count the published file carries for this competition, or None when it says nothing."""
+    try:
+        old = (prev or {}).get(name) or {}
+    except AttributeError:
+        return None
+    n = old.get('row_count')
+    return n if isinstance(n, int) else None
+
+
+def short_read(rows, prev_rows):
+    """True when this read came back with fewer rows than the published file already had.
+
+    Parent 2026-12-14: on 2026-12-14T06:35Z the Europa League answered one row short in a single read. The
+    declared-drops guard refused the document, the published file kept its old stamp, and the freshness guard then
+    refused every run for 13 hours. A short read is retried once before it is believed; the guard is not touched.
+    """
+    return prev_rows is not None and rows < prev_rows
+
+
+def retry_wins(retry_rows, prev_rows):
+    """A retry replaces the first read only when it brings the rows back."""
+    return prev_rows is not None and retry_rows >= prev_rows
+
 def tables_of(d, crests):
     """(tables, status, reason, excluded_rows), every table and every row carrying its season."""
     tables, status, reason, excluded = _tables_of(d, crests)
@@ -877,6 +901,24 @@ def build_standings(only):
             rec['name_match'] = ('recorded alias: the source spells it %r and we publish %r' % (got, expect))
             print('  %-32s NAME DIFFERS got %r - recorded alias, published' % (name, got))
         tables, status, reason, excluded = tables_of(d, crests)
+        _rows = sum(t['row_count'] for t in tables)
+        _prev_rows = _prev_row_count(prev, name)
+        if short_read(_rows, _prev_rows):
+            print('  %-32s SHORT %d < %d rows, re-reading once' % (name, _rows, _prev_rows))
+            time.sleep(1)
+            try:
+                _d2 = get(STANDINGS % cid)
+            except Exception as _e:
+                _d2 = None
+                print('  %-32s retry GET failed %r' % (name, _e))
+            if _d2 is not None:
+                _t2, _s2, _r2, _e2 = tables_of(_d2, crests)
+                _rows2 = sum(t['row_count'] for t in _t2)
+                if retry_wins(_rows2, _prev_rows):
+                    tables, status, reason, excluded = _t2, _s2, _r2, _e2
+                    print('  %-32s retry read %d rows, kept' % (name, _rows2))
+                else:
+                    print('  %-32s retry still %d rows, the drop stands' % (name, _rows2))
         rec['status'] = status
         rec['tables'] = tables
         rec['row_count'] = sum(t['row_count'] for t in tables)

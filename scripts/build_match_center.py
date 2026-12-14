@@ -9124,8 +9124,6 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
               '%d line(s) dropped on one position | %d row(s) with no resolvable id'
               % (_chan_settled['rows'], _chan_settled['merged'], _chan_settled['id_filled'],
                  _chan_settled['lines_dropped'], _chan_settled['unresolved']))
-        doc['channels_lines_dropped'] = {'at': now_utc(), 'count': _chan_settled['lines_dropped'],
-                                         'rows': _chan_settled['dropped']}
         _bc_conflicts = guard_channels_array(out, prev_rows)
         # 2026-12-12 (parent): `channel_ar` is the field the card shows and `channels` is the list the same row
         # publishes, and nothing made the first follow the second. Measured on the served file at 16:09:55Z: 445 of

@@ -2905,7 +2905,7 @@ async function __keyBridges(){
   const now=Date.now();
   if(__KB.at&&now-__KB.at<120000) return __KB;
   try{
-    const [rs,rc]=await Promise.all([
+    const [rs,rc,rslim]=await Promise.all([
       fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json",{headers:{"user-agent":"MadridTV-personal-app"}}),
       fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",{headers:{"user-agent":"MadridTV-personal-app"}}),
       /* 2026-12-14 (parent 09:49 Cairo): the centre passed MC_MAX_BYTES (9,061,986 against 8,388,608), so every route

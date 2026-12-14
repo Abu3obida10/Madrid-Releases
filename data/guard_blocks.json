@@ -40,7 +40,7 @@
    "blocking": false
   },
   "fetch-espn-summary": {
-   "runs_read": 6,
+   "runs_read": 7,
    "consecutive_failures": 0,
    "step": null,
    "first_failed_at": null,
@@ -54,14 +54,14 @@
   },
   "freshness-gate": {
    "runs_read": 8,
-   "consecutive_failures": 0,
-   "step": null,
-   "first_failed_at": null,
-   "last_failed_at": null,
+   "consecutive_failures": 1,
+   "step": "every published file's declared life field",
+   "first_failed_at": "2026-12-14T02:14:12Z",
+   "last_failed_at": "2026-12-14T02:14:12Z",
    "blocking": false
   },
   "guard-blocks": {
-   "runs_read": 5,
+   "runs_read": 6,
    "consecutive_failures": 0,
    "step": null,
    "first_failed_at": null,
@@ -72,16 +72,16 @@
    "runs_read": 8,
    "consecutive_failures": 8,
    "step": "Run every worker-reading guard, collect the failures, fail once at the end",
-   "first_failed_at": "2026-12-12T22:56:42Z",
-   "last_failed_at": "2026-12-13T11:11:43Z",
+   "first_failed_at": "2026-12-12T23:58:06Z",
+   "last_failed_at": "2026-12-14T02:36:24Z",
    "blocking": true
   },
   "guards": {
    "runs_read": 8,
-   "consecutive_failures": 8,
+   "consecutive_failures": 7,
    "step": "Run every guard, collect the failures, fail once at the end",
-   "first_failed_at": "2026-12-13T10:10:19Z",
-   "last_failed_at": "2026-12-13T11:19:11Z",
+   "first_failed_at": "2026-12-14T01:38:54Z",
+   "last_failed_at": "2026-12-14T02:16:44Z",
    "blocking": true
   },
   "identity-rule": {
@@ -93,7 +93,7 @@
    "blocking": false
   },
   "kickoff-map": {
-   "runs_read": 7,
+   "runs_read": 8,
    "consecutive_failures": 0,
    "step": null,
    "first_failed_at": null,
@@ -118,10 +118,10 @@
   },
   "lane-staleness": {
    "runs_read": 8,
-   "consecutive_failures": 0,
-   "step": null,
-   "first_failed_at": null,
-   "last_failed_at": null,
+   "consecutive_failures": 2,
+   "step": "Measure the age of the lane records, publish it, then fail if it is over the limit",
+   "first_failed_at": "2026-12-14T02:25:15Z",
+   "last_failed_at": "2026-12-14T02:29:29Z",
    "blocking": false
   },
   "lineups-index-guard": {
@@ -139,18 +139,18 @@
   },
   "live-lane-mirror": {
    "runs_read": 8,
-   "consecutive_failures": 1,
-   "step": "State, check, commit, push",
-   "first_failed_at": "2026-12-13T11:15:55Z",
-   "last_failed_at": "2026-12-13T11:15:55Z",
-   "blocking": false
-  },
-  "match-channels-file": {
-   "runs_read": 7,
    "consecutive_failures": 0,
    "step": null,
    "first_failed_at": null,
    "last_failed_at": null,
+   "blocking": false
+  },
+  "match-channels-file": {
+   "runs_read": 7,
+   "consecutive_failures": 1,
+   "step": "Every recorded step must have succeeded, and neither the records nor the file may be an hour old",
+   "first_failed_at": "2026-12-14T01:23:13Z",
+   "last_failed_at": "2026-12-14T01:23:13Z",
    "blocking": false
   },
   "mirror-alerts": {
@@ -170,11 +170,11 @@
    "blocking": true
   },
   "read-ys-match-pages": {
-   "runs_read": 5,
-   "consecutive_failures": 1,
-   "step": "Commit and push what the read produced",
-   "first_failed_at": "2026-12-13T01:11:19Z",
-   "last_failed_at": "2026-12-13T01:11:19Z",
+   "runs_read": 6,
+   "consecutive_failures": 0,
+   "step": null,
+   "first_failed_at": null,
+   "last_failed_at": null,
    "blocking": false
   },
   "referee-from-ys": {
@@ -195,18 +195,18 @@
   },
   "refresh-channels-30": {
    "runs_read": 7,
-   "consecutive_failures": 0,
-   "step": null,
-   "first_failed_at": null,
-   "last_failed_at": null,
+   "consecutive_failures": 1,
+   "step": "Every recorded reader step must have succeeded",
+   "first_failed_at": "2026-12-14T02:00:55Z",
+   "last_failed_at": "2026-12-14T02:00:55Z",
    "blocking": false
   },
   "refresh-channels-frequencies": {
    "runs_read": 8,
-   "consecutive_failures": 0,
-   "step": null,
-   "first_failed_at": null,
-   "last_failed_at": null,
+   "consecutive_failures": 1,
+   "step": "Rebuild the frequencies ledger and commit it only if it changed",
+   "first_failed_at": "2026-12-14T02:32:24Z",
+   "last_failed_at": "2026-12-14T02:32:24Z",
    "blocking": false
   },
   "refresh-channels-live": {
@@ -242,11 +242,11 @@
    "blocking": false
   },
   "refresh-competition-tables": {
-   "runs_read": 8,
-   "consecutive_failures": 0,
-   "step": null,
-   "first_failed_at": null,
-   "last_failed_at": null,
+   "runs_read": 6,
+   "consecutive_failures": 1,
+   "step": "Fail the run when a file was refused",
+   "first_failed_at": "2026-12-14T02:28:14Z",
+   "last_failed_at": "2026-12-14T02:28:14Z",
    "blocking": false
   },
   "refresh-favorites": {
@@ -267,10 +267,10 @@
   },
   "refresh-league-scorers-ar": {
    "runs_read": 8,
-   "consecutive_failures": 1,
-   "step": "State, check, commit, push",
-   "first_failed_at": "2026-12-13T11:00:03Z",
-   "last_failed_at": "2026-12-13T11:00:03Z",
+   "consecutive_failures": 0,
+   "step": null,
+   "first_failed_at": null,
+   "last_failed_at": null,
    "blocking": false
   },
   "refresh-league-scorers-eg": {
@@ -282,15 +282,15 @@
    "blocking": false
   },
   "refresh-lineups": {
-   "runs_read": 6,
-   "consecutive_failures": 0,
-   "step": null,
-   "first_failed_at": null,
-   "last_failed_at": null,
+   "runs_read": 8,
+   "consecutive_failures": 1,
+   "step": "Read those XIs, rebuild today and tomorrow, commit",
+   "first_failed_at": "2026-12-13T16:58:14Z",
+   "last_failed_at": "2026-12-13T16:58:14Z",
    "blocking": false
   },
   "refresh-match-details": {
-   "runs_read": 7,
+   "runs_read": 8,
    "consecutive_failures": 0,
    "step": null,
    "first_failed_at": null,
@@ -330,11 +330,11 @@
    "blocking": false
   },
   "refresh-prayer-times": {
-   "runs_read": 5,
-   "consecutive_failures": 2,
-   "step": "Rebuild and publish",
-   "first_failed_at": "2026-12-13T02:30:47Z",
-   "last_failed_at": "2026-12-13T09:25:07Z",
+   "runs_read": 6,
+   "consecutive_failures": 0,
+   "step": null,
+   "first_failed_at": null,
+   "last_failed_at": null,
    "blocking": false
   },
   "refresh-satellite": {
@@ -346,7 +346,7 @@
    "blocking": false
   },
   "refresh-stats": {
-   "runs_read": 7,
+   "runs_read": 8,
    "consecutive_failures": 0,
    "step": null,
    "first_failed_at": null,
@@ -418,12 +418,12 @@
    "blocking": false
   },
   "stamp-full-audit": {
-   "runs_read": 7,
-   "consecutive_failures": 7,
-   "step": "Full-history stamp audit",
-   "first_failed_at": "2026-12-13T07:35:38Z",
-   "last_failed_at": "2026-12-13T10:53:10Z",
-   "blocking": true
+   "runs_read": 8,
+   "consecutive_failures": 0,
+   "step": null,
+   "first_failed_at": null,
+   "last_failed_at": null,
+   "blocking": false
   },
   "state-check": {
    "runs_read": 8,
@@ -435,10 +435,10 @@
   },
   "suite-on-branch": {
    "runs_read": 8,
-   "consecutive_failures": 2,
+   "consecutive_failures": 1,
    "step": "The whole suite",
-   "first_failed_at": "2026-12-13T09:18:43Z",
-   "last_failed_at": "2026-12-13T09:26:34Z",
+   "first_failed_at": "2026-12-14T01:36:33Z",
+   "last_failed_at": "2026-12-14T01:36:33Z",
    "blocking": false
   },
   "suite": {
@@ -478,14 +478,13 @@
   "guard_blocking:guards",
   "guard_blocking:guards-worker",
   "guard_blocking:publish-integrity",
-  "guard_blocking:stamp-full-audit",
   "guard_blocking:suite"
  ],
- "blocking_n": 5,
+ "blocking_n": 4,
  "blocking_note": "the counter the owner asked for on /debug. `guard_blocking:<lane>` is the key, so a screen can test for the name it cares about instead of reading a list",
- "built_from_sha": "25d21bafecb5d8e8fe5a18449abf95653d68c577",
- "updated": "2026-12-13T11:21:50Z",
- "updated_at": "2026-12-13T11:21:50Z",
- "content_updated_at": "2026-12-13T11:21:50Z",
- "generated_utc": "2026-12-13T11:21:50Z"
+ "built_from_sha": "cccc1b6023324d0137808c99ff66008c51824ccf",
+ "updated": "2026-12-14T02:40:10Z",
+ "updated_at": "2026-12-14T02:40:10Z",
+ "content_updated_at": "2026-12-14T02:40:10Z",
+ "generated_utc": "2026-12-14T02:40:10Z"
 }

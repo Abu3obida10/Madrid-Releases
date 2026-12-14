@@ -262,3 +262,28 @@ on the first request has to be covered by a second read or by a field that says 
 
 The rule for monitoring: before relying on a field in `/debug`, establish whether it is filled on the same request or
 not.
+
+## An age computed from the oldest witness reports the file as much older than it was read
+
+Recorded 2026-12-14 (parent 10:47 Cairo). Measured on the centre the same day: three rows carried
+`commentator_read_at_utc = 2026-12-14T04:48:10Z` (3.9 hours old) while the same rows said
+`commentator_read_state: stale_read` and `commentator_read_age_hours: 64.5`.
+
+The cause: `settle_commentator_read_state` takes `commentator_provenance.read_at_utc` first and falls back to
+`commentator_read_at_utc`. On those rows the provenance was a read from `2026-12-11T15:53Z`, so the newest read was
+counted as the oldest one.
+
+The effect, twice over: the page was published with an age 18 hours larger than the truth, and the lane's queue put
+those rows back to be read again every cycle - a repeated read of an external source paid for by a wrong number.
+
+The size: **75 rows** carried a wrong read age, and on every one of them the provenance was older than the row's own
+read.
+
+The lesson: an age is the **newest** time on the row, not the first one found. The order in the code (provenance
+first) is not evidence that it is the right order. And a value that is not a time must not be computed as one.
+
+The pattern, and this file is worth more with it named than with the case: this is the fifth counter measured on
+2026-12-14 that measures something other than what it claims - a `build` that did not move between deploys, a
+`kickoff_passed_s`, a `rows_still_marked_live`, an `mc_bytes` in characters, and this age from the oldest witness.
+The class is "a number nobody can act on", and the fix is always the same: measure the thing the name says, from the
+value that carries it, and let a field that cannot be measured say so instead of reporting a number.

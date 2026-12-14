@@ -4035,6 +4035,16 @@ def main():
     ok = True
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok
+        # the scorers entry takes the name the standings entry decided, in the same write: a name written by hand
+        # after the build is a snapshot and the next run drops it (parent 2026-12-14). A disagreement fails here.
+        import scorers_display_ar as _sda
+        _changed, _problems = _sda.apply(sc, st)
+        _bad = _sda.disagreements(sc, st)
+        print('scorers display_ar: %d written, %d problems, %d disagreements' % (len(_changed), len(_problems), len(_bad)))
+        if _problems or _bad:
+            for _line in list(_problems) + ['%s: %r / %r' % b for b in _bad]:
+                print('SCORERS NAME PROBLEM %s' % _line)
+            raise SystemExit(1)
         ok = write(OUT_SCORERS, sc) and ok
     else:
         print('report only (pass --write to publish)')

@@ -67,3 +67,17 @@ class TestNames(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestTheBuilderKeepsIt(unittest.TestCase):
+    """The name must survive a rebuild, so the build path itself writes it - not a hand edit after the run."""
+
+    def test_the_build_write_path_applies_the_names(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, 'scripts', 'build_competition_tables.py'), encoding='utf-8') as fh:
+            src = fh.read()
+        i = src.find('ok = write(OUT_SCORERS, sc) and ok')
+        self.assertTrue(i > 0, 'the scorers write is gone from the builder')
+        before = src[:i]
+        self.assertIn('scorers_display_ar', before, 'the builder writes the scorers file without applying the names')
+        self.assertIn('disagreements', before, 'the builder does not fail on a name disagreement')

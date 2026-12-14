@@ -41,19 +41,38 @@ jobs:
           set -uo pipefail
           python3 scripts/fetch_live_goal_pages.py --max-fixtures "${{ github.event.inputs.max_fixtures || '12' }}" --pause 2.5
           echo "exit=$?" >> "$GITHUB_OUTPUT"
-      - name: Commit and push what the read produced
+      - name: Say what the read produced, then commit and push it
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # The numbers go in the log BEFORE anything is staged: a run that read nothing and a run that read
+          # everything must not look the same from the outside.
+          if [ ! -f data/live_goals_sources.json ]; then
+            echo "::error::data/live_goals_sources.json was not written by the read step"; exit 1
+          fi
+          python3 - <<'PYEOF'
+          import json
+          d = json.load(open('data/live_goals_sources.json'))
+          print('generated_at', d.get('generated_at'))
+          print('counts', json.dumps(d.get('counts'), ensure_ascii=False))
+          print('matches', len(d.get('matches') or {}))
+          PYEOF
           git config user.name "madrid-live-goals-bot"
           git config user.email "madrid-live-goals-bot@users.noreply.github.com"
           git add data/live_goals_sources.json
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -m "live-goals: goals read off the ysscores and FilGoal pages for the fixtures in play"
-          for i in 1 2 3; do
-            if git push; then exit 0; fi
-            git fetch -q origin "$GITHUB_REF_NAME" && git rebase -q "origin/$GITHUB_REF_NAME" || true
-            sleep $((i * 10))
+          if git diff --cached --quiet; then echo "no change to commit"; exit 0; fi
+          git commit -q -m "live-goals: goals read off the ysscores and FilGoal pages for the fixtures in play"
+          # Owner 2026-12-14 21:49 Cairo: the first run of this lane died here with a bare `git push`. On a
+          # workflow_dispatch checkout the branch has no upstream, so `git push` with no refspec fails - and every
+          # other lane in this repo pushes with an explicit refspec (`git push origin HEAD:main`, see
+          # refresh-centre.yml, refresh-match-table.yml, live-lane-mirror.yml). Same form here, with the race the
+          # sixty other lanes create handled by rebase-and-retry.
+          B="${GITHUB_REF_NAME:-main}"
+          for i in 1 2 3 4 5; do
+            if git push origin "HEAD:$B"; then echo "pushed on attempt $i"; exit 0; fi
+            sleep $((i * 5))
+            git fetch -q origin "$B" || true
+            git rebase -q "origin/$B" || { echo "::warning::rebase failed, retrying from origin"; git reset -q --hard "origin/$B"; }
           done
-          echo "::error::push failed after three attempts"; exit 1
+          echo "::error::push failed after five attempts"; exit 1

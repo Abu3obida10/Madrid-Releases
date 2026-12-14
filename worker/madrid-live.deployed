@@ -584,8 +584,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T19:41Z#d4aaf475#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='d4aaf475';
+const BUILD='2026-12-14T19:50Z#c4cd21f9#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='c4cd21f9';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -882,7 +882,12 @@ lgs_read_utc:(this.st.lgsRead?new Date(this.st.lgsRead).toISOString():null),lgs_
          goal with no name. Filled here, once, on the copy the row serves. */
       for(const __e of vis){ __e.player=__e.player||__e.player_name||null; __e.player_name=__e.player_name||__e.player||null; if(__e.player_photo==null)__e.player_photo=__e.photo||null; }
       { const __lgs=(this.st.lgs&&this.st.lgs.matches&&this.st.lgs.matches[k])||null;
-        ms[k].goals=mergeGoals({spine:vis.filter(e=>e.type==='goal').map(e=>({seq:e.seq,minute:e.minute,team:e.team,player:e.player||e.player_name||null,player_photo:e.player_photo||null,assist:e.assist_name||null,first_seen_utc:e.first_seen_utc||null,name_first_seen_utc:e.name_seen_utc||null})),sources:{ys:((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[])},scoreCap:{home:m.h,away:m.a}}); } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+        /* Owner 2026-12-14 (parent 21:49 Cairo): the row carries the LIST at `goals`, because the app filters
+           goals[] with the same line it uses on events[], and an object there is a list the app cannot read. The
+           counts beside it are what a reader needs to judge the list without re-counting it. */
+        const __mg=mergeGoals({spine:vis.filter(e=>e.type==='goal').map(e=>({seq:e.seq,minute:e.minute,team:e.team,player:e.player||e.player_name||null,player_photo:e.player_photo||null,assist:e.assist_name||null,first_seen_utc:e.first_seen_utc||null,name_first_seen_utc:e.name_seen_utc||null})),sources:{ys:((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[])},scoreCap:{home:m.h,away:m.a}});
+        ms[k].goals=__mg.goals;
+        ms[k].goals_meta={held:(__mg.held||[]).length,extra_goals:__mg.extra_goals,score_from_sources:__mg.score_from_sources,unnamed:__mg.unnamed,disputed:__mg.disputed,sources_seen:__mg.sources_seen}; } const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the

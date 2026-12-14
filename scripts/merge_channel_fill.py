@@ -234,6 +234,20 @@ def _record_suppressed_status(m, r, url, read_at, state):
     ev['lane_read_at_utc'] = read_at
 
 
+def _record_the_check(m, r, url, read_at):
+    """The lane's own check - the page and the moment it printed nobody - goes on the row.
+
+    2026-12-14 06:54 Cairo (parent): a row with no name has to say it was read, not only look empty. The lane
+    records the check in `name_checked_no_name`; the row the card reads carried the state and the read clock but
+    not the block, so "read and printed nobody" and "nobody looked" were told apart only by a clock a reader had to
+    interpret. The block is copied as it is, and built from the page and the moment when the lane did not send one.
+    """
+    block = r.get('name_checked_no_name') if isinstance(r.get('name_checked_no_name'), dict) else {}
+    block = dict(block) or {'source_url': url, 'read_at_utc': read_at, 'read_from': 'commentator_lane'}
+    if m.get('name_checked_no_name') != block:
+        m['name_checked_no_name'] = block
+
+
 def merge_commentator_fill_row(m, r):
     """The commentators lane's own verdict on the row the card reads. Returns the fields it wrote.
 
@@ -297,6 +311,7 @@ def merge_commentator_fill_row(m, r):
             m['commentator_note_ar'] = str(r.get('display') or r.get('note_ar') or '').strip() or COMMENTATOR_NOT_LISTED
             m['commentator_source_url'] = url
             m['commentator_read_at_utc'] = read_at
+            _record_the_check(m, r, url, read_at)
             wrote.append('not_listed')
         else:
             _record_suppressed_status(m, r, url, read_at, 'not_listed')
@@ -312,6 +327,7 @@ def merge_commentator_fill_row(m, r):
             m['commentator_note_ar'] = note
             m['commentator_source_url'] = url
             m['commentator_read_at_utc'] = read_at
+            _record_the_check(m, r, url, read_at)
             wrote.append('pending')
         else:
             _record_suppressed_status(m, r, url, read_at, 'not_announced_yet')

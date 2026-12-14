@@ -135,15 +135,37 @@ class AWithdrawnNameTakesItsStateWithIt(unittest.TestCase):
         rec.update(kw)
         return rec
 
-    def test_a_withdrawal_does_not_leave_announced_on_an_empty_field(self):
+    def withdrawn_by_a_read(self):
+        """A fill row that says the lane read the fixture's page and the page printed nobody.
+
+        2026-12-14 (parent): this fixture used to be a row with no name and no read at all, and the branch was
+        asserted to withdraw the name off it. A row that has not looked says nothing about a name another lane
+        read, so the withdrawal now has to stand on a read: the page, the moment, and the block that came back
+        empty. The state bookkeeping this class was written for is unchanged.
+        """
+        return [{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet',
+                 'read_at': '2026-12-13T14:45:00Z',
+                 'page_url': 'https://www.ysscores.com/ar/match/5868163/Al-Riyadh-vs-Al-Hilal',
+                 'name_checked_no_name': {'source_url': 'https://www.ysscores.com/ar/match/5868163/Al-Riyadh-vs-Al-Hilal',
+                                          'read_at_utc': '2026-12-13T14:45:00Z', 'read_from': 'commentator_lane'}}]
+
+    def test_a_row_that_never_looked_does_not_withdraw_the_name(self):
         path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        rec = self.centre_row()
+        B.apply_announced_commentators([rec], path)
+        self.assertEqual(rec['commentator_ar'], 'رياض الحمروني')
+        self.assertEqual(rec['commentator_state'], 'announced')
+        self.assertIn('no_page', rec['commentator_absence_refused']['why'])
+
+    def test_a_withdrawal_does_not_leave_announced_on_an_empty_field(self):
+        path = self.fill(self.withdrawn_by_a_read())
         rec = self.centre_row()
         B.apply_announced_commentators([rec], path)
         self.assertIsNone(rec['commentator_ar'])
         self.assertEqual(rec['commentator_state'], 'not_listed')
 
     def test_the_word_and_the_name_it_took_off_are_both_kept(self):
-        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        path = self.fill(self.withdrawn_by_a_read())
         rec = self.centre_row()
         B.apply_announced_commentators([rec], path)
         self.assertEqual(rec['commentator_state_was'], 'announced')
@@ -151,13 +173,13 @@ class AWithdrawnNameTakesItsStateWithIt(unittest.TestCase):
         self.assertEqual(rec['commentator_source_was'], 'commentator_fill.json:announced')
 
     def test_the_page_stops_claiming_it_printed_the_name(self):
-        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        path = self.fill(self.withdrawn_by_a_read())
         rec = self.centre_row()
         B.apply_announced_commentators([rec], path)
         self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
 
     def test_a_row_with_no_read_clock_is_a_gap_not_a_read(self):
-        path = self.fill([{'match_key': '2026-12-13|14:30|ys:9905|ys:8358', 'state': 'not_published_yet'}])
+        path = self.fill(self.withdrawn_by_a_read())
         rec = self.centre_row(commentator_read_at_utc=None)
         rec.pop('read_at_utc', None)
         B.apply_announced_commentators([rec], path)

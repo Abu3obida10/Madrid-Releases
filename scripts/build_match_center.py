@@ -47,6 +47,7 @@ import feed_stamp  # the one owner of a feed's markers: the write clock and the 
 from fix_competition_names import round_shape as shape_round  # one shape for a round, one owner for the rule
 import channel_early_reads  # the page read taken days ahead: the channel and the read time, never a commentator
 import derived_fields  # one place lists every field derived from a stamp
+import commentator_absence  # 2026-12-14: only a read of the name's own page may take a name off a row
 import elgoal_weekly  # one aggregator's weekly table, as one source, never over a value a window read produced
 import datetime as dt
 import hashlib
@@ -3028,7 +3029,7 @@ def apply_announced_commentators(rows, path=None):
             doc = json.load(fh)
     except (OSError, ValueError):
         return 0
-    said, withdrawn = {}, set()
+    said, absence_for = {}, {}
     for r in doc.get('rows') or []:
         key = str(r.get('match_key') or '').strip()
         if not key:
@@ -3036,11 +3037,13 @@ def apply_announced_commentators(rows, path=None):
         name = str(r.get('commentator_ar') or '').strip()
         if str(r.get('state') or '') == 'announced' and name:
             said[key] = name
-        else:
-            # the lane has looked at this fixture and its row carries no name: whatever an earlier build took
-            # from this file is withdrawn, not merely skipped.
-            withdrawn.add(key)
-    filled = stated = cleared = 0
+            continue
+        # 2026-12-14 06:46 Cairo (parent): a row with no name is not a withdrawal. Four names written at 18:45Z
+        # and 20:44Z were gone by the 04:39Z build while their own pages still printed them at 04:45Z, because
+        # this branch read any nameless row as "the lane has withdrawn it". The absence is kept here and judged
+        # against the row it would change, below: only a read of that row's own page may take its name off.
+        absence_for[key] = commentator_absence.read_from_a_fill_row(r)
+    filled = stated = cleared = held = 0
     for rec in rows:
         key = str(rec.get('match_key') or '')
         name = said.get(key)
@@ -3061,7 +3064,26 @@ def apply_announced_commentators(rows, path=None):
                 rec['commentator_state'] = 'announced'
                 stated += 1
             continue
-        if key in withdrawn and str(rec.get('commentator_source') or '').startswith('commentator_fill.json'):
+        if key in absence_for and str(rec.get('commentator_source') or '').startswith('commentator_fill.json'):
+            # 2026-12-14 (parent): silence is not a result. The absence the fill row carries may take this name off
+            # only when it is a read of the page that gave the name, it kept the commentator box, and it is newer
+            # than the read that gave the name. Anything else is an attempt, written on the row as one, and the
+            # name the fill put there stays.
+            _prov = rec.get('commentator_provenance')
+            _prov = _prov if isinstance(_prov, dict) else {}
+            absence = absence_for[key]
+            may, why = commentator_absence.may_remove_a_name(
+                absence, name_page=str(_prov.get('source_url') or rec.get('commentator_page_url') or '').strip() or None,
+                name_read_at=str(_prov.get('read_at_utc') or rec.get('commentator_read_at_utc') or '').strip() or None)
+            if not may:
+                if str(rec.get('commentator_ar') or '').strip():
+                    note = {'why': why, 'read_at_utc': absence.get('read_at_utc') or None,
+                            'source_url': absence.get('source_url') or None,
+                            'read_in': 'pipeline/commentator_fill.json'}
+                    if rec.get('commentator_absence_refused') != note:
+                        rec['commentator_absence_refused'] = note
+                        held += 1
+                continue
             # the fill said `announced` on an earlier build and says so no longer. The name it wrote goes with the
             # word that said where it came from, so the row stops claiming a name nobody is announcing.
             if rec.get('commentator_ar'):
@@ -3087,8 +3109,9 @@ def apply_announced_commentators(rows, path=None):
                     else 'never_attempted')
             cleared += 1
     print('commentator: %d row(s) took an announced name from commentator_fill.json (%d announced in the file), '
-          '%d row(s) had its state written beside the name, %d row(s) had a name withdrawn'
-          % (filled, len(said), stated, cleared))
+          '%d row(s) had its state written beside the name, %d row(s) had a name withdrawn, '
+          '%d name(s) held because the row that would have withdrawn them read no page'
+          % (filled, len(said), stated, cleared, held))
     return filled
 
 
@@ -4913,6 +4936,9 @@ def settle_commentator_against_its_own_page(rows, review, fill_reads=None):
     moved = 0
     restored = 0
     undated = 0
+    refused = 0
+    reinstated = 0
+    held_back = 0
     for rec in rows or ():
         if not isinstance(rec, dict):
             continue
@@ -4925,6 +4951,55 @@ def settle_commentator_against_its_own_page(rows, review, fill_reads=None):
         if not rv:
             continue
         old = (rec.get('commentator_ar') or '').strip()
+        prov = rec.get('commentator_provenance') if isinstance(rec.get('commentator_provenance'), dict) else {}
+        name_page = str(prov.get('source_url') or rec.get('commentator_page_url') or '').strip()
+        name_read = str(prov.get('read_at_utc') or rec.get('commentator_read_at_utc') or '').strip()
+        # 2026-12-14 06:46 Cairo (parent): silence is not a result. Four names written at 18:45Z and 20:44Z were
+        # gone by the 04:39Z build while their own pages still printed them at 04:45Z: the review behind the
+        # removal stood on a filgoal page for a name read off ysscores (11 of its 27 decisions) or on no page at
+        # all (16). A decision may take a name off only when its evidence is a read of the page that gave the
+        # name, kept the commentator box, and is newer than that read. Everything else is an attempt, and the row
+        # says so instead of going quiet.
+        may, why = commentator_absence.may_remove_a_name(
+            commentator_absence.read_from_a_review(rv), name_page=name_page or None,
+            name_read_at=name_read or None)
+        if not may:
+            refused += 1
+            note = {'reviewed_at': rv.get('reviewed_at'), 'reason': rv.get('reason'), 'why': why,
+                    'evidence_url': rv.get('evidence_url'), 'evidence_read_at': rv.get('evidence_read_at'),
+                    'read_in': 'pipeline/commentator_review.json'}
+            if rec.get('commentator_review_refused') != note:
+                rec['commentator_review_refused'] = note
+            rep = rec.get('commentator_replaced')
+            if (not old and isinstance(rep, dict) and str(rep.get('from') or '').strip()
+                    and name_page and is_a_time(name_read)):
+                # 2026-12-14 06:52 Cairo (parent): the newest read of the same page wins, not the rule that a
+                # decision with no read is wrong. A row can hold both - its page printed the name at 20:44 and
+                # printed nobody at 02:00 - and the later read is the later fact. Such a row is not put back here;
+                # it is reported so a person settles it, because a page that changed its mind twice is not
+                # something a rule decides.
+                later = commentator_absence.newest_absence_on_the_same_page(rec, name_page, name_read)
+                if later:
+                    rec['commentator_restore_held'] = {
+                        'from': rep['from'], 'why': 'a later read of the same page says the name is gone',
+                        'name_read_at': name_read, 'page': name_page, 'later_read': later,
+                        'for_a_person': True,
+                    }
+                    held_back += 1
+                    continue
+                # an earlier build already took the name off on this same evidence: put it back with the page
+                # and the moment it stands on, so the row is a decision someone can check rather than a blank
+                rec['commentator_ar'] = rep['from']
+                rec['commentator_state'] = 'announced'
+                rec['commentator_page_state'] = 'page_printed_the_name'
+                rec['commentator_restored'] = {
+                    'from': rep['from'], 'why': why, 'at': name_read, 'page': name_page,
+                    'removed_at': rep.get('at'), 'removed_on': rep.get('evidence_url'),
+                    'read_in': 'pipeline/commentator_review.json',
+                }
+                rec.pop('commentator_recheck', None)
+                reinstated += 1
+            continue
         if not old:
             continue
         # 2026-12-13 (parent 23:21): a decision with no date on its evidence is not applied at all - an undated
@@ -4981,8 +5056,10 @@ def settle_commentator_against_its_own_page(rows, review, fill_reads=None):
         blanked += 1
     print('commentator_review: %d row(s) walked, %d key(s) in the review, %d name(s) taken off the card and kept '
           'in commentator_replaced, %d of their states moved with them | %d restored by a newer read of the same '
-          'source, %d decision(s) not applied because they carry no evidence date'
-          % (walked, len(review or {}), blanked, moved, restored, undated))
+          'source, %d decision(s) not applied because they carry no evidence date, %d decision(s) refused because '
+          'the absence they stand on is not a read of the name\'s own page, %d name(s) put back by that refusal, '
+          '%d held back because the same page was read again and said the name is gone'
+          % (walked, len(review or {}), blanked, moved, restored, undated, refused, reinstated, held_back))
     return blanked
 
 

@@ -526,8 +526,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T12:29Z#d238a8f4#a248dca37#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='d238a8f4';
+const BUILD='2026-12-14T12:30Z#8fc3948e#9f9df4c51#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='8fc3948e';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -806,6 +806,11 @@ live_freshness:(()=>{try{
     /* 2026-12-14 (parent 14:20 Cairo): the pin gate runs before the age pass, so a row that loses its
        score for an unverified pin is also never given a score age it no longer has. */
     { const __pd=__pinGate(ms,this.st.pinEv||{}); if(__pd.length){ this.st.pinGateN=__pd.length; this.st.pinGateAt=new Date(now).toISOString(); } }
+    /* 2026-12-14 (parent 14:30 Cairo): the app reads `score_source_state`, not `score_state`. A row that says
+       why it has no score in a field the screen never reads is an empty slot with no reason - the worst of
+       both. Both names carry the same value until the app is updated; the mirror is one string per row. */
+    for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
+      if(__r.score_source_state===undefined) __r.score_source_state=(__r.score_state||null); }
     for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
       const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
       __r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000)));

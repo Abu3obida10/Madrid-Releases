@@ -107,6 +107,19 @@ jobs:
             test.log
           if-no-files-found: warn
 
+      # The assertion message, in the log. The XML in the artifact is the only other place
+      # it lives, and the log is what gets read first. Nothing here fails the step: a
+      # missing file or a grep with no match is silence, not a second red.
+      - name: what failed, in words
+        if: always()
+        run: |
+          echo "failure messages:"
+          grep -ho 'message="[^"]*"' src/launcher/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -40 || true
+          echo "test cases:"
+          grep -ho '<testcase name="[^"]*"' src/launcher/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -20 || true
+          echo "system-out:"
+          sed -n 's/.*<system-out><!\[CDATA\[\(.*\)\]\]><\/system-out>.*/\1/p' src/launcher/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -20 || true
+
       # The path the harness actually wrote to, whatever it turned out to be.
       - name: where the frames went
         if: always()

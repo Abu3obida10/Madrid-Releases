@@ -534,8 +534,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T13:34Z#3ef35a03#a9a344841#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='3ef35a03';
+const BUILD='2026-12-14T13:38Z#7fe7aec7#35ce96ef4#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='7fe7aec7';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -1491,8 +1491,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           if(ev.length<20) ev.push({key:sk,rejected:+sid,why:'static_team_id_mismatch'});
           continue;
         }
-        st.pinEv[sk]=sev.ok?{game:+sid,ok:'verified',source:'static',conf:'both',feed_has_game:!!sg,pool:(games||[]).length}
-                          :{game:+sid,ok:'unverified',why:sev.why,source:'static',conf:(sev.have===1?'one':'none')};
+        /* 2026-12-14 (parent 15:38 Cairo): the static branch rewrote its verdict every cycle and never stamped the
+           time, so two live rows showed verdict_at:null and read as "no verdict was ever written" when the verdict
+           was in fact being refreshed every five minutes. Every write path stamps verdict_at now. */
+        st.pinEv[sk]=sev.ok?{game:+sid,ok:'verified',source:'static',conf:'both',feed_has_game:!!sg,pool:(games||[]).length,verdict_at:new Date(now).toISOString()}
+                          :{game:+sid,ok:'unverified',why:sev.why,source:'static',conf:(sev.have===1?'one':'none'),feed_has_game:!!sg,pool:(games||[]).length,verdict_at:new Date(now).toISOString()};
         if(!sev.ok) staticUnverified++;
       }
       // 2026-12-13 (owner): the static entries are re-checked every run, the dynamic ones were not, so a pin made

@@ -79,6 +79,41 @@ except Exception as _exc:                                          # noqa: BLE00
         return s.replace('sports', 'sport').replace('hd', '')
 
 
+# --- the spellings the match list uses for a channel the registry names in Arabic ---------------------------------
+# Owner 2026-12-14: Mostafa saw «أون سبورت» written on screen in Latin («ON Sport»), because the app resolves a
+# frequency by channel name from `channel_ar` + `aliases_ar` and these rows carry an empty `aliases_ar`. The list is
+# fixed here, inside the builder, and not in the served file: the file is rewritten every hour and a hand edit there
+# is gone by :23. Every entry is a spelling that the match list actually writes, mapped to the row that owns it, and
+# only where the mapping is explicit - the fuzzy Latin index is NOT used here, because it maps «قنوات الكأس» and
+# «بي إن سبورت HD» onto أبو ظبي الرياضية 1, and a wrong name is a wrong frequency on screen.
+ALIASES = {
+    'ON Sport': 'onsport',
+    'On Sport Max': 'onsportmax',
+    'On Sport Plus': 'onsportplus',
+    'MBC Action': 'mbcaction',
+    'Bein Sport 2': 'beinsports2',
+    'Starzplay Sport 1': 'starzplay-admn',
+    'Thmanyah منصة ثمانية': 'thmanyahapp',
+    'Sport TV 2 ( Å TV 2 )': 'sporttv2',
+}
+
+
+def apply_aliases(doc, aliases=None):
+    """Put each spelling on its channel's `aliases_ar` once. Idempotent, and never removes an existing spelling."""
+    ids = {c['channel_id']: c for c in doc.get('channels') or []}
+    added = 0
+    for spelling, cid in (aliases if aliases is not None else ALIASES).items():
+        ch = ids.get(cid)
+        if ch is None:
+            continue
+        have = list(ch.get('aliases_ar') or [])
+        if spelling not in have:
+            have.append(spelling)
+            ch['aliases_ar'] = have
+            added += 1
+    return added
+
+
 def unescape(v):
     """A name the site stored as literal \\uXXXX is a name, not a string of backslashes."""
     if not isinstance(v, str) or '\\u' not in v:
@@ -263,6 +298,7 @@ def apply(doc, now_stamp=None, only_tracked=None):
     before = counted(doc)
     stamp = now_stamp or dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     doc, log = merge(doc, rows, read_at, stamp, only_tracked=only_tracked)
+    log['aliases_written'] = apply_aliases(doc)
     log['kinds_normalised'] = len(normalise_kinds(doc))
     after = counted(doc)
     log.update({'channels_with_frequency_before': before[0], 'channels_with_frequency_after': after[0],
@@ -292,6 +328,7 @@ def main(argv=None):
     before = counted(doc)
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     doc, log = merge(doc, rows, read_at, stamp, only_tracked=(args.only_tracked or ONLY_TRACKED))
+    log['aliases_written'] = apply_aliases(doc)
     moved = normalise_kinds(doc)
     after = counted(doc)
     print(json.dumps({'channels_with_frequency_before': before[0], 'channels_with_frequency_after': after[0],

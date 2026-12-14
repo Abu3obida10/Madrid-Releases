@@ -628,6 +628,17 @@ def main(argv=None):
         print('card lines: %s' % json.dumps(_card.apply(new), ensure_ascii=False))
     except Exception as _card_exc:  # noqa: BLE001 - a card that cannot be read never stops the directory write
         print('card lines skipped: %s' % _card_exc)
+    # 2026-12-14 (parent 17:48): one line per (channel, satellite). A second line on a DIFFERENT satellite is a
+    # real fact and stays (43 channels carry those); a second line on the SAME satellite drew one channel twice on
+    # the phone. The weaker line is not deleted silently - it goes to frequency_lines_dropped_log with its value,
+    # its sources and the time they were read.
+    try:
+        import dedupe_channel_lines as _dedupe  # noqa: PLC0415 - the one place the rule lives
+        _dropped = _dedupe.dedupe(new)
+        if _dropped:
+            print('same-position lines dropped: %s' % json.dumps(_dropped, ensure_ascii=False)[:800])
+    except Exception as _dedupe_exc:  # noqa: BLE001 - a dedupe that fails must not stop the directory write
+        print('dedupe skipped: %s' % _dedupe_exc)
     # 2026-12-13 (parent): two processes write channels_frequencies.json and only apply_frequencies_patch.py derived
     # `verified_in_round`. This one wrote the lines through, so a line that arrived from a fresh KingOfSat read landed
     # with `verified_in_round: null` - a state field written as a hole, and a test that asks for a bool refused it.

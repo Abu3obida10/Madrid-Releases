@@ -1,0 +1,71 @@
+name: refresh-livefeed-card
+# Owner 2026-12-14 (parent 17:48): the builder gives a channel the frequency the live-feed card prints, but only when
+# the card in the repo is under an hour old, and nothing wrote that card. It was 72.7 hours old (read_at
+# 2026-12-11T15:05:32Z) and the guard refused every run - the guard was right, the pipeline was missing a producer.
+# This workflow is that producer: it reads the page, writes pipeline/channels_lane/state/livefeed.json, and commits it.
+#
+# It runs 3 minutes before refresh-channels-frequencies (:23) so the builder always sees a card read minutes earlier.
+# Safe to lose: a failed read fails the run and commits nothing, so the card the builder sees is the last good one and
+# its own age guard still decides whether to use it. A failed read never overwrites a good card with an old one.
+on:
+  schedule:
+    - cron: '20 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: livefeed-card
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  read-card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read the card
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # Exits 2 when the page cannot be read or carries no card, and writes nothing in that case: a failed read
+          # must never look like a fresh card.
+          python3 scripts/read_livefeed_card.py --write
+      - name: Check the card it just wrote is the card it just read
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime as dt, json
+          doc = json.load(open('pipeline/channels_lane/state/livefeed.json', encoding='utf-8'))
+          s = doc.get('structured') or {}
+          read_at = s.get('read_at')
+          t = dt.datetime.fromisoformat(str(read_at).replace('Z', '+00:00'))
+          age_min = (dt.datetime.now(dt.timezone.utc) - t).total_seconds() / 60
+          carriers = sum(1 for m in s.get('matches') or [] for c in m.get('channels') or [] if c.get('tp'))
+          print('read_at %s (%.1f min ago) | matches %d | carriers with tp %d' %
+                (read_at, age_min, len(s.get('matches') or []), carriers))
+          assert age_min < 15, 'the card this run wrote is %.1f minutes old' % age_min
+          assert carriers > 0, 'the card carries no transponder'
+          PY
+      - name: Commit the card only if it changed
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          git config user.name "madrid-live-bot"
+          git config user.email "bot@madrid.local"
+          if git diff --quiet -- pipeline/channels_lane/state/livefeed.json; then
+            echo "the card is byte-identical to the committed one; nothing to commit"
+            exit 0
+          fi
+          git add pipeline/channels_lane/state/livefeed.json
+          python3 scripts/assert_nothing_written_is_left_unstaged.py
+          # `read_at` moves on every successful read and `payload_sha256` only when the card's content does, so this
+          # message says which of the two happened instead of calling every commit a change.
+          CHANGED=$(python3 -c "import json;d=json.load(open('pipeline/channels_lane/state/livefeed.json'))['structured'];print('content' if d.get('content_changed_at')==d.get('read_at') else 'read-only')")
+          git commit -q -m "livefeed card: $CHANGED read at $(date -u +%Y-%m-%dT%H:%MZ)" || true
+          if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            echo "pushed the card"
+            exit 0
+          fi
+          echo "push rejected; the next hour reads again" >&2
+          exit 1

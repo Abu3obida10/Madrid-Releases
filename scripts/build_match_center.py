@@ -4783,6 +4783,56 @@ def load_commentator_fill_reads(path=None):
     return out
 
 
+def settle_derived_fields_from_their_stamps(rows, channels=None):
+    """The last pass before the derived guard: a derived value is recomputed from the stamp beside it.
+
+    2026-12-14 (parent): the guard found four values that outlived their stamp - `said_by` on two rows where the
+    channel lane's pair names a source and the row named none, and `channel_state` on two rows that say `announced`
+    with no channel line on the row. Both are ordering, not bad data: the state and the credit are written before
+    the channel line they describe, and a row inherited from the previous centre keeps the older value.
+
+    Nothing here is invented. The channel line comes off the lane's own `pairs[].channel`, the credit off
+    `pairs[].commentator_source`, and a row the lane cannot supply is counted and printed instead of being given a
+    word this file made up.
+    """
+    by_key = {}
+    for r in (channels or []):
+        if isinstance(r, dict) and r.get('match_key'):
+            by_key[str(r['match_key'])] = r
+    counts = {'channel_line_restored': 0, 'credit_restored': 0, 'no_pair_to_ask': 0}
+    for rec in rows or []:
+        lane = by_key.get(str(rec.get('match_key') or '')) or {}
+        pairs = [p for p in (lane.get('pairs') or []) if isinstance(p, dict)]
+        if not str(rec.get('channel_ar') or '').strip():
+            for p in pairs:
+                ch = str(p.get('channel') or '').strip()
+                if ch:
+                    rec['channel_ar'] = ch
+                    rec['channel_ar_from'] = 'match_channels.pairs'
+                    counts['channel_line_restored'] += 1
+                    break
+            else:
+                if str(rec.get('channel_state') or '') == 'announced':
+                    # the state says a channel is named and neither the row nor the lane names one. This pass will
+                    # not write a word for that; the count is what the next reader sees.
+                    counts['no_pair_to_ask'] += 1
+        prov = rec.get('commentator_provenance')
+        if isinstance(prov, dict) and not str(prov.get('said_by') or '').strip():
+            for p in pairs:
+                src = str(p.get('commentator_source') or '').strip()
+                if src:
+                    prov['said_by'] = src
+                    prov['said_by_from'] = 'match_channels.pairs'
+                    counts['credit_restored'] += 1
+                    break
+    if any(counts.values()):
+        print('derived from their stamps: %d channel line(s) restored from the lane pair, %d credit(s) restored, '
+              '%d row(s) say a channel is named and the lane names none' % (counts['channel_line_restored'],
+                                                                           counts['credit_restored'],
+                                                                           counts['no_pair_to_ask']))
+    return counts
+
+
 def settle_commentators_from_the_name(rows):
     """A row that publishes a name fills its `commentators` list from that name before the derived guard runs.
 
@@ -10465,6 +10515,7 @@ def main(argv=None):
     # شاف «اسم ظهر وقائمة فاضية» ووقف البناء. الترتيت هو العيب، فالإصلاح هنا: القائمة تتكمل من الاسم بعد
     # كل المسارات وقبل الحارس، والسجل ما اتلمسش.
     summary['commentators_filled_from_the_name'] = settle_commentators_from_the_name(doc.get('matches') or [])
+    summary['derived_settled'] = settle_derived_fields_from_their_stamps(doc.get('matches') or [], channels_rows)
     _stuck = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
     summary['derived_stuck'] = len(_stuck)
     # Owner 2026-12-13 (parent 21:37 Cairo): the 40 stale values stopped the whole centre for 63 minutes and held

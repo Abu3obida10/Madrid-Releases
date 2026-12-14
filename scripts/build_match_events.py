@@ -153,7 +153,20 @@ def ft_from_events(g):
 
 
 def parse_utc(s):
-    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    """The instant, or None when the row carries no time.
+
+    Owner 2026-12-14 (parent 12:47 Cairo): a centre row whose `kickoff_utc` is `NA` (the 2027-01-xx fixtures do this)
+    made this raise, and `find_game` then compared `(gt - kick)` with `kick` never bound to a time. It stayed latent
+    only because the candidate filter cut those rows before they reached the comparison - the first NA fixture inside
+    the window would have taken the run down on a busy day. A missing time is a fact about the row, so it comes back
+    as None and the caller says so in words.
+    """
+    if not s or not isinstance(s, str):
+        return None
+    try:
+        return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    except ValueError:
+        return None
 
 
 def load_json_url(url):
@@ -263,6 +276,9 @@ def find_game(match, cache):
     home, away = match['home_ar'], match['away_ar']
     eg = grade(match.get('competition_ar'))
     kick = parse_utc(match['kickoff_utc'])
+    if kick is None:
+        # Owner 2026-12-14 (parent 12:47 Cairo): a written reason, not an AttributeError three lines later.
+        return None, None, {'reason': 'kickoff_utc_is_not_a_time', 'kickoff_utc': match.get('kickoff_utc')}
     want = (match.get('score_home'), match.get('score_away'))
     considered = 0
     for side, name in (('home', home), ('away', away)):
@@ -994,10 +1010,11 @@ def save_state(path, state):
 def age_minutes(stamp, now):
     if not stamp:
         return None
-    try:
-        return (now - parse_utc(stamp)).total_seconds() / 60.0
-    except ValueError:
+    at = parse_utc(stamp)
+    if at is None:
+        # parse_utc answers None for a stamp it cannot read (owner 2026-12-14); an unreadable stamp has no age.
         return None
+    return (now - at).total_seconds() / 60.0
 
 
 # What a row that could not be read is waiting for, in words a reader can act on. A count of blocked rows with no
@@ -1202,10 +1219,9 @@ def main(argv=None):
         prev = old_rows.get(m['match_key']) or {}
         stamp = prev.get('read_at_utc')
         if prev.get('events') and stamp and a.skip_fresh_minutes > 0:
-            try:
-                age = (now - parse_utc(stamp)).total_seconds() / 60.0
-            except ValueError:
-                age = 1e9
+            _at = parse_utc(stamp)
+            # an unreadable stamp counts as remaining, the same way it did when parse_utc raised for it
+            age = 1e9 if _at is None else (now - _at).total_seconds() / 60.0
             if age < a.skip_fresh_minutes:
                 fresh += 1
                 continue

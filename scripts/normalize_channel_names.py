@@ -45,8 +45,21 @@ def measure(rows):
             'groups': multi}
 
 
+def _script(name):
+    """Which script a spelling is written in. Latin and Arabic are two keys for the same channel to a reader that
+    folds them, and two different strings to a reader that does not."""
+    return 'ar' if any('\u0600' <= ch <= '\u06ff' for ch in name) else 'lat'
+
+
 def normalize_row(row):
-    """(changed, dropped) - the row's spellings reduced to one per key, the display name untouched."""
+    """(changed, dropped) - the row's spellings reduced to one per key, the display name untouched.
+
+    2026-12-14 (parent): the app resolves a frequency by channel name from `channel_ar` + `aliases_ar` with a raw
+    string match, so a Latin spelling of an Arabic channel is the only key that reader has. Folding it onto the
+    Arabic name and dropping it left «أون سبورت» on the phone written as «ON Sport» with no frequency behind it. One
+    spelling per key still holds inside one script; across scripts both spellings are kept, because they are two
+    keys to two different readers.
+    """
     display = row.get(nk.DISPLAY_FIELD)
     if not isinstance(display, str) or not display.strip():
         return False, []
@@ -57,7 +70,7 @@ def normalize_row(row):
         if not k:
             dropped.append(name)
             continue
-        if k in seen:
+        if k in seen and _script(name) == _script(display):
             dropped.append(name)
             continue
         seen.add(k)
@@ -66,7 +79,7 @@ def normalize_row(row):
     # duplicate that goes, because the ledger name is the one the matcher reads.
     ledger_key = nk.key(row.get('ledger_name') or '')
     if ledger_key:
-        kept = [a for a in kept if nk.key(a) != ledger_key]
+        kept = [a for a in kept if nk.key(a) != ledger_key or _script(a) != _script(display)]
     changed = kept != (row.get('aliases_ar') or [])
     if 'aliases_ar' in row or kept:
         row['aliases_ar'] = kept

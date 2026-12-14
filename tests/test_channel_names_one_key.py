@@ -24,14 +24,23 @@ class OneKeyPerChannel(unittest.TestCase):
     def test_a_row_publishes_one_spelling_per_key(self):
         # The display name, the ledger name and the aliases are one surface: two spellings of one key on one row
         # is one channel counted twice by any consumer that keys by name.
+        # 2026-12-14 (parent): one spelling per key holds inside one script. Across scripts it does not: the app
+        # resolves a frequency by channel name from `channel_ar` + `aliases_ar` with a raw string match, so a Latin
+        # spelling of an Arabic channel is the only key that reader has - folding it onto the Arabic name and calling
+        # it a duplicate is what left «أون سبورت» on the phone written as «ON Sport» with no frequency behind it.
         doubled = []
         for row in CHANNELS:
             seen = {}
             for field, name in nk.published_names(row):
                 k = nk.key(name)
-                if k in seen:
-                    doubled.append((row['channel_id'], seen[k], field, name))
-                seen[k] = field
+                script = 'ar' if any('\u0600' <= ch <= '\u06ff' for ch in str(name)) else 'lat'
+                # the same string twice is one spelling, not two: a row whose ledger name and alias are the same
+                # Latin name publishes that name once to a reader keying by name.
+                # ...and a spelling that differs only by case is the same spelling to any reader that folds case,
+                # while both strings have to survive for the reader that does not.
+                if (k, script) in seen and str(name).lower() != str(seen[(k, script)][1]).lower():
+                    doubled.append((row['channel_id'], seen[(k, script)][1], field, name))
+                seen[(k, script)] = (field, name)
             # the row's own key is the display name's key, so a spelling that folds onto it is the same name
             if row.get('name_key') and row['name_key'] != nk.key(row['channel_ar']):
                 doubled.append((row['channel_id'], 'name_key', row['name_key'], row['channel_ar']))

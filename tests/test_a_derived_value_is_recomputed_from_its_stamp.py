@@ -72,5 +72,18 @@ class TheValueIsRecomputedFromItsStamp(unittest.TestCase):
         self.assertNotIn('source_kind', rows[0]['commentator_provenance'])
 
 
+    def test_a_state_that_still_says_none_beside_a_named_channel_is_recomputed(self):
+        rows = [{'match_key': 'k', 'channel_ar': 'بي إن سبورت HD', 'channel_state': 'not_announced_yet'}]
+        counts = b.settle_derived_fields_from_their_stamps(rows, [])
+        self.assertEqual(counts['state_recomputed'], 1)
+        self.assertEqual(rows[0]['channel_state'], 'announced')
+        self.assertEqual(rows[0]['channel_state_from'], 'channel_ar')
+
+    def test_a_state_that_already_says_announced_is_left_alone(self):
+        rows = [{'match_key': 'k', 'channel_ar': 'بي إن سبورت HD', 'channel_state': 'announced'}]
+        counts = b.settle_derived_fields_from_their_stamps(rows, [])
+        self.assertNotIn('state_recomputed', counts)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -4816,6 +4816,13 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
                     # the state says a channel is named and neither the row nor the lane names one. This pass will
                     # not write a word for that; the count is what the next reader sees.
                     counts['no_pair_to_ask'] += 1
+        if str(rec.get('channel_ar') or '').strip() and \
+                str(rec.get('channel_state') or '').strip().lower() in derived_fields.NO_CHANNEL_STATES:
+            # 2026-12-14: the line names a channel and the state still says none - the state is a function of the
+            # line, so it is recomputed here rather than marked stale.
+            rec['channel_state'] = 'announced'
+            rec['channel_state_from'] = 'channel_ar'
+            counts['state_recomputed'] = counts.get('state_recomputed', 0) + 1
         prov = rec.get('commentator_provenance')
         if isinstance(prov, dict):
             # 2026-12-14: the kind is a pure function of the url and the build already derives it after the join,
@@ -4838,9 +4845,10 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
                         break
     if any(counts.values()):
         print('derived from their stamps: %d channel line(s) restored from the lane pair, %d credit(s) restored, '
-              '%d source kind(s) recomputed from the url, %d row(s) say a channel is named and the lane names none'
+              '%d source kind(s) recomputed from the url, %d channel state(s) recomputed from the line, '
+              '%d row(s) say a channel is named and the lane names none'
               % (counts['channel_line_restored'], counts['credit_restored'], counts.get('kind_recomputed', 0),
-                 counts['no_pair_to_ask']))
+                 counts.get('state_recomputed', 0), counts['no_pair_to_ask']))
     return counts
 
 
@@ -10527,7 +10535,8 @@ def main(argv=None):
     # كل المسارات وقبل الحارس، والسجل ما اتلمسش.
     summary['commentators_filled_from_the_name'] = settle_commentators_from_the_name(doc.get('matches') or [])
     summary['derived_settled'] = settle_derived_fields_from_their_stamps(doc.get('matches') or [], channels_rows)
-    _stuck = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
+    _stuck = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows,
+                                  kind_of=commentator_source_kind)
     summary['derived_stuck'] = len(_stuck)
     # Owner 2026-12-13 (parent 21:37 Cairo): the 40 stale values stopped the whole centre for 63 minutes and held
     # back 766 sound rows. A known value now publishes with its mark; only a value the record does not already know

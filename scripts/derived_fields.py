@@ -29,6 +29,7 @@ CREDIT_MATCHES_THE_PAIR = 'credit_matches_the_pair'
 CHANNELS = 'channels'
 CHANGED = 'changed'                    # the derived value is a pure function of the stamp
 CHANNEL_APPEARED = 'channel_appeared'  # the channel line names a channel the state still calls none
+RECOMPUTED = 'recomputed'              # the stored value must equal the one the stamp implies, recomputed
 
 # The words that say "no channel is named". A state in this set beside a channel line that now names one is the
 # contradiction the rule exists for; a state that already says `announced` is not, even when the line it describes
@@ -43,7 +44,7 @@ DERIVED_FIELDS = (
      'why': 'the horizon word is a property of the kickoff; 25 rows carried it 144 to 167 hours out on 2026-12-13'},
     {'field': 'commentator_page_state', 'stamp': 'commentator_read_at_utc', 'rule': READ_HAPPENED,
      'why': 'a page that was read cannot still be counted as a page nobody opened'},
-    {'field': 'commentator_provenance.source_kind', 'stamp': 'commentator_provenance.source_url', 'rule': CHANGED,
+    {'field': 'commentator_provenance.source_kind', 'stamp': 'commentator_provenance.source_url', 'rule': RECOMPUTED,
      'why': 'the kind is a function of the url: a replaced page may not keep the old kind'},
     {'field': 'commentators', 'stamp': 'commentator_ar', 'rule': NAME_APPEARED,
      'why': 'a name in the field the card prints and an empty list is the shape the detail screen cannot read'},
@@ -120,7 +121,7 @@ def _pair_source(channels, key):
     return ''
 
 
-def stuck(prev_doc, doc, horizon_days=7, now=None, channels=None):
+def stuck(prev_doc, doc, horizon_days=7, now=None, channels=None, kind_of=None):
     """The derived values that did not move when their stamp did: [(match_key, field, stamp, value, why)]."""
     now = now or dt.datetime.now(dt.timezone.utc)
     out = []
@@ -167,6 +168,21 @@ def stuck(prev_doc, doc, horizon_days=7, now=None, channels=None):
                     continue
                 if str(value or '').strip().lower() not in NO_CHANNEL_STATES:
                     continue
+            elif rule == RECOMPUTED:
+                # Owner 2026-12-14 (parent): the kind is a pure function of the url, so the question is not "did the
+                # url move" but "is the stored kind the one this url implies". Two rows kept `match_page` over a
+                # replaced page that is also the fixture's own page: the value was right and the rule still called
+                # it stale. The caller supplies the one implementation of the function; with none supplied the rule
+                # falls back to the strict comparison so it can never pass by having nothing to compare.
+                if kind_of is None:
+                    if _get(old, e['stamp']) == _get(rec, e['stamp']):
+                        continue
+                    if value != _get(old, field):
+                        continue
+                else:
+                    want = kind_of(_get(rec, e['stamp']))
+                    if str(value or '') == str(want or ''):
+                        continue
             elif rule == CHANGED:
                 if _get(old, e['stamp']) == _get(rec, e['stamp']):
                     continue
@@ -184,7 +200,7 @@ def stuck(prev_doc, doc, horizon_days=7, now=None, channels=None):
     return out
 
 
-def check(prev_doc, doc, horizon_days=7, now=None, limit=10, channels=None):
+def check(prev_doc, doc, horizon_days=7, now=None, limit=10, channels=None, kind_of=None):
     """Print the stuck derived values and return the rows: [(match_key, field, stamp, value, why)].
 
     It returned a count until 2026-12-13. A count cannot say which row is known and which is new, and that is the
@@ -195,7 +211,7 @@ def check(prev_doc, doc, horizon_days=7, now=None, limit=10, channels=None):
         raise SystemExit('::error:: derived_fields: %d registry entr(y|ies) unreadable at %s - the guard cannot say '
                          'what it checked, so it cannot pass' % (len(bad), bad))
     ch = _channels_index(channels)
-    rows = stuck(prev_doc, doc, horizon_days=horizon_days, now=now, channels=ch)
+    rows = stuck(prev_doc, doc, horizon_days=horizon_days, now=now, channels=ch, kind_of=kind_of)
     print('derived fields: %d field(s) guarded by %d rule(s) | %d value(s) stayed behind their stamp'
           % (len({e['field'] for e in DERIVED_FIELDS}), len(DERIVED_FIELDS), len(rows)))
     for key, field, stamp, value, why in rows[:limit]:

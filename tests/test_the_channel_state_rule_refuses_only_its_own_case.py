@@ -41,5 +41,31 @@ class TheRuleStillCatchesWhatItWasBuiltFor(unittest.TestCase):
         self.assertEqual([], [r for r in rows if r[1] == 'channel_state'])
 
 
+    def test_the_kind_is_judged_against_the_url_not_against_the_old_row(self):
+        prev = {'matches': [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/match/1/a', 'source_kind': 'match_page'}}]}
+        cur = {'matches': [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/match/2/b', 'source_kind': 'match_page'}}]}
+        self.assertEqual([], [r for r in d.stuck(prev, cur, channels={}, kind_of=lambda u: 'match_page')
+                              if r[1].endswith('source_kind')])
+
+    def test_a_kind_the_url_does_not_imply_still_stops(self):
+        prev = {'matches': [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/match/1/a', 'source_kind': 'list_page'}}]}
+        cur = {'matches': [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/match/2/b', 'source_kind': 'list_page'}}]}
+        rows = [r for r in d.stuck(prev, cur, channels={}, kind_of=lambda u: 'match_page')
+                if r[1].endswith('source_kind')]
+        self.assertEqual(1, len(rows))
+
+    def test_with_no_kind_function_the_rule_still_uses_the_strict_comparison(self):
+        prev = {'matches': [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://a/1', 'source_kind': 'match_page'}}]}
+        cur = {'matches': [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://a/2', 'source_kind': 'match_page'}}]}
+        rows = [r for r in d.stuck(prev, cur, channels={}) if r[1].endswith('source_kind')]
+        self.assertEqual(1, len(rows))
+
+
 if __name__ == '__main__':
     unittest.main()

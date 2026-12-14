@@ -477,9 +477,26 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T10:56Z#4a0e6434#e00977047a#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='4a0e6434';
+const BUILD='2026-12-14T11:13Z#54a01aed#16f87c7f75#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='54a01aed';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
+// Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
+// tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
+// so 52 of them were served with no availability at all. The value is computed here for those rows only, from the
+// tick's own read clock, with the same 60 minutes the writer uses; tests/the_availability_rule_is_one_rule.test.mjs
+// holds the two to the same verdict on the same input, so a change to one without the other fails a test rather than
+// showing two answers on one screen.
+const AVAIL_STALE_MIN=60;
+function availabilityOf(readAtUtc,statusWord,nowMs){
+  const t=Date.parse(readAtUtc||''); const now=(typeof nowMs==='number'?nowMs:Date.now());
+  const st=String(statusWord||'').toUpperCase();
+  const FIN=['FT','AET','PEN','FINISHED','AWARDED','ABANDONED','CANCELLED','POSTPONED'];
+  if(!isFinite(t)) return {state:'not_available',ar:'مش متاحة',reason:'no_read_clock',read_age_min:null};
+  const age=Math.floor((now-t)/60000);
+  if(FIN.includes(st)) return {state:'finished',ar:'نتيجة نهائية',reason:null,read_age_min:age};
+  if(age>AVAIL_STALE_MIN) return {state:'not_available',ar:'مش متاحة',reason:'no_read_in_'+AVAIL_STALE_MIN+'_min',read_age_min:age};
+  return {state:'live',ar:'متاحة',reason:null,read_age_min:age};
+}
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
@@ -1142,7 +1159,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
            instead of being rebuilt from the fields this function happens to know. Two places computing one value is
            how the served document and the published file came to disagree about the same match - and it is how 26
            rows on the served match_live carried no availability while all 411 in the published file did. */
-        rows.push(Object.assign({},t,{match_key:k,ys_match_id:null,date:k.slice(0,10),kickoff_utc:ko,home_ar:nm,away_ar:aw,
+        const __avail=(t&&t.availability)||availabilityOf(t&&t.read_at_utc,(t&&t.status),now);
+        rows.push(Object.assign({},t,{availability:__avail,match_key:k,ys_match_id:null,date:k.slice(0,10),kickoff_utc:ko,home_ar:nm,away_ar:aw,
           competition_ar:c.competition||c.competition_ar||null,status:live?'live':(fin?'finished':(stw==='UNKNOWN'?'unknown':'scheduled')),
           status_note:dly?'delayed':((live||fin)?null:('source status: '+(t.status||'unknown'))),
           status_source_word:(t.status==null?null:String(t.status)),

@@ -59,10 +59,41 @@ def test_a_goal_with_no_side_is_not_published():
 def test_a_match_with_no_goals_has_no_key():
     d = tempfile.mkdtemp()
     _feed(d, '2026-12-06|12:30|e|f', [])
+    old, oldt = G.DETAILS, G.LIVE_TICKS
+    G.DETAILS, G.LIVE_TICKS = d, os.path.join(d, 'no_live_ticks.json')
+    try:
+        doc = G.build()
+    finally:
+        G.DETAILS, G.LIVE_TICKS = old, oldt
+    assert doc['goals'] == {}
+
+
+def test_a_penalty_the_source_calls_penalty_goal_is_a_pen():
+    d = tempfile.mkdtemp()
+    _feed(d, '2026-12-07|12:30|g|h', [{'minute': 20, 'team': 'home', 'type': 'penalty_goal', 'player_ar': 'س'}])
     old = G.DETAILS
     G.DETAILS = d
     try:
         doc = G.build()
     finally:
         G.DETAILS = old
-    assert doc['goals'] == {}
+    assert doc['goals']['2026-12-07|12:30|g|h'][0]['type'] == 'pen'
+
+
+def test_a_cancelled_goal_is_published_with_its_type_not_dropped():
+    import json as _json
+    d = tempfile.mkdtemp()
+    _feed(d, '2026-12-08|12:30|i|j', [{'minute': 21, 'team': 'away', 'type': 'goal', 'player_ar': 'ع'}])
+    ticks = os.path.join(d, 'live_ticks.json')
+    with open(ticks, 'w', encoding='utf-8') as fh:
+        _json.dump({'matches': {'2026-12-08|12:30|i|j': {'events': [
+            {'type': 'goal_disallowed', 'minute': 44, 'team': 'away'}]}}}, fh)
+    old_d, old_t = G.DETAILS, G.LIVE_TICKS
+    G.DETAILS, G.LIVE_TICKS = d, ticks
+    try:
+        doc = G.build()
+    finally:
+        G.DETAILS, G.LIVE_TICKS = old_d, old_t
+    gs = doc['goals']['2026-12-08|12:30|i|j']
+    assert [g['type'] for g in gs] == ['goal', 'disallowed']
+    assert gs[1]['player'] is None

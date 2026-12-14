@@ -27,8 +27,12 @@ ROOT = os.path.dirname(HERE)
 DETAILS = os.path.join(ROOT, 'match_details')
 OUT = os.path.join(ROOT, 'match_goals.json')
 
-TYPE_MAP = {'goal': 'goal', 'penalty': 'pen', 'pen': 'pen', 'own_goal': 'own', 'own': 'own',
+# Owner 2026-12-15 (parent 00:49 Cairo): the details feed says `penalty_goal` (87 of them), not `penalty`, so every
+# penalty was published as a plain goal and `pen` read zero on the served file. The spelling the source uses is the one
+# that has to be in the map.
+TYPE_MAP = {'goal': 'goal', 'penalty': 'pen', 'pen': 'pen', 'penalty_goal': 'pen', 'own_goal': 'own', 'own': 'own',
             'goal_disallowed': 'disallowed', 'disallowed': 'disallowed', 'cancelled': 'disallowed'}
+LIVE_TICKS = os.path.join(ROOT, 'live_ticks.json')
 
 
 def goals_of(detail):
@@ -48,6 +52,35 @@ def goals_of(detail):
                     'type': TYPE_MAP.get(str(g.get('type') or 'goal').strip().lower(), 'goal'),
                     'source': ('match_details' if name else None)})
     out.sort(key=lambda x: (x['minute'] is None, x['minute'] or 0))
+    return out
+
+
+def disallowed_from_live_ticks(path=None):
+    """The goals a source cancelled, which the details feed does not carry.
+
+    Owner 2026-12-15 (parent 00:49 Cairo): the served file had `disallowed` = 0 while live_ticks carried 14. A goal the
+    referee cancelled is still a thing somebody saw, so the screen draws it struck through - it is published with its
+    type, not dropped. These come off the worker's own event list, by match, minute and side.
+    """
+    path = path or LIVE_TICKS
+    out = {}
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (ValueError, OSError):
+        return out
+    for key, row in ((doc or {}).get('matches') or {}).items():
+        for e in ((row or {}).get('events') or []):
+            if not isinstance(e, dict) or str(e.get('type')) != 'goal_disallowed':
+                continue
+            team = str(e.get('team') or '').strip().lower()
+            if team not in ('home', 'away'):
+                continue
+            minute = e.get('minute')
+            if isinstance(minute, bool) or not isinstance(minute, int):
+                minute = None
+            out.setdefault(key, []).append({'minute': minute, 'team': team, 'player': None,
+                                            'type': 'disallowed', 'source': None})
     return out
 
 
@@ -74,6 +107,14 @@ def build(now=None):
         gs = goals_of(one)
         if gs:
             goals[key] = gs
+    # a cancelled goal the details feed does not carry is added, not merged away: same match, minute and side is the
+    # same goal, so an entry the page already stated is not duplicated
+    for key, extra in disallowed_from_live_ticks().items():
+        have = {(g['minute'], g['team'], g['type']) for g in goals.get(key, [])}
+        for g in extra:
+            if (g['minute'], g['team'], 'disallowed') not in have:
+                goals.setdefault(key, []).append(g)
+        goals[key].sort(key=lambda x: (x['minute'] is None, x['minute'] or 0))
     return {'schema': 1, 'generated_utc': now.isoformat().replace('+00:00', 'Z'), 'goals': goals}
 
 

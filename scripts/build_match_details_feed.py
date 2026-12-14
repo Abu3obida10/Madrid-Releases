@@ -5264,7 +5264,12 @@ def events_block(rec, events_doc):
             row = r
             break
     if row is None:
-        return None, 'no_events_row_for_this_fixture'
+        # 2026-12-14 (parent 13:58 Cairo): the sentence said «no events row», which reads as «this match has no
+        # events» while the document may carry four goals from the live lane. It names the file it is about and
+        # the read behind it, so a screen that prints it says which fact is missing.
+        return None, ('no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture '
+                      '(%d row(s) in the file, updated_at %s)'
+                      % (len(rows), (events_doc or {}).get('updated_at') or 'not stated'))
     events = [e for e in (row.get('events') or []) if isinstance(e, dict)]
     block = {
         'events': [{'type': e.get('type'), 'minute': e.get('minute'), 'side': e.get('team'),

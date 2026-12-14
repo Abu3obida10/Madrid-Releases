@@ -62,7 +62,13 @@ class EventsBlock(unittest.TestCase):
     def test_a_fixture_the_file_does_not_carry_publishes_nothing_and_says_so(self):
         block, why = feed.events_block(fixture(match_key='2026-12-10|18:00|ys:1|ys:2'), EVENTS)
         self.assertIsNone(block)
-        self.assertEqual(why, 'no_events_row_for_this_fixture')
+        # 2026-12-14 (parent 13:58 Cairo): the sentence named a fact about a file, not about the match, and a
+        # screen printing it said «no events» over a document that carries four goals. It names the file, its row
+        # count and its own read stamp now, so the reason says which fact is missing.
+        self.assertTrue(why.startswith('no_match_events_row_for_this_fixture: match_events.json carries no row'),
+                        why)
+        self.assertIn('row(s) in the file, updated_at', why)
+        self.assertIn(str(len(EVENTS['matches'])), why)
 
     def test_an_empty_event_list_is_published_as_the_fact_the_file_states(self):
         empty = {'updated_at': 'x', 'matches': [{'match_key': KEY, 'events': [], 'read_at_utc': 'y'}]}

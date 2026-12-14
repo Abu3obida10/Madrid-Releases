@@ -1,0 +1,43 @@
+name: ys-probe
+# One GET from a GitHub runner, so the question "does this runner get 200 from ysscores" is answered by a number in
+# a log instead of by a comment in a script. workflow_dispatch only: it is a probe, not a lane.
+#
+# The comment this replaces (scripts/build_match_scorers.py, 2026-12-14 09:20 Cairo) says ysscores answers 403 to
+# every egress that is not a browser, "measured from the worker, from a GitHub runner and from an unrelated sandbox".
+# Measured again on 2026-12-14 by reading the lanes' own output: channel_ys_layer.json carries 11 rows fetched from
+# ysscores match pages on 2026-12-14, the latest at 08:03:04Z, each with channel/commentator/stadium/referee read off
+# the page - and read-ys-match-pages completed successfully at 11:32:57Z, leaving 73 pages with a read_at_utc of
+# 11:36:51Z. Both ran on a GitHub runner. So the refusal is intermittent, not a property of the runner.
+on:
+  workflow_dispatch:
+    inputs:
+      ys_match_id:
+        description: 'ysscores match id to read (default: the Al Ahly 3-1 Petrol Asyut page of 2026-12-14)'
+        type: string
+        default: '5996785'
+      filgoal_id:
+        description: 'FilGoal match id to read (default 375963 = the same match)'
+        type: string
+        default: '375963'
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: One GET to ysscores, one to FilGoal, print what came back
+        run: |
+          set -uo pipefail
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          ID="${{ github.event.inputs.ys_match_id }}"
+          FID="${{ github.event.inputs.filgoal_id }}"
+          for URL in "https://www.ysscores.com/ar/match/$ID/x" "https://www.filgoal.com/matches/$FID"; do
+            OUT=$(curl -sSL -A "$UA" -o /tmp/page.html -w '%{http_code} %{size_download} %{url_effective}' --max-time 25 "$URL" || echo "curl-failed")
+            echo "URL       $URL"
+            echo "RESULT    $OUT"
+            echo "YSEVENTS  $(grep -c 'match-event-item' /tmp/page.html || true)"
+            echo "YSGOALS   $(grep -o 'event_name=\"هدف\"' /tmp/page.html | wc -l || true)"
+            echo "FGGOALS   $(grep -o 'alt=\"هدف\"' /tmp/page.html | wc -l || true)"
+            echo "CHALLENGE $(grep -c 'Just a moment' /tmp/page.html || true)"
+            echo "---"
+            sleep 3
+          done

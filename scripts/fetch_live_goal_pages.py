@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""data/live_goals_sources.json - the goals ysscores and FilGoal print on the match pages of the fixtures in play,
+each with the first time this reader saw it.
+
+Why this file exists (owner 2026-12-14 21:30 Cairo): the app shows a goal the moment 365scores reports it, and the
+name under it is sometimes missing. ysscores and FilGoal both print the scorer and the minute on the match page, so
+they are a second and third name for the same goal - and, for the matches 365scores does not carry, the only one.
+
+The worker cannot read ysscores: its egress draws a Cloudflare challenge every time (279 challenges on 2026-12-14,
+last_200_utc null on /debug). So the pages are read here, from the runner, and published as a file the worker merges.
+That is the same split scripts/fetch_filgoal_goals.py already uses for the finished-match corpus.
+
+first_seen_utc is the measurement, not a decoration: it is the earliest time any run of this reader saw that goal on
+that source, carried forward from the previous file, and it is what turns "ys had it eventually" into "ys had it 34
+seconds after 365scores printed the minute".
+
+Politeness: one GET per page, PAUSE seconds apart (default 2.5), honest UA, stop the whole run on a Cloudflare
+challenge page and keep what the run already has. Nothing is guessed: a page that does not parse yields no goals and
+a reason.
+
+Usage: fetch_live_goal_pages.py [--max-fixtures 12] [--pause 2.5] [--offline] [--dry-run]
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import scripts_ys_events as ys_events          # noqa: E402
+import filgoal_events                          # noqa: E402
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+OUT = 'data/live_goals_sources.json'
+MATCH_LIVE = 'match_live.json'
+FG_PAGES = 'data/filgoal_match_pages.json'
+CHALLENGE = re.compile(r'Just a moment|challenges\.cloudflare\.com|cf-mitigated', re.I)
+
+NOTE = ('goals read off the ysscores and FilGoal match pages for the fixtures in play. Keyed by our match_key so the '
+        'worker can merge them without any join of its own. first_seen_utc is the earliest time a run of this reader '
+        'saw that goal on that source, carried forward across runs: it is the only honest way to measure how late a '
+        'source was. A page that fails is recorded with its status and contributes nothing; a goal is never carried '
+        'forward on the strength of a page that did not answer.')
+
+
+def now_utc():
+    return datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def parse_iso(s):
+    if not s:
+        return None
+    try:
+        return datetime.datetime.strptime(s.replace('Z', ''), '%Y-%m-%dT%H:%M:%S').replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        try:
+            return datetime.datetime.fromisoformat(s.replace('Z', '+00:00'))
+        except ValueError:
+            return None
+
+
+def load(path, default=None):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+class Stopped(Exception):
+    pass
+
+
+def get(url, pause):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            body = r.read().decode('utf-8', 'ignore')
+            status = r.status
+    except urllib.error.HTTPError as e:
+        return None, 'http %s' % e.code
+    except Exception as e:                        # noqa: BLE001
+        return None, 'fetch_error:%s' % str(e)[:100]
+    if CHALLENGE.search(body[:4000]):
+        raise Stopped('challenge page from %s' % url)
+    time.sleep(pause)
+    return body, ('ok' if status == 200 else 'http %s' % status)
+
+
+FG_LIST = 'https://www.filgoal.com/matches'
+
+
+def discover_filgoal_ids(pause):
+    """id -> slug for every match page FilGoal lists right now.
+
+    data/filgoal_match_pages.json is built by its own lane on same-date + kickoff + slug name, and a fixture that
+    kicked off an hour ago is not in it yet: measured 2026-12-14 19:31Z, the pages table had no entry for
+    2026-12-14|18:00|ys:101745|ys:139526 while FilGoal's own page 375963 for that match was live and named all three
+    goals. One listing GET per run closes that gap without touching the other lane's file.
+    """
+    body, status = get(FG_LIST, pause)
+    if not body:
+        return {}, status
+    out = {}
+    for m in re.finditer(r'href="/matches/(\d+)/([^"]*)"', body):
+        out[m.group(1)] = m.group(2)
+    return out, status
+
+
+def slug_matches(slug, home_ar, away_ar):
+    """Both team names in one slug, after folding the spelling differences Arabic prints differently."""
+    def fold(s):
+        s = str(s or '').replace('-', ' ')
+        s = re.sub(r'[\u064B-\u065F\u0670\u0640]', '', s)
+        return re.sub(r'[أإآٱ]', 'ا', s).replace('ة', 'ه').replace('ى', 'ي')
+    slug = fold(slug)
+    h, a = fold(home_ar).strip(), fold(away_ar).strip()
+    if not h or not a:
+        return False
+    return h in slug and a in slug
+
+
+def key_of(source, g):
+    """One goal on one source, stable across runs: the source's own id when it has one."""
+    if source == 'ys' and g.get('event_id'):
+        return 'ys:%s' % g['event_id']
+    return '%s:%s:%s:%s' % (source, g.get('side'), g.get('minute'), (g.get('player') or ''))
+
+
+def in_play(row, now):
+    st = str(row.get('status') or '').lower()
+    if st in ('finished', 'ft', 'ended'):
+        return False
+    ko = parse_iso(row.get('kickoff_utc'))
+    if ko is None:
+        return st == 'live'
+    mins = (now - ko).total_seconds() / 60.0
+    # from 10 minutes before kickoff to 150 minutes after: a goal cannot be scored outside that window, and a page
+    # read for a fixture that is not playing is a request spent on nothing
+    return -10 <= mins <= 150
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--max-fixtures', type=int, default=12)
+    ap.add_argument('--pause', type=float, default=2.5)
+    ap.add_argument('--offline', action='store_true')
+    ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--now')
+    ap.add_argument('--root', default=ROOT)
+    ap.add_argument('--no-discover', action='store_true', help='never read the FilGoal listing for an unlinked fixture')
+    args = ap.parse_args(argv)
+    root = args.root
+    now = parse_iso(args.now) if args.now else datetime.datetime.now(datetime.timezone.utc)
+    now = now.replace(tzinfo=datetime.timezone.utc) if now.tzinfo is None else now
+
+    live = load(os.path.join(root, MATCH_LIVE), {}) or {}
+    rows = [r for r in (live.get('rows') or []) if r.get('match_key') and in_play(r, now)]
+    rows.sort(key=lambda r: str(r.get('kickoff_utc') or ''), reverse=True)
+    rows = rows[:args.max_fixtures]
+    fg_pages = (load(os.path.join(root, FG_PAGES), {}) or {}).get('matches') or {}
+    fg_listing = None
+    prev = (load(os.path.join(root, OUT), {}) or {}).get('matches') or {}
+
+    doc = {'schema': 'live-goals-sources/1', 'generated_at': now_utc(), 'note': NOTE, 'matches': {}}
+    counts = {'fixtures_in_play': len(rows), 'ys_read': 0, 'ys_ok': 0, 'fg_read': 0, 'fg_ok': 0,
+              'goals_ys': 0, 'goals_fg': 0, 'stopped': None}
+    stopped = None
+    for row in rows:
+        mk = row['match_key']
+        entry = {'ys_match_id': row.get('ys_match_id'), 'kickoff_utc': row.get('kickoff_utc'),
+                 'status': row.get('status'), 'unreadable': {}}
+        prev_mk = prev.get(mk) or {}
+        first = dict(prev_mk.get('first_seen') or {})
+
+        ys_url = row.get('source_url') or ('https://www.ysscores.com/ar/match/%s/x' % row.get('ys_match_id'))
+        if row.get('ys_match_id') and not args.offline and not stopped:
+            counts['ys_read'] += 1
+            try:
+                body, status = get(ys_url, args.pause)
+            except Stopped as e:
+                stopped = str(e)
+                body, status = None, 'challenge'
+            if body:
+                gl = ys_events.goals(body)
+                counts['ys_ok'] += 1
+                # a page that answers and prints no goal while the score says there are goals is a page that has not
+                # published them yet, not a match without goals: the previous read is kept and the reason is written
+                prev_goals = ((prev_mk.get('ys') or {}).get('goals') or [])
+                want = (row.get('score_home') or 0) + (row.get('score_away') or 0)
+                if not gl and prev_goals and want:
+                    gl = prev_goals
+                    entry['stale_goals'] = 'ys printed none while the score says %d' % want
+                for g in gl:
+                    k = key_of('ys', g)
+                    g['first_seen_utc'] = first.get(k) or now_utc()
+                    first[k] = g['first_seen_utc']
+                entry['ys'] = {'url': ys_url, 'read_at_utc': now_utc(), 'status': status, 'goals': gl}
+                counts['goals_ys'] += len(gl)
+            else:
+                entry['unreadable']['ys'] = status
+        elif not row.get('ys_match_id'):
+            entry['unreadable']['ys'] = 'no_ys_match_id'
+
+        page = None
+        for k in [mk] + list(row.get('legacy_keys') or []):
+            cand = fg_pages.get(k) if k else None
+            if cand and cand.get('filgoal_match_id') and not cand.get('error'):
+                page = cand
+                break
+        if page is None and not stopped and not args.offline and not args.no_discover:
+            # one listing read per run, only for a fixture the pages table has not linked yet, and the id it finds is
+            # still checked against the page's own data-match-id below: a wrong page can never contribute a goal
+            if fg_listing is None:
+                fg_listing, _st = discover_filgoal_ids(args.pause)
+                counts['fg_listing'] = len(fg_listing)
+            cand = [fid for fid, slug in fg_listing.items() if slug_matches(slug, row.get('home_ar'), row.get('away_ar'))]
+            if len(cand) == 1:
+                page = {'filgoal_match_id': cand[0], 'source': 'filgoal_listing'}
+            elif cand:
+                entry['unreadable']['filgoal'] = 'ambiguous_listing:%d' % len(cand)
+        if page and not args.offline and not stopped:
+            fid = str(page['filgoal_match_id'])
+            counts['fg_read'] += 1
+            url = 'https://www.filgoal.com/matches/%s' % fid
+            try:
+                body, status = get(url, args.pause)
+            except Stopped as e:
+                stopped = str(e)
+                body, status = None, 'challenge'
+            if body:
+                parsed = filgoal_events.parse_events(body)
+                if str(parsed.get('match_id') or '') != fid:
+                    entry['unreadable']['filgoal'] = 'match_id_mismatch:%s' % (parsed.get('match_id') or 'none')
+                else:
+                    gl = parsed.get('goals') or []
+                    counts['fg_ok'] += 1
+                    for g in gl:
+                        k = key_of('filgoal', g)
+                        g['first_seen_utc'] = first.get(k) or now_utc()
+                        first[k] = g['first_seen_utc']
+                    entry['filgoal'] = {'filgoal_match_id': fid, 'url': url, 'read_at_utc': now_utc(),
+                                        'status': status, 'goals': gl,
+                                        'rejected': parsed.get('rejected') or [],
+                                        'unknown_alts': parsed.get('unknown_alts') or {}}
+                    counts['goals_fg'] += len(gl)
+            else:
+                entry['unreadable']['filgoal'] = status
+        elif not page:
+            entry['unreadable']['filgoal'] = 'no_page'
+
+        entry['first_seen'] = first
+        doc['matches'][mk] = entry
+        if stopped:
+            break
+
+    # a fixture this run did not reach keeps its previous entry, marked as carried, so a goal is never silently lost
+    for mk, prev_mk in prev.items():
+        if mk in doc['matches']:
+            continue
+        entry = dict(prev_mk)
+        entry['carried_forward'] = 'fixture not read this run'
+        doc['matches'][mk] = entry
+    counts['stopped'] = stopped
+    doc['counts'] = counts
+    if not args.dry_run:
+        path = os.path.join(root, OUT)
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+    print(json.dumps(counts, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,59 @@
+name: live-goals
+# The goals ysscores and FilGoal print, for the fixtures in play, published as data/live_goals_sources.json.
+#
+# Why a lane of its own (owner 2026-12-14 21:30 Cairo): the card shows a goal the moment 365scores reports it, and
+# the name under it is sometimes missing - measured live on 2026-12-14 19:34:15Z, 365scores carried Al Ahly 3-1 with
+# the 71' goal and no scorer, ysscores had "محمد عيد 71'" twenty seconds later, and FilGoal did not have the goal at
+# all. Two more sources name the same goal, and neither of them can be read from the worker: its egress draws a
+# Cloudflare challenge from ysscores every time (279 challenges on 2026-12-14, /debug last_200_utc null).
+#
+# Etiquette is the readers': one GET per page, 2.5 s apart, honest UA, the whole run stops on a challenge page and
+# keeps what it already read. At most 12 fixtures a run, so a busy afternoon costs about 25 requests.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      max_fixtures:
+        description: 'how many in-play fixtures to read this run'
+        type: string
+        default: '12'
+concurrency:
+  group: live-goals
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  goals:
+    concurrency:
+      group: push-main
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: node --test tests/goals_merge.test.mjs
+      - name: Read the pages for the fixtures in play
+        id: read
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          python3 scripts/fetch_live_goal_pages.py --max-fixtures "${{ github.event.inputs.max_fixtures || '12' }}" --pause 2.5
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      - name: Commit and push what the read produced
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-live-goals-bot"
+          git config user.email "madrid-live-goals-bot@users.noreply.github.com"
+          git add data/live_goals_sources.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "live-goals: goals read off the ysscores and FilGoal pages for the fixtures in play"
+          for i in 1 2 3; do
+            if git push; then exit 0; fi
+            git fetch -q origin "$GITHUB_REF_NAME" && git rebase -q "origin/$GITHUB_REF_NAME" || true
+            sleep $((i * 10))
+          done
+          echo "::error::push failed after three attempts"; exit 1

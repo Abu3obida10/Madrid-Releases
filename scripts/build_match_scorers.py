@@ -287,13 +287,16 @@ def goals(page, include_disallowed=False):
 
 VERIFIED_IDS = os.path.join(ROOT, 'data', 'scorers_ys_ids_verified.json')
 PLAYER_NAMES_AR = os.path.join(ROOT, 'player_names_ar.json')
-# 2026-12-14 (parent 09:20 Cairo): ysscores answers 403 to every egress that is not a browser - measured from the
-# worker, from a GitHub runner and from an unrelated sandbox, on three different match ids - so the page this job
-# reads is unreadable, and the job recorded `no_page` and exited 0. Nine scheduled runs committed nothing and nothing
-# failed. 365scores' game detail answers 200 and carries the same events, so it becomes the fallback - only where the
-# page could not be read, never in place of a page that reads. The parent's conditions: the fallback may not touch a
-# row that already parses, a goal whose player is unknown carries player None with a readable reason, and every row
-# that came from the fallback says so.
+# 2026-12-14 (parent 21:35 Cairo, correcting the 09:20 note): the claim that ysscores answers 403 to every egress
+# that is not a browser is WRONG, and it was never measured here - it was written from a verbal account. The lanes'
+# own output on 2026-12-14 contradicts it: data/channel_ys_layer.json carries 11 rows read off ysscores match pages
+# that day, the latest fetched_at 08:03:04Z, each with channel, commentator, stadium and referee read off the page;
+# and the read-ys-match-pages lane completed successfully at 11:32:57Z, leaving data/ys_match_page.json with 73 pages
+# whose read_at_utc is 2026-12-14. Same path, same user agent, same runner class. The refusal is intermittent
+# (Cloudflare bot scoring), not a property of the runner. So the page stays the first read, and 365scores' game
+# detail stays the fallback for the runs where the page did not come back: it may not touch a row that already
+# parses, a goal whose player is unknown carries player None with a readable reason, and every row that came from
+# the fallback says so.
 FALLBACK_SUBTYPES = {'هدف ميداني': 'normal', 'ركلة جزاء': 'penalty', 'هدف في مرماه': 'own'}
 
 
@@ -1702,8 +1705,8 @@ def attach_repo_ids(doc, root=None, pages=None):
         row['ys_match_id'] = mid
         row['ys_match_id_source'] = src
         row['ys_match_id_note'] = ('2026-12-07: id confirmed from %s in this repo, which records it for this fixture; '
-                                   'the page itself was not opened here (ysscores answers 403 from the build sandbox), '
-                                   'so whether it returns events is unknown until the next fetch' % src)
+                                   'the page itself was not opened in this pass, so whether it returns events is '
+                                   'unknown until the next fetch' % src)
         counts['filled'] += 1
     return doc, counts
 

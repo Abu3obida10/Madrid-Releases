@@ -56,10 +56,23 @@ class PausedLane(unittest.TestCase):
         self.assertEqual((rows[0]['home_id'], rows[0]['away_id']), ('ys:1', 'ys:2'))
 
     def test_a_fixture_two_hours_away_writes_nothing(self):
+        # Owner 2026-12-14 (parent 12:34 Cairo): the paused branch now also stamps the file (data_as_of, one
+        # availability per row, stale_after_min) because it used to return before that ever ran and a quiet day left
+        # the file un-stamped for twenty-three hours. So the first paused run may rewrite the file once - but it must
+        # not add or remove a row, and a file that is already stamped must not be touched at all. Both halves are
+        # asserted, so the churn this test exists for is still caught.
+        import json as _json
         key, lane = self._root(120)
-        before = open(os.path.join(self.tmp, 'match_live.json')).read()
+        path = os.path.join(self.tmp, 'match_live.json')
+        before = _json.loads(open(path).read())
         self.assertEqual(self._run(lane), L.RC_PAUSED)
-        self.assertEqual(open(os.path.join(self.tmp, 'match_live.json')).read(), before)
+        after = _json.loads(open(path).read())
+        self.assertEqual([r.get('match_key') for r in before.get('rows') or []],
+                         [r.get('match_key') for r in after.get('rows') or []],
+                         'a paused run with nothing inside the hour adds and removes no row')
+        stamped = open(path).read()
+        self.assertEqual(self._run(lane), L.RC_PAUSED)
+        self.assertEqual(open(path).read(), stamped, 'a file that is already stamped is not rewritten')
 
 
 if __name__ == '__main__':

@@ -1862,7 +1862,8 @@ def main():
             # 06:00 fixture was never put in the file while nothing was live. The feed lives in the repo; a scratch root
             # that has no copy of it is not a reason to skip the work.
             _p = os.path.join(a.root, 'match_live.json')
-            if not os.path.exists(_p):
+            _owns_file = os.path.exists(_p)
+            if not _owns_file:
                 _p = os.path.join(_repo_root(), 'match_live.json')
             _live = json.load(open(_p, encoding='utf8'))
             _chp = os.path.join(a.root, 'match_channels.json')
@@ -1873,7 +1874,24 @@ def main():
             _added = preseed_upcoming(_live, _now, _ch)
             _dropped = drop_unfed_preseed(_live, _now)
             _reshaped = normalise_goal_shape(_live)
-            if _added or _dropped or _reshaped:
+            # Owner 2026-12-14 (parent 12:34 Cairo): this branch returned before stamp_availability ever ran, so on a
+            # day with nothing in play match_live.json was never re-stamped - data_as_of absent, no availability on a
+            # row, stale_after_h still the 24 hours it was published with, after two lane runs (measured 10:41Z on
+            # origin/main: 411 rows, rows_live absent, stale_after_h 24). A paused lane is exactly when a reader most
+            # needs to be told the file is old.
+            # It only writes when the stamp actually changes, and only to a file this root owns: a scratch root with no
+            # copy of the feed is not the publisher, and re-stamping the repo's file from it is how a test run wrote a
+            # published feed (caught by tests.test_live_ticks_stamp).
+            _stamp_fields = ('data_as_of', 'rows_live', 'rows_not_available', 'rows_finished', 'rows_upcoming',
+                             'stale_after_min')
+            _before_stamp = tuple(_live.get(f) for f in _stamp_fields)
+            stamp_availability(_live, _now)
+            _restamped = tuple(_live.get(f) for f in _stamp_fields) != _before_stamp
+            if _restamped and not _owns_file:
+                print('paused: the stamp is out of date and this root has no copy of match_live.json - not writing the '
+                      'repo file from here')
+                _restamped = False
+            if _added or _dropped or _reshaped or _restamped:
                 if _added or _dropped:
                     finish_rows(_live, a.root)
                 _live['updated_at'] = _now

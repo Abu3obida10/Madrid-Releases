@@ -11013,7 +11013,10 @@ def main(argv=None):
     summary['derived_stale_marked'] = derived_fields.mark(doc, _stuck)
     _recorded = derived_fields.read_record()
     derived_fields.stop_on_new(_stuck, _recorded)
-    summary['derived_stale_recorded'] = (derived_fields.record(doc, _stuck) or {}).get('count')
+    # Owner 2026-12-15 (parent 00:18 Cairo): a known field no longer stops the build, so a row stuck past three builds
+    # is named as an error instead of sitting there quietly. It names, it does not stop: one row may not hold 850.
+    summary['derived_stuck_too_long'] = len(derived_fields.report_long_stuck(_recorded, _stuck) or [])
+    summary['derived_stale_recorded'] = (derived_fields.record(doc, _stuck, recorded=_recorded) or {}).get('count')
     write_attempt(doc, nonnull(doc), False, path=CENTER)
     # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
     # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write

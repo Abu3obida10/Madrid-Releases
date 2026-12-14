@@ -123,3 +123,77 @@ rows carry a value equal to one of the two `ys:` ids in their own match key - a 
 68 has stats (39 `not_read`, 29 `fotmob_unreadable`), so removing those ids costs no numbers. The same rule reaches
 30 more unproven rows, 22 of which do have stats. Fix pending the cost being agreed; the ids are removed and
 `resolve_fotmob_ids.py` is left to prove them.
+
+## `goal_count_rows_checked` covers 317 of the 376 fixtures the centre has a list for
+
+Recorded 2026-12-14 (parent 09:40 Cairo), measured on the published `match_scorers.json` at commit `cb46454b6`:
+
+| number | value |
+|---|---|
+| fixtures `match_center.json` has finished with a scorer list | 376 |
+| fixtures present in `match_scorers.json` | 359 |
+| fixtures missing from the file altogether | 17 |
+| rows the file says it checked (`goal_count_rows_checked`) | 317 |
+| rows present but carrying no `goal_count_state` | 42 |
+
+So the ratio the file publishes as `goal_count_ratio` (0.9401) is measured over 317 of 376 fixtures, and the 59
+missing ones are not a random 59: 17 are not in the file at all and 42 are in it with no state. A reader takes 0.94
+as "94% of finished fixtures agree with the score"; the truth over the population the counter names is 348/376 =
+0.926 (the 2026-12-14 rebuild, which checks all 376). The defect is in the published file, not in the counter's
+arithmetic.
+
+**Are the 17 new or old?** (parent 09:41 Cairo) All 17 are dated **2026-12-13** - the day the published file froze
+at `2026-12-13T14:10:36Z`. They are not fixtures that slipped through a check; they are every fixture that finished
+after the file stopped being written, which means **the gap grows by one day's fixtures for every day the scorer lane
+stays frozen**, and a ratio published from that file decays on its own. The 42 rows that are present without a
+`goal_count_state` are spread differently - 2026-12-06 (1), 12-07 (11), 12-10 (26), 12-11 (2), 12-13 (2) - so those
+are rows that were written and never measured, a separate shape from rows that were never written.
+
+`tests/test_match_scorers.py::test_the_card_keeps_its_named_goals` now asserts that the population the test measures
+equals `goal_count_rows_checked`, which is what caught this: it is red on the file as committed and green on a full
+rebuild. Fixing it means the file has to be rebuilt and republished by the lane that owns it, not edited by hand.
+
+## 52 teams no fixture can anchor, and the route that would close them is refused
+
+Recorded and closed 2026-12-14 (parent 09:44 Cairo). The 365 crosswalk carries 514 pairs after 121 learned from the
+fixtures themselves; 52 teams a fixture needs are still not in it, on **26 fixtures** (each team appears in exactly
+one), and every one of those fixtures has **both** teams unknown - so there is no known side to anchor the game on,
+which is the only route that does not touch a name.
+
+The parent's decision: **do not match a team by name.** A name match is what returned another club's fixture before,
+and a missing match is better than a wrong one. The 26 fixtures stay without goals until a source carries a
+competitor id for one of these teams.
+
+The teams, with the number of fixtures each appears in (all 1):
+
+آرارات أرمينيا (866109), أمريكا (6713), الإفريقي (102102), بارنسلي (8283), بافوس (2137), بالوسيور (1693), بران (8468),
+بليموث أرجايل (8401), بنوم بنه (202520), بوراك (10116), بورتون ألبيون (9792), تامبينس (67386), تشيلتنهام (8680),
+ثون (10191), جامايكا (5806), جوهور دار التعظيم (165228), جينت (9991), دايجون هانا سيتزن (133900), سالزبورج (10013),
+سبارتا براغ (10247), سبورتنج براجا (10264), سسكا صوفيا (10144), سفاي راينج (542025), سيلتك (9925), سيول (92630),
+شانغهاي (6628), شروسبري تاون (9896), شيسترفيلد (9786), غانغون (164734), فيرينتسفاروشي (8222), كاستيون (10279),
+كرايوفا (480286), كرو ألكساندرا (9784), كوبنهاغن (8391), كولتورال (1753), كيرات (8037), لوجانو (7896),
+ليخ بوزنان (2182), ليغانيس (7854), لينكولن ريد (545012), ماتشيدا زيلفيا (194011), ملبورن (6230), ميالبي (8127),
+ميتييلاند (8113), ميرانديس (4032), نوردشيلاند (10202), نيقوسيا (8044), نيميجين (8464), هارتس (9860),
+هايدوك سبليت (10154), ويغان أثليتيك (8528), يانغ أفريكانز (165084).
+
+## Channel conflicts: two open, and the field the app actually reads
+
+Recorded 2026-12-14 (parent 09:44 Cairo) from the served `match_channels.json` (`updated 2026-12-14T07:03:59Z`,
+1,207 matches, 1,550 broadcast entries, `conflicts: 6`). The six are not six wrong values on screen - four are closed
+by a two-source majority and two are open, both about a **commentator**, not a channel:
+
+| fixture | state | what disagrees |
+|---|---|---|
+| Talaea El Gaish v Ittihad Alexandria (2026-12-03) | **open** | Goal.com: أحمد حمدي on ON Sport; ysscores: أيمن الكاشف on ON Sport. Both single-source, both kept |
+| 1. FC Kaiserslautern v SC Freiburg (2026-12-02 17:00) | **open** | ys names أحمد الخير; the user-supplied X image names أحمد الحامد on the same channel number |
+| Al Hilal v Horoya | resolved: 2-source | beIN 5 (2 sources) vs beIN 6 (1) |
+| Inter v Genoa (2026-12-01) | resolved: 2-source | commentator: غازي العمري vs محمد أبو كبده |
+| Toulouse v Paris Saint-Germain (2026-12-04) | resolved: 2-source | beIN SPORTS 1 (2 sources) vs beIN SPORTS 2 (1) |
+| Mouloudia Alger v Zamalek (2026-12-04) | resolved | beIN SPORTS 2; the beIN-1 cluster was one copied lineage |
+
+**The field the app reads for a channel name is not on this file.** `data/app_readers.json` records
+`match_channels.json` in `_not_in_the_tree_checked` (230 files the app tree does not mention), and the file the
+launcher reads for channels is `channels_frequencies.json` (`ChannelsBook.kt:21`), whose name field is `channel_ar` -
+present on **337 of 340** channels. The three without it are `saudisport1`, `saudisport2`, `saudisport3`. So the
+missing `display_ar` on `match_channels.json` broadcasts is not a screen defect; a missing `channel_ar` on those three
+is, and it is three rows, not 1,550.

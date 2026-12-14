@@ -56,16 +56,41 @@ class TheBlockIsBuiltFromTheRows365States(unittest.TestCase):
                 if n.endswith('.json') and n != 'index.json']
         self.assertTrue(docs)
         built = 0
+        needing = 0
+        unnamed_sides = []
         for path in docs:
             with open(path, encoding='utf-8') as f:
                 d = json.load(f)
             before = sum(len(((d.get('players') or {}).get(s) or {}).get('stars') or []) for s in ('home', 'away'))
+            # 2026-12-14: this asserted `built > 0` over the served documents, and measured 0 on all 1,264 of them
+            # because every one already carries its stars block - 1,556 sides populated - so the fallback had no
+            # side to fill. The assertion was measuring "the fallback ran" against a corpus that never needs it.
+            # What it asserts now is the real invariant: the fallback builds exactly the sides that have no block
+            # AND carry 365 numbers, and none of the others.
+            for side in ('home', 'away'):
+                has = ((d.get('players') or {}).get(side) or {}).get('stars') or []
+                stats_rows = (((d.get('player_stats') or {}).get(side) or {}).get('rows') or [])
+                lineup_rows = (((d.get('lineups') or {}).get(side) or {}).get('rows') or [])
+                named = any((x or {}).get('name_ar') for x in stats_rows + lineup_rows)
+                if not has and named:
+                    needing += 1
+                elif not has and (stats_rows or lineup_rows) and not named:
+                    unnamed_sides.append((path, side, d))
             built += b.star_block_from_365(d)['rows']
+            # measured 2026-12-14: one side (2026_12_10_13_00_ys_6585_ys_1068865, away) carries 15 stat rows and no
+            # Arabic name on any of them. The block is refused on purpose - no Latin on the screen - and the reason
+            # left on that side says the rows are there and the names are not, instead of claiming the source
+            # published nothing. Checked after the call, because that is what writes the reason.
+            for _p, _s, _d in unnamed_sides:
+                if _d is d:
+                    self.assertEqual((((_d.get('players') or {}).get(_s)) or {}).get('stars_source'),
+                                     b.STARS_SOURCE_UNNAMED, _p)
             after = sum(len(((d.get('players') or {}).get(s) or {}).get('stars') or []) for s in ('home', 'away'))
             self.assertGreaterEqual(after, before, path)
             for side in ('home', 'away'):
                 self.assertTrue(((d.get('players') or {}).get(side) or {}).get('stars_source'), path)
-        self.assertGreater(built, 0, 'no row was built anywhere, so this proves nothing')
+        self.assertEqual(built, needing, 'the fallback built %d block(s) where %d side(s) have no stars and carry '
+                                        '365 numbers' % (built, needing))
 
 
 if __name__ == '__main__':

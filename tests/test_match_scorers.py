@@ -354,9 +354,34 @@ class PublishedFile(unittest.TestCase):
         for r in self.rows:
             if r.get('goal_count_state') is not None:
                 self.assertIn(r['goal_count_state'], ('count_matches_score', 'count_mismatch'), r.get('match_key'))
-        ratio = (exact / total) if total else None
+        # 2026-12-14 (parent 09:34 Cairo): this compared the flag against a DIFFERENT question. The population is
+        # the same on both sides - measured today: 376 rows checked and 376 centre fixtures finished with a scorer
+        # list, with none in either direction - but the numerator is not. The file's counter asks "does the list
+        # THIS FILE publishes add up to the centre's score" (348/376 = 0.926); the loop above asks "does the CENTRE's
+        # own list add up to the centre's score" (298/376 = 0.793), and the gap is a vocabulary, not a defect: the
+        # centre types its entries `goal`/`penalty_goal`/`own_goal` and this builder types the ones it publishes
+        # `normal`/`penalty`/`own`, so `counts_as_a_goal` accepts the centre's and `goal_count` counts only the
+        # builder's three. One flag, two questions, and the flag belongs to the file's own question - so that is the
+        # one recomputed here. The centre-side number above stays as its own measurement, under its own name.
+        self.assertEqual(total, counts['goal_count_rows_checked'],
+                         'the ratchet measured %d fixture(s) and the file says it checked %d: the population moved'
+                         % (total, counts['goal_count_rows_checked']))
+        from build_match_scorers import goal_count
+        exact_rows = total_rows = 0
+        for r in self.rows:
+            if r.get('goal_count_state') is None:
+                continue
+            total_rows += 1
+            sc = r.get('score_from_centre') or []
+            lst = r.get('scorers') or []
+            if len(sc) == 2 and [goal_count(lst, 'home'), goal_count(lst, 'away')] == sc:
+                exact_rows += 1
+        ratio = (exact_rows / total_rows) if total_rows else None
+        self.assertEqual(counts['goal_count_matched_rows'], exact_rows,
+                         'the file says %r rows match and its own rows count %r'
+                         % (counts['goal_count_matched_rows'], exact_rows))
         self.assertEqual(counts['coverage_below_floor'], bool(ratio is not None and ratio < FLOOR),
-                         'coverage_below_floor says %r while this run measured %r against %r'
+                         'coverage_below_floor says %r while the published lists measure %r against %r'
                          % (counts['coverage_below_floor'], ratio, FLOOR))
 
 

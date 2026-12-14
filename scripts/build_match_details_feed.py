@@ -1431,6 +1431,8 @@ STAR_PHOTO_FROM_LINEUP = '365scores lineup row (same document, same squad, match
 
 STARS_FROM_365_STATS = '365scores game endpoint, player_stats rows'
 STARS_FROM_365_LINEUP = '365scores game endpoint, lineup rows'
+STARS_SOURCE_UNNAMED = ('365scores published rows for this side and not one of them carries a name, so no block '
+                        'is published rather than a block of unnamed rows')
 STARS_SOURCE_ABSENT = ('no source carried this fixture: the block has no rows and 365scores published neither '
                        'player_stats nor a lineup for it')
 
@@ -1500,8 +1502,15 @@ def star_block_from_365(doc):
             block['stars_source'] = source
             built += len(rows)
         else:
-            block['stars_source'] = STARS_SOURCE_ABSENT
-            absent['players.%s.stars' % side] = STARS_SOURCE_ABSENT
+            # 2026-12-14: a side 365 DID publish numbers for, with no Arabic name on any row, was told
+            # "365scores published neither player_stats nor a lineup" - a sentence that is false about the source
+            # and hides the one thing worth knowing: the numbers are there and the names are not. Measured on the
+            # served set: one side (match_details/2026_12_10_13_00_ys_6585_ys_1068865.json, away) carries 15 stat
+            # rows and not one `name_ar`. The reason says that now.
+            _rows_365 = len(((stats.get(side) or {}).get('rows') or [])) + len(((lineups.get(side) or {}).get('rows') or []))
+            _why = STARS_SOURCE_UNNAMED if _rows_365 else STARS_SOURCE_ABSENT
+            block['stars_source'] = _why
+            absent['players.%s.stars' % side] = _why
     return {'rows': built, 'sides': built}
 
 

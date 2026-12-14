@@ -119,6 +119,13 @@ def game_ids(centre=None, ticks=None):
             centre = json.load(open(CENTRE, encoding='utf-8'))
         except Exception:                  # noqa: BLE001 - no centre, nothing to resolve
             centre = {}
+    try:
+        resolved = json.load(open(RESOLVED_365_IDS, encoding='utf-8'))
+    except Exception:                      # noqa: BLE001 - no resolved map, nothing extra
+        resolved = {}
+    for k, v in (resolved.get('games') or {}).items():
+        if (v or {}).get('game_id'):
+            out[k] = str(v['game_id'])
     for m in (centre or {}).get('matches') or []:
         key = m.get('match_key')
         hit = re.search(r'[?&]gameId=(\d+)', m.get('source_url') or '')
@@ -279,6 +286,463 @@ def goals(page, include_disallowed=False):
 
 
 VERIFIED_IDS = os.path.join(ROOT, 'data', 'scorers_ys_ids_verified.json')
+PLAYER_NAMES_AR = os.path.join(ROOT, 'player_names_ar.json')
+# 2026-12-14 (parent 09:20 Cairo): ysscores answers 403 to every egress that is not a browser - measured from the
+# worker, from a GitHub runner and from an unrelated sandbox, on three different match ids - so the page this job
+# reads is unreadable, and the job recorded `no_page` and exited 0. Nine scheduled runs committed nothing and nothing
+# failed. 365scores' game detail answers 200 and carries the same events, so it becomes the fallback - only where the
+# page could not be read, never in place of a page that reads. The parent's conditions: the fallback may not touch a
+# row that already parses, a goal whose player is unknown carries player None with a readable reason, and every row
+# that came from the fallback says so.
+FALLBACK_SUBTYPES = {'هدف ميداني': 'normal', 'ركلة جزاء': 'penalty', 'هدف في مرماه': 'own'}
+
+
+CROSSWALK = os.path.join(ROOT, 'ys_365_crosswalk.json')
+RESOLVED_365_IDS = os.path.join(ROOT, 'data', 'scorers_365_ids.json')
+ALLSCORES_365 = ('https://webws.365scores.com/web/games/allscores/'
+                 '?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1'
+                 '&startDate=%s&endDate=%s')
+# 2026-12-14 (parent 09:23 Cairo): the fallback is only as good as the map from our fixtures to 365's game ids, and
+# game_ids() knew 16 of them. This resolves the rest from 365's own day listing by ID, never by name: the two
+# ys team ids go through ys_365_crosswalk.json to 365 competitor ids, and the fixture has to be the one game in that
+# day whose home and away competitor ids are exactly those two and whose start time is inside this window of the
+# kickoff the key already carries. Exactly one match or nothing - zero and more than one are both written down as a
+# reason. A wrong goal on the wrong match is worse than a missing row.
+KICKOFF_WINDOW_MIN = 15
+
+
+def crosswalk_pairs(path=None):
+    """{ys team id: 365 competitor id} from this repo's own crosswalk - id to id, no names."""
+    try:
+        d = json.load(open(path or CROSSWALK, encoding='utf-8'))
+    except Exception:                      # noqa: BLE001 - no crosswalk, nothing resolves
+        return {}
+    out = {}
+    for pair in d.get('pairs') or []:
+        ys, c = (pair or {}).get('ys_id'), (pair or {}).get('c365')
+        if ys and c:
+            # the crosswalk keys are `ys:10003` and a match key's parts are bare ids: normalise once, here, so the
+            # lookup cannot silently miss every team - measured 2026-12-14: with the prefix left on, all 431 team ids
+            # in match_scorers missed a 393-pair crosswalk and every fixture came back "no 365 competitor".
+            out[str(ys).split(':', 1)[-1]] = str(c)
+    # 2026-12-14 (parent 09:29 Cairo): a team the file above does not hold is learned from a fixture whose other
+    # team it does, by competitor id and kickoff - scripts/learn_365_team_ids.py writes those pairs, each with the
+    # fixture it came from. They are read here rather than merged into ys_365_crosswalk.json so the repo's own map
+    # stays what a person wrote and every learned pair keeps its evidence beside it.
+    try:
+        learned = json.load(open(os.path.join(ROOT, 'data', 'team_pairs_learned.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        learned = {}
+    for pair in learned.get('pairs') or []:
+        ys, c = (pair or {}).get('ys_id'), (pair or {}).get('c365')
+        if ys and c:
+            out.setdefault(str(ys).split(':', 1)[-1], str(c))
+    return out
+
+
+def latin_name_field(doc):
+    """Give every entry that already carries a Latin name the `player_name_latin` field, once, from one place.
+
+    2026-12-14 (parent 09:40 Cairo): `move_latin_names` has been writing `name_latin` since 2026-12-08, and a row it
+    moved in an earlier build has no Arabic left to move again - so the newer field the app reads would stay empty on
+    exactly the rows that need it. The older spelling stays where it is; this fills the field the pairing names.
+    """
+    filled = 0
+    for row in doc.get('rows') or []:
+        for e in row.get('scorers') or []:
+            if (e.get('player_name_latin') or '').strip():
+                continue
+            latin = (e.get('name_latin') or '').strip()
+            if not latin:
+                continue
+            e['player_name_latin'] = latin
+            e['player_name_lang'] = 'latin'
+            e['player_name_latin_source'] = e.get('player_name_latin_source') or 'the source that printed the goal'
+            filled += 1
+    return filled
+
+
+def apply_unnamed_goal_names(doc, path=None, now=None):
+    """Fill a goal's player name from a map built by scripts/name_the_unnamed_goals.py, and say where it came from.
+
+    Owner 2026-12-14 (parent 09:34 Cairo): a published goal with no player name is a tab missing a row. The centre
+    prints the goal without the scorer, and 365 prints the scorer for the same goal by player id; the map holds those
+    pairs with the game and the athlete url they came from. Nothing is guessed here: an entry the map does not hold
+    keeps its empty name and its reason.
+    """
+    try:
+        data = json.load(open(path or os.path.join(ROOT, 'data', 'unnamed_goal_names.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'filled': 0, 'left_null': 0}
+    by = {}
+    for e in data.get('entries') or []:
+        k = (e.get('match_key'), e.get('minute'), e.get('side'))
+        if k[0] and e.get('name_ar'):
+            by[k] = e
+    filled = left = 0
+    for row in doc.get('rows') or []:
+        for g in row.get('scorers') or []:
+            if (g.get('player_name_ar') or '').strip():
+                continue
+            hit = by.get((row.get('match_key'), g.get('minute'), g.get('side')))
+            if not hit:
+                left += 1
+                continue
+            g['player_365_id'] = hit.get('player_365_id')
+            g['player_id'] = hit.get('player_365_id')
+            g['name_source'] = hit.get('named_from') == 'game_members' and \
+                '365scores game members, by player id' or '365scores athlete, by player id'
+            g['name_source_url'] = hit.get('source_url')
+            if (hit.get('name_script') or 'arabic') == 'latin':
+                # the parent's call, 2026-12-14: a Latin name is what the source says, and a goal with a Latin player
+                # beats a goal with no player. It goes in the Latin field, never in the Arabic one.
+                g['player_name_latin'] = hit['name_ar']
+                g['player_name_lang'] = 'latin'
+                g['player_name_ar'] = None
+                g['name_reason'] = 'named from the 365 game event by player id; the source prints this name in Latin'
+            else:
+                g['player_name_ar'] = hit['name_ar']
+                g['player_name_lang'] = 'arabic'
+                g['name_reason'] = 'named from the 365 game event by player id'
+            filled += 1
+    return {'filled': filled, 'left_null': left}
+
+
+def reevaluate_holds(doc, centre, now=None):
+    """Re-run the comparison behind every needs_review hold against the evidence that exists now.
+
+    Owner 2026-12-14 (parent 09:30 Cairo). Measured that morning: 23 rows carried a hold dated before today, and one
+    of them - 2026-12-08|20:00|ys:8658|ys:9817 - was held on 2026-12-09 because the centre's list read 2-3 against a
+    3-3 score, while the 365 list for the same fixture reads 3-3 at 5', 42', 71' / 53', 62', 79'. The hold outlived
+    the evidence, and no job walks that queue.
+
+    A hold is cleared only when BOTH hold: the per-side counts equal the centre's score, and the two lists agree goal
+    for goal (minute and side). A count that agrees with a list that does not stays held, and the reason names both
+    lists. Clearing writes review_cleared_at and review_cleared_evidence; a row cleared where the centre carried no
+    goals at all is single-source and every entry says so.
+    """
+    by_key = {}
+    for m in (centre or {}).get('matches') or []:
+        k = (m or {}).get('match_key')
+        if k:
+            by_key[k] = m
+    out = {'cleared': 0, 'still_held': 0, 'cleared_with_centre_list': 0, 'cleared_365_only': 0,
+           'still_held_without_365_list': 0}
+    for row in doc.get('rows') or []:
+        if row.get('scorers_state') != 'needs_review':
+            continue
+        key = row.get('match_key')
+        src = [g for g in (row.get('scorers_365') or []) if isinstance(g, dict)]
+        score = row.get('final_score') or [None, None]
+        h, a = (score + [None, None])[:2]
+        m = by_key.get(key)
+        got = centre_scorer_rows(m, h, a) if (m and isinstance(h, int) and isinstance(a, int)) else \
+            {'rows': [], 'state': 'not_parsed', 'note': 'no centre row for this fixture'}
+        crows = [g for g in (got.get('rows') or []) if isinstance(g, dict)]
+        minutes = lambda goals: sorted((g.get('minute'), g.get('side')) for g in goals)
+        counts_ok = bool(src) and isinstance(h, int) and isinstance(a, int) and \
+            sum(1 for g in src if g.get('side') == 'home') == h and \
+            sum(1 for g in src if g.get('side') == 'away') == a
+        if counts_ok and crows and minutes(src) == minutes(crows):
+            row['scorers'] = crows
+            row['scorers_state'] = 'parsed'
+            row['scorers_source'] = 'match_center+365scores'
+            row['review_cleared_at'] = now or _utc_now()
+            row['review_cleared_evidence'] = 'centre list and 365 list agree on every minute and side, and both add up to the score'
+            row['note'] = 'hold cleared: %s' % row['review_cleared_evidence']
+            out['cleared'] += 1
+            out['cleared_with_centre_list'] += 1
+        elif counts_ok and not crows:
+            # the centre carries no goals for this fixture, so there is nothing to agree with: the list is one
+            # source's, and it says so on every entry
+            row['scorers'] = [{'player_name_ar': g.get('player_name_ar'), 'side': g.get('side'),
+                               'minute': g.get('minute'), 'added': None, 'type': g.get('type') or 'normal',
+                               'photo': None, 'assist_ar': None, 'state': 'single_source_365scores',
+                               'unverified': False,
+                               **({'name_reason': g['name_reason']} if g.get('name_reason') else {})} for g in src]
+            row['scorers_state'] = 'parsed'
+            row['scorers_source'] = '365scores'
+            row['review_cleared_at'] = now or _utc_now()
+            row['review_cleared_evidence'] = 'the centre carries no goal list; the 365 list adds up to the score'
+            row['note'] = 'hold cleared: %s' % row['review_cleared_evidence']
+            out['cleared'] += 1
+            out['cleared_365_only'] += 1
+        else:
+            row['review_rechecked_at'] = now or _utc_now()
+            if src:
+                row['note'] = ('still held at %s: centre %s vs 365 %s' % (
+                    row['review_rechecked_at'],
+                    '[%s]' % ', '.join('%s %s' % (g.get('minute'), g.get('side')[0]) for g in crows) if crows else 'no list',
+                    '[%s]' % ', '.join('%s %s' % (g.get('minute'), g.get('side')[0]) for g in src)))
+            else:
+                # 2026-12-14 (parent 09:30 Cairo): a hold whose comparison could not run must say so. Sixteen rows
+                # were re-stamped here with the note they were given the day they were seeded, which reads like a
+                # verdict that was checked. It was not: there is no 365 list on the row, so there is nothing to
+                # compare the centre against, and the reason has to name that instead of keeping the old sentence.
+                row['note'] = ('still held at %s: no 365 list is stored for this fixture, so the centre %s cannot be '
+                               'compared against anything; it needs a page read, not a person' % (
+                                   row['review_rechecked_at'],
+                                   '[%s]' % ', '.join('%s %s' % (g.get('minute'), g.get('side')[0]) for g in crows)
+                                   if crows else 'carries no list either'))
+                out['still_held_without_365_list'] = out.get('still_held_without_365_list', 0) + 1
+            out['still_held'] += 1
+    return out
+
+
+def fallback_goals(row, key, gids, fetch, get, pace, budget, stats):
+    """The goals for one fixture from 365scores, or [] when there is no game id or nothing came back.
+
+    Marks the row so the file itself says where the goals came from. The page path never reaches here unless it
+    produced nothing, and a row that parses is never rewritten by it.
+    """
+    gid = (row or {}).get('game_365_id') or (gids or {}).get(key)
+    if not gid:
+        return []
+    payload = fetch(REASON_URL % gid) if fetch else get(REASON_URL % gid, pace, budget, stats=stats)
+    goals_out = goals_from_365(payload) if payload else []
+    if goals_out:
+        row['fallback'] = '365'
+        row['fallback_reason'] = 'ys_page_unreadable'
+        # 2026-12-14 (parent 09:30 Cairo): the hold on a row may only be cleared against the list the other source
+        # actually printed, so that list is written down on the row instead of living only inside this run. The
+        # clearing rule then compares centre list vs this one, and a reason can name both by name rather than by count.
+        row['scorers_365'] = [{'minute': g.get('minute'), 'side': g.get('side'), 'type': g.get('type'),
+                               'player_name_ar': g.get('player'), 'name_reason': g.get('name_reason')}
+                              for g in goals_out]
+        stats['fallback_365'] = stats.get('fallback_365', 0) + 1
+    return goals_out
+
+
+def _key_parts(key):
+    """(date, 'HH:MM', home ys id, away ys id) out of a `date|time|ys:h|ys:a` key, or None."""
+    parts = str(key or '').split('|')
+    if len(parts) < 4 or not parts[2].startswith('ys:') or not parts[3].startswith('ys:'):
+        return None
+    return parts[0], parts[1], parts[2].split(':', 1)[1], parts[3].split(':', 1)[1]
+
+
+def resolve_game_ids(keys, json_fetch=None, pairs=None, path=None):
+    """{match_key: {game_id, resolved_at, source, kickoff_utc}} plus {match_key: reason} for the ones that did not.
+
+    json_fetch(url) -> the decoded day listing, or None. Injected in tests; on a run it is the real request.
+    """
+    pairs = crosswalk_pairs() if pairs is None else pairs
+    out, why = {}, {}
+    by_date = {}
+    for key in keys:
+        parts = _key_parts(key)
+        if not parts:
+            why[key] = 'key_carries_no_ys_pair'
+            continue
+        date, hhmm, home, away = parts
+        if home not in pairs or away not in pairs:
+            why[key] = 'no_365_competitor_for_a_team'
+            continue
+        by_date.setdefault(date, []).append((key, hhmm, pairs[home], pairs[away]))
+    for date, wanted in sorted(by_date.items()):
+        # The listing is indexed by the LOCAL day (the endpoint is asked for Africa/Cairo) and the key's date is UTC,
+        # so a fixture at 22:30Z is on the next local day and one at 00:30Z is on the same local day at 02:30. Measured
+        # 2026-12-14: asking for the key's own date alone left 19 of 32 fixtures "no fixture at this kickoff". The
+        # three days around it are read and the kickoff window still decides - the window is what matches, not the day.
+        games, _seen_ids = [], set()
+        for shift in (-1, 0, 1):
+            d2 = dt.date.fromisoformat(date) + dt.timedelta(days=shift)
+            # dd/mm/yyyy, the shape this endpoint takes - scripts/backfill_scores.py has read it this way since it was
+            # written. Measured 2026-12-14: an ISO date is not rejected, it is ignored, and every date answers the same
+            # 118-game list, which is how 32 fixtures came back "no fixture at this kickoff" with a straight face.
+            ds = '%02d/%02d/%04d' % (d2.day, d2.month, d2.year)
+            listing = json_fetch(ALLSCORES_365 % (ds, ds)) if json_fetch else None
+            # the three listings overlap at their edges, and the same game must not be counted twice: a fixture that
+            # appears in two of the three days would otherwise read as "more than one fixture matched".
+            for _g in (listing or {}).get('games') or []:
+                if _g.get('id') not in _seen_ids:
+                    _seen_ids.add(_g.get('id'))
+                    games.append(_g)
+        if not games:
+            for key, _hhmm, _h, _a in wanted:
+                why[key] = 'no_day_listing_from_365'
+            continue
+        for key, hhmm, ch, ca in wanted:
+            ko = '%sT%s:00+00:00' % (date, hhmm)
+            ko_ts = _ts(ko)
+            hits = []
+            for g in games:
+                gh = str((g.get('homeCompetitor') or {}).get('id') or '')
+                ga = str((g.get('awayCompetitor') or {}).get('id') or '')
+                if gh != ch or ga != ca:
+                    continue
+                st = _ts(g.get('startTime'))
+                if ko_ts is None or st is None or abs(st - ko_ts) > KICKOFF_WINDOW_MIN * 60:
+                    continue
+                hits.append(g)
+            if len(hits) == 1:
+                out[key] = {'game_id': str(hits[0].get('id')), 'kickoff_utc': ko,
+                            'resolved_at': _utc_now(), 'source': '365 webws /web/games/allscores/ by competitor id'}
+            elif not hits:
+                why[key] = 'no_fixture_with_these_two_teams_at_this_kickoff'
+            else:
+                why[key] = 'more_than_one_fixture_matched'
+    return out, why
+
+
+def _games_near(date, json_fetch):
+    """Every game 365 lists on the local day, plus the days either side of it, deduped by game id."""
+    games, seen = [], set()
+    for shift in (-1, 0, 1):
+        d2 = dt.date.fromisoformat(date) + dt.timedelta(days=shift)
+        ds = '%02d/%02d/%04d' % (d2.day, d2.month, d2.year)
+        listing = json_fetch(ALLSCORES_365 % (ds, ds)) if json_fetch else None
+        for g in (listing or {}).get('games') or []:
+            if g.get('id') not in seen:
+                seen.add(g.get('id'))
+                games.append(g)
+    return games
+
+
+def learn_team_pairs(keys, pairs=None, json_fetch=None, now=None):
+    """{ys team id: 365 competitor id} learned from the fixtures, each pair naming the fixture it came from.
+
+    Owner 2026-12-14 (parent 09:29 Cairo). The crosswalk carries 393 pairs and the fixtures that still have no goals
+    carry teams it does not know, so the game cannot be looked up by its two competitor ids. A fixture with one known
+    team is an anchor: 365's day listing carries the game, the known side keeps its id on both sides, and the other
+    competitor id in that game is the unknown team's id. The match stays on ids and the kickoff, never on a name; zero
+    candidates and disagreeing candidates are both a written reason, never the nearest one.
+
+    Returns (pairs_out, evidence, why): evidence[ys_id] names the fixture, the game and when it was resolved.
+    """
+    pairs = crosswalk_pairs() if pairs is None else pairs
+    out, evidence, why = {}, {}, {}
+    by_date = {}
+    for key in keys or []:
+        parts = _key_parts(key)
+        if not parts:
+            why[key] = 'key_carries_no_ys_pair'
+            continue
+        date, hhmm, home, away = parts
+        unknown = [t for t in (home, away) if t not in pairs]
+        if not unknown:
+            continue
+        if len(unknown) > 1:
+            why[key] = 'both_teams_unknown'
+            continue
+        known = away if unknown[0] == home else home
+        by_date.setdefault(date, []).append((key, hhmm, known, unknown[0], pairs[known]))
+    for date, wanted in sorted(by_date.items()):
+        games = _games_near(date, json_fetch)
+        if not games:
+            for key, _h, _k, u, _c in wanted:
+                why[u] = 'no_day_listing_from_365'
+            continue
+        for key, hhmm, known, unknown, cknown in wanted:
+            ko_ts = _ts('%sT%s:00+00:00' % (date, hhmm))
+            cands = {}
+            for g in games:
+                gh = str((g.get('homeCompetitor') or {}).get('id') or '')
+                ga = str((g.get('awayCompetitor') or {}).get('id') or '')
+                if cknown not in (gh, ga):
+                    continue
+                st = _ts(g.get('startTime'))
+                if ko_ts is None or st is None or abs(st - ko_ts) > KICKOFF_WINDOW_MIN * 60:
+                    continue
+                other = ga if gh == cknown else gh
+                if not other:
+                    continue
+                cands.setdefault(other, []).append(g)
+            if len(cands) == 1:
+                other, gs = next(iter(cands.items()))
+                out[unknown] = other
+                evidence[unknown] = {'ys_id': 'ys:%s' % unknown, 'c365': other, 'from_fixture': key,
+                                     'kickoff_utc': '%sT%s:00+00:00' % (date, hhmm),
+                                     'game_id': str(gs[0].get('id')),
+                                     'source': '365 webws /web/games/allscores/ anchored on the known team id and '
+                                               'the kickoff',
+                                     'resolved_at': now or _utc_now()}
+            elif not cands:
+                why[unknown] = 'no_fixture_with_the_known_team_at_this_kickoff'
+            else:
+                why[unknown] = 'more_than_one_candidate_competitor'
+    return out, evidence, why
+
+
+def _ts(value):
+    """Epoch seconds for an ISO stamp, or None."""
+    try:
+        return dt.datetime.fromisoformat(str(value).replace('Z', '+00:00')).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _utc_now():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def athlete_names(path=None):
+    """{365 athlete id: Arabic name} from this repo's own map, the one refill_scorer_names.py already maintains."""
+    try:
+        d = json.load(open(path or PLAYER_NAMES_AR, encoding='utf-8'))
+    except Exception:                      # noqa: BLE001 - no map, no names; the fallback still carries the goals
+        return {}
+    out = {}
+    for _latin, v in (d.get('names') or {}).items():
+        v = v or {}
+        aid, ar = v.get('athlete_id'), v.get('ar')
+        if aid and ar:
+            out[str(aid)] = ar
+    return out
+
+
+def goals_from_365(payload, names=None):
+    """[{side, minute, type, player, photo, assist, name_reason}] from a 365scores game payload.
+
+    The same shape goals() returns for a ysscores page, so the rest of the build does not learn a second vocabulary.
+    The payload carries the goal (eventType.name "هدف"), the reason subtype ("هدف ميداني" / "ركلة جزاء"), the minute
+    (gameTime / gameTimeDisplay), the side (competitorId against the game's own two competitors) and the playerId -
+    but not the player's name. The name is looked up by athlete_id in this repo's map; a goal whose athlete is not
+    there is published with player None and name_reason "source_has_no_name". No name is guessed and none is fetched
+    from anywhere else: a row with a missing name is better than a row with a wrong one.
+    """
+    # the caller's fetch returns the body as text (it is the same fetch the page path uses), so the JSON is decoded
+    # here rather than at every call site
+    if isinstance(payload, (bytes, str)):
+        try:
+            payload = json.loads(payload)
+        except (TypeError, ValueError):
+            return []
+    g = (payload or {}).get('game') or {}
+    if not g:
+        return []
+    home = str((g.get('homeCompetitor') or {}).get('id') or '')
+    away = str((g.get('awayCompetitor') or {}).get('id') or '')
+    names = athlete_names() if names is None else names
+    out = []
+    for e in g.get('events') or []:
+        et = e.get('eventType') or {}
+        if int(et.get('id') or 0) == DISALLOWED_EVENT_ID:
+            kind = 'disallowed'
+        else:
+            kind = FALLBACK_SUBTYPES.get(str(et.get('subTypeName') or ''))
+            if kind is None:
+                continue
+        side = 'home' if str(e.get('competitorId')) == home else 'away' if str(e.get('competitorId')) == away else None
+        if not side:
+            continue
+        raw = e.get('gameTime')
+        if raw is None:
+            m = re.match(r'(\d+)', str(e.get('gameTimeDisplay') or ''))
+            raw = m.group(1) if m else None
+        try:
+            minute = int(float(raw))
+        except (TypeError, ValueError):
+            continue
+        if minute <= 0:
+            continue
+        pid = e.get('playerId')
+        name = names.get(str(pid)) if pid else None
+        out.append({'side': side, 'minute': minute, 'type': kind, 'player': name, 'photo': None, 'assist': None,
+                    'source': '365scores',
+                    'name_reason': None if name else 'source_has_no_name'})
+    out.sort(key=lambda x: (x['minute'], x['side']))
+    return out
 
 
 def page_identity(page):
@@ -519,9 +983,15 @@ def merge_row(row, page_goals, fg_goals=None):
             if len(same) == 1:
                 hit = same[0]
         if hit is None:
+            # 2026-12-14 (parent 09:28 Cairo): every goal this loop added was labelled `single_source_ysscores`,
+            # including the ones the 365 fallback produced - a field that says one source while the goal came from
+            # another. The label now follows the goal's own `source`.
             scorers.append({'player_name_ar': g['player'], 'side': g['side'], 'minute': g['minute'], 'added': None,
                             'type': g['type'], 'photo': g['photo'], 'assist_ar': g.get('assist'),
-                            'state': 'single_source_ysscores', 'unverified': False})
+                            'state': ('single_source_365scores' if (g.get('source') == '365scores')
+                                      else 'single_source_ysscores'),
+                            'unverified': False,
+                            **({'name_reason': g['name_reason']} if g.get('name_reason') else {})})
             added += 1
             continue
         used.add(hit)
@@ -641,7 +1111,15 @@ def move_latin_names(scorers):
         name = (e.get('player_name_ar') or '').strip()
         if not name or ARABIC.search(name):
             continue
-        e['name_latin'] = name
+        # 2026-12-14 (parent 09:40 Cairo): a Latin name is not an invention - it is what the source printed - and a
+        # goal that shows a player in Latin is better than a goal that shows no player at all. It lives in
+        # `player_name_latin`, the field the repo's `_ar`/`_latin` pairing gives `player_name_ar` (arabic_fields.PAIRS
+        # pairs `name_ar` with `name_latin`; the sibling of `player_name_ar` is `player_name_latin`), and every name
+        # field is written with the source that printed it.
+        e['player_name_latin'] = name
+        e['player_name_lang'] = 'latin'
+        e['player_name_latin_source'] = e.get('player_name_latin_source') or e.get('name_source') or 'the source that printed the goal'
+        e['name_latin'] = name                 # the pre-2026-12-14 spelling, kept so an older reader still finds it
         e['name_lang'] = 'latin'
         e['name_ar_missing'] = 'no Arabic spelling for this name in the name map'
         e['player_name_ar'] = None
@@ -1715,7 +2193,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
     rows = doc.get('rows') or []
     fg_index = filgoal_goals or {}
     nows = now_utc()
-    stats = {'rows': len(rows), 'reached': 0, 'added': 0, 'named': 0, 'deduped': 0, 'no_page': 0,
+    stats = {'rows': len(rows), 'reached': 0, 'added': 0, 'named': 0, 'deduped': 0, 'no_page': 0, 'fallback_365': 0,
              'already_agreed': 0,
              'no_events': 0, 'refused': [], 'requests': 0, 'budget_stop': False, 'seconds': 0.0,
              'http_error': None, 'reasons': 0}
@@ -1741,9 +2219,19 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
             out.append(row)
             continue
         if not ys_id:
-            stats['no_page'] += 1
-            out.append(row)
-            continue
+            # 2026-12-14 (parent 09:20 Cairo): a fixture with no ysscores id had no source at all - it was counted
+            # `no_page` and dropped before any fetch. It is exactly the case the 365 fallback exists for, so it is
+            # asked first, and only a fixture the fallback cannot name either is given up on.
+            fb = fallback_goals(row, key, gids, fetch, get, pace, budget, stats)
+            if not fb:
+                stats['no_page'] += 1
+                out.append(row)
+                continue
+            gs = fb
+            page = None
+            _have_gs = True
+        else:
+            _have_gs = False
         # a run that has spent its budget must stop reaching rows, not keep pacing through the
         # ones it will never fetch. Before this line the loop paced 12 s per remaining row after budget_stop, which
         # is why every scheduled run of refresh-match-scorers was killed by the 58-minute job timeout before it
@@ -1754,17 +2242,24 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         stats['reached'] += 1
         stats['seconds'] = time.time() - t0
         page = fetch(PAGE % ys_id) if fetch else get(PAGE % ys_id, pace, budget, stats=stats)
-        if stats.get('stop'):
-            stats['no_page'] += 1
-            out.append(row)
-            continue
-        # the disallowed entries are wanted here: they reach the row as type disallowed with their reason attached,
-        # and every count taken below uses goal_count, which never counts them.
-        gs = goals(page, include_disallowed=True) if page else []
-        # 2026-12-08: an id that came from the two teams' own pages is a candidate, not a claim. The
-        # page has to agree before the id is used: same two teams in the same order, same date, and the goals counted
-        # on the page equal to our score. A page that disagrees is refused and the row is left exactly as it was - a
-        # right list on the wrong match is worse than an empty one, and the id is refused rather than attached.
+        if _have_gs:
+            pass
+        elif stats.get('stop'):
+            # 2026-12-14 (parent 09:20 Cairo): the read lane stopping is exactly the case the fallback is for - the
+            # page could not be read - so it is tried here too, before the row is given up on.
+            fb = fallback_goals(row, key, gids, fetch, get, pace, budget, stats)
+            if not fb:
+                stats['no_page'] += 1
+                out.append(row)
+                continue
+            gs = fb
+            page = None
+        else:
+            # the disallowed entries are wanted here: they reach the row as type disallowed with their reason attached,
+            # and every count taken below uses goal_count, which never counts them.
+            gs = goals(page, include_disallowed=True) if page else []
+            if not gs:
+                gs = fallback_goals(row, key, gids, fetch, get, pace, budget, stats)
         verified_id = row.get('ys_id_source') == 'verified_team_pages'
         ident = page_identity(page) if verified_id else None
         parts = (key or '').split('|')
@@ -2539,6 +3034,26 @@ def main():
     # a row that leaves the file must leave a mark in the file it left. These counters
     # were printed to the log and never reached the document, so a deduped or refused scorer left no trace anywhere
     # a reader of match_scorers.json would look. They go in under `build`, capped, with the real totals beside them.
+    # 2026-12-14 (parent 09:30 Cairo): a hold is a comparison, and a comparison that is never re-run becomes a
+    # verdict. Every needs_review row is re-compared here, on the evidence this build has.
+    try:
+        _centre_doc = json.load(open(CENTRE, encoding='utf-8'))
+    except (OSError, ValueError):
+        _centre_doc = {}
+    _latin_filled = latin_name_field(doc2)
+    _names = apply_unnamed_goal_names(doc2)
+    # 2026-12-14 (parent 09:40 Cairo): the two numbers that say how much of the screen will print in Latin, and the
+    # one that says how much prints with no player at all. Counted over the published entries, not over the map.
+    _ncount = {'arabic': 0, 'latin_only': 0, 'none': 0}
+    for _r in doc2.get('rows') or []:
+        for _g in _r.get('scorers') or []:
+            if (_g.get('player_name_ar') or '').strip():
+                _ncount['arabic'] += 1
+            elif (_g.get('player_name_latin') or '').strip():
+                _ncount['latin_only'] += 1
+            else:
+                _ncount['none'] += 1
+    _rv = reevaluate_holds(doc2, _centre_doc)
     doc2['build'] = {'rows': st['rows'], 'reached': st['reached'], 'added': st['added'], 'named': st['named'],
                      'deduped': st['deduped'], 'no_page': st['no_page'], 'no_events': st['no_events'],
                      'refused': len(st['refused']), 'refused_total': len(st['refused']),
@@ -2562,6 +3077,16 @@ def main():
             'needs_review': _states.get('needs_review', 0),
             'absent_at_source': sum(1 for _r in doc2['rows'] if _r.get('scorers_absence') == 'absent_at_source'),
             'no_page': st['no_page'],
+            'review_cleared': _rv['cleared'],
+            'review_cleared_with_centre_list': _rv['cleared_with_centre_list'],
+            'review_cleared_365_only': _rv['cleared_365_only'],
+            'review_still_held': _rv['still_held'],
+            'goal_names_filled': _names['filled'],
+            'goal_names_left_null': _names['left_null'],
+            'scorer_names_arabic': _ncount['arabic'],
+            'scorer_names_latin_only': _ncount['latin_only'],
+            'scorer_names_none': _ncount['none'],
+            'fallback_365': st.get('fallback_365', 0),
             'ids_attached': ids_filled,
             'ids_refused': len(st.get('id_refused') or [])}
     doc2['build']['coverage'] = _cov
@@ -2606,6 +3131,13 @@ def main():
         for _e in (_r.get('scorers') or []):
             if not isinstance(_e, dict):
                 continue
+            # 2026-12-14 (parent 09:28 Cairo): an entry with no name and no reason is the same defect as a photo
+            # with no reason - the reader cannot tell a source that never named the scorer from one this build never
+            # asked. Every unnamed entry now says `source_has_no_name`, and a named one carries no reason at all.
+            if _e.get('player_name_ar'):
+                _e.pop('name_reason', None)
+            else:
+                _e.setdefault('name_reason', 'source_has_no_name')
             if _e.get('photo'):
                 _e.pop('photo_absent', None)
                 continue

@@ -26,7 +26,8 @@ SRC = os.path.join(ROOT, 'match_center.json')
 OUT = os.path.join(ROOT, 'match_center.slim.json')
 NOTE = ('slim centre: what the worker reads from the centre - match_key, legacy_keys, status, kickoff_utc, '
         'score{home,away,as_of}, status_as_of, updated_at - plus the stamp. Built by scripts/build_center_slim.py; '
-        'match_center.json stays the file every other lane reads.')
+        'match_center.json stays the file every other lane reads. `last_read_at` is the centre\'s own read stamp, '
+        'copied as it stands and never written when the centre carries none.')
 # 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
 # __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
 # /match_center.json from it - status, kickoff_utc and score are what that route overlays ticks onto. Measured on the
@@ -49,13 +50,21 @@ def _row(m):
 
 
 def slim(doc):
-    return {
+    out = {
         'schema': doc.get('schema'),
         'generated_utc': doc.get('generated_utc'),
         'note': NOTE,
         'updated_at': doc.get('updated_at'),
         'matches': [_row(m) for m in (doc.get('matches') or []) if m.get('match_key')],
     }
+    # 2026-12-14 (parent 13:31 Cairo): the worker serves /match_center.json out of THIS file, so the read stamp the
+    # centre build writes (`last_read_at`, the newest source read the rows stand on) never reached the served
+    # document - guard_read_at read the route and reported match_center.json with no read stamp while the full file
+    # on main carried one. The stamp is copied, never made: it is the centre's own `last_read_at` and nothing else.
+    # A source with no read stamp writes no stamp here, so the route cannot claim a read the build did not do.
+    if doc.get('last_read_at'):
+        out['last_read_at'] = doc['last_read_at']
+    return out
 
 
 def main():

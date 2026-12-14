@@ -88,6 +88,29 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
         self.assertIsInstance(m['score']['away'], int)
         self.assertTrue(m.get('kickoff_utc'), 'and the kickoff the overlay compares ticks against')
 
+    def test_the_slim_file_carries_the_centres_read_stamp_and_never_makes_one(self):
+        """2026-12-14 (parent 13:31 Cairo): the worker serves /match_center.json out of the slim file, so the read
+        stamp has to be in it. Copied from the centre, never invented: a slim copy with a stamp of its own would look
+        fresher than the file it came from, which is the fault this file was written to avoid."""
+        out = B.slim({'generated_utc': '2026-12-14T11:07:16Z', 'last_read_at': '2026-12-14T11:07:03Z',
+                      'updated_at': '2026-12-14T11:07:16Z', 'matches': [{'match_key': 'k'}]})
+        self.assertEqual(out['last_read_at'], '2026-12-14T11:07:03Z',
+                         'the read stamp is the centre\'s own, not the build clock')
+        self.assertNotEqual(out['last_read_at'], out['updated_at'],
+                            'the read stamp is not the write stamp written twice')
+        no_stamp = B.slim({'generated_utc': '2026-12-14T11:07:16Z', 'updated_at': '2026-12-14T11:07:16Z',
+                           'matches': [{'match_key': 'k'}]})
+        self.assertNotIn('last_read_at', no_stamp,
+                         'a centre with no read stamp gets no read stamp on the route that serves it')
+
+    def test_the_stamp_is_a_document_key_and_the_row_shape_does_not_move(self):
+        """The worker reports `x-centre-shape-keys` as the key count of a ROW. Adding a document-level stamp must
+        not change it: the row keeps the seven fields derivedCentre() reads, and nothing new arrives on a row."""
+        out = B.slim({'generated_utc': '2026-12-14T11:07:16Z', 'last_read_at': '2026-12-14T11:07:03Z',
+                      'matches': [{'match_key': 'k', 'status': 'finished'}]})
+        self.assertEqual(len(out['matches'][0]), 7, sorted(out['matches'][0]))
+        self.assertNotIn('last_read_at', out['matches'][0], 'the stamp is on the document, not on every row')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

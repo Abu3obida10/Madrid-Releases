@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-14T12:01:49Z",
- "generated_at": "2026-12-14T12:01:49Z",
- "centre_updated_at": "2026-12-14T12:01:03Z",
- "source_read_at": "2026-12-14T12:01:03Z",
+ "updated_at": "2026-12-14T12:11:41Z",
+ "generated_at": "2026-12-14T12:11:41Z",
+ "centre_updated_at": "2026-12-14T12:10:13Z",
+ "source_read_at": "2026-12-14T12:10:13Z",
  "source_stamps": {
-  "match_center.json": "2026-12-14T12:01:03Z",
+  "match_center.json": "2026-12-14T12:10:13Z",
   "ys_match_page.json": "2026-12-14T11:36:51Z",
   "fotmob_match_ids.json": "2026-12-14T07:18:55Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. Blocks of name_ar_generated were removed from the served documents in dbaa86ae; they carried 237 lines of provenance naming a source this repo refuses to publish (value_source_banned_was), and that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it would describe something the document no longer has. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of five states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_read_this_cycle (the fixture was read and this field's page was not read in this cycle), not_probed (no page was read for this fixture at all, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the five up per field; only missing is a defect count. coverage_read_act_reasons says what the two not-read columns are made of, per field, because they collect every reason about the reading and a gap of ours can hide in them.",
- "centre_age_min": 0,
+ "centre_age_min": 1,
  "out_of_scope": {
   "count": 0,
   "rule": "data/scope_dropped.json - the centre dropped the fixture for being outside the 34 followed competitions, and this file does not read a fixture the centre does not carry",
@@ -77,8 +77,8 @@
    "missing": 0
   },
   "goals": {
-   "present": 369,
-   "checked_absent": 34,
+   "present": 370,
+   "checked_absent": 33,
    "not_read_this_cycle": 0,
    "not_probed": 14,
    "missing": 455
@@ -156,8 +156,8 @@
    "lost": 0
   },
   "goals": {
-   "present": 369,
-   "absent": 34,
+   "present": 370,
+   "absent": 33,
    "not_read_this_cycle": 0,
    "unknown": 469,
    "lost": 0
@@ -216,16 +216,16 @@
    "missing": 0
   },
   "goals": {
-   "present": 369,
-   "claimed": 369,
-   "verified": 369,
+   "present": 370,
+   "claimed": 370,
+   "verified": 370,
    "not_read": 14,
-   "no_block": 34,
+   "no_block": 33,
    "total": 872,
    "rows_looked_at": 872,
-   "pct": 42.3,
-   "verified_pct": 42.3,
-   "checked_absent": 34,
+   "pct": 42.4,
+   "verified_pct": 42.4,
+   "checked_absent": 33,
    "not_read_this_cycle": 0,
    "not_probed": 14,
    "missing": 455
@@ -516,7 +516,7 @@
    "probed_empty": 6
   },
   "goals": {
-   "goals_published_in_centre": 8,
+   "goals_published_in_centre": 7,
    "no_goals_in_a_0_0": 24,
    "not_played": 2
   },
@@ -600,7 +600,7 @@
   "form": 854,
   "h2h": 267,
   "stats": 378,
-  "goals": 369,
+  "goals": 370,
   "teams": 859,
   "players": 751,
   "table_full": 704,
@@ -729,7 +729,7 @@
    },
    "goals": {
     "fixtures": 47,
-    "with_field": 19,
+    "with_field": 20,
     "state": "published"
    },
    "teams": {
@@ -796,7 +796,7 @@
    },
    "goals": {
     "fixtures": 95,
-    "with_field": 28,
+    "with_field": 30,
     "state": "published"
    },
    "teams": {
@@ -2861,7 +2861,7 @@
     "form": true,
     "h2h": true,
     "stats": true,
-    "goals": false,
+    "goals": true,
     "teams": true,
     "players": true,
     "table_full": true,
@@ -2870,7 +2870,6 @@
    },
    "has_city": false,
    "absent": {
-    "goals": "goals_fewer_than_score",
     "venue.city": "probed_empty",
     "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented",
     "events": "no_events_row_for_this_fixture",
@@ -2903,7 +2902,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "checked_absent",
+    "goals": "present",
     "teams": "present",
     "players": "present",
     "table_full": "present"
@@ -2996,7 +2995,8 @@
    },
    "absent_reason": {
     "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
-   }
+   },
+   "goals_witness": null
   },
   "2026-12-13|14:00|ys:8472|ys:10203": {
    "competition_ar": "الدوري الإنجليزي",
@@ -68335,7 +68335,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-14T12:00:49.713Z",
+    "as_of": "2026-12-14T12:09:59.596Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,

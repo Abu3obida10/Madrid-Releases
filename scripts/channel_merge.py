@@ -356,6 +356,59 @@ def collapse_one_row_per_channel(doc, registry=None):
     return st
 
 
+def drop_duplicate_channel_rows(file_rows):
+    """One row per (match, channel_id), as the LAST step before the file is written.
+
+    Owner 2026-12-14, from the screen: the same channel printed twice in one match, once in Arabic and once in
+    Latin («أون سبورت» beside «ON Sport», «ستارزبلاي» beside «StarzPlay»). The collapse above already carries the
+    rule, but it runs before the passes that ADD rows - `channel_two_values` publishes both values when two
+    sources name two channels, and a lane can append a row of its own - so a twin created after the collapse
+    reached the file. A rule that must hold in the served file has to run against the rows the file is written
+    from, in the same step.
+
+    This pass only removes an exact repeat of a `channel_id` that is already in the same match. It does not
+    repair ids, does not touch a row without a channel_id, and does not drop a generic parent beside its own
+    specific channel - those belong to `collapse_one_row_per_channel`, which stays where it is. The Arabic name
+    wins, then the row carrying more sources, then more tags; every dropped row is returned so the log can name
+    it.
+    """
+    def is_arabic(name):
+        return any('\u0600' <= ch <= '\u06ff' for ch in (name or ''))
+
+    def score(row):
+        return (1 if is_arabic(row.get('channel')) else 0,
+                len(row.get('sources') or []), len(row.get('tags') or []))
+
+    dropped = []
+    for m in file_rows:
+        for key in ('broadcasts', 'pairs'):
+            rows_ = m.get(key) or []
+            if len(rows_) < 2:
+                continue
+            keep, by_id = [], {}
+            for r in rows_:
+                cid = (r.get('channel_id') or '').strip()
+                if not cid:
+                    keep.append(r)
+                    continue
+                if cid not in by_id:
+                    by_id[cid] = r
+                    keep.append(r)
+                else:
+                    have = by_id[cid]
+                    if score(r) > score(have):
+                        keep[keep.index(have)] = r
+                        by_id[cid] = r
+                        gone = have
+                    else:
+                        gone = r
+                    dropped.append({'match_key': m.get('match_key'), 'list': key, 'channel_id': cid,
+                                    'dropped_channel': gone.get('channel'), 'kept_channel': by_id[cid].get('channel')})
+            if len(keep) != len(rows_):
+                m[key] = keep
+    return dropped
+
+
 def fill_channel_ids_on_every_row(rows, chans=None):
     """Give a row its channel id from the registry name, on every row in the published file.
 
@@ -2240,6 +2293,13 @@ def main():
         print('channel two values: skipped (%r)' % (_e,))
         log['channel_two_values'] = {'error': repr(_e)}
     normalise_commentator_spellings(file_rows)
+    # 2026-12-14 (parent): the last step before the write is the one that decides what the file says. A twin
+    # created by a pass that ran after the collapse is still a twin in the served file.
+    _dupes = drop_duplicate_channel_rows(file_rows)
+    if _dupes:
+        print('duplicate channel rows dropped before the write: %d | %s'
+              % (len(_dupes), ', '.join('%s=%s' % (x['channel_id'], x['dropped_channel']) for x in _dupes[:5])))
+    log['duplicate_rows_dropped'] = {'count': len(_dupes), 'rows': _dupes}
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',

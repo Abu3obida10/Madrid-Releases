@@ -76,6 +76,24 @@ jobs:
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
 
+      # The harness reads the published feeds from /downloads, the path the working box
+      # uses, so a test behaves the same here as it does there. The gate (ci/tests) fetches
+      # the same seven; without them the counts from the test step above are not comparable
+      # to the gate's number - they are inflated by fixtures that are simply absent.
+      - name: the published feeds the tests read
+        run: |
+          sudo mkdir -p /downloads && sudo chown "$USER" /downloads
+          for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
+                   channels_frequencies.json news.json live_ticks.json; do
+            if curl -fsSL --retry 3 -o "/downloads/$f" \
+                "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f"; then
+              echo "got $f $(wc -c < "/downloads/$f") bytes"
+            else
+              echo "MISSING $f"
+            fi
+          done
+          ls -l /downloads
+
       - name: unit tests (reported, never blocking the apk)
         continue-on-error: true
         run: |

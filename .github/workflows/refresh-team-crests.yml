@@ -57,11 +57,15 @@ jobs:
               fi
             fi
             python3 scripts/stamp_only_files.py --drop --paths team_crests.json
-            if git diff --quiet -- team_crests.json; then
+            # 2026-12-14 (parent 13:58 Cairo): crests_by_id.json was a hand-made snapshot - its own checked_at read
+            # 2026-12-07 while this lane refreshed team_crests.json every day and committed it. It is generated here,
+            # in the lane that owns the catalogue, so the id map can never be older than the file it is built from.
+            python3 scripts/build_crests_by_id.py --write
+            if git diff --quiet -- team_crests.json crests_by_id.json; then
               echo "no change since the last run; nothing to commit"
               exit 0
             fi
-            git add team_crests.json
+            git add team_crests.json crests_by_id.json
             git commit -q -m "crests: daily refresh of the team crest map" || true
             if PUSH_CMD='git push' SUITE_CMD='python3 scripts/run_tests.py tests.test_details_push_loop tests.test_last_read_at tests.test_stamp_only_files' bash scripts/push.sh; then
               echo "pushed the refreshed crest map on attempt $attempt"

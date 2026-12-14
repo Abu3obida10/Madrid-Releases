@@ -3056,6 +3056,13 @@ def apply_announced_commentators(rows, path=None):
                 filled += 1
             elif not rec.get('commentator_source'):
                 rec['commentator_source'] = 'commentator_fill.json:announced'
+            # 2026-12-14 (parent): where on the page the name sat is a fact about the page, so it is written
+            # whether or not this build moved the name. A row that already carried the right name still learns
+            # that the page printed it in a table rather than in a block.
+            _layout = str(r.get('layout') or r.get('page_layout') or '').strip().lower()
+            if _layout in ('block', 'table') and rec.get('commentator_page_layout') != _layout:
+                rec['commentator_page_layout'] = _layout
+                stated += 1
             # 2026-12-13 (parent): the state and the name left this build apart. The name was written here and the
             # state was decided before this pass ran, so a row took an announced name and kept `not_listed`. A name
             # is an announcement: the state is written beside it, and `disputed` is the one word that stays.
@@ -4597,14 +4604,23 @@ def settle_commentator_read_state(rows, now=None):
         if str(rec.get('commentator_state') or '') not in COMMENTATOR_SAYS_NOBODY:
             rec.pop('commentator_read_state', None)
             continue
-        at = ((rec.get('commentator_provenance') or {}).get('read_at_utc')
-              or rec.get('commentator_read_at_utc') or '')
+        # 2026-12-14 10:45 Cairo (parent): the age is the newest read of this fixture, not the provenance clock.
+        # Three rows carried `commentator_read_at_utc` 2026-12-14T04:48:10Z and a provenance read from
+        # 2026-12-11T15:53Z, and this line took the provenance because it came first in the `or` - so a page read
+        # four hours earlier was published as `stale_read` at 64.5 hours, and the lane's own queue sent it back to
+        # be read again. The newest moment on the row is when it was last looked at, whichever field carries it.
+        moments = []
+        for value in ((rec.get('commentator_provenance') or {}).get('read_at_utc'),
+                      rec.get('commentator_read_at_utc'),
+                      (rec.get('name_checked_no_name') or {}).get('read_at_utc')):
+            try:
+                moments.append(dt.datetime.strptime(str(value or '').strip(), '%Y-%m-%dT%H:%M:%SZ')
+                               .replace(tzinfo=dt.timezone.utc))
+            except ValueError:
+                continue
         age = None
-        try:
-            when = dt.datetime.strptime(str(at).strip(), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
-            age = (now - when).total_seconds() / 3600.0
-        except ValueError:
-            age = None
+        if moments:
+            age = (now - max(moments)).total_seconds() / 3600.0
         if age is None:
             state = 'never_read'
             never += 1
@@ -5763,7 +5779,13 @@ def commentator_source_kind(url):
 
 
 COMMENTATOR_PAGE_STATES = (
-    'page_printed_the_name',          # a page we read printed this name: a confirmation, not the source
+    'page_printed_the_name',          # a page we read printed this name and the row does not say where on the page
+    # 2026-12-14 14:47 Cairo (parent): one word was saying "the page printed nobody" about two different pages - one
+    # with no name anywhere, and one whose name sits in the channels table instead of a `match-info-item` block.
+    # أتالانتا × جنوى carried `page_read_no_name` while its page printed «أحمد خير» in the table. The state now says
+    # which of the three a read came back with, and the layout comes from the read that recorded the name.
+    'page_read_name_in_block',        # the page printed this name inside a `match-info-item` block
+    'page_read_name_in_table',        # the page printed this name in the «القنوات الناقلة والمعلقين» table
     'sources_disagree',               # a page we read printed another name: both names, both pages
     'page_read_no_name',              # a page was read for this fixture and printed nobody
     'page_read_failed',               # the read failed
@@ -5840,6 +5862,26 @@ def expire_commentator_state(rec, now=None):
     return 0
 
 
+PAGE_LAYOUT_WORDS = {
+    'block': 'page_read_name_in_block',
+    'table': 'page_read_name_in_table',
+}
+
+
+def _the_word_for_where_the_name_sat(rec):
+    """Which of the three a read of this row's own page came back with.
+
+    The layout is what the read recorded (`commentator_page_layout`, written by the lane that opened the page). A
+    row whose read never said where the name sat keeps `page_printed_the_name`: a page that printed the name is
+    still the truth, and a word invented for a layout nobody recorded would be a second guess.
+    """
+    layout = str(rec.get('commentator_page_layout') or '').strip().lower()
+    evidence = rec.get('commentator_page_evidence')
+    if not layout and isinstance(evidence, dict):
+        layout = str(evidence.get('layout') or '').strip().lower()
+    return PAGE_LAYOUT_WORDS.get(layout, 'page_printed_the_name')
+
+
 def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_reads=None):
     """Say which of the eight things is true about the page behind a name, and keep the page that says it.
 
@@ -5888,7 +5930,10 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
         # elgoal_weekly, and this line published `page_printed_the_name` about a page that said «غير مدرج». Two
         # fields, two facts: the state is the collector's, this one is the page's.
         _page_url = str(rec.get('commentator_page_url') or '').strip()
-        if _page_url and str(prov.get('source_url') or '').strip() != _page_url:
+        # 2026-12-14 (parent): the comparison is the page, not the string. `/5749780/x` and
+        # `/5749780/Atalanta-BC-vs-Genoa-CFC` are one page, and reading them as two published `page_read_no_name`
+        # over a name that page printed.
+        if _page_url and not commentator_absence.same_page(prov.get('source_url'), _page_url):
             # the page's own clock is commentator_read_at_utc; the row's read_at_utc is the match page's clock and
             # says nothing about whether this page was opened.
             _read = str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc') or '').strip()
@@ -5897,8 +5942,9 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
                 rec['commentator_page_state'] = want
                 changed += 1
             return changed
-        if rec.get('commentator_page_state') != 'page_printed_the_name':
-            rec['commentator_page_state'] = 'page_printed_the_name'
+        want = _the_word_for_where_the_name_sat(rec)
+        if rec.get('commentator_page_state') != want:
+            rec['commentator_page_state'] = want
             changed += 1
         if rec.pop('commentator_page_evidence', None) is not None:
             changed += 1

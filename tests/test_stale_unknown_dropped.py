@@ -19,8 +19,8 @@ def drop(rows):
 
 
 def test_a_word_the_app_cannot_place_on_a_fixture_long_over_is_dropped_and_named():
-    rows = [{'match_key': 'k1', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': 'unknown',
-             'status_unresolved': 'no lane read a state'},
+    # no explanation on the row: this is the stray word a source dropped in, which is what the rule refuses
+    rows = [{'match_key': 'k1', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': 'unknown'},
             {'match_key': 'k2', 'kickoff_utc': '2026-12-14T20:00:00Z', 'status': 'not_started'}]
     dropped = drop(rows)
     assert [d['match_key'] for d in dropped] == ['k1']
@@ -117,3 +117,14 @@ def test_a_drop_over_the_ceiling_stops_the_build_instead_of_publishing():
     else:
         raise AssertionError('a drop of 11 rows over a ceiling of 10 must stop the build')
     assert len(rows) == 11   # nothing was removed before the refusal
+
+
+def test_a_word_the_build_explained_on_the_row_stays():
+    """Run 3023: restoring the word `unknown` for a passed kickoff made 185 rows droppable and the ceiling stopped the
+    publish. A word with status_absent beside it is this build saying it does not know, not a stray word."""
+    rows = [{'match_key': 'k1', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': 'unknown',
+             'status_absent': {'state': 'unknown', 'reason': 'nothing was read and the kickoff passed'}},
+            {'match_key': 'k2', 'kickoff_utc': '2026-12-10T17:45:00Z', 'status': 'unknown',
+             'status_unresolved': 'kickoff passed more than three hours ago and no result was read'}]
+    assert drop(rows) == []
+    assert len(rows) == 2

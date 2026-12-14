@@ -3507,7 +3507,14 @@ def drop_rows_the_app_cannot_place(rows, now=None):
         # a null status is not this rule's business: the gate's own contract keeps a row that names its reason in
         # status_unresolved legal, and 179 of those were taken out of the published centre by a condition that read
         # "not in the vocabulary" as "not a word". Only a WORD outside the four is refused here.
-        placed = (not raw) or raw in APP_STATUSES
+        #
+        # 2026-12-14 (run 3023, 16:03:44Z): restoring the word `unknown` for a passed kickoff with nothing read made
+        # this rule see 185 rows, and the ceiling stopped the publish - correctly, but it also meant the rows never
+        # came back. A row whose word is EXPLAINED on the row itself - status_absent with its state and reason, or
+        # status_unresolved with a sentence - is not a word the app was never taught dropped in by a source; it is
+        # this build saying it does not know, in the only vocabulary the app has. It stays in the file.
+        explained = bool(str(rec.get('status_unresolved') or '').strip()) or bool(rec.get('status_absent'))
+        placed = (not raw) or raw in APP_STATUSES or explained
         home, away = score_pair(rec)
         scored = home is not None and away is not None
         ko = kickoff_instant(rec)

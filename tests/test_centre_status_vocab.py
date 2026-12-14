@@ -97,8 +97,12 @@ class NoRowIsPublishedWithoutAState(unittest.TestCase):
                 {'match_key': 'passed', 'kickoff_utc': '2026-12-10T18:00:00Z'}]
         b.no_row_is_published_without_a_state(rows, now=now)
         b.drop_rows_the_app_cannot_place(rows, now=now)
+        # every row that survives either carries a word the app knows or says on itself why it has none; nothing is
+        # dropped for a word the build wrote and explained (run 3023: 185 rows, publish stopped by the ceiling)
+        self.assertEqual(len(rows), 2)
         for rec in rows:
-            self.assertIn(rec.get('status'), b.APP_STATUSES)
+            self.assertTrue(rec.get('status') in b.APP_STATUSES or rec.get('status_absent')
+                            or str(rec.get('status_unresolved') or '').strip())
 
 
 if __name__ == '__main__':

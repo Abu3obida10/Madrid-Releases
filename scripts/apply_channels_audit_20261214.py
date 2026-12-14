@@ -33,6 +33,7 @@ Usage: apply_channels_audit_20261214.py [--write]
 """
 import argparse
 import json
+import channel_name_key
 import os
 import sys
 
@@ -245,14 +246,24 @@ def bein_english(doc, changes):
                      'the same channel under the guide\'s Latin spelling and carries duplicate_of this id.')
         log(changes, 'line_added', channel='beinsports2en', position=BEIN_EN['position'],
             frequency=BEIN_EN['frequency'], polarity=BEIN_EN['polarity'], status=BEIN_EN['status'])
-    # the same channel under a second id: one row keeps the line, the other says which row publishes it
+    # 2026-12-14 (main): this used to keep a second row for the guide's Latin spelling and mark it `duplicate_of`.
+    # Two rows claiming one key is what the registry's own guard refuses - workflow run 82, step 4, exit 2 - and the
+    # file stood still for eighteen hours behind it. One channel is one row: the spelling goes on the surviving row
+    # as an alias, and the second row goes. `scripts/fold_a_second_spelling_into_its_channel.py` is the same fold,
+    # kept as a script so a re-run of this audit cannot bring the row back.
     dup = rows.get('beinsportsenglish2')
-    if dup is not None and not dup.get('duplicate_of'):
-        dup['duplicate_of'] = 'beinsports2en'
-        dup['note'] = ('same channel as beinsports2en, written here in the guide\'s Latin spelling. One channel is one '
-                       'row, and beinsports2en is the row that carries the line; this row stays a discovered listing '
-                       'until the match side repoints its pairs.')
-        log(changes, 'duplicate_marked', channel='beinsportsenglish2', duplicate_of='beinsports2en')
+    if dup is not None:
+        spelling = 'BeIn Sports English 2'
+        aliases = c.setdefault('aliases_ar', [])
+        published = set()
+        for name in [c.get('channel_ar'), c.get('ledger_name')] + list(aliases):
+            if str(name or '').strip():
+                published.add(channel_name_key.key(str(name).strip()))
+        if spelling not in aliases and channel_name_key.key(spelling) not in published:
+            aliases.append(spelling)
+        doc['channels'] = [r for r in doc['channels'] if r.get('channel_id') != 'beinsportsenglish2']
+        log(changes, 'second_spelling_folded', channel='beinsports2en', folded='beinsportsenglish2',
+            alias=spelling)
     sky = rows.get('skysportsarena')
     if sky is not None and not sky.get('line_not_recorded'):
         sky['line_not_recorded'] = (

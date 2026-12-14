@@ -68,12 +68,14 @@ class TheAuditRules(unittest.TestCase):
             statuses = [s.get('status') for s in rows[cid]['satellites']]
             self.assertEqual(statuses, ['broadcaster_confirmed'], '%s is still below the bar: %s' % (cid, statuses))
 
-    def test_one_channel_is_one_row_and_a_second_spelling_says_which_row_publishes_it(self):
+    # 2026-12-14 (main): the audit first gave the second spelling a row of its own carrying `duplicate_of`, and the
+    # registry's own guard refused every write because two rows claimed one key (workflow run 82, step 4, exit 2).
+    # One channel is one row, so the spelling lives on the surviving row and no second row exists to publish it.
+    def test_one_channel_is_one_row_and_no_second_spelling_gets_a_row(self):
         rows = {c['channel_id']: c for c in CHANNELS}
-        dup = rows['beinsportsenglish2']
-        self.assertEqual(dup.get('duplicate_of'), 'beinsports2en')
-        self.assertEqual(dup.get('satellites'), [], 'the duplicate row must not carry a second copy of the line')
+        self.assertNotIn('beinsportsenglish2', rows)
         self.assertEqual([s['position'] for s in rows['beinsports2en']['satellites']], ['26.0E'])
+        self.assertIn('BeIn Sports English 2', rows['beinsports2en']['aliases_ar'])
 
     def test_the_counts_block_matches_the_rows(self):
         c = DOC['counts']

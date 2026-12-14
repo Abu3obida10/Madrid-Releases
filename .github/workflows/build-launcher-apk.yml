@@ -198,6 +198,7 @@ jobs:
           if grep -rql "FramesTest" launcher/src/test --include=*.kt; then
             gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
               --tests '*FramesTest' \
+              --tests '*IptvAccountsRenderTest' \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
           else
             echo "no *FramesTest class in this tree yet - nothing to draw"

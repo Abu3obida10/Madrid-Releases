@@ -46,6 +46,13 @@ def _row(m):
         'score': ({'home': sc.get('home'), 'away': sc.get('away'), 'as_of': sc.get('as_of')} if sc else None),
         'status_as_of': m.get('status_as_of'),
         'updated_at': m.get('updated_at'),
+        # 2026-12-14 (parent 16:33 Cairo): the guard writes score_verified and score_note_ar on the full row and the
+        # app reads this file, so the marker never reached the screen. Both keys are on EVERY row here: a row with
+        # no key and a row whose value is false are two different facts and a reader has to be able to tell them
+        # apart. score_verified is null where the row has no score at all; score_note_ar is copied only where the
+        # full row carries it, so 'النتيجة مش مؤكدة' never appears on a confirmed row.
+        'score_verified': m.get('score_verified'),
+        'score_note_ar': m.get('score_note_ar'),
     }
 
 

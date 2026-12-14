@@ -445,6 +445,20 @@ const RANGE_RULES={home_goals:[0,20],away_goals:[0,20],score_home:[0,20],score_a
    The rule now: one live row's detail is read every 10 s (360 reads an hour, inside the existing 400/hour cap),
    and n live rows share that budget (`gap = n*10 s`), so the hourly read count stays at 360 whatever the day.
    A favourite in play is the match the owner judges us on: its gap is pinned at 10 s, whatever else is live. */
+/* 2026-12-14 (parent 14:26 Cairo, the ladder he set): inside a favourite's live window the detail read
+   climbs 60 s -> 5 s -> 3 s -> 2 s, one step every 20 clean minutes, and 2 s is the ceiling for today.
+   One refusal - a 403, a 429, a park, or a fetch error on the detail lane - puts the gap back to 60 s for
+   the rest of that window and is reported with its code and time; nothing retries inside the same minute.
+   Outside the window nothing changes. The steps are a pure function of the clock so they can be tested. */
+const DETAIL_RAMP_MS=[5000,3000,2000];
+function __detailRampGap(dr,now){
+  if(!dr) return DETAIL_RAMP_MS[0];
+  if(dr.halted) return 60000;
+  const step=Math.min(Math.max(0,dr.step|0),2);
+  if(step<2 && (now-(dr.since||now))>=20*60e3){ dr.step=step+1; dr.since=now; return DETAIL_RAMP_MS[dr.step]; }
+  if(!dr.since) dr.since=now;
+  return DETAIL_RAMP_MS[step];
+}
 function __detailGap(liveN,favLive){
   if(favLive) return 10000;
   return Math.max(10000,Math.max(1,liveN|0)*10000);
@@ -508,8 +522,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T12:22Z#0d4b9248#67430c231#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='0d4b9248';
+const BUILD='2026-12-14T12:28Z#b7b782e2#f84de36bb#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='b7b782e2';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -676,7 +690,7 @@ export class Hub{
     }
     if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,build_code:BUILD_CODE,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,build_code:BUILD_CODE,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),
 live_freshness:(()=>{try{
       // 2026-12-14 (parent 14:18 Cairo): one number for «how old is the freshest fact when the screen gets it». A goal
       // is stated by the source, the poll that first carries it stamps `first_seen_utc` on the event, and the route is
@@ -1296,7 +1310,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   // live, which is a wrong row rather than a missing one. Rule: kickoff within 20 minutes, and exactly one
   // candidate once the age-group qualifier is stripped from both sides. Writes st.dyn, which applyDyn folds into
   // MAP365, and only ever writes when the candidate is unique.
-  park365(now,code){ const st=this.st; const p=st.park365||{n:0}; p.n=(p.n||0)+1; p.last=code; p.at=new Date(now).toISOString();
+  park365(now,code){ this.detailHalt(now,'http '+code); const st=this.st; const p=st.park365||{n:0}; p.n=(p.n||0)+1; p.last=code; p.at=new Date(now).toISOString();
     const step=[60e3,300e3,900e3][Math.min(p.n-1,2)]; p.until=now+step; st.park365=p;
     this.deg('365scores',false,'http '+code+' parked '+Math.round(step/1000)+'s');
     st.err.push({t:now,ch:'365scores',e:'http '+code+' park '+Math.round(step/1000)+'s (#'+p.n+')'}); }
@@ -2003,6 +2017,15 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       out.push({k:f.key,id,grp:4,fav:0,due:((d&&d.at)||0)+900000}); }
     return out.filter(c=>c.due<=t&&((dt.tries[c.k]||0)<6)).sort((a,b)=>a.grp-b.grp||(b.fav-a.fav)||a.due-b.due);
   }
+  /* 2026-12-14 (parent 14:26 Cairo): the ladder's one-way switch. Any refusal on the detail lane drops the
+     gap to 60 s for the rest of this favourite window and is written down with the code and the time, so the
+     next report says what happened instead of guessing. */
+  detailHalt(now,code){
+    const st=this.st; st.dr=st.dr||{step:0,since:now,halted:false};
+    if(st.dr.halted) return;
+    st.dr.halted=true; st.dr.halt={at:new Date(now).toISOString(),code:String(code).slice(0,80),gap_back_ms:60000};
+    st.err.push({t:now,ch:'detail',e:'ramp halted on '+String(code).slice(0,40)+' - detail gap back to 60 s for this window'});
+  }
   async detailTick(now){
     const st=this.st, dt=this.dt; if(!dt) return; const d=day(); if(st.park365&&Date.now()<st.park365.until) return;
     const t=Date.now(); const sl=t-(st.l365||0);
@@ -2036,7 +2059,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        rotation, so the worst case is 360 reads an hour instead of the 720 an unguarded 5 s gap would cost at six
        live rows. */
     const __favLive=(st.fx||[]).some(f=>isFav(f) && t>=f.ko-PRE && t<=f.ko+POST);
-    const gap=__detailGap(liveN,__favLive);
+    /* 2026-12-14 (parent 14:26 Cairo): the ladder runs only inside a favourite's window; everywhere else the
+       plain rule applies and the ladder state is dropped when the window closes. */
+    let gap;
+    if(__favLive){ st.dr=st.dr||{step:0,since:t,halted:false}; gap=__detailRampGap(st.dr,t); }
+    else { gap=__detailGap(liveN,false); if(st.dr&&!st.dr.halted) st.dr=null; }
     if(t-(st.ld||0)<gap) return;
     /* 2026-12-13 (parent 05:56Z): a hard ceiling, so a day with fifteen live rows cannot walk past the budget. One
        line when it trips, and nothing retries until the hour turns. */
@@ -2054,7 +2081,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const c=this.detailCands(t)[0]; if(!c) return;
     st.ld=t; this.bump('det'); if(st.detH) st.detH.n=(st.detH.n||0)+1; const ds=(st.dstat=st.dstat||{n:0});
     try{ const r=await fetch(DET365+c.id,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)});
-      if(r.status===403||r.status===429){ this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
+      if(r.status===403||r.status===429){ this.detailHalt(now,'http '+r.status); this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status);
       const rj=await r.json(); const p=parseDetail(rj); if(!p) throw new Error('no game');
       // v45: the 365 /games/current window drops a match ~40 min after kickoff, which froze

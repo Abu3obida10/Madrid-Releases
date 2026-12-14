@@ -200,6 +200,64 @@ _HOST_TOKENS = {'ysscores.com': 'ysscores', 'youm7.com': 'youm7.com', '365scores
                 'filgoal.com': 'filgoal.com', 'kooora.com': 'kooora.com'}
 
 
+def host_of(url):
+    """The publication a url names, as the token a provenance uses. Empty when the url names none."""
+    m = re.search(r'https?://([^/]+)/?', str(url or '').strip())
+    if not m:
+        return ''
+    host = m.group(1).lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    return _HOST_TOKENS.get(host, host)
+
+
+def repair_provenance_sources(rows, counts=None):
+    """Correct the publication on every row that already carries a provenance, from the page it names.
+
+    A name attributed to a page that never printed it is the same defect as a name nobody can check. On 2026-12-14
+    twelve rows on match_center carried `source: youm7.com` beside a `source_url` on ysscores: the source had been
+    defaulted by the code that filled them. The repair inside `apply` only reaches a row a crew record still matches,
+    and those twelve have no record, so it never reached them. This pass is independent of any record: it walks every
+    row, reads the host out of the row's own `source_url`, and writes it as the source. The name is not touched - only
+    the attribution is corrected - and the old value is kept verbatim in `source_repaired_from`. A row with no
+    `source_url` gets `null`: no url is no evidence, and a default is exactly how the wrong one got there.
+    """
+    fixed = 0
+    counts = counts if counts is not None else {}
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        prov = rec.get('referee_ar_provenance')
+        if not isinstance(prov, dict):
+            continue
+        current = prov.get('source')
+        # Only a source that names a publication is repaired. `live_lane`, `match_details`, `venue_ref` and
+        # `ysscores_ref` name the lane or the record a name came from, not a page, and rewriting those to a host
+        # would delete the distinction they carry. Measured 2026-12-14 22:08Z: an unqualified pass rewrote 315 rows,
+        # 303 of them lane labels that were right. A domain token (`youm7.com`) is the thing that can contradict the
+        # page the row names, so a dot is the test.
+        if current is None or '.' not in str(current):
+            continue
+        # a record file is not a publication: `data/referee_names_ar.json` carries a dot and was rewritten to a host by
+        # the first version of this pass, which took 30 right rows with it. A host token is a host: no slash, no `.json`.
+        cur = str(current)
+        if '/' in cur or cur.endswith('.json'):
+            continue
+        new = host_of(prov.get('source_url')) or None
+        if current == new:
+            continue
+        prov['source_repaired_from'] = current
+        prov['source'] = new
+        if new is None:
+            prov['source_absent_reason'] = 'no_source_url'
+            counts['repaired_to_null'] = counts.get('repaired_to_null', 0) + 1
+        else:
+            counts['repaired_to_host'] = counts.get('repaired_to_host', 0) + 1
+        fixed += 1
+    counts['repaired'] = fixed
+    return fixed
+
+
 def source_of(crew):
     stated = str((crew or {}).get('source') or '').strip()
     if stated:
@@ -323,6 +381,7 @@ def apply_all(rows, crews, set_venue_name=None, quiet=False, label=None):
 
 
 if __name__ == '__main__':
+    argv = sys.argv[1:]
     doc = _load_json(PATH)
     crews = load()
     print('%s · schema %s · read %s · %d crew row(s)'
@@ -331,3 +390,13 @@ if __name__ == '__main__':
     rows = centre.get('matches') or []
     if rows:
         apply_all(rows, crews)
+        counts = {}
+        repaired = repair_provenance_sources(rows, counts)
+        print('provenance sources: %d row(s) repaired (%d to a host, %d to null) - the name is never changed here'
+              % (repaired, counts.get('repaired_to_host', 0), counts.get('repaired_to_null', 0)))
+        if repaired and '--write' in argv:
+            centre['matches'] = rows
+            with open(os.path.join(ROOT, 'match_center.json'), 'w', encoding='utf-8') as fh:
+                json.dump(centre, fh, ensure_ascii=False, indent=1)
+                fh.write('\n')
+            print('wrote match_center.json')

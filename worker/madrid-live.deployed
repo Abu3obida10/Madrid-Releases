@@ -526,8 +526,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T12:57Z#e2d333d7#e64c92161#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='e2d333d7';
+const BUILD='2026-12-14T13:01Z#da839b76#bebeb102f#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='da839b76';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -613,7 +613,13 @@ function mlFillFinal(r,t,at){
   return null;
 }
 const TG_PROVEN=new Set(['MEDIAYSMSPORTS1','Koortk_Goals','magicoo3','OffsideOffside1','Offsideahdaff','YSMSPRZ72']);
-const FAV=['ريال مدريد','الأهلي','الاهلي','الأهلي المصري','الاهلي المصري','مانشستر يونايتد'];
+/* 2026-12-14 (parent 15:00 Cairo): a bare name is not an identity. Measured over the centre's 439 distinct club
+   names: 'ريال مدريد', 'مانشستر يونايتد' and 'الأهلي المصري' each have exactly one spelling and no collision, but
+   the bare 'الأهلي' is written by the source for the Egyptian club AND for الأهلي السوري / الأهلي طرابلس /
+   شباب الأهلي / البنك الأهلي. The Egyptian club is identified by its ys club id instead (ys:101745), which the
+   fixture key already carries - one rule for every favourite: an id when we have one, a unique name otherwise. */
+const FAV=['ريال مدريد','الأهلي المصري','الاهلي المصري','مانشستر يونايتد'];
+const FAV_IDS=new Set(['101745']);   // الأهلي المصري (Al Ahly SC), ys club id
 /* 2026-12-14 (parent 14:45 Cairo): fav_live went true at 12:45Z for `الأهلي` v `الكرامة` in the SYRIAN league -
    a different club with the same Arabic name - so the detail ladder was spending the hourly budget on a match
    the owner does not follow. A name is not an identity when two clubs share it. Kept as a list of leagues, not
@@ -621,7 +627,10 @@ const FAV=['ريال مدريد','الأهلي','الاهلي','الأهلي ا�
 const FAV_NOT_COMP=['الدوري السوري الممتاز','الدوري السوري'];
 function isFavK(st,k){ const f=st.fx.find(x=>x.key===k); return f?(isFav(f)?1:0):0; }
 let FAVK=null; function isFav(f){ if(f&&f.comp&&FAV_NOT_COMP.includes(String(f.comp))) return false;
-  FAVK=FAVK||new Set(FAV.map(key)); const x=f.f||f; return FAVK.has(x.home)||FAVK.has(x.away); }
+  const x=f.f||f;
+  const ids=String((f&&f.key)||x.key||'').split('|').filter(s=>/^ys:\d+$/.test(s)).map(s=>s.slice(3));
+  if(ids.some(id=>FAV_IDS.has(id))) return true;
+  FAVK=FAVK||new Set(FAV.map(key)); return FAVK.has(x.home)||FAVK.has(x.away); }
 const TICK=1000, PRE=15*60e3, POST=3*3600e3, MAXAGE=20*60e3;
 // v114 (parent 2026-12-08 06:20Z): live_digest.json. A tick older than this is not a score, it is a frozen
 // number, and the digest says so per row and in the envelope rather than serving it as current.

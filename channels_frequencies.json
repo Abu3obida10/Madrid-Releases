@@ -4,8 +4,8 @@
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
   "channels": 345,
-  "lines": 114,
-  "with_frequency": 67,
+  "lines": 128,
+  "with_frequency": 83,
   "app_only": 8,
   "terrestrial": 3,
   "in_our_data": 16,
@@ -15,15 +15,15 @@
   "verified_in_round_rule": "true only for status confirmed/broadcaster_confirmed with two or more independent sources and no unresolved conflict",
   "counts_note": "2026-12-11: +3 channels (saudisport1/2/3) read from KingOfSat 26E on 2026-12-11, status recorded, channel_ar left null because that source carries no Arabic name. channels 77->80, lines 111->114, with_frequency 60->63; names/name_keys 178->181 counts the three added spellings. 2026-12-12: +206 discovered rows, kind=discovered and platform=unknown, from the TV guide listing; they carry no line, no source_count and no verification, so lines/with_frequency/app_only/terrestrial are unchanged by them and `discovered` is counted on its own. channels 81 -> 287. 2026-12-13: recounted against the file itself - channels 287->288, with_frequency 68->68, discovered 206->207, with_two_sources 53->72, lines 121, app_only 8, terrestrial 6. The block had drifted: one discovered row was added without the count moving, and with_two_sources was never recounted after the 2026-12-07 line work.",
   "search_names_note": "2026-12-11: search_names on 22 channel rows carries the 38 spellings the audience types (SSC, الكأس, ثمانية, beIN, MBC Action) for channels the files name differently. It is a search aid on the row, not a second id: the channel_id is still the only identity.",
-  "discovered": 264,
+  "discovered": 249,
   "both": 3,
-  "tv": 67,
+  "tv": 82,
   "satellite": 0,
   "app": 8,
   "counts_derived": "every number in this block is computed from `channels` when the file is written (build_kingofsat_channels.recount); a key that could not be computed was removed",
-  "names": 453,
-  "name_keys": 453,
-  "name_groups_with_more_than_one_spelling": 0
+  "names": 461,
+  "name_keys": 457,
+  "name_groups_with_more_than_one_spelling": 2
  },
  "channels": [
   {
@@ -2270,7 +2270,31 @@
    "aliases_ar": [
     "beIN Sports"
    ],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 10850.0,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for BeIN Sports المفتوحة: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "platform": null,
    "name_key": "بيانسبورت",
    "language": null
@@ -2552,7 +2576,8 @@
    "source_count": 2,
    "platform": null,
    "aliases_ar": [
-    "beIN SPORTS 2"
+    "beIN SPORTS 2",
+    "Bein Sport 2"
    ],
    "name_key": "بيانسبورت2",
    "search_names": [
@@ -3855,12 +3880,35 @@
   {
    "channel_id": "canalextra1",
    "channel_ar": "Canal+ Extra 1",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 10719.0,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Canal+ Extra 1: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -3868,7 +3916,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "canalextra1",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "canalextra2",
@@ -3909,12 +3959,35 @@
   {
    "channel_id": "canalsport",
    "channel_ar": "Canal+ Sport",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11278.0,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Canal+ Sport: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -3922,17 +3995,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "canalsport",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "canalsport6",
    "channel_ar": "CANAL+ Sport 6",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11449.0,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for CANAL+ Sport 6: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -3940,7 +4038,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "canalsport6",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "caztv",
@@ -4017,12 +4117,35 @@
   {
    "channel_id": "dazn1ita",
    "channel_ar": "DAZN 1 ITA",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11843.0,
+     "polarity": "V",
+     "symbol_rate": 29900,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for DAZN 1 ITA: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4030,7 +4153,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "dazn1ita",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "dazn1por",
@@ -4215,12 +4340,35 @@
   {
    "channel_id": "diemasport2",
    "channel_ar": "Diema Sport 2",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 12673.0,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Diema Sport 2: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4228,17 +4376,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "diemasport2",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "diemasport3",
    "channel_ar": "Diema Sport 3",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 12673.0,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Diema Sport 3: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4246,7 +4419,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "diemasport3",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "digisport1",
@@ -4513,12 +4688,35 @@
   {
    "channel_id": "elevensports1",
    "channel_ar": "Eleven Sports 1",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 10796.0,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Eleven Sports 1: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4526,7 +4724,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "elevensports1",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "elevensports14k",
@@ -4549,12 +4749,35 @@
   {
    "channel_id": "elevensports2",
    "channel_ar": "Eleven Sports 2",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 10796.0,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Eleven Sports 2: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4562,7 +4785,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "elevensports2",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "elevensports3",
@@ -5273,12 +5498,35 @@
   {
    "channel_id": "magentasport2",
    "channel_ar": "Magenta Sport 2",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11938.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Magenta Sport 2: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -5286,17 +5534,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "magentasport2",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "magentasport3",
    "channel_ar": "Magenta Sport 3",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 12169.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Magenta Sport 3: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -5304,17 +5577,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "magentasport3",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "magentasport3league",
    "channel_ar": "Magenta Sport 3 League",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11823.0,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Magenta Sport 3 League: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -5322,7 +5620,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "magentasport3league",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "magentasport4league",
@@ -5586,46 +5886,14 @@
      "encryption_label_ar": "مفتوحة",
      "role": "primary",
      "label_ar": "التردد الأساسي"
-    },
-    {
-     "satellite": "Eutelsat 7 West A",
-     "position": "7.3W",
-     "frequency": 11553.9,
-     "polarity": "V",
-     "symbol_rate": 29949,
-     "fec": "3/4",
-     "system": "DVB-S2 8PSK",
-     "encryption": "clear",
-     "status": "open_alternative",
-     "primary_line": false,
-     "conflict_id": "C12",
-     "frequency_tune_mhz": 11554,
-     "frequency_tune_kind": "measured",
-     "disputed_by": [
-      "KingOfSat https://en.kingofsat.net/pos-7.0W (read 2026-12-13T09:20:00Z): KingOfSat 7.0W: MBC Action listed on 11553.90 V 29949 3/4; no transponder at 11559 V"
-     ],
-     "review_sources": [
-      {
-       "source": "KingOfSat",
-       "url": "https://en.kingofsat.net/pos-7.0W",
-       "read_at_utc": "2026-12-13T09:20:00Z",
-       "what": "KingOfSat 7.0W: MBC Action listed on 11553.90 V 29949 3/4; no transponder at 11559 V"
-      }
-     ],
-     "reviewed_at": "2026-12-13T03:35:51Z",
-     "verified_in_round": false,
-     "no_source_reason": "no row in the KingOfSat directory at 7.3W within 1.0 MHz of 11553.9 V (2 row(s) at that position)",
-     "encryption_state": "known",
-     "is_clear": true,
-     "encryption_label_ar": "مفتوحة",
-     "role": "same_position_extra",
-     "label_ar": "تردد تاني على نفس القمر — بيتشال من الشاشة، السطر الأساسي هو اللي بيتعرض"
     }
    ],
    "ledger_name": "MBC Action",
    "source_count": 1,
    "platform": null,
-   "aliases_ar": [],
+   "aliases_ar": [
+    "MBC Action"
+   ],
    "name_key": "امبيسياكشن",
    "search_names": [
     "MBC Action"
@@ -6113,12 +6381,35 @@
   {
    "channel_id": "novasportsprime",
    "channel_ar": "Nova Sports Prime",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11804.0,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Nova Sports Prime: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -6126,7 +6417,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasportsprime",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "novasportsstart",
@@ -6257,7 +6550,9 @@
    "ledger_name": "ON Sport",
    "source_count": 2,
    "platform": null,
-   "aliases_ar": [],
+   "aliases_ar": [
+    "ON Sport"
+   ],
    "name_key": "اونسبورت",
    "frequency_dropped": [
     {
@@ -6289,19 +6584,44 @@
   {
    "channel_id": "onsport1",
    "channel_ar": "On Sport 1",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Nilesat 201",
+     "position": "7.0W",
+     "frequency": 11862.0,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for On Sport 1: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-14T03:03:13Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "onsport1"
+   "name_key": "onsport1",
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "onsportmax",
@@ -6342,7 +6662,9 @@
    "ledger_name": "ON Sport Max",
    "source_count": 2,
    "platform": null,
-   "aliases_ar": [],
+   "aliases_ar": [
+    "On Sport Max"
+   ],
    "name_key": "اونسبورتماكس",
    "frequency_dropped": [
     {
@@ -6410,7 +6732,9 @@
    "ledger_name": "ON Sport Plus",
    "source_count": 2,
    "platform": null,
-   "aliases_ar": [],
+   "aliases_ar": [
+    "On Sport Plus"
+   ],
    "name_key": "اونسبورتبلس",
    "frequency_dropped": [
     {
@@ -7138,12 +7462,35 @@
   {
    "channel_id": "skysportarena",
    "channel_ar": "Sky Sport Arena",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11996.0,
+     "polarity": "V",
+     "symbol_rate": 29900,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for Sky Sport Arena: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7151,7 +7498,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "skysportarena",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "skysportaustria4",
@@ -7826,7 +8175,9 @@
    "platform": "unknown",
    "app_only": false,
    "in_our_data": false,
-   "aliases_ar": [],
+   "aliases_ar": [
+    "Sport TV 2 ( Å TV 2 )"
+   ],
    "satellites": [],
    "source_count": 0,
    "discovered": {
@@ -7948,12 +8299,35 @@
   {
    "channel_id": "ssport",
    "channel_ar": "S Sport",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Turksat 5B",
+     "position": "42.0E",
+     "frequency": 11853.0,
+     "polarity": "H",
+     "symbol_rate": 25000,
+     "fec": null,
+     "system": "unknown",
+     "encryption": null,
+     "is_clear": null,
+     "verified_in_round": false,
+     "encryption_label_ar": "غير معروف",
+     "encryption_state": "unverified",
+     "status": "single_witness",
+     "role": "card_line",
+     "label_ar": "تردد من كارت البطولة",
+     "primary_line": false,
+     "source_count": 1,
+     "freq_source": "card",
+     "sources": [
+      "live-feed.net tv-guide card (tp + satellite group) for S Sport: https://live-feed.net/tv-guide (read 2026-12-14T15:53:35.892Z)"
+     ]
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7961,7 +8335,9 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "ssport",
-   "language": null
+   "language": null,
+   "kind_moved_from": "discovered",
+   "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
    "channel_id": "star4k",
@@ -8045,7 +8421,8 @@
    "aliases_ar": [
     "Starz Play Sports 1",
     "stc tv / StarzPlay",
-    "StarzPlay"
+    "StarzPlay",
+    "Starzplay Sport 1"
    ],
    "source_count": 1,
    "platform": "StarzPlay",
@@ -8427,39 +8804,6 @@
      "encryption_label_ar": "مفتوحة",
      "role": "primary",
      "label_ar": "التردد الأساسي"
-    },
-    {
-     "satellite": "Arabsat Badr 8",
-     "position": "26.0E",
-     "frequency": 12016.2,
-     "polarity": "V",
-     "symbol_rate": 27500,
-     "fec": "3/4",
-     "system": "DVB-S2 8PSK",
-     "encryption": "encrypted",
-     "status": "confirmed",
-     "primary_line": false,
-     "frequency_tune_mhz": 12016,
-     "frequency_tune_kind": "measured",
-     "sources": [
-      "KingOfSat https://en.kingofsat.net/pos-26.0E (read 2026-12-13T09:20:00Z): KingOfSat 26.0E: 12016.20 V 27500 3/4 carries Thmanyah 1"
-     ],
-     "review_sources": [
-      {
-       "source": "KingOfSat",
-       "url": "https://en.kingofsat.net/pos-26.0E",
-       "read_at_utc": "2026-12-13T09:20:00Z",
-       "what": "KingOfSat 26.0E: 12016.20 V 27500 3/4 carries Thmanyah 1"
-      }
-     ],
-     "reviewed_at": "2026-12-13T03:35:51Z",
-     "verified_in_round": false,
-     "source_count": 1,
-     "encryption_state": "known",
-     "is_clear": false,
-     "encryption_label_ar": "مشفرة",
-     "role": "same_position_extra",
-     "label_ar": "تردد تاني على نفس القمر — بيتشال من الشاشة، السطر الأساسي هو اللي بيتعرض"
     }
    ],
    "ledger_name": "Thmanyah.1",
@@ -8856,7 +9200,10 @@
    "source_count": 1,
    "platform": "ثمانية",
    "name_key": "تطبيقثمانيه",
-   "language": null
+   "language": null,
+   "aliases_ar": [
+    "Thmanyah منصة ثمانية"
+   ]
   },
   {
    "channel_id": "thmanyahapp2",
@@ -9958,7 +10305,7 @@
   "applied_at": "2026-12-14T11:44:55Z",
   "channels": []
  },
- "built_from_sha": "0af08b367339a73cacdbcbbcac2ae0c897b9d1fa",
+ "built_from_sha": "8db343179226e9fb0855e42f311ed31e4b203444",
  "rows_added": [
   {
    "channel_id": "beinsportsxtra4",
@@ -10134,6 +10481,7 @@
   "beinmax4": "bein-max-4",
   "beinmax5": "bein-max-5",
   "beinmax6": "bein-max-6",
+  "beinsport2": "beinsports2",
   "beinsport2en": "beinsports2en",
   "beinsports": "beinsports",
   "beinsports1": "beinsports1",
@@ -10359,6 +10707,7 @@
   "sportklub3slo": "sportklub3slo",
   "sporttv1åtv1": "sporttv1tv1",
   "sporttv2": "sporttv2",
+  "sporttv2åtv2": "sporttv2",
   "sporttv4": "sporttv4",
   "sporttv5": "sporttv5",
   "sporttv6": "sporttv6",
@@ -10371,6 +10720,7 @@
   "starsportsselect1": "starsportsselect1",
   "starsportsselect2": "starsportsselect2",
   "starzplay": "starzplay-admn",
+  "starzplaysport1": "starzplay-admn",
   "starzplaysports1": "starzplay-admn",
   "stctv": "stc-tv",
   "stctvstarzplay": "starzplay-admn",
@@ -10392,6 +10742,7 @@
   "supersportvariety1": "supersportvariety1",
   "supersportvariety3": "supersportvariety3",
   "telemundo": "telemundo",
+  "thmanyah": "thmanyahapp",
   "thmanyah1": "thmanyah1",
   "thmanyah2": "thmanyah2",
   "thmanyah3": "thmanyah3",
@@ -10526,8 +10877,8 @@
   "منصهشاشا": "shasha",
   "يوتيوبالاتحادالبحريني": "youtube-itihad"
  },
- "last_read_at": "2026-12-14T15:47:50Z",
- "counts_note": "2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 6->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it.",
+ "last_read_at": "2026-12-14T16:00:10Z",
+ "counts_note": "2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 6->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it.",
  "sat_review": {
   "reviewed_at": "2026-12-13T03:35:51Z",
   "applied": {
@@ -10602,15 +10953,105 @@
   "patch_id": "arabic_names_and_duplicate_lines_20261214",
   "entries": 127
  },
- "generated_at": "2026-12-14T15:47:52Z",
+ "generated_at": "2026-12-14T16:00:12Z",
  "card_lines": {
-  "skipped": "card_stale",
-  "card_read_at": "2026-12-11T15:05:32.684Z",
-  "age_hours": 72.7,
-  "max_age_h": 1.0
+  "merged_at_utc": "2026-12-14T16:00:10Z",
+  "card_read_at": "2026-12-14T15:53:35.892Z",
+  "max_age_h": 1.0,
+  "channels_with_a_card_line": 16,
+  "lines_from_card": 16,
+  "names_not_in_registry": [
+   "Eurosport 3",
+   "Sky Sport Basket",
+   "Sport 1 HD HUN",
+   "SuperSport Grandstand"
+  ],
+  "rule": "a card line is written only for a channel with no registry line, only when the card prints a satellite position, always as freq_source=card with the card read time as its witness"
  },
- "updated": "2026-12-14T15:47:52Z",
- "updated_at": "2026-12-14T15:47:52Z",
- "content_updated_at": "2026-12-14T15:47:52Z",
- "generated_utc": "2026-12-14T15:47:52Z"
+ "frequency_lines_dropped_log": [
+  {
+   "channel_id": "mbcaction",
+   "channel_ar": "إم بي سي أكشن",
+   "position": "7.3W",
+   "kept": {
+    "satellite": "Eutelsat 7 West A",
+    "position": "7.3W",
+    "frequency": 11559,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": null,
+    "source_count": 2,
+    "sources": [
+     "LyngSat Eutelsat 7 West A 11559 V (MBC Action SID 6, DVB-S 27500 5/6, checked 2026-12-07)",
+     "Flysat Eutelsat 7 West A 11559 V (MBC Action MPEG-4/HD, DVB-S/QPSK 27500 5/6, checked 2026-12-07)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 7 West A",
+    "position": "7.3W",
+    "frequency": 11553.9,
+    "polarity": "V",
+    "symbol_rate": 29949,
+    "fec": "3/4",
+    "status": "open_alternative",
+    "primary_line": false,
+    "role": "same_position_extra",
+    "freq_source": null,
+    "source_count": null,
+    "sources": null
+   },
+   "dropped_read_at": null,
+   "dropped_read_at_reason": "the dropped line names no source, so it has no read time",
+   "reason": "status: recorded beats open_alternative",
+   "decided_at_utc": "2026-12-14T16:00:10Z"
+  },
+  {
+   "channel_id": "thmanyah1",
+   "channel_ar": "ثمانية 1",
+   "position": "26.0E",
+   "kept": {
+    "satellite": "Arabsat Badr 8",
+    "position": "26.0E",
+    "frequency": 11919,
+    "polarity": "H",
+    "symbol_rate": 27500,
+    "fec": "3/4",
+    "status": "broadcaster_confirmed",
+    "primary_line": true,
+    "freq_source": null,
+    "source_count": 2,
+    "sources": [
+     "Thmanyah official help article: https://ask.thmanyah.com/en/what-are-the-thamanyah-satellite-channels (published/updated 2026-10-21; gives Badr 8 26E, 11919 H, SR 27500, FEC 3/4, DVB-S2/8PSK, FTA; says all three services share the setting and exclusive Badr 8 since August 2026)",
+     "Independent Sporsat cross-check: https://sporsat.com/en/news (checked 2026-10-27 and reopened 2026-11-21, unchanged; publication date not separately shown)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Arabsat Badr 8",
+    "position": "26.0E",
+    "frequency": 12016.2,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4",
+    "status": "confirmed",
+    "primary_line": false,
+    "role": "same_position_extra",
+    "freq_source": null,
+    "source_count": 1,
+    "sources": [
+     "KingOfSat https://en.kingofsat.net/pos-26.0E (read 2026-12-13T09:20:00Z): KingOfSat 26.0E: 12016.20 V 27500 3/4 carries Thmanyah 1"
+    ]
+   },
+   "dropped_read_at": "2026-12-13T09:20:00",
+   "dropped_read_at_reason": null,
+   "reason": "status: broadcaster_confirmed beats confirmed",
+   "decided_at_utc": "2026-12-14T16:00:10Z"
+  }
+ ],
+ "updated": "2026-12-14T16:00:12Z",
+ "updated_at": "2026-12-14T16:00:12Z",
+ "content_updated_at": "2026-12-14T16:00:12Z",
+ "generated_utc": "2026-12-14T16:00:12Z"
 }

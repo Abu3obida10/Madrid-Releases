@@ -4783,6 +4783,43 @@ def load_commentator_fill_reads(path=None):
     return out
 
 
+def settle_commentators_from_the_name(rows):
+    """A row that publishes a name fills its `commentators` list from that name before the derived guard runs.
+
+    2026-12-14 (parent): the build stopped on `commentators` at `2026-12-16|15:00|ys:101757|ys:797212`, where the
+    name had appeared and the list the detail screen reads was still empty. The cause was ordering, not a bad value:
+    the list is built early and `commentator_ar` is filled by a later lane, so the pair disagreed by the time the
+    guard looked. The registry in `derived_fields` already carries this field and this rule; what was missing was
+    running the rule's own consequence after every lane had written the name.
+
+    This fills an empty list and nothing else: a row with an entry keeps it, and every field on the entry comes off
+    the row's own provenance or is left out - a source this file does not hold is not a source it invents.
+    """
+    filled = 0
+    for rec in rows or []:
+        if rec.get('commentators'):
+            continue
+        name = str(rec.get('commentator_ar') or '').strip()
+        if not name:
+            continue
+        prov = rec.get('commentator_provenance') or {}
+        entry = {'commentator_ar': name}
+        channel = str(rec.get('channel_ar') or '').strip()
+        if channel:
+            entry['channel_ar'] = channel
+        for key, src in (('source_url', 'source_url'), ('read_at', 'read_at_utc')):
+            v = str(prov.get(src) or '').strip()
+            if v:
+                entry[key] = v
+        rec['commentators'] = [entry]
+        rec['commentators_from'] = 'commentator_ar'
+        filled += 1
+    if filled:
+        print('commentators: %d row(s) had the name and an empty list - the list is filled from the name before '
+              'the derived guard reads it' % filled)
+    return filled
+
+
 def settle_commentator_against_its_own_page(rows, review, fill_reads=None):
     """A name the fixture's own page does not print does not publish, and the name it displaced stays readable.
 
@@ -10424,6 +10461,10 @@ def main(argv=None):
     doc.setdefault('counts', {})['absence_conflicts'] = _absence_conflicts
     pass_order.refuse_a_read_before_the_write()
     # القيم بعد البنية: الحارس بيقيس الوثيقة اللي كل الـpasses خلصت تعدّلها، مش وثيقة هتتغيّر بعده.
+    # 2026-12-14 (parent): الاسم بيوصل في مسار متأخر والقائمة اللي الشاشة بتقراها بتتبنى قبله، فالحارس
+    # شاف «اسم ظهر وقائمة فاضية» ووقف البناء. الترتيت هو العيب، فالإصلاح هنا: القائمة تتكمل من الاسم بعد
+    # كل المسارات وقبل الحارس، والسجل ما اتلمسش.
+    summary['commentators_filled_from_the_name'] = settle_commentators_from_the_name(doc.get('matches') or [])
     _stuck = derived_fields.check(prev_doc, doc, horizon_days=COMMENTATOR_HORIZON_DAYS, channels=channels_rows)
     summary['derived_stuck'] = len(_stuck)
     # Owner 2026-12-13 (parent 21:37 Cairo): the 40 stale values stopped the whole centre for 63 minutes and held

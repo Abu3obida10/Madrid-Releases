@@ -139,7 +139,7 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
     for (const side of ['home', 'away']) {
       const cap = Number(scoreCap[side]);
       if (!Number.isFinite(cap)) continue;
-      const scored = goals.filter(g => g.side === side && g.counts_in_score);
+      const scored = goals.filter(g => g.team === side && g.counts_in_score);
       if (scored.length < cap) continue;                 // there is room: a goal the spine has not got yet
       for (let i = groups.length - 1; i >= 0; i--) {
         const g = groups[i];
@@ -192,9 +192,9 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
     for (const side of ['home', 'away']) {
       const cap = Number(scoreCap[side]);
       if (!Number.isFinite(cap)) continue;
-      let n = all.filter(g => g.side === side && g.counts_in_score).length;
+      let n = all.filter(g => g.team === side && g.counts_in_score).length;
       if (n <= cap) continue;
-      const demote = all.filter(g => g.side === side && g.counts_in_score && !g.from_spine)
+      const demote = all.filter(g => g.team === side && g.counts_in_score && !g.from_spine)
         .sort((a, b) => a.source_count - b.source_count || b.minute - a.minute);
       for (const g of demote) {
         if (n <= cap) break;
@@ -203,7 +203,7 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
     }
   }
   const score = { home: 0, away: 0 };
-  for (const g of all) if (g.counts_in_score) score[g.side] += 1;
+  for (const g of all) if (g.counts_in_score) score[g.team] += 1;
   return {
     goals: all,
     held,
@@ -219,7 +219,11 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
   const counts = SCORED_TYPES.has(String(type));
   // the spine's own name is the first one shown, because that is the source the score and the photo come from
   const names = [];
-  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.first_seen_utc || null });
+  // 2026-12-14 (parent 21:40 Cairo): the time that matters for a name is when the name appeared, not when the goal
+  // appeared - 365 carried the 71' goal at 19:34:15 with no name and the name came from ysscores 20 s later, so
+  // ranking on the goal's first_seen_utc credits 365 with a name it did not have. The worker stamps
+  // name_seen_utc on the event the first time it writes a name, and that stamp wins when it is there.
+  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.name_first_seen_utc || spine.first_seen_utc || null });
   for (const r of taken) if (r.player) names.push({ source: r.source, player: r.player, first_seen_utc: r.first_seen_utc || null });
   // first seen wins; a source that has no stamp keeps its place after the stamped ones, never before them
   const stamped = names.filter(n => n.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)));
@@ -234,9 +238,14 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
   const minutes = Object.values(minuteBy);
   const photo = (spine && (spine.player_photo || spine.photo)) || (taken.find(r => r.photo) || {}).photo || null;
   const assist = (spine && spine.assist) || (taken.find(r => r.assist) || {}).assist || null;
+  // The field names are the ones the row already publishes: events[] uses `team: home|away` and `type: goal`, so a
+  // second list on the same row uses the same two names instead of teaching the app a second vocabulary.
+  const goalType = String(type || 'normal');
   return {
     seq: spine ? spine.seq : null,
-    side, minute, type,
+    team: side, minute,
+    type: counts ? 'goal' : goalType,
+    goal_type: goalType,
     counts_in_score: counts,
     name: first ? first.player : null,
     name_source: first ? first.source : null,

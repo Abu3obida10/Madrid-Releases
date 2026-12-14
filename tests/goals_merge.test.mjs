@@ -86,7 +86,8 @@ test('a goal one source named is shown, marked single_source, and never dropped'
   assert.equal(m.goals.length, 1);
   assert.equal(m.goals[0].state, 'single_source');
   assert.equal(m.goals[0].name, 'أحمد شكري');
-  assert.equal(m.goals[0].type, 'penalty');
+  assert.equal(m.goals[0].type, 'goal', 'the type the row already uses for a goal event');
+  assert.equal(m.goals[0].goal_type, 'penalty', 'and the variant is a field of its own');
   assert.equal(m.goals[0].counts_in_score, true);
   assert.equal(m.goals[0].from_spine, false);
 });
@@ -124,7 +125,7 @@ test('a goal nobody named stays unnamed - the merge never invents a player', () 
     sources: { ys: [{ side: 'home', minute: 22, type: 'normal', player: 'لاعب آخر' }] },
     scoreCap: { home: 0, away: 1 },
   });
-  const away = m.goals.find(g => g.side === 'away');
+  const away = m.goals.find(g => g.team === 'away');
   assert.equal(away.name, null);
   assert.equal(away.state, 'unnamed');
   assert.equal(m.unnamed, 1);

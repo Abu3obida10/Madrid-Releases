@@ -551,6 +551,18 @@ UNSETTLED_WINDOW_HOURS = 6   # the same outer bound the live worker uses for a s
 DELAYED_MAX_MINUTES = 180
 
 
+def source_anchor(m, prev):
+    """When this fixture is due to start, from the source's own word when it has one.
+
+    Owner 2026-12-14 (parent): the window below was computed from the scheduled kickoff, which is the one time a
+    delayed match does not keep. A fixture that started 90 minutes late left a window that closed before its own
+    second half, so the row froze at the last read before kickoff while the source went on to publish the final
+    score - and the card said "delayed" about a match that finished two hours earlier. A start time read off the
+    match page is the source saying when it started; the scheduled time is the fallback, never the other way round.
+    """
+    return parse_iso((prev or {}).get('source_start_utc')) or parse_iso(m.get('kickoff_utc'))
+
+
 def in_window(m, prev, now, only=None, mid=None):
     """Whether this fixture is a candidate for a read on this run.
 
@@ -572,12 +584,17 @@ def in_window(m, prev, now, only=None, mid=None):
                  or str(prev.get('status_note') or '') == 'delayed')
     if not unsettled:
         return False
-    # Owner 2026-12-13 (parent): `delayed` stops being true 180 minutes after the kickoff was due - the same window
-    # the worker uses before it marks a row unknown. Past it the row is not unsettled any more, so it is not read
-    # again on the strength of a word that cannot still be true; it falls back to the plain schedule window.
+    # Owner 2026-12-14 (parent): both branches below used to count from the SCHEDULED kickoff, so a match that
+    # started late was dropped from the candidates before it ended - the read stopped, and the row kept whatever
+    # the last read said while the source published the result. The window now follows the source's own start when
+    # one was read, and a delayed row stays a candidate for the same six hours: the thing that ends the window is
+    # the source saying the match is over, not a clock counting from a time nobody played at.
+    anchor = source_anchor(m, prev)
+    if anchor is None:
+        return False
     if str(prev.get('status_note') or '') == 'delayed':
-        return bool(now - dt.timedelta(minutes=DELAYED_MAX_MINUTES) <= ko <= now)
-    return bool(unsettled and now - dt.timedelta(hours=UNSETTLED_WINDOW_HOURS) <= ko <= now)
+        return bool(anchor - dt.timedelta(minutes=15) <= now <= anchor + dt.timedelta(hours=UNSETTLED_WINDOW_HOURS))
+    return bool(unsettled and anchor - dt.timedelta(hours=3) <= now <= anchor + dt.timedelta(hours=UNSETTLED_WINDOW_HOURS))
 
 
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
@@ -610,7 +627,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         _rowkey = str(m.get('ys_match_id') or '')
         prev = (old.get(_rowkey) if _rowkey else None) or old_by_key.get(base.get('match_key'))
         if prev:
-            for k in ('status', 'minute', 'minute_text', 'score_home', 'score_away', 'stadium_ar', 'referee_ar', 'state', 'source_url', 'read_at_utc', 'score_null_after_retries'):
+            for k in ('status', 'minute', 'minute_text', 'score_home', 'score_away', 'stadium_ar', 'referee_ar', 'state', 'source_url', 'read_at_utc', 'score_null_after_retries', 'source_start_utc'):
                 base[k] = prev.get(k)
             # a row carried from the published file recovers its id from its own url too: the 69 rows that carry
             # a team id today have /match/<id>/ in source_url, so the first run after this change publishes the
@@ -661,6 +678,11 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 # text goes beside it in minute_text, the same rule live_ticks follows. A live row used to publish
                 # «الشوط الأول» inside `minute`, which is text where a number belongs.
                 _mt = (p['status_text'] or None) if st == 'live' else None
+                # Owner 2026-12-14 (parent): the page's own start was parsed and used for the status, then thrown
+                # away, so the next run could only count from the scheduled time again. It is a read fact, it goes
+                # on the row, and in_window reads it back.
+                if start is not None:
+                    r['source_start_utc'] = iso(start)
                 r.update(status=st, minute=tick_minute(_mt), minute_text=_mt,
                          score_home=to_int(p['score_home']), score_away=to_int(p['score_away']),
                          stadium_ar=p['stadium_ar'] or r.get('stadium_ar'), referee_ar=p['referee_ar'] or r.get('referee_ar'),

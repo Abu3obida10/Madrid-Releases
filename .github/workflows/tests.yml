@@ -1,0 +1,119 @@
+name: tests
+
+# One harness test class, run on a public runner.
+#
+# Why here: the render harness cannot run on the box the launcher is worked on - 2 GB
+# of RAM, and the Gradle daemon is killed mid-run before the frames are drawn. The
+# frames it draws are the answer to the question, so they are produced here.
+#
+# A test run happens when it is asked for, never as a side effect of another push: the
+# only trigger is a push to THIS branch, and nothing else pushes here. The tree it tests
+# is the same one the APK build takes, read from .ci/source-ref.txt on this branch.
+#
+# Why not workflow_dispatch: GitHub only offers dispatch for a workflow that exists on
+# the default branch, and this file lives on ci/tests. Checked: the build-launcher-apk
+# page carries no "Run workflow" button either, and the API dispatch is refused to our
+# token (no Actions permission). A push to this branch is the one trigger we control.
+on:
+  push:
+    branches: [ci/tests]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # The ref is a file in this branch, not a literal here: the test run and the APK
+      # build take the same tree, and the record of which tree that was sits in git.
+      - name: the branch that holds the source ref
+        uses: actions/checkout@v4
+        with:
+          path: ci
+
+      - name: read the source ref
+        id: ref
+        run: echo "ref=$(tr -d '[:space:]' < ci/.ci/source-ref.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: checkout the launcher tree
+        uses: actions/checkout@v4
+        with:
+          repository: Abu3obida10/Real-TV
+          ref: ${{ steps.ref.outputs.ref }}
+          token: ${{ secrets.REALTV_TOKEN }}
+          path: src
+
+      - name: which commit is this
+        run: |
+          cd src
+          echo "src commit: $(git rev-parse HEAD)"
+          grep -n 'versionCode\|versionName' launcher/build.gradle | head -3
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # One line, space separated: a block scalar reaches the action as a single bogus
+      # package name and sdkmanager answers "Failed to find package".
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      # Where the frames will land, printed before anything runs: if the harness writes
+      # somewhere else, the log says so instead of the artifact coming up empty.
+      - name: where the frames will land
+        run: |
+          echo "pwd=$(pwd)"
+          echo "screenshots dir:"
+          ls src/launcher/build/screenshots/ 2>/dev/null | head
+          echo "png already in the build tree:"
+          find src/launcher/build -name '*.png' 2>/dev/null | head
+
+      # testDebugUnitTest, not testReleaseUnitTest. The Compose render harness needs
+      # androidx.compose.ui:ui-test-manifest to resolve ComponentActivity, and
+      # launcher/build.gradle:203 declares it debugImplementation - on the release task
+      # every screen test dies before it composes with "Unable to resolve activity for
+      # ... ComponentActivity". build.gradle:146-152 says exactly that, and names
+      # testDebugUnitTest as the task to judge the harness on.
+      - name: the league picker's focus test
+        id: tests
+        continue-on-error: false
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
+            --tests 'com.uobidah.madridlauncher.harness.LeaguePickerFocusTest' \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../test.log
+
+      # The frames are the answer, so they are uploaded whether the test passed or not.
+      # The JUnit XML carries the test's stdout in <system-out>, which is where the
+      # "HARNESS league-picker ..." lines land; the console does not print them.
+      - name: the frames and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: league-picker-frames
+          path: |
+            src/launcher/build/screenshots/league-picker-*.png
+            src/launcher/build/test-results/testDebugUnitTest/**
+            test.log
+          if-no-files-found: warn
+
+      # The path the harness actually wrote to, whatever it turned out to be.
+      - name: where the frames went
+        if: always()
+        run: |
+          echo "screenshots dir:"
+          ls src/launcher/build/screenshots/ 2>/dev/null | head -20
+          echo "every png under the launcher build dir:"
+          find src/launcher/build -name '*.png' 2>/dev/null | head -20
+          echo "test results:"
+          ls src/launcher/build/test-results/testDebugUnitTest/ 2>/dev/null | head

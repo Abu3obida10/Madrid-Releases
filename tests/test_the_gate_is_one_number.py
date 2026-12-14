@@ -73,7 +73,7 @@ class TheGateIsOneNumber(unittest.TestCase):
         self.assertTrue(r['blocked']['blocked'])
         self.assertTrue(re.match(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$', r['blocked']['until_utc'] or ''))
         self.assertEqual(100, r['blocked']['challenges'])
-        self.assertEqual(37, r['blocked']['detections_this_hour'])
+        self.assertEqual(37, r['blocked']['detail_reads_this_hour'])
         self.assertEqual('worker', r['blocked']['egress'])
         self.assertEqual(11, r['live_rows']['in_play'])
         self.assertEqual(5, r['live_rows']['past_gate'])     # four old rows + the one with no read clock

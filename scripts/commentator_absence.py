@@ -65,6 +65,24 @@ def page_identity(url):
     return (parts.netloc.lower().replace('www.', ''), segs[-1].lower() if segs else '')
 
 
+def same_page(a, b):
+    """Are these two URLs the same page? Same host and same fixture number, or the same string.
+
+    2026-12-14 14:47 Cairo (parent): `settle_commentator_page_state` compared two URLs as strings, so a row whose
+    name came off `/ar/match/5749780/x` and whose page is `/ar/match/5749780/Atalanta-BC-vs-Genoa-CFC` was called
+    `page_read_no_name` - "the page was read and printed nobody" - while the name it carries was printed by that
+    very page. A slug is not a page; the number is.
+    """
+    a = (a or '').strip() if isinstance(a, str) else ''
+    b = (b or '').strip() if isinstance(b, str) else ''
+    if not a or not b:
+        return False
+    ia, ib = page_identity(a), page_identity(b)
+    if ia and ib:
+        return ia == ib
+    return a == b
+
+
 def is_a_placeholder_slug(url):
     """Whether the URL addresses the fixture by number with a slug nobody filled in."""
     if not isinstance(url, str) or not url.strip():

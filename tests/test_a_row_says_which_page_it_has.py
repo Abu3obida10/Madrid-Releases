@@ -213,9 +213,15 @@ class NoReadTimeWithoutTheStoreItCameFrom(unittest.TestCase):
             (row(source_url=''), {}, {}),
             (row(commentator_ar=None), {}, {}),                      # read, and printed nobody
             (row(commentator_ar=None, read_at_utc=''), {}, {}),      # nobody looked: the row says so
+            # 2026-12-14 (parent): a page that printed the name in a table and one that printed it in a block are
+            # two different reads, and the state says which. Every word in the closed set is reached by a branch.
+            (row(commentator_page_layout='block',
+                 commentator_provenance={'source': 'match_channels', 'source_url': PAGE, 'read_at_utc': WHEN}), {}, {}),
+            (row(commentator_page_layout='table',
+                 commentator_provenance={'source': 'match_channels', 'source_url': PAGE, 'read_at_utc': WHEN}), {}, {}),
         ]
 
-    def test_the_branches_reach_all_eight_states(self):
+    def test_the_branches_reach_every_state_in_the_closed_set(self):
         seen = set()
         for rec, index, pages in self.branches():
             B.settle_commentator_page_state(rec, index, pages)

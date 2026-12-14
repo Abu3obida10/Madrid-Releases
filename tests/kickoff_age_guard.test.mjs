@@ -73,7 +73,7 @@ assert.equal(H.KICKOFF_AGE_UNKNOWN_TEXT, 'غير معروف — القراءة �
 // the read is stale; only the kickoff bound ends a live claim)
 {
   assert.equal(payload.split('const LIVE_READ_MAX_MIN=').length - 1, 1, 'the read window must be defined exactly once');
-  assert.ok(payload.includes('const __byRead=(__age==null||__age>LIVE_READ_MAX_MIN)'), 'the guard must test the read age against the one window');
+  assert.ok(payload.includes('const __rs=__readState(__age,LIVE_READ_MAX_MIN);'), 'the guard must test the read age through the one rule, against the one window');
   // the guard still stages its verdict as `unknown`; what may not survive is the publishing of it, so the retirement
   // pass is defined once and runs on both documents
   assert.equal(payload.split('function __retireUnknown(').length - 1, 1, 'the retirement pass must be defined once');

@@ -730,7 +730,8 @@ export class Hub{
            windows apply now, and the row that trips the kickoff one carries its kickoff age so /debug shows why. */
         const __age=isNaN(__t)?null:(now-__t)/60000;
         const __kAge=mlKickAgeMin(__k,now,(this.st.m[__k]||{}).startedAt);
-        const __byRead=(__age==null||__age>LIVE_READ_MAX_MIN);
+        const __rs=__readState(__age,LIVE_READ_MAX_MIN);
+        const __byRead=!!__rs;
         const __byKick=(__kAge!=null&&__kAge>=KICKOFF_AGE_UNKNOWN_MIN);
         if(!__byRead&&!__byKick) continue;
         /* 2026-12-13 (parent 22:57Z): this wrote `unknown` into the row. It does not any more - a row nobody re-read
@@ -738,8 +739,11 @@ export class Hub{
            The row keeps the word it has, says the read is stale, and the retirement pass below decides what a row
            that is genuinely not known any more becomes. */
         __r.live_read_age_min=(__age==null?null:Math.round(__age)); __r.kickoff_age_min=(__kAge==null?null:Math.round(__kAge));
-        __r.read_stale=true; __r.stale_source=(__byKick?'kickoff_age_guard':'stale_guard'); __g.read_stale_n=(__g.read_stale_n||0)+1;
-        if(__g.keys.length<10) __g.keys.push(__k+' @'+(__age==null?'?':Math.round(__age))+'m ko'+(__kAge==null?'?':Math.round(__kAge))+'m'); }
+        if(__rs){ __r.read_stale=__rs.read_stale; __r.unread=__rs.unread; __r.stale_source=(__byKick?'kickoff_age_guard':__rs.stale_source); }
+        else { __r.stale_source='kickoff_age_guard'; }
+        __r.stale=(__r.stale===true||__age!=null);
+        if(__rs&&__rs.unread) __g.unread_n=(__g.unread_n||0)+1; else __g.read_stale_n=(__g.read_stale_n||0)+1;
+        if(__g.keys.length<10) __g.keys.push(__k+' '+String(__r.status||'?')+' @'+(__age==null?'never read':Math.round(__age)+'m')+' ko'+(__kAge==null?'?':Math.round(__kAge))+'m'); }
       /* 2026-12-13 (parent 22:57Z): UNKNOWN is never published - "we do not know" on the screen is a match the user
          reads as real. A row that is not live any more is `finished` when we have a score, with score_stale true
          because that score is the last one read, and it leaves the document when we have none. One pass, and it
@@ -750,9 +754,9 @@ export class Hub{
       if(__ret.unknown_published){ __g.ok=false; this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;
       const __sig=__g.keys.join(',');
-      if(__g.read_stale_n&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
-        this.st.err.push({t:now,ch:'live',e:'live row unread for over '+LIVE_READ_MAX_MIN+' min: '+__g.read_stale_n+' row(s), '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
-      if(!__g.read_stale_n) this.st.tickGuardSig=''; }
+      if((__g.read_stale_n||__g.unread_n)&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
+        this.st.err.push({t:now,ch:'live',e:'row past the live window: '+((__g.read_stale_n||0))+' read over '+LIVE_READ_MAX_MIN+' min ago, '+((__g.unread_n||0))+' never read, '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
+      if(!__g.read_stale_n&&!__g.unread_n) this.st.tickGuardSig=''; }
     this.decorate(ms,now,wantDetail);
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
     const __sr=mlSourceRead(this.st); const out={schema:1,build:'v109',source_read_utc:__sr.utc,source_read_ok:__sr.ok,/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
@@ -2450,6 +2454,18 @@ function __retireUnknown(rows,now,doneWord){
   else { for(const i of dropIdx.slice().reverse()) rows.splice(i,1); }
   const after=Array.isArray(rows)?rows:(Object.keys(rows||{}).map(k=>rows[k]));
   return {finished,dropped,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length};
+}
+/* 2026-12-14 (parent 04:14 Cairo, a rule for every field that describes "old"): "read and old" and "never read" are
+   two different problems with two different answers, and a field that says `stale` about a row nobody has read is
+   saying something it does not know. Measured on the served live_ticks at 02:14Z: 2026-12-14|02:07|ys:7807|ys:6578
+   carried read_at_utc null, score_read_age_s null - and read_stale true with stale_source "stale_guard", beside its
+   own `stale: false`. Three fields about one row disagreeing.
+   So: an age that does not exist is not an old age. read_stale stays null and `unread` says the true thing. */
+function __readState(ageMin,maxMin){
+  if(ageMin==null) return {read_stale:null,unread:true,stale_source:'no_read_yet'};
+  /* the parent's words are "a read under 30 minutes is fresh", so exactly 30 is not fresh: >= not > */
+  if(ageMin>=maxMin) return {read_stale:true,unread:false,stale_source:'stale_guard'};
+  return null;
 }
 function __effStatus(m,now,k){
   const s365=String((m&&m.status365)||'').toUpperCase();

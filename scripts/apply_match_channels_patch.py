@@ -103,6 +103,52 @@ def _drop_retired_from_legacy(row, retired_key):
         row.pop('legacy_keys', None)
 
 
+def apply_set_fields(feed, patch):
+    """`ops` of kind `set_fields`: named fields on a named fixture, applied only when `from` is what the file holds.
+
+    2026-12-14 (parent 14:14 Cairo): the channels lane hands its corrections over as `ops`, and no applier in this repo
+    read that shape - 22 operations and 35 field changes with a `from` written beside every `to`. A `from` that does
+    not match the file is a refusal, not an overwrite: a patch built against a different read is how a value nobody
+    checked replaces one somebody did.
+    """
+    rows = feed.get('matches') or []
+    by_key = {m.get('match_key'): m for m in rows}
+    applied = problems = None
+    applied = 0
+    already = 0
+    problems = []
+    for op in patch.get('ops') or []:
+        kind = str(op.get('kind') or '')
+        key = op.get('match_key')
+        if kind != 'set_fields':
+            problems.append('%s: unknown op kind %r' % (key, kind))
+            continue
+        row = by_key.get(key)
+        if row is None:
+            problems.append('%s: no row carries this key' % key)
+            continue
+        for ch in op.get('changes') or []:
+            field = ch.get('field')
+            if not field:
+                problems.append('%s: a change with no field' % key)
+                continue
+            now = row.get(field)
+            want = ch.get('to')
+            # a second run of the same patch is not a refusal: the file already holds what the patch asks for
+            if 'to' in ch and now == want:
+                already += 1
+                continue
+            if 'from' in ch and now != ch.get('from'):
+                problems.append('%s.%s: the file holds %r, the patch expects %r' % (key, field, now, ch.get('from')))
+                continue
+            if want is None:
+                row.pop(field, None)
+            else:
+                row[field] = want
+            applied += 1
+    return {'applied': applied, 'already': already, 'refused': len(problems), 'problems': problems}
+
+
 def apply_patch(feed, patch):
     """Apply patch to feed in place. Returns the counts and every refusal; a refusal changes nothing."""
     out = {'before': len(feed.get('matches') or []), 'rekeyed': 0, 'appended': 0, 'skipped': 0, 'problems': []}
@@ -115,6 +161,10 @@ def apply_patch(feed, patch):
     def bad(msg):
         problems.append(msg)
 
+    _sf = apply_set_fields(feed, patch)
+    out['set_fields'] = {'applied': _sf['applied'], 'already': _sf['already'], 'refused': _sf['refused']}
+    for _msg in _sf['problems']:
+        bad(_msg)
     for c in patch.get('corrections') or []:
         old_key, new_key, row = c.get('retired_key'), c.get('new_key'), c.get('row') or {}
         if not (KEY.match(str(old_key or '')) or NA_KEY.match(str(old_key or ''))) \
@@ -319,7 +369,8 @@ def main(argv):
     feed = json.load(open(p, encoding='utf-8'))
     patch = json.load(open(a.patch, encoding='utf-8'))
     res = apply_patch(feed, patch)
-    print(json.dumps({k: res[k] for k in ('before', 'after', 'rekeyed', 'appended', 'skipped') if k in res}))
+    print(json.dumps({k: res[k] for k in ('before', 'after', 'rekeyed', 'appended', 'skipped', 'set_fields')
+                      if k in res}))
     for x in res['problems'][:20]:
         print('  !', x)
     if res['problems']:
@@ -327,7 +378,10 @@ def main(argv):
     import sys
     sys.path.insert(0, os.path.join(a.root, 'scripts'))
     from feed_stamp import save_feed
-    if res['rekeyed'] or res['appended']:
+    # 2026-12-14 (parent 14:14 Cairo): a patch whose only changes are `set_fields` wrote nothing - the save was
+    # gated on rekeys and appends, so 35 field changes were applied in memory and dropped. The file is written
+    # when any of the three moved.
+    if res['rekeyed'] or res['appended'] or (res.get('set_fields') or {}).get('applied'):
         changed, stamp = save_feed(p, feed, scope={'merged': False, 'by': 'apply_match_channels_patch'})
         print('channels changed:', changed, '| marker', stamp)
     else:

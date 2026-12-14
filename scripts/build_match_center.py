@@ -3436,14 +3436,21 @@ def refuse_an_absence_that_contradicts_the_attempt_record(rows, budget=20):
 
 
 def no_row_is_published_without_a_state(rows, now=None):
-    """Every row says which state it is in. A row with no status says so in the state, not in a null.
+    """A row with no status read says so with a null and a reason, never with a word the app was not taught.
 
     Measured 2026-12-13 on the built centre: 2 rows carried status null - both `appended_by_mirror`, both with a
-    kickoff three days past and no score, so the app had no chip to draw and the row said nothing about itself. A
-    null status is a field that looks like a value and answers no question; the two honest states are the ones below.
+    kickoff three days past and no score. This function answered that by publishing them as `unknown`, and `unknown`
+    is not one of the four words the app knows: it reads any value it was never taught as not_started, so two
+    fixtures from 2026-12-10 sat in the lists as matches still to come, and the feed gate refused the file for it
+    (`status_not_in_app_vocabulary - 2`, health.json 2026-12-14T14:49:02Z).
+
+    Owner 2026-12-14 (parent): a row whose kickoff passed more than three hours ago, with no score and no word the app
+    knows, is dropped from the centre and named in `stale_unknown_dropped` - see drop_rows_the_app_cannot_place. A
+    kickoff still ahead is not_started, which is true. A kickoff inside the play window keeps the null and the reason
+    resolve_status wrote, because in play and not started cannot be told apart from that row.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
-    counts = {'not_started': 0, 'unknown': 0}
+    counts = {'not_started': 0, 'left_null': 0}
     for rec in rows:
         if str(rec.get('status') or '').strip():
             continue
@@ -3457,15 +3464,63 @@ def no_row_is_published_without_a_state(rows, now=None):
                                               'so the fixture has not started'}
             counts['not_started'] += 1
         else:
-            rec['status'] = 'unknown'
-            rec['status_absent'] = {'state': 'unknown',
-                                    'reason': 'no lane read a state for this row and its kickoff has passed, so this '
-                                              'build does not know what happened to the fixture'}
-            counts['unknown'] += 1
-    if counts['not_started'] or counts['unknown']:
-        print('a row with no state read: %d published as not_started (kickoff ahead), %d as unknown (kickoff passed)'
-              % (counts['not_started'], counts['unknown']))
+            # nothing is invented here. resolve_status already wrote status_unresolved with its reason, and a row
+            # inside the play window genuinely cannot say which of the two states it is in.
+            counts['left_null'] += 1
+    if counts['not_started'] or counts['left_null']:
+        print('a row with no state read: %d published as not_started (kickoff ahead), %d left null with its reason '
+              '(no word the app knows would be true)' % (counts['not_started'], counts['left_null']))
     return counts
+
+
+STALE_UNKNOWN_AFTER = dt.timedelta(hours=3)
+STALE_UNKNOWN_DROPPED = {'count': 0, 'rows': []}
+
+
+def drop_rows_the_app_cannot_place(rows, now=None):
+    """A fixture long over that cannot say what happened is dropped from the centre, and the drop is published.
+
+    Owner 2026-12-14 (parent): "صف كيكوفه عدّى أكتر من ٣ ساعات، ومفيش سكور، وstatus مش في قاموس التطبيق -> يتشال من
+    المركز، ويتكتب في health.json باسم stale_unknown_dropped مع عدّاد وأسماء الصفوف. الشيل مش كدب - إحنا بنقول
+    بالظبط إننا شيلناه وليه."
+
+    All four words are claims this row cannot support: finished claims a result nobody read, not_started claims a
+    fixture still to come four days after its kickoff, postponed claims a postponement no source stated, and the word
+    `unknown` is honest in the file and a lie on the screen, because the app reads any word it was not taught as
+    not_started. So the row leaves the file and the drop is named, with the key and the reason, in the document and
+    from there in the gate's health.json. This is a rule over every row, not a repair of the two that were caught.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    kept, dropped = [], []
+    for rec in rows:
+        raw = str(rec.get('status') or '').strip().lower()
+        placed = raw in APP_STATUSES
+        home, away = score_pair(rec)
+        scored = home is not None and away is not None
+        ko = kickoff_instant(rec)
+        if ko is not None and ko.tzinfo is None:
+            ko = ko.replace(tzinfo=dt.timezone.utc)
+        if (not placed) and (not scored) and ko is not None and (now - ko) > STALE_UNKNOWN_AFTER:
+            dropped.append({
+                'match_key': rec.get('match_key'),
+                'kickoff_utc': rec.get('kickoff_utc'),
+                'status_raw': rec.get('status_raw') or rec.get('status'),
+                'status_unresolved': rec.get('status_unresolved'),
+                'appended_by': rec.get('source') or rec.get('state'),
+                'reason': 'kickoff passed more than three hours ago, no score was read, and the row carries no word '
+                          'the app knows: every one of the four would be a claim this row cannot support, so the row '
+                          'is dropped and named here',
+            })
+            continue
+        kept.append(rec)
+    if dropped:
+        rows[:] = kept
+    STALE_UNKNOWN_DROPPED['count'] = len(dropped)
+    STALE_UNKNOWN_DROPPED['rows'] = dropped
+    if dropped:
+        print('dropped %d row(s) the app cannot place: %s'
+              % (len(dropped), ', '.join(str(d.get('match_key')) for d in dropped[:6])))
+    return dropped
 
 
 def mark_an_unverified_score_in_the_centre(rows):
@@ -8586,6 +8641,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    writes=('score_verified', 'score_unproven', 'score_note_ar'))
     no_row_is_published_without_a_state(out)
     pass_order.ran('no_row_is_published_without_a_state', reads_computed=('status',), writes=('status',))
+    drop_rows_the_app_cannot_place(out)
+    pass_order.ran('drop_rows_the_app_cannot_place', reads_computed=('status', 'score'),
+                   writes=('stale_unknown_dropped',))
     # a field nothing writes is a value from a build that no longer runs, and it reads like a live one
     _dead = drop_fields_with_no_writer(out)
     if _dead:
@@ -9090,6 +9148,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('placeholder values refused: %d field(s) on the served centre' % _scrubbed)
     doc = dict(prev_doc)
     doc['matches'] = out
+    # a drop the file made is stated in the file, with the keys, so the gate can report it and a reader can find it
+    doc['stale_unknown_dropped'] = {'at': now_utc(), 'count': STALE_UNKNOWN_DROPPED['count'],
+                                    'rows': STALE_UNKNOWN_DROPPED['rows']}
     # 2026-12-13 (parent 22:37): the rows this build did not publish, named on the document, so the count and the
     # keys are readable from the file the app already fetches instead of only from the run's log.
     doc['not_published'] = {

@@ -65,19 +65,37 @@ class OneVocabulary(unittest.TestCase):
 
 
 class NoRowIsPublishedWithoutAState(unittest.TestCase):
+    """The rule changed on the owner's word, so this test changed with it - it measures the new contract, not a pass.
+
+    2026-12-14 (parent): this pass used to answer a passed kickoff with `status: "unknown"`. `unknown` is not one of
+    the four words the app knows, and it reads any other value as not_started, so two fixtures from 2026-12-10 were
+    drawn as matches still to come and the gate refused the file (status_not_in_app_vocabulary - 2). The kickoff that
+    has not passed is still not_started, which is true; the one that passed keeps its null and its reason, and
+    drop_rows_the_app_cannot_place removes it once it is more than three hours old.
+    """
+
     def test_a_row_with_no_status_says_which_state_it_is_in(self):
         import datetime as dt
         now = dt.datetime(2026, 12, 13, 18, 0, tzinfo=dt.timezone.utc)
         rows = [{'match_key': 'ahead', 'kickoff_utc': '2026-12-13T20:00:00Z'},
-                {'match_key': 'passed', 'kickoff_utc': '2026-12-10T18:00:00Z'},
+                {'match_key': 'passed', 'kickoff_utc': '2026-12-13T17:00:00Z'},
                 {'match_key': 'stated', 'kickoff_utc': '2026-12-10T18:00:00Z', 'status': 'finished'}]
         counts = b.no_row_is_published_without_a_state(rows, now=now)
         self.assertEqual(rows[0]['status'], 'not_started')
-        self.assertEqual(rows[1]['status'], 'unknown')
+        self.assertIsNone(rows[1].get('status'))
         self.assertEqual(rows[2]['status'], 'finished')
-        self.assertEqual(counts, {'not_started': 1, 'unknown': 1})
-        self.assertEqual(rows[1]['status_absent']['state'], 'unknown')
+        self.assertEqual(counts, {'not_started': 1, 'left_null': 1})
         self.assertNotIn('status_absent', rows[2])
+
+    def test_no_word_outside_the_app_vocabulary_is_ever_written(self):
+        import datetime as dt
+        now = dt.datetime(2026, 12, 13, 18, 0, tzinfo=dt.timezone.utc)
+        rows = [{'match_key': 'ahead', 'kickoff_utc': '2026-12-13T20:00:00Z'},
+                {'match_key': 'passed', 'kickoff_utc': '2026-12-10T18:00:00Z'}]
+        b.no_row_is_published_without_a_state(rows, now=now)
+        b.drop_rows_the_app_cannot_place(rows, now=now)
+        for rec in rows:
+            self.assertIn(rec.get('status'), b.APP_STATUSES)
 
 
 if __name__ == '__main__':

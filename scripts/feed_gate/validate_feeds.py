@@ -830,6 +830,10 @@ def _is_an_image(path, url):
 
 
 REPORTING_CHECKS = frozenset({
+    # A drop the centre made is stated with its count and its keys, and it reports rather than blocks: the row is
+    # already out of the file, so halting the publish over it would cost a live window for a decision already taken.
+    # It must stay loud, though - a row that disappears without a name is the defect, and a silent zero is not a pass.
+    "stale_unknown_dropped",
     # Owner 2026-12-11 (parent): the value stays and the source it came from is recorded as refused, so the count of
     # recorded refusals is the number that must not go quiet. It reports on every run of a recorded file: a file that
     # records 4,913 refusals and one that records none look the same from the outside, and only one of them is honest.
@@ -2134,6 +2138,35 @@ def transponder_positions(channel):
             continue
         out[(norm_sat(s.get("satellite")), freq)] = str(s.get("position") or "").strip()
     return out
+
+
+def check_stale_unknown_dropped(res, rows, ctx):
+    """The centre names the rows it dropped because the app could not place them. REPORTING, and it must stay visible.
+
+    Owner 2026-12-14 (parent): "ويتكتب في health.json باسم stale_unknown_dropped مع عدّاد وأسماء الصفوف. الشيل مش كدب
+    - إحنا بنقول بالظبط إننا شيلناه وليه."
+
+    A drop that is not counted is a row that disappeared and nobody can find. The record travels inside
+    match_center.json itself (`stale_unknown_dropped`), written by scripts/build_match_center.py on every build, so the
+    count and the keys arrive with the artifact they describe. A centre that publishes no record at all is a builder
+    that stopped writing it, which is the failure this check exists to see, so it reports one row with that reason.
+    """
+    doc = ctx.get("doc")
+    if not isinstance(doc, dict):
+        return
+    rec = doc.get("stale_unknown_dropped")
+    if not isinstance(rec, dict):
+        add_error(res, "stale_unknown_dropped", 1,
+                  "match_center.json publishes no stale_unknown_dropped record: rows the app cannot place are dropped "
+                  "silently, so nobody can name what left the file or why", [])
+        return
+    dropped = [r for r in (rec.get("rows") or []) if isinstance(r, dict)]
+    named = [(r.get("match_key") or "-", r.get("status_raw")) for r in dropped]
+    add_error(res, "stale_unknown_dropped", len(dropped),
+              "rows dropped from the centre because their kickoff passed more than three hours ago, no score was "
+              "read and no word the app knows is true of them; every one of the four would be a claim the row cannot "
+              "support%s" % ((": " + ", ".join("%s (was %r)" % (k, w) for k, w in named[:8])) if named else ""),
+              named)
 
 
 def check_match_center(res, rows, ctx):
@@ -4256,7 +4289,8 @@ def check_ground_names(res, rows, ctx):
 
 
 CUSTOM = {
-    "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
+    "match_center.json": [check_match_center, check_stale_unknown_dropped, check_score_read,
+                          check_crest_coverage, check_legacy_keys,
                           check_score_provenance, check_clock_zone, check_clock_zone_coverage,
                           check_canon_fallback_backing, check_source_banned, check_source_kind,
                           check_crest_hotlinked, check_ground_names],

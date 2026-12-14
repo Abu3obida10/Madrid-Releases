@@ -83,6 +83,25 @@ jobs:
       # every screen test dies before it composes with "Unable to resolve activity for
       # ... ComponentActivity". build.gradle:146-152 says exactly that, and names
       # testDebugUnitTest as the task to judge the harness on.
+      # The harness reads the published feeds from /downloads, the path the working box uses. Seven of
+      # the thirteen names it asks for are published in Madrid-Releases main, so they are fetched here:
+      # real data, and a test that behaves the same on the runner as it does on the box. The other six
+      # are one-off snapshots that are published nowhere; those tests skip with a written reason
+      # (docs/ui-defects.md, "Tests that read a snapshot nobody published").
+      - name: the published feeds the tests read
+        run: |
+          sudo mkdir -p /downloads && sudo chown "$USER" /downloads
+          for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
+                   channels_frequencies.json news.json live_ticks.json; do
+            if curl -fsSL --retry 3 -o "/downloads/$f" \
+                "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f"; then
+              echo "got $f $(wc -c < "/downloads/$f") bytes"
+            else
+              echo "MISSING $f"
+            fi
+          done
+          ls -l /downloads
+
       # Every test in the package, named as one filter. A fixed list of class names is how a
       # test gets written, compiled and never run: PrayerBannerOnceTest, AudioRouteLabelTest and
       # ReciterCountLineTest all sat in that hole. The wide filter still refuses a class outside

@@ -1,0 +1,69 @@
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scripts import scorers_display_ar as S
+
+
+def docs():
+    standings = {'competitions': {
+        'دوري ORA': {'canonical_id': 'c365:552', 'display_ar': 'الدوري المصري'},
+        'الدوري الإسباني': {'canonical_id': 'c365:11', 'display_ar': 'الدوري الإسباني'},
+    }}
+    scorers = {'competitions': {
+        'دوري ORA': {'canonical_id': 'c365:552', 'scorers': [{'rank': 1}]},
+        'الدوري الإسباني': {'canonical_id': 'c365:11'},
+        'كأس آسيا': {'canonical_id': None},
+        'مباراة ودية': {'canonical_id': 'name:مباراة ودية'},
+    }}
+    return scorers, standings
+
+
+class TestNames(unittest.TestCase):
+    def test_the_scorers_entry_takes_the_name_the_standings_decided(self):
+        scorers, standings = docs()
+        S.apply(scorers, standings)
+        self.assertEqual(scorers['competitions']['دوري ORA']['display_ar'], 'الدوري المصري')
+
+    def test_every_entry_gets_a_name(self):
+        scorers, standings = docs()
+        S.apply(scorers, standings)
+        for key, entry in scorers['competitions'].items():
+            self.assertTrue(entry.get('display_ar'), '%s has no display_ar' % key)
+
+    def test_an_entry_without_an_id_says_why(self):
+        scorers, standings = docs()
+        S.apply(scorers, standings)
+        entry = scorers['competitions']['كأس آسيا']
+        self.assertEqual(entry['display_ar'], 'كأس آسيا')
+        self.assertIn('no canonical_id', entry['no_source_reason'])
+
+    def test_a_synthetic_id_is_flagged(self):
+        scorers, standings = docs()
+        S.apply(scorers, standings)
+        self.assertTrue(scorers['competitions']['مباراة ودية']['synthetic_id'])
+
+    def test_two_files_must_agree_on_one_name(self):
+        scorers, standings = docs()
+        S.apply(scorers, standings)
+        self.assertEqual(S.disagreements(scorers, standings), [])
+
+    def test_a_disagreement_is_reported_not_rewritten(self):
+        scorers, standings = docs()
+        S.apply(scorers, standings)
+        scorers['competitions']['الدوري الإسباني']['display_ar'] = 'اسم تاني'
+        bad = S.disagreements(scorers, standings)
+        self.assertEqual(len(bad), 1)
+        self.assertEqual(bad[0][0], 'c365:11')
+
+    def test_an_id_with_no_standings_entry_is_a_problem(self):
+        scorers, standings = docs()
+        scorers['competitions']['غريب'] = {'canonical_id': 'c365:9999'}
+        changed, problems = S.apply(scorers, standings)
+        self.assertTrue(any('c365:9999' in p for p in problems))
+        self.assertIsNone(scorers['competitions']['غريب'].get('display_ar'))
+
+
+if __name__ == '__main__':
+    unittest.main()

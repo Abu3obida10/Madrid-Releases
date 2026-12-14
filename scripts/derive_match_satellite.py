@@ -1047,7 +1047,9 @@ def main():
                     keep.append(om)
                     continue
                 seen.add(om["match_key"])
-                rows, _why = feed_broadcasts(fm, feed.get("generated_at_utc") or feed.get("generated_at"), sat_lines,
+                # last_read_at is the newest witness read behind the feed; generated_at_utc is the content's stamp now, so the evidence takes the read
+                rows, _why = feed_broadcasts(fm, feed.get("last_read_at") or feed.get("content_generated_utc")
+                                             or feed.get("generated_at_utc") or feed.get("generated_at"), sat_lines,
                                              registry_read_at=freq_read_at)
                 if rows:
                     om["broadcasts"] = rows

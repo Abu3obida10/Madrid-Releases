@@ -395,8 +395,11 @@ if __name__ == '__main__':
         print('provenance sources: %d row(s) repaired (%d to a host, %d to null) - the name is never changed here'
               % (repaired, counts.get('repaired_to_host', 0), counts.get('repaired_to_null', 0)))
         if repaired and '--write' in argv:
+            # Owner 2026-12-15 (parent 00:17 Cairo): the file is written by the same writer the build uses, never by
+            # json.dump. A repair that re-serialised the whole document would make every later diff unreadable and
+            # would leave the feed's own markers (updated_at, last_read_at, content_updated_at) saying what this
+            # script happened to print instead of what the build stamped.
+            import feed_stamp
             centre['matches'] = rows
-            with open(os.path.join(ROOT, 'match_center.json'), 'w', encoding='utf-8') as fh:
-                json.dump(centre, fh, ensure_ascii=False, indent=1)
-                fh.write('\n')
-            print('wrote match_center.json')
+            changed, marker = feed_stamp.save_feed(os.path.join(ROOT, 'match_center.json'), centre)
+            print('wrote match_center.json through feed_stamp.save_feed at %s (changed: %s)' % (marker, changed))

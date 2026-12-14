@@ -28,6 +28,13 @@ READ_HAPPENED = 'read_happened'        # a read clock exists where the row said 
 CREDIT_MATCHES_THE_PAIR = 'credit_matches_the_pair'
 CHANNELS = 'channels'
 CHANGED = 'changed'                    # the derived value is a pure function of the stamp
+CHANNEL_APPEARED = 'channel_appeared'  # the channel line names a channel the state still calls none
+
+# The words that say "no channel is named". A state in this set beside a channel line that now names one is the
+# contradiction the rule exists for; a state that already says `announced` is not, even when the line it describes
+# was replaced with another channel - the state is still true of the new line.
+NO_CHANNEL_STATES = ('not_read', 'not_announced_yet', 'no_source_page', 'source_stale', 'source_has_no_broadcaster',
+                     'outside_window', 'not_listed', 'never_attempted', 'not_attempted', 'not_read_this_cycle')
 
 DERIVED_FIELDS = (
     {'field': 'commentator_state', 'stamp': 'commentator_ar', 'rule': NAME_APPEARED,
@@ -42,7 +49,7 @@ DERIVED_FIELDS = (
      'why': 'a name in the field the card prints and an empty list is the shape the detail screen cannot read'},
     {'field': 'commentator_provenance.said_by', 'stamp': 'pairs[].commentator_source', 'rule': CREDIT_MATCHES_THE_PAIR, 'from': CHANNELS,
      'why': 'the credit and the pair are one fact: a pair that names a source and a row that names none, or a different one, is a contradiction a reader cannot see'},
-    {'field': 'channel_state', 'stamp': 'channel_ar', 'rule': CHANGED,
+    {'field': 'channel_state', 'stamp': 'channel_ar', 'rule': CHANNEL_APPEARED,
      'why': 'the state is a function of the channel line: a channel that appeared may not leave the state at none'},
 )
 
@@ -146,6 +153,19 @@ def stuck(prev_doc, doc, horizon_days=7, now=None, channels=None):
                 if str(old.get('commentator_page_state') or '') not in PAGE_UNREAD:
                     continue
                 if value != old.get('commentator_page_state'):
+                    continue
+            elif rule == CHANNEL_APPEARED:
+                # Owner 2026-12-14 (parent): the rule was `CHANGED`, and it fired on two rows whose state was
+                # `announced` over a channel line that had been replaced with another channel - a state that is
+                # still true of the new line. The parent narrowed it to the sentence it already carried: refuse
+                # only when the state still calls the channel none and the line now names one. The condition it was
+                # built for is asserted in tests/test_a_derived_value_is_recomputed_from_its_stamp.py: a state of
+                # `not_read` beside a line that appeared still stops, so this is a narrowing and not a loosening.
+                if not str(rec.get('channel_ar') or '').strip():
+                    continue
+                if str(old.get('channel_ar') or '').strip():
+                    continue
+                if str(value or '').strip().lower() not in NO_CHANNEL_STATES:
                     continue
             elif rule == CHANGED:
                 if _get(old, e['stamp']) == _get(rec, e['stamp']):

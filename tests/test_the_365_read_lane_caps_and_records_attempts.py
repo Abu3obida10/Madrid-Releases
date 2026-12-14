@@ -45,6 +45,24 @@ class TheLaneCapsAndOrders(unittest.TestCase):
         ids = {'k': {'game_365_id': '9'}}
         self.assertEqual([('k', '9', 'score')], lane.targets(centre, ids))
 
+    # 2026-12-14 (parent): 106 started rows published the referee in Latin and nothing in Arabic, and this lane
+    # never visited them because a Latin name left `referee_ar_absent` unwritten - the row read as "no gap".
+    def test_a_referee_named_only_in_latin_is_a_target(self):
+        centre = {'matches': [{'match_key': 'k', 'kickoff_utc': _kickoff(-24), 'stadium_ar': 'استاد',
+                               'referee_ar': None, 'referee_latin': 'Francois Letexier',
+                               'status': 'finished', 'source_url': 'https://example.test/page',
+                               'score_home': 2, 'score_away': 1}]}
+        ids = {'k': {'game_365_id': '9'}}
+        self.assertEqual([('k', '9', 'referee_arabic')], lane.targets(centre, ids))
+
+    def test_a_referee_that_is_already_arabic_is_not_a_target(self):
+        centre = {'matches': [{'match_key': 'k', 'kickoff_utc': _kickoff(-24), 'stadium_ar': 'استاد',
+                               'referee_ar': 'فرانسوا ليتكسير', 'referee_latin': 'Francois Letexier',
+                               'status': 'finished', 'source_url': 'https://example.test/page',
+                               'score_home': 2, 'score_away': 1}]}
+        ids = {'k': {'game_365_id': '9'}}
+        self.assertEqual([], lane.targets(centre, ids))
+
     def test_the_page_cap_defaults_to_500(self):
         import inspect
         src = inspect.getsource(lane.main)

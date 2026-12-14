@@ -79,6 +79,15 @@ def targets(centre, ids):
             out.append((key, gid, 'venue'))
         elif row.get('referee_ar_absent') and str(row.get('status') or '') == 'finished':
             out.append((key, gid, 'referee'))
+        elif (str(row.get('status') or '') in ('finished', 'live')
+              and not str(row.get('referee_ar') or '').strip()
+              and str(row.get('referee_latin') or '').strip()):
+            # 2026-12-14 (parent): a row that publishes the referee in Latin and nothing in Arabic is a gap this
+            # lane never visited - `referee_ar_absent` is not written when a Latin name is on the row, so the row
+            # counted as "no gap" while the card had no Arabic name. Measured on the served centre: 106 started
+            # rows, and the same page gave an Arabic spelling for 12 of them (عادل النقبي, ساشا ستيجمان, ...). The
+            # name comes off the page, never from a transliteration this file makes up.
+            out.append((key, gid, 'referee_arabic'))
         elif (isinstance(row.get('score_home'), int) and isinstance(row.get('score_away'), int)
               and not row.get('score_read_url') and not row.get('source_url')
               and not ((row.get('score') or {}).get('verified_url'))):

@@ -898,6 +898,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           st.ysChalStep=(st.ysChalStep||0)+1;
           const _chalWait=_chalLadder[Math.min(st.ysChalStep-1,_chalLadder.length-1)];
           st.ysPause=now+_chalWait;
+          /* 2026-12-14 (parent 12:49 Cairo): the pause is added when it is SET, not when a later check walks into it.
+             The first version accumulated between two calls and read 0 while the lane had been blocked for half an
+             hour - a counter that only counts when something else runs is a counter that reports zero. */
+          st.pausedMs=(st.pausedMs||0)+_chalWait;
           /* 2026-12-13 (parent 05:33Z): the latch below wrote one line for the FIRST challenge of the process and
              nothing for every one after it, so the deploy at 10:05Z cleared the inherited pause and the challenge
              five minutes later re-armed it for twelve hours with no line anywhere - measured at 10:10:01.935Z, the
@@ -918,6 +922,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         const live=!!st.active;
         if(live&&wait>5*60e3) wait=5*60e3;
         st.ysPause=now+wait;
+        st.pausedMs=(st.pausedMs||0)+wait;
         st.err.push({t:now,ch:'ys_url',e:'http '+res.status+' from the worker egress, ys verification paused '+Math.round(wait/60000)+' min (refusal '+st.ysBlock+(live?', live window':'')+')'+(res.headers&&res.headers.get?(' | cf-ray '+String(res.headers.get('cf-ray')||'-')):'')+(_why?(' | body '+_why):'')});
         return;
       }

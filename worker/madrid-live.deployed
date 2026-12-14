@@ -477,8 +477,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T11:53Z#eb320a68#f10b88b619#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='eb320a68';
+const BUILD='2026-12-14T12:16Z#b08bd65a#41839cf31#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='b08bd65a';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -2667,8 +2667,14 @@ async function __ghRaw0(file) {
   // egress IP shared by every Cloudflare worker, so it runs out and the read fails, and raw is not limited the same
   // way. The ref is main, not a cached commit sha: a sha cached for two minutes served a commit 19 minutes behind
   // under the header repo-fresh, and nothing in the response said which commit it had read.
+  // 2026-12-14 (parent 14:12 Cairo): the two live files only. A 2-second cache on `match_center.json` and
+  // `live_ticks.json` showed up as minutes of delay on a screen that says "live", while the tables, the details and
+  // the channels are fine on their cache. `cacheTtl: 0` with `cacheEverything: false` does nothing (the Workers cache
+  // is only consulted for a subrequest when cacheEverything is true), so these two are asked for with `cache: no-store`
+  // instead - the request bypasses the cache rather than asking it for a zero-second entry.
+  const __NO_CACHE = file === "match_center.json" || file === "live_ticks.json";
   try {
-    const r2 = await fetch(`https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/${file}?t=${Math.floor(Date.now()/2000)}`, { headers: { "user-agent": "madrid-live" }, cf: { cacheTtl: 2, cacheEverything: true } });
+    const r2 = await fetch(`https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/${file}?t=${Math.floor(Date.now()/2000)}`, __NO_CACHE ? { headers: { "user-agent": "madrid-live" }, cache: "no-store" } : { headers: { "user-agent": "madrid-live" }, cf: { cacheTtl: 2, cacheEverything: true } });
     if (r2.ok) { const t2 = await r2.text(); if (t2 && t2.trim().length) return t2; }
   } catch (e) {}
   // 2026-12-08 (parent 09:29Z): the contents-API fallback is gone. It was the only api.github.com call on the

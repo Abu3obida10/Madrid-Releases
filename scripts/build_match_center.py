@@ -7445,54 +7445,6 @@ def _player_names(d):
     return out
 
 
-def attach_goals_from_details(doc):
-    """Every row carries the goals its own detail page stated, so a finished match's goals have a home.
-
-    Owner 2026-12-15 (parent 00:42 Cairo): the centre had no goals at all - 859 rows and four fields - so a match that
-    left the live window took its goal list with it, and the app's new "goals under each team" had nothing to draw.
-    The details feed already carries `goals[]` per match (1331 files, each goal with its minute, side, `player_ar` and
-    the pages it was read from), and nothing published it. This attaches that list to the row unchanged and says which
-    feed it came from. It invents nothing: a goal with no name stays nameless, and `name_source` is set only where a
-    name is actually there.
-    """
-    rows = doc.get('matches') or []
-    by_key = {str(r.get('match_key') or ''): r for r in rows}
-    try:
-        files = sorted(os.listdir(MATCH_DETAILS_DIR))
-    except OSError:
-        return 0
-    filled = 0
-    for fn in files:
-        if not fn.endswith('.json') or fn == 'index.json':
-            continue
-        try:
-            with open(os.path.join(MATCH_DETAILS_DIR, fn), encoding='utf-8') as fh:
-                one = json.load(fh)
-        except (ValueError, OSError):
-            continue
-        if not isinstance(one, dict):
-            continue
-        rec = by_key.get(str(one.get('match_key') or ''))
-        if rec is None:
-            continue
-        goals = [g for g in (one.get('goals') or []) if isinstance(g, dict)]
-        if not goals:
-            continue
-        out = []
-        for g in goals:
-            name = str(g.get('player_ar') or '').strip()
-            out.append({'minute': g.get('minute'), 'team': g.get('team'), 'type': g.get('type'),
-                        'player_ar': name or None, 'player_photo': g.get('player_photo'),
-                        'state': g.get('state'), 'source_urls': g.get('source_urls') or [],
-                        'name_source': 'match_details' if name else None})
-        rec['goals'] = out
-        rec['goals_source'] = 'match_details'
-        rec['goals_as_of'] = one.get('written_at') or one.get('data_as_of')
-        filled += 1
-    print('goals from match_details: %d row(s) carry the goals their own page stated' % filled)
-    return filled
-
-
 def load_match_details_venues():
     """match_key -> the venue the details lane read for it, only when a page stated the Arabic.
 
@@ -11130,7 +11082,6 @@ def main(argv=None):
     settle_commentator_state_from_the_name(doc.get('matches') or [])
     settle_commentator_read_state(doc.get('matches') or [])
     # and the name goes in the list the detail screen reads, so the two fields cannot name different men
-    summary['goals_from_details'] = attach_goals_from_details(doc)
     settle_commentators_from_the_name(doc.get('matches') or [])
     _conf = [m for m in (doc.get('matches') or [])
              if (not_a_placeholder(m.get('commentator_ar'))

@@ -264,6 +264,11 @@ jobs:
             # the attribution repair is local and cannot reach the network, so it is not guarded: a source that names
             # a page it was not read from is the defect this line exists to end.
             python3 scripts/apply_efa_referee_crews.py --write
+            # Owner 2026-12-15 (parent 00:45 Cairo): the goals were inside the 10 MB centre, and the served document
+            # carried with_goals = 0 - the app reads what is served, so the work was not connected. This writes the
+            # small file the app reads beside the centre: 618 matches, 1984 goals, 214288 bytes at 22:46Z, under the
+            # 300 KB cap the parent set. Local only, so it is not guarded.
+            python3 scripts/build_match_goals.py --write
             # Owner 2026-12-10 (parent): the centre applies pipeline/elgoal_weekly.json on every build and nothing
             # fetched it, so the table stood at 2026-12-09T22:16:00Z while every build was green. The reader runs
             # here, before its consumer, and one GET per attempt is the whole cost. A failed fetch does not fall

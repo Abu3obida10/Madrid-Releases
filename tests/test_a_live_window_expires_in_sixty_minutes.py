@@ -79,6 +79,8 @@ class ALiveWindowExpiresInSixtyMinutes(unittest.TestCase):
         self.assertEqual('2026-12-14T09:40:00Z', live['data_as_of'])
         self.assertEqual(46 * 60, live['data_age_s'])
         self.assertEqual(60, live['stale_after_min'])
+        self.assertEqual(1.0, live['rows_read_at_range']['stale_after_h'],
+                         'the two published limits must say the same thing')
 
     def test_the_counts_are_published_per_state(self):
         live = run([row(match_key='a', read_at_utc='2026-12-14T09:25:00Z'),

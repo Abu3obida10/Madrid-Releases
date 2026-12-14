@@ -1788,6 +1788,10 @@ def stamp_availability(live, now_iso):
     live['data_as_of'] = newest.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if newest else None
     live['data_age_s'] = None if (newest is None or now is None) else int((now - newest).total_seconds())
     live['stale_after_min'] = FRESH_STALE_AFTER_MIN
+    # Owner 2026-12-14 (parent 12:50 Cairo): rows_read_at_range is written on the normal path only, so a paused run
+    # left stale_after_h at 24 beside a stale_after_min of 60 - two limits in one file, which is the same disease as a
+    # report that counts one thing and judges another. It is recomputed here, beside the stamp that replaces it.
+    live['rows_read_at_range'] = read_at_range(rows, now_iso)
     live['rows_live'] = counts['live']
     live['rows_not_available'] = counts['not_available']
     live['rows_finished'] = counts['finished']

@@ -371,7 +371,12 @@ def stop_on_new(rows, recorded=None, path=None):
     """
     if recorded is None:
         recorded = read_record(path)
-    if recorded is None:
+    # Owner 2026-12-15 (parent 00:18 Cairo): an EMPTY record is a record with no memory, and a guard with no memory is
+    # the guard that stopped two builds on six ordinary values (measured 2026-12-14 22:19Z: {"rows": 0, "fields": ""}
+    # on three consecutive commits). A record that carries neither a row nor a field is treated exactly like a record
+    # that is not there yet: this build records what it found and publishes it, and a value that appears AFTER this run
+    # is the one that stops the build.
+    if recorded is None or not ((recorded or {}).get('fields') or (recorded or {}).get('rows')):
         print('derived_fields: no record yet at %s - this build records the %d known value(s) and publishes them; '
               'a value that appears after this run stops the build' % (path or STALE_PATH, len(rows or [])))
         return []

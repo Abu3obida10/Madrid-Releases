@@ -81,3 +81,11 @@ def test_the_old_shape_still_reads():
     with open(path, 'w', encoding='utf-8') as fh:
         json.dump({'rows': {'k': {'fields': ['commentator_state']}}, 'count': 1}, fh)
     assert d.stop_on_new([('k2', 'commentator_state', 's', 'v', 'why')], d.read_record(path)) == []
+
+
+def test_an_empty_record_is_a_record_with_no_memory_and_does_not_stop_the_build():
+    path = _tmp()
+    with open(path, 'w', encoding='utf-8') as fh:
+        json.dump({'rows': {}, 'count': 0, 'fields': {}}, fh)
+    # measured 2026-12-14: the record stood at {"rows": 0, "fields": ""} and stopped two builds on six ordinary values
+    assert d.stop_on_new([('a', 'commentator_state', 's', 'v', 'why')], d.read_record(path)) == []

@@ -99,6 +99,13 @@ class ServedRegistry(unittest.TestCase):
     # broadcaster's own page names a channel on a transponder the rule would not pick, the flag moves and the
     # reason is recorded here by channel id, never as a count or a pattern.
     STATED_PRIMARY = {
+        # 2026-12-14 (parent, audit): beIN 1 and 2 were already flagged on 8.0W 11013 H with no reason recorded, which
+        # is what this dict is for. beIN's own frequencies page, read 2026-12-14, names both of them in the 8.0W
+        # 11013 H block - the same first-party statement that carries beIN 5, 7, 9 and Xtra 2.
+        'beinsports1': "beIN's own frequencies page names beIN SPORTS 1 in the 8.0W 11013 H block (read 2026-12-14); "
+                       'the position rule ranks the 7.3W 12245.2 V line first on position alone',
+        'beinsports2': "beIN's own frequencies page names beIN SPORTS 2 in the 8.0W 11013 H block (read 2026-12-14); "
+                       'the position rule ranks the 7.3W 12245.2 V line first on position alone',
         'beinsports5': "beIN's own frequencies page names beIN 5 on 26.0E 10810 H and has no 7.3W section "
                        '(registry_patch_2026-12-07-dc2f04e4); its 7.3W 12245 V line keeps four sources against '
                        'three on 26.0E, so the source-count tiebreak still ranks 7.3W first',

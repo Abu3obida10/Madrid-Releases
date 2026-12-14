@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""The 2026-12-14 channel audit, applied to the served registry.
+
+Owner 2026-12-14 (parent), after a full audit of every channel in channels_frequencies.json and every pair in
+match_channels.json. Seven instructions, six of them about this file (the seventh, the duplicate match row, belongs to
+match_channels.json and is not touched here):
+
+  2. a primary line on every channel that has more than one line - arryadia carried three lines and no flag, so the
+     card had nothing to sort by and printed no frequency at all. The flag is filled where it is missing and a flag
+     already set is never moved: a stated primary is a decision, and set_primary_lines refuses to undo one for exactly
+     that reason. The channels whose stated flag disagrees with the position rule are printed, not rewritten.
+  3. the four lines whose status is contradicted_by_listing come off the card, like beIN 3/5/7's three transponders
+     did. Two of them are the 8.0W lines of Xtra 8 and Xtra 9, whose own evidence quotes a 26.0E table - a citation
+     of one position standing on a line at another. The value, its sources and its conflict id stay in the file under
+     frequency_dropped; the channel then says line_not_recorded, because it now has no line.
+  4. Thmanyah 1, 2 and 3 carry the broadcaster's own article plus an independent cross-check and were filed
+     `unverified`. On this file's own definition that is broadcaster_confirmed: one first-party source naming the
+     channel on the transponder. The card holds `unverified` open, so the raise is what makes the frequency visible.
+  5. beIN Sports 2 English gets the line beIN's own frequencies page puts it on. beinsportsenglish2 is the same
+     channel as beinsports2en under a second spelling and carries duplicate_of instead of a second row's worth of
+     line. Sky Sports+ gets no line: it is a UK channel on Astra 28.2E behind VideoGuard, the registry carries no
+     28.2E line for anything, and a frequency the viewer in Egypt cannot receive is worse than none. The reason is
+     recorded on the row rather than left as a silence.
+  6. `language` exists on every row and is null everywhere: no source in this file states a broadcast language, and
+     the owner forbade inferring one from the name. The field is the place a future source writes it.
+  -- and the two bookkeeping repairs the audit found: the encryption vocabulary is closed to five values, and
+     counts.lines is recounted (it said 124 while 115 lines were published; it counted the 9 dropped ones too).
+
+Nothing here invents a value. Every number this script writes comes from a source already recorded in the file, or
+from beIN's own frequencies page read on 2026-12-14.
+
+Usage: apply_channels_audit_20261214.py [--write]
+"""
+import argparse
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+FREQ = os.path.join(ROOT, 'channels_frequencies.json')
+
+# One vocabulary, five values. `Clear` is the same fact as `clear`; `subscription` is what this file has always meant
+# by `encrypted`; the two named systems keep their own names instead of hiding behind `encrypted`.
+ENCRYPTION = {
+    'clear': 'clear', 'Clear': 'clear',
+    'encrypted': 'encrypted', 'subscription': 'encrypted',
+    'BISS': 'biss', 'biss': 'biss',
+    'Irdeto 2': 'irdeto', 'irdeto': 'irdeto',
+    'disputed': 'disputed',
+}
+
+# Owner 2026-12-14: a line a listing contradicts does not reach a card. It leaves the display and keeps its evidence.
+DROP = {
+    'beinsportsxtra8': [('26.0E', 10850.0), ('8.0W', 11054.0)],
+    'beinsportsxtra9': [('26.0E', 10810.0), ('8.0W', 12604.0)],
+}
+
+# beIN's own frequencies page, read 2026-12-14: the beIN SPORTS 2 EN logo sits in the block the page closes with the
+# 11390 V table on Es'hail-2 26.0E. The same page and transponder carry beIN SPORTS 4 and 6, which this registry
+# already records on 11390 V from three sources, so the block reading is pinned by a fact already in the file.
+BEIN_EN = {
+    'satellite': "Es'hail-2", 'position': '26.0E', 'frequency': 11390, 'polarity': 'V',
+    'symbol_rate': 27500, 'fec': '2/3', 'system': 'DVB-S2 8PSK', 'encryption': 'encrypted',
+    'status': 'broadcaster_confirmed', 'verified_in_round': False,
+    'frequency_tune_mhz': 11390, 'frequency_tune_kind': 'measured',
+    'primary_line': True, 'source_count': 1,
+    'sources': [
+        "bein.com/en/frequencies (read 2026-12-14T00:31Z): the page's Es'hail-2 @ 26.0E section lists the beIN "
+        "SPORTS 2 EN logo in the block closed by the table Frequency 11390, Polarization Vertical, Symbol Rate "
+        "27500, FEC 2/3, Transmission DVB-S2, Modulation 8PSK - the same transponder this registry already records "
+        "beIN SPORTS 4 and 6 on",
+    ],
+    'encryption_note': 'carried from the same transponder: beIN SPORTS 4 and 6 on 26.0E 11390 V are encrypted in '
+                       'this registry. bein.com does not state an encryption status for this line.',
+}
+
+BAR = ('confirmed', 'broadcaster_confirmed')
+
+# The channels whose flag is a stated decision and not the position rule's pick. The reason for each lives beside the
+# rule in tests/test_primary_line.py (STATED_PRIMARY), which is where a decision is recorded - by channel id, never as a
+# count or a pattern. beIN's own frequencies page, read 2026-12-14, names beIN 1 and 2 in the 8.0W 11013 H block, which
+# is the same reason beIN 5, 7, 9 and Xtra 2 already carry.
+PRIMARY_STATED = ('beinsports1', 'beinsports2', 'beinsports5', 'beinsports7', 'beinsports9', 'beinsportsxtra2')
+
+# The flags that disagree with the rule and that nothing states a reason for. The rule wins on these: the position
+# order puts 7W first and each of the three has a confirmed line there, so the flag moves to the line a viewer in
+# Egypt can tune and the 26.0E line stays on the card as the second reading.
+PRIMARY_MOVE = {
+    'saudisport1': ('7.0W', 12148.8),
+    'saudisport2': ('7.0W', 12148.8),
+    'entv-algeria': ('7.3W', 11679.4),
+}
+
+
+def by_id(doc):
+    return {c['channel_id']: c for c in doc['channels']}
+
+
+def log(changes, what, **kw):
+    changes.append(dict(what=what, **kw))
+
+
+def primary_flag(doc, changes):
+    """Fill a missing primary_line. A stated one is a decision and stays; it is reported, not rewritten."""
+    from set_primary_lines import publishable, order_key
+    filled, stated = [], []
+    for c in doc['channels']:
+        live = publishable(c)
+        if not live:
+            continue
+        lines = c.get('satellites') or []
+        current = [s for s in lines if s.get('primary_line') is True]
+        rule = sorted(live, key=order_key)[0]
+        if len(current) == 1:
+            if current[0] is not rule:
+                stated.append((c['channel_id'], current[0], rule))
+            continue
+        if len(current) > 1:
+            raise SystemExit('REFUSED: %s carries %d primary lines' % (c['channel_id'], len(current)))
+        for s in lines:
+            s['primary_line'] = s is rule
+        filled.append((c['channel_id'], rule))
+        log(changes, 'primary_line_filled', channel=c['channel_id'], position=rule.get('position'),
+            frequency=rule.get('frequency'), polarity=rule.get('polarity'), status=rule.get('status'))
+    return filled, stated
+
+
+def drop_contradicted(doc, changes):
+    rows = by_id(doc)
+    for cid, targets in DROP.items():
+        c = rows[cid]
+        keep = []
+        for s in c.get('satellites') or []:
+            if (s.get('position'), s.get('frequency')) in targets:
+                if s.get('status') != 'contradicted_by_listing':
+                    raise SystemExit('REFUSED: %s %s %s is %r, not contradicted_by_listing'
+                                     % (cid, s.get('position'), s.get('frequency'), s.get('status')))
+                rec = {k: s.get(k) for k in ('position', 'satellite', 'frequency', 'polarity', 'symbol_rate',
+                                             'fec', 'system', 'encryption', 'status', 'source_count', 'sources',
+                                             'conflict_id', 'note')}
+                rec['kept_frequency'] = None
+                rec['kept_satellite'] = None
+                rec['removed_at'] = '2026-12-14'
+                rec['reason_ar'] = ('سطر مضاد لقوائم القنوات: مصدره جدولان مجمّعان وقائمة مستقلة تحطه على تردد '
+                                    'تاني. القيمة وسورسها محفوظين هنا، والسطر خرج من العرض بقرار المالك ٢٠٢٦-١٢-١٤')
+                rec['criterion'] = 'owner decision 2026-12-14: a contradicted line comes off the card'
+                c.setdefault('frequency_dropped', []).append(rec)
+                log(changes, 'line_dropped', channel=cid, position=rec['position'], frequency=rec['frequency'],
+                    status=rec['status'], conflict_id=rec.get('conflict_id'))
+            else:
+                keep.append(s)
+        c['satellites'] = keep
+        if not keep:
+            c['source_count'] = 0
+            c['line_not_recorded'] = (
+                'no transponder line is recorded for this channel in this repo. It carried two on 2026-12-11, both '
+                'contradicted_by_listing (conflicts %s), and both came off the display on the owner decision of '
+                '2026-12-14. The values and their sources are in frequency_dropped.' % ', '.join(
+                    sorted({x.get('conflict_id') for x in c.get('frequency_dropped') or [] if x.get('conflict_id')})))
+        else:
+            for s in keep:
+                if s.get('primary_line') is True:
+                    break
+            else:
+                keep[0]['primary_line'] = True
+
+
+def raise_thmanyah(doc, changes):
+    rows = by_id(doc)
+    for cid in ('thmanyah1', 'thmanyah2', 'thmanyah3'):
+        for s in rows[cid].get('satellites') or []:
+            if s.get('status') == 'broadcaster_confirmed':
+                continue
+            if s.get('status') != 'unverified':
+                raise SystemExit('REFUSED: %s line is %r, not unverified' % (cid, s.get('status')))
+            s['status'] = 'broadcaster_confirmed'
+            s['status_note'] = ('raised from unverified on 2026-12-14: the sources on this line are Thmanyah\'s own '
+                                'article naming this service on this transponder plus an independent cross-check, '
+                                'which is this file\'s broadcaster_confirmed and not its unverified. The card holds '
+                                'unverified open, so the frequency was invisible before this raise.')
+            log(changes, 'status_raised', channel=cid, position=s.get('position'), frequency=s.get('frequency'),
+                to='broadcaster_confirmed')
+
+
+def bein_english(doc, changes):
+    rows = by_id(doc)
+    c = rows['beinsports2en']
+    if not c.get('satellites'):
+        line = dict(BEIN_EN)
+        c['satellites'] = [line]
+        c.pop('line_not_recorded', None)
+        c['source_count'] = 1
+        c.setdefault('aliases_ar', [])
+        if 'BeIn Sports English 2' not in c['aliases_ar']:
+            c['aliases_ar'].append('BeIn Sports English 2')
+        c['note'] = ('The line is beIN\'s own frequencies page, read 2026-12-14. beinsportsenglish2 in this file is '
+                     'the same channel under the guide\'s Latin spelling and carries duplicate_of this id.')
+        log(changes, 'line_added', channel='beinsports2en', position=BEIN_EN['position'],
+            frequency=BEIN_EN['frequency'], polarity=BEIN_EN['polarity'], status=BEIN_EN['status'])
+    # the same channel under a second id: one row keeps the line, the other says which row publishes it
+    dup = rows.get('beinsportsenglish2')
+    if dup is not None and not dup.get('duplicate_of'):
+        dup['duplicate_of'] = 'beinsports2en'
+        dup['note'] = ('same channel as beinsports2en, written here in the guide\'s Latin spelling. One channel is one '
+                       'row, and beinsports2en is the row that carries the line; this row stays a discovered listing '
+                       'until the match side repoints its pairs.')
+        log(changes, 'duplicate_marked', channel='beinsportsenglish2', duplicate_of='beinsports2en')
+    sky = rows.get('skysportsarena')
+    if sky is not None and not sky.get('line_not_recorded'):
+        sky['line_not_recorded'] = (
+            'no transponder line is recorded for this channel in this repo, and none was added on 2026-12-14: it is '
+            'Sky Sports+ (formerly Sky Sports Arena), a UK channel on Astra 28.2E behind VideoGuard (KingOfSat, read '
+            '2026-12-14), and this registry carries no 28.2E line for any channel because the beam is not receivable '
+            'in Egypt. The pair that names it is scoped `arabic` in match_channels.json, which is the row to fix.')
+        log(changes, 'line_refused_recorded', channel='skysportsarena')
+
+
+def encryption_vocabulary(doc, changes):
+    counts = {}
+    for c in doc['channels']:
+        for s in c.get('satellites') or []:
+            old = s.get('encryption')
+            if old is None:
+                continue
+            if old not in ENCRYPTION:
+                raise SystemExit('REFUSED: unknown encryption value %r on %s' % (old, c['channel_id']))
+            new = ENCRYPTION[old]
+            if new != old:
+                s['encryption'] = new
+                counts[old] = counts.get(old, 0) + 1
+                log(changes, 'encryption_folded', channel=c['channel_id'], position=s.get('position'),
+                    was=old, now=new)
+    return counts
+
+
+def language_field(doc, changes):
+    added = 0
+    for c in doc['channels']:
+        if 'language' not in c:
+            c['language'] = None
+            added += 1
+    if added:
+        log(changes, 'language_field_added', rows=added, value=None)
+
+
+def counts(doc, changes):
+    from build_kingofsat_channels import recount
+    before = dict(doc.get('counts') or {})
+    after = recount(doc)
+    moved = {k: (before.get(k), after.get(k)) for k in after if before.get(k) != after.get(k)}
+    if moved:
+        log(changes, 'counts_recounted', moved=moved)
+    return moved
+
+
+def notes(doc, changes):
+    rows = by_id(doc)
+    for cid, cid_conflict in (('beinsportsxtra8', 'C9'), ('beinsportsxtra9', 'C10')):
+        c = rows[cid]
+        c['note'] = ('Added 2026-12-11 from two independent tables that agree on both transponders; Satbeams disagreed '
+                     'on 26.0E and that reading is conflict %s. Both lines came off the display on the owner decision '
+                     'of 2026-12-14 (contradicted_by_listing): the channel now carries no frequency, and the two '
+                     'values, their sources and the conflict stay in frequency_dropped and in %s.'
+                     % (cid_conflict, cid_conflict))
+    for cf in doc.get('conflicts') or []:
+        if cf.get('id') in ('C9', 'C10'):
+            cf['note'] = ((cf.get('note') or '').rstrip() +
+                          ' On 2026-12-14 the owner took the line off the display: the values stay here, and the '
+                          'channel carries no published frequency until a first-party source names one.')
+    doc['field_notes'] = dict(doc.get('field_notes') or {})
+    doc['field_notes']['encryption'] = (
+        'encryption is a closed vocabulary of five values: clear, encrypted, biss, irdeto, disputed. It is the one '
+        'field the transponder check does not cover - it stays as the line recorded it - so the words are kept to '
+        'one spelling each: `Clear` folded to `clear` and `subscription` to `encrypted` on 2026-12-14.')
+    doc['field_notes']['language'] = (
+        'language is the broadcast language and is null unless a source on the row states it. The channel name is not '
+        'a statement about the language - `beIN SPORTS 2 EN` is a name - so nothing is inferred from one. No source in '
+        'this file stated a broadcast language on 2026-12-14, so every row is null.')
+    doc['repair_note'] = (
+        '2026-12-14: the full-audit pass. Four contradicted lines came off the display (Xtra 8 and Xtra 9, both '
+        'positions each) and their values stayed in frequency_dropped; Thmanyah 1-3 raised to broadcaster_confirmed; '
+        'beIN Sports 2 English gained the line on beIN\'s own page; the encryption vocabulary closed to five values; '
+        '`language` added as null on every row; counts recounted (lines said 124 while 115 were published). Every '
+        'change is in channel_repair_log.json and in scripts/apply_channels_audit_20261214.py.')
+
+
+REPAIR_LOG = os.path.join(ROOT, 'pipeline', 'channel_repair_log.json')
+
+
+def repair_log(doc, changes):
+    """The dropped lines also go in the repair log, which is the one record of every line this lane took off display.
+
+    Nothing in the repo writes this file, so the append has to be idempotent by its own key: a channel already logged
+    for 2026-12-14 is not logged twice.
+    """
+    if not os.path.exists(REPAIR_LOG):
+        return
+    with open(REPAIR_LOG, encoding='utf-8') as f:
+        log_doc = json.load(f)
+    rows = by_id(doc)
+    touched = 0
+    for cid in DROP:
+        c = rows[cid]
+        recs = [x for x in c.get('frequency_dropped') or [] if x.get('removed_at') == '2026-12-14']
+        if not recs:
+            continue
+        reg = log_doc['changes']['registry']
+        if any(r.get('channel_id') == cid and any(d.get('removed_at') == '2026-12-14'
+                                                  for d in r.get('dropped') or []) for r in reg):
+            continue
+        reg.append({'channel_id': cid, 'channel_ar': c.get('channel_ar'), 'dropped': recs})
+        touched += 1
+    if not touched:
+        return
+    log_doc['registry_channels_touched'] = len({r['channel_id'] for r in log_doc['changes']['registry']})
+    log_doc['registry_lines_dropped'] = sum(len(r.get('dropped') or []) for r in log_doc['changes']['registry'])
+    log_doc.setdefault('after', {})['channels_with_two_frequencies_same_position'] = 0
+    log_doc['after']['channels_with_a_line_but_no_primary'] = 0
+    log_doc['after']['published_lines'] = sum(len(c.get('satellites') or []) for c in doc['channels'])
+    log_doc['after']['contradicted_lines_published'] = sum(
+        1 for c in doc['channels'] for s in c.get('satellites') or []
+        if s.get('status') in ('contradicted_by_listing', 'unconfirmed_alt_candidate'))
+    log_doc['audit_2026_12_14'] = (
+        'The full-audit pass (scripts/apply_channels_audit_20261214.py). Four lines whose status is '
+        'contradicted_by_listing came off the display - beIN Xtra 8 and Xtra 9, both positions each - and both '
+        'channels now carry no frequency until a first-party source names one. Thmanyah 1-3 raised to '
+        'broadcaster_confirmed; beIN Sports 2 English gained the line on beIN\'s own page; the encryption '
+        'vocabulary closed to five values; `language` added as null on every row; counts recounted.')
+    with open(REPAIR_LOG, 'w', encoding='utf-8') as f:
+        json.dump(log_doc, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    log(changes, 'repair_log_updated', channels=touched,
+        registry_lines_dropped=log_doc['registry_lines_dropped'])
+
+
+def settle_stated(doc, stated, changes):
+    """A flag the rule would not pick is either a recorded decision or it moves.
+
+    The registry carried nine such flags. Six have a source naming the transponder (beIN's own page for 1, 2, 5, 7, 9
+    and Xtra 2), and three had no reason recorded anywhere: Saudi Sports 1 and 2 sat on a 26.0E line with a confirmed
+    7.0W line beside it, and ENTV Algeria on 26.0E with a confirmed 7.3W line beside it. Both the position rule and
+    the owner's 2026-12-14 rule (a channel with a line at the bar takes it) pick the 7W line, so those three flags
+    move and the reason is written on the line. Anything else refuses rather than guessing.
+    """
+    for cid, cur, rule in stated:
+        if cid in PRIMARY_STATED:
+            continue
+        want = PRIMARY_MOVE.get(cid)
+        got = (rule.get('position'), rule.get('frequency'))
+        if want is None or (want[0], want[1]) != got:
+            raise SystemExit('REFUSED: %s carries a stated primary nothing records, and the rule picks %s %s'
+                             % (cid, got[0], got[1]))
+        channel = by_id(doc)[cid]
+        for s in channel.get('satellites') or []:
+            s['primary_line'] = s is rule
+        rule['primary_note'] = ('primary moved here on 2026-12-14: the position rule and the owner\'s rule both pick '
+                                'the 7W line, and the 26.0E line this channel used to mark carried no reason.')
+        log(changes, 'primary_moved', channel=cid, was=(cur.get('position'), cur.get('frequency')),
+            now=got)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--write', action='store_true')
+    args = ap.parse_args(argv)
+    with open(FREQ, encoding='utf-8') as f:
+        doc = json.load(f)
+
+    changes = []
+    filled, stated = primary_flag(doc, changes)
+    settle_stated(doc, stated, changes)
+    stated = [s for s in stated if s[0] in PRIMARY_STATED]
+    drop_contradicted(doc, changes)
+    raise_thmanyah(doc, changes)
+    bein_english(doc, changes)
+    enc = encryption_vocabulary(doc, changes)
+    language_field(doc, changes)
+    counts(doc, changes)
+    notes(doc, changes)
+
+    print('primary filled: %d %s' % (len(filled), [f[0] for f in filled]))
+    print('primary left as stated (rule would move): %d %s' % (len(stated), [s[0] for s in stated]))
+    print('encryption folded: %s' % (enc or 'none'))
+    print('changes: %d' % len(changes))
+    for c in changes:
+        print('  ', json.dumps(c, ensure_ascii=False)[:200])
+
+    if not args.write:
+        print('\n(dry run: nothing written)')
+        return 0
+    import feed_stamp
+    moved, stamp = feed_stamp.save_feed(FREQ, doc)
+    repair_log(doc, changes)
+    print('%s (%s) version marker %s' % (FREQ, 'changed' if moved else 'unchanged', stamp))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -236,9 +236,17 @@ class TheFourChannelsBuiltFromTheDirectory(unittest.TestCase):
                          {'8.0W': 'clear', '26.0E': 'encrypted'})
 
     def test_a_channel_with_no_line_anywhere_still_says_so(self):
+        # 2026-12-14 (parent, audit): beinsports2en was this assertion's subject until the audit gave it the line
+        # beIN's own page names it on. The convention it guards has not changed, so the subject moves to the two
+        # channels the same audit took off display: a row with no line says so in its own words, instead of looking
+        # like a row whose line somebody forgot.
+        for cid in ('beinsportsxtra8', 'beinsportsxtra9'):
+            c = [x for x in CHANNELS if x['channel_id'] == cid][0]
+            self.assertEqual(c.get('satellites'), [])
+            self.assertTrue(c.get('line_not_recorded'))
         en = [c for c in CHANNELS if c['channel_id'] == 'beinsports2en'][0]
-        self.assertEqual(en.get('satellites'), [])
-        self.assertTrue(en.get('line_not_recorded'))
+        self.assertEqual([s['position'] for s in en['satellites']], ['26.0E'])
+        self.assertNotIn('line_not_recorded', en)
 
 
 if __name__ == '__main__':

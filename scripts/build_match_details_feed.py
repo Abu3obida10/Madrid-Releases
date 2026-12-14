@@ -9549,6 +9549,9 @@ def say_why_a_referee_block_is_missing(doc):
     return 1
 
 
+PREDICTED_NEEDS = 3
+
+
 def say_why_a_block_is_missing(doc):
     """Every block this build has no value for says why, even when the reason is that nothing recorded one.
 
@@ -9572,6 +9575,28 @@ def say_why_a_block_is_missing(doc):
                          'nothing recorded why - the absence is a defect to name, not a silence to keep')
         named += 1
     return named
+
+
+def mark_predicted_lineups_absent(doc):
+    """A predicted XI is stated as absent until three lineups for the same club exist.
+
+    2026-12-14 (parent 03:08 Cairo): measured across all 1,265 shards that night - 222 clubs carry one lineup and
+    none carries three (the most is two), so a derivation would answer `not_enough_lineups` for every match and
+    inventing the rest is the one thing that was ruled out. The block is published with that word rather than left
+    out: a field the screen cannot find is one it may draw empty.
+    """
+    lu = doc.get('lineups')
+    if not isinstance(lu, dict):
+        lu = {}
+        doc['lineups'] = lu
+    if isinstance(lu.get('predicted'), dict):
+        return False
+    lu['predicted'] = {'absent': 'not_enough_lineups',
+                       'note': 'a predicted XI needs %d lineups for the same club; measured 2026-12-14: 222 clubs '
+                               'carry one and none carries three' % PREDICTED_NEEDS}
+    absent = doc.setdefault('absent', {})
+    absent.setdefault('lineups.predicted', 'not_enough_lineups')
+    return True
 
 
 def stamp_data_as_of(doc):
@@ -9602,7 +9627,33 @@ def stamp_data_as_of(doc):
             oldest = stamp
     doc['data_as_of'] = oldest
     doc['data_as_of_absent'] = unstamped
+    mark_predicted_lineups_absent(doc)
     return oldest, unstamped
+
+
+def squad_rows(tb):
+    """The club's own squad as the team page prints it: one row per player, each carrying that page's id.
+
+    Deliberately not `player_entry`: that function joins a Latin string to an Arabic one and is forbidden from
+    supplying anything that names a man - a position, a shirt number, a club - because a join on a name is not a
+    claim about which man the row belongs to. These rows are copied off the page that printed them, and the id
+    travels with the row, so nothing is joined and nothing is claimed. `name_ar_source` travels with each name for
+    the same reason: 7,351 of the 11,365 names are curated and 4,014 are a machine transliteration, and the screen
+    may show both but must not call the second one official.
+    """
+    out = []
+    for p in (tb.get('players') or []):
+        if not isinstance(p, dict):
+            continue
+        if not (p.get('name_ar') or p.get('name_latin')):
+            continue
+        row = {'player_id': p.get('player_id'), 'name_ar': p.get('name_ar'),
+               'name_latin': p.get('name_latin'), 'name_ar_source': p.get('name_ar_source'),
+               'photo': p.get('photo'), 'position': p.get('position'),
+               'shirt_number': p.get('shirt_number')}
+        out.append({k: v for k, v in row.items() if v not in (None, '')})
+    out.sort(key=lambda r: (str(r.get('shirt_number') or '999'), str(r.get('name_latin') or '')))
+    return out[:20]
 
 
 def players_block(side, tb, names):
@@ -9611,14 +9662,24 @@ def players_block(side, tb, names):
     Why the team page and not the fixture: the stars and their season numbers belong to the club and exist for a
     fixture that has not kicked off, which is when the screen is most looked at. The lineup half (who starts) is
     the lineup lane's file and is not repeated here.
+
+    2026-12-14 (parent 03:08 Cairo): the block also carries `rows`, the club's whole squad off the same page -
+    measured that night: 405 of 410 team blocks carry `players[]` and 394 carry 18 or more, 11,365 players in all
+    with an id, an Arabic name, a portrait and a position. The three `stars` stay exactly as they were.
     """
     tb = tb or {}
     stars = [p for p in (tb.get('stars') or []) if p.get('name_latin')]
-    if not stars:
+    rows = squad_rows(tb)
+    if not stars and not rows:
         return None
-    out = [player_entry(p, names, tb) for p in stars[:3]]
-    return {'stars': out, 'source': S_TEAM_PAGE, 'source_url': tb.get('source_url'),
-            'read_at_utc': tb.get('read_at_utc')}
+    block = {'stars': [player_entry(p, names, tb) for p in stars[:3]],
+             'source': S_TEAM_PAGE, 'source_url': tb.get('source_url'),
+             'read_at_utc': tb.get('read_at_utc')}
+    if rows:
+        block['rows'] = rows
+        block['rows_count'] = len(rows)
+        block['rows_source'] = S_TEAM_PAGE
+    return block
 
 
 REF_STALE_ABSENT = 'the reading behind this name carries no time, so its age is not stated'

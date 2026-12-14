@@ -3606,6 +3606,39 @@ def shorter_lists(on_disk, doc):
     return sorted(out)
 
 
+def leaves_lost_by_entry(on_disk, doc):
+    """Every leaf the published file carries and this document does not, with the entry that owned it.
+
+    Parent 2026-12-14: the refusal printed `22 -> 14` for the whole file and named nothing, and a count without a
+    place cannot be acted on. This answers both questions in one line: which leaf, and under which competition.
+    """
+    out = []
+
+    def _paths(o, prefix='', top=True):
+        found = set()
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if top and k == 'write_attempt':
+                    continue
+                found |= _paths(v, prefix + '/' + str(k), False)
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                found |= _paths(v, prefix + '/%d' % i, False)
+        elif o is not None:
+            found.add(prefix)
+        return found
+
+    try:
+        gone = (_paths(on_disk) - diagnostic_paths(on_disk)) - (_paths(doc) - diagnostic_paths(doc))
+    except (TypeError, AttributeError):
+        return out
+    for path in sorted(gone):
+        parts = [x for x in str(path).split('/') if x]
+        entry = parts[1] if len(parts) > 1 and parts[0] == 'competitions' else (parts[0] if parts else '')
+        out.append((entry, str(path)))
+    return out
+
+
 def write(path, doc, guard=True):
     # 2026-12-13 (parent): every file this script publishes is read by the app, and the app measures its age by
     # generated_utc. The stamp is written here, once, for every output rather than beside each json.dump.
@@ -3741,6 +3774,11 @@ def write(path, doc, guard=True):
                         print('  SHORTER %s: %s %d -> %d (-%d)' % (_key, _field, _a, _b, _a - _b))
                 else:
                     print('  SHORTER: no entry list shrank - the loss is inside an entry, not in a list length')
+                _gone = leaves_lost_by_entry(on_disk, doc)
+                _entries = sorted({e for e, _p in _gone})
+                print('  LOST %d leaf/leaves under %d entry/entries' % (len(_gone), len(_entries)))
+                for _entry, _path in _gone[:40]:
+                    print('  LOST %s: %s' % (_entry, _path))
                 name_undeclared(_drops)
                 record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
                 return False

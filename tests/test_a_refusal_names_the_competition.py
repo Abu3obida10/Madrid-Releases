@@ -41,3 +41,28 @@ class TestTheRefusalNamesTheEntry(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestTheLostLeavesAreNamedWithTheirEntry(unittest.TestCase):
+    """A count without a place cannot be acted on: the refusal names the leaf and the competition it sat under."""
+
+    def test_a_lost_leaf_is_named_with_its_entry(self):
+        from scripts.build_competition_tables import leaves_lost_by_entry
+        on_disk = {'competitions': {'كأس مصر': {'scorers': [{'player_ar': 'أ'}, {'player_ar': 'ب'}]}}}
+        doc = {'competitions': {'كأس مصر': {'scorers': [{'player_ar': 'أ'}]}}}
+        gone = leaves_lost_by_entry(on_disk, doc)
+        self.assertTrue(gone, 'a leaf that disappeared was not named')
+        self.assertEqual({e for e, _p in gone}, {'كأس مصر'})
+
+    def test_a_document_that_lost_nothing_names_nothing(self):
+        from scripts.build_competition_tables import leaves_lost_by_entry
+        doc = {'competitions': {'x': {'scorers': [1]}}}
+        self.assertEqual(leaves_lost_by_entry(doc, doc), [])
+
+    def test_the_line_is_printed_at_the_refusal(self):
+        src = open(os.path.join(ROOT, 'scripts', 'build_competition_tables.py'), encoding='utf-8').read()
+        i = src.find('no entry list shrank')
+        self.assertTrue(i > 0)
+        after = src[i:i + 900]
+        self.assertIn('leaves_lost_by_entry(on_disk, doc)', after)
+        self.assertIn('LOST %s: %s', after)

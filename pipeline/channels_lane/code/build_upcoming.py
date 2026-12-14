@@ -190,11 +190,22 @@ def main():
                               'read_at_utc':os.environ.get('KOF_READ_AT'),'satellite':k.get('satellite'),'fec':k.get('fec'),
                               'system':k.get('system'),'kind':'transponder'})
                     break
+            # 2026-12-14 (Mostafa's screenshot 13:02): the screen printed «مشفرة» on a line the registry publishes as
+            # clear, because the renderer had to guess an Arabic word from an English token it did not match. The line
+            # now carries the answer itself - is_clear, encryption_label_ar, encryption_state - and a line with no
+            # encryption value says «غير معروف» instead of claiming «مشفرة».
+            _enc=s.get('encryption')
+            _iscl=(True if _enc=='clear' else (False if _enc in ('encrypted','encrypted_unknown') else None))
             out.append({'satellite':s.get('satellite'),'position':s.get('position'),'frequency_mhz':s.get('frequency'),
                         'polarity':s.get('polarity'),'symbol_rate':s.get('symbol_rate'),'fec':s.get('fec'),
                         # 2026-12-12 (parent): a frequency on an encrypted channel is not a way to watch the match,
                         # it is a subscription. The line says so instead of leaving the viewer to discover it.
                         'encryption':s.get('encryption'),
+                        'is_clear':_iscl,
+                        'encryption_label_ar':('مفتوحة' if _iscl is True else ('مشفرة' if _iscl is False else 'غير معروف')),
+                        'encryption_state':('known' if _enc else 'unverified'),
+                        'role':s.get('role') or ('primary' if s.get('primary_line') else 'extra'),
+                        'label_ar':s.get('label_ar') or ('التردد الأساسي' if s.get('primary_line') else None),
                         'witnesses':w,
                         'channel_witnesses':len([x for x in w if x.get('kind')=='channel_line']),
                         'channel_witnesses_with_url':len([x for x in w if x.get('kind')=='channel_line' and x.get('url')]),
@@ -736,6 +747,8 @@ def main():
                                 'state':_srt[0].get('state'),'channel_witnesses_with_url':_srt[0].get('channel_witnesses_with_url')},
                         'dropped':{'frequency_mhz':_d.get('frequency_mhz'),'satellite':_d.get('satellite'),
                                    'polarity':_d.get('polarity'),'symbol_rate':_d.get('symbol_rate'),'fec':_d.get('fec'),
+                                   'role':'alternative','label_ar':'بديل — مش السطر الأساسي',
+                                   'encryption_label_ar':_d.get('encryption_label_ar') or 'غير معروف',
                                    'state':_d.get('state'),'channel_witnesses':_d.get('channel_witnesses'),
                                    'channel_witnesses_with_url':_d.get('channel_witnesses_with_url'),
                                    'witnesses':[w.get('source') for w in _ws][:3],
@@ -830,8 +843,13 @@ def main():
             _keepc.append(_c)
         if len(_keepc)!=len(_chans):
             _r['channels']=_keepc
-            _names=[c.get('channel') for c in _keepc]
-            if _r.get('channel_status')=='announced':
+        # 2026-12-14 (Mostafa's screenshot 13:02): the display line was built before the Arabic name switch, so the
+        # same channel reached the screen twice in two scripts - «أون سبورت بلس» in its block and
+        # «القنوات: On Sport Plus» underneath. It is rebuilt from the final names on every announced row now, not
+        # only on the rows where a twin happened to be dropped.
+        if _r.get('channel_status')=='announced':
+            _names=[c.get('channel') for c in (_r.get('channels') or []) if c.get('channel')]
+            if _names:
                 _r['channels_display_ar']='القنوات: '+' · '.join(_names[:4])+(' · +%d'%(len(_names)-4) if len(_names)>4 else '')
     # 2026-12-12: the denominator was counted while the rows were being built and the rows are deduped after,
     # so the file said 19/52 while its own buckets summed to 51. Both numbers now come from the same list.

@@ -1,0 +1,91 @@
+name: compile-only
+
+# One question, four minutes: does this commit's Kotlin compile?
+#
+# Why it exists: three full builds in one night (525, 526, and the one before)
+# each spent ~13 minutes to discover a one-character syntax error. A full build
+# runs the suite (capped at 6 min), fetches seven feeds, assembles, publishes an
+# APK and renders frames - none of which is worth starting before the compiler
+# has said the source parses.
+#
+# What it does NOT do: no tests, no feeds, no frames, no artifact, no publish, no
+# touch of any published branch. It checks out Real-TV at the sha in
+# .ci/source-ref.txt and runs :launcher:compileDebugKotlin.
+#
+# The gate for a chain of patches is: push the base branch's sha into
+# .ci/source-ref.txt on THIS branch, wait for green, and only then point
+# build-launcher-apk at it.
+on:
+  push:
+    branches: [ci/compile-only]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compile-only
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: read the source ref
+        id: ref
+        uses: actions/checkout@v4
+        with:
+          path: ci
+
+      - name: which commit is this
+        id: src
+        uses: actions/checkout@v4
+        with:
+          repository: Abu3obida10/Real-TV
+          ref: ${{ hashFiles('ci/.ci/source-ref.txt') != '' && '' || '' }}
+          token: ${{ secrets.REALTV_TOKEN }}
+          path: src-unused
+
+      - name: resolve and checkout the tree
+        env:
+          REALTV_TOKEN: ${{ secrets.REALTV_TOKEN }}
+        run: |
+          set -euo pipefail
+          ref=$(tr -d '[:space:]' < ci/.ci/source-ref.txt)
+          echo "source ref: $ref"
+          auth=$(printf 'x-access-token:%s' "$REALTV_TOKEN" | base64 -w0)
+          git init -q src
+          git -C src remote add origin "https://github.com/Abu3obida10/Real-TV.git"
+          git -C src config http.extraheader "AUTHORIZATION: basic ${auth}"
+          git -C src fetch -q --depth 1 origin "$ref"
+          git -C src checkout -q --detach FETCH_HEAD
+          echo "src commit: $(git -C src rev-parse HEAD)"
+          grep -n 'versionCode\|versionName' src/launcher/build.gradle | head -3
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      # -PnoSigning because launcher/build.gradle refuses any packageRelease task
+      # without a signing config, and :launcher:packageReleaseResources is in a
+      # plain compile's graph. The flag relaxes the guard only; nothing is signed.
+      - name: compileDebugKotlin
+        run: |
+          set -o pipefail
+          cd src
+          t0=$(date +%s)
+          gradle :launcher:compileDebugKotlin -PnoSigning --no-daemon --console=plain 2>&1 | tail -200
+          rc=${PIPESTATUS[0]}
+          t1=$(date +%s)
+          echo "::notice::compileDebugKotlin took $((t1-t0))s, exit $rc"
+          exit $rc

@@ -4817,19 +4817,30 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
                     # not write a word for that; the count is what the next reader sees.
                     counts['no_pair_to_ask'] += 1
         prov = rec.get('commentator_provenance')
-        if isinstance(prov, dict) and not str(prov.get('said_by') or '').strip():
-            for p in pairs:
-                src = str(p.get('commentator_source') or '').strip()
-                if src:
-                    prov['said_by'] = src
-                    prov['said_by_from'] = 'match_channels.pairs'
-                    counts['credit_restored'] += 1
-                    break
+        if isinstance(prov, dict):
+            # 2026-12-14: the kind is a pure function of the url and the build already derives it after the join,
+            # but a lane that replaces `source_url` later in the run leaves the kind behind - two rows said
+            # `match_page` over a list page. Same function, run once more at the end, so the pair agrees.
+            kind = commentator_source_kind(prov.get('source_url'))
+            if prov.get('source_kind') != kind:
+                if kind:
+                    prov['source_kind'] = kind
+                else:
+                    prov.pop('source_kind', None)
+                counts['kind_recomputed'] = counts.get('kind_recomputed', 0) + 1
+            if not str(prov.get('said_by') or '').strip():
+                for p in pairs:
+                    src = str(p.get('commentator_source') or '').strip()
+                    if src:
+                        prov['said_by'] = src
+                        prov['said_by_from'] = 'match_channels.pairs'
+                        counts['credit_restored'] += 1
+                        break
     if any(counts.values()):
         print('derived from their stamps: %d channel line(s) restored from the lane pair, %d credit(s) restored, '
-              '%d row(s) say a channel is named and the lane names none' % (counts['channel_line_restored'],
-                                                                           counts['credit_restored'],
-                                                                           counts['no_pair_to_ask']))
+              '%d source kind(s) recomputed from the url, %d row(s) say a channel is named and the lane names none'
+              % (counts['channel_line_restored'], counts['credit_restored'], counts.get('kind_recomputed', 0),
+                 counts['no_pair_to_ask']))
     return counts
 
 

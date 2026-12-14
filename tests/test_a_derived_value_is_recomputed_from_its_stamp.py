@@ -52,5 +52,25 @@ class TheValueIsRecomputedFromItsStamp(unittest.TestCase):
         self.assertEqual(counts, {'channel_line_restored': 0, 'credit_restored': 0, 'no_pair_to_ask': 1})
 
 
+    def test_a_kind_left_over_a_replaced_url_is_recomputed_from_the_url(self):
+        rows = [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/match/5970221/x',
+            'source_kind': 'list_page'}}]
+        counts = b.settle_derived_fields_from_their_stamps(rows, [])
+        self.assertEqual(counts['kind_recomputed'], 1)
+        self.assertEqual(rows[0]['commentator_provenance']['source_kind'], 'match_page')
+
+    def test_a_url_that_is_a_page_of_many_says_list_page(self):
+        rows = [{'match_key': 'k', 'commentator_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/channels', 'source_kind': 'match_page'}}]
+        b.settle_derived_fields_from_their_stamps(rows, [])
+        self.assertEqual(rows[0]['commentator_provenance']['source_kind'], 'list_page')
+
+    def test_a_row_with_no_url_keeps_no_kind(self):
+        rows = [{'match_key': 'k', 'commentator_provenance': {'source_url': '', 'source_kind': 'match_page'}}]
+        b.settle_derived_fields_from_their_stamps(rows, [])
+        self.assertNotIn('source_kind', rows[0]['commentator_provenance'])
+
+
 if __name__ == '__main__':
     unittest.main()

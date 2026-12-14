@@ -31,7 +31,7 @@ done
 ## الخطوة 2 — قراية live-feed و liveonsat (cloud browser، config-h)
 
 1. `cloud_browser_scheduler acquire --config config-h --url https://live-feed.net/tv-guide`
-2. `cloud_browser execute-js --script-file /downloads/pipeline/lf_js_logo.txt` → `/tmp/lf_raw.json`
+2. `cloud_browser execute-js --script-stdin` ومحتوى `/downloads/pipeline/lf_js_logo.txt` هو الـscript → `/tmp/lf_raw.json` (الأداة مفيهاش `--script-file`؛ المحتوى بيتقرا من الملف ويتمرر كـ`--script-stdin`. نفس الحكاية مع `btolat_js.txt` في الخطوة ٣)
 3. `cloud_browser navigate https://liveonsat.com/2day.php` ثم `execute-js 'return document.body.innerText;'` → `/tmp/los_raw.json`
 4. `tools workspace put` للملفين
 5. `{"structured": ...}` → `/tmp/feed/livefeed.json`، و`los_parse.py /tmp/los_text.txt` → `/tmp/feed/liveonsat_segments.json`
@@ -43,7 +43,7 @@ done
 
 ```
 python3 read_channels.py 20        # كررها لحد ما الـdue يخلص أو الوقت يخلص
-python3 transponder_read.py --check # لو due: python3 transponder_read.py (وبعدها KOF_READ_AT = read_at)
+python3 transponder_read.py --check # لو due بيرجع due=true وبيقرا في نفس النداء: بيكتب /tmp/feed/kof_transponders.json + feed/transponder_reads.json، وread_at اللي بيرجعه هو KOF_READ_AT في الخطوة ٤. الحالة دي كاش الترانسبوندرات، وعمرها ٤ ساعات
 python3 btolat_read.py --check      # لو due: قراية btolat عبر المتصفح ثم btolat_layer.py ثم btolat_read.py --done
 ```
 

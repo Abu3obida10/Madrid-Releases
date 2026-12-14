@@ -7,6 +7,7 @@ when only the clock moved.
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -87,6 +88,7 @@ class RestampIsNotAContentChange(unittest.TestCase):
 
     def _root(self, lane, now):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         publish_lane(d, lane, now)
         return d
 
@@ -136,6 +138,7 @@ class FailedReadStillTellsTheTruth(unittest.TestCase):
 
     def test_the_published_file_is_restamped_stale_and_keeps_its_rows(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         old = {'generated_utc': '2026-12-01T11:00:00.000Z', 'served_at_utc': '2026-12-01T11:00:00.000Z',
                'age_s': 0, 'stale_ms': 0, 'last_poll_utc': '2026-12-01T11:00:00.000Z',
                'matches': {'a': {'status': 'FT'}}}
@@ -160,6 +163,7 @@ class FailedReadStillTellsTheTruth(unittest.TestCase):
 
     def test_a_file_that_looks_young_is_still_stale_after_a_failed_read(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         fresh = {'generated_utc': NOW.strftime('%Y-%m-%dT%H:%M:%SZ'), 'matches': {}}
         json.dump(fresh, open(os.path.join(d, 'live_ticks.json'), 'w'))
         publish_stale_header(d, 'lane unreadable: HTTP 429')
@@ -169,6 +173,7 @@ class FailedReadStillTellsTheTruth(unittest.TestCase):
 
     def test_no_published_file_is_not_an_error(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         self.assertIsNone(publish_stale_header(d, 'lane unreadable: HTTP 429'))
 
 
@@ -179,6 +184,7 @@ class WriteTicksNeverDeclaresAnAge(unittest.TestCase):
         import live_job
         self.L = live_job
         self._tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
         self._orig = live_job.TICKS
         live_job.TICKS = os.path.join(self._tmp, 'live_ticks.json')
 
@@ -229,6 +235,7 @@ class OnlyFixtureKeys(unittest.TestCase):
     def test_a_key_that_is_not_a_fixture_never_enters_the_map(self):
         import live_job as L
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         path = os.path.join(tmp, 'live_ticks.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump({'matches': {'k1': {'status': 'FT'}, 'k3': {'status': 'NS'},
@@ -260,6 +267,7 @@ class TheSuiteDoesNotWriteTheRepoFile(unittest.TestCase):
         repo = os.path.join(ROOT, 'live_ticks.json')
         before = open(repo, 'rb').read() if os.path.exists(repo) else None
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         orig = live_job.TICKS
         live_job.TICKS = os.path.join(d, 'live_ticks.json')
         try:

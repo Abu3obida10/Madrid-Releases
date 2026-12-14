@@ -9,6 +9,7 @@ row and published none of them, and the guard could not tell "nothing was due" (
 """
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,7 @@ class TheGuardStillFailsOnItsOwnFaults(unittest.TestCase):
 
     def test_the_cli_exits_1_and_prints_the_error(self):
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         path = os.path.join(root, 'm.json')
         import json
         with open(path, 'w', encoding='utf-8') as fh:
@@ -83,6 +85,7 @@ class TheGuardStillFailsOnItsOwnFaults(unittest.TestCase):
 
     def test_the_cli_exits_0_on_a_quiet_cycle(self):
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         path = os.path.join(root, 'm.json')
         import json
         with open(path, 'w', encoding='utf-8') as fh:

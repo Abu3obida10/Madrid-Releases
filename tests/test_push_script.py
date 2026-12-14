@@ -9,6 +9,7 @@ These tests run the real script against a real git tree in a temp directory: the
 are part of what is being tested, so a fake tree would test nothing.
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ SCRIPT = os.path.join(ROOT, 'scripts', 'push.sh')
 class PushGuard(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.repo = os.path.join(self.dir, 'repo')
         os.makedirs(self.repo)
         self.marker = os.path.join(self.dir, 'pushed')
@@ -136,6 +138,7 @@ class TheNarrowDefault(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.repo = os.path.join(self.dir, 'repo')
         os.makedirs(self.repo)
         self.gate_runs = os.path.join(self.dir, 'gate_runs')

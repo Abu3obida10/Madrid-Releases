@@ -10,6 +10,7 @@ competitions. Exact match only, never substring.
 import hashlib
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -51,6 +52,7 @@ class Inputs(unittest.TestCase):
     def test_a_wrong_schema_is_refused_rather_than_stamped(self):
         import tempfile
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         bad = os.path.join(tmp, "clubs.json")
         with open(bad, "w", encoding="utf-8") as f:
             json.dump({"schema": "follow-filter-clubs/1", "favourites": [], "followed_clubs": []}, f)
@@ -162,6 +164,7 @@ class Fold(unittest.TestCase):
     def table(self, followed, entries):
         import tempfile
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         path = os.path.join(tmp, "alias.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"schema": "competition-alias-table/5", "followed": followed, "entries": entries}, f,
@@ -264,6 +267,7 @@ class Aliases(unittest.TestCase):
         bad = {"schema": "competition-alias-table/5",
                "entries": [{"centre_string": "أ", "same_competition_as": "ب"}]}
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         path = os.path.join(tmp, "alias.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(bad, f, ensure_ascii=False)

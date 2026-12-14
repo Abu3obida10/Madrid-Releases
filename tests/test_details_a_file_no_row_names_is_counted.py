@@ -6,6 +6,7 @@ because it counted the centre against the rows and never looked at the disk.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ import build_match_details_feed as b  # noqa: E402
 class AFileNoRowNamesIsCounted(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         for name in ('a.json', 'b.json', 'c.json', 'index.json'):
             with open(os.path.join(self.dir, name), 'w', encoding='utf-8') as f:
                 json.dump({'match_key': name}, f)
@@ -41,6 +43,7 @@ if __name__ == '__main__':
 class TheTwoKindsOfUnnamedFileAreNamedApart(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         docs = {
             'old_key.json': {'match_key': '2026-11-29|03:45|h967e627d|hb0d35517',
                              'kickoff_utc': '2026-11-29T03:45:00Z', 'home_ar': 'بورتلاند', 'away_ar': 'دالاس'},

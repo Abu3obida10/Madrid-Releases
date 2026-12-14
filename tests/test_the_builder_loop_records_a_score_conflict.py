@@ -9,6 +9,7 @@ game endpoints are the three calls the loop makes, and the published document is
 import importlib.util
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -57,6 +58,7 @@ def api(results_score, game_score):
 class TheLoopRecordsTheConflict(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.centre = os.path.join(self.dir, 'centre.json')
         self.out = os.path.join(self.dir, 'events.json')
         self.existing = os.path.join(self.dir, 'existing.json')
@@ -157,6 +159,7 @@ class TwoGamesPinningOneFixtureAreRecorded(unittest.TestCase):
 
     def test_the_row_publishes_and_says_two_games_fitted(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         centre = os.path.join(d, 'centre.json')
         json.dump({'matches': [CENTRE_ROW]}, open(centre, 'w', encoding='utf-8'))
         existing = os.path.join(d, 'existing.json')

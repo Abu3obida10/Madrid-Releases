@@ -125,6 +125,7 @@ class AShrinkTheBaselineExplainsIsAllowedOnce(unittest.TestCase):
 class ARunThatPublishesIsHeldToBoth(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.freq = _frequencies(os.path.join(self.tmp, 'freq.json'))
         self.published = _matches(os.path.join(self.tmp, 'published.json'), 329)
 

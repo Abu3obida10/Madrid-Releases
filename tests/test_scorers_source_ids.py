@@ -22,6 +22,7 @@ KEY = '2026-12-08|11:00|ys:101646|ys:1034621'          # 101646 is the home TEAM
 class ATeamIdIsNotAMatchId(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)

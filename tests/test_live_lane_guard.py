@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 import unittest
 
@@ -39,6 +40,7 @@ class InPlayComesFromStatusNotFromTheFilesOwnFlag(unittest.TestCase):
     def test_a_quiet_tree_with_a_stale_paused_false_is_not_in_play(self):
         import json, tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         with open(os.path.join(d, 'live_ticks.json'), 'w', encoding='utf8') as f:
             json.dump({'paused': False, 'age_s': 1,
                        'matches': {'a': {'status': 'FT'}, 'b': {'status': 'POSTPONED'}}}, f)
@@ -50,6 +52,7 @@ class InPlayComesFromStatusNotFromTheFilesOwnFlag(unittest.TestCase):
     def test_a_row_whose_status_says_live_is_in_play(self):
         import json, tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         with open(os.path.join(d, 'match_center.json'), 'w', encoding='utf8') as f:
             json.dump({'matches': [{'match_key': 'x', 'status': 'live'},
                                    {'match_key': 'y', 'status': 'HT'}]}, f)
@@ -76,6 +79,7 @@ class TheAgeIsTheCommitNotTheCheckout(unittest.TestCase):
         import subprocess
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         subprocess.run(['git', 'init', '-q'], cwd=d, check=True)
         subprocess.run(['git', 'config', 'user.email', 't@example.com'], cwd=d, check=True)
         subprocess.run(['git', 'config', 'user.name', 't'], cwd=d, check=True)

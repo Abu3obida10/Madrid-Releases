@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -42,6 +43,7 @@ def doc(key='k|1', source='365scores', **sides):
 class Run(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
 
     def run_guard(self, docs):
         for i, d in enumerate(docs):

@@ -18,6 +18,7 @@ import validate_feeds as V  # noqa: E402
 class CentreQuarantineBlock(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'data'))
 
     def tearDown(self):

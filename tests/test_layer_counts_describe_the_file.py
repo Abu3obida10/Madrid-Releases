@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,7 @@ class TheLayerCountsDescribeTheFileNotTheRun(unittest.TestCase):
 
     def test_the_written_file_agrees_with_itself_after_two_appends(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         path = os.path.join(d, 'fixture_layer.json')
         layer = {'schema': 'fixture-layer/1', 'rows': [row('kickoff_map')]}
         F.save_layer(path, layer, {'appended': 1, 'refused': 0})

@@ -9,6 +9,7 @@ across the reset.
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,7 @@ import commentator_job as J  # noqa: E402
 class Replay(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.centre = os.path.join(self.dir, 'match_center.json')
         self.live = os.path.join(self.dir, 'match_live.json')
         # the winning base: newer stamp, the team ids the centre filled, a fresh score

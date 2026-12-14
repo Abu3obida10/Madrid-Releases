@@ -8,6 +8,7 @@ None and not 0, because 0 says "read just now" and a row that was never read has
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -27,6 +28,7 @@ def tick_row(key, read_at):
 class ScoreReadAge(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self._ticks = L.TICKS
         L.TICKS = os.path.join(self.d, 'live_ticks.json')
 

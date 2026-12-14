@@ -9,6 +9,7 @@ the index already had.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -35,6 +36,7 @@ class Merge(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.files = os.path.join(self.tmp, "export")
         self.lineups = os.path.join(self.tmp, "lineups")
         os.makedirs(self.lineups)
@@ -277,6 +279,7 @@ class ASheetTheSourceNoLongerCarriesIsWithdrawn(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.files = os.path.join(self.tmp, 'export')
         self.lineups = os.path.join(self.tmp, 'lineups')
         os.makedirs(self.lineups)

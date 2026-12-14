@@ -6,6 +6,7 @@ column 1` - a record of a step that ran fine reading as a step that never ran.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ from write_json_atomic import write_json  # noqa: E402
 class AtomicWrite(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'record.json')
 
     def tearDown(self):

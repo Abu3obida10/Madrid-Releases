@@ -10,6 +10,7 @@ build's five inputs: the self-test used to sit after the input loads, so it coul
 test that needs the repo root would not have caught that.
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,7 @@ class SelfTest(unittest.TestCase):
 
     def test_the_self_test_runs_without_the_build_inputs_and_writes_nothing(self):
         cwd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, cwd, ignore_errors=True)
         p = run_self_test(cwd)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(os.listdir(cwd), [], "the self-test wrote into the directory it ran in")

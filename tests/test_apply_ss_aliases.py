@@ -4,6 +4,7 @@ The map is a tracked file, so this step has to be safe to run twice, safe to run
 applied, and loud about a name it disagrees with instead of overwriting it.
 """
 import os
+import shutil
 import sys
 import unittest
 
@@ -64,6 +65,7 @@ class TheFileItself(unittest.TestCase):
         import json
         import tempfile
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.proposal = os.path.join(self.tmp, 'p.json')
         self.aliases = os.path.join(self.tmp, 'a.json')
         with open(self.proposal, 'w', encoding='utf-8') as fh:

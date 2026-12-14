@@ -6,6 +6,7 @@ two containers, each a list of `inline-player-item` links with the Arabic name i
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -151,6 +152,7 @@ class APageWhoseLineupsAreNotOut(unittest.TestCase):
                          'kickoff_utc': ko, 'followed': True,
                          'kickoff_sources': [{'kind': 'listing_read', 'match_id': mid, 'value_utc': ko}]})
         tmp = tempfile.mkdtemp(prefix='ys-lineups-')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         old = (L.STORE, L.CENTRE, L.read_one, L.entry_for, sys.argv)
         L.STORE = os.path.join(tmp, 'store.json')
         L.CENTRE = os.path.join(tmp, 'centre.json')

@@ -16,6 +16,7 @@ that carries none of them has to be in the baseline below, and the baseline only
 """
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -110,6 +111,7 @@ class SaveFeedWritesTheReadClock(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.addCleanup(__import__('shutil').rmtree, self.tmp, True)
         self.path = os.path.join(self.tmp, 'a_feed.json')
 

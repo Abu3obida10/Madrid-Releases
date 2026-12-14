@@ -222,11 +222,20 @@ def known():
 
 
 class Collect(unittest.TestResult):
-    """Failures and errors kept apart: a failure may be known, an error never is."""
+    """Failures and errors kept apart: a failure may be known, an error never is.
+
+    It also answers the question the run could not answer before: WHICH module left a temp directory behind.
+    The run counted the dirs that appeared during the whole run and then deleted them, so the line it printed
+    ("left behind: 0") described its own cleanup, not what the modules did - 51 modules leaked a directory on
+    every run and the number that was supposed to say so read zero. Every test is bracketed here, and the
+    directories that appear inside the bracket are charged to the module the test belongs to.
+    """
 
     def __init__(self):
         super().__init__()
         self.failed, self.errored, self.trace = [], [], {}
+        self.temp_by_module = {}
+        self._temp_at_start = None
         # Owner 2026-12-10 (parent): unittest's own addSubTest appends a failing subtest to self.failures
         # without going through addFailure, so a harness that overrides only addFailure counts a red subtest
         # as a pass. A green number that covers fewer tests than failed is worse than a red one.
@@ -241,6 +250,23 @@ class Collect(unittest.TestResult):
         super().addError(test, err)
         self.errored.append(test.id())
         self.trace[test.id()] = self._exc_info_to_string(err, test)
+
+    def startTest(self, test):
+        super().startTest(test)
+        self._temp_at_start = _temp_dirs()
+
+    def stopTest(self, test):
+        try:
+            after = _temp_dirs()
+            if self._temp_at_start is not None:
+                new = after - self._temp_at_start
+                if new:
+                    ident = test.id() if hasattr(test, 'id') else str(test)
+                    module = ident.split('.')[1] if ident.startswith('tests.') else ident
+                    self.temp_by_module.setdefault(module, set()).update(new)
+        finally:
+            self._temp_at_start = None
+            super().stopTest(test)
 
     def addSubTest(self, test, subtest, err):
         super().addSubTest(test, subtest, err)
@@ -265,7 +291,11 @@ def _temp_dirs():
     base = tempfile.gettempdir()
     try:
         for name in os.listdir(base):
-            if name.startswith('tmp') and os.path.isdir(os.path.join(base, name)):
+            # 2026-12-14 (parent): the filter was `name.startswith('tmp')`, so a module that made its directory
+            # under another name (mkdtemp(prefix=...), a named cache dir) leaked it where no counter looked. A
+            # directory in the temp root is a directory in the temp root; the run compares this set before and
+            # after, so the system's own entries never enter the count.
+            if os.path.isdir(os.path.join(base, name)):
                 out.add(name)
     except OSError:
         return out
@@ -381,6 +411,15 @@ def main(argv):
         leaked = sorted(_temp_dirs() - temp_before)
         ceiling = temp_ceiling() if judge_temp else None
         print('temp dirs created by this run: %d' % len(leaked))
+        # The number above is the whole run's; this is the same number by module, which is what a fix needs.
+        # A module whose directory the run itself cleaned up still appears here: the cleanup is not a fix.
+        if result.temp_by_module:
+            print('temp dirs a module left behind: %d module(s), %d dir(s)'
+                  % (len(result.temp_by_module), sum(len(v) for v in result.temp_by_module.values())))
+            for module in sorted(result.temp_by_module, key=lambda m: (-len(result.temp_by_module[m]), m)):
+                print('  leak  %-58s %d' % (module, len(result.temp_by_module[module])))
+        else:
+            print('temp dirs a module left behind: 0 modules, 0 dirs')
         # Pipeline parent 2026-12-10: the count was measured and then left on the machine, so every run added to a
         # pile that reached 31,129 and once killed a run at 70,650 with OSError: Too many links. Counting a leak is
         # not cleaning it. The dirs this run created are removed here; the ceiling below still judges what the run
@@ -413,9 +452,12 @@ def main(argv):
     if new:
         print('FAILED: %d failure(s) not in scripts/known_failures.txt' % len(new))
         return 1
-    if ceiling is not None and len(left) > ceiling:
-        print('FAILED: %d temp dir(s) left behind, above the recorded %d - a test that makes one has to remove it'
-              % (len(left), ceiling))
+    if ceiling is not None and len(leaked) > ceiling:
+        # 2026-12-14 (parent): the ceiling was compared against `left`, which is measured AFTER this run deleted
+        # every directory it found - so it could only ever pass. The number the ceiling is about is the one the
+        # modules produced (`leaked`), and that is what is judged now.
+        print('FAILED: %d temp dir(s) made by modules in this run, above the recorded %d - a test that makes one '
+              'has to remove it' % (len(leaked), ceiling))
         return 1
     return 0
 

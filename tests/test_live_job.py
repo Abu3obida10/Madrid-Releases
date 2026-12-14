@@ -1,3 +1,4 @@
+import shutil
 import datetime as dt, json, os, shutil, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 import live_job as L
@@ -36,6 +37,7 @@ class Parse(unittest.TestCase):
 class Run(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp(); L.ROOT = self.d
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         # Owner 2026-12-08 (parent): TICKS is computed from ROOT when the module is imported, so setting ROOT alone
         # left write_ticks() writing the real live_ticks.json in the repo - the k1/k3 keys in the served file came
         # from this test's own feed. A test that writes a published file is writing data into the repository.
@@ -141,6 +143,7 @@ class TicksHeader(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self._ticks = L.TICKS
         L.TICKS = os.path.join(self.d, 'live_ticks.json')
         self.prev = {'schema': 1, 'build': 'v109', 'generated_utc': '2026-12-08T11:07:23.173Z',
@@ -245,6 +248,7 @@ class TeamPairKey(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp(); L.ROOT = self.d
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self._ticks = L.TICKS
         L.TICKS = os.path.join(self.d, 'live_ticks.json')
         feed = {'matches': [{'match_key': '2026-12-01|10:00|ys:101747|ys:205190', 'ys_match_id': '101747',

@@ -8,6 +8,7 @@ so the goals ceiling check was skipped on every run: a guard that silenced a gua
 import importlib.util
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -47,6 +48,7 @@ class CeilingsMove(unittest.TestCase):
                           {'check': 'other', 'count': 2}]},
         ]
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         path = os.path.join(d, 'history.json')
         with open(path, 'w', encoding='utf-8') as fh:
             json.dump({'schema': 2, 'kept': 50, 'runs': runs}, fh)

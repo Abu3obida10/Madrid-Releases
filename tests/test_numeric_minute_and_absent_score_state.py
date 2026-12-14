@@ -7,6 +7,7 @@ is the value. Both are the same defect in different fields: a word where the fie
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,7 @@ NOW = dt.datetime(2026, 12, 8, 13, 40, tzinfo=dt.timezone.utc)
 class NumericMinute(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self._tmp, ignore_errors=True)
         self._orig = L.TICKS
         L.TICKS = os.path.join(self._tmp, 'live_ticks.json')
 

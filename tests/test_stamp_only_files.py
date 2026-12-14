@@ -6,6 +6,7 @@ These tests pin the three answers the rule has to keep apart - stamp moved over 
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ class PerFile(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         subprocess.run(['git', 'init', '-q', self.d], check=True)
         for key, val in (('user.email', 't@example.com'), ('user.name', 't')):
             subprocess.run(['git', '-C', self.d, 'config', key, val], check=True)

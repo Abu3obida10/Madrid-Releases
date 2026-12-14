@@ -40,6 +40,7 @@ def _read(sha, names=None, numbers=None, team='ريال بيتيس'):
 class ReadFileMissing(unittest.TestCase):
     def test_no_file_is_an_empty_dict_not_a_failure(self):
         d = tempfile.mkdtemp(prefix='lineup-reads-')
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         try:
             self.assertEqual(B.lineup_reads(os.path.join(d, 'nothing.json')), {})
         finally:
@@ -47,6 +48,7 @@ class ReadFileMissing(unittest.TestCase):
 
     def test_a_broken_file_is_an_empty_dict(self):
         d = tempfile.mkdtemp(prefix='lineup-reads-')
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         try:
             p = os.path.join(d, 'read.json')
             with open(p, 'w', encoding='utf-8') as fh:

@@ -3,6 +3,7 @@ hours with `pushed <hash>  built absent` - a message that reads as "a merge chan
 truth was that open() cannot read a directory and `git show <commit>:<dir>` prints the tree listing. The guard
 must say what it is, by name, instead of comparing a directory to a file."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ SCRIPT = os.path.join(os.path.dirname(HERE), 'scripts', 'push_verify.py')
 class PushVerifyRejectsADirectory(unittest.TestCase):
     def setUp(self):
         self.repo = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
         subprocess.run(['git', 'init', '-q'], cwd=self.repo, check=True)
         subprocess.run(['git', 'config', 'user.email', 'bot@example.invalid'], cwd=self.repo, check=True)
         subprocess.run(['git', 'config', 'user.name', 'bot'], cwd=self.repo, check=True)

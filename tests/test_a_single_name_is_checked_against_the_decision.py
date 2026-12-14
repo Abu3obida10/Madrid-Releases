@@ -10,6 +10,7 @@ test that stays as it was: two spellings of one id and no decision is still DEFE
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,7 @@ def _write(root, name, doc):
 class ASinglePrintedNameIsChecked(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         _write(self.root, os.path.join('data', 'team_names.json'), {'teams': [
             {'id': '9001', 'name': 'شالكة'},           # the channels row below prints شالكه once
             {'id': '9002', 'name': 'وست بروميتش ألبيون'},  # the table row below prints the short form once

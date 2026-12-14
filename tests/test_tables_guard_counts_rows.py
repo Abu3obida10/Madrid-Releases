@@ -78,6 +78,7 @@ ARABIC_LOST = doc([
 class TheGuardCountsRows(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'competition_scorers.json')
         with open(self.path, 'w', encoding='utf-8') as f:
             json.dump(ON_DISK, f, ensure_ascii=False)

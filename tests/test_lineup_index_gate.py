@@ -27,6 +27,7 @@ NOW = '2026-12-09T08:00:00Z'
 class TheServedIndex(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'lineups'))
         json.dump({'matches': [{'match_key': '2026-12-09|17:00|ys:1|ys:2'},
                                {'match_key': '2026-12-09|19:00|ys:3|ys:4'}]},

@@ -44,6 +44,7 @@ def match(key):
 class TheGuardMeasuresWhatItReplaces(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.freq = os.path.join(self.tmp, 'frequencies.json')
         with open(self.freq, 'w', encoding='utf-8') as fh:
             json.dump(frequencies(), fh, ensure_ascii=False)

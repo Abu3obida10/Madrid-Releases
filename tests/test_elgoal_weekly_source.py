@@ -11,6 +11,7 @@ other 12 are fixtures the centre does not carry, counted `out_of_scope` with the
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -34,6 +35,7 @@ def centre_row(home='أندرلخت', away='هوفنهايم', kickoff='2026-12-
 class ElgoalWeekly(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'elgoal_weekly.json')
         self._saved = CM.ELGOAL
         CM.ELGOAL = self.path

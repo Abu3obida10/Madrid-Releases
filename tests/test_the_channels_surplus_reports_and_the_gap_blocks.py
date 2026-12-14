@@ -18,6 +18,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -60,6 +61,7 @@ class TheSurplusReports(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         write(self.tmp, 'match_center.json', {'matches': [{'match_key': A}, {'match_key': B}]})
         # A and B are the centre's; C is a row the channels file carries for a day the centre has not built.
         write(self.tmp, 'match_channels.json', {'matches': [{'match_key': A}, {'match_key': B}, {'match_key': C}]})
@@ -90,6 +92,7 @@ class TheGapBlocks(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         write(self.tmp, 'match_center.json', {'matches': [{'match_key': A}, {'match_key': B}]})
         # B is the centre's and the channels file does not carry it.
         write(self.tmp, 'match_channels.json', {'matches': [{'match_key': A}]})
@@ -115,6 +118,7 @@ class TheCommitIsNeverNull(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         write(self.tmp, 'match_center.json', {'matches': [{'match_key': A}]})
         write(self.tmp, 'match_channels.json', {'matches': [{'match_key': A}]})
 

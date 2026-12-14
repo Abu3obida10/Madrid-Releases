@@ -6,6 +6,7 @@ channel_state and channel_ar, and a commentator row carries neither.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ import build_match_center as b  # noqa: E402
 class AnnouncedCommentator(unittest.TestCase):
     def _run(self, rows, fill_rows):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         p = os.path.join(tmp, 'commentator_fill.json')
         with open(p, 'w', encoding='utf-8') as fh:
             json.dump({'rows': fill_rows}, fh, ensure_ascii=False)

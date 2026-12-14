@@ -8,6 +8,7 @@ file already carried.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -28,6 +29,7 @@ def _centre_row(home='ويليتي', away='بيترو أتلتيكو', h=1799393
 class TheVeliaRowIsOneFixtureNotTwo(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self.ch = os.path.join(self.d, 'match_channels.json')
         self.ct = os.path.join(self.d, 'match_center.json')
         json.dump({'matches': [{

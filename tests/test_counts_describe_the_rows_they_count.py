@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,7 @@ class ACountIsDerivedFromTheListItCounts(unittest.TestCase):
     def test_the_apply_write_agrees_with_the_file_it_writes(self):
         """Two rows for one ysscores page collapse in --apply; the counts that land must describe what landed."""
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         Y.LAYER = os.path.join(d, 'channel_ys_layer.json')
         Y.CHANNELS = os.path.join(d, 'match_channels.json')
         Y.ADDITIONS = os.path.join(d, 'ys_layer_additions.json')

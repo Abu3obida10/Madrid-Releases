@@ -77,6 +77,7 @@ class EveryNameALaneMentionsIsARealTest(unittest.TestCase):
         import shutil
         import tempfile
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         try:
             os.makedirs(os.path.join(tmp, 'tests', '__pycache__'))
             os.makedirs(os.path.join(tmp, 'scripts'))

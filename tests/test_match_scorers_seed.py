@@ -5,6 +5,7 @@ seeded was invisible to it for ever. 101 finished matches had no scorer row and 
 """
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -109,6 +110,7 @@ class RepoIds(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.key = '2026-12-07|18:00|ys:101745|ys:101667'
 
     def write(self, name, obj):

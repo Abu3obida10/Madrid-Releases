@@ -34,6 +34,7 @@ def verdict(ok=False, kept=0, expected=2, lost=('a',), at='2026-12-10T01:00:00Z'
 class Stamp(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.file = os.path.join(self.dir, 'expected_lineups.json')
         self.record = os.path.join(self.dir, 'record.json')
         with open(self.file, 'w', encoding='utf-8') as f:

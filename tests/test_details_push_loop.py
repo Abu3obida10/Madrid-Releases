@@ -62,6 +62,7 @@ def git(cwd, *args):
 class DetailsPushLoop(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix='details-loop-')
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.origin = os.path.join(self.tmp, 'origin.git')
         self.work = os.path.join(self.tmp, 'work')
         self.racer = os.path.join(self.tmp, 'racer')

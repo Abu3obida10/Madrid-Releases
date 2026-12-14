@@ -91,6 +91,7 @@ class NoDatedShardIsAskedFor(unittest.TestCase):
 
     def test_the_coords_guard_still_reads_a_directory_it_is_given(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         try:
             width = (10, 25, 40, 55, 70, 85, 95)
             ys = (0, 25, 25, 25, 25, 50, 50, 50, 50, 75, 75)
@@ -109,6 +110,7 @@ class TheFileTheAppReadsCarriesTheWork(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'scripts'))
         self.script = os.path.join(self.d, 'scripts', 'index_lineups_window.py')
         with open(INDEX_SCRIPT, encoding='utf-8') as src, open(self.script, 'w', encoding='utf-8') as dst:

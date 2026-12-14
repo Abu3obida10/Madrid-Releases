@@ -6,6 +6,7 @@ stop it: the stale-write refusal, and the field-merge that leaves the rest of th
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -27,6 +28,7 @@ def read(path):
 class StaleWriteGuard(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'match_center.json')
         write(self.path, {'updated_at': '2026-12-08T22:19:12Z', 'matches': []})
 
@@ -50,6 +52,7 @@ class StaleWriteGuard(unittest.TestCase):
 class MergeOnlyOwnFields(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'match_center.json')
         write(self.path, {'updated_at': '2026-12-08T22:19:12Z', 'matches': [
             {'match_key': 'K', 'state': 'finished', 'goals_state': 'recorded', 'commentator_ar': None},

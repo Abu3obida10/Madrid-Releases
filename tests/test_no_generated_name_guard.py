@@ -8,6 +8,7 @@ because it never looked at coaches.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,7 @@ class NoGeneratedName(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
 
     def test_a_name_a_screen_can_reach_fails(self):
         tree(self.tmp, {'a.json': {'coaches': {'home': {'name_ar': None, 'name_ar_generated': 'خالد غالال'}}}})

@@ -37,6 +37,7 @@ class TheMarkerIsTheFieldsBodyStrips(unittest.TestCase):
 class TheAuditedSetIncludesTheDataDirectory(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         os.makedirs(os.path.join(self.dir, 'data'))
 
     def tearDown(self):
@@ -55,6 +56,7 @@ class TheAuditedSetIncludesTheDataDirectory(unittest.TestCase):
 class ACheckerThatCannotFailIsAPage(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self._git('init', '-q')
         self._git('config', 'user.email', 't@example.invalid')
         self._git('config', 'user.name', 't')

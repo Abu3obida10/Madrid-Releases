@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import sys
 import unittest
 
@@ -1155,6 +1156,7 @@ class TheClubMapFillsAnEmptyTeamId(unittest.TestCase):
         old = self.B.ROOT
         try:
             self.B.ROOT = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, self.B.ROOT, ignore_errors=True)
             self.assertEqual(self.B.fotmob_team_map(), {})
         finally:
             self.B.ROOT = old

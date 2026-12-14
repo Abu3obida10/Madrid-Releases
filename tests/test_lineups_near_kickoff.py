@@ -9,6 +9,7 @@ import datetime as dt
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -60,6 +61,7 @@ class WhichFixturesAreNear(unittest.TestCase):
 class TheCommandLineStaysQuietWhenNothingIsNear(unittest.TestCase):
     def _run(self, rows, *extra):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         center = os.path.join(tmp, 'match_center.json')
         keys = os.path.join(tmp, 'near.txt')
         out = os.path.join(tmp, 'gh_out.txt')
@@ -86,6 +88,7 @@ class TheCommandLineStaysQuietWhenNothingIsNear(unittest.TestCase):
         # the workflow opens the lane on `steps.gate.outputs.count != '0'`, and an output that was never written is
         # the empty string, which is not '0'. A run that dies has to leave 0 behind, not nothing.
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         out = os.path.join(tmp, 'gh_out.txt')
         r = subprocess.run([sys.executable, SCRIPT, '--now', '2026-12-07T12:00:00Z',
                             '--center', os.path.join(tmp, 'missing.json'),
@@ -117,6 +120,7 @@ class TheLogSaysHowManyTheCapThrewAway(unittest.TestCase):
 
     def _run(self, rows, *extra):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         center = os.path.join(tmp, 'match_center.json')
         keys = os.path.join(tmp, 'near.txt')
         out = os.path.join(tmp, 'gh_out.txt')

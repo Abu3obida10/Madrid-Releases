@@ -9,6 +9,7 @@ because a guard that screams at everything is worth the same as a guard that scr
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -47,6 +48,7 @@ class TheStall(unittest.TestCase):
 
     def test_the_number_comes_from_limits_json_and_not_from_this_file(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         path = os.path.join(d, 'limits.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump({'source_read_stale_after_hours': {KEY: 1}}, f)

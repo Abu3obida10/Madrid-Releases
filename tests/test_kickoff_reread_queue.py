@@ -5,6 +5,7 @@ that far out. The queue decides which fixtures are overdue and by when; it never
 """
 import datetime as dt
 import os
+import shutil
 import sys
 import unittest
 
@@ -119,6 +120,7 @@ class TheQueueSaysWhetherARowWasRead(unittest.TestCase):
     def test_a_row_the_worker_read_carries_the_moment_and_the_outcome(self):
         import json, tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         p = os.path.join(d, 'w.json')
         json.dump({'reads': {'k1': {'at': '2026-12-12T14:00:40Z', 'by': 'ys_day',
                                     'outcome': 'corrected', 'why': 'replaced_by_newer_read'}}},

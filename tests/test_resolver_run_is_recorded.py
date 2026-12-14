@@ -69,6 +69,7 @@ class TheRecordSaysHowItEnded(unittest.TestCase):
             fh.write(log_text)
             log = fh.name
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         out = os.path.join(tmp, 'resolver_last_run.json')
         src = open(REC, encoding='utf-8').read().replace(
             "OUT = os.path.join(ROOT, 'data', 'resolver_last_run.json')", 'OUT = %r' % out)

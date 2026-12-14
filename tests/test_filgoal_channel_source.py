@@ -12,6 +12,7 @@ would go red every midnight; this one pins the rule.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,7 @@ def page(channel='beIN SPORTS 1', commentator='عصام الشوالي', kickoff
 class FilgoalLane(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'filgoal_match_pages.json')
         self._saved = CM.FILGOAL_PAGES
         CM.FILGOAL_PAGES = self.path

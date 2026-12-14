@@ -1,3 +1,4 @@
+import shutil
 import sys, os, json, tempfile, shutil, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 import commentator_job as c
@@ -21,6 +22,7 @@ class T(unittest.TestCase):
 
     def test_only_two_fields_and_never_null(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         old = c.ROOT
         c.ROOT = d
         try:
@@ -50,6 +52,7 @@ class ChannelEvidence(unittest.TestCase):
 
     def _root(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         os.makedirs(os.path.join(d, 'pipeline'))
         json.dump({'rows': [{'match_key': 'k', 'source_url': 'http://x',
                              'kickoff_utc': '2026-12-10T17:00:00Z', 'status': 'not_started',
@@ -119,6 +122,7 @@ class CandidateUrls(unittest.TestCase):
 
     def _root(self, live_rows, centre_rows, cands):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         os.makedirs(os.path.join(d, 'pipeline'))
         json.dump({'rows': live_rows}, open(d + '/match_live.json', 'w'))
         json.dump({'matches': centre_rows}, open(d + '/match_center.json', 'w'))
@@ -188,6 +192,7 @@ class NoKickoffStillGetsRead(unittest.TestCase):
 
     def _root(self, kickoff, day):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         os.makedirs(os.path.join(d, 'pipeline'))
         json.dump({'rows': []}, open(d + '/match_live.json', 'w'))
         json.dump({'matches': [{'match_key': '%s|NA|ys:101752|ys:101745' % day, 'date': day,

@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ class TheRepairToolMintsNoKeyOfItsOwn(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         for name in ('match_channels.json', 'match_center.json'):
             with open(os.path.join(self.dir, name), 'w', encoding='utf-8') as f:
                 json.dump({'schema': 1, 'matches': []}, f)

@@ -34,7 +34,9 @@ def _repo(d):
 class ThePushRefusesATreeTheChecksChanged(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self.receipts = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.receipts, ignore_errors=True)
         self.env = _repo(self.d)
 
     def tearDown(self):

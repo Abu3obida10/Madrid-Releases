@@ -9,6 +9,7 @@ does not claim a read that never happened, and a `checked_at` that is the read's
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -94,6 +95,7 @@ class Due(unittest.TestCase):
 class Looks(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'lineups'))
         self.index_path = os.path.join(self.d, 'lineups_index.json')
         self.centre_path = os.path.join(self.d, 'match_center.json')

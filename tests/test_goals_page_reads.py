@@ -14,6 +14,7 @@
 import io
 import json
 import os
+import shutil
 import sys
 import unittest
 import urllib.error
@@ -116,6 +117,7 @@ class GoalsPageReads(unittest.TestCase):
     def test_a_block_stops_the_run_and_is_not_retried(self):
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         targets = write(os.path.join(d, 't.json'), json.dumps([
             {'match_key': 'a', 'url': 'https://x/1', 'source': 'filgoal', 'expected_goals': 1},
             {'match_key': 'b', 'url': 'https://x/2', 'source': 'filgoal', 'expected_goals': 1},
@@ -141,6 +143,7 @@ class GoalsPageReads(unittest.TestCase):
     def test_every_read_keeps_its_raw_bytes_and_reparse_uses_them(self):
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         targets = write(os.path.join(d, 't.json'), json.dumps([
             {'match_key': 'a', 'url': 'https://x/1', 'source': 'filgoal', 'expected_goals': 2}]))
         out = os.path.join(d, 'state.json')
@@ -170,6 +173,7 @@ class GoalsPageReads(unittest.TestCase):
     def test_reread_appends_and_keeps_the_first_read(self):
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         targets = write(os.path.join(d, 't.json'), json.dumps([
             {'match_key': 'a', 'url': 'https://x/1', 'source': 'filgoal', 'expected_goals': 2}]))
         out = os.path.join(d, 'state.json')
@@ -195,6 +199,7 @@ class GoalsPageReads(unittest.TestCase):
         `attempts`, which is also where a future reader can see that the fixture was tried and why it did not land."""
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         targets = write(os.path.join(d, 't.json'), json.dumps([
             {'match_key': 'a', 'url': 'https://x/1', 'source': 'a-host-nobody-read-yet', 'expected_goals': 2}]))
         out = os.path.join(d, 'state.json')

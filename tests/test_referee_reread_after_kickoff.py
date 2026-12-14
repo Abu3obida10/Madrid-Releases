@@ -11,6 +11,7 @@ No network, no published files: every case builds a temp tree and points the lan
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -93,6 +94,7 @@ class TheRowThatComesBack(unittest.TestCase):
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self._paths = (yl.CHANNELS, yl.LAYER, yl.ADDITIONS, yl.FETCH_STATE, yl.FETCH_LOG)
         yl.CHANNELS = os.path.join(self.root, 'match_channels.json')
         yl.LAYER = os.path.join(self.root, 'channel_ys_layer.json')

@@ -27,6 +27,7 @@ def _git(d, *args):
 class StampFullAuditFindsBothDirections(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix='stampaudit-')
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         _git(self.dir, 'init', '-q')
         _git(self.dir, 'config', 'user.name', 't')
         _git(self.dir, 'config', 'user.email', 't@example.com')
@@ -109,6 +110,7 @@ class TheWatermarkOnlyMovesWhenSomethingWasWalked(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix='stampaudit-')
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         _git(self.dir, 'init', '-q')
         _git(self.dir, 'config', 'user.name', 't')
         _git(self.dir, 'config', 'user.email', 't@example.com')

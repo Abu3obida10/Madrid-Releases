@@ -5,6 +5,7 @@ offline. These tests never touch the network - the fetch is injected.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -80,6 +81,7 @@ class UntrustedPages(unittest.TestCase):
 class WrittenOutput(unittest.TestCase):
     def test_a_failed_fid_is_written_down_and_never_dropped_silently(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         sc = os.path.join(tmp, 'sc.json')
         pg = os.path.join(tmp, 'pg.json')
         out = os.path.join(tmp, 'goals.json')

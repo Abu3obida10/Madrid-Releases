@@ -30,6 +30,7 @@ class A(unittest.TestCase):
 class ASharedModulePushIsJudgedByTheBaseline(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.repo = os.path.join(self.dir, 'repo')
         os.makedirs(os.path.join(self.repo, 'scripts'))
         os.makedirs(os.path.join(self.repo, 'tests'))

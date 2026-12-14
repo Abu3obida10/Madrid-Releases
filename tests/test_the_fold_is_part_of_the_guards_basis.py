@@ -73,6 +73,7 @@ ROWS = [row('شبيبة القبائل', points=24, rank=1), row('وفاق سط�
 class FoldResolved(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'competition_standings.json')
 
     def seed(self, doc):

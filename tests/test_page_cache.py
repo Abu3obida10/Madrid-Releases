@@ -9,6 +9,7 @@ page's read time to the moment of the hit. A cached page stamped "now" would cla
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -24,6 +25,7 @@ PAGE = {'content': {'lineup': {}, 'matchFacts': {}, 'h2h': None}}
 class MatchPageCache(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.saved = (bmd.PAGE_CACHE, bmd.PAGE_TTL, dict(bmd.PAGE_STATS), bmd.get_json)
         bmd.PAGE_CACHE = self.dir
         bmd.PAGE_TTL = 900
@@ -86,6 +88,7 @@ class MatchPageCache(unittest.TestCase):
 class StatsPageCache(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.saved = (bms.CACHE, bms.STATS_TTL, dict(bms.FETCH_STATS), bms.fetch)
         bms.CACHE = self.dir
         bms.STATS_TTL = 3600
@@ -139,6 +142,7 @@ class KickoffAwareReuse(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.saved = (bmd.PAGE_CACHE, bmd.PAGE_TTL, bmd.XI_LEAD_MIN, bmd.XI_TAIL_MIN, bmd.PRE_KICKOFF_TTL,
                       dict(bmd.PAGE_BUCKETS), {b: list(v) for b, v in bmd.BUCKET_IDS.items()},
                       list(bmd.KICKOFF_DISAGREEMENTS), bmd.get_json)

@@ -68,6 +68,7 @@ def sat_row(cid, freq, channel_name=None, **kw):
 class Provenance(unittest.TestCase):
     def check(self, reg, lay):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         rp, lp = os.path.join(tmp, "channels_frequencies.json"), os.path.join(tmp, "layer.json")
         json.dump(reg, open(rp, "w", encoding="utf-8"), ensure_ascii=False)
         json.dump(lay, open(lp, "w", encoding="utf-8"), ensure_ascii=False)
@@ -118,6 +119,7 @@ class ExcludedLabels(unittest.TestCase):
     def check(self, broadcasts):
         reg = registry([channel("beinsports1", satellites=[line(12523.9, 12523)])])
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         rp, lp = os.path.join(tmp, "cf.json"), os.path.join(tmp, "l.json")
         json.dump(reg, open(rp, "w", encoding="utf-8"), ensure_ascii=False)
         json.dump(layer(reg, broadcasts), open(lp, "w", encoding="utf-8"), ensure_ascii=False)
@@ -185,6 +187,7 @@ class Unprintable(unittest.TestCase):
 
     def build(self, status):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         reg = registry([channel("beinsports1turkey",
                                 satellites=[dict(line(11385.0), status=status)])])
         matches = {"matches": [{"match_key": "2026-12-07|17:00|ys:1|ys:2",

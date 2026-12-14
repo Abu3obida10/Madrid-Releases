@@ -42,6 +42,7 @@ def served(rows, venue='ملعب'):
 class ADeclaredDropIsChecked(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.rules = os.path.join(self.tmp, 'drop_rules.json')
         with open(self.rules, 'w', encoding='utf-8') as fh:
             json.dump(RULES, fh, ensure_ascii=False)

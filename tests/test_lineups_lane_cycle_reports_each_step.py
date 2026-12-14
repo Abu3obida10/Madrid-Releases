@@ -36,6 +36,7 @@ class ACycleSaysWhichStepFailed(unittest.TestCase):
 
     def setUp(self):
         self._tree = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self._tree, ignore_errors=True)
         os.makedirs(os.path.join(self._tree, 'scripts', 'lineups_lane'))
         self._repo = run_cycle.REPO
         run_cycle.REPO = self._tree

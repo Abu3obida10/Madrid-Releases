@@ -5,6 +5,7 @@ a registry entry naming a function that is not in the code fails - a stale regis
 stopped existing.
 """
 import os
+import shutil
 import sys
 import tempfile
 import textwrap
@@ -25,6 +26,7 @@ class ARefusalIsCalled(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.saved = G.REGISTRY
 
     def tearDown(self):

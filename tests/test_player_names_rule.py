@@ -16,6 +16,7 @@ a non-exact match is applied, and a writer that would stamp `generated` over a n
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,7 @@ class TheRebuildWithdrawsWhatItCannotDecide(unittest.TestCase):
 
     def _tree(self, names, block):
         tmp = tempfile.mkdtemp(prefix='rebuild-names-')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         os.makedirs(os.path.join(tmp, 'team_blocks'))
         with open(os.path.join(tmp, 'player_names_ar.json'), 'w', encoding='utf-8') as fh:
             json.dump({'schema': 1, 'block': 'player_names_ar', 'names': names}, fh, ensure_ascii=False)

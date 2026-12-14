@@ -1,3 +1,4 @@
+import shutil
 """The qualifier is written once on the rows match_live publishes, carried rows included.
 
 Measured 2026-12-10 on the published files: 8 of 379 rows in match_live.json and the same 8 in match_stats.json
@@ -33,6 +34,7 @@ class Repair(unittest.TestCase):
 class Published(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self._root, self._ticks = L.ROOT, L.TICKS
         L.ROOT = self.d
         L.TICKS = os.path.join(self.d, 'live_ticks.json')

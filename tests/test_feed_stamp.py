@@ -35,6 +35,7 @@ def write(path, doc):
 class SaveFeed(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, "match_channels.json")
 
     def tearDown(self):
@@ -65,6 +66,7 @@ class SaveFeed(unittest.TestCase):
 class GateRefusesAFrozenMarker(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, "match_channels.json")
         write(self.path, {"updated_at": "2026-12-07T00:14:06Z", "matches": [{"match_key": "a"}]})
         for cmd in (["git", "init", "-q"], ["git", "add", "match_channels.json"],
@@ -101,6 +103,7 @@ class SameSecond(unittest.TestCase):
         import json as _json
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         f = os.path.join(d, 'x.json')
         now = dt.datetime(2026, 12, 7, 10, 0, 0)
         with open(f, 'w', encoding='utf-8') as fh:
@@ -114,6 +117,7 @@ class SameSecond(unittest.TestCase):
         import json as _json
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         f = os.path.join(d, 'y.json')
         with open(f, 'w', encoding='utf-8') as fh:
             _json.dump({'updated_at': '2026-12-07T10:00:00Z', 'rows': [1]}, fh)
@@ -132,6 +136,7 @@ class WhichCodeWroteIt(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         subprocess.run(["git", "init", "-q", self.dir], check=True)
         for key, val in (("user.email", "t@example.com"), ("user.name", "t")):
             subprocess.run(["git", "-C", self.dir, "config", key, val], check=True)
@@ -164,6 +169,7 @@ class WhichCodeWroteIt(unittest.TestCase):
 
     def test_no_git_means_no_field_and_no_failure(self):
         bare = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, bare, ignore_errors=True)
         path = os.path.join(bare, "f.json")
         write(path, {"updated_at": "2026-12-09T00:00:00Z", "rows": []})
         changed, _stamp = feed_stamp.save_feed(path, json.load(open(path)))
@@ -211,6 +217,7 @@ class TheMirrorMovesWithTheMarker(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, "f.json")
 
     def _write(self, doc, when):

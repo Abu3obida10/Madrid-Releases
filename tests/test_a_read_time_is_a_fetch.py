@@ -80,6 +80,7 @@ class _Clock(object):
 class Base(unittest.TestCase):
     def setUp(self):
         self.cache = tempfile.mkdtemp(prefix='score-cache-')
+        self.addCleanup(shutil.rmtree, self.cache, ignore_errors=True)
         self._cache, self._delay, self._now = B.CACHE, B.DELAY, B.now_utc
         self._urlopen = B.urllib.request.urlopen
         B.CACHE = self.cache

@@ -10,6 +10,7 @@ pin is only retired when a later read of the same fixture states another time.
 """
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -219,6 +220,7 @@ class TheKeyMovesEverywhereItIsLookedUp(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         for rel in R.KEY_MIGRATION_FILES:
             path = os.path.join(self.dir, rel)
             os.makedirs(os.path.dirname(path) or self.dir, exist_ok=True)

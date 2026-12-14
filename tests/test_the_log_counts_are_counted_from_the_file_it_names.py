@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,7 @@ def channels_doc(platforms=('Starz Play', 'Shasha', None)):
 class CountsComeFromTheFile(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.channels = os.path.join(self.dir, 'match_channels.json')
         self.log_path = os.path.join(self.dir, 'channel_merge_log.json')
         with io.open(self.channels, 'w', encoding='utf-8') as f:

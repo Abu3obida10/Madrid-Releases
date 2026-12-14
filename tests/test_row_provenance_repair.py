@@ -32,6 +32,7 @@ class TheRekeyDropsItsOwnRetirement(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.row = {"match_key": "2026-12-10|20:00|ys:1|ys:2", "date": "2026-12-10",
                     "kickoff_utc": "2026-12-10T20:00:00Z", "canon": "|ys:1|ys:2",
                     "rejected_legacy_keys": [{"key": "2026-12-10|17:45|ys:1|ys:2",
@@ -122,6 +123,7 @@ class TheRepairLane(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         rows = [
             {"match_key": "2026-12-10|20:00|ys:1|ys:2", "date": "2026-12-10",
              "kickoff_utc": "2026-12-10T20:00:00Z", "canon": "|ys:1|ys:2", "added_by": "tests",
@@ -174,6 +176,7 @@ class TheShapesOfOneField(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         rows = [
             # the shape scripts/fill_channels_from_centre.py wrote: source name -> the time that source stated
             {"match_key": "2026-12-10|17:45|ys:1|ys:2", "date": "2026-12-10",
@@ -248,6 +251,7 @@ class TheBaselineIsMeasuredWhereItLands(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         os.makedirs(os.path.join(self.tmp, "scripts"))
         shutil.copy(os.path.join(ROOT, "scripts", "check_row_provenance.py"),
                     os.path.join(self.tmp, "scripts", "check_row_provenance.py"))
@@ -296,6 +300,7 @@ class ABaselineMayNotAcceptWhatThisBuildBroke(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         os.makedirs(os.path.join(self.tmp, "scripts"))
         shutil.copy(os.path.join(ROOT, "scripts", "check_row_provenance.py"),
                     os.path.join(self.tmp, "scripts", "check_row_provenance.py"))

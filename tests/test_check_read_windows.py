@@ -8,6 +8,7 @@ read fails, and the two reasons that carry no read by design are not gated.
 """
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -129,6 +130,7 @@ class Regression(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.absent = os.path.join(self.dir, 'absent.json')
         self.centre = os.path.join(self.dir, 'centre.json')
         self.rec = os.path.join(self.dir, 'reads.json')
@@ -192,6 +194,7 @@ class ZeroReads(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.absent = os.path.join(self.dir, 'absent.json')
         self.centre = os.path.join(self.dir, 'centre.json')
         self.rec = os.path.join(self.dir, 'reads.json')

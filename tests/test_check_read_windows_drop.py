@@ -7,6 +7,7 @@ alone because it is a true sentence rather than a verdict.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -26,6 +27,7 @@ def centre_row(**kw):
 class DropMode(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.absent = os.path.join(self.dir, 'absent.json')
         self.centre = os.path.join(self.dir, 'centre.json')
         self.reads = os.path.join(self.dir, 'reads.json')

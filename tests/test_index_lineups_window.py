@@ -7,6 +7,7 @@ never overwritten, and a fixture with no published XI is indexed as not_covered 
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ def run(script, *args):
 class Window(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'scripts'))
         self.script = os.path.join(self.d, 'scripts', 'index_lineups_window.py')
         with open(SCRIPT, encoding='utf-8') as src, open(self.script, 'w', encoding='utf-8') as dst:
@@ -278,6 +280,7 @@ class UpgradeFromTree(unittest.TestCase):
         import os
         import tempfile
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         os.makedirs(os.path.join(root, 'lineups'))
         side = {'starters': [{'player_id': 1}]}
         for fn, stamp in (('2026_12_07_1815_ys_1_ys_2.json', '2026-12-07T18:00:00Z'),
@@ -298,6 +301,7 @@ class TheSlotTheCentreCarries(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'scripts'))
         self.script = os.path.join(self.d, 'scripts', 'index_lineups_window.py')
         with open(SCRIPT, encoding='utf-8') as src, open(self.script, 'w', encoding='utf-8') as dst:
@@ -376,6 +380,7 @@ class TheWriterField(unittest.TestCase):
 
     def test_a_rerun_that_only_differs_by_the_writer_writes_nothing(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         os.makedirs(os.path.join(d, 'scripts'))
         script = os.path.join(d, 'scripts', 'index_lineups_window.py')
         with open(SCRIPT, encoding='utf-8') as src, open(script, 'w', encoding='utf-8') as dst:

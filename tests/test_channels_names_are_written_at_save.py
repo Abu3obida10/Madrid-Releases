@@ -11,6 +11,7 @@ save of the same content changes nothing and does not move the marker.
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -43,6 +44,7 @@ def _channels(printed):
 class ChannelsNamesAtSave(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self.path = os.path.join(self.d, 'match_channels.json')
 
     def test_the_table_has_a_decision_for_the_id_under_test(self):

@@ -38,6 +38,7 @@ class EveryDroppedRowSaysWhy(unittest.TestCase):
     def setUp(self):
         # the writer defaults to data/scope_dropped_scorers.json in the repo; a test never writes the repo
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.record = os.path.join(self.dir, 'scope_dropped_scorers.json')
 
     def tearDown(self):

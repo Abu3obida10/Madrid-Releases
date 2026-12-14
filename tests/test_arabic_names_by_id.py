@@ -9,6 +9,7 @@ below pins that rather than measuring it.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -42,6 +43,7 @@ class TheTable(unittest.TestCase):
 class NoGuessing(unittest.TestCase):
     def _tree(self, lineups, events=None, stars=None):
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         os.makedirs(os.path.join(root, 'lineups'))
         os.makedirs(os.path.join(root, 'match_details'))
         with open(os.path.join(root, 'lineups', 'a.json'), 'w', encoding='utf-8') as fh:
@@ -83,6 +85,7 @@ class TheBuildAsksById(unittest.TestCase):
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         os.makedirs(os.path.join(self.root, 'lineups'))
         with open(os.path.join(self.root, 'lineups', 'a.json'), 'w', encoding='utf-8') as fh:
             json.dump({'home': {'starters': [{'player_id': 4242, 'name_ar': 'كريستيان كاباسيلي',

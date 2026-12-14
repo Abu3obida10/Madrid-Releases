@@ -11,6 +11,7 @@ window, fails. A frozen feed with nothing waiting on it is not a freeze, and an 
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,6 +53,7 @@ class AStoppedFeed(unittest.TestCase):
 
     def test_the_cli_fails_on_a_frozen_feed_and_passes_on_a_fresh_one(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         json.dump(centre('2026-12-13T19:00:00Z'), open(os.path.join(d, 'match_center.json'), 'w'))
         json.dump({'generated_at': '2026-12-12T22:54:00Z'}, open(os.path.join(d, 'expected_lineups.json'), 'w'))
         frozen = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'guard_lineups_are_not_frozen.py'),

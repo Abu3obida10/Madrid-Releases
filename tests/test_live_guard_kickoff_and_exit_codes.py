@@ -7,6 +7,7 @@ live_from_lane returned 2 for both a paused lane and an unreadable one, which th
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -58,6 +59,7 @@ class ExitCodes(unittest.TestCase):
 
     def test_an_unreadable_lane_returns_the_unreadable_code(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         old = sys.argv
         sys.argv = ['live_from_lane.py', '--input', os.path.join(d, 'missing.json'), '--root', d]
         try:

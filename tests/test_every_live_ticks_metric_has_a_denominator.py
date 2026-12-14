@@ -21,6 +21,7 @@ compared. Nothing is silently compared against the file's record count any more.
 """
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -130,6 +131,7 @@ class EveryLiveTicksMetricIsOneOrTheOther(unittest.TestCase):
         import io
         import tempfile
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         for name in ('live_ticks.json', 'match_center.json'):
             src = os.path.join(ROOT, name)
             if os.path.exists(src):

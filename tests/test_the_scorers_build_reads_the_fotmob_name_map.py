@@ -28,6 +28,7 @@ def build_module():
 class TheBuildReadsTheMap(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         json.dump({'teams': [{'ys_team_id': 1, 'name_ar': 'فريق من الخريطة'}]},
                   open(os.path.join(self.dir, 'team_crests.json'), 'w', encoding='utf-8'))
         os.makedirs(os.path.join(self.dir, 'data'), exist_ok=True)

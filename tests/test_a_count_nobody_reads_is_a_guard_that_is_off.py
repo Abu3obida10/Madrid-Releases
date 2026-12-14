@@ -4,6 +4,7 @@ Three cases, and they are the whole contract: a count that is read passes, a cou
 registry with nothing in it fails - because a guard with no entries passes everything and looks green doing it.
 """
 import os
+import shutil
 import sys
 import tempfile
 import textwrap
@@ -24,6 +25,7 @@ class ACountIsRead(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
 
     def guard(self):
         return G.main(['--directory', self.dir])

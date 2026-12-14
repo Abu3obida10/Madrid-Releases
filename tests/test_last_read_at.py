@@ -6,6 +6,7 @@ same bytes. `last_read_at` moves every run; `updated_at` keeps meaning "the cont
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -22,6 +23,7 @@ def narrow(d):
 class LastReadAt(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'feed.json')
 
     def test_a_new_read_time_does_not_move_the_content_stamp(self):

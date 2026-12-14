@@ -32,6 +32,7 @@ def _doc(names):
 class TheWriteRefusesWhatItCannotStand(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self.path = os.path.join(self.d, 'player_names_ar.json')
 
     def tearDown(self):

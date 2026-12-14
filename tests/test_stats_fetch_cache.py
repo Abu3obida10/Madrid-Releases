@@ -7,6 +7,7 @@ to stay true for that to be honest: the plain run still fetches, the run says ho
 how old the oldest one was, and the path is never the default.
 """
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -37,6 +38,7 @@ class CachePathFromArgv(unittest.TestCase):
 class CacheNoExpiry(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.saved = (S.CACHE, S.CACHE_NO_EXPIRY, dict(S.FETCH_STATS), S.fetch)
         S.CACHE = self.dir
         S.FETCH_STATS.clear()
@@ -105,6 +107,7 @@ class CacheNoExpiry(unittest.TestCase):
 class CacheAge(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.saved = S.CACHE
         S.CACHE = self.dir
 
@@ -140,6 +143,7 @@ class FailedReadsAreRemembered(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.saved = (S.CACHE, S.CACHE_NO_EXPIRY, dict(S.FETCH_STATS), S.fetch)
         S.CACHE = self.dir
         S.CACHE_NO_EXPIRY = True

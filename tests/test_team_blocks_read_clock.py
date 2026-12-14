@@ -12,6 +12,7 @@ that read the pages and kept by the builder that follows.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -34,6 +35,7 @@ def text_of(path):
 class TheWriteStampIsNotTheReadClock(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'team_blocks_index.json')
 
     def write(self, doc):
@@ -81,6 +83,7 @@ class TheWriteStampIsNotTheReadClock(unittest.TestCase):
 class TheReadClockWriter(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'doc.json')
 
     def write(self, doc, indent=1):

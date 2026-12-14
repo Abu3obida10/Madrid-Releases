@@ -6,6 +6,7 @@ source's answer; the second is work not done. This guard counts them apart and f
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,7 @@ def centre(rows):
 class TheAttemptCountIsSplitAndHeld(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.centre = os.path.join(self.dir, 'match_center.json')
         self.base = os.path.join(self.dir, 'baseline.json')
 

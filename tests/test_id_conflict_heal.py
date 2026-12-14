@@ -28,6 +28,7 @@ def doc_with(note=HELD, state='needs_review', key=KEY):
 class AFalseConflictIsNotAConflict(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)

@@ -38,6 +38,7 @@ def a_patch(doc):
 class TheAppliedInstantIsNotAClock(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.path = os.path.join(self.tmp, 'channels_frequencies.json')
         shutil.copy(os.path.join(ROOT, 'channels_frequencies.json'), self.path)
         self.doc = json.load(open(self.path, encoding='utf-8'))

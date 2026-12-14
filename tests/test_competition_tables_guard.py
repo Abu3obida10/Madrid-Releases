@@ -56,6 +56,7 @@ class IsolatedRefusals(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.refused_dir = tempfile.mkdtemp(prefix='refused-')
+        cls.addClassCleanup(shutil.rmtree, cls.refused_dir, ignore_errors=True)
         cls._saved_dirs = (wt.REFUSED_DIR, bct.HEALTH_REFUSED)
         wt.REFUSED_DIR = cls.refused_dir
         bct.HEALTH_REFUSED = cls.refused_dir
@@ -100,6 +101,7 @@ class Counts(unittest.TestCase):
 class Write(IsolatedRefusals):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'competition_standings.json')
 
     def put(self, doc):
@@ -124,6 +126,7 @@ class Write(IsolatedRefusals):
         # 235 lost cross-check leaves while all 1270 table rows were present, so the screen showed a 7-hour-old copy.
         self.put({'competitions': {'c': comp([row('أ')], diff=['أ: points published 9, 365 now 10'] * 3)}})
         kept = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, kept, ignore_errors=True)
         bct.HEALTH_REFUSED = kept
         self.assertTrue(bct.write(self.path, {'competitions': {'c': comp([row('أ')])}}))
         rec = json.load(open(os.path.join(kept, 'competition_standings.json.diagnostics.json'), encoding='utf-8'))
@@ -165,6 +168,7 @@ class AChurnRecordRetiresOnEvidence(IsolatedRefusals):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'competition_scorers.json')
 
     def seed(self, scorers, churn=CHURN):
@@ -216,6 +220,7 @@ class AConflictRecordRetiresOnTheFoldsEvidence(IsolatedRefusals):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'competition_standings.json')
 
     def rows(self):
@@ -276,6 +281,7 @@ class RefusalIsOnTheFile(IsolatedRefusals):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, 'competition_scorers.json')
 
     def seed(self, rows):

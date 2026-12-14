@@ -61,6 +61,7 @@ class TheChallengeLadder(unittest.TestCase):
     def setUpClass(cls):
         cls.src = pending_worker.source()
         d = tempfile.mkdtemp()
+        cls.addClassCleanup(shutil.rmtree, d, ignore_errors=True)
         h = os.path.join(d, 'h.js')
         with open(h, 'w', encoding='utf8') as fh:
             fh.write(HARNESS)

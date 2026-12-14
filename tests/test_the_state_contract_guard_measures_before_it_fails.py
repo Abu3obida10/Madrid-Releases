@@ -125,6 +125,7 @@ class TheVerdict(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.old_root = G.ROOT
         G.ROOT = self.tmp
 

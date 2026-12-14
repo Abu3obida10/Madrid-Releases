@@ -182,6 +182,7 @@ class Guard(unittest.TestCase):
         import subprocess
         import tempfile
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         os.makedirs(os.path.join(tmp, 'scripts'))
         shutil.copy(os.path.join(ROOT, 'scripts', 'set_primary_lines.py'), os.path.join(tmp, 'scripts'))
         # the script reads a line's sources through freq_sources, so the mini-tree carries it too
@@ -205,6 +206,7 @@ class OneVersionMarker(unittest.TestCase):
         import shutil
         import tempfile
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         os.makedirs(os.path.join(tmp, 'scripts'))
         # 2026-12-11: feed_stamp imports merge_log_identity, and the fixture copies the scripts it runs, not their
         # imports - so the step died with ModuleNotFoundError inside the temp tree, not on the assertion this test is

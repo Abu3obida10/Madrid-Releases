@@ -114,6 +114,7 @@ class ARowThatIsNotLiveIsNotUnknown(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         d = tempfile.mkdtemp()
+        cls.addClassCleanup(shutil.rmtree, d, ignore_errors=True)
         h = os.path.join(d, 'h.js')
         with open(h, 'w', encoding='utf8') as fh:
             fh.write(HARNESS)

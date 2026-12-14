@@ -8,6 +8,7 @@ to the codes underneath is caught at the source, not only in the wrapper.
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -66,6 +67,7 @@ class TheCodesUnderneathAreStillWhatTheWrapperAssumes(unittest.TestCase):
 
     def _run_lane(self, lane_bytes=None, missing=False):
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         self.addCleanup(lambda: __import__('shutil').rmtree(root, ignore_errors=True))
         path = os.path.join(root, 'lane.json')
         if not missing:

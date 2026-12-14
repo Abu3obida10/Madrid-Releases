@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,7 @@ def git(cwd, *args):
 class AssertFresh(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
 
     def write(self, name, doc):
         p = os.path.join(self.tmp, name)
@@ -72,6 +74,7 @@ class AssertFreshCommitMode(unittest.TestCase):
 
     def setUp(self):
         self.repo = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
         git(self.repo, 'init', '-q')
         git(self.repo, 'config', 'user.email', 'bot@example.invalid')
         git(self.repo, 'config', 'user.name', 'bot')

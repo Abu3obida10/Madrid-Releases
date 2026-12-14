@@ -51,6 +51,7 @@ console.log(JSON.stringify({
 class TheRotationReachesEveryInPlayRow(unittest.TestCase):
     def result(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         h = os.path.join(d, 'harness.js')
         open(h, 'w', encoding='utf8').write(HARNESS)
         out = subprocess.run(['node', h, WORKER, '    live.sort((a,b)=>((a.last||0)-(b.last||0))'],

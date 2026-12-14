@@ -1,3 +1,4 @@
+import shutil
 import sys, os, json, tempfile, shutil, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 import build_match_center as b
@@ -13,6 +14,7 @@ class CandidateUrl(unittest.TestCase):
 
     def test_candidate_is_its_own_field_and_never_a_source(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         try:
             path = os.path.join(d, 'commentator_urls.json')
             json.dump({'matches': {'k1': {'best': 'http://ys/m/1', 'resolved_at_utc': '2026-12-09T00:00:00Z'},

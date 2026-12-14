@@ -50,6 +50,7 @@ class OutOfScope(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="derive-scope-")
+        cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
         for path in (PUBLISHED, CENTRE):
             if not os.path.exists(path):
                 raise unittest.SkipTest("no published layer or centre to measure against")

@@ -1,5 +1,6 @@
 """A build of expected_lineups.json replaces the published file only when it carries at least as many XIs in the window."""
 import os
+import shutil
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -101,6 +102,7 @@ class Record(unittest.TestCase):
         import subprocess
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         b, p, r = (os.path.join(d, n) for n in ('built.json', 'pub.json', 'rec.json'))
         with open(b, 'w', encoding='utf-8') as f:
             json.dump(built, f)
@@ -201,6 +203,7 @@ class Record(unittest.TestCase):
         import subprocess
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         r = os.path.join(d, 'rec.json')
         proc = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'guard_expected_lineups.py'),
                                '--built', os.path.join(d, 'missing.json'), '--published', os.path.join(d, 'nope.json'),

@@ -20,6 +20,7 @@ atexit.register(shutil.rmtree, wt.ATTEMPT_DIR, True)
 class GuardCannotLockItself(unittest.TestCase):
     def test_two_refused_builds_in_a_row_see_the_same_count(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         path = os.path.join(d, 'competition_standings.json')
         stored = {'schema': 1, 'a': {'x': 1, 'y': 2, 'z': 3}}
         json.dump(stored, open(path, 'w'))
@@ -33,6 +34,7 @@ class GuardCannotLockItself(unittest.TestCase):
 
     def test_an_equal_build_after_a_refusal_is_written(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         path = os.path.join(d, 'f.json')
         json.dump({'schema': 1, 'a': {'x': 1, 'z': 3}}, open(path, 'w'))
         self.assertFalse(b.write(path, {'schema': 1, 'a': {'x': 1, 'z': None}}))
@@ -40,6 +42,7 @@ class GuardCannotLockItself(unittest.TestCase):
 
     def test_a_real_thinning_is_still_refused(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         path = os.path.join(d, 'f.json')
         json.dump({'a': {'x': 1, 'y': 2}}, open(path, 'w'))
         self.assertFalse(b.write(path, {'a': {'x': 1}}))

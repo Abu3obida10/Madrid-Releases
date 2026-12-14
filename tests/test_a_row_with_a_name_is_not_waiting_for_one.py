@@ -9,6 +9,7 @@ The name stays; the word follows it.
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -82,6 +83,7 @@ class TheFillDoesNotSpeakForTheRow(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'data'))
         json.dump({'channels': [{'channel_id': 'algeria-six', 'channel_ar': 'الجزائرية السادسة', 'kind': 'tv'}]},
                   open(os.path.join(self.d, 'channels_frequencies.json'), 'w'))

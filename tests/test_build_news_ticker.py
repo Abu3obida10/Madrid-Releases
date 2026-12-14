@@ -3518,6 +3518,7 @@ class GraphicReadsFileTest(unittest.TestCase):
 
     def test_a_read_is_kept_and_one_picture_keeps_one_row(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         try:
             path = os.path.join(d, 'graphic_reads.json')
             B.graphic_reads_append({'post': 'a/1', 'image_sha': 'x', 'read_ar': ['أ']}, path=path)
@@ -3531,6 +3532,7 @@ class GraphicReadsFileTest(unittest.TestCase):
 
     def test_the_file_keeps_the_newest_only(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         try:
             path = os.path.join(d, 'graphic_reads.json')
             for i in range(5):

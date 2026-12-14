@@ -24,6 +24,7 @@ WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'kickoff-reread.yml')
 class DiscardedWrite(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.log_path = os.path.join(self.dir, 'channel_merge_log.json')
         self.mc = os.path.join(self.dir, 'match_channels.json')
         self.log = os.path.join(self.dir, 'channel_merge_log.json')

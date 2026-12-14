@@ -8,6 +8,7 @@ channel, and an id field carrying the Arabic name instead of a registry id.
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -28,6 +29,7 @@ ROW = {'match_key': '2026-12-07|19:00|a|b', 'channel_state': 'announced', 'sourc
 class Fill(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         os.makedirs(os.path.join(self.d, 'data'))
         json.dump({'channels': [{'channel_id': 'algeria-six', 'channel_ar': 'الجزائرية السادسة', 'kind': 'tv'}]},
                   open(os.path.join(self.d, 'channels_frequencies.json'), 'w'))

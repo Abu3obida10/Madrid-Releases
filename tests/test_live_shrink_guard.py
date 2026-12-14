@@ -22,6 +22,7 @@ NEEDED_DATA = ('match_channels.json', 'match_live.json', 'channels_frequencies.j
 class LiveShrinkGuard(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix='live-shrink-')
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         os.makedirs(os.path.join(self.tmp, 'scripts'))
         # every helper the job imports, without listing them: a new import must not break the test
         for name in os.listdir(os.path.join(ROOT, 'scripts')):

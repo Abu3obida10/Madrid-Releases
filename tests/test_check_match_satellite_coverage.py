@@ -8,6 +8,7 @@ than a tenth between two runs, refuses.
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,6 +52,7 @@ def _row(**over):
 class CoverageTest(unittest.TestCase):
     def _run(self, layer, prev=None):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         os.makedirs(os.path.join(tmp, "data"))
         cf = _registry()
         layer = dict(layer)

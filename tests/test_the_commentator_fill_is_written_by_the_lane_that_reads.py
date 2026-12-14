@@ -9,6 +9,7 @@ the writer writes without either side changing shape.
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -39,6 +40,7 @@ KEYS = {'2026-12-10|18:00|ys:1|ys:2', '2026-12-10|17:45|ys:3|ys:4', '2026-12-10|
 class TheFill(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self._root = J.ROOT
         J.ROOT = self.d
         self._cf = M.COMMENTATOR_FILL

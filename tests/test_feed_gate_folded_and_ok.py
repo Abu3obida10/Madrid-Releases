@@ -8,6 +8,7 @@ themselves still said ok while publishing nothing.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -52,6 +53,7 @@ class OkIsAClaim(unittest.TestCase):
 class CoverageReadsTheKeysThatPublish(unittest.TestCase):
     def measure(self, comps):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         path = os.path.join(d, 'competition_scorers.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump({'competitions': comps, 'updated_at': '2026-12-08T11:33:43Z'}, f, ensure_ascii=False)

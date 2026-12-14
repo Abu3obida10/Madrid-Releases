@@ -39,6 +39,7 @@ class Sandbox(object):
 
     def __init__(self):
         self.dir = tempfile.mkdtemp(prefix='stable_')
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.mc = os.path.join(self.dir, 'match_channels.json')
         json.dump({'schema': 'channel-merge/1', 'matches': [json.loads(json.dumps(ROW))]},
                   open(self.mc, 'w', encoding='utf-8'), ensure_ascii=False)

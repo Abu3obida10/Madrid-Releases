@@ -6,6 +6,7 @@ with its output, the lane still exits 0, and the post-push check is what turns i
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,7 @@ import check_lane_steps as C                                            # noqa: 
 class OneStepFalling(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self._out = L.rec.OUT_DIR
         L.rec.OUT_DIR = os.path.join(self.dir, 'lane_steps')
 

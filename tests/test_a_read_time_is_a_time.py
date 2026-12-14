@@ -39,6 +39,7 @@ WHEN = '2026-12-07T03:05:00+02:00'
 class TheDoor(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.saved = {n: getattr(B, n) for n in ('EVIDENCE_FILE', 'CHANNEL_FILL_FILE', 'YS_LAYER', 'FILGOAL_PAGES')}
 
     def tearDown(self):

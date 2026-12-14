@@ -8,6 +8,7 @@ These pin the four states apart, the identity check on the game, and the rule th
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -104,6 +105,7 @@ class TestVerdict(unittest.TestCase):
 class TestCacheIsFinalOnlyWhenFinished(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self._root, self._cache_dir = feed.ROOT, feed.G365_CACHE
         feed.ROOT, feed.G365_CACHE = self.tmp, '.365_cache'
         self.path = os.path.join(self.tmp, '.365_cache', 'game_7.json')

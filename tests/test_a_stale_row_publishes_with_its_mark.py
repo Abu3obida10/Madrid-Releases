@@ -15,6 +15,7 @@ two stale fields where one was fixed is not failed again for the one that is sti
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,7 @@ def doc(*recs):
 class AStaleRowPublishesWithItsMark(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix='derived-stale-')
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.path = os.path.join(self.tmp, 'derived_stale_rows.json')
 
     def test_the_row_is_marked_with_the_field_names_that_are_stale(self):

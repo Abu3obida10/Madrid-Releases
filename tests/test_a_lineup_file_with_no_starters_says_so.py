@@ -6,6 +6,7 @@ about a block the document does not have, and the reader was told nothing at all
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ import build_match_details_feed as f  # noqa: E402
 class ALineupFileWithNoStartersSaysSo(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
 
     def write(self, name, doc):
         with open(os.path.join(self.dir, name + '.json'), 'w', encoding='utf-8') as fh:

@@ -9,6 +9,7 @@ attempted and failed. None of the three is fresh, and the gate has to tell them 
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -22,6 +23,7 @@ NOW = dt.datetime(2026, 12, 13, 17, 40, tzinfo=dt.timezone.utc)
 class ARowStatesItsOwnReadAge(unittest.TestCase):
     def write(self, rows):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         old = L.TICKS
         L.TICKS = os.path.join(tmp, 'live_ticks.json')
         try:

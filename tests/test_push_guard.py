@@ -85,6 +85,7 @@ class LostTest(unittest.TestCase):
 class CliTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.addCleanup(shutil.rmtree, self.root)
         self.git = ['git', '-C', self.root, '-c', 'user.name=t', '-c', 'user.email=t@t']
         subprocess.run(self.git + ['init', '-q'], check=True)

@@ -9,6 +9,7 @@ the reason has to say which one happened.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,7 @@ class TheReasonNamesTheAddress(unittest.TestCase):
 class TheIdSaysWhereItCameFrom(unittest.TestCase):
     def test_a_centre_row_with_a_fotmob_id_is_marked_and_a_lineup_row_is_not(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         with open(os.path.join(tmp, 'match_center.json'), 'w', encoding='utf-8') as f:
             json.dump({'matches': [{'home_team_id': 10, 'home_fotmob_id': 999,
                                     'away_team_id': 20, 'away_fotmob_id': None}]}, f)

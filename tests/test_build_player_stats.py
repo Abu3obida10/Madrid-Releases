@@ -6,6 +6,7 @@ either.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -61,6 +62,7 @@ class WhatThePageStates(unittest.TestCase):
 class HowLongACachedReadIsTrusted(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.saved = (B.CACHE, B.CACHE_MAX_AGE_DAYS, B.MISS_MAX_AGE_HOURS)
         B.CACHE = self.tmp
 

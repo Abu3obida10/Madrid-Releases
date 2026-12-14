@@ -6,6 +6,7 @@ reader has no way to tell from a good one. Every refusal below is one the script
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ def doc(alerts=2, stamp='2026-12-10T14:00:00Z', **kw):
 class Mirror(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.out = os.path.join(self.tmp, 'match_alerts.json')
         self.saved = (M.OUT, M.read_worker, list(sys.argv))
         M.OUT = self.out

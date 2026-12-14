@@ -63,6 +63,7 @@ class TheGateIsOneNumber(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node is not installed here, so the worker block cannot be run')
     def test_the_fields_run_the_way_the_gate_says(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         h = os.path.join(d, 'h.js')
         open(h, 'w', encoding='utf8').write(HARNESS)
         out = subprocess.run(['node', h, WORKER], capture_output=True, text=True)

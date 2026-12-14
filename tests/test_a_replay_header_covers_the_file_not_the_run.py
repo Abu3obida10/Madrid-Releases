@@ -11,6 +11,7 @@ a replay that carries one read leaves the header equal to the newest stamp the m
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,7 @@ import commentator_job as J  # noqa: E402
 class TheReplayHeaderCoversTheFileNotTheRun(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.centre = os.path.join(self.dir, 'match_center.json')
         self.live = os.path.join(self.dir, 'match_live.json')
         json.dump({'updated_at': '2026-12-12T21:39:43Z', 'matches': [

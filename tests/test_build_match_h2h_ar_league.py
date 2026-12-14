@@ -46,6 +46,7 @@ ITALIAN = ['إنتر', 'ميلان', 'يوفنتوس', 'روما']
 class LeagueIdentity(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         os.makedirs(os.path.join(self.root, 'match_details'))
         # two leagues carry the same Latin name; one more carries a name no table holds
         for i, (h, a) in enumerate([(ENGLISH[0], ENGLISH[1]), (ENGLISH[2], ENGLISH[3])]):
@@ -183,6 +184,7 @@ class LeagueIdentity(unittest.TestCase):
 class NoTree(unittest.TestCase):
     def test_a_tree_without_details_or_standings_yields_no_leagues(self):
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         try:
             self.assertEqual(ar.load_league_identity(root), ({}, {}))
         finally:

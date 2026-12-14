@@ -6,6 +6,7 @@ relabelled, 1 removed, 1065 rows before and 1064 after.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -56,6 +57,7 @@ class TwoRowsAndOnlyTwo(unittest.TestCase):
 
     def test_it_refuses_to_write_more_than_it_was_approved_for(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         ch = os.path.join(d, 'match_channels.json')
         ct = os.path.join(d, 'match_center.json')
         many = []

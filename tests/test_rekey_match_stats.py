@@ -10,6 +10,7 @@ The ids never disagree, so the pair is the join, the same rule build_match_stats
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,7 @@ def _centre_row(key, kickoff):
 class RekeyFindsTheCentreRowWhenTheKeyMoved(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         json.dump({'matches': [_centre_row('2026-12-10|18:00|ys:101752|ys:101745', '2026-12-10T18:00:00Z')]},
                   open(os.path.join(self.d, 'match_center.json'), 'w'), ensure_ascii=False)
         # the stats row still carries the reading the centre refused, and the name spelling differs - both of the
@@ -67,6 +69,7 @@ class EveryWriterMovesTheStamp(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         json.dump({'matches': [_centre_row('2026-12-10|18:00|ys:101752|ys:101745', '2026-12-10T18:00:00Z')]},
                   open(os.path.join(self.d, 'match_center.json'), 'w'), ensure_ascii=False)
         json.dump({'updated_at': '2026-12-09T05:06:09Z',

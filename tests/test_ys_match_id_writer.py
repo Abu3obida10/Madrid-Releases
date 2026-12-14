@@ -11,6 +11,7 @@ Every row here carries its own `/match/<id>/` url, because all 69 published rows
 nothing has to be read again to repair it.
 """
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -38,6 +39,7 @@ class TheWriterRefusesATeamId(unittest.TestCase):
 
     def _finish(self, rows):
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         live = {'rows': rows}
         L.finish_rows(live, root)
         return live['rows'][0]

@@ -7,6 +7,7 @@ read as "it is keeping up". The decision lives in scripts/lane_gap.py and is und
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,6 +60,7 @@ class TheWorkflowAsksTheFunction(unittest.TestCase):
 
     def test_the_cli_exit_code_is_the_answer(self):
         root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         json.dump(doc(a={'status': 'LIVE', 'score_read_age_s': 900}),
                   open(os.path.join(root, 'live_ticks.json'), 'w', encoding='utf8'))
         owed = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'lane_gap.py'), '--root', root],

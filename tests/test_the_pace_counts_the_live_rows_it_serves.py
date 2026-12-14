@@ -46,6 +46,7 @@ console.log(JSON.stringify({counted: st.liveN, all: st.liveNAll, old: oldN,
 class ThePaceCountsTheRowsItServes(unittest.TestCase):
     def result(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         h = os.path.join(d, 'h.js')
         open(h, 'w', encoding='utf8').write(HARNESS)
         out = subprocess.run(['node', h, WORKER], capture_output=True, text=True)

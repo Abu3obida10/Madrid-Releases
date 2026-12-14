@@ -50,6 +50,7 @@ class TheListIsInTheCode(unittest.TestCase):
 class NoNumberIsNotAPass(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         # check() names a layer by its path relative to the repo root, so the temp tree stands in for the repo
         self.root = C.ROOT
         C.ROOT = self.tmp
@@ -86,6 +87,7 @@ class NoNumberIsNotAPass(unittest.TestCase):
 class TheAgeIsJudged(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.root = C.ROOT
         C.ROOT = self.tmp
         self.limits = os.path.join(self.tmp, 'limits.json')

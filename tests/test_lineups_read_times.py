@@ -19,6 +19,7 @@ import merge_lineups_export as X
 class ReadTimes(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         os.makedirs(os.path.join(self.dir, 'lineups'), exist_ok=True)
         self._rel = 'lineups/2026_12_07_12_15_ys_1_ys_2.json'
         with open(os.path.join(self.dir, self._rel), 'w', encoding='utf-8') as f:

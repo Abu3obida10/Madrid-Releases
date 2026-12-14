@@ -32,6 +32,7 @@ STAMP = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 class ABlockThatCouldNotBeReadIsNamed(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
 
     def tearDown(self):
         shutil.rmtree(self.dir, ignore_errors=True)

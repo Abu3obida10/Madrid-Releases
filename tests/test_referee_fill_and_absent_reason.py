@@ -5,6 +5,7 @@ never lands in an Arabic field, and a reason is never written beside a name.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -82,6 +83,7 @@ class AbsentReasonTest(unittest.TestCase):
 class LoaderTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self._ref, self._abs = B.REFEREE_FILL, B.COMMENTATOR_ABSENT
 
     def tearDown(self):

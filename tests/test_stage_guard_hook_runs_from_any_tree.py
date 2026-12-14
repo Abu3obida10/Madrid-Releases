@@ -23,6 +23,7 @@ GUARD = os.path.join(ROOT, 'scripts', 'stage_guard.py')
 class TheHookRunsFromAnyTree(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self.git('init', '-q', '-b', 'main')
         self.git('config', 'user.name', 't')
         self.git('config', 'user.email', 't@example.com')

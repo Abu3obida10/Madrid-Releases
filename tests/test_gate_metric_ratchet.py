@@ -137,6 +137,7 @@ class TheRatchetWrite(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, "baseline.json")
         self.doc = {"accepted_at": "2026-12-08T10:59:43Z", "accepted_commit": "ccd658c526",
                     "files": {"match_scorers.json": {"metrics": {

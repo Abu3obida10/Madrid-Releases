@@ -29,6 +29,7 @@ def row(name, cid, rank, played=10, won=5, drawn=3, lost=2, gf=15, ga=9, pts=18)
 class BuildTeamNumbers(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.write('match_center.json', {'matches': []})
         self.write('competition_standings.json', {'competitions': {}})
         self.write('ys_365_crosswalk.json', {'pairs': []})

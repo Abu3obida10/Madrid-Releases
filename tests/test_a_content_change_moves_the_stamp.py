@@ -14,6 +14,7 @@ What is pinned here:
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -37,6 +38,7 @@ class AContentChangeMovesTheStamp(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.path = os.path.join(self.tmp, 'feed.json')
         json.dump(doc([{'channel_id': 'a'}], '2026-12-12T20:30:00Z', '2026-12-12T09:47:30Z'),
                   open(self.path, 'w'))
@@ -88,6 +90,7 @@ class AGateRefusesAStampThatStoodStill(unittest.TestCase):
 
     def test_the_gate_is_reached_from_save_feed(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         path = os.path.join(tmp, 'feed.json')
         json.dump(doc([{'channel_id': 'a'}], '2026-12-12T20:30:00Z'), open(path, 'w'))
         d = json.load(open(path))

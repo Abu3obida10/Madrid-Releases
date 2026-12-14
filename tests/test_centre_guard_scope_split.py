@@ -14,6 +14,7 @@ a fixture that is absent under every key still does.
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -103,6 +104,7 @@ class TheBlock(unittest.TestCase):
 
     def _run(self, channels, centre):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         cwd = os.getcwd()
         try:
             os.chdir(tmp)

@@ -11,6 +11,7 @@ run that passes clears it, writing `last_recovered_at` and how long the episode 
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,7 @@ class TheRedLineCarriesTheNumbers(unittest.TestCase):
 
     def test_a_freeze_of_five_hours_says_five(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         now = dt.datetime(2026, 12, 13, 18, 45)
         self.run_guard(d, now, 5.0)                      # opens the episode at 18:45
         later = now + dt.timedelta(hours=5)
@@ -81,6 +83,7 @@ class TheRedLineCarriesTheNumbers(unittest.TestCase):
 
     def test_it_still_fails_while_frozen_and_writes_the_record(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         now = dt.datetime(2026, 12, 13, 18, 45)
         out = self.run_guard(d, now, 19.9)
         self.assertEqual(1, out.returncode)
@@ -91,6 +94,7 @@ class TheRedLineCarriesTheNumbers(unittest.TestCase):
 
     def test_a_feed_that_moves_passes_and_records_the_recovery(self):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         now = dt.datetime(2026, 12, 13, 18, 45)
         self.run_guard(d, now, 19.9)
         out = self.run_guard(d, now + dt.timedelta(hours=1), 0.1)

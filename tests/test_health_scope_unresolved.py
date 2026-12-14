@@ -19,6 +19,7 @@ import validate_feeds as V  # noqa: E402
 class TheBlockIsWrittenEvenWhenEmpty(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)

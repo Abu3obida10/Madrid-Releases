@@ -47,6 +47,7 @@ def channels(updated_at, rows=2):
 class TheLogNamesTheFileItMeasured(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.mc = os.path.join(self.dir, 'match_channels.json')
         self.log = os.path.join(self.dir, 'channel_merge_log.json')
         write(self.mc, channels('2026-12-10T21:26:51Z'))

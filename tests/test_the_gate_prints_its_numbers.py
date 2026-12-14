@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -33,6 +34,7 @@ class TheGatePrintsItsNumbers(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         with open(os.path.join(self.tmp, 'match_channels.json'), 'w', encoding='utf-8') as f:
             # A key the app cannot split is blocking, so the run has at least one.
             json.dump({'matches': [{'match_key': 'not-a-key'}]}, f)

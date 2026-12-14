@@ -39,6 +39,7 @@ class Union(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix='canon-union-')
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self._saved = (B.CENTER, B.RETIRED)
         self.centre = os.path.join(self.tmp, 'match_center.json')
         with open(self.centre, 'w', encoding='utf-8') as fh:

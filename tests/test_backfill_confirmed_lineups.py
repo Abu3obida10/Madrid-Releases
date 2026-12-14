@@ -10,6 +10,7 @@ it keeps the shard's own read time instead of the clock of the repair, and it ne
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -57,6 +58,7 @@ CENTRE = {'matches': [
 class Backfill(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.addCleanup(lambda: __import__('shutil').rmtree(self.dir, ignore_errors=True))
         self.lineups = os.path.join(self.dir, 'lineups')
         os.makedirs(self.lineups)

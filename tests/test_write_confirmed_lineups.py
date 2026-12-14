@@ -9,6 +9,7 @@ once, never over another source's sheet, and never for a prediction.
 import importlib.util
 import json
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -73,6 +74,7 @@ class TheWrite(unittest.TestCase):
     def setUp(self):
         self.mod = load()
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.data = {'fixtures': [fixture()]}
 
     def test_the_file_is_named_after_the_key_and_written_once(self):

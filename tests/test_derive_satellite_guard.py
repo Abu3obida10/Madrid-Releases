@@ -51,6 +51,7 @@ class MatchCountGuard(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="derive-guard-")
+        cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
         real = os.path.join(cls.tmp, "real.json")
         r = run(real)
         if r.returncode != 0:

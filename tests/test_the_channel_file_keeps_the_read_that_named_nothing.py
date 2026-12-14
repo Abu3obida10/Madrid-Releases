@@ -11,6 +11,7 @@ from the file the row was seeded with, and never over a state somebody else wrot
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -70,6 +71,7 @@ class TheStateFollowsTheRead(unittest.TestCase):
 class TheVerdictsAreReadFromTheFile(unittest.TestCase):
     def read(self, rows):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         path = os.path.join(tmp, 'channel_early_reads.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump({'schema': 1, 'rows': rows}, f, ensure_ascii=False)

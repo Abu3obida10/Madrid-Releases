@@ -20,6 +20,7 @@ These tests fail before the change (there is no drop at all) and pass after it.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -64,6 +65,7 @@ class TheDropItself(unittest.TestCase):
 class TheRecordItReads(unittest.TestCase):
     def _write(self, doc):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         os.makedirs(os.path.join(tmp, 'data'))
         with open(os.path.join(tmp, 'data', 'scope_dropped.json'), 'w', encoding='utf-8') as fh:
             json.dump(doc, fh)
@@ -83,6 +85,7 @@ class TheRecordItReads(unittest.TestCase):
 
     def test_a_missing_file_drops_nothing_and_says_so(self):
         tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         keys, rows_read, note = bms.load_scope_dropped(tmp)
         self.assertEqual(set(), keys)
         self.assertEqual(0, rows_read)

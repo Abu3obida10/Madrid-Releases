@@ -7,6 +7,7 @@ the evidence.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -28,6 +29,7 @@ def write(dirname, name, doc):
 class TheFileItsLanePublishes(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
 
     def run_guard(self, channels, elgoal=None, extra=()):
         elgoal = elgoal or write(self.dir, 'e.json', {'read_at_utc': NOW, 'rows': [{'date': '2026-12-10'}]})
@@ -64,6 +66,7 @@ class TheSnapshotNobodyRefreshed(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.channels = write(self.dir, 'm.json', {'updated': '2026-12-10T11:41:55Z'})
 
     def test_a_snapshot_past_its_cadence_fails_the_run(self):

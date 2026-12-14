@@ -6,6 +6,7 @@ microsecond, because `read_at = now if fresh`. The stamp said "built", not "read
 """
 import datetime as dt
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,7 @@ KICK = dt.datetime(2026, 12, 9, 18, 0, tzinfo=dt.timezone.utc)
 class ReadTime(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.real_cache, self.real_get, self.real_clock = b.b365.CACHE, b.b365.get_json, b._clock
         b.b365.CACHE = self.tmp
         self.tick = [BUILD + dt.timedelta(seconds=7)]

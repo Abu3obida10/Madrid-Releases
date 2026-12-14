@@ -30,6 +30,7 @@ def at(minutes_ago):
 class Render(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.old_root = S.ROOT
         os.makedirs(os.path.join(self.tmp, 'data'), exist_ok=True)
 

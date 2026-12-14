@@ -81,6 +81,7 @@ class TheGuardStillCatchesARealLoss(unittest.TestCase):
 class ScopeIsReadFromTheFilesNotGuessed(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.table = os.path.join(self.root, 'competition_alias_table.json')
         self.fav = os.path.join(self.root, 'favorites_fixtures.json')
         with open(self.table, 'w', encoding='utf-8') as f:

@@ -14,6 +14,7 @@ right, the publisher was wrong.
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -35,6 +36,7 @@ class BodyComparison(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
 
     def write(self, name, payload):
         p = os.path.join(self.tmp, name)

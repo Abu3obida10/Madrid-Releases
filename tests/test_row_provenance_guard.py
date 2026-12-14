@@ -71,6 +71,7 @@ class RowProvenanceGuard(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)

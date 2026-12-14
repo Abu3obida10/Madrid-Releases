@@ -6,6 +6,7 @@ cancelled by the next one. The gate now asks this before it does any work.
 """
 import importlib.util
 import os
+import shutil
 import sys
 import unittest
 
@@ -53,6 +54,7 @@ class TheRunPageSaysWhyNothingWasBuilt(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.me = os.path.join(self.dir, 'me.json')
         self.others = os.path.join(self.dir, 'others.json')
         self.summary = os.path.join(self.dir, 'summary.md')

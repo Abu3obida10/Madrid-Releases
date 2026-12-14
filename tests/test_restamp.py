@@ -1,6 +1,7 @@
 """A stamp repair moves the stamp and nothing else, and refuses to invent a stamp for a file that has none."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ import restamp
 class RestampTest(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, ignore_errors=True)
         self.path = os.path.join(self.d, 'doc.json')
         self.doc = {"schema": 4, "updated_at": "2026-12-07T06:54:25Z",
                     "matches": [{"key": "a|b", "note": "updated_at: not this one"}]}

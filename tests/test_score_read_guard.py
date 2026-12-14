@@ -13,6 +13,7 @@ a goals_state that separates "no goals" from "not known".
 """
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -118,6 +119,7 @@ class ACorrectionCarriesItsProof(unittest.TestCase):
     def _write(self, payload):
         import tempfile
         p = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, p, ignore_errors=True)
         with open(os.path.join(p, 'score_corrections.json'), 'w', encoding='utf-8') as fh:
             json.dump(payload, fh)
         return p
@@ -125,6 +127,7 @@ class ACorrectionCarriesItsProof(unittest.TestCase):
     def _load(self, corrections):
         import tempfile
         p = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, p, ignore_errors=True)
         path = os.path.join(p, 'score_corrections.json')
         with open(path, 'w', encoding='utf-8') as fh:
             json.dump({'schema': 'score-corrections/1', 'corrections': corrections}, fh)

@@ -6,6 +6,7 @@ document built before the field existed should not read as "this goal has no pla
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -33,6 +34,7 @@ EVENTS = {'matches': [{'match_key': KEY, 'events': [
 class MaterialiseTest(unittest.TestCase):
     def run_it(self, doc=None, events=None):
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         md = os.path.join(d, 'match_details')
         os.makedirs(md)
         with open(os.path.join(md, 'x.json'), 'w', encoding='utf-8') as fh:

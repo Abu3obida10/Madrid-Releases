@@ -241,6 +241,7 @@ class AbortTest(unittest.TestCase):
         import shutil
         import tempfile
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.addCleanup(shutil.rmtree, self.root)
         fix.dump(os.path.join(self.root, 'match_channels.json'), channels_doc())
         fix.dump(os.path.join(self.root, 'match_center.json'), centre_doc())

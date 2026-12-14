@@ -12,6 +12,7 @@ that asserts over the published match_center.json would fail on the row the buil
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -28,6 +29,7 @@ class TheNameComesFromTheRecord(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
 
     def _write(self, doc):
         p = os.path.join(self.tmp, 'standings.json')

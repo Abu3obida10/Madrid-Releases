@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-14T10:58:37Z",
- "generated_at": "2026-12-14T10:58:37Z",
- "centre_updated_at": "2026-12-14T10:57:47Z",
- "source_read_at": "2026-12-14T10:57:47Z",
+ "updated_at": "2026-12-14T11:09:41Z",
+ "generated_at": "2026-12-14T11:09:41Z",
+ "centre_updated_at": "2026-12-14T11:07:16Z",
+ "source_read_at": "2026-12-14T11:07:16Z",
  "source_stamps": {
-  "match_center.json": "2026-12-14T10:57:47Z",
+  "match_center.json": "2026-12-14T11:07:16Z",
   "ys_match_page.json": "2026-12-13T13:23:54Z",
   "fotmob_match_ids.json": "2026-12-14T07:18:55Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. Blocks of name_ar_generated were removed from the served documents in dbaa86ae; they carried 237 lines of provenance naming a source this repo refuses to publish (value_source_banned_was), and that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it would describe something the document no longer has. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of five states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_read_this_cycle (the fixture was read and this field's page was not read in this cycle), not_probed (no page was read for this fixture at all, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the five up per field; only missing is a defect count. coverage_read_act_reasons says what the two not-read columns are made of, per field, because they collect every reason about the reading and a gap of ours can hide in them.",
- "centre_age_min": 0,
+ "centre_age_min": 2,
  "out_of_scope": {
   "count": 0,
   "rule": "data/scope_dropped.json - the centre dropped the fixture for being outside the 34 followed competitions, and this file does not read a fixture the centre does not carry",
@@ -37,8 +37,8 @@
   "referee": {
    "present": 254,
    "checked_absent": 278,
-   "not_read_this_cycle": 145,
-   "not_probed": 77,
+   "not_read_this_cycle": 144,
+   "not_probed": 78,
    "missing": 118
   },
   "round": {
@@ -116,8 +116,8 @@
   "referee": {
    "present": 254,
    "absent": 278,
-   "not_read_this_cycle": 145,
-   "unknown": 195,
+   "not_read_this_cycle": 144,
+   "unknown": 196,
    "lost": 0
   },
   "round": {
@@ -271,8 +271,8 @@
    "pct": 29.1,
    "verified_pct": 29.1,
    "checked_absent": 278,
-   "not_read_this_cycle": 145,
-   "not_probed": 77,
+   "not_read_this_cycle": 144,
+   "not_probed": 78,
    "missing": 118
   },
   "round": {
@@ -536,8 +536,9 @@
    "not_in_centre": 13
   },
   "referee": {
-   "not_read_this_cycle": 145,
+   "not_read_this_cycle": 144,
    "source_not_read": 45,
+   "read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it": 1,
    "not_probed": 19,
    "not_in_centre": 13
   },
@@ -68509,7 +68510,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-14T10:57:35.482Z",
+    "as_of": "2026-12-14T11:07:02.620Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -121385,13 +121386,13 @@
    },
    "has_city": false,
    "absent": {
-    "referee": "not_read_this_cycle",
+    "referee": "read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it",
     "h2h": "source_has_no_h2h_field",
     "stats": "not_played",
     "goals": "not_started_has_no_goals",
     "venue.city": "probed_empty",
     "events": "no_events_row_for_this_fixture",
-    "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+    "player_stats": "read_failed (365, TimeoutError: The read operation timed out): the game for this fixture could not be read, so no source states its player numbers",
     "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
     "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
     "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
@@ -121414,7 +121415,7 @@
    "file": "match_details/2027_01_03_14_00_ys_8600_ys_8524.json",
    "coverage": {
     "venue": "present",
-    "referee": "not_read_this_cycle",
+    "referee": "not_probed",
     "round": "present",
     "coaches": "present",
     "form": "present",

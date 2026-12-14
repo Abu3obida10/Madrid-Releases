@@ -35,6 +35,9 @@ MANDATORY_LAYERS = (
     # its old generated_at, and nothing in the gate said a word - the same shape as the day listing that sat dead
     # for eighteen hours while the lane read green.
     'team_crests.json',
+    # Owner 2026-12-14 (parent 12:29 Cairo): match_live.json is the file every live screen reads and no gate judged it
+    # at all - limits.json carried four layers and not this one. It is on the list now, judged on its rows.
+    'match_live.json',
 )
 
 
@@ -61,8 +64,40 @@ def check(layer_path, limits_path, now=None):
             doc = json.load(fh) or {}
     except Exception as e:  # noqa: BLE001 - an unreadable layer is not fresh, it is unknown
         return False, '%s: unreadable (%s)' % (key, e)
-    stamp = str(doc.get('source_read_at') or doc.get('generated_at') or '')
-    if not stamp.strip() and isinstance(doc.get('competitions'), dict):
+    # Owner 2026-12-14 (parent 12:29 Cairo): this layer is judged on its rows, not on its root. A quiet night has no
+    # live window at all, and `data_as_of` on a quiet night is correctly hours old - a gate that stays red every quiet
+    # night is a gate people learn to skip. Zero live rows passes and says why; a row in a live window whose read is
+    # past the limit fails, and that is the only thing the number is for.
+    if 'rows_live' not in doc and key == 'match_live.json':
+        # Owner 2026-12-14 (parent 12:29 Cairo): without rows_live this layer cannot be judged at all - a quiet night
+        # and a dead lane look the same, and the updated_at fallback would call a rebuilt-but-empty file young. That is
+        # not a quiet pass and not a false red: it names the writer's fix (scripts/live_from_lane.py publishes
+        # rows_live, data_as_of and a per-row availability) and clears itself the first time that writer runs.
+        return False, ('%s: the writer does not publish rows_live yet, so a quiet night and a dead lane look the same '
+                       'and the root age means nothing - scripts/live_from_lane.py publishes rows_live, data_as_of and '
+                       'a per-row availability; this layer is unjudgeable until it does' % key)
+    if 'rows_live' in doc:
+        root = str(doc.get('data_as_of') or '')
+        try:
+            root_at = dt.datetime.strptime(root[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+            root_age = '%.1f hours old' % ((now - root_at).total_seconds() / 3600.0)
+        except ValueError:
+            root_age = 'absent or unreadable'
+        try:
+            live_rows = int(doc.get('rows_live') or 0)
+        except (TypeError, ValueError):
+            live_rows = 0
+        if live_rows == 0:
+            return True, ('%s: no live window (rows_live 0), so no row in it claims to be current; data_as_of %s, %s '
+                          '- the root is printed, not judged' % (key, root or 'absent', root_age))
+        if not root.strip():
+            return False, ('%s: %d live row(s) and no data_as_of - a live window with no read clock is not fresh'
+                           % (key, live_rows))
+        stamp = root
+        fallback = ''
+    else:
+        stamp = str(doc.get('source_read_at') or doc.get('generated_at') or '')
+    if 'rows_live' not in doc and not stamp.strip() and isinstance(doc.get('competitions'), dict):
         # competition_standings.json: updated_at is a content stamp and does not move when nothing changed, so the
         # read time is the newest per-competition fetched_at (2026-12-08, parent: it sat dead for six hours behind a
         # green gate because the gate judged shape, not age).
@@ -70,8 +105,9 @@ def check(layer_path, limits_path, now=None):
                     default='')
     # `updated_at` is the last resort and says so in the message: it moves when the file is written, not when the
     # source was read, so it can make a lane that rebuilds stale data look young. It is never the primary stamp.
-    fallback = ''
-    if not stamp.strip() and str(doc.get('updated_at') or '').strip():
+    if 'rows_live' not in doc:
+        fallback = ''
+    if 'rows_live' not in doc and not stamp.strip() and str(doc.get('updated_at') or '').strip():
         stamp = str(doc['updated_at'])
         fallback = (' [fallback stamp: updated_at, which moves when this file is written, not when its source was '
                     'read - the layer should write source_read_at]')

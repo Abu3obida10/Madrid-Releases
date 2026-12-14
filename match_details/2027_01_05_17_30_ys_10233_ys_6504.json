@@ -67,21 +67,6 @@
     "avg_age": 24.5,
     "market_value_total": 173761836
    },
-   "next_match": {
-    "date": "2026-12-14T17:30:00.000Z",
-    "competition": "Serie A",
-    "home": "Atalanta",
-    "away": "Genoa",
-    "is_home": false,
-    "match_url": "not_permitted_source",
-    "value_source_banned_was": {
-     "was": "/matches/atalanta-vs-genoa/2wqssb#5749780",
-     "host_removed": true,
-     "reason": "banned_domain",
-     "at": "2026-12-13T01:26:11Z"
-    },
-    "value_source_banned_host": "www.fotmob.com"
-   },
    "crest": "https://imgs.ysscores.com/teams/150/1891690283004.png",
    "provenance": {
     "name_latin": {
@@ -192,18 +177,6 @@
      },
      "value_source_banned_host": "www.fotmob.com"
     },
-    "next_match": {
-     "source": "team_blocks/<team id>.json (FotMob team page)",
-     "source_url": "not_permitted_source",
-     "read_at_utc": "2026-12-06T21:23:08Z",
-     "value_source_banned_was": {
-      "was": "/teams/10233/overview",
-      "host_removed": true,
-      "reason": "banned_domain",
-      "at": "2026-12-13T01:26:11Z"
-     },
-     "value_source_banned_host": "www.fotmob.com"
-    },
     "crest": {
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
@@ -279,7 +252,8 @@
     "derived": true
    },
    "city_ar": "جنوة",
-   "city_ar_source": "source"
+   "city_ar_source": "source",
+   "next_match_absent": "kickoff_passed"
   },
   "away": {
    "name_latin": "Monza",
@@ -822,7 +796,7 @@
      "source": "365scores game endpoint",
      "key": 4732568,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4732568",
-     "read_at_utc": "2026-12-14T17:22:57Z",
+     "read_at_utc": "2026-12-14T17:31:52Z",
      "had": false
     }
    ],
@@ -860,7 +834,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-14T17:23:12Z",
+ "written_at": "2026-12-14T17:32:17Z",
  "round": {
   "value": "الجولة 18",
   "source": "365scores game endpoint",
@@ -926,7 +900,13 @@
   "players.away.numbers_absent": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "players.home.numbers_absent": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (365 page) do not state lineups at all"
+  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (365 page) do not state lineups at all",
+  "teams.home.next_match.away": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.competition": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.date": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.home": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.is_home": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.match_url": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
  },
  "coaches": {
   "home": {
@@ -1092,7 +1072,7 @@
    "value_source_banned_host": "www.fotmob.com"
   }
  },
- "value_changed_at": "2026-12-14T17:23:12Z",
+ "value_changed_at": "2026-12-14T17:32:17Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -1514,6 +1494,15 @@
   "predicted": {
    "absent": "not_enough_lineups",
    "note": "a predicted XI needs 3 lineups for the same club; measured 2026-12-14: 222 clubs carry one and none carries three"
+  }
+ },
+ "stopped": {
+  "fields": [
+   "teams.home.next_match.is_home"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
   }
  }
 }

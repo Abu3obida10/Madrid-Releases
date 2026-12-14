@@ -461,7 +461,12 @@ function __detailRampGap(dr,now){
 }
 function __detailGap(liveN,favLive){
   if(favLive) return 10000;
-  return Math.max(10000,Math.max(1,liveN|0)*10000);
+  /* 2026-12-14 (parent 15:28 Cairo): measured on the two live rows, reads were 50.0 s apart with a 150 s gap -
+     the cycle was 20 s and one row is read per cycle, so per-row was gap x liveN. The target is under 30 s per
+     row, so the cycle is now 27 s / liveN with a 9 s floor: 27 s at one row, 13.5 s at two, 9 s at three, which
+     is 400 reads an hour at three rows - the ceiling is exactly what binds above three, not the rotation. */
+  const n=Math.max(1,liveN|0);
+  return Math.max(9000,Math.min(30000,Math.round(27000/n)));
 }
 function __pinGate(rows,pinEv){
   const dropped=[];
@@ -526,8 +531,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T13:21Z#ee37c245#68a3bb367#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='ee37c245';
+const BUILD='2026-12-14T13:29Z#f0479b26#1a3418199#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='f0479b26';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -

@@ -302,7 +302,11 @@ jobs:
             if [ ! -f /tmp/names_built ]; then
               git checkout -q -- player_names_ar.json 2>/dev/null || true
             fi
-            git add -A
+            # Parent 2026-12-14: `git add -A` staged state.json, which scripts/make_state.py writes and other lanes
+            # write too. Every rebase onto the moving main then conflicted on state.json, the lane refused to push
+            # five times, and the two competition files stayed unpublished for sixteen hours. The commit carries the
+            # files this lane builds, by name; a generated file more than one lane writes does not ride in it.
+            git add -- $BUILT
             if git diff --cached --quiet; then
               # 2026-12-11 (parent): "nothing staged" is not "nothing to publish". After a lost rebase the reset
               # drops every built file this job did not copy back, nothing is staged, and this branch reported
@@ -325,7 +329,7 @@ jobs:
               exit 0
             fi
           done
-          echo "::error::refresh-competition-tables lost five races on main; the tables were built but not published"
+          echo "::error::refresh-competition-tables could not publish: the rebase onto main failed on every attempt (a content conflict, not a lost race); the tables were built but not published"
           exit 1
 
       - name: Fail the run when a file was refused

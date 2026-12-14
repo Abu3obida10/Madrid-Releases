@@ -534,8 +534,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T13:38Z#7fe7aec7#35ce96ef4#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='7fe7aec7';
+const BUILD='2026-12-14T13:46Z#69a115ed#973638d06#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='69a115ed';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -1510,7 +1510,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         // deleted - the score it holds was right when it was taken - but the row says it is not confirmed.
         if(!dg){ st.pinEv[dk]={game:+did,ok:'unverified',why:'game_not_in_feed',source:'dyn',conf:'stale_pin',feed_has_game:false,pool:games.length,verdict_at:new Date(now).toISOString()}; stalePins++; continue; }
         const dev=teamEvidence({key:dk},dg);
-        if(dev.ok) continue;
+        /* 2026-12-14 (parent 15:44 Cairo): the success path never wrote its verdict. When both team ids matched, this
+           loop `continue`d and left whatever verdict was already there - so the Al Ahly fixture kept
+           game_not_in_feed after its game entered the pool and its ids matched (measured 13:45:21Z: pool_has true,
+           dyn_has 4804786, map365 set, verdict still game_not_in_feed). A verdict has to be written on every pass,
+           including the pass that succeeds. */
+        if(dev.ok){ st.pinEv[dk]={game:+did,ok:'verified',source:'dyn',conf:'both',feed_has_game:true,pool:games.length,verdict_at:new Date(now).toISOString()}; continue; }
         if(dev.why==='one_team_id'){ st.pinEv[dk]={game:+did,ok:'unverified',why:'one_team_id',source:'dyn',conf:'one',feed_has_game:true,pool:games.length,verdict_at:new Date(now).toISOString()}; continue; }
         delete st.dyn[dk]; if(String(MAP365[did])===String(dk)) delete MAP365[did]; delete st.pinEv[dk]; REV=null; dynRefused++;
         if(ev.length<20) ev.push({key:dk,rejected:+did,why:'dyn_'+dev.why});

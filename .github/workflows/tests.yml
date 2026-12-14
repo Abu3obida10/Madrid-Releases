@@ -129,7 +129,7 @@ jobs:
           echo "screen: result"
           for f in src/launcher/build/test-results/testDebugUnitTest/*SmokeEveryScreenTest.xml; do
             [ -f "$f" ] || continue
-            awk -F'"' '/<testcase /{ if ($0 ~ /\/>$/) print "screen " $2 " opened"; else print "screen " $2 " RED" } /<(failure|error) message=/{ print "reason: " substr($0,1,200) }' "$f"
+            awk -F'"' '/<testcase /{ if ($0 ~ /\/>$/) print "screen " $2 " opened"; else if ($0 ~ /<skipped/) print "screen " $2 " SKIPPED"; else print "screen " $2 " RED" } /<(failure|error) message=/{ print "reason: " substr($0,1,200) }' "$f"
           done
 
       # The path the harness actually wrote to, whatever it turned out to be.

@@ -47,8 +47,12 @@ on:
       - 'club_profile/**'
       - '.stats_cache/**'
       - 'docs/**'
+  # Owner 2026-12-14 (parent): "و`schedule` كل ٣٠ دقيقة بدل ٦ ساعات كشبكة أمان للدفعات اللي بتحصل من مسارات تانية.
+  # متخليهاش ٦ ساعات." Six hours is long enough for a red guard to live half a day, and the lane pushes start no
+  # workflow, so this schedule is the only repeating coverage the lane pushes have. The gate itself now runs inside
+  # the centre lane before its commit; this is the net underneath it, not the gate.
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 concurrency:

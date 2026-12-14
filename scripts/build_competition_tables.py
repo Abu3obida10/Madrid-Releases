@@ -3582,6 +3582,30 @@ def hold_shorter_forms(doc, on_disk):
     return held
 
 
+def shorter_lists(on_disk, doc):
+    """The entries whose list got shorter, by key, with both lengths.
+
+    Parent 2026-12-14: the refusal said `22 -> 14` and named nothing, so nobody reading the log could tell which
+    competition lost its members. A guard that reports a number without a place stops a build and blocks the
+    question it exists to ask.
+    """
+    out = []
+    if not isinstance(on_disk, dict) or not isinstance(doc, dict):
+        return out
+    before = on_disk.get('competitions') or {}
+    after = doc.get('competitions') or {}
+    for key, old in before.items():
+        new = after.get(key)
+        if not isinstance(old, dict) or not isinstance(new, dict):
+            continue
+        for field in ('scorers', 'assists', 'tables', 'rows'):
+            a = old.get(field)
+            b = new.get(field)
+            if isinstance(a, list) and isinstance(b, list) and len(b) < len(a):
+                out.append((key, field, len(a), len(b)))
+    return sorted(out)
+
+
 def write(path, doc, guard=True):
     # 2026-12-13 (parent): every file this script publishes is read by the app, and the app measures its age by
     # generated_utc. The stamp is written here, once, for every output rather than beside each json.dump.
@@ -3711,6 +3735,12 @@ def write(path, doc, guard=True):
                       '%d by a retired churn record, %d by a retired conflict record'
                       % (data_before, data_after, churn_leaves_allowed, churn_records_retired,
                          conflicts_retired))
+                _short = shorter_lists(on_disk, doc)
+                if _short:
+                    for _key, _field, _a, _b in _short[:20]:
+                        print('  SHORTER %s: %s %d -> %d (-%d)' % (_key, _field, _a, _b, _a - _b))
+                else:
+                    print('  SHORTER: no entry list shrank - the loss is inside an entry, not in a list length')
                 name_undeclared(_drops)
                 record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
                 return False

@@ -271,6 +271,13 @@ jobs:
             # lane rewrites is not this lane's to publish, and a commit that always conflicts is a publish that
             # never happens. The layer files this lane exists to publish stay in.
             git add -A -- . ':(exclude)match_channels.json' ':(exclude)state.json' ':(exclude)match_satellite_verified.json' ':(exclude)health/write_attempts/match_satellite_verified.json'
+            # 2026-12-14 (parent 02:55 Cairo): excluding them from the commit left them dirty, and push.sh refuses to
+            # push a tree with uncommitted changes - measured on run 401 at 00:52:06Z: "refusing to push: uncommitted:
+            # health/write_attempts/match_satellite_verified.json match_channels.json match_satellite_verified.json
+            # state.json", on all four attempts. The writers rebuild match_channels.json inside every retry, so the
+            # single checkout before the loop could not hold. They are put back to the committed copy here, after the
+            # staging, so the tree carries exactly what this lane publishes and nothing else.
+            git checkout -- match_channels.json state.json match_satellite_verified.json health/write_attempts/match_satellite_verified.json
             # 2026-12-11: the merge log reached main twice recording a file the commit did not carry. The log and
             # the file it describes go in together or the run goes red before the push.
             # 2026-12-12 (parent): the line above excludes match_channels.json on purpose (one publisher), and this

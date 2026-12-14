@@ -1656,8 +1656,17 @@ def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN):
 # 121 for seven days. A stamp that says "today" over a week-old row is worse than the stale row itself: a stale
 # number invites a check, a false stamp stops one. Two facts, two fields - `read_at_utc` on the row is when that row
 # was last read, and `rows_read_at_range` on the file is the oldest and newest of them.
-FRESH_STALE_AFTER_H = 24
+# Owner 2026-12-14 (parent 12:26 Cairo): a file called live that calls itself fresh for 24 hours is the defect, not a
+# safety margin. The line between live and not live is 60 minutes - the same hour the worker's own live claim uses -
+# and `stale_after_h` stays published for readers that already read it, at the same 60 minutes.
+FRESH_STALE_AFTER_MIN = 60
+FRESH_STALE_AFTER_H = FRESH_STALE_AFTER_MIN / 60.0
+NOT_AVAILABLE_AR = 'مش متاحة'
 FRESH_UPCOMING = ('scheduled', 'not_started', 'notstarted', 'pre_match', 'upcoming')
+# The two words a row is sorted by before the 60-minute rule can mean anything: a live window has a clock, a result
+# has a date. Neither list is a source's vocabulary - they are the words this repo already publishes in `status`.
+LIVE_WORDS = ('LIVE', 'HT', '1H', '2H', 'ET', 'P', 'LIVE_1H', 'LIVE_2H')
+FINISHED_WORDS = ('FT', 'AET', 'PEN', 'FINISHED', 'AWARDED', 'ABANDONED', 'CANCELLED', 'POSTPONED')
 
 
 def _fresh_parse(value):
@@ -1718,6 +1727,74 @@ def mark_freshness(row, now_iso, stale_after_h=FRESH_STALE_AFTER_H):
         row.pop('kickoff_passed', None)
     return marks
 
+
+
+def _live_window(row, now):
+    """Is this row a match that should be being played right now, and is that why a reader expects a current number?
+
+    Owner 2026-12-14 (parent 12:27 Cairo): the 60-minute rule is not a rule about every row. A finished match's score
+    is a historical fact and its age is part of it; a row inside a live window is a claim that something is happening
+    now, and that claim expires in an hour. One threshold over every row would either age out history or keep calling
+    a silent live row current.
+    """
+    if now is None:
+        return False
+    st = str(row.get('status') or row.get('match_status') or '').strip().upper()
+    if st in FINISHED_WORDS:
+        return False
+    if st in LIVE_WORDS:
+        return True
+    ko = _fresh_parse(row.get('kickoff_utc'))
+    return ko is not None and ko <= now
+
+
+def stamp_availability(live, now_iso):
+    """Write `data_as_of` and one availability per row: a live window expires in 60 minutes, a result does not.
+
+    Measured 2026-12-14 10:26Z on the served match_live.json: 436 rows, 383 carrying a read clock, 382 of those 383
+    read more than 60 minutes before the serve; the newest read was 02:29:42Z and the document carried no `data_as_of`
+    at all. What it did carry was `source_read_ok` - "the last attempt to read the source succeeded" - and a
+    `stale_after_h` of 24, so nothing in it could tell a reader which numbers were current and which were history.
+    """
+    now = _fresh_parse(now_iso)
+    rows = live.get('rows') or []
+    newest = None
+    for r in rows:
+        t = _fresh_parse((r or {}).get('read_at_utc'))
+        if t is not None and (newest is None or t > newest):
+            newest = t
+    counts = {'live': 0, 'not_available': 0, 'finished': 0, 'upcoming': 0}
+    for r in rows:
+        t = _fresh_parse((r or {}).get('read_at_utc'))
+        age_min = None if (t is None or now is None) else int((now - t).total_seconds() // 60)
+        if _live_window(r, now):
+            if age_min is None:
+                r['availability'] = {'state': 'not_available', 'ar': NOT_AVAILABLE_AR,
+                                     'reason': 'no_read_clock', 'read_age_min': None}
+            elif age_min > FRESH_STALE_AFTER_MIN:
+                r['availability'] = {'state': 'not_available', 'ar': NOT_AVAILABLE_AR,
+                                     'reason': 'no_read_in_%d_min' % FRESH_STALE_AFTER_MIN, 'read_age_min': age_min}
+            else:
+                r['availability'] = {'state': 'live', 'ar': 'متاحة', 'reason': None, 'read_age_min': age_min}
+        else:
+            st = str(r.get('status') or r.get('match_status') or '').strip().upper()
+            if st in FINISHED_WORDS:
+                r['availability'] = {'state': 'finished', 'ar': 'نتيجة نهائية', 'reason': None,
+                                     'read_age_min': age_min, 'as_of': r.get('score_as_of_utc')}
+            else:
+                r['availability'] = {'state': 'upcoming', 'ar': 'لسه ما بدأتش', 'reason': None,
+                                     'read_age_min': age_min}
+        counts[r['availability']['state']] = counts.get(r['availability']['state'], 0) + 1
+    live['data_as_of'] = newest.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if newest else None
+    live['data_age_s'] = None if (newest is None or now is None) else int((now - newest).total_seconds())
+    live['stale_after_min'] = FRESH_STALE_AFTER_MIN
+    live['rows_live'] = counts['live']
+    live['rows_not_available'] = counts['not_available']
+    live['rows_finished'] = counts['finished']
+    live['rows_upcoming'] = counts['upcoming']
+    print('availability: %d live | %d not available | %d finished | %d upcoming | data_as_of %s'
+          % (counts['live'], counts['not_available'], counts['finished'], counts['upcoming'], live['data_as_of']))
+    return live
 
 
 def _repo_root():
@@ -1941,6 +2018,9 @@ def main():
         live.setdefault('rows', []).extend(_missing_upcoming)
         live['rows_restored_upcoming'] = len(_missing_upcoming)
         print('net: %d upcoming row(s) a rule removed were put back before the write' % len(_missing_upcoming))
+    # Owner 2026-12-14 (parent 12:26 Cairo): the last thing before the write, so a row that reached the file by any
+    # path carries an availability measured from its own read clock, and the header carries the newest read it holds.
+    stamp_availability(live, now)
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

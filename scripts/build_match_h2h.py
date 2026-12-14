@@ -49,6 +49,9 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_match_h2h_ar import MAP as LEAGUE_AR  # noqa: E402
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import name_corrections  # noqa: E402  the Arabic name table and the rule that applies it
+import team_display_names  # noqa: E402  the age marker a youth fixture draws, derived from its competition
+import team_names  # noqa: E402  the decided Arabic name per team id, data/team_names.json
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = 'match_h2h.json'
@@ -500,7 +503,75 @@ def budget_seconds(cap, env=None, clock=None):
     return max(0, min(cap, left))
 
 
+def apply_decided_names(fixtures):
+    """Every meeting row takes the name this repo decided for its team id, and the correction table's spelling.
+
+    Measured on the served file 2026-12-14: 45 team ids printed 909 times under a name `data/team_names.json`
+    decided against - «فرايبورغ» for 8358 where the table says «فرايبورج», «مان سيتي» for 8456 where it says
+    «مانشستر سيتي», «دورتموند» for 9789. This builder read `crests_by_id.json` and `team_crests.json` and nothing
+    else, so the decision reached the centre, the channels file and the numbers file and stopped at the head to
+    head - one club, two names, depending on which file drew the row.
+
+    The id is already on every meeting row, so no name is matched to a club here: the decision is read by id. The
+    correction table runs first and the decided name second, the same order the centre applies them, so a decision
+    is never overruled by a correction written for the spelling it replaced. The age marker on a youth fixture is
+    derived from the row's own competition, exactly as `team_display_names` derives it on the centre, and a name
+    that already carries it is left alone.
+    """
+    decided = team_names.load()
+    rows = [m for v in fixtures or [] for m in (v.get('matches') or []) if isinstance(m, dict)]
+    corrected = name_corrections.apply(rows)
+    renamed = 0
+    for m in rows:
+        for side, name_key in (('home_id', 'home_ar'), ('away_id', 'away_ar')):
+            want = (decided.get(str(m.get(side) or '')) or {}).get('name')
+            cur = m.get(name_key)
+            if not want or cur == want:
+                continue
+            m[name_key + '_renamed_from'] = cur
+            m[name_key] = want
+            m[name_key + '_source'] = 'team_names'
+            renamed += 1
+    marked = 0
+    for v in fixtures or []:
+        for m in v.get('matches') or []:
+            if not isinstance(m, dict):
+                continue
+            marker = team_display_names.age_marker(m.get('league_ar'))
+            if not marker:
+                continue
+            for name_key in ('home_ar', 'away_ar'):
+                cur = m.get(name_key)
+                if not isinstance(cur, str) or not cur.strip():
+                    continue
+                if team_display_names.age_marker(cur) == marker:
+                    continue
+                m[name_key] = (cur.rstrip() + ' ' + marker).strip()
+                m[name_key + '_age_marker'] = marker
+                marked += 1
+    return {'rows': len(rows), 'corrected': corrected, 'renamed': renamed, 'age_marked': marked}
+
+
 def main():
+    if '--names-only' in sys.argv:
+        # The names are a decision, not a read: this mode re-applies them to the file on disk without touching the
+        # network, so a decision that landed after the last fetch reaches the served rows on the next run instead of
+        # waiting for each fixture to be read again.
+        doc = load(OUT) or {}
+        report = apply_decided_names(doc.get('fixtures') or [])
+        doc['note'] = NOTE
+        doc['updated_at'] = now()
+        # the read clock is not touched: no page was fetched, and `generated_utc` is what the app measures this
+        # file's age by. A name decision is not a read, and stamping one as a read would make stale meetings look
+        # fresh. The pass says when it ran in its own field instead.
+        doc['names_applied_at'] = doc['updated_at']
+        if '--write' in sys.argv:
+            with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False, indent=1)
+            print('named %s (%d row(s), %d renamed, %d corrected, %d age-marked)'
+                  % (OUT, report['rows'], report['renamed'], report['corrected'], report['age_marked']))
+        print(json.dumps(report, ensure_ascii=False))
+        return
     if '--recount' in sys.argv:
         doc = load(OUT) or {}
         old = doc.get('counts') or {}
@@ -760,9 +831,14 @@ def main():
                     _filled += 1
     if _filled:
         print('H2H_NAMES filled %d side(s) from the team tables' % _filled)
+    # the decision reaches every row, not only the side that had no name at all
+    _decided = apply_decided_names(fixtures)
+    if _decided['renamed'] or _decided['corrected'] or _decided['age_marked']:
+        print('H2H_NAMES decided %s' % json.dumps(_decided, ensure_ascii=False))
     fixtures = entries_say_how_many(fixtures)
     fixtures.sort(key=lambda v: (v.get('match_key') or ''))
     counts = file_counts(fixtures, unkeyed, counts)
+    counts['names'] = _decided
     counts['fixtures_with_meetings_before'] = meetings_before
     counts['fixtures_with_meetings_after'] = counts['fixtures_with_rows']
     print('H2H_MEETINGS fixtures_with_meetings before=%d after=%d'

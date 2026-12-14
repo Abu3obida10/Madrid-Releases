@@ -37,6 +37,7 @@ import apply_follow_flags  # the follow flag and its stamp, one owner for the ru
 import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
+import person_name  # one matcher for a person's name, shared with the details lane
 import publish_guard  # a claim may not cite a page the owner forbids, and the row says what it held
 import strip_banned_residue  # 2026-12-13 (owner): a placeholder row does not name the host it lost
 import team_names  # one name per team id, decided once
@@ -4952,27 +4953,14 @@ def settle_commentator_spelling(rows, reviewed_at, spellings=None):
 FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
 SOURCE_PAGE_READS = os.path.join(ROOT, 'data', 'source_page_reads.json')
 
-# The letters two sites spell the same name with. `جواد بدة` and `جواد بده`,
-# `عبدالله` and `عبد الله`, `المبروكي` and `مبروكي` are one man written twice, and calling them a disagreement
-# would put a conflict on the card that no reader could ever resolve.
-_NAME_FOLD = {'\u0623': '\u0627', '\u0625': '\u0627', '\u0622': '\u0627', '\u0629': '\u0647',
-              '\u0649': '\u064a', '\u0624': '\u0648', '\u0626': '\u064a', '\u0671': '\u0627'}
-
-
 def fold_person_name(name):
     """The comparison form of a person's name: diacritics, the space and the article are not the man.
 
-    A leading `ال` is dropped only where it is the article: the word itself is `الله`, and stripping it turned
-    `عبدالله الغامدي` and `عبد الله الغامدي` into two different people on the first run of this rule.
+    The rule itself lives in `person_name.person_key`, because this lane and the details lane each had their own
+    copy of it and answered differently for the same pair of names (2026-12-10). This name stays so the nine call
+    sites below read as the question they ask; the answer comes from one place.
     """
-    s = re.sub('[\u064B-\u0652\u0640]', '', (name or ''))
-    s = ''.join(_NAME_FOLD.get(c, c) for c in s)
-    out = []
-    for t in s.split():
-        if t.startswith('\u0627\u0644') and len(t) >= 5 and len(t) - 2 >= 3:
-            t = t[2:]
-        out.append(t)
-    return ''.join(out)
+    return person_name.person_key(name)
 
 
 def load_filgoal_pages():

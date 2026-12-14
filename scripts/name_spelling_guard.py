@@ -56,8 +56,8 @@ def decisions(root=None):
     return out
 
 
-def team_spellings(table, centre, channels):
-    """{team id: {spelling: where it was printed}} across the three files that print a team name."""
+def team_spellings(table, centre, channels, h2h=None, numbers=None):
+    """{team id: {spelling: where it was printed}} across the files that print a team name."""
     seen = {}
     for t in (table or {}).get('tables') or []:
         for r in t.get('rows') or []:
@@ -76,6 +76,25 @@ def team_spellings(table, centre, channels):
         for tid, name in ((parts[2], m.get('home_name_ar')), (parts[3], m.get('away_name_ar'))):
             if tid.startswith('ys:') and name:
                 seen.setdefault(tid[3:], {}).setdefault(name, 'match_channels.json')
+    # 2026-12-14: the head-to-head file and the team-numbers file print a team name on every meeting row and
+    # neither was read here. Measured on the served files that day: 45 team ids printed 909 times under a name
+    # data/team_names.json had decided against, and the guard that exists to find exactly that reported the three
+    # files it knew about and nothing else. Both read by id, so no name is matched to a club.
+    for f in (h2h or {}).get('fixtures') or []:
+        for m in f.get('matches') or []:
+            if not isinstance(m, dict):
+                continue
+            for idf, nmf in (('home_id', 'home_ar'), ('away_id', 'away_ar')):
+                tid, name = m.get(idf), m.get(nmf)
+                if tid and name:
+                    seen.setdefault(str(tid), {}).setdefault(name, 'match_h2h.json')
+    for m in (numbers or {}).get('matches') or []:
+        parts = str(m.get('match_key') or '').split('|')
+        if len(parts) != 4:
+            continue
+        for tid, name in ((parts[2], m.get('home_ar')), (parts[3], m.get('away_ar'))):
+            if tid.startswith('ys:') and name:
+                seen.setdefault(tid[3:], {}).setdefault(name, 'match_team_numbers.json')
     return seen
 
 
@@ -103,6 +122,7 @@ def audit(root=None):
     """
     table, centre, channels = (_load('match_table.json', root), _load('match_center.json', root),
                                _load('match_channels.json', root))
+    h2h, numbers = _load('match_h2h.json', root), _load('match_team_numbers.json', root)
     canon_map = _load('competition_ids_canonical_map.json', root)
     decided = decisions(root)
     out = []
@@ -117,7 +137,7 @@ def audit(root=None):
         cid = str(r.get('competition_id') or r.get('c365_id') or '')
         if cid:
             aliases[cid] = set(r.get('spellings') or [])
-    team_seen = team_spellings(table, centre, channels)
+    team_seen = team_spellings(table, centre, channels, h2h, numbers)
     for kind, seen, decisions_for in (('team', team_seen, decided),
                                       ('competition', competition_spellings(canon_map), comp_decided)):
         for tid, spellings in sorted(seen.items()):
@@ -187,6 +207,7 @@ def main(argv):
     # so a file that prints a name another file printed first would read as printing nothing at all.
     per_file = {}
     table, centre, channels = _load('match_table.json'), _load('match_center.json'), _load('match_channels.json')
+    h2h, numbers = _load('match_h2h.json'), _load('match_team_numbers.json')
     rows_by_file = {
         'match_table.json': [(str(r.get('ys_team_id')), r.get('name_ar'))
                              for t in (table or {}).get('tables') or [] for r in t.get('rows') or []],
@@ -195,6 +216,12 @@ def main(argv):
         'match_channels.json': [(str((str(m.get('match_key') or '').split('|') + ['', '', '', ''])[i])[3:],
                                  m.get(nmf)) for m in (channels or {}).get('matches') or []
                                 for i, nmf in ((2, 'home_name_ar'), (3, 'away_name_ar'))],
+        'match_h2h.json': [(str(m.get(idf)), m.get(nmf)) for f in (h2h or {}).get('fixtures') or []
+                           for m in f.get('matches') or [] if isinstance(m, dict)
+                           for idf, nmf in (('home_id', 'home_ar'), ('away_id', 'away_ar'))],
+        'match_team_numbers.json': [(str((str(m.get('match_key') or '').split('|') + ['', '', '', ''])[i])[3:],
+                                     m.get(nmf)) for m in (numbers or {}).get('matches') or []
+                                    for i, nmf in ((2, 'home_ar'), (3, 'away_ar'))],
     }
     for where, pairs in rows_by_file.items():
         for tid, name in pairs:

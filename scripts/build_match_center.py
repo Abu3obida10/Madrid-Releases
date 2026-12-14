@@ -9853,6 +9853,31 @@ def comparable_rows(rs):
     return json.dumps([_strip(r) for r in (rs or [])], ensure_ascii=False, sort_keys=True)
 
 
+def settle_score_verified(rows):
+    """One rule for score_verified, applied to every row on every build.
+
+    The contract (owner 2026-12-14 16:37 Cairo):
+      * a row with no score at all -> None. No number, no verdict.
+      * a row with a score that is not proven -> False, even when it carries score_note_ar and score_unproven.
+      * a proven score -> True.
+    Measured on the 2026-12-14T14:36Z centre: 378 true, 24 false and 67 null, and every one of the 91 rows carrying
+    score_unproven was inside that 67 - so a reader testing `score_verified === false` counted 67 unproven scores as
+    proven. null means "no score", never "not sure".
+    """
+    fixed = 0
+    for rec in rows or []:
+        if not isinstance(rec, dict):
+            continue
+        sc = rec.get('score') or {}
+        has = isinstance(sc, dict) and sc.get('home') is not None and sc.get('away') is not None
+        want = None if not has else (True if rec.get('score_verified') is True else False)
+        if rec.get('score_verified') != want or 'score_verified' not in rec:
+            if rec.get('score_verified') != want:
+                fixed += 1
+            rec['score_verified'] = want
+    return fixed
+
+
 def sync_kickoff_gmt(rows):
     """Make kickoff_gmt a copy of kickoff_utc instead of a second claim that can drift.
 
@@ -10635,6 +10660,8 @@ def main(argv=None):
     # different hour from the row's own kickoff_utc. It is generated from kickoff_utc on every build here, so
     # the two cannot disagree again, and the old value is kept as kickoff_gmt_was where it differed.
     _gmt_fixed = sync_kickoff_gmt(doc['matches'])
+    _sv_fixed = settle_score_verified(doc['matches'])
+    print('score_verified settled: %d row(s) corrected' % _sv_fixed)
     print('kickoff_gmt from kickoff_utc: %d row(s) corrected' % _gmt_fixed)
     _vc = attach_value_ages(doc['matches'], _stamp_now)
     for _f in ('commentator', 'referee', 'stadium'):

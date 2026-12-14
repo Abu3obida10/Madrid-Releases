@@ -1397,14 +1397,23 @@ def score_from_the_goals(doc, centre_row):
     home = sum(1 for x in sides if x == 'home')
     away = sum(1 for x in sides if x == 'away')
     known = None
+    known_from = None
     if isinstance(centre_row, dict):
-        _was = centre_row.get('score_was')
-        if isinstance(_was, dict) and _was.get('home') is not None and _was.get('away') is not None:
-            known = (_was.get('home'), _was.get('away'))
+        # `score_was` is null whenever the score did not move (owner 2026-12-15 01:31 Cairo), so a null here no
+        # longer means "the centre has no score": fall back to the score the row publishes. Before this fallback a
+        # row with an unchanged score read as "states no score" and its goal list was published as the only score.
+        for _field in ('score_was', 'score'):
+            _v = centre_row.get(_field)
+            if isinstance(_v, dict) and _v.get('home') is not None and _v.get('away') is not None:
+                known = (_v.get('home'), _v.get('away'))
+                known_from = _field
+                break
     if known is not None and tuple(known) != (home, away):
-        absent['score'] = ('the goal list this document publishes names %d-%d and the score the centre last held '
+        absent['score'] = ('the goal list this document publishes names %d-%d and the score the centre %s '
                            'for this fixture is %d-%d, so the list is missing goals and no score is read from it'
-                           % (home, away, known[0], known[1]))
+                           % (home, away,
+                              'last held' if known_from == 'score_was' else 'publishes',
+                              known[0], known[1]))
         absent['score_state'] = 'from_goals_incomplete'
         return 'incomplete'
     if not counted and known is None:
@@ -1418,7 +1427,9 @@ def score_from_the_goals(doc, centre_row):
                     'source': 'the goal list this document publishes',
                     'side_basis': "each goal row's own side",
                     'reason': ('the row this document is published under states no score, and its own goal list '
-                               'names %d-%d' % (home, away))}
+                               'names %d-%d' % (home, away) if known is None else
+                               ('the goal list this document publishes names %d-%d, the same numbers the centre '
+                                'publishes for this fixture' % (home, away)))}
     if ignored:
         doc['score']['score_ignored_types'] = ignored
     absent.pop('score', None)

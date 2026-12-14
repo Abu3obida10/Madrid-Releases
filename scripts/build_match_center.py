@@ -10095,6 +10095,40 @@ def settle_score_verified(rows):
     return fixed
 
 
+def clear_a_score_that_did_not_change(rows):
+    """`score_was` says the score moved. When it did not move, it is a lie on the row.
+
+    Owner 2026-12-15 01:31 Cairo: a `score_was` that equals the published `score` reads to the app as "the score
+    changed", so the row shakes and looks updated when nothing happened. Measured on the 2026-12-14T23:22:21Z
+    centre with jq over the key: 61 rows carried `score_was` and 59 of them held the same numbers as `score`
+    (only 2 rows, `2026-12-13|16:15|ys:9851|ys:9829` and `2026-12-13|16:00|ys:6585|ys:5936`, record a real move).
+
+    The rule: `score_was` is null unless it differs from `score`. Nothing here writes `score`, and nothing here
+    touches `score_note_ar` - that is a different mark with its own meaning.
+    """
+    cleared = 0
+    kept = 0
+    for rec in rows or []:
+        if not isinstance(rec, dict) or rec.get('score_was') is None:
+            continue
+        was = rec.get('score_was')
+        sc = rec.get('score') or {}
+        if not isinstance(was, dict) or not isinstance(sc, dict):
+            continue
+        if was.get('home') is None or was.get('away') is None:
+            continue
+        if sc.get('home') is None or sc.get('away') is None:
+            # No published score to compare against: leave the record alone rather than call it a non-move.
+            kept += 1
+            continue
+        if was.get('home') == sc.get('home') and was.get('away') == sc.get('away'):
+            rec['score_was'] = None
+            cleared += 1
+        else:
+            kept += 1
+    return cleared, kept
+
+
 def sync_kickoff_gmt(rows):
     """Make kickoff_gmt a copy of kickoff_utc instead of a second claim that can drift.
 
@@ -11112,6 +11146,13 @@ def main(argv=None):
         doc['last_read_at'] = LAST_READ_AT
     else:
         print('::warning:: match_center.json is being written with no read stamp: this build read no source over HTTP')
+    # The lock at the end of the path, immediately before the write: a `score_was` that equals `score` is not a move,
+    # and the app reads it as one. Owner 2026-12-15 01:31 Cairo. Placed here, after every pass that can write
+    # `score`, so no earlier pass can put the stale mark back.
+    _sw_cleared, _sw_kept = clear_a_score_that_did_not_change(doc.get('matches') or [])
+    pass_order.ran('clear_a_score_that_did_not_change', reads_computed=('score',), writes=('score_was',))
+    print('score_was: %d row(s) cleared because the score did not move | %d kept with a real move'
+          % (_sw_cleared, _sw_kept))
     changed, marker = save_feed(CENTER, doc)
     _glyph = arabic_fields.normalise_arabic_letters(doc)
     print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'

@@ -2723,6 +2723,84 @@ def load_freq_index():
     return out
 
 
+ARABIC_RE = re.compile(r'[\u0600-\u06FF]')
+
+
+def settle_channel_entries(rows, freq_idx=None):
+    """One entry per channel and one line per satellite, on the row the app draws.
+
+    Owner 2026-12-14 (parent), reading the published centre on 2026-12-01|15:00|ys:687954|ys:205189: `channels[]`
+    carried «أون سبورت ماكس» with TWO lines on 7.0W (11977 and 12015) and the same channel again as «On Sport Max»
+    with no id - which is the "unknown satellite" line the screen drew. Measured on the 15:44:36Z centre: of 395 rows
+    carrying channels[], 87 repeated a channel, 80 carried a null channel_id somewhere, and 55 had two lines on one
+    position.
+
+    Three rules, the same three the registry already applies:
+      * a null channel_id is filled from the registry when the name resolves - the app cannot merge what has no id;
+      * entries that resolve to one channel_id are ONE entry, and the Arabic name is the one that stays;
+      * one line per (channel, position): confirmed first, then primary_line, then the registry's own order, and every
+        line that is dropped is named with its value and its source in `channels_lines_dropped`.
+    Nothing is invented: a line enters only from what the row already carries, and an entry with no id and no
+    resolvable name stays as it is, counted.
+    """
+    idx = freq_idx if freq_idx is not None else load_freq_index()
+    st = {'rows': 0, 'merged': 0, 'id_filled': 0, 'lines_dropped': 0, 'unresolved': 0, 'dropped': []}
+    for rec in rows or []:
+        chans = [c for c in (rec.get('channels') or []) if isinstance(c, dict)]
+        if not chans:
+            continue
+        st['rows'] += 1
+        for c in chans:
+            if not c.get('channel_id'):
+                hit = idx.get(norm(c.get('name'))) or idx.get(norm(str(c.get('name') or '').split(' ')[0]))
+                if hit and hit.get('channel_id'):
+                    c['channel_id'] = hit['channel_id']
+                    c['channel_id_source'] = 'registry name match'
+                    st['id_filled'] += 1
+        groups, order = {}, []
+        for c in chans:
+            key = c.get('channel_id') or ('name:' + norm(c.get('name')))
+            if key not in groups:
+                groups[key] = []
+                order.append(key)
+            groups[key].append(c)
+        merged = []
+        for key in order:
+            group = groups[key]
+            if len(group) > 1:
+                st['merged'] += len(group) - 1
+            winner = next((c for c in group if ARABIC_RE.search(str(c.get('name') or ''))), group[0])
+            lines = []
+            for c in group:
+                lines.extend([x for x in (c.get('satellites') or []) if isinstance(x, dict)])
+            by_pos, pos_order = {}, []
+            for ln in lines:
+                pos = (ln.get('position') or '').strip()
+                if pos not in by_pos:
+                    by_pos[pos] = []
+                    pos_order.append(pos)
+                by_pos[pos].append(ln)
+            kept = []
+            for pos in pos_order:
+                cands = by_pos[pos]
+                cands.sort(key=lambda l: (0 if (l.get('status') in ('confirmed', 'broadcaster_confirmed')) else 1,
+                                          0 if l.get('primary_line') else 1))
+                kept.append(cands[0])
+                for lost in cands[1:]:
+                    st['lines_dropped'] += 1
+                    st['dropped'].append({'match_key': rec.get('match_key'), 'channel': winner.get('name'),
+                                          'position': pos, 'dropped_mhz': lost.get('frequency_mhz'),
+                                          'kept_mhz': cands[0].get('frequency_mhz'),
+                                          'dropped_status': lost.get('status'),
+                                          'dropped_sources': lost.get('sources')})
+            winner['satellites'] = kept
+            merged.append(winner)
+        if not any(c.get('channel_id') for c in merged):
+            st['unresolved'] += 1
+        rec['channels'] = merged
+    return st
+
+
 def channels_for(rec, sat_by_ident, freq_idx):
     """The broadcasters this match carries, each with the transponders of its channel.
 
@@ -9040,6 +9118,14 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                 rec['channels'] = chans
             else:
                 rec.pop('channels', None)
+        # 2026-12-14 (parent): one entry per channel, one line per satellite, and no null id the app cannot merge.
+        _chan_settled = settle_channel_entries(out, freq_idx)
+        print('channels[] settled: %d row(s) | %d duplicate entr(y/ies) merged | %d id(s) filled from the registry | '
+              '%d line(s) dropped on one position | %d row(s) with no resolvable id'
+              % (_chan_settled['rows'], _chan_settled['merged'], _chan_settled['id_filled'],
+                 _chan_settled['lines_dropped'], _chan_settled['unresolved']))
+        doc['channels_lines_dropped'] = {'at': now_utc(), 'count': _chan_settled['lines_dropped'],
+                                         'rows': _chan_settled['dropped']}
         _bc_conflicts = guard_channels_array(out, prev_rows)
         # 2026-12-12 (parent): `channel_ar` is the field the card shows and `channels` is the list the same row
         # publishes, and nothing made the first follow the second. Measured on the served file at 16:09:55Z: 445 of

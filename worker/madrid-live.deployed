@@ -584,8 +584,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T20:49Z#23ade3ad#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='23ade3ad';
+const BUILD='2026-12-14T20:52Z#144a1458#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='144a1458';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1490,7 +1490,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*','x-derived':'worker-request-time','x-derive-ms':String(total),'x-overlay-touched':String(touched),'x-overlay-added':String(added)}});
   }
   newsOut(){ const st=this.st, WANT=60, MAXAGE=12*3600e3, now=Date.now(); const pool=(st.news||[]).filter(x=>{ const t=Date.parse(x.post_time_utc||''); return isFinite(t)&&now-t<=MAXAGE; }).sort((a,b)=>(Date.parse(b.post_time_utc||0)||0)-(Date.parse(a.post_time_utc||0)||0)); const out=[], cnt={}, ids=new Set(); const fill=(cap)=>{ for(const it of pool){ if(out.length>=WANT) break; if(ids.has(it.id)) continue; const c=it.channel||''; if((cnt[c]||0)>=cap) continue; cnt[c]=(cnt[c]||0)+1; ids.add(it.id); out.push(it); } }; fill(5); if(out.length<30) fill(8); if(out.length<20) fill(1e9); let ba=st.newsAt||0; if(!ba){ for(const x of (st.news||[])){ const t=Date.parse(x.first_seen_utc||''); if(isFinite(t)&&t>ba) ba=t; } } const built=ba?new Date(ba).toISOString():null; return {schema:1,generated_utc:built||new Date().toISOString(),built_at:built,read_at:new Date().toISOString(),items:out}; }
-  applyDyn(){ const st=this.st; if(st.dyn&&!this.dynApplied){ Object.assign(MAP365,Object.fromEntries(Object.entries(st.dyn).map(([k,id])=>[id,k]))); REV=null; this.dynApplied=true; } }
+  /* Owner 2026-12-14 (parent 22:51 Cairo): the crosswalk is one fetched file, memoised 30 minutes in module memory,
+     so every restart paid for it again. It is stored in the object's own state now and seeded on the first request.
+     This is not the learning: what the worker learned about a fixture is st.dyn, which was always durable. */
+  applyDyn(){ const st=this.st; if(st.xw&&st.xw.m&&!this.xwApplied){ XW=st.xw.m; XWAt=st.xw.at||0; this.xwApplied=true; } if(st.dyn&&!this.dynApplied){ Object.assign(MAP365,Object.fromEntries(Object.entries(st.dyn).map(([k,id])=>[id,k]))); REV=null; this.dynApplied=true; } }
   // 2026-12-07 (parent 17:14Z): pin a fixture to a 365 game from the feed itself, instead of waiting for the
   // 30-minute name matcher. A fixture with no mapping used to fall to the delayed fallback even while 365 had it
   // live, which is a wrong row rather than a missing one. Rule: kickoff within 20 minutes, and exactly one
@@ -1531,7 +1534,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // 4828867 (Saportalo v Red Star) for Trabzonspor v Yablonec and published 0-1 on a match that ended 2-0.
       // The crosswalk the id path already uses is fetched here so a pin can be checked by team id before it is
       // written. It is cached 30 minutes by xwalk(), so this costs a request, not a request per fixture.
-      const xw=await xwalk(now);
+      const xw=await xwalk(now); if(xw&&Object.keys(xw).length){ st.xw={at:now,m:xw}; }
       /* Owner 2026-12-14 (parent 22:48 Cairo): the hand-written MAP365 no longer feeds the pin audit. It is 101 entries
          typed by hand, nothing ever checked them, and a wrong one is how Trabzonspor v Yablonec came to publish
          another match's 0-1. Only a pin the worker learned and recorded itself (st.dyn) is a candidate now, and a

@@ -154,7 +154,10 @@ jobs:
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
-          files = sorted(glob.glob('src/launcher/build/test-results/testDebugUnitTest/*.xml'))
+          files = sorted(glob.glob('src/**/test-results/**/*.xml', recursive=True))
+          print('result files: %d' % len(files))
+          for f in files[:5]:
+              print('  ' + f)
           total = failed = skipped = 0
           names = []
           for f in files:

@@ -633,8 +633,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T22:48Z#8c9abb1f#5ff1736d#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='8c9abb1f';
+const BUILD='2026-12-14T23:04Z#da903ecd#2a0e0b77#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='da903ecd';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -4385,18 +4385,37 @@ export const DEFAULT_CONFIRM_ONLY = ['filgoal'];
 export function nameKey(s) {
   let x = String(s == null ? '' : s).normalize('NFKC');
   x = x.replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g, '');
-  x = x.replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ک/g, 'ك').replace(/ی/g, 'ي');
+  x = x.replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ک/g, 'ك').replace(/ی/g, 'ي')
+      .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
   x = x.replace(/\s+/g, ' ').trim();
   return x;
+}
+/* 2026-12-15 (owner via main, 01:05 Cairo): the old rule compared the flattened strings with `includes`, so a short
+   name could sit inside a longer, different name and call two men one scorer. The words now decide: a word under
+   three letters never decides a match, and one unmatched word on the shorter side is enough to say no. Ambiguity is
+   still no match - a name the sources disagree about is not invented. */
+export function tokenEq(a, b) {
+  const x = nameKey(a), y = nameKey(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const words = (s) => s.split(' ').map((t) => t.replace(/^ال/, '')).filter((t) => t.length >= 3);
+  const A = words(x), B = words(y);
+  if (!A.length || !B.length) return false;
+  const [small, big] = A.length <= B.length ? [A, B] : [B, A];
+  const set = new Set(big);
+  return small.every((t) => set.has(t));
 }
 export function samePlayer(a, b) {
   const x = nameKey(a), y = nameKey(b);
   if (!x || !y) return false;
   if (x === y) return true;
+  if (tokenEq(a, b)) return true;
   // one printed with an extra word (بن شرقي / أشرف بن شرقي) is the same scorer, not a conflict, and the space
-  // inside a compound name (بن شرقي / بنشرقي) is a spelling, not a second player
+  // inside a compound name (بن شرقي / بنشرقي) is a spelling, not a second player. Five letters is the floor: a
+  // four-letter name is never allowed to sit inside a longer one.
   const flatX = x.replace(/\s+/g, ''), flatY = y.replace(/\s+/g, '');
-  return flatX === flatY || flatX.includes(flatY) || flatY.includes(flatX);
+  const [s, l] = flatX.length <= flatY.length ? [flatX, flatY] : [flatY, flatX];
+  return s.length >= 5 && (l === s || l.startsWith(s) || l.endsWith(s));
 }
 
 function typeClass(t) {

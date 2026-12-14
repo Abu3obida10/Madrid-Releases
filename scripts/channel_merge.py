@@ -853,6 +853,19 @@ def apply_read_state(row, verdict):
     # looked" and "we looked and found none" are two different facts and the file has to tell them apart.
     if verdict and verdict.get('read_at_utc') and not row.get('read_attempted_at'):
         row['read_attempted_at'] = verdict['read_at_utc']
+    # 2026-12-14 (parent 14:15 Cairo): a row that carries a channel cannot also say nobody named one. Measured on
+    # match_channels.json: six rows carried `channel: تطبيق ثمانية` beside `channel_state: not_yet` with a note saying
+    # the page named no channel - two facts contradicting each other on one row, and the screen reads the channel.
+    # The value is real and its source is not always recorded, so the channel stays, the state says it was announced,
+    # and an unrecorded source is written as `unknown` with the gap stated - never guessed, never a silent claim.
+    if str(row.get('channel') or '').strip() and state in ('', 'not_yet'):
+        row['channel_state'] = 'announced'
+        if not row.get('channel_provenance'):
+            row['channel_provenance'] = {
+                'source': 'unknown',
+                'note': ('this row carries a channel and no record of the read that named it; the channel is kept '
+                         'and the gap is stated rather than the row claiming nobody named one')}
+        return 'announced'
     if row.get('broadcasts'):
         if state in ('', 'not_yet', NOT_LISTED):
             row['channel_state'] = 'announced'

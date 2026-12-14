@@ -584,8 +584,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T20:39Z#ca2c990f#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='ca2c990f';
+const BUILD='2026-12-14T20:49Z#23ade3ad#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='23ade3ad';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1532,7 +1532,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // The crosswalk the id path already uses is fetched here so a pin can be checked by team id before it is
       // written. It is cached 30 minutes by xwalk(), so this costs a request, not a request per fixture.
       const xw=await xwalk(now);
-      const idsFor=new Map(); for(const [id,k] of Object.entries(MAP365)){ if(!idsFor.has(k)) idsFor.set(k,[]); idsFor.get(k).push(+id); }
+      /* Owner 2026-12-14 (parent 22:48 Cairo): the hand-written MAP365 no longer feeds the pin audit. It is 101 entries
+         typed by hand, nothing ever checked them, and a wrong one is how Trabzonspor v Yablonec came to publish
+         another match's 0-1. Only a pin the worker learned and recorded itself (st.dyn) is a candidate now, and a
+         fixture whose only id came from that map is audited like any other: it earns a verdict on team evidence or
+         it is refused. A row with no score is better than a row with a wrong one. */
+      const idsFor=new Map(); for(const [k,id] of Object.entries(st.dyn||{})){ if(!idsFor.has(k)) idsFor.set(k,[]); idsFor.get(k).push(+id); }
       const liveIds=new Set((games||[]).filter(g=>g.statusGroup===3).map(g=>g.id));
       const need=(st.fx||[]).filter(f=>{
         if(!(f.ko>now-4*3600e3&&f.ko<now+6*3600e3)) return false;
@@ -1583,7 +1588,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          no longer mapped is dropped here, so the next audit has to earn a fresh one. */
       { let __orph=0; const __mapped=new Set(Object.values(MAP365));
         for(const __k of Object.keys(st.pinEv||{})){
-          if((st.dyn&&st.dyn[__k])||__mapped.has(__k)) continue;
+          if(st.dyn&&st.dyn[__k]) continue;
           delete st.pinEv[__k]; __orph++; }
         orphanCleared=__orph; }
       /* 2026-12-14 (parent 15:34 Cairo): the Al Ahly verdict says game_not_in_feed while the game is in the feeds read

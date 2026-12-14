@@ -241,3 +241,24 @@ The proposed shape is `<UTC stamp>#<first 8 of sha256 of the modules>#<first 8 o
 
 The lesson: a counter that lies is worse than no counter. A `build` that does not move makes every freshness watch
 blind, and the failure then reads as "nothing changed" rather than "something is wrong".
+
+## `/debug` returns `null` for a field it has not filled yet, and a reader cannot tell that from "there is nothing"
+
+Recorded 2026-12-14 (parent 10:38 Cairo). Measured on the real route at 08:36Z: the first `/debug` read right after a
+deploy returned `centre_source = null` and `mc_bytes = null` on the **new** `build`. Fourteen seconds later, on the
+**same** `build`, both fields carried their real values: `centre_source = "match_center.slim.json"` and
+`mc_bytes = 76,655`.
+
+The cause: those fields are filled inside the isolate that did the fetch. The first request after a deploy lands on a
+fresh isolate that holds no state yet.
+
+The effect: a freshness watch that reads `/debug` once after a deploy sees `null` and concludes the layer is down or
+the centre was not read - while it is working. The observer reports a failure that is not there, or worse, learns to
+ignore `null` and so loses the real alarm when the layer does go down.
+
+The lesson: a field that is `null` for a moment after a deploy is not evidence that the value is absent. State built
+on the first request has to be covered by a second read or by a field that says "not filled yet" - not by a silent
+`null`. `null` meaning "I do not know" and `null` meaning "there is none" are not the same thing.
+
+The rule for monitoring: before relying on a field in `/debug`, establish whether it is filled on the same request or
+not.

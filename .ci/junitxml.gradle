@@ -1,0 +1,9 @@
+// The gate reads the JUnit XML, and gradle writes none by default here: the test task's
+// result directory holds only `binary`, so the counts step reports `result files: 0` and a
+// failure arrives as `AssertionError at :37` with no expected/actual. This init script turns
+// the XML on for every Test task without touching a single test.
+allprojects {
+    tasks.withType(Test).configureEach {
+        reports.junitXml.required.set(true)
+    }
+}

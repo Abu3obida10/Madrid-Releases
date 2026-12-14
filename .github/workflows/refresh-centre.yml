@@ -250,6 +250,20 @@ jobs:
             # runs here, before its consumer, under a page cap that puts the next 48 hours first. The build refuses
             # a row that says "not known" and records no attempt, so a stopped lane is a red run, not a null cell.
             python3 scripts/backfill_venue_referee_365.py --max-pages 500
+            # Owner 2026-12-15 (parent 00:08 Cairo): this reader and apply_efa_referee_crews.py existed and no
+            # workflow ran either of them, so the referee attribution they repair never reached a row - measured
+            # 2026-12-14 22:08Z, twelve rows carried `source: youm7.com` beside a source_url on ysscores. The reader
+            # runs here, before the build and before its consumer, and it is deliberately allowed to fail: a page
+            # that answers 429 or a network that drops must not stop the centre from building. The centre publishes
+            # with the reads it has, and data/row_page_reads.json states what was read, what was not, and when.
+            if timeout 300 python3 scripts/read_row_pages.py; then
+              echo "CENTRE LANE: row pages read at $(date -u +%H:%M:%SZ)"
+            else
+              echo "::warning::CENTRE LANE: row-page read did not finish at $(date -u +%H:%M:%SZ); the centre builds from the reads it has"
+            fi
+            # the attribution repair is local and cannot reach the network, so it is not guarded: a source that names
+            # a page it was not read from is the defect this line exists to end.
+            python3 scripts/apply_efa_referee_crews.py --write
             # Owner 2026-12-10 (parent): the centre applies pipeline/elgoal_weekly.json on every build and nothing
             # fetched it, so the table stood at 2026-12-09T22:16:00Z while every build was green. The reader runs
             # here, before its consumer, and one GET per attempt is the whole cost. A failed fetch does not fall

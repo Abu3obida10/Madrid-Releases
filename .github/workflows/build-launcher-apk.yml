@@ -33,11 +33,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # The ref this build takes is a file in this branch, not a literal in this
+      # file: a new build of a new base branch is one commit to .ci/source-ref.txt,
+      # and the record of what was built sits in git next to the run.
+      - name: which ref of Real-TV
+        id: src
+        uses: actions/checkout@v4
+        with:
+          path: ci
+
+      - name: read the source ref
+        id: ref
+        run: echo "ref=$(tr -d '[:space:]' < ci/.ci/source-ref.txt)" >> "$GITHUB_OUTPUT"
+
       - name: checkout the launcher tree
         uses: actions/checkout@v4
         with:
           repository: Abu3obida10/Real-TV
-          ref: build-tree
+          ref: ${{ steps.ref.outputs.ref }}
           token: ${{ secrets.REALTV_TOKEN }}
           path: src
 
@@ -62,6 +75,23 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
+
+      # Only the tests this lane wrote, by full class name, not the whole suite:
+      # 20 tests are red for reasons that predate this branch. testReleaseUnitTest
+      # compiles every unit test source, so a test file that does not compile fails
+      # here too - which is what we want. Two of the three run on Robolectric, so the
+      # first run fetches its android-all jars; the runner has network.
+      - name: the tests this build wrote
+        id: tests
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:testReleaseUnitTest --no-daemon --console=plain --stacktrace \
+            --tests 'com.uobidah.madridlauncher.iptv.PlayerEndsTest' \
+            --tests 'com.uobidah.madridlauncher.iptv.IptvPlayerIntentTest' \
+            --tests 'com.uobidah.madridlauncher.data.DiagnosticsActionsTest' \
+            --tests 'com.uobidah.madridlauncher.iptv.NetworkAnswerTest' \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../test.log
 
       - name: assembleRelease, unsigned
         id: build
@@ -96,7 +126,7 @@ jobs:
           fi
           cp "$apk" "$work/$out"
           cp "$apk" "$work/arda-latest-unsigned.apk"
-          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=build-tree\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\n' \
+          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=${{ steps.ref.outputs.ref }}\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\n' \
             "$name" "$code" "$bytes" "$sha" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             > "$work/build-report.txt"
           cd "$work"
@@ -125,6 +155,8 @@ jobs:
             echo "build: ${{ steps.build.outcome }}"
             echo "publish: ${{ steps.publish.outcome }}"
             echo "finished_at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- test.log (last 60 lines) ---"
+            tail -n 60 test.log 2>/dev/null || echo "(no test.log)"
             echo "--- build.log (last 120 lines) ---"
             tail -n 120 build.log 2>/dev/null || echo "(no build.log)"
           } > "$work/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"

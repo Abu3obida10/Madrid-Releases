@@ -45,7 +45,10 @@ DEFAULT_MANIFEST = [
      'schema': 'channels-freq-feed/2'},
     {'file': 'match_center.json', 'key': 'updated_at', 'max_age_h': 6, 'schema': None},
     {'file': 'match_channels.json', 'key': 'generated_utc', 'max_age_h': 6, 'schema': None},
-    {'file': 'channels_frequencies.json', 'key': 'generated_at', 'max_age_h': 24, 'schema': None},
+    # 2026-12-14 (parent 06:36 EET): the lane that writes this file is hourly, so 24 h let 24 failed cycles pass as
+    # fresh. Three hours is three missed cycles - late enough not to cry over one lost push, early enough that a
+    # stopped lane is a red light the same morning.
+    {'file': 'channels_frequencies.json', 'key': 'generated_at', 'max_age_h': 3, 'schema': None},
     {'file': 'match_satellite_verified.json', 'key': 'generated_at', 'max_age_h': 6, 'schema': None},
 ]
 
@@ -93,10 +96,19 @@ def check(entry, now):
     schema = entry.get('schema')
     if schema is not None and doc.get('schema') != schema:
         return False, '%-38s WRONG SCHEMA %r (expected %r)  %s' % (label, doc.get('schema'), schema, path)
-    raw = read_key(doc, entry.get('key') or '')
+    # 2026-12-14 (parent 06:35 EET): a file whose content can be rewritten without a read is not fresh because its
+    # content stamp moved. channels_frequencies.json was rewritten by the audit pass at 03:03:13Z while the KingOfSat
+    # read behind it was 2026-12-13T10:46:48Z, and this guard passed on the audit stamp - 18 hours of a lane that had
+    # stopped. A file that carries a read stamp is measured on it; a file that carries none is measured on its
+    # content stamp and says so in its own line, so a pass never hides which clock it used.
+    read_raw = read_key(doc, 'last_read_at')
+    if parse_stamp(read_raw) is not None:
+        measured_on, raw = 'last_read_at', read_raw
+    else:
+        measured_on, raw = (entry.get('key') or ''), read_key(doc, entry.get('key') or '')
     stamp = parse_stamp(raw)
     if stamp is None:
-        return False, '%-38s NO STAMP   key %r is %r - freshness that cannot be read cannot be proven' % (
+        return False, '%-38s NO STAMP   no readable last_read_at and key %r is %r - freshness that cannot be read cannot be proven' % (
             label, entry.get('key'), raw)
     age_h = (now - stamp).total_seconds() / 3600.0
     if (stamp - now).total_seconds() > FUTURE_TOLERANCE_S:
@@ -104,10 +116,11 @@ def check(entry, now):
             label, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), now.strftime('%Y-%m-%dT%H:%M:%SZ'))
     limit = entry.get('max_age_h')
     if limit is not None and age_h > limit:
-        return False, '%-38s STALE      %.1f h old (limit %.0f h)  stamp %s  %s' % (
-            label, age_h, limit, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), path)
-    return True, '%-38s fresh      %.1f h old (limit %s h)  stamp %s' % (
-        label, age_h, limit if limit is not None else '-', stamp.strftime('%Y-%m-%dT%H:%M:%SZ'))
+        return False, '%-38s STALE      %.1f h old (limit %.0f h)  stamp %s  measured on %s  %s' % (
+            label, age_h, limit, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), measured_on, path)
+    return True, '%-38s fresh      %.1f h old (limit %s h)  stamp %s  measured on %s%s' % (
+        label, age_h, limit if limit is not None else '-', stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), measured_on,
+        '' if measured_on == 'last_read_at' else ' (this file carries no read stamp)')
 
 
 def main(argv=None):

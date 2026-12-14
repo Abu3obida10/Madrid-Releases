@@ -406,13 +406,73 @@ def correct_feed_line_from_listing(row):
     return row
 
 
-def feed_broadcasts(fm, feed_read_at=None, registry_lines=None):
+def _same_transponder(row, line):
+    """True when a feed row and a registry line name the same carrier: position, polarity, frequency within tolerance."""
+    try:
+        row_freq = float(row.get("frequency_centre") if row.get("frequency_centre") is not None
+                         else row.get("frequency_mhz"))
+        line_freq = float(line.get("frequency_centre") if line.get("frequency_centre") is not None
+                          else line.get("frequency_mhz"))
+    except (TypeError, ValueError):
+        return False
+    return (position_norm(row.get("position")) == position_norm(line.get("position"))
+            and str(row.get("polarity") or "").strip().upper() == str(line.get("polarity") or "").strip().upper()
+            and abs(row_freq - line_freq) <= FREQUENCY_TOLERANCE_MHZ)
+
+
+def _registry_primary_row(channel, line, state, registry_read_at):
+    """The card line the registry states, as a row of this file's shape, for a channel the feed did not read there.
+
+    2026-12-14 (parent): the feed path marked the first line it happened to read as the card line, so beIN 1 and 2
+    reached the card on 26.0E 10810 H while the registry states 8.0W 11013 H - beIN's own frequencies page names
+    both of them in the 8.0W block. The registry's stated primary is a decision and the card must print it; when the
+    feed read a different transponder for the same channel, the stated line is added here with the registry as its
+    witness instead of being dropped, and the feed's own line stays on the row set for the details screen.
+    """
+    sources = [s for s in (line.get("sources") or []) if isinstance(s, str)]
+    freq = line.get("frequency_mhz")
+    centre = line.get("frequency_centre") if line.get("frequency_centre") is not None else freq
+    return {
+        "channel": channel.get("channel_ar") or channel.get("channel"),
+        "channel_source_name": channel.get("channel"),
+        "channel_id": channel.get("channel_id"),
+        "access": "satellite",
+        "access_evidence": evidence("channels_frequencies", "channels_frequencies.json", registry_read_at,
+                                    key=channel.get("channel_id"), matched_by="channel_id", state="tuned",
+                                    witnesses=len(measured_sources(line)) or None),
+        "channel_id_source": "channels_freq_feed.json",
+        "channel_kind_conflict": None, "channel_id_conflict": None,
+        "satellite": line.get("satellite"), "position": line.get("position"),
+        "frequency_mhz": freq, "polarity": line.get("polarity"),
+        "symbol_rate": line.get("symbol_rate"), "fec": line.get("fec"), "system": line.get("system"),
+        "encryption": None, "commentator_ar": channel.get("commentator"),
+        "frequency_source": "channels_frequencies.json",
+        "frequency_centre_mhz": centre,
+        "frequency_tune_mhz": freq,
+        "scope": channel.get("scope"), "channel_state": state or None,
+        "line_state": line.get("status"),
+        "witnesses": [],
+        "satellite_sources": sources,
+        "satellite_source_count": len(measured_sources(line)),
+        "primary_line": True,
+        "card_line_ar": None,
+        "line_from_registry": True,
+    }
+
+
+def feed_broadcasts(fm, feed_read_at=None, registry_lines=None, registry_read_at=None):
     """The channels pass's channels for one match, in this file's broadcast shape, or (None, why not).
 
     Owner 2026-12-11 (parent): for the fixtures that pass covers, its answer replaces what this build derived -
     `channels[]` is the match's channel list, one row per satellite line, each carrying the pages it was read from.
     The order is arabic, then local, then world. A line only one reader saw keeps `single_witness` and is never
     presented as confirmed; an app-only channel carries no tuning numbers because the platform has none.
+
+    Owner 2026-12-14 (parent): two things this path did not do that every other row in the file does.
+    It never wrote `frequency_centre_mhz`/`frequency_tune_mhz` - the two names the app and the card read - so a feed
+    row carried a satellite and a frequency the reader could not reach, and it marked the first line it read as the
+    card line even when the registry states another one. The card line is now the registry's stated primary, and the
+    numbers are written under the same names the registry path writes them.
     """
     chans = [c for c in (fm.get("channels") or []) if isinstance(c, dict) and (c.get("channel_ar") or c.get("channel"))]
     if not chans:
@@ -422,6 +482,9 @@ def feed_broadcasts(fm, feed_read_at=None, registry_lines=None):
     for ci, c in enumerate(chans):
         name = c.get("channel_ar") or c.get("channel")
         state = str(c.get("state") or "").lower()
+        channel_rows = []
+        registry = [l for l in (registry_lines or {}).get(c.get("channel_id")) or [] if isinstance(l, dict)]
+        stated = next((l for l in registry if l.get("primary_line") is True), None)
         for li, line in enumerate(c.get("satellites") or []):
             if not isinstance(line, dict):
                 continue
@@ -448,11 +511,36 @@ def feed_broadcasts(fm, feed_read_at=None, registry_lines=None):
                 "witnesses": wits,
                 "satellite_sources": [w.get("source") for w in wits if w.get("source")],
                 "satellite_source_count": len(wits),
-                "primary_line": ci == 0 and li == 0,
+                "primary_line": False,
                 "card_line_ar": None,
             }
-            rows.append(correct_feed_line_from_listing(
-                correct_feed_line_from_registry(row, (registry_lines or {}).get(c.get("channel_id")))))
+            row = correct_feed_line_from_listing(correct_feed_line_from_registry(row, registry))
+            # the two names the app and the card read. A feed line carries one integer - the number a viewer types -
+            # so the tune is that number and the centre is whatever the registry correction recorded, or the same.
+            row["frequency_tune_mhz"] = row.get("frequency_mhz")
+            row["frequency_centre_mhz"] = (row.get("frequency_centre") if row.get("frequency_centre") is not None
+                                           else row.get("frequency_mhz"))
+            channel_rows.append(row)
+        if channel_rows:
+            # The card line is the registry's stated primary when the registry carries one for this channel;
+            # otherwise it stays the first line this pass read, which is what it has always been.
+            primary = 0
+            if stated is not None:
+                for i, row in enumerate(channel_rows):
+                    if _same_transponder(row, stated):
+                        primary = i
+                        break
+                else:
+                    primary = None
+            for i, row in enumerate(channel_rows):
+                row["primary_line"] = (i == primary)
+            if primary is None and registry_read_at is not None:
+                # the feed read a different transponder than the one the registry states: the stated line is the
+                # card line and is added with the registry as its witness, so the card prints the right number.
+                rows.extend(channel_rows)
+                rows.append(_registry_primary_row(c, stated, state, registry_read_at))
+                channel_rows = []
+            rows.extend(channel_rows)
         if not c.get("satellites"):
             wits = []
             rows.append({
@@ -472,8 +560,10 @@ def feed_broadcasts(fm, feed_read_at=None, registry_lines=None):
                 "commentator_ar": c.get("commentator"), "frequency_source": None,
                 "scope": c.get("scope"), "channel_state": state or None, "witnesses": wits,
                 "satellite_sources": [], "satellite_source_count": 0,
-                "primary_line": ci == 0, "card_line_ar": None,
+                "primary_line": False, "card_line_ar": None,
             })
+    if rows and not any(r.get("primary_line") for r in rows):
+        rows[0]["primary_line"] = True
     return (rows or None), None
 
 
@@ -957,7 +1047,8 @@ def main():
                     keep.append(om)
                     continue
                 seen.add(om["match_key"])
-                rows, _why = feed_broadcasts(fm, feed.get("generated_at_utc") or feed.get("generated_at"), sat_lines)
+                rows, _why = feed_broadcasts(fm, feed.get("generated_at_utc") or feed.get("generated_at"), sat_lines,
+                                             registry_read_at=freq_read_at)
                 if rows:
                     om["broadcasts"] = rows
                     om["has_satellite_row"] = any(r.get("access") == "satellite" for r in rows)

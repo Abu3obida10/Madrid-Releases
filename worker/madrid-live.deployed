@@ -530,13 +530,34 @@ function __pinGate(rows,pinEv){
        its pin does not make that score wrong, and blanking it throws a true number away to hide a stale stamp. */
     if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())) continue;
     const had=(r.home_goals!=null||r.away_goals!=null);
-    r.home_goals=null; r.away_goals=null;
-    r.score_365_folded=null; r.score_365_state='pin_unverified';
-    r.score_source=null; r.score_state='pin_unverified';
-    r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had};
+    /* Owner 2026-12-14 (parent 23:42 Cairo): the gate keeps its reason - a number whose match is not verified
+       is not shown as if it were - but it no longer throws the number away. When the goal list computed a score,
+       the row publishes it with score_confidence low and score_state pin_unverified, so the screen has a number
+       and the row says what it is worth. A null score on a live match is an empty screen, not caution. */
+    const __gs=(r.goals_meta&&r.goals_meta.score_from_sources)||null;
+    if(__gs&&Number.isFinite(Number(__gs.home))&&Number.isFinite(Number(__gs.away))){
+      r.home_goals=Number(__gs.home); r.away_goals=Number(__gs.away);
+      r.score_source='goals_meta'; r.score_confidence='low'; r.score_state='pin_unverified';
+      r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had,published_from:'goals_meta',confidence:'low'};
+    } else {
+      r.home_goals=null; r.away_goals=null;
+      r.score_365_folded=null; r.score_365_state='pin_unverified';
+      r.score_source=null; r.score_state='pin_unverified';
+      r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had};
+    }
     dropped.push(k);
   }
   return dropped;
+}
+/* Owner 2026-12-14 (parent 23:42 Cairo): the closing check. A live row whose goal list computed a score and whose
+   published score is still empty is the defect, so it is counted and named instead of shipping silently. */
+function __liveScoreGate(rows){
+  const missing=[];
+  for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
+    if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())) continue;
+    const gs=r.goals_meta&&r.goals_meta.score_from_sources; if(!gs) continue;
+    if(typeof r.home_goals!=='number'||typeof r.away_goals!=='number') missing.push({key:k,status:r.status,computed:gs,had:r.score_dropped||null}); }
+  return missing;
 }
 function __rangeCheckRow(row,ch,st){
   if(!row||typeof row!=='object') return 0;
@@ -584,8 +605,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T21:38Z#d5d642be#187d1e1df#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='d5d642be';
+const BUILD='2026-12-14T21:42Z#59f5ca2d#187d1e1df#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='59f5ca2d';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it

@@ -38,7 +38,15 @@ STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups
          # reached the push loop it is about. A stub is right here for the same reason as the rest: its own behaviour
          # is proved in tests/test_coach_names_from_blocks.py, and it writes into match_details/, which the fixture
          # already has.
-         'coach_names_from_blocks.py')
+         'coach_names_from_blocks.py',
+         # 2026-12-14 (parent 14:08 Cairo): the duplicate-details pass went into this step on 2026-12-13 (line 210 of
+         # the workflow) and the fixture was never told - the step stopped on 'can't open file
+         # scripts/resolve_duplicate_details.py' and this test never reached the push loop it is about. Measured on a
+         # clean origin/main worktree at 7ce6f453f8: the same failure, so it was already red before this change. A
+         # stub like the rest; its own behaviour is proved in tests/test_resolve_duplicate_details.py.
+         'resolve_duplicate_details.py',
+         # the same drift, measured in the same run: two more scripts this step calls and the fixture never carried
+         'rekey_orphan_match_details.py', 'materialise_goal_player_ids.py')
 # build_match_h2h_ar.py is stubbed for the same reason: the Arabic competition pass now runs in this step (patch 0053),
 # so the fixture has to carry it or the step stops before the push loop this test is about. Its own behaviour is proved
 # in tests/test_build_match_h2h_ar_league.py.
@@ -183,3 +191,21 @@ class DetailsPushLoop(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheLaneCanFinishAStateJsonConflict(unittest.TestCase):
+    """The lane's push runs on the branch of push.sh that resolves a state.json-only conflict.
+
+    2026-12-14 (parent 14:08 Cairo): run 344 (11:43Z) rebuilt the deep dataset and then went red on
+    'CONFLICT (content): Merge conflict in state.json' / 'refusing to push: rebasing this commit onto origin/main
+    failed'. push.sh finishes exactly that conflict on the copy this build wrote, but only when PUSH_NO_REBASE=1 is
+    set - without it the script takes the abort-and-refuse branch. The behaviour of both branches is proved against a
+    real remote in tests/test_push_script.py; this test pins the one thing that decides which branch this lane gets.
+    """
+
+    def test_the_push_sets_push_no_rebase(self):
+        body = open(WORKFLOW, encoding='utf-8').read()
+        line = [ln for ln in body.splitlines() if 'PUSH_CMD=' in ln and 'push.sh' in ln]
+        self.assertTrue(line, 'the push line was not found in the workflow')
+        self.assertIn('PUSH_NO_REBASE=1', line[0],
+                      'without PUSH_NO_REBASE the state.json-only conflict is refused instead of resolved')

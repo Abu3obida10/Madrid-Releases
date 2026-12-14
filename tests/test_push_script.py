@@ -251,3 +251,94 @@ class TheNarrowDefault(unittest.TestCase):
                 self.assertEqual(self.count(self.full_runs), 1, '%s did not force the full suite' % shared)
                 self.assertEqual(self.count(self.lane_runs), 0)
                 self.assertIn(shared, r.stderr)
+
+
+class StateJsonConflictOnTheRebase(unittest.TestCase):
+    """A rebase that stops only on `state.json` is finished on the copy this build wrote.
+
+    2026-12-14 (parent 14:08 Cairo): refresh-match-details run 344 (11:43Z) built the deep dataset and then could not
+    publish it - 'CONFLICT (content): Merge conflict in state.json' and 'refusing to push: rebasing this commit onto
+    origin/main failed'. push.sh already had the resolution for that case, but only on the PUSH_NO_REBASE=1 branch,
+    and this lane did not set it. These tests run the real script against a real bare remote: the flag must land the
+    commit with THIS build's state.json, and without the flag the same tree must still refuse, so the flag is what
+    makes the difference and not something else in the harness.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.origin = os.path.join(self.dir, 'origin.git')
+        subprocess.run(['git', 'init', '-q', '--bare', self.origin], check=True, capture_output=True)
+        self.repo = os.path.join(self.dir, 'repo')
+        self.racer = os.path.join(self.dir, 'racer')
+        for path in (self.repo, self.racer):
+            subprocess.run(['git', 'clone', '-q', self.origin, path], check=True, capture_output=True)
+            self.git(path, 'checkout', '-q', '-b', 'main')
+        self.git(self.repo, 'config', 'user.email', 't@t')
+        self.git(self.repo, 'config', 'user.name', 't')
+        self.git(self.racer, 'config', 'user.email', 't@t')
+        self.git(self.racer, 'config', 'user.name', 't')
+        open(os.path.join(self.repo, 'state.json'), 'w').write('{"v": 0}\n')
+        open(os.path.join(self.repo, 'built.json'), 'w').write('{"built": false}\n')
+        self.git(self.repo, 'add', '-A')
+        self.git(self.repo, 'commit', '-qm', 'base')
+        self.git(self.repo, 'push', '-q', 'origin', 'HEAD:main')
+        self.git(self.racer, 'pull', '-q', 'origin', 'main')
+
+    def git(self, path, *args):
+        return subprocess.run(['git'] + list(args), cwd=path, capture_output=True, text=True)
+
+    def ours(self):
+        open(os.path.join(self.repo, 'state.json'), 'w').write('{"v": "ours"}\n')
+        open(os.path.join(self.repo, 'built.json'), 'w').write('{"built": true}\n')
+        self.git(self.repo, 'add', '-A')
+        self.git(self.repo, 'commit', '-qm', 'this build')
+
+    def theirs(self):
+        open(os.path.join(self.racer, 'state.json'), 'w').write('{"v": "theirs"}\n')
+        self.git(self.racer, 'add', '-A')
+        self.git(self.racer, 'commit', '-qm', 'another lane')
+        self.git(self.racer, 'push', '-q', 'origin', 'HEAD:main')
+
+    def run_script(self, **env):
+        e = dict(os.environ)
+        for inherited in ('SUITE_CMD', 'FULL_SUITE_CMD', 'GATE_CMD', 'PUSH_CMD', 'DIFF_CMD', 'LINT_CMD',
+                          'PUSH_NO_REBASE'):
+            e.pop(inherited, None)
+        e['LINT_CMD'] = 'true'
+        e['SUITE_CMD'] = 'true'
+        e['GATE_CMD'] = 'true'
+        e['PUSH_CMD'] = 'git push origin HEAD:main'
+        e['PUSH_RECEIPT_DIR'] = os.path.join(self.dir, 'receipts')
+        e.update(env)
+        return subprocess.run(['bash', SCRIPT], cwd=self.repo, env=e, capture_output=True, text=True)
+
+    def landed(self):
+        return self.git(self.dir, '--git-dir', self.origin, 'show', 'main:state.json').stdout.strip()
+
+    def test_the_conflict_is_resolved_on_the_copy_this_build_wrote(self):
+        self.ours()
+        self.theirs()
+        r = self.run_script(PUSH_NO_REBASE='1')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.landed(), '{"v": "ours"}', 'the build that just ran wrote that file')
+        self.assertIn('resolved a state.json-only conflict', r.stderr)
+
+    def test_without_the_flag_the_same_tree_refuses(self):
+        self.ours()
+        self.theirs()
+        r = self.run_script()
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn('refusing to push', r.stderr)
+        self.assertEqual(self.landed(), '{"v": "theirs"}', 'nothing landed from this build')
+
+    def test_a_conflict_in_another_file_still_sends_the_caller_back(self):
+        self.ours()
+        self.theirs()
+        open(os.path.join(self.racer, 'built.json'), 'w').write('{"built": "theirs"}\n')
+        self.git(self.racer, 'add', '-A')
+        self.git(self.racer, 'commit', '-qm', 'a real conflict')
+        self.git(self.racer, 'push', '-q', 'origin', 'HEAD:main')
+        r = self.run_script(PUSH_NO_REBASE='1')
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn('rebuild needed', r.stderr)

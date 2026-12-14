@@ -68,9 +68,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # الكاش: من غيره كل رَن بينزّل نفس الـ١١ آرتيفاكت من Maven Central من
+      # الأول، وMaven Central بيرد 429 لما الريبو بيعمل ٤٠ رَن في ١١ دقيقة.
+      # البوابة كانت أول حاجة بتقع بسببه. `cache-read-only: false` مطلوب صراحةً
+      # لأن الفرع مش الفرع الافتراضي، والاكشن بيكتب الكاش للفرع الافتراضي بس -
+      # يعني من غيره الكاش بيتقرا ومابيتكتبش أبدًا، ويفضل فاضي على طول.
+      # مقاس على رَن 49416320291: فشل بـ429 على ١١ آرتيفاكت، صفر سطر `e: file`.
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
 
       - uses: android-actions/setup-android@v3
         with:

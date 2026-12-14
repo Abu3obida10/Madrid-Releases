@@ -46,7 +46,7 @@ DEFAULT_MANIFEST = [
     {'file': 'match_center.json', 'key': 'updated_at', 'max_age_h': 6, 'schema': None},
     {'file': 'match_channels.json', 'key': 'generated_utc', 'max_age_h': 6, 'schema': None},
     {'file': 'channels_frequencies.json', 'key': 'generated_at', 'max_age_h': 24, 'schema': None},
-    {'file': 'match_satellite_verified.json', 'key': 'generated_utc', 'max_age_h': 6, 'schema': None},
+    {'file': 'match_satellite_verified.json', 'key': 'generated_at', 'max_age_h': 6, 'schema': None},
 ]
 
 FUTURE_TOLERANCE_S = 60

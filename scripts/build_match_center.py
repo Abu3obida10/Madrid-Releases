@@ -4597,14 +4597,23 @@ def settle_commentator_read_state(rows, now=None):
         if str(rec.get('commentator_state') or '') not in COMMENTATOR_SAYS_NOBODY:
             rec.pop('commentator_read_state', None)
             continue
-        at = ((rec.get('commentator_provenance') or {}).get('read_at_utc')
-              or rec.get('commentator_read_at_utc') or '')
+        # 2026-12-14 10:45 Cairo (parent): the age is the newest read of this fixture, not the provenance clock.
+        # Three rows carried `commentator_read_at_utc` 2026-12-14T04:48:10Z and a provenance read from
+        # 2026-12-11T15:53Z, and this line took the provenance because it came first in the `or` - so a page read
+        # four hours earlier was published as `stale_read` at 64.5 hours, and the lane's own queue sent it back to
+        # be read again. The newest moment on the row is when it was last looked at, whichever field carries it.
+        moments = []
+        for value in ((rec.get('commentator_provenance') or {}).get('read_at_utc'),
+                      rec.get('commentator_read_at_utc'),
+                      (rec.get('name_checked_no_name') or {}).get('read_at_utc')):
+            try:
+                moments.append(dt.datetime.strptime(str(value or '').strip(), '%Y-%m-%dT%H:%M:%SZ')
+                               .replace(tzinfo=dt.timezone.utc))
+            except ValueError:
+                continue
         age = None
-        try:
-            when = dt.datetime.strptime(str(at).strip(), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
-            age = (now - when).total_seconds() / 3600.0
-        except ValueError:
-            age = None
+        if moments:
+            age = (now - max(moments)).total_seconds() / 3600.0
         if age is None:
             state = 'never_read'
             never += 1

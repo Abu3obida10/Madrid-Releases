@@ -477,8 +477,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T12:18Z#2208345b#af3668ea7#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='2208345b';
+const BUILD='2026-12-14T12:19Z#e965d1f3#34ac36d59#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='e965d1f3';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -663,7 +663,7 @@ live_freshness:(()=>{try{
         newest_goal_age_s:__newGoal?Math.round((__now-__newGoal)/1000):null,
         at:new Date(__now).toISOString(),
         rule:'newest_goal_age_s = now minus the first_seen_utc of the most recent goal in the live rows: the age of the freshest goal at the moment this response was built. newest_read_age_s is the same for the newest source read.'};
-      }catch(e){return {error:String((e&&e.message)||e).slice(0,120)}})(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
+      }catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
     // path the DO did not know, under a JSON content-type - so a missing file was a silent success for anything
     // that only read the status code, and a JSON parse error for anything that read the body. The root keeps a

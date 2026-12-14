@@ -633,14 +633,19 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T22:04Z#b67fe27f#f0042083d#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='b67fe27f';
+const BUILD='2026-12-14T22:22Z#6edaee7c#72ec28d4#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='6edaee7c';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
    could say there was room while the rule had stopped. 1,500 an hour on 398 rows of live matches, under the
    2,500/hour budget guard, which stays the outer limit. */
-const DET_CAP=1500;
+const DET_CAP=3600;
+/* 2026-12-15 (owner via main, 00:15 Cairo): 1500/hour fitted four live rows at the 10 s cycle and only two at the
+   5 s cycle the followed clubs already use. 3600 fits five. The guard is not a hope: the first 429 or 403 from the
+   365 detail read halves it for the life of the state and writes one line, so a source under pressure is never
+   asked at the old rate. */
+const detCap=(s)=>(s&&s.detCapHalved)?Math.round(DET_CAP/2):DET_CAP;
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -745,6 +750,11 @@ let FAVK=null; function isFav(f){ if(f&&f.comp&&FAV_NOT_COMP.includes(String(f.c
   if(ids.some(id=>FAV_IDS.has(id))) return true;
   FAVK=FAVK||new Set(FAV.map(key)); return FAVK.has(x.home)||FAVK.has(x.away); }
 const TICK=1000, PRE=15*60e3, POST=3*3600e3, MAXAGE=20*60e3;
+/* 2026-12-15 (owner via main, 00:45 Cairo): measured 2026-12-14 - the tick ran nineteen awaits in series and a tick
+   that took 20 s stretched the read interval to 20 s (six of nineteen reads 20-21 s apart, mean 13.7 s against
+   LiveScore's 5 s). The required steps now run first and are never skipped; everything after them is optional and
+   is dropped once the tick has spent this many milliseconds, with the name of the dropped step published. */
+const TICK_DEADLINE=4000;
 // v114 (parent 2026-12-08 06:20Z): live_digest.json. A tick older than this is not a score, it is a frozen
 // number, and the digest says so per row and in the envelope rather than serving it as current.
 const DIGEST_STALE_MS=90000;
@@ -874,7 +884,7 @@ export class Hub{
       park365:this.st.park365?{until_utc:new Date(this.st.park365.until||0).toISOString(),n:this.st.park365.n||0,last:this.st.park365.last||null,at:this.st.park365.at||null}:null,
       /* 2026-12-14 (parent 15:51 Cairo): a number that says "I will stop in three minutes" is worth more than one that
          says "I stopped". Pressure on the hourly detail ceiling, with the rate and the projected hit time. */
-      detail_cap_pressure:(()=>{const h=this.st.detH||{};const n=h.n||0;const cap=DET_CAP;
+      detail_cap_pressure:(()=>{const h=this.st.detH||{};const n=h.n||0;const cap=detCap(this.st);
         const nowMs=Date.now();const hourStart=Math.floor(nowMs/3600e3)*3600e3;const elMin=Math.max(0.5,(nowMs-hourStart)/60000);
         const rate=Math.round((n/elMin)*10)/10;const eta=(n>=cap)?0:Math.round(((cap-n)/Math.max(rate,0.01))*60);
         /* a projection past the end of this hour is not a projection: the counter resets at the hour boundary. */
@@ -882,7 +892,7 @@ export class Hub{
         return {used:n,cap,rate_per_min:rate,mins_left_in_hour:Math.round(60-elMin),
           will_hit_at_utc:(n>=cap)?new Date(nowMs).toISOString():((rate>0&&eta<=__leftMin)?new Date(nowMs+eta*1000).toISOString():null)};})(),
       enq:(()=>{const q=this.st.enq||[];const o=q[0]&&q[0].q;return {length:q.length,oldest_age_s:o?Math.round((Date.now()-o)/1000):null};})(),
-      max_read_age_s:(()=>{let mx=null;const nw=Date.now();for(const r of (this.st.servedLive||[])){const t=r.read_at?Date.parse(r.read_at):NaN;if(!isFinite(t))continue;const age=Math.round((nw-t)/1000);if(mx===null||age>mx)mx=age;}return mx;})(),live_reads:(()=>{const nw=Date.now();return (this.st.servedLive||[]).map(r=>{const m=(this.st.m||{})[r.key]||{};const t=r.read_at?Date.parse(r.read_at):NaN;return {key:r.key,age_s:isFinite(t)?Math.round((nw-t)/1000):null,reads:(m.reads||[]).slice(-20)};});})(),in_play_state:this.st.inPlayState||0,in_play_served_at:this.st.inPlayServedAt?new Date(this.st.inPlayServedAt).toISOString():null,live_rows_stale_demoted:this.st.liveDemoted||0,fav_why:this.st.favWhy||null,fx_n:(this.st.fx||[]).length,fx_list:(this.st.fx||[]).slice(0,60).map(f=>({key:f.key,ko:f.ko?new Date(f.ko).toISOString():null,home:f.har||null,away:f.aar||null,comp:f.comp||null,dl:!!f.dl})),pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,budget:this.st.budget||null,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),
+      max_read_age_s:(()=>{let mx=null;const nw=Date.now();for(const r of (this.st.servedLive||[])){const t=r.read_at?Date.parse(r.read_at):NaN;if(!isFinite(t))continue;const age=Math.round((nw-t)/1000);if(mx===null||age>mx)mx=age;}return mx;})(),live_reads:(()=>{const nw=Date.now();return (this.st.servedLive||[]).map(r=>{const m=(this.st.m||{})[r.key]||{};const t=r.read_at?Date.parse(r.read_at):NaN;return {key:r.key,age_s:isFinite(t)?Math.round((nw-t)/1000):null,reads:(m.reads||[]).slice(-20)};});})(),in_play_state:this.st.inPlayState||0,in_play_served_at:this.st.inPlayServedAt?new Date(this.st.inPlayServedAt).toISOString():null,live_rows_stale_demoted:this.st.liveDemoted||0,fav_why:this.st.favWhy||null,fx_n:(this.st.fx||[]).length,fx_list:(this.st.fx||[]).slice(0,60).map(f=>({key:f.key,ko:f.ko?new Date(f.ko).toISOString():null,home:f.har||null,away:f.aar||null,comp:f.comp||null,dl:!!f.dl})),pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,skipped_by_deadline:{n:(this.st.skipByDl||0),last:(this.st.skipLast||null),by_step:(this.st.skipName||{})},tick_ms:{last:(this.st.tickTookMs==null?null:this.st.tickTookMs),avg:(this.st.tickMsN?Math.round(this.st.tickMsSum/this.st.tickMsN):null),n:(this.st.tickMsN||0)},tick_over_gap:(this.st.tickOverGap||0),req:this.st.req,budget:this.st.budget||null,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{disabled_reason:'egress_challenged',n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),
 dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missing),plan:DSP_PLAN,state:(this.st.dsp||{})},lgs_read_utc:(this.st.lgsRead?new Date(this.st.lgsRead).toISOString():null),lgs_age_s:(this.st.lgsRead?Math.round((Date.now()-this.st.lgsRead)/1000):null),lgs_matches:(this.st.lgs&&this.st.lgs.matches)?Object.keys(this.st.lgs.matches).length:0,live_freshness:(()=>{try{
       // 2026-12-14 (parent 14:18 Cairo): one number for «how old is the freshest fact when the screen gets it». A goal
       // is stated by the source, the poll that first carries it stamps `first_seen_utc` on the event, and the route is
@@ -1154,7 +1164,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          egress, measured 17:10Z-18:08Z, with the first attempt after every pause challenged again), and which
          in-play rows are already past the gate. `known` is never false here: this worker holds the pause and the
          counter it is reporting. */
-      ys_verify_blocked:{known:true,blocked:(this.st.ysPause||0)>now,until_utc:(this.st.ysPause||0)>now?new Date(this.st.ysPause).toISOString().replace(/\.\d{3}Z$/,'Z'):null,challenge_step:this.st.ysChalStep||0,note:'this is the ysscores page check, not the score lane'},lane_blocked:{known:true,blocked:(this.st.ysPause||0)>now,until_utc:(this.st.ysPause||0)>now?new Date(this.st.ysPause).toISOString().replace(/\.\d{3}Z$/,'Z'):null,challenges:(this.st.ysChalN||0),detail_reads_this_hour:((this.st.detH||{}).n||0),egress:'worker'},
+      ys_verify_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,note:'the ysscores page check is off by decision 2026-12-15: the worker egress is Cloudflare-challenged and no backoff fixes that. Not a fault, and it never gated the score lane.'},lane_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,detail_reads_this_hour:((this.st.detH||{}).n||0),egress:'worker',note:'ys page reads only; the score and status path never reads ysPause'},
       live_rows:(()=>{const IN_PLAY=['LIVE','HT','1H','2H','ET','P'];let n=0,past=0;for(const k in ms){const r=ms[k]||{};if(!IN_PLAY.includes(String(r.status||'').toUpperCase()))continue;n++;const at=r.read_at_utc?Date.parse(r.read_at_utc):NaN;if(!(at>0)||now-at>LANE_GATE_S*1000)past++;}return{gate_s:LANE_GATE_S,in_play:n,past_gate:past};})(),
       contra_kick:__contraKick(ms,now,this.st),
       matches:ms}; if(inclOff) out.off_list=off; if(wantDetail&&this.dtUp) out.upcoming=this.dtUp; return out;
@@ -1171,6 +1181,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   // A 429 or a timeout is NOT a rejection: nothing is cached, so the id is tried again later. Only a 404, or a page
   // that answers 200 without both team links, is cached as a rejection.
   async ysVerify(now){
+    /* 2026-12-15 (owner via main, 00:00 Cairo): the ysscores page check is OFF, not paused. Measured 2026-12-14:
+       zero 200s in a day, 303 Cloudflare challenges, 21.3 h paused; the worker's egress (cf-ray ...-LAX) is
+       challenged while the same URL answered 200 three times from another network (cf-ray ...-SEA) in the same
+       minute. The page read bought one thing - a source_url on rows that had none, 23 of 460 - so there was never
+       a trade to weigh. No backoff fixes an egress the site's own bot layer has classified. The function stays
+       built and returns here; the caller is gone too. This is not a fault: the score and status path never read
+       ysPause, and an empty source_url is published as empty rather than invented. */
+    return;
     const st=this.st; st.ysu=st.ysu||{};
     // 2026-12-07 (parent 20:01Z): a pass is worth 6 h, a rejection only 30 min. A page that is missing today is
     // there tomorrow, and one rejection cached for 6 h would hide a link that had come back.
@@ -2003,6 +2021,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       if(bad) this.st.err.push({t:now,ch:'fx',e:'tolerant: '+bad+' of '+rows.length+' row(s) missing a field'+(dropped.length?' ['+dropped.join(' ; ')+']':'')}); }
     catch(e){ this.st.err.push({t:now,e:'fx '+String(e).slice(0,60)}); }
   }
+  /* Runs an optional step only while the tick is inside TICK_DEADLINE. A skipped step is counted and named, so a
+     step that is skipped every cycle reads as a defect rather than as a saving. Errors are kept, not swallowed. */
+  async __opt(now,name,fn){
+    const st=this.st;
+    if(Date.now()-now>TICK_DEADLINE){ st.skipByDl=(st.skipByDl||0)+1; st.skipLast=name; st.skipName=st.skipName||{}; st.skipName[name]=(st.skipName[name]||0)+1; return false; }
+    try{ await fn(); }catch(e){ st.err.push({t:now,ch:'tick',e:name+' '+String(e).slice(0,60)}); }
+    return true;
+  }
   async alarm(){
     await this.load(); await this.loadDet(); const st=this.st; const now=Date.now(); try{ if(!st.running) return; this.bump('alarms'); st.lastTickAt=now;
     try{ await this.dispatchDue(now); }catch(e){ st.err.push({t:now,ch:'dispatch',e:'wrap '+String(e).slice(0,40)}); }
@@ -2054,20 +2080,25 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active; st.active=(act.length>0)||(__inPlay>0); if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }
     this.applyDyn();
     if(now-(st.saAt||0)>600000){ st.saAt=now; const sa=await __statsAge(this.env); if(sa&&sa.stats_age_s!=null&&sa.stats_age_s>5400){ const last=st.saLogAt||0; if(now-last>1800000){ st.glog=st.glog||[]; st.glog.push({t:now,ch:'stats',e:'match_stats published '+Math.round(sa.stats_age_s/60)+' min ago - the refresh-stats lane is not landing'}); st.saLogAt=now; st.ver++; } } }
-    try{ await this.refreshLS(now); }catch(e){ this.st.err.push({t:now,ch:'livescore',e:'wrap '+String(e).slice(0,40)}); }
-    try{ await this.refreshLGS(now); }catch(e){ this.st.err.push({t:now,ch:'lgs',e:'wrap '+String(e).slice(0,40)}); }
-    try{ await this.ysVerify(now); }catch(e){ this.st.err.push({t:now,ch:'ys_url',e:'wrap '+String(e).slice(0,40)}); }
+    /* 2026-12-15 (owner via main, 00:45 Cairo): the required steps run first, in dependency order and never gated -
+       poll365 writes st.m and st.l365, pinTick writes MAP365 (detailCands reads it), detailTick reads both, and
+       publishDerived serves what they wrote. Nothing here is skipped by TICK_DEADLINE. */
     await this.poll365(now);
     await this.pinTick(now);
-    this.refreshMap(Date.now()).catch(()=>{});
-    await this.refreshFx(Date.now());
-    await this.refreshCards(Date.now());
-    this.mergeCards();
     await this.detailTick(now);
+    await this.publishDerived(now);
+    /* Everything below is optional: a slower tick drops it and says which one. */
+    await this.__opt(now,'refreshLS',()=>this.refreshLS(now));
+    await this.__opt(now,'refreshLGS',()=>this.refreshLGS(now));
+    await this.__opt(now,'ysVerify',()=>this.ysVerify(now));
+    this.refreshMap(Date.now()).catch(()=>{});
+    await this.__opt(now,'refreshFx',()=>this.refreshFx(Date.now()));
+    await this.__opt(now,'refreshCards',()=>this.refreshCards(Date.now()));
+    this.mergeCards();
     // 2026-12-06 (parent 04:01Z): scorersTick lived at the end of detailTick, behind `if(!c) return` when no
     // fixture is a detail candidate - so scorers_at froze at 22:49Z and looked like a dead lane. It is its
     // own lane: call it from the alarm, where it runs whether or not a match is being detailed.
-    await this.scorersTick(now);
+    await this.__opt(now,'scorersTick',()=>this.scorersTick(now));
     /* Owner 2026-12-14 (parent 17:08 Cairo, decision): the channel sweep was 75% of the daily budget - measured on
        the route at 14:50Z, polls 3,120/h against det 200/h and s365 360/h - and it contributed zero goals in the
        14 December measurement: every event on both live matches carried sources ['365'], none from telegram, and
@@ -2109,8 +2140,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       }catch(e){ st.err.push({t:now,ch:'rss',e:'rss '+String(e).slice(0,80)}); } })();
     }
     this.trackLone(now);
-    await this.photoTick();
-    await this.publishDerived(now);
+    await this.__opt(now,'photoTick',()=>this.photoTick());
     st.err=st.err.slice(-40); st.parked=st.parked.slice(-60); st.news=st.news.slice(-200);
     await this.save();
     } finally { /* 2026-12-09 (parent 07:13Z): paused used to mean a flat 600 s, so a kickoff one minute after a wake waited nine minutes before anything looked at it - the first minutes of a match, exactly when the first goal lands. Wake at the next kickoff minus PRE as well, whichever comes first. */ const __nko=(st.fx||[]).filter(f=>f&&f.ko&&(f.ko-PRE)>Date.now()).map(f=>f.ko-PRE).sort((a,b)=>a-b)[0];
@@ -2150,6 +2180,18 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         ? Math.min(Date.now()+IDLE_HB,(__koNext?Math.max(Date.now()+5000,__koNext-30*60e3):Date.now()+IDLE_HB))
         : (st.active?Math.max(Date.now()+1000,Math.min(now+__activeMs,(st.l365||0)+(st.gap||10000))):(__nko?Math.min(Date.now()+600000,Math.max(Date.now()+5000,__nko)):Date.now()+600000));
       st.alarmMs=Math.round(__delay-Date.now()); st.favLive=__favLive;
+      /* 2026-12-15 (owner via main, 00:15 Cairo): measured on 2026-12-14 - six of nineteen reads came 20-21 s apart
+         while the rest came 10 s apart, mean 13.7 s against LiveScore's 5 s. The delay is min(now+gap, l365+gap) and
+         l365 is stamped at the 365 read, so a tick that takes 20 s cannot be followed by an alarm before it ends: the
+         interval becomes the tick's own duration. This counter says so with a number, so the next fix is aimed at the
+         tick and not at the clock. It does not change the delay. */
+      { const __took=Date.now()-now; st.tickTookMs=__took;
+        st.tickMsSum=(st.tickMsSum||0)+__took; st.tickMsN=(st.tickMsN||0)+1;
+        if(__took>(st.gap||10000)) st.tickOverGap=(st.tickOverGap||0)+1; }
+      /* 2026-12-15 (owner via main, 00:20 Cairo): a counter that is never written is not a counter. tickMsN, tickMsSum
+         and tickOverGap live in the same state blob as everything else, so they go to storage with the tick that
+         measured them - read back by load() on the next wake, and by /debug in between. One write per tick. */
+      try{ await this.save(); }catch(e){ this.st.err.push({t:Date.now(),ch:'tick',e:'save tick_ms '+String(e).slice(0,40)}); }
       await this.s.storage.setAlarm(__delay); }
   }
 
@@ -2422,7 +2464,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        line when it trips, and nothing retries until the hour turns. */
     const __hr=Math.floor(t/3600e3);
     if(!st.detH||st.detH.h!==__hr){ st.detH={h:__hr,n:0}; st.detCapLogged=0; }
-    if(st.detH.n>=DET_CAP){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
+    if(st.detH.n>=detCap(st)){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
     if(st.active&&(st.lateStreak||0)>=2&&!liveN){ st.dstat=Object.assign(st.dstat||{},{breaker_at:new Date(t).toISOString(),breaker_gaps:st.lateGaps||null}); return; }
     /* 2026-12-13 (parent 05:56Z, REMOVED): this read `if(st.active&&sl<1800) return;` - sl is the age of the 365 LIST
        poll, and the list is polled every 5-10 s during a match, so the condition was always true while a match was
@@ -2452,7 +2494,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   async __detOne(c,t,now){
     const st=this.st, dt=this.dt; const ds=(st.dstat=st.dstat||{n:0});
     try{ const r=await fetch(DET365+c.id,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)});
-      if(r.status===403||r.status===429){ this.detailHalt(now,'http '+r.status); this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
+      if(r.status===403||r.status===429){ if(!this.st.detCapHalved){ this.st.detCapHalved=1; this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - the hourly detail cap is halved for good (3600 -> 1800), measured against a source that is refusing'}); } this.detailHalt(now,'http '+r.status); this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status);
       const rj=await r.json(); const p=parseDetail(rj); if(!p) throw new Error('no game');
       // v45: the 365 /games/current window drops a match ~40 min after kickoff, which froze

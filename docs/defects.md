@@ -220,3 +220,24 @@ Two smaller fields, measured the same day, are recorded here because a counter t
 * `/debug`'s `rows_still_marked_live` is `st.liveNAll`, counted from the tracking map (`st.m`), not from the rows the
   document serves. On 2026-12-14 the served `live_ticks.json` carried six rows demoted to `FT` by the 60-minute claim
   rule while this counter still read 6.
+
+## `/debug`'s `build` tag does not change between deploys, so a freshness watch on it is blind
+
+Recorded 2026-12-14 (parent 10:31 Cairo). Measured on the real route the same day: `/debug`'s `build` read
+`2026-12-14T00:17Z#the-finished-word-belongs-to-the-document` under **two different deploys** - the broken one
+(`rslim is not defined`) and the fixed one after it. Any observer measuring freshness by `build` would have seen the
+old and the new as identical.
+
+The effect, both measured under that same `build`: before the fix `bridge_error` was `rslim is not defined` and
+`translated` was **0 of 383**, with the centre raised; after the fix `bridge_error` is `null`, `translated` is **104**,
+`centre_source` is `match_center.slim.json`, `mc_bytes` is **76,655**, `rows_still_marked_live` is **0** and
+`rows_live_claim_expired` is **6**.
+
+The cause: `build` is a string written by hand inside the module, not a fingerprint generated at deploy time.
+
+The fix: `build` must be generated at deploy time from the shipped bytes themselves and change with every deploy.
+The proposed shape is `<UTC stamp>#<first 8 of sha256 of the modules>#<first 8 of the commit>#<tag>`, with a separate
+`build_code` in `/debug` so a reader can tell "new code" from "a new deploy of the same code".
+
+The lesson: a counter that lies is worse than no counter. A `build` that does not move makes every freshness watch
+blind, and the failure then reads as "nothing changed" rather than "something is wrong".

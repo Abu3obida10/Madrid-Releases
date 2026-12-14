@@ -197,3 +197,26 @@ launcher reads for channels is `channels_frequencies.json` (`ChannelsBook.kt:21`
 present on **337 of 340** channels. The three without it are `saudisport1`, `saudisport2`, `saudisport3`. So the
 missing `display_ar` on `match_channels.json` broadcasts is not a screen defect; a missing `channel_ar` on those three
 is, and it is three rows, not 1,550.
+
+## The dashboard Quick Edit draft is stale, and a Deploy from it reverts the worker
+
+Recorded 2026-12-14 (parent 10:14 Cairo). The code editor behind the dashboard's Edit code button for
+`madrid-live` is not the live worker and is not `main`. Measured on 2026-12-14 09:58 EET: the draft held **3,229 lines
+/ 301,610 characters** while the live `worker.js` was **3,290 lines / 307,131 characters** - neither the deployed build
+nor the payload committed at `worker/madrid-live.deployed`. A Deploy pressed on that draft publishes it, so the worker
+would go backwards by everything committed since the draft was taken.
+
+The editor cannot be refreshed by an agent either: it is VS Code web running on Chrome's `EditContext`
+(`document.activeElement` is `div.native-edit-context`), so a synthetic `paste`, a synthetic `input` event, a
+`execCommand('insertText')` and setting the hidden `textarea.ime-text-area` value are all ignored, and there is no
+keyboard route to select-all.
+
+**Rule: deploy `worker/madrid-live.deployed` from `main` through the Workers API, never from the editor.**
+
+Two smaller fields, measured the same day, are recorded here because a counter that lies is worse than no counter:
+
+* `/debug`'s `mc_bytes` is `__ts.length`, the character count of the centre file, not its byte size. The slim centre is
+  **76,862 bytes / 76,655 characters**, so a healthy worker reports `76655` where the byte size is wanted.
+* `/debug`'s `rows_still_marked_live` is `st.liveNAll`, counted from the tracking map (`st.m`), not from the rows the
+  document serves. On 2026-12-14 the served `live_ticks.json` carried six rows demoted to `FT` by the 60-minute claim
+  rule while this counter still read 6.

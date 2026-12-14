@@ -68,6 +68,30 @@ class AnEmptyCellSaysWhetherAnyoneTried(unittest.TestCase):
         b.every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, {})
         self.assertEqual(0, b.refuse_an_absence_that_contradicts_the_attempt_record(rows))
 
+    # 2026-12-14 (parent): "لو القراءة الناجحة رجّعت حكم -> referee_ar ياخد القيمة دي ... لو القراءة الناجحة رجّعت
+    # فاضي -> الغياب صح". Both directions are asserted here, and the first one is the case that reached the served
+    # centre: 14 rows said `not_read` while the row itself carried a successful read, because the unified record's
+    # window had moved past that attempt. The row's own record is the record.
+    def test_a_read_the_row_carries_still_says_the_page_was_read(self):
+        rows = [{'match_key': 'k', 'stadium_ar': 'استاد', 'referee_ar': None,
+                 'referee_ar_absent': 'not_read',
+                 'referee_ar_read_attempt': {'at': '2026-12-13T16:00:00Z', 'outcome': 'read',
+                                             'lane': '365scores game page'}}]
+        counts = b.every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, {})
+        self.assertEqual(counts['states_corrected'], 1)
+        self.assertEqual(rows[0]['referee_ar_absent'], 'sources_read_none_named_one')
+        self.assertEqual(rows[0]['referee_ar_absent_reason'], b.READ_CARRIED_NOTHING)
+        self.assertIn('365scores game page', rows[0]['referee_ar_absent_note'])
+        self.assertEqual(0, b.refuse_an_absence_that_contradicts_the_attempt_record(rows))
+
+    def test_a_read_that_returned_a_referee_leaves_the_value_and_no_absence(self):
+        rows = [{'match_key': 'k', 'stadium_ar': 'استاد', 'referee_ar': 'عبدو عبد المغير',
+                 'referee_ar_read_attempt': {'at': '2026-12-13T16:00:00Z', 'outcome': 'read'}}]
+        b.every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, {})
+        self.assertEqual(rows[0]['referee_ar'], 'عبدو عبد المغير')
+        self.assertNotIn('referee_ar_absent', rows[0])
+        self.assertEqual(0, b.refuse_an_absence_that_contradicts_the_attempt_record(rows))
+
 
 if __name__ == '__main__':
     unittest.main()

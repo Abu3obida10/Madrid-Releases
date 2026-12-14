@@ -3301,6 +3301,20 @@ def every_empty_venue_or_referee_says_whether_a_read_was_attempted(rows, reads=N
                     state = rec[absent]
             elif state in CLAIMS_THE_PAGE_WAS_READ:
                 counts['claims_a_read_with_no_attempt'] += 1
+            else:
+                # 2026-12-14 (parent): the unified record's window moved past this row's attempt, but the row
+                # itself still carries it (`referee_ar_read_attempt`). A state saying `not_read` beside a
+                # carried record of a successful read is the same contradiction as one beside a fresh record,
+                # and it is settled here by naming the fact, never by raising the guard's budget. Measured on
+                # the served centre: 14 rows, every one `not_read` with an attempt whose outcome was `read`.
+                own = rec.get(field + '_read_attempt') or {}
+                if own.get('at') and own.get('outcome') == 'read' and state in ('not_read', 'not_probed'):
+                    rec[absent] = 'sources_read_none_named_one'
+                    rec[absent + '_reason'] = READ_CARRIED_NOTHING
+                    rec[absent + '_note'] = ('the page was read on %s (%s) and carried nothing for this field'
+                                             % (own.get('at'), own.get('lane')))
+                    counts['states_corrected'] = counts.get('states_corrected', 0) + 1
+                    state = rec[absent]
     print('empty venue or referee: %d stadium state(s) and %d referee state(s) written, %d attempt(s) copied from '
           'the unified read record, %d state(s) corrected from "nobody asked" to "read and carried nothing", '
           '%d cell(s) say the page was read and the record holds no attempt for them'

@@ -526,8 +526,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T13:02Z#dc1a0476#ed3f8aae7#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='dc1a0476';
+const BUILD='2026-12-14T13:09Z#0764f6ea#28b52f5fc#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='0764f6ea';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 // Owner 2026-12-14 (parent 13:11 Cairo): the lane writes `availability` on every row of match_live.json and on every
 // tick of live_ticks.json (384 of 384), but the rows this worker ADDS come from its own DO state, not from that file -
@@ -2073,11 +2073,19 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        because 20 rows at the 10 s pace is 120 s each - the app's own gate (LiveMatch.kt MINUTE_MAX_AGE_SECONDS) -
        and 20 x 3 reads an hour is 360 detail reads, still under the 400 an hour ceiling below. */
     live.sort((a,b)=>((a.last||0)-(b.last||0))||(b.fav-a.fav)||(a.ko-b.ko)); const liveTop=live.slice(0,20);
-    const per=Math.max(30000,6000*liveTop.length);
+    /* 2026-12-14 (parent 15:08 Cairo): the interval follows the row count, not a fixed floor. Under the 400 reads an
+       hour ceiling the shortest honest interval is 9 s per row at one live row (400/h), 18 s at two, 27 s at
+       three - so every live row stays under the app's 30 s target up to three rows, and past three the ceiling
+       is what makes a row wait, not the rotation. */
+    const per=Math.min(30000,Math.max(9000,9000*liveTop.length));
     // v45: the three clubs he watches (Al Ahly, Real Madrid, Man Utd) get detail every 30s;
     // everyone else keeps the 15s*N rotation. One live favourite = 2 detail reads/min, two = 4/min,
     // which is the 15s throttle ceiling; three would settle near 45s each rather than 30s.
-    for(const c of liveTop){ c.due=c.last+(c.fav?30000:per); out.push(c); }
+    /* a favourite inside its window follows the ladder (5 s -> 3 s -> 2 s), not the 30 s floor it used to sit on - the
+       ladder was moving the cycle while the favourite's own due time stayed at 30 s, which is why a five second gap
+       still left the row 147 s old. A halted ladder falls back to the row-count interval. */
+    for(const c of liveTop){ const __fd=(c.fav&&st.dr&&!st.dr.halted)?DETAIL_RAMP_MS[Math.min(Math.max(0,st.dr.step|0),2)]:(c.fav?5000:per);
+      c.due=c.last+(c.fav?__fd:per); out.push(c); }
     for(const f of st.fx){ if(t<f.ko-2*3600e3||t>=f.ko+10*60e3) continue; const m=st.m[f.key]; if(m&&!m.off) continue; const id=R[f.key]; if(!id||!this.eligible(f.key)) continue; const d=dt.det[f.key]; const last=(d&&d.at)||0;
       out.push({k:f.key,id,grp:3,fav:isFav(f),due:last+600000}); }
     // v6: lineups for upcoming fixtures outside the eligible set. 365 posts a lineup about an hour

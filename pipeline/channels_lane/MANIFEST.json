@@ -1,10 +1,60 @@
 {
- "schema": "channels-lane-bundle/1",
+ "schema": "channels-lane-manifest/2",
  "repo_path": "pipeline/channels_lane/",
- "owner": "channels lane (agent-01M9JH88CNFVQSJEDES9NH1373)",
- "rule": "code is canonical in the repo and the box takes it every cycle; state is a restore point and is taken ONLY when the local copy is missing - a day-old channel_reads.json pulled over a live one sends the lane back to re-read pages it already read without knowing it.",
- "cycle": "PIPELINE.md",
+ "owner": "channels/frequencies lane",
+ "rule": "code is always taken from the repo; a state file is restored from the repo only when the local copy is missing, because the lane writes state every cycle and the repo copy is a recovery point, not the truth. Every file is sha256-verified; a repo copy that does not match this manifest is refused and the local copy is used, so a stale manifest cannot silently replace working code.",
+ "cycle": "six steps, described in PIPELINE.md",
+ "generated_at_utc": "2026-12-14T13:58:57Z",
  "files": [
+  {
+   "path": "code/_disabled_outside_centre.py",
+   "dest": "_disabled_outside_centre.py",
+   "kind": "code",
+   "sha256": "c4fe18c4fde9b41eebb466fb1244b41a382215b28ab4ced168e2a074c4e9c21a",
+   "bytes": 6179
+  },
+  {
+   "path": "code/_disabled_resolve_outside_centre.py",
+   "dest": "_disabled_resolve_outside_centre.py",
+   "kind": "code",
+   "sha256": "2d5bfcf4d6bde55b2a9e9a040cba34e87b55e402efc167f36379460770437838",
+   "bytes": 5097
+  },
+  {
+   "path": "code/assert_content_age.py",
+   "dest": "assert_content_age.py",
+   "kind": "code",
+   "sha256": "c17e4d9a0999c927b9b571ecb18edcbc6c030c3b7a38c7759363a5b122b150ff",
+   "bytes": 6510
+  },
+  {
+   "path": "code/btolat_js.txt",
+   "dest": "btolat_js.txt",
+   "kind": "code",
+   "sha256": "b52952b6a0b82a8f9ac64cc2891ccba538a619ee0c71b60dac5657b4692e06da",
+   "bytes": 668
+  },
+  {
+   "path": "code/btolat_layer.py",
+   "dest": "btolat_layer.py",
+   "kind": "code",
+   "sha256": "0be40b1e6e549e203e53de09f2f6e12ac4495f9fbf75f49000744aaa41d3c5b9",
+   "bytes": 6755
+  },
+  {
+   "path": "code/btolat_read.py",
+   "dest": "btolat_read.py",
+   "kind": "code",
+   "sha256": "b48de991d252d0f3bcac5952267289fe7fc0f8543341576287d6c019d81dd08c",
+   "bytes": 1541
+  },
+  {
+   "path": "code/build_feed2.py",
+   "dest": "build_feed2.py",
+   "kind": "code",
+   "sha256": "c4e89e01d35735cedbe183f1c9d75f3af60a2b0bd132dfe02ae3104ad41abee8",
+   "bytes": 29704
+  },
   {
    "path": "code/build_upcoming.py",
    "dest": "build_upcoming.py",
@@ -20,11 +70,25 @@
    "bytes": 7747
   },
   {
-   "path": "code/btolat_layer.py",
-   "dest": "btolat_layer.py",
+   "path": "code/lf.py",
+   "dest": "lf.py",
    "kind": "code",
-   "sha256": "0be40b1e6e549e203e53de09f2f6e12ac4495f9fbf75f49000744aaa41d3c5b9",
-   "bytes": 6755
+   "sha256": "4c87fce5951d0bca5fcc07e036a4bc4013f1c88989d7330d0ec0783fb50f9e8b",
+   "bytes": 2818
+  },
+  {
+   "path": "code/lf_js.txt",
+   "dest": "lf_js.txt",
+   "kind": "code",
+   "sha256": "671586a7bf430299638ef977141b31e07f818a0e09aef423afeb327b795c0b4c",
+   "bytes": 1457
+  },
+  {
+   "path": "code/lf_js_logo.txt",
+   "dest": "lf_js_logo.txt",
+   "kind": "code",
+   "sha256": "1b1182fc46743dfa4ea6cc1346d1eebf4150ac85708f0f2af1d280fc60253f77",
+   "bytes": 1651
   },
   {
    "path": "code/los_parse.py",
@@ -41,18 +105,25 @@
    "bytes": 4650
   },
   {
-   "path": "code/transponder_read.py",
-   "dest": "transponder_read.py",
+   "path": "code/read_egy_now.py",
+   "dest": "read_egy_now.py",
    "kind": "code",
-   "sha256": "22e3793ce2eaa452c32c1302d1784cf5ff587c52ea7420fbeaa5f2d02a0731d9",
-   "bytes": 3968
+   "sha256": "0e03a2bae0cc670fdc236a5a0eab97be051879a00ffdf34a6fab99d077ff37fe",
+   "bytes": 2923
   },
   {
-   "path": "code/btolat_read.py",
-   "dest": "btolat_read.py",
+   "path": "code/repair_channel_files.py",
+   "dest": "repair_channel_files.py",
    "kind": "code",
-   "sha256": "b48de991d252d0f3bcac5952267289fe7fc0f8543341576287d6c019d81dd08c",
-   "bytes": 1541
+   "sha256": "b26e962f70b63ae684a5f808034d13bfae6c5c8075bbc066ca2791cef2926ccb",
+   "bytes": 16018
+  },
+  {
+   "path": "code/resolve_no_page.py",
+   "dest": "resolve_no_page.py",
+   "kind": "code",
+   "sha256": "62381232407cc3d8a07ccad0ba09e949edeaf0db0c8f2a02833931d12cb5bfd3",
+   "bytes": 7793
   },
   {
    "path": "code/sync_from_repo.py",
@@ -62,118 +133,134 @@
    "bytes": 4181
   },
   {
-   "path": "code/assert_content_age.py",
-   "dest": "assert_content_age.py",
+   "path": "code/transponder_read.py",
+   "dest": "transponder_read.py",
    "kind": "code",
-   "sha256": "c17e4d9a0999c927b9b571ecb18edcbc6c030c3b7a38c7759363a5b122b150ff",
-   "bytes": 6510
+   "sha256": "22e3793ce2eaa452c32c1302d1784cf5ff587c52ea7420fbeaa5f2d02a0731d9",
+   "bytes": 3968
   },
   {
-   "path": "code/lf_js_logo.txt",
-   "dest": "lf_js_logo.txt",
+   "path": "code/verify_commentators.py",
+   "dest": "verify_commentators.py",
    "kind": "code",
-   "sha256": "1b1182fc46743dfa4ea6cc1346d1eebf4150ac85708f0f2af1d280fc60253f77",
-   "bytes": 1651
-  },
-  {
-   "path": "code/btolat_js.txt",
-   "dest": "btolat_js.txt",
-   "kind": "code",
-   "sha256": "b52952b6a0b82a8f9ac64cc2891ccba538a619ee0c71b60dac5657b4692e06da",
-   "bytes": 668
-  },
-  {
-   "path": "state/kof_transponders.json",
-   "dest": "/tmp/feed/kof_transponders.json",
-   "kind": "state",
-   "sha256": "f5490cb0fb2dc171f5422ab8e9f82718364ab818b63cbf1bf20759b3d6745321",
-   "bytes": 207703
-  },
-  {
-   "path": "state/liveonsat_segments.json",
-   "dest": "/tmp/feed/liveonsat_segments.json",
-   "kind": "state",
-   "sha256": "e0535d118ee32d6871392e510495cfe8069127188e953ec7686df62b0a98829e",
-   "bytes": 17919
-  },
-  {
-   "path": "state/livefeed.json",
-   "dest": "/tmp/feed/livefeed.json",
-   "kind": "state",
-   "sha256": "9fee52ac6b7c4f6bed106de428bff48cab97844d9d06d318e2970f0fd94f10ae",
-   "bytes": 53967
-  },
-  {
-   "path": "state/ys_channels.json",
-   "dest": "/tmp/feed/ys_channels.json",
-   "kind": "state",
-   "sha256": "7cee92687e14ad53e44af126c28d06ae64b431bc5274ebdd7d0c16cc859f2a0d",
-   "bytes": 11209
-  },
-  {
-   "path": "state/feed_snapshot.json",
-   "dest": "/tmp/feed/feed_snapshot.json",
-   "kind": "state",
-   "sha256": "33331976a610f08d368e847dea2002fcb7e952151fe44166b2fac246ce89781c",
-   "bytes": 4293
+   "sha256": "05979184834dafb03a696c3daf293e99977bb59e88b064a420db4c5220bbae14",
+   "bytes": 2417
   },
   {
    "path": "state/btolat_layer.json",
    "dest": "/tmp/feed/btolat_layer.json",
    "kind": "state",
-   "sha256": "1460a72c062e56927e79cedcb3a1c96368f5f7940b681c2cbf3dafca519f2304",
-   "bytes": 3794
+   "sha256": "4e9cb36a0049c48be446dad21855983215ed9f741fac87c811d0d8dc22550506",
+   "bytes": 3794,
+   "note": "build_upcoming.py reads this from /tmp/feed; restored from the repo only when missing"
+  },
+  {
+   "path": "state/btolat_reads.json",
+   "dest": "feed/btolat_reads.json",
+   "kind": "state",
+   "sha256": "ecd990d8f9d7330a1975c437ea7a91bf2cf65e7bb4273ebf298fe97404154f42",
+   "bytes": 57
   },
   {
    "path": "state/channel_reads.json",
-   "dest": "/downloads/pipeline/feed/channel_reads.json",
+   "dest": "feed/channel_reads.json",
    "kind": "state",
-   "sha256": "fd608166cf92be2a9e2e2d278eb5dbaf7bd28f48ec65a718059e0892b929669f",
-   "bytes": 146387
+   "sha256": "6779c4e6892f5a15a9bbd058b9bffdbf582e2bd0b4eb68b92d50739684b98c4d",
+   "bytes": 147328
   },
   {
-   "path": "state/ys_resolved.json",
-   "dest": "/downloads/pipeline/feed/ys_resolved.json",
+   "path": "state/feed_snapshot.json",
+   "dest": "/tmp/feed/feed_snapshot.json",
    "kind": "state",
-   "sha256": "a6a6891e192bd565cbc5a64172a4754513c7d12bc2308ae53561eeb78cc47085",
-   "bytes": 8066
+   "sha256": "fc9aae64de02513656bc43c42ce260e50b4cc61bc9a47a0764ff461ab0fef791",
+   "bytes": 4293,
+   "note": "build_upcoming.py reads this from /tmp/feed; restored from the repo only when missing"
   },
   {
-   "path": "state/transponder_reads.json",
-   "dest": "/downloads/pipeline/feed/transponder_reads.json",
+   "path": "state/kof_transponders.json",
+   "dest": "feed/kof_transponders.json",
    "kind": "state",
-   "sha256": "31e0593443f8398802b9294e6968b42644f4171250edc27b679bc8fc5c2f70c1",
-   "bytes": 411
-  },
-  {
-   "path": "state/outside_centre_reads.json",
-   "dest": "/downloads/pipeline/feed/outside_centre_reads.json",
-   "kind": "state",
-   "sha256": "68a3fb0abcf00dc58c6af89790b65caed288c4244082b04b34984eb1484cd1ae",
-   "bytes": 3700
-  },
-  {
-   "path": "state/mch_counters.json",
-   "dest": "/downloads/pipeline/feed/mch_counters.json",
-   "kind": "state",
-   "sha256": "09702f326227346c3b65b01406f69d4037b6d5751925f63059c0d1bee0ea7977",
-   "bytes": 111
+   "sha256": "bf6059b1c9cfb150a859a3791576001bad1caac4169957b42d2a9ab2a27cfd3b",
+   "bytes": 218946
   },
   {
    "path": "state/latin_names.json",
-   "dest": "/downloads/pipeline/feed/latin_names.json",
+   "dest": "feed/latin_names.json",
    "kind": "state",
    "sha256": "0b40202abbb7e2b3a0c327b69749f20be1544c4331bdfb8c98986646aaa2475b",
    "bytes": 1350
   },
   {
-   "path": "state/btolat_reads.json",
-   "dest": "/downloads/pipeline/feed/btolat_reads.json",
+   "path": "state/livefeed.json",
+   "dest": "feed/livefeed.json",
    "kind": "state",
-   "sha256": "97afd635e706539bf087178023c0d5f9a113bc2fa94e19b026a8d1d07d692fe7",
-   "bytes": 57
+   "sha256": "cca0e70d8ef36f68a01610aba92a7bf5956e28b3a7bfab78ca223255c03ac5b9",
+   "bytes": 45301
+  },
+  {
+   "path": "state/liveonsat_segments.json",
+   "dest": "/tmp/feed/liveonsat_segments.json",
+   "kind": "state",
+   "sha256": "f25bad7eb534a73e092eb85a7972b967d29a288402cfa6ab24acbf9c894248a3",
+   "bytes": 19304,
+   "note": "build_upcoming.py reads this from /tmp/feed; restored from the repo only when missing"
+  },
+  {
+   "path": "state/mch_counters.json",
+   "dest": "feed/mch_counters.json",
+   "kind": "state",
+   "sha256": "ea7f68d02d8ab394076276d8a5e44c40ef68c389a76ce7aea2b468055d7ac91d",
+   "bytes": 111
+  },
+  {
+   "path": "state/outside_centre_reads.json",
+   "dest": "feed/outside_centre_reads.json",
+   "kind": "state",
+   "sha256": "68a3fb0abcf00dc58c6af89790b65caed288c4244082b04b34984eb1484cd1ae",
+   "bytes": 3700
+  },
+  {
+   "path": "state/transponder_reads.json",
+   "dest": "feed/transponder_reads.json",
+   "kind": "state",
+   "sha256": "de9f3b80e27b124757477bcb996573cd7d97191ac405813db79182f22980e9ad",
+   "bytes": 411
+  },
+  {
+   "path": "state/ys_channels.json",
+   "dest": "feed/ys_channels.json",
+   "kind": "state",
+   "sha256": "fd5fc054cc89749725838caf89bf8d58c72e1d3a57c7bc3046e082831bf5d059",
+   "bytes": 11209
+  },
+  {
+   "path": "state/ys_resolved.json",
+   "dest": "feed/ys_resolved.json",
+   "kind": "state",
+   "sha256": "a6a6891e192bd565cbc5a64172a4754513c7d12bc2308ae53561eeb78cc47085",
+   "bytes": 8066
+  },
+  {
+   "path": "PIPELINE.md",
+   "dest": "PIPELINE.md",
+   "kind": "doc",
+   "sha256": "52b20360e24d7e2d75eadecbd54bfad8fbe6a5037e205ea268d9e1875297aa9f",
+   "bytes": 4576
+  },
+  {
+   "path": "SNAPSHOT.json",
+   "dest": "SNAPSHOT.json",
+   "kind": "doc",
+   "sha256": "8681ac0c508864fa5aa38b5508cef1abdb965d6d157afcd7d3e465ee227b43d4",
+   "bytes": 7245
   }
  ],
- "code_bytes": 120692,
- "state_bytes": 458967
+ "counts": {
+  "code": 20,
+  "state": 13,
+  "doc": 2,
+  "total": 35
+ },
+ "code_bytes": 195098,
+ "state_bytes": 463870
 }

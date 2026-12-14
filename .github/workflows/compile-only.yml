@@ -89,3 +89,18 @@ jobs:
           t1=$(date +%s)
           echo "::notice::compileDebugKotlin took $((t1-t0))s, exit $rc"
           exit $rc
+
+      # The test source set is a second compile and it is not covered by the task above.
+      # Run 49396150103 built the APK fine and failed the job on
+      # IslandHarnessTest.kt:105, so a gate that stops at compileDebugKotlin answers
+      # half the question.
+      - name: compileDebugUnitTestKotlin
+        run: |
+          set -o pipefail
+          cd src
+          t0=$(date +%s)
+          gradle :launcher:compileDebugUnitTestKotlin -PnoSigning --no-daemon --console=plain 2>&1 | tail -200
+          rc=${PIPESTATUS[0]}
+          t1=$(date +%s)
+          echo "::notice::compileDebugUnitTestKotlin took $((t1-t0))s, exit $rc"
+          exit $rc

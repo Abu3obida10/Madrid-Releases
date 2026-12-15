@@ -2165,6 +2165,25 @@ def platform_values_fold(value):
     return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', str(value or '').casefold())
 
 
+_QUALITY_SUFFIX = re.compile(r'\b(full\s*hd|fhd|uhd|4k|8k|hd|sd)\b', re.I)
+
+
+def channel_name_fold(name):
+    """The form two spellings of one channel share.
+
+    Parent 2026-12-15 23:20 Cairo: `mbcشاهد` and `MBC شاهد` are one channel. `norm` already strips the space and
+    lowercases, so the fold those two need exists; what it does not strip is a quality tag, and `MBC شاهد HD` is the
+    same channel as `MBC شاهد`. The tag comes off first, then `norm` folds the rest.
+
+    Measured: the row that held the whole channels lane for 8.6 hours was
+    2026-12-15|18:00|ys:189639|ys:9864 name:mbcشاهد platform=MBC, reported LOST while the file carried the same
+    channel as `MBC شاهد`.
+    """
+    if not isinstance(name, str):
+        return ''
+    return norm(_QUALITY_SUFFIX.sub(' ', name))
+
+
 def platforms_not_carried(rows, prev_platform):
     """The previous file's platformed broadcasts this run does not carry, named.
 
@@ -2210,7 +2229,19 @@ def platforms_not_carried(rows, prev_platform):
         for b in r.get('pairs') or []:
             if b.get('platform'):
                 values_now.setdefault(mk, set()).add(platform_values_fold(b['platform']))
-    missing, absent, respelled = [], [], []
+    # Parent 2026-12-15 23:20 Cairo: a channel that is still on the row under another spelling is not a lost
+    # platform - it is the same channel. This map is built from EVERY broadcast on the row, with or without a
+    # platform, because the row that blocked the lane for 8.6 hours was skipped for exactly that reason: `present`
+    # and `values_now` below both ignore a broadcast with no platform, so `mbcشاهد` -> `MBC شاهد` fell through to
+    # LOST while the channel sat on the row the whole time.
+    names_now = {}
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            for n in (b.get('channel'), b.get('channel_ledger_name')):
+                f = channel_name_fold(n)
+                if f:
+                    names_now.setdefault(r.get('match_key'), set()).add(f)
+    missing, absent, respelled, merged = [], [], [], []
     for k, was in prev_platform.items():
         if not was:
             continue
@@ -2225,10 +2256,13 @@ def platforms_not_carried(rows, prev_platform):
         if platform_values_fold(was) in values_now.get(mk, set()):
             respelled.append({'match_key': mk, 'identity': '%s:%s' % (ident[0], ident[1]), 'platform': was})
             continue
+        if ident[0] == 'name' and channel_name_fold(ident[1]) in names_now.get(mk, set()):
+            merged.append({'match_key': mk, 'identity': '%s:%s' % (ident[0], ident[1]), 'platform': was})
+            continue
         missing.append({'match_key': mk, 'identity': '%s:%s' % (ident[0], ident[1]),
                         'platform': was, 'match_left': mk not in matches_now,
                         'verdict': 'lost'})
-    missing_absent = {'absent': absent, 'respelled': respelled}
+    missing_absent = {'absent': absent, 'respelled': respelled, 'merged': merged}
     platforms_not_carried.last_verdicts = missing_absent
     return missing
 

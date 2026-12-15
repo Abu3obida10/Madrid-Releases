@@ -86,8 +86,16 @@ jobs:
             python3 -c "import os,sys,time; p='health/lanes/match_scorers.json'; sys.exit(0 if os.path.exists(p) and time.time()-os.path.getmtime(p)<1800 else 1)" \
               || { echo "::error::health/lanes/match_scorers.json is missing or was not written by this run"; exit 1; }
             git add match_scorers.json state.json health/write_attempts health/lanes/match_scorers.json
-            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
-            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
+            # 2026-12-16 (parent 00:27 Cairo): make_state.py derives match_satellite_verified.json and this lane does
+            # not own it. It used to stage it, with the comment that leaving it unstaged makes push.sh refuse the whole
+            # push - so a lane committed a file it cannot vouch for, and the content guard then refused the commit for
+            # a row the derive had dropped (2027-01-07|20:00|ys:10260|ys:10261). The refusal was right; carrying the
+            # file was the fault. Put it back where HEAD has it: the tree stays clean, the file is not in this commit,
+            # and whoever owns derive_match_satellite fixes it there.
+            if [ -e match_satellite_verified.json ]; then
+              git checkout HEAD -- match_satellite_verified.json
+              echo "::warning::match_satellite_verified.json was rebuilt by make_state.py and left as HEAD; derive_match_satellite owns it"
+            fi
             # 2026-12-10 (parent): the record of what the scope fence deleted is part of the decision, and a file that
             # is written and never committed says nothing to the next reader. Absent on a run that deleted nothing,
             # so it is staged only when the build wrote it.

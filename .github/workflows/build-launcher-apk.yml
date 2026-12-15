@@ -305,32 +305,91 @@ jobs:
         if: always()
         run: |
           set -u
-          known=.ci/known-failures.txt
-          # The log the suite wrote. `cd src` in that step put `suite.log` at the workspace root,
-          # and this step runs there - the first version of this reader looked at ../suite.log and
-          # failed a run that had 1459 tests in it.
-          tests=$(grep -o 'tests=[0-9]*' suite.log 2>/dev/null | tail -1 | cut -d= -f2)
-          failures=$(grep -o 'failures=[0-9]*' suite.log 2>/dev/null | tail -1 | cut -d= -f2)
-          tests=${tests:-0}
-          failures=${failures:-0}
-          grep -oE '[A-Za-z0-9_]+Test > [A-Za-z0-9_]+ FAILED' suite.log 2>/dev/null \
-            | sed 's/ FAILED$//' | sort -u > /tmp/failed.txt || true
-          grep -vE '^#|^$' "$known" 2>/dev/null | sort -u > /tmp/known.txt || true
-          known_n=$(wc -l < /tmp/known.txt)
-          comm -23 /tmp/failed.txt /tmp/known.txt > /tmp/new.txt || true
-          new_n=$(wc -l < /tmp/new.txt)
-          echo "tests=$tests · failures=$failures · known=$known_n · new=$new_n"
-          echo "tests=$tests" >> "$GITHUB_OUTPUT"
-          echo "new=$new_n" >> "$GITHUB_OUTPUT"
-          if [ "$tests" = "0" ]; then
-            echo "::error::the suite parsed zero tests. The run did not test anything, so the apk it built is not a tested build."
-            exit 1
-          fi
-          if [ "$new_n" != "0" ]; then
-            echo "::error::$new_n test(s) failed that are not in .ci/known-failures.txt - a new failure stops the build"
-            cat /tmp/new.txt
-            exit 1
-          fi
+          python3 - <<'PY'
+          import glob, os, re, xml.etree.ElementTree as ET
+
+          # The numbers come from the suite's own XML, not from a grep of a log.
+          # Run 49555050682 printed "tests=0 · failures=0 · known=0 · new=61" while gradle in
+          # the same run said "1459 tests completed, 63 failed": the reader looked for the token
+          # `tests=` in suite.log, and that token is only ever printed by the summary step, never
+          # by gradle. Zero is not a measurement here, it is a file that was not read - and it
+          # turned into new=61, which blocked a publish for a reason that did not exist.
+          tests = failures = errors = skipped = 0
+          failed = set()
+          paths = sorted(glob.glob('src/launcher/build/test-results/**/*.xml', recursive=True))
+          for path in paths:
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              tests += int(root.get('tests', 0))
+              failures += int(root.get('failures', 0))
+              errors += int(root.get('errors', 0))
+              skipped += int(root.get('skipped', 0))
+              for case in root.iter('testcase'):
+                  if case.find('failure') is not None or case.find('error') is not None:
+                      cls = (case.get('classname') or '').split('.')[-1]
+                      failed.add('%s > %s' % (cls, case.get('name')))
+          source = 'test-results xml, %d file(s)' % len(paths)
+
+          raw = ''
+          if tests == 0:
+              # The executor can die before Gradle writes XML, and the run then has gradle's own
+              # count and nothing else. suite.log is written at the workspace root by the suite
+              # step (`cd src` then `tee ../suite.log`), and this step runs there too.
+              if os.path.exists('suite.log'):
+                  text = open('suite.log', encoding='utf-8', errors='replace').read()
+                  found = re.findall(r'(\d+) tests completed(?:, (\d+) failed)?(?:, (\d+) skipped)?', text)
+                  if found:
+                      tests = int(found[-1][0])
+                      failures = int(found[-1][1] or 0)
+                      skipped = int(found[-1][2] or 0)
+                      raw = [line for line in text.splitlines() if 'tests completed' in line][-1].strip()
+                      source = "gradle's own summary line in suite.log"
+                      for cls, name in re.findall(r'^([A-Za-z0-9_.$]+) > (.+) FAILED$', text, re.M):
+                          failed.add('%s > %s' % (cls.split('.')[-1], name))
+              else:
+                  source = 'suite.log missing at the workspace root and no xml'
+
+          # The known list lives in the ci checkout, at ci/ - not at the workspace root. Reading
+          # it from the root found nothing and made every failure look new (new=61 on a run whose
+          # suite had 63 failures against a 58-name baseline).
+          known = set()
+          known_path = 'ci/.ci/known-failures.txt'
+          if os.path.exists(known_path):
+              for line in open(known_path, encoding='utf-8'):
+                  line = line.strip()
+                  if line and not line.startswith('#'):
+                      known.add(line)
+          new = sorted(failed - known)
+
+          print('SOURCE %s' % source)
+          if raw:
+              print('RAW %s' % raw)
+          print('tests=%d failures=%d errors=%d skipped=%d' % (tests, failures, errors, skipped))
+          print('failed=%d known=%d new=%d' % (len(failed), len(known), len(new)))
+          # -1 is "not judged", and the publish gate only ever accepts 0. A missing baseline or a
+          # suite that produced nothing must never write the 0 that opens that gate.
+          judged = len(new) if os.path.exists(known_path) else -1
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write('tests=%d\n' % tests)
+              out.write('new=%d\n' % judged)
+              out.write('failures=%d\n' % failures)
+
+          if not os.path.exists(known_path):
+              print('::error::%s not found - the baseline the failures are judged against was not read' % known_path)
+              raise SystemExit(1)
+          if tests == 0:
+              print('::error::the suite produced no results: 0 tests from the xml and no gradle summary. '
+                    'The suite did not run, so the apk this run built is not a tested build.')
+              raise SystemExit(1)
+          if new:
+              print('::error::%d test(s) failed that are not in .ci/known-failures.txt - a new failure stops the build' % len(new))
+              for name in new:
+                  print(name)
+              raise SystemExit(1)
+          print('the suite is at or below its baseline: %d failed, all of them known' % len(failed))
+          PY
 
       # The baseline is 48 lines - a per-file count each and a total - and RawFontSizeGuardTest
       # asserts both, so moving the total by hand fixes one number and breaks another. This writes

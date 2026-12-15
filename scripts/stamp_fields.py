@@ -59,6 +59,10 @@ SERVICE_FIELDS = SERVE_FIELDS + WRITER_FIELDS + GUARD_FIELDS + HEARTBEAT_FIELDS 
 # `read_at_utc`), and a reader that knows only one of them reports a file as never read. `last_read_at` is the name
 # every writer moves to; the older names stay readable until the files that carry them are migrated.
 READ_CLOCK_FIELDS = ("last_read_at", "last_read_utc", "read_at", "read_at_utc")
+
+# 2026-12-16 (parent): الختم اللي بيقول إن الصفحة اللي ورا الصف اتقريت — لكل صف على حدة. الملف بياخد
+# `last_read_at` = أقصى واحد فيهم (feed_stamp.stamp_from_rows). الأسماء مرتّبة بالأولوية.
+ROW_READ_FIELDS = ("fetched_at", "read_at_utc", "read_at")
 READ_CLOCK_FIELD = READ_CLOCK_FIELDS[0]
 
 # Source facts, not write stamps, and the opposite of one: they move because the source said something new, so

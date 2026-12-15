@@ -21,6 +21,7 @@ Usage:
   ys_channel_layer.py --apply             merge the layer into match_channels.json (no network)
   ys_channel_layer.py --dry-run           print what would be fetched / applied
 """
+import feed_stamp  # the one place that writes the read clock
 import datetime as dt
 import difflib
 import html
@@ -677,7 +678,8 @@ def fetch(args):
         return 0
     layer['matches'] = sorted(have.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
     layer['schema'] = 1
-    layer['updated'] = stamp()
+    # `updated` = الساعة، و`last_read_at` = أقصى قراية في الصفوف (owner 2026-12-16).
+    feed_stamp.stamp_from_rows(layer)
     layer['source'] = 'ysscores match pages (/ar/match/<id>/x), "معلومات اللقاء" block'
     layer['note'] = ('Channel/commentator layer for match_channels.json. One GET per match page, 62 s apart. '
                      'A row carries only what the page named; placeholders became null. Applied into '
@@ -1226,6 +1228,8 @@ def apply_layer(args):
     # (2026-12-07: ys-backfill and backfill-channel-layer patch a file a previous run wrote).
     pub['updated'] = stamp()
     pub['updated_at'] = pub['updated']
+    # match_channels.json مش بيقرا صفحات بنفسه: ساعة قرايته هي ساعة الليّر اللي جاب القنوات.
+    feed_stamp.stamp_from_rows(pub, fallback=layer.get('last_read_at'))
     pub['broadcast_scope_rule'] = ('broadcast_scope: arabic = a pan-Arab or Arabic-language channel the user '
                                    'in Egypt can watch; local = the broadcaster of the country the match is '
                                    'played in (region = ISO country); unknown = neither table names it, so '
@@ -1235,7 +1239,7 @@ def apply_layer(args):
         m['channel_state'] = channel_state_of(m)
     write(CHANNELS, pub)
     if migrated or collapsed or _additions:
-        layer['updated'] = stamp()
+        feed_stamp.stamp_from_rows(layer)
         recount(layer)
         write(LAYER, layer)
     print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated, %d headings purged' % (

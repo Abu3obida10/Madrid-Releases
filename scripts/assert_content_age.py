@@ -44,18 +44,18 @@ DEFAULT_MANIFEST = [
     {'file': 'pipeline/channels_freq_feed.json', 'key': 'generated_at_utc', 'max_age_h': 6,
      'schema': 'channels-freq-feed/2'},
     {'file': 'match_center.json', 'key': 'updated_at', 'max_age_h': 6, 'schema': None},
-    {'file': 'match_channels.json', 'key': 'generated_utc', 'max_age_h': 6, 'schema': None},
+    # 2026-12-16 (parent): الحارس بيقيس ساعة القراية مش ختم الكتابة — `last_read_at` = أقصى قراية في الصفوف.
+    {'file': 'match_channels.json', 'key': 'last_read_at', 'max_age_h': 6, 'schema': None},
     # 2026-12-14 (parent 06:36 EET): the lane that writes this file is hourly, so 24 h let 24 failed cycles pass as
     # fresh. Three hours is three missed cycles - late enough not to cry over one lost push, early enough that a
     # stopped lane is a red light the same morning.
     {'file': 'channels_frequencies.json', 'key': 'generated_at', 'max_age_h': 3, 'schema': None},
-    {'file': 'match_satellite_verified.json', 'key': 'generated_at', 'max_age_h': 6, 'schema': None},
+    {'file': 'match_satellite_verified.json', 'key': 'last_read_at', 'max_age_h': 6, 'schema': None},
     # 2026-12-15 (parent): the layer every channel on a row is read from was not in this manifest at all, and its
     # `updated` stamp moves without a read - at 22:54Z the file said it was fresh while the newest page behind it
     # had been read at 08:03Z. It is measured on the newest `fetched_at` its rows hold, because that is the only
     # clock that says a channel was read rather than only rewritten.
-    {'file': 'channel_ys_layer.json', 'key': 'updated', 'max_age_h': 6,
-     'max_of': 'matches.fetched_at', 'schema': None},
+    {'file': 'channel_ys_layer.json', 'key': 'last_read_at', 'max_age_h': 6, 'schema': None},
 ]
 
 FUTURE_TOLERANCE_S = 60

@@ -16,6 +16,7 @@ Rules:
   exactly one channel id stays unresolved with the candidates it could be.
 - A transponder is only written when channel_sat_map.json carries it; nothing is inferred from a frequency alone.
 """
+import feed_stamp  # the one place that writes the read clock
 import datetime as dt
 import json
 import argparse
@@ -303,6 +304,9 @@ def build():
                  'coverage': {'matches_total': len(mc['matches']), 'matches_with_verified_satellite': len(matches),
                               'broadcast_rows': sum(len(x['broadcasts']) for x in matches)},
                  'matches': matches}
+    # ملف مش بيقرا صفحات: ختم قرايته هو ختم match_channels.json اللي جاي منه، مش ساعته.
+    feed_stamp.stamp_from_rows(alias_doc, rows_key='aliases', fallback=mc.get('last_read_at'))
+    feed_stamp.stamp_from_rows(match_doc, rows_key='matches', fallback=mc.get('last_read_at'))
     return alias_doc, match_doc
 
 

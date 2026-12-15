@@ -22,7 +22,8 @@ import subprocess
 # definition of a write stamp: the served header and the writing revision describe the write, not the rows, so a
 # re-stamp of them is not a content change and must not move updated_at.
 from stamp_fields import (WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS, ATTEMPT_FIELDS,
-                          READ_CLOCK_FIELD, READ_CLOCK_FIELDS, CONTENT_STAMP_FIELD, GENERATED_FIELD)
+                          READ_CLOCK_FIELD, READ_CLOCK_FIELDS, CONTENT_STAMP_FIELD, GENERATED_FIELD,
+                          ROW_READ_FIELDS)
 
 # `generated_utc` is a stamp, not content: it must not count as a change, or every write would move the stamps and
 # the file would never settle. It rides with the write stamps and is written on the same branch as them.
@@ -44,6 +45,39 @@ def stamp_generated(doc):
     """
     if isinstance(doc, dict):
         doc[GENERATED_FIELD] = now_z()
+    return doc
+
+
+def newest_read(rows, fields=None):
+    """أحدث قراءة في صفوف الملف.
+
+    Owner 2026-12-16 (parent): `channel_ys_layer.json` كان بيقول `updated 23:04:31` وأحدث قراية في صفوفه
+    12:39:01 — ختم الكتابة واقف مكان ختم القراية. القاعدة: **`last_read_at` = أقصى ختم قراية في الصفوف**،
+    و`updated` يفضل ختم كتابة زي ما `stamp_fields.py` معرّفه — اسم واحد لمعنى واحد.
+    """
+    names = fields or ROW_READ_FIELDS
+    best = None
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        for name in names:
+            value = row.get(name)
+            if isinstance(value, str) and value:
+                if best is None or value > best:
+                    best = value
+                break
+    return best
+
+
+def stamp_from_rows(doc, rows_key='matches', at=None, fallback=None):
+    """`updated` = الساعة (ختم كتابة) · `last_read_at` = أقصى قراءة في الصفوف، أو [fallback].
+
+    [fallback] هو ملف الإدخال لما الملف ده مش بيقرا صفحات بنفسه: ختمه هو ختم اللي بيقرا منه، مش ساعته.
+    """
+    if not isinstance(doc, dict):
+        return doc
+    doc[WRITE_STAMPS[0]] = at or now_z()
+    doc[READ_CLOCK_FIELD] = newest_read(doc.get(rows_key)) or fallback
     return doc
 
 

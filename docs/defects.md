@@ -349,3 +349,26 @@ in behaviour.
 `live_n` is not the same defect: it counts two words (LIVE, HT) and requires a read inside the hour, which is a
 different question from `in_play`'s six words. The two disagreeing is design, not error; the five-minute lag is the
 error.
+
+## An empty result from a tool is not evidence of absence
+
+Recorded 2026-12-15 (parent 14:24 Cairo). Three agents, one afternoon, one cause.
+
+* An agent reported that `build-launcher-apk.yml` does not exist. It ran a listing that returned nothing and read
+  the nothing as "missing". The file exists - on `ci/launcher-apk`, in the data repository, which is why a listing of
+  the launcher tree could not have found it.
+* Two agents cut patches against `TilawatWall.kt` at blob `a73a4b87`. The head carries `d022cf9b`, and the import
+  those patches were written to add (`androidx.compose.foundation.gestures.scrollBy`) has been on line 12 of the head
+  all along. Both patches failed to apply, and both failures looked like defects in the tree.
+* The command shape that produced the first one is worth writing down: `git ls-tree <ref> -- '*Name.kt'` returns
+  nothing even when the file is there. `ls-tree` without `-r` lists the top of the tree only, and its pathspec is a
+  prefix, not a glob. The working forms are `git ls-tree -r <ref> | grep -E ...` and `git rev-parse <ref>:<path>`.
+
+The rule:
+
+> An empty result from a tool is not evidence of absence. The tool must say "not found" explicitly, or fail. A silent
+> empty is read as "there is none", and work gets built on it.
+
+In practice, for this repository: a listing step fails with the command named when its output is empty, and names the
+missing file only when a lookup by object name says so. `build-launcher-apk.yml` runs
+`source shape - the files this build needs are in the tree` before the compiler sees the tree for exactly this reason.

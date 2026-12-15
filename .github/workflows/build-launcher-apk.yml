@@ -148,6 +148,7 @@ jobs:
       # never make the app's suite red, and they still run and still fail: a separate step, so a
       # failure names itself in the run instead of moving the unit-test number.
       - name: source shape checks
+        if: always()
         timeout-minutes: 15
         run: |
           cd src
@@ -177,7 +178,9 @@ jobs:
 
       - name: publish the apk on out-497
         id: publish
-        if: steps.build.outcome == 'success'
+        # always() first, or a red suite's implicit success() check skips the publish and the
+        # build is thrown away. The APK ships when it compiled; the run stays red on the suite.
+        if: always() && steps.build.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |

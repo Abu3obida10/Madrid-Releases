@@ -3762,16 +3762,36 @@ def mark_a_score_its_events_contradict(rows, events_rows):
     return marked
 
 
+def carries_a_written_no_time_reason(rec):
+    """True for a row whose own kickoff contract says, in words, that the source announced no time.
+
+    Owner 2026-12-15 (parent 02:00 Cairo) asked where Raja v Al Ahly went: the fixture oscillated between
+    `2027-01-08|17:00`, `2027-01-08|NA` and held, one cycle apart. It carries `kickoff_time_unknown: true`,
+    `kickoff_state: not_announced` and `kickoff_reason_ar` - the documented `date|NA|home|away` shape - and the
+    branch above this one publishes exactly that shape on purpose ("A row with a written reason is not a row to
+    hide", where Raja v Al Ahly is named among the five fixtures that holding had deleted). This predicate is that
+    same rule, in one place, so the two passes cannot disagree again.
+    """
+    return bool(rec.get('kickoff_time_unknown')
+                or str(rec.get('kickoff_state') or '') == 'not_announced'
+                or str(rec.get('kickoff_reason_ar') or '').strip())
+
+
 def drop_rows_without_a_kickoff(rows):
-    """A row with no kickoff_utc is not published at all; the count and the keys travel with the document.
+    """A row with no kickoff_utc and no written reason for it is not published; the keys travel with the document.
 
     2026-12-13 (parent 22:37): "الـ١٤ صف اللي ملهاش kickoff_utc: تشيلهم من المنشور". Their keys read `|NA|` in
     the date slot, so the app cannot place them on a day, and a card with no time is not a fixture anyone can
     follow. They are dropped here, named in the document, and nothing else about them is guessed.
+
+    The row that says in words why it has no time is the exception, and it is the owner's own ruling: the branch
+    above publishes it with its reason on it. Until 2026-12-15 this pass dropped those rows as well, so the
+    exemption was written and then undone one pass later, and a fixture whose date was known and whose time was not
+    disappeared and came back from one cycle to the next.
     """
     keep, dropped = [], []
     for rec in rows:
-        if rec.get('kickoff_utc'):
+        if rec.get('kickoff_utc') or carries_a_written_no_time_reason(rec):
             keep.append(rec)
         else:
             dropped.append({'match_key': rec.get('match_key'), 'date': rec.get('date'),
@@ -3780,7 +3800,7 @@ def drop_rows_without_a_kickoff(rows):
                             'away': rec.get('away_ar') or rec.get('away')})
     if dropped:
         rows[:] = keep
-    print('rows with no kickoff_utc not published: %d' % len(dropped))
+    print('rows with no kickoff_utc and no written reason not published: %d' % len(dropped))
     return dropped
 
 

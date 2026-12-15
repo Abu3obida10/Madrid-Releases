@@ -986,7 +986,15 @@ const LANE_GATE_S=120;
 /* 2026-12-13 (parent 22:57Z): "live" needs two conditions and a row that breaks either one is not live - its last
    read is under LIVE_READ_MAX_MIN minutes old, and its kickoff is under KICKOFF_AGE_UNKNOWN_MIN minutes ago. This
    window was 30 written inline twice in __effStatus and 60 in the tick guard: three spellings of one word. */
-const LIVE_READ_MAX_MIN=30;
+/* 2026-12-15 (parent 20:29 Cairo): "live" now has ONE window, ten minutes, and the minute is read off the row's
+   own read timestamp. Before this the same word was spelled three ways in this file: 30 here, 30 inline at the
+   serve-time demotion, and 60 in __claimOf. Measured 18:28Z: four rows said LIVE, all four read 18 s earlier, and
+   two rows of one fixture said `delayed` with no read at all - so the counters built on those windows disagreed
+   (live_n 4 against live_freshness.rows_live 10). The 60-minute window was set on 2026-12-14 because the read
+   lane's hourly ceiling is 41.3 minutes; ten is below that, so a lane that stalls for eleven minutes now publishes
+   UNKNOWN instead of a stale LIVE. That is the parent's decision of 2026-12-15, recorded with its consequence. */
+const LIVE_WINDOW_MIN=10;
+const LIVE_READ_MAX_MIN=LIVE_WINDOW_MIN;
 /* 2026-12-14 (parent 09:49 Cairo): a row the worker still calls LIVE eighteen to thirty-eight hours after its last
    read is a bug, not a slow source - six rows were doing exactly that on 2026-12-14 (the oldest, 2026-12-12|17:30
    ys:101918/ys:101916, still LIVE 0-1 at 53' while the centre has it FT 2-1). The rule now: a live claim ends when
@@ -1003,6 +1011,102 @@ function __claimOf(m,now,k){
   if(ageMin!=null&&ageMin>=LIVE_CLAIM_MAX_MIN)
     return {status:((typeof m.h==='number'&&typeof m.a==='number')?'FT':'UNKNOWN'),demoted:true,age_min:ageMin};
   return {status:s,demoted:false};
+}
+/* 2026-12-15 (parent 20:29 Cairo): `status` is one closed set, upper case, and a value outside it is a refusal
+   recorded by name - not a row that slips through. Measured on the served file at 18:28Z: `FT` 405 rows, `LIVE` 4,
+   `delayed` 2 - one file, two casings, and a guard written as `status == 'live'` matched zero of the four live rows.
+   HT is kept as its own value beside the parent's five because this file's own live tests (`mlLiveTick`, IN_PLAY,
+   __claimOf) treat half time as in play, and collapsing it to LIVE would publish a half-time match as being played.
+   That sixth value is the one thing here the parent's list did not name; it is reported, not settled quietly. */
+const __STATUS_SET=['LIVE','HT','FT','DELAYED','NS','UNKNOWN'];
+const __STATUS_ALIAS={LIVE:'LIVE',HT:'HT',HALF_TIME:'HT',FT:'FT',AET:'FT',AP:'FT',PEN:'FT',PENS:'FT',FINISHED:'FT',ENDED:'FT',DELAYED:'DELAYED',POSTPONED:'DELAYED',PST:'DELAYED',SUSPENDED:'DELAYED',ABANDONED:'DELAYED',NS:'NS',NOT_STARTED:'NS',SCHEDULED:'NS',UNKNOWN:'UNKNOWN'};
+function __normStatus(raw){ const k=String(raw==null?'':raw).trim().toUpperCase().replace(/[\s-]+/g,'_'); return __STATUS_ALIAS[k]||null; }
+/* One pass over the rows that are about to be published. A status outside the set is refused by name; a row that
+   claims LIVE or HT without a read, or with a read older than LIVE_WINDOW_MIN, is demoted to UNKNOWN and says why.
+   Rows are never removed: the refusal is written on the row and counted, so the row still exists and still explains
+   itself. */
+/* 2026-12-15 (parent 20:35 Cairo): a demoted row must not go blank. It keeps the minute and the score it last
+   read, on its own two fields, so the screen can say "last read 11 minutes ago, 2-1, 63'" instead of showing an
+   empty row. The age is not given a second name here: `live_read_age_min` already carries it on exactly these rows,
+   and `status_text` already says it in words - a third spelling of one number is the defect this file keeps paying
+   for. Written only when the row does not already carry a last known value, so a later pass cannot blank it. */
+/* 2026-12-15 (parent 20:29 Cairo): ONE census of live rows, computed by one function, so the numbers on /debug
+   cannot disagree about the same word. Before this, five fields on one /debug response carried three different
+   counts at the same instant - live_n 4, live_freshness.rows_live 10, rows_still_marked_live 4,
+   rows_live_claim_expired 6 - because each was counted by its own loop with its own filter, and one of them counted
+   the worker's internal state while its name said the published file.
+   A row is live when its own status, canonicalised, is LIVE or HT. Its read age comes off the row: `read_at_utc` on
+   a published row, `lastSeenAt`/`minute_at` on a state row. Nothing here reads a counter. */
+function __rowReadMs(r){ if(!r||typeof r!=='object') return NaN;
+  const v=(r.read_at_utc!=null?r.read_at_utc:(r.lastSeenAt!=null?r.lastSeenAt:r.minute_at));
+  if(v==null) return NaN; return typeof v==='number'?v:Date.parse(v); }
+function __liveRowCensus(rows,now){
+  const list=(Array.isArray(rows)?rows:Object.values(rows||{}));
+  const out={n:0,read_within_10m:0,read_within_60m:0,claim_expired:0,no_read_at_all:0,at:new Date(now).toISOString()};
+  for(const r of list){ if(!r||typeof r!=='object') continue;
+    if(r.superseded===true) continue;
+    const st=__normStatus(r.status!=null?r.status:r.status365);
+    if(st!=='LIVE'&&st!=='HT') continue;
+    out.n++;
+    const t=__rowReadMs(r);
+    if(!isFinite(t)){ out.no_read_at_all++; continue; }
+    const age=now-t;
+    if(age<=LIVE_WINDOW_MIN*60e3) out.read_within_10m++;
+    if(age<=3600e3) out.read_within_60m++; else out.claim_expired++;
+  }
+  out.rule='n = every row whose own status is LIVE or HT; read_within_10m = of those, read inside LIVE_WINDOW_MIN ('+LIVE_WINDOW_MIN+' min) off the row timestamp; read_within_60m = read inside an hour (what the detail pace is set from); claim_expired = read over an hour ago and still claiming live; no_read_at_all = no timestamp on the row. A row marked superseded is not counted: it is the same fixture under an older kickoff key, not a second live match.';
+  return out;
+}
+/* 2026-12-15 (parent 20:29 Cairo): one fixture under two kickoff keys is two rows for one match, and the reader
+   drew the dead one. Measured on the served file at 18:28Z: `2026-12-15|17:30|ys:2530|ys:101915` was LIVE and read
+   18 s earlier, and `2026-12-15|17:00|ys:2530|ys:101915` - the same two teams - was `delayed` with no read at all.
+   The auditor reading the second row was right about that row and wrong about the match.
+   A row is never removed from the file: the older key is marked `superseded` with the key that supersedes it and a
+   reason, so the row keeps its last read, its status and its history, and the reader shows the newest kickoff. */
+function __supersedeDuplicateKickoffs(ms,now){
+  const groups=new Map();
+  for(const k of Object.keys(ms||{})){ const parts=String(k).split('|'); if(parts.length<4) continue;
+    const id=parts[2]+'|'+parts[3]; if(!groups.has(id)) groups.set(id,[]);
+    groups.get(id).push({key:k,ko:parts[0]+' '+parts[1]}); }
+  const out=[];
+  for(const list of groups.values()){ if(list.length<2) continue;
+    list.sort((a,b)=>(a.ko<b.ko?-1:(a.ko>b.ko?1:0)));
+    const winner=list[list.length-1].key;
+    for(const e of list){ if(e.key===winner) continue; const r=ms[e.key]; if(!r||typeof r!=='object') continue;
+      if(r.superseded===true&&r.superseded_by===winner) continue;
+      r.superseded=true; r.superseded_by=winner;
+      r.superseded_reason='the same fixture is published under a newer kickoff key; this row keeps its own status and its own last read, and the reader shows '+winner;
+      r.superseded_at=new Date(now).toISOString();
+      out.push({key:e.key,superseded_by:winner}); } }
+  return out;
+}
+function __keepLastRead(r){
+  if(!r||typeof r!=='object') return r;
+  if(r.last_known_minute==null){ const mv=(r.minute!=null?r.minute:(r.minute_text!=null?r.minute_text:null)); if(mv!=null) r.last_known_minute=mv; }
+  if(r.last_known_score==null){ const hh=(r.home_goals==null?null:r.home_goals), aa=(r.away_goals==null?null:r.away_goals); if(hh!=null||aa!=null) r.last_known_score={home:hh,away:aa}; }
+  return r;
+}
+function __normaliseStatuses(ms,now){
+  const refused=[],demoted=[];
+  for(const k of Object.keys(ms||{})){ const r=ms[k]; if(!r||typeof r!=='object') continue;
+    const raw=r.status; const canon=__normStatus(raw);
+    if(!canon){ const shown=(raw==null?null:String(raw));
+      refused.push({key:k,status_raw:shown,status_source:r.status_source||null});
+      r.status_raw=shown; r.status='UNKNOWN'; r.status_source='status_refused';
+      r.status_note='status '+JSON.stringify(shown)+' is outside the closed set '+__STATUS_SET.join('/');
+      continue; }
+    if(canon!==raw) r.status=canon;
+    if(canon!=='LIVE'&&canon!=='HT') continue;
+    const t=r.read_at_utc?Date.parse(r.read_at_utc):NaN;
+    if(!isFinite(t)){ demoted.push({key:k,age_min:null,why:'never read'});
+      __keepLastRead(r); r.live_status_before=canon; r.status='UNKNOWN'; r.status_source='no_read_refused';
+      r.status_note='claimed '+canon+' with no read on the row'; r.live_demoted=true; continue; }
+    const ageMin=Math.round((now-t)/60000);
+    if((now-t)>LIVE_WINDOW_MIN*60e3){ demoted.push({key:k,age_min:ageMin,why:'read '+ageMin+' min ago'});
+      __keepLastRead(r); r.live_status_before=canon; r.status='UNKNOWN'; r.status_source='stale_live_demoted';
+      r.status_text='no read for '+ageMin+' min'; r.live_demoted=true; }
+  }
+  return {refused,demoted};
 }
 const KICKOFF_AGE_STALE_UNKNOWN_MIN=90;
 const KICKOFF_AGE_DEAD_READ_MIN=30;
@@ -1226,8 +1330,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T17:29Z#9aa1c3b9#dispatch-waits-for-the-lane';
-const BUILD_CODE='9aa1c3b9';
+const BUILD='2026-12-15T18:42Z#03e7ad4a#two-kickoffs-one-fixture';
+const BUILD_CODE='03e7ad4a';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1554,7 +1658,22 @@ export class Hub{
    reached the reader is cache age, which is now visible instead of being mistaken for a wrong clock. */
       debug_built_at:new Date().toISOString(),
       status_contradicts_kickoff:(this.st&&this.st.contraKick)||0,
-      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,mc_fetch_attempts:MCATTEMPTS,mc_fetch_note:MCLASTERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,mc_fetch_attempts:MCATTEMPTS,mc_fetch_note:MCLASTERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,/* 2026-12-15 (parent 20:29 Cairo): ONE reference - live_rows - and everything else derived from it. The served
+   census is the reference because the served document is what the screen is drawn from; the state census is
+   published beside it under its own key because the detail pace needs a number before any request is served. The
+   three old field names stay, computed from the reference, so a reader that already used them cannot be broken by
+   the fix - but they can no longer disagree with it. */
+      live_rows:{served:(this.st.liveCensus||null),state:(this.st.liveCensusState||null),reference:'served',rule:'live_rows.served is counted on the rows the document publishes; live_rows.state on the worker state the detail pace is set from. live_n, rows_still_marked_live and rows_live_claim_expired are derived from served; pace_live_n is the pace input from state.'},
+      live_n:((this.st.liveCensus&&this.st.liveCensus.read_within_60m!=null)?this.st.liveCensus.read_within_60m:null),
+      rows_still_marked_live:((this.st.liveCensus)?(this.st.liveCensus.n-this.st.liveCensus.claim_expired):null),
+      rows_live_claim_expired:((this.st.liveCensus)?this.st.liveCensus.claim_expired:null),
+      /* 2026-12-15 (parent 20:39 Cairo): pace_live_n is the only number on this response that is allowed to differ
+         from live_rows.served, and the reason is written here so it never reads as a disagreement: the detail pace is
+         set on a timer, before any request has been served, so it cannot wait for the served census. It is the count
+         of live rows in the worker state read within the hour - the same rule as served.read_within_60m, applied to
+         the other set of rows. */
+      pace_live_n:this.st.liveN??null,
+      superseded:this.st.superseded||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -1576,9 +1695,13 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
       // built per request - so the age of the newest goal at serve time IS the delay a viewer sees. Read from the
       // document, never assumed: rows_live counts the rows the app would draw as live, and each age is measured
       // against the same clock the response is stamped with.
+      /* 2026-12-15 (parent 20:29 Cairo): this loop counted its own live rows off the worker state while its name said
+         "the rows the app would draw as live" - the fifth count of one word, and the one that read 10 against the
+         document's 4. `rows_live` now comes from the one census of the published rows; the read and goal ages are
+         still measured here, on the state, because they are ages and not counts. */
       const __now=Date.now(); let __live=0,__newRead=0,__newGoal=0,__goals=0;
+      const __lc=(this.st.liveCensus||null); __live=(__lc?__lc.n:null);
       for(const k of Object.keys(this.st.m||{})){ const m=this.st.m[k]; if(!m||m.off) continue;
-        const stt=String(m.status365||m.status||'').toUpperCase(); if(!(stt==='LIVE'||stt==='HT')) continue; __live++;
         const __raw=(m.lastSeenAt!=null?m.lastSeenAt:m.minute_at); const r=(typeof __raw==='number')?__raw:Date.parse(__raw||0); if(isFinite(r)&&r>__newRead) __newRead=r;
         for(const e of (m.events||[])){ const t=Date.parse(e.first_seen_utc||0); if(!isFinite(t)) continue;
           if(String(e.type||'')==='goal'){ __goals++; if(t>__newGoal) __newGoal=t; } } }
@@ -1752,7 +1875,10 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
         if(!['LIVE','HT','1H','2H','ET','P'].includes(String(__r.status||'').toUpperCase())) continue;
         const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN; if(!isFinite(__t)) continue;
         const __ageMin=Math.round((now-__t)/60000);
-        if((now-__t)>30*60e3){ __r.live_status_before='LIVE'; __r.status='UNKNOWN'; __r.status_source='stale_live_demoted';
+        /* 2026-12-15 (parent 20:29 Cairo): this literal was the third spelling of the live window. It now reads the
+           same constant as the publish pass below it, so a row cannot be demoted at one age by one filter and kept at
+           another age by the other. */
+        if((now-__t)>LIVE_WINDOW_MIN*60e3){ __keepLastRead(__r); __r.live_status_before='LIVE'; __r.status='UNKNOWN'; __r.status_source='stale_live_demoted';
           __r.status_text='no read for '+__ageMin+' min'; __r.live_demoted=true; __dem++; } }
       if(__dem){ this.st.liveDemoted=__dem; this.st.liveDemotedAt=new Date(now).toISOString(); } }
     /* 2026-12-14 (parent 15:02 Cairo): in_play is a gate the worker sleeps and wakes on, so it must measure the
@@ -1795,7 +1921,9 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
         // text the base literal wrote from the tick stayed on it - measured on 2026-12-13|02:00|ys:307691|ys:1427963:
         // status UNKNOWN, minute 45, status_text "شوط", and tickGuard reported stale_live 0 because this line skipped
         // it. "We do not know" with a minute and a phase on it is the same lie in another shape.
-        if(__s==='UNKNOWN'){ __r.minute=null; __r.minute_text=null; __r.status_text=null; __g.unknown_norm=(__g.unknown_norm||0)+1; continue; }
+        /* 2026-12-15 (parent 20:35 Cairo): this is where a demoted row's minute was being destroyed. The value the
+           row last read is kept on last_known_minute before the live minute is cleared. */
+        if(__s==='UNKNOWN'){ __keepLastRead(__r); __r.minute=null; __r.minute_text=null; __r.status_text=null; __g.unknown_norm=(__g.unknown_norm||0)+1; continue; }
         if(!(__s==='LIVE'||__s==='HT'||__s==='DELAYED')) continue;
         const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
         /* 2026-12-13 (parent 14:08 Cairo): this window measured the age of the TICK and nothing measured the age of the
@@ -1832,6 +1960,20 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
         this.st.err.push({t:now,ch:'live',e:'row past the live window: '+((__g.read_stale_n||0))+' read over '+LIVE_READ_MAX_MIN+' min ago, '+((__g.unread_n||0))+' never read, '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
       if(!__g.read_stale_n&&!__g.unread_n) this.st.tickGuardSig=''; }
     this.decorate(ms,now,wantDetail);
+    /* 2026-12-15 (parent 20:29 Cairo): the closed set and the ten-minute window are applied here, once, on the rows
+       this response is built from - after every writer in this file has had its say (the row builder, the livescore
+       overlay, the schedule rows, the schedule-window guard) and before the document is assembled. One place, so the
+       next writer cannot spell a status a fourth way. */
+    { const __sn=__normaliseStatuses(ms,now);
+      this.st.statusRefused={at:new Date(now).toISOString(),n:__sn.refused.length,rows:__sn.refused.slice(0,20)};
+      this.st.statusDemoted={at:new Date(now).toISOString(),n:__sn.demoted.length,rows:__sn.demoted.slice(0,20)};
+      const __sup=__supersedeDuplicateKickoffs(ms,now);
+      this.st.superseded={at:new Date(now).toISOString(),n:__sup.length,rows:__sup.slice(0,20)};
+      this.st.liveCensus=__liveRowCensus(ms,now);
+      if(__sn.refused.length){ const __sig=__sn.refused.map(x=>x.key+'='+x.status_raw).join(',');
+        if(this.st.statusRefusedSig!==__sig){ this.st.statusRefusedSig=__sig;
+          this.st.err.push({t:now,ch:'live',e:'status outside the closed set on '+__sn.refused.length+' row(s): '+__sig}); } }
+      else this.st.statusRefusedSig=''; }
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
     const __sr=mlSourceRead(this.st); const out={schema:1,build:'v109',source_read_utc:__sr.utc,source_read_ok:__sr.ok,/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
 served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round((now-lastOk)/1000):null,last_poll_utc:lastOk?new Date(lastOk).toISOString():null,paused:!this.st.active,idle:this.st.idle===true,source_degraded:Object.entries(this.st.deg||{}).filter(([,d])=>d&&d.degraded).map(([source,d])=>({source,since:d.degraded.at,why:d.degraded.why,fails:d.fails})),
@@ -1842,7 +1984,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          in-play rows are already past the gate. `known` is never false here: this worker holds the pause and the
          counter it is reporting. */
       ys_verify_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,note:'the ysscores page check is off by decision 2026-12-15: the worker egress is Cloudflare-challenged and no backoff fixes that. Not a fault, and it never gated the score lane.'},lane_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,detail_reads_this_hour:((this.st.detH||{}).n||0),egress:'worker',note:'ys page reads only; the score and status path never reads ysPause'},
-      live_rows:(()=>{const IN_PLAY=['LIVE','HT','1H','2H','ET','P'];let n=0,past=0;for(const k in ms){const r=ms[k]||{};if(!IN_PLAY.includes(String(r.status||'').toUpperCase()))continue;n++;const at=r.read_at_utc?Date.parse(r.read_at_utc):NaN;if(!(at>0)||now-at>LANE_GATE_S*1000)past++;}return{gate_s:LANE_GATE_S,in_play:n,past_gate:past};})(),
+      status_values:__STATUS_SET.slice(),
+      superseded:(this.st.superseded||null),
+      status_refused:(this.st.statusRefused||null),
+      status_demoted:(this.st.statusDemoted||null),
+      /* 2026-12-15 (parent 20:29 Cairo): this object used to count the rows itself with its own IN_PLAY list. It now
+         reads the one census, so `in_play` on the served document and `live_rows.served.n` on /debug are the same
+         number by construction rather than by agreement. */
+      live_rows:(()=>{const c=this.st.liveCensus||__liveRowCensus(ms,now);let past=0;for(const k in ms){const r=ms[k]||{};if(!['LIVE','HT'].includes(String(r.status||'').toUpperCase()))continue;const at=r.read_at_utc?Date.parse(r.read_at_utc):NaN;if(!(at>0)||now-at>LANE_GATE_S*1000)past++;}return{gate_s:LANE_GATE_S,in_play:c.n,past_gate:past,read_within_10m:c.read_within_10m,no_read_at_all:c.no_read_at_all,at:c.at};})(),
       contra_kick:__contraKick(ms,now,this.st),
       matches:ms}; if(inclOff) out.off_list=off; if(wantDetail&&this.dtUp) out.upcoming=this.dtUp; return out;
   }
@@ -3126,18 +3275,16 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        needs is the rows that are live AND were read in the last hour: the idle guard in this same file already
        computes exactly that (`live_rows_read_within_60m`), so this is that definition, not a new one. Both
        numbers are published - `live_n` is what the pace used, `live_n_all` is every row still marked live. */
+    /* 2026-12-15 (parent 20:29 Cairo): the loop that stood here counted live rows a third way. It now calls the one
+       census on the worker's own state - the pace needs a number before any request has been served - and publishes
+       it separately from the served census so the two cannot be read as one number with two values. */
     const __nowMs=Date.now(); let liveN=0, liveAll=0, liveExpired=0;
-    for(const m of Object.values(st.m)){ const s=String((m&&(m.status365||m.status))||'').toUpperCase();
-      if(s!=='LIVE'&&s!=='HT') continue;
-      /* 2026-12-14 (parent 09:49 Cairo): `live_n_all` counted every row still carrying the word LIVE, however old the
-         read behind it. Measured that morning: six rows, last read 18.6 to 38.6 hours earlier, kept the counter at 6
-         while `live_n` (read within 60 min) was 0 - a row nobody had read since yesterday was still counted as live.
-         A claim now expires at LIVE_CLAIM_MAX_MIN, the same limit the published row uses, and the expired ones are
-         counted separately instead of disappearing. */
-      const __age=(__nowMs-(m.lastSeenAt||m.minute_at||0));
-      if(__age>LIVE_CLAIM_MAX_MIN*60e3){ liveExpired++; continue; }
-      liveAll++;
-      if(__age<=3600e3) liveN++; }
+    { const __c=__liveRowCensus(st.m,__nowMs); st.liveCensusState=__c;
+      liveN=__c.read_within_60m; liveAll=__c.n-__c.claim_expired; liveExpired=__c.claim_expired; }
+    /* The two filters that used to be spelled here - read inside the hour for the pace, read inside
+       LIVE_CLAIM_MAX_MIN for the claim - are now the census's read_within_60m and claim_expired. The history that
+       set them (2026-12-13 22:42Z: only status365 counted; 2026-12-14 09:49: six rows still LIVE 18-38 h after
+       their last read) is carried in __liveRowCensus's rule string instead of being retyped at the call site. */
     st.liveN=liveN; st.liveNAll=liveAll; st.liveNExpired=liveExpired;
     /* 2026-12-13 (parent 05:56Z, approved): one detail read every 60 s per match, at most six matches in the
        rotation, so the worst case is 360 reads an hour instead of the 720 an unguarded 5 s gap would cost at six

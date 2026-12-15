@@ -30,6 +30,10 @@ class GuardContentNotLost(unittest.TestCase):
         git(self.tmp, 'config', 'user.name', 't')
         os.makedirs(os.path.join(self.tmp, 'scripts'), exist_ok=True)
         shutil.copy(SCRIPT, os.path.join(self.tmp, 'scripts', 'guard_content_not_lost.py'))
+        # The guard imports live_window for the window it reads from the worker. Without this copy three of the four
+        # cases in this module died on ModuleNotFoundError and the guard shipped with no working test at all.
+        shutil.copy(os.path.join(os.path.dirname(SCRIPT), 'live_window.py'),
+                    os.path.join(self.tmp, 'scripts', 'live_window.py'))
 
     def commit(self, doc, message):
         with open(os.path.join(self.tmp, 'reg.json'), 'w', encoding='utf-8') as fh:
@@ -73,3 +77,57 @@ class GuardContentNotLost(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AWindowScopedFileIsNotAnAccumulatingFile(unittest.TestCase):
+    """A key that names a fixture which has kicked off has left the window, and leaving is not a loss.
+
+    Parent 2026-12-16 00:21 Cairo. `channel_merge` was refused 30 keys in three window-scoped files and every one of
+    them was a match that had finished; the build was BIGGER in all three. The exception is conditional and the
+    condition is the whole point, so both directions are pinned in one run: a started fixture may leave, and a
+    fixture that has not kicked off yet may not - the future row is the exact loss this guard was written for.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        git(self.tmp, 'init', '-q')
+        git(self.tmp, 'config', 'user.email', 't@example.invalid')
+        git(self.tmp, 'config', 'user.name', 't')
+        os.makedirs(os.path.join(self.tmp, 'scripts'), exist_ok=True)
+        for name in ('guard_content_not_lost.py', 'live_window.py'):
+            shutil.copy(os.path.join(os.path.dirname(SCRIPT), name),
+                        os.path.join(self.tmp, 'scripts', name))
+
+    def commit(self, rows, message):
+        with open(os.path.join(self.tmp, 'channel_ys_layer.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'matches': rows}, fh)
+        git(self.tmp, 'add', '-A')
+        git(self.tmp, 'commit', '-q', '-m', message)
+        return git(self.tmp, 'rev-parse', 'HEAD').stdout.strip()
+
+    def run_guard(self, base):
+        return subprocess.run([sys.executable, os.path.join(self.tmp, 'scripts', 'guard_content_not_lost.py'),
+                               '--base', base], cwd=self.tmp, capture_output=True, text=True)
+
+    def test_a_started_fixture_may_leave_and_a_future_one_may_not(self):
+        kept = {'match_key': '2026-12-15|18:00|ys:189639|ys:9864', 'kickoff_utc': '2026-12-15T18:00:00Z'}
+        started = {'match_key': '2026-12-15|14:50|ys:101911|ys:101919', 'kickoff_utc': '2026-12-15T14:50:00Z'}
+        future = {'match_key': '2027-01-07|20:00|ys:10260|ys:10261', 'kickoff_utc': '2027-01-07T20:00:00Z'}
+
+        # case 1: the key that leaves names a fixture that has already kicked off. It left the window; it was not lost.
+        base = self.commit([kept, started], 'base')
+        self.commit([kept], 'hourly refresh')
+        out = self.run_guard(base)
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
+        self.assertIn('left a file because the row proves the fixture is over', out.stdout)
+        self.assertIn('2026-12-15|14:50|ys:101911|ys:101919', out.stdout)
+
+        # case 2: the key that leaves names a fixture that has not kicked off. That is the loss this guard exists for,
+        # and a rule that let any key leave a windowed file would wave it through.
+        base = self.commit([kept, future], 'base again')
+        self.commit([kept], 'hourly refresh again')
+        out = self.run_guard(base)
+        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
+        self.assertIn('2027-01-07|20:00|ys:10260|ys:10261', out.stdout)
+        self.assertIn('REFUSED', out.stdout)

@@ -40,6 +40,22 @@ ROW_LEFT_ALLOWANCE = {
     'match_live.json': {'ceiling': 6, 'measured': '3 in run n4136 (17:45:55Z)'},
     'match_scorers.json': {'ceiling': 3, 'measured': '1 in run n82 (16:30:02Z)'},
 }
+# 2026-12-16 (parent 00:21 Cairo): a file whose keys are MATCHES that leave when the fixture is over is not an
+# accumulating file. `channel_merge` was refused 30 keys in these three files and every one of them was a match that
+# had finished: the build was BIGGER in all three (channel_ys_layer 21 -> 29, kickoff_reread_queue 208 -> 219,
+# channels_freq_feed 388 -> 439) and the keys it "removed" were today's 14:50, 15:00, 17:30, 18:00 and 20:00
+# kickoffs plus yesterday's. They left the upcoming-fixtures window; nothing was lost.
+#
+# The exception is conditional, and the condition is the whole point: a key may leave one of these files only when
+# the fixture it names has ALREADY STARTED. `match_satellite_verified.json`'s lost row
+# `2027-01-07|20:00|ys:10260|ys:10261` is a future fixture, and a rule that allowed any key to leave a windowed file
+# would let that one through - which is exactly the loss this guard exists to stop. A row whose kickoff cannot be
+# read is refused too: it cannot prove it left, and "cannot prove" is not "gone".
+#
+# This is written down by filename on purpose. A guard that infers a file's kind from its shape can be fooled by a
+# shape that changes; a list can be read and argued with.
+WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channel_ys_layer.json')
+
 ALLOWED_LOG = os.path.join('health', 'content_guard_allowed.json')
 
 
@@ -333,6 +349,23 @@ def main():
             # a file that lost EVERY row is a build that produced nothing, not a window that moved on
             if allowance and res['counts'].get('local_rows') == 0:
                 allowance = None
+            # 2026-12-16 (parent 00:21 Cairo): a match that has started has left the window, and leaving it is not a
+            # loss. A match that has not started, or whose kickoff cannot be read, is still a loss and still stops
+            # the push - the same refusal the guard made on the future row it was written for.
+            if os.path.basename(path) in WINDOW_SCOPED and res['counts'].get('local_rows') != 0:
+                base_rows = res.get('base_rows') or {}
+                gone = [k for k in res['missing']
+                        if row_finished(base_rows.get(k)) or _lw.kickoff_age_min(base_rows.get(k), now_iso) is not None
+                        and _lw.kickoff_age_min(base_rows.get(k), now_iso) >= 0]
+                still = [k for k in res['missing'] if k not in gone]
+                if not still:
+                    allowed_here.append({'path': path, 'rows': gone, 'ceiling': None,
+                                         'measured': 'window-scoped: the fixture has started',
+                                         'why': 'every key this file lost names a fixture that has already kicked off, '
+                                                'so it left the window rather than being dropped'})
+                    continue
+                res['inside_window'] = still
+                res['window_scoped'] = True
             if allowance:
                 base_rows = res.get('base_rows') or {}
                 finished = [k for k in res['missing'] if row_finished(base_rows.get(k))]

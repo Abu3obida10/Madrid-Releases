@@ -42,11 +42,18 @@ CARD = os.path.join(ROOT, 'pipeline', 'channels_lane', 'state', 'livefeed.json')
 MAX_AGE_H = 1.0
 # The slots the registry tracks - the dish's own arc, the same set the schema test allows. A card line at 19.2E is a
 # real transponder for a satellite this registry does not follow, so `only_tracked` keeps it out of the served file.
-TRACKED = {'26.0E', '25.5E', '13.0E', '7.0W', '7.3W', '8.0W', '42.0E'}
+# 2026-12-15 (parent): the same nine positions the schema test now allows - a card line there is a real
+# transponder for a satellite that carries channels on his competitions.
+TRACKED = {'26.0E', '25.5E', '13.0E', '7.0W', '7.3W', '8.0W', '42.0E',
+           '0.8W', '19.2E', '39.0E', '16.0E', '52.5E', '21.6E', '30.0W', '5.0W', '36.0E'}
 # Default for the builder: write a line only for a tracked position. The parent can flip this one constant.
 ONLY_TRACKED = True
 ROSTER = {'13.0E': 'Hot Bird 13F', '42.0E': 'Turksat 5B', '26.0E': 'Arabsat Badr 8', '25.5E': "Es'hail-1",
-          '7.0W': 'Nilesat 201', '7.3W': 'Eutelsat 7 West A', '8.0W': 'Eutelsat 8 West B'}
+          '7.0W': 'Nilesat 201', '7.3W': 'Eutelsat 7 West A', '8.0W': 'Eutelsat 8 West B',
+          # read from the KingOfSat directory on 2026-12-15: the spacecraft that carries the most channels there
+          '0.8W': 'Thor 6', '19.2E': 'Astra 1P', '39.0E': 'Hellas Sat 3', '16.0E': 'Eutelsat 16D',
+          '52.5E': 'Al Yah 1', '21.6E': 'Eutelsat 21B', '30.0W': 'Hispasat 30W-5', '5.0W': 'Eutelsat 5 West B',
+          '36.0E': 'Express AMU1'}
 SKIP_KINDS = {'app', 'discovered'}
 _ESC = re.compile(r'\\u([0-9a-fA-F]{4})')
 _TP = re.compile(r'(\d{3,5}(?:\.\d+)?)\s*([HVLR])\s*(\d{4,5})')

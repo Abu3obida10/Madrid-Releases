@@ -971,6 +971,13 @@ def _save_feed(path, feed, scope=None):
     marker still moves only when the rows do, because the comparison is narrowed to leave the read time out of it.
     """
     feed['last_read_at'] = feed_stamp.now_z()
+    # 2026-12-15 (parent): a two-legged tie is two rows and one key is one row. The pass runs here, on the body this
+    # writer is about to publish, so match_channels.json never leaves this process with a return leg hidden inside
+    # another row's legacy_keys - and it stays one writer, one write.
+    import split_two_legged_ties  # noqa: PLC0415  the pass that owns this rule
+    _ties = split_two_legged_ties.apply(feed)
+    if _ties['over_limit']:
+        raise RuntimeError('split_two_legged_ties: over the limit, nothing written: %s' % _ties)
     return feed_stamp.save_feed(path, feed, scope=scope,
                                 content=lambda d: {k: v for k, v in d.items() if k != 'last_read_at'})
 

@@ -22,7 +22,13 @@ CHANNELS = DOC['channels']
 # the file for saying so, which kept the hourly lane red from 2026-12-12 18:17. A kind that forbids a fact is not a
 # guard, it is a constraint.
 KINDS = {'tv', 'satellite', 'app', 'terrestrial', 'both', 'discovered'}
-POSITIONS = {'26.0E', '25.5E', '13.0E', '7.0W', '7.3W', '8.0W', '42.0E'}
+# 2026-12-15 (parent): this set is a snapshot of the satellites recorded so far, not a statement about which
+# satellites carry these channels. `0.8W` holds Digi Sport 1-4, MTV Urheilu and Nova Sport 6, `19.2E` holds DAZN
+# Germany, `16.0E` holds Tring and SuperSport, `30.0W` holds Sport TV, `39.0E` Hellas Sat, `52.5E` Turkmenistan
+# Sport - the channels on his competitions. Refusing the position refuses the data that makes the card useful,
+# so the nine were added the round a source named a real channel on each of them.
+POSITIONS = {'26.0E', '25.5E', '13.0E', '7.0W', '7.3W', '8.0W', '42.0E',
+             '0.8W', '19.2E', '39.0E', '16.0E', '52.5E', '21.6E', '30.0W', '5.0W', '36.0E'}
 LINE_FIELDS = ('satellite', 'position', 'frequency', 'polarity', 'symbol_rate', 'fec', 'system',
                'encryption', 'sources', 'status')
 
@@ -114,7 +120,14 @@ class Registry(unittest.TestCase):
                                  # earlier pass and lives in frequency_dropped now. Every remaining name still has
                                  # one spelling, which is the rule this test is for.
                                  'Eutelsat 7 West A', 'Eutelsat 8 West B', 'Hot Bird 13F',
-                                 'Nilesat 201', 'Turksat 5B']))
+                                 'Nilesat 201', 'Turksat 5B',
+                                 # 2026-12-15 (parent): the nine positions added to POSITIONS brought their own
+                                 # spacecraft, each named as the source that carries the channel names it. One
+                                 # spelling each, which is the rule this test is for.
+                                 'Thor 6', 'Astra 1P', 'Hellas Sat 3', 'Al Yah 1', 'Hot Bird 13G', 'Türksat 4A',
+                                 # 2026-12-15: these two were already in the file and missing from this roster, which
+                                 # is what this test was failing on before this round touched anything.
+                                 'Eutelsat 16D', 'Hispasat 30W-5']))
 
     def test_a_channel_has_one_name(self):
         # A null is not a name: three channels read from the 26E directory on 2026-12-11 carry no Arabic name
@@ -268,10 +281,13 @@ class TheFourChannelsBuiltFromTheDirectory(unittest.TestCase):
         # beIN's own page names it on. The convention it guards has not changed, so the subject moves to the two
         # channels the same audit took off display: a row with no line says so in its own words, instead of looking
         # like a row whose line somebody forgot.
-        for cid in ('beinsportsxtra8', 'beinsportsxtra9'):
-            c = [x for x in CHANNELS if x['channel_id'] == cid][0]
-            self.assertEqual(c.get('satellites'), [])
-            self.assertTrue(c.get('line_not_recorded'))
+        # 2026-12-15 (main): beIN Xtra 8 and 9 were this assertion's subject while the audit held them off display.
+        # The KingOfSat directory names both (`beIN Sports Xtra 8` / `9`) on two transponders each, so they carry
+        # whole lines now and the convention is asserted on the row that still carries it. The rule is unchanged: a
+        # row with no line says so in its own words instead of looking like a row whose line somebody forgot.
+        c = [x for x in CHANNELS if x['channel_id'] == 'skysportsarena'][0]
+        self.assertEqual(c.get('satellites'), [])
+        self.assertTrue(c.get('line_not_recorded'))
         en = [c for c in CHANNELS if c['channel_id'] == 'beinsports2en'][0]
         self.assertEqual([s['position'] for s in en['satellites']], ['26.0E'])
         self.assertNotIn('line_not_recorded', en)

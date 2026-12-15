@@ -268,7 +268,12 @@ jobs:
           # 2026-12-12: the sha of the file this run built, taken before the revert below puts the served copy
           # back. Without it the guard compared the reverted copy against the log and could never pass.
           sha256sum match_channels.json | cut -d' ' -f1 > /tmp/built_channels.sha
-          git checkout -- match_channels.json
+          # Owner 2026-12-15 (parent 19:14): the served copy used to be put back HERE, before the suite, so
+          # `push.sh` ran its tests against the file this run did not build - and `test_channel_id_registry` read
+          # `alkassone2` on rows the build had already repointed, refused the push, and the run that would have
+          # published the fix was the run the stale file blocked. The built file stays in the tree until the push
+          # has happened; the served copy goes back in the `always()` step below, so a failed push still shows the
+          # file it built.
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
@@ -374,6 +379,30 @@ jobs:
           done
           echo "::error::channels lane could not push after 4 attempts"
           exit 1
+
+      - name: The file the suite measured is the file that was pushed
+        # Owner 2026-12-15 (parent 19:14): a suite that passes on one file and a push that sends another is a
+        # green run over an unpublished change. The sha this run built is on disk; the file in the tree has to
+        # still be that one when the push happens. On a mismatch the run fails and prints both.
+        run: |
+          built=$(cat /tmp/built_channels.sha 2>/dev/null || echo '')
+          now=$(sha256sum match_channels.json | cut -d' ' -f1)
+          if [ -z "$built" ]; then
+            echo "::warning::CHANNELS LANE: no built sha recorded, nothing to compare"
+            exit 0
+          fi
+          if [ "$built" != "$now" ]; then
+            echo "::error::CHANNELS LANE: the suite measured $built and the tree holds $now - a pass on a file the push did not send is not a pass"
+            exit 1
+          fi
+          echo "CHANNELS LANE: the built file and the tree agree ($built)"
+
+      - name: Put the served copy of match_channels.json back
+        # Owner 2026-12-15 (parent 19:14): match_channels.json is published by match-channels-file.yml and by
+        # nothing else. This lane builds it for its own guards and puts the served copy back - after the push, and
+        # always, so a failed run leaves the tree as the lane found it.
+        if: always()
+        run: git checkout -- match_channels.json || true
 
       # Owner 2026-12-08 (parent): a reader that has not read its source is not healthy. The day listing is now
       # written by this lane, so its freshness is checked here. Last, and always, so a stale read turns the run red

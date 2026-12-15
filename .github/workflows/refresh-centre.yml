@@ -291,6 +291,15 @@ jobs:
             fi
             # 2026-12-13 (parent): the build gets a wall clock of its own. A step timeout kills the step; this kills
             # the command and leaves the rest of the attempt (the retry loop, the state writes) able to say why.
+            # 2026-12-15 16:00 Cairo (parent): the commentator fills arrive as documents and nothing merged them.
+            # `merge_a_commentator_fill.py` carried the right rule and its own test and no caller anywhere on main,
+            # so pipeline/commentator_fill.json was updated by hand and stopped at a newest read_at of
+            # 2026-12-15T02:01:14Z while four fills read after that were delivered. This runs BEFORE the build, on
+            # every attempt of this loop and after every `git reset --hard`, so the merge cannot be thrown away by a
+            # lost push. It is here rather than in refresh-commentators because that lane's only automatic trigger
+            # is a cron, and on 2026-12-15 the repo fired ONE scheduled run all day: a step in a lane that never
+            # runs is the same as no step.
+            python3 scripts/merge_incoming_commentator_fills.py
             timeout 420 python3 scripts/build_match_center.py
             # pipeline/commentator_absent.json stopped at 2026-12-09T00:33
             # because nothing in this repo wrote it, and a match missing from it reads as "nobody asked" -
@@ -406,6 +415,10 @@ jobs:
             # 13:05:06Z. A file the build rewrites belongs in this list the day it is written, not after an outage.
             if [ -e pipeline/commentator_absent.json ]; then git add pipeline/commentator_absent.json; fi
             if [ -e pipeline/elgoal_weekly.json ]; then git add pipeline/elgoal_weekly.json; fi
+            # 2026-12-15 (parent): the merged fill is written by the line above and was on no `git add` line, so a
+            # merge would leave the tree dirty, push.sh refuses a dirty tree, and the run would fail with the merge
+            # written and unpublished. A file this step writes is named here.
+            if [ -e pipeline/commentator_fill.json ]; then git add pipeline/commentator_fill.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"
             fi   # end of the build block: a re-commit skips every line above and goes straight to the push

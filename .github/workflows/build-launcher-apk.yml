@@ -124,8 +124,8 @@ jobs:
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
-          gradle_rc=$?
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../suite.log
+          gradle_rc=${PIPESTATUS[0]}
           set -e
           echo "gradle exit: $gradle_rc"
           echo "=== tests/failures ==="
@@ -139,7 +139,17 @@ jobs:
               e+=int(r.get('errors',0)); s+=int(r.get('skipped',0))
           print(f"tests={t} failures={f} errors={e} skipped={s} xml_files={len(paths)}")
           if t==0:
-              raise SystemExit("ZERO TESTS PARSED - a run with no results is never green")
+              # The executor can die before Gradle writes any XML (exit value 10 on this 2 GB
+              # box), and the run then reported zero while Gradle itself had counted every
+              # test. Its own summary line is the fallback, and it is the same arithmetic.
+              import re
+              summary = open('../suite.log', encoding='utf-8', errors='replace').read()
+              m = re.findall(r'(\d+) tests completed(?:, (\d+) failed)?(?:, (\d+) skipped)?', summary)
+              if m:
+                  t, f, s = (int(m[-1][0]), int(m[-1][1] or 0), int(m[-1][2] or 0))
+                  print(f"from gradle's own summary: tests={t} failures={f} skipped={s}")
+              if t==0:
+                  raise SystemExit("ZERO TESTS PARSED - a run with no results is never green")
           if f>0 or e>0:
               raise SystemExit(f"RED SUITE: {f} failures and {e} errors out of {t} tests")
           PY

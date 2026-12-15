@@ -353,3 +353,5 @@ The exception is a step whose failure must not cost something else that is more 
 names that failure explicitly: the render classes in `renders.yml` keep `continue-on-error` so the pictures are
 committed, and `Fail the run when the harness failed` fails the run by name. That is a decision with a reader. The
 two cases above had no reader.
+
+Fixed the same afternoon, in `ci-gate-outcomes`: the suite keeps `continue-on-error` and gains `id: suite`, and a final step reads `suite.outcome` and `harness.outcome` and fails the run. The failure is named by a reader, which is the exception this section describes.

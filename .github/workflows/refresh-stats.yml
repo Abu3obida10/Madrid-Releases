@@ -237,9 +237,15 @@ jobs:
           exit 1
       # Save only after the run publishes those reads. Use a separate per-run key: the hourly page cache is immutable.
       - name: Save the events cursor for the next run
+        # 2026-12-15 (parent 19:54 Cairo): a step that only records or reports runs even when the step
+        # before it failed - a guard skipped in the case it was built for is not a guard.
+        if: always()
         uses: actions/cache/save@v4
         with:
           path: .events_cache/events_state.json
           key: events-cursor-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Fail a zero-build events cycle after publishing its counters
+        # 2026-12-15 (parent 19:54 Cairo): a step that only records or reports runs even when the step
+        # before it failed - a guard skipped in the case it was built for is not a guard.
+        if: always()
         run: python3 scripts/check_match_events_cycle.py match_events.json

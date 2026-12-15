@@ -384,6 +384,11 @@ jobs:
         # Owner 2026-12-15 (parent 19:14): a suite that passes on one file and a push that sends another is a
         # green run over an unpublished change. The sha this run built is on disk; the file in the tree has to
         # still be that one when the push happens. On a mismatch the run fails and prints both.
+        # 2026-12-15 (parent 19:54 Cairo): this check sat AFTER step 9 and had no `if: always()`, so the one run it
+        # exists for - the run where step 9 fell over - was the one run it was skipped on. A guard that is skipped
+        # in the case it was built for is not a guard. Every step that only REPORTS or CHECKS carries `if: always()`
+        # from here on; a run must never fail silently about why.
+        if: always()
         run: |
           built=$(cat /tmp/built_channels.sha 2>/dev/null || echo '')
           now=$(sha256sum match_channels.json | cut -d' ' -f1)

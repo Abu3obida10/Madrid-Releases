@@ -67,6 +67,39 @@ jobs:
       # (HomeScreen.kt:649, stale=). Both are shape, so they are checked before anything is built.
       # The script is red on bed4dfff by name and green on the trees that compiled; a guard that
       # fires on clean code is a guard nobody reads.
+      # A command that returns nothing is not evidence of absence, and this build has already
+      # paid for that: one agent concluded "build-launcher-apk.yml does not exist" from an `ls`
+      # that listed nothing, and two agents cut patches against a blob the head does not carry.
+      # Both readings came from an empty result taken as "missing". So the listing below is the
+      # one that cannot lie - object names from the tree - and an empty listing fails the run
+      # with the command named, not the file.
+      - name: source shape - the files this build needs are in the tree
+        run: |
+          cd src
+          listing=$(git ls-tree -r --name-only HEAD)
+          if [ -z "$listing" ]; then
+            echo "::error::git ls-tree -r --name-only HEAD returned nothing. That is a command-shape failure, not an empty tree - check the ref and the pathspec before reading this as a missing file."
+            exit 1
+          fi
+          echo "tree listing: $(printf '%s\n' "$listing" | wc -l) files at $(git rev-parse --short HEAD)"
+          missing=0
+          for p in launcher/build.gradle \
+                   launcher/src/main/AndroidManifest.xml \
+                   launcher/src/main/java/com/uobidah/madridlauncher/ui/HomeScreen.kt \
+                   launcher/src/main/java/com/uobidah/madridlauncher/data/LiveMatch.kt \
+                   launcher/src/main/java/com/uobidah/madridlauncher/feature/deen/ui/reciters/TilawatWall.kt \
+                   scripts/pre_push_shape.sh; do
+            if git cat-file -e "HEAD:$p" 2>/dev/null; then
+              echo "  ok      $p"
+            else
+              echo "::error::$p is not in the tree at $(git rev-parse --short HEAD)"
+              missing=1
+            fi
+          done
+          if [ "$missing" != "0" ]; then
+            exit 1
+          fi
+
       - name: source shape before the compiler sees it
         run: |
           cd src

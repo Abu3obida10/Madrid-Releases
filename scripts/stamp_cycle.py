@@ -88,14 +88,18 @@ def newest_lineups():
 
 
 LANE_FILES = {
-    "lineups": (newest_lineups(), ("updated_at", "generated_at", "generated_utc")),
-    "scores": ("match_live.json", ("updated_at", "generated_at", "generated_utc")),
-    "channels": ("match_channels.json", ("updated_at", "generated_at", "generated_utc")),
-    "stats": ("match_stats.json", ("updated_at", "generated_at", "generated_utc")),
+    # 2026-12-15 (parent 18:49 Cairo): the generation clock is read first. `updated_at` is a write stamp, and on
+    # match_live.json it has been frozen at 12:18:57Z since that minute while every row inside the file was read
+    # seconds ago - a lane stamped from it records a dead instant as its own. Where a file carries generated_utc or
+    # generated_at, that is when its content was made; updated_at is only the fallback for a file that has neither.
+    "lineups": (newest_lineups(), ("generated_utc", "generated_at", "updated_at")),
+    "scores": ("match_live.json", ("generated_utc", "generated_at", "updated_at")),
+    "channels": ("match_channels.json", ("generated_utc", "generated_at", "updated_at")),
+    "stats": ("match_stats.json", ("generated_utc", "generated_at", "updated_at")),
     # kickoff_map.json carries generated_at today; the schedule owner is adding updated_at so it uses the
     # same key as every other lane (main, 01:02 Dec 6). Until that lands the second field is the fallback,
     # and every change line names the field it read so the history shows when the fallback stops being used.
-    "kickoff": ("kickoff_map.json", ("updated_at", "generated_at", "generated_utc")),
+    "kickoff": ("kickoff_map.json", ("generated_utc", "generated_at", "updated_at")),
 }
 LANE_ALIASES = {"kickoff_map": "kickoff"}
 

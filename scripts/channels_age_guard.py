@@ -40,7 +40,11 @@ def arg(argv, name, default=None):
 
 def stamp_of(doc):
     """The file's own stamp, with the version marker the feed stamp appends (`...#196012bb`) cut off."""
-    for key in ('updated', 'updated_at', 'generated_at'):
+    # 2026-12-15 (parent 18:49 Cairo): the generation clock is tried first. `updated` is a write stamp - the file
+    # channel_ys_layer.json said it was fresh at 22:54Z while the newest page behind it had been read at 08:03Z - and
+    # `updated_at` is a write stamp too. generated_utc / generated_at say when the content was made. The write stamps
+    # stay as the fallback, so a file that carries only one of them is stamped exactly as before.
+    for key in ('generated_utc', 'generated_at', 'updated', 'updated_at'):
         v = doc.get(key)
         if isinstance(v, str) and v.strip():
             return v.split('#', 1)[0].strip()

@@ -1173,8 +1173,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T16:53Z#d24da113#lane-age-reads-the-lane-clock';
-const BUILD_CODE='d24da113';
+const BUILD='2026-12-15T17:10Z#d0c7aebb#centre-read-asks-fresh-copy';
+const BUILD_CODE='d0c7aebb';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1463,7 +1463,7 @@ export class Hub{
    reached the reader is cache age, which is now visible instead of being mistaken for a wrong clock. */
       debug_built_at:new Date().toISOString(),
       status_contradicts_kickoff:(this.st&&this.st.contraKick)||0,
-      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,mc_fetch_attempts:MCATTEMPTS,mc_fetch_note:MCLASTERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -3824,7 +3824,7 @@ async function __lvCycle(env) {
   const r = await __lvLoad(env, "cycle_stamp.json");
   let kvAt = r && r.cycle_at ? String(r.cycle_at) : null;
   try {
-    const rp = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/cycle_stamp.json", { headers: { "user-agent": "MadridTV-personal-app" } });
+    const rp = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/cycle_stamp.json", {cf:{cacheTtl:0}, headers: { "user-agent": "MadridTV-personal-app" } });
     if (rp.ok) { const o = await rp.json(); const repoAt = o && o.cycle_at ? String(o.cycle_at) : null; if (repoAt && (!kvAt || Date.parse(repoAt) > Date.parse(kvAt))) return repoAt; }
   } catch {}
   return kvAt;
@@ -3940,7 +3940,7 @@ async function __lvDynFiles() {
   // which answers 403 from shared Cloudflare egress (8 of 10 sampled). raw has no request limit. Plain array of
   // names, or objects with .name - both accepted. Absent or unreadable manifest falls through to the API below.
   try {
-    const mr = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/manifest.json", { headers: __ghHeaders() });
+    const mr = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/manifest.json", {cf:{cacheTtl:0}, headers: __ghHeaders() });
     if (mr.ok) {
       const mj = await mr.json();
       if (Array.isArray(mj)) {
@@ -4232,21 +4232,50 @@ let __KB={at:0,map:{},legacy:{},map_n:0,legacy_n:0,error:null};
 // file over this limit is not parsed at all: the bridges still carry match_stats.json, every route that needs the
 // centre overlay says in its own body that it served without it, and the worker stays up. The limit is below the
 // 8.2 MB that broke it and above the 6.7 MB that ran all evening.
-const MC_MAX_BYTES=8*1024*1024;
+/* 2026-12-15 (parent 19:08 Cairo): the full centre is 11,173,066 bytes today and this ceiling was 8,388,608, so the
+   branch that falls back to match_center.json could never run: it was written as a fallback and it is a dead branch.
+   The slim file is the source now, not a shortcut to it, and the ceiling is raised above the file it guards. */
+const MC_MAX_BYTES=16*1024*1024;
+/* 2026-12-15 (parent 19:08 Cairo): every centre read is recorded and every one of them asks the edge not to answer
+   from its cache. Measured before this: the repo's match_center.slim.json was 243,551 bytes stamped 16:58:01Z while
+   the worker served 242,977 bytes stamped 15:25:29Z for over an hour, because these three fetches carried no cache
+   directive; and the only counter on the path (mc_fetch_failures) belonged to mcBase(), which nothing calls - so the
+   diagnosis read 0 and said "no failures" about a path that never ran. A fetch that fails twice now leaves its reason
+   in MCLASTERR, and the served stamp is reported next to the age it implies. */
+let MCATTEMPTS=[], MCLASTERR=null;
+async function __centreFetch(url,ms,now){
+  const name=String(url).split('/').pop();
+  let last=null;
+  for(let a=1;a<=2;a++){
+    try{
+      const r=await fetch(url,{cf:{cacheTtl:0},headers:{"user-agent":"MadridTV-personal-app"},signal:AbortSignal.timeout(ms)});
+      MCATTEMPTS.push({at:new Date(now).toISOString(),file:name,attempt:a,ok:r.ok,status:r.status});
+      if(r.ok){ if(MCATTEMPTS.length>12) MCATTEMPTS=MCATTEMPTS.slice(-12); return r; }
+      last='http '+r.status;
+    }catch(e){
+      last=String((e&&e.message)||e).slice(0,80);
+      MCATTEMPTS.push({at:new Date(now).toISOString(),file:name,attempt:a,ok:false,error:last});
+    }
+    if(a<2) await new Promise(res=>setTimeout(res,400));
+  }
+  MCLASTERR=name+' failed twice: '+last;
+  if(MCATTEMPTS.length>12) MCATTEMPTS=MCATTEMPTS.slice(-12);
+  return null;
+}
 async function __keyBridges(){
   const now=Date.now();
   if(__KB.at&&now-__KB.at<120000) return __KB;
   try{
     const [rs,rc,rslim]=await Promise.all([
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json",{headers:{"user-agent":"MadridTV-personal-app"}}),
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",{headers:{"user-agent":"MadridTV-personal-app"}}),
+      __centreFetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json",30000,now),
+      __centreFetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",30000,now),
       /* 2026-12-14 (parent 09:49 Cairo): the centre passed MC_MAX_BYTES (9,061,986 against 8,388,608), so every route
          was served without the overlay. The bundle reads two fields from it - generated_utc and legacy_keys - so the
          slim file is asked for first (76,862 bytes, 0.32 ms to parse, measured 2026-12-14) and the full file stays as
          the fallback for the day the slim one is missing or unreadable. A missing slim file is never a failure. */
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.slim.json",{headers:{"user-agent":"MadridTV-personal-app"}})
+      __centreFetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.slim.json",30000,now)
     ]);
-    if(!rs.ok){ __KB={...__KB,at:now,error:'http_'+rs.status}; return __KB; }
+    if(!rs||!rs.ok){ __KB={...__KB,at:now,error:rs?('http_'+rs.status):'match_stats.json unreadable'}; return __KB; }
     const st=await rs.json();
     let ch=null, __skip=null, __csrc=null, __cbytes=null;
     if(rslim&&rslim.ok){
@@ -4255,7 +4284,7 @@ async function __keyBridges(){
     } else { __skip='match_center.slim.json http '+(rslim?rslim.status:'no request'); }
     if(ch&&!Array.isArray(ch.matches)){ __skip='match_center.slim.json carries no matches array'; ch=null; }
     if(!ch){
-    if(!rc.ok){ __skip=(__skip?__skip+'; ':'')+'match_center.json http '+rc.status; }
+    if(!rc||!rc.ok){ __skip=(__skip?__skip+'; ':'')+'match_center.json '+(rc?('http '+rc.status):'unreadable'); }
     else{
       const __txt=await rc.text();
       __cbytes=__txt.length;
@@ -4301,8 +4330,8 @@ async function __statsAudit() {
   if (__STA_CACHE && now - __STA_T < 120000) return Object.assign({}, __STA_CACHE, { cached: true, age_s: Math.round((now - __STA_T) / 1000) });
   try {
     const [rs, rc] = await Promise.all([
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json", { headers: { "user-agent": "MadridTV-personal-app" } }),
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json", { headers: { "user-agent": "MadridTV-personal-app" } })
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json", {cf:{cacheTtl:0}, headers: { "user-agent": "MadridTV-personal-app" } }),
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json", {cf:{cacheTtl:0}, headers: { "user-agent": "MadridTV-personal-app" } })
     ]);
     if (!rs.ok || !rc.ok) { __STA_CACHE = { at: new Date().toISOString(), error: "http_" + rs.status + "_" + rc.status }; __STA_T = now; return __STA_CACHE; }
     const st = await rs.json(), ch = await rc.json();
@@ -4346,8 +4375,8 @@ async function __centreAudit() {
   if (__CA_CACHE && now - __CA_T < 120000) return Object.assign({}, __CA_CACHE, { cached: true, age_s: Math.round((now - __CA_T) / 1000) });
   try {
     const [rc, rk] = await Promise.all([
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json", { headers: { "user-agent": "MadridTV-personal-app" } }),
-      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json", { headers: { "user-agent": "MadridTV-personal-app" } })
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json", {cf:{cacheTtl:0}, headers: { "user-agent": "MadridTV-personal-app" } }),
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json", {cf:{cacheTtl:0}, headers: { "user-agent": "MadridTV-personal-app" } })
     ]);
     if (!rc.ok || !rk.ok) { __CA_CACHE = { at: new Date().toISOString(), error: "http_" + rc.status + "_" + rk.status }; __CA_T = now; return __CA_CACHE; }
     const ch = await rc.json(), ct = await rk.json();

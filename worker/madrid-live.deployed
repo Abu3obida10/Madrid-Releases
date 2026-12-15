@@ -676,6 +676,27 @@ const LSDATE='https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/';
 const TC_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/team_canon.json';
 const YSN_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json';
 const LGS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/data/live_goals_sources.json';
+/* 2026-12-15 (parent 17:35 Cairo): the merge was only ever handed {ys, filgoal}, so a goal that a Telegram channel
+   named arrived with one source while events[] carried three - measured on 2026-12-15|14:50|ys:101911|ys:101919,
+   minute 6: events sources ["365","Offsideahdaff","OffsideOffside1"], goals[] name_sources ["365"], source_count 1.
+   The channels are one publisher: three channels naming one goal are not three witnesses, and a count that says
+   three is worse than a count that says one. Every channel collapses to `telegram` here, at the boundary, before
+   the merge sees it - normalising inside the merge or in the source data would leave the next caller to do it again. */
+function telegramMergeRows(events,isDisallowed){
+  const NOT=new Set(['365','ys','filgoal','365_members']);
+  const out=[];
+  for(const e of (events||[])){
+    if(!e||e.type!=='goal') continue;
+    if(e.state==='cancelled') continue;
+    if(isDisallowed&&isDisallowed(e)) continue;
+    const ch=(e.sources||[]).map(x=>String(x)).filter(x=>!NOT.has(x.toLowerCase()));
+    if(!ch.length) continue;
+    const player=e.player||e.player_name||null;
+    if(!player) continue;
+    out.push({minute:e.minute, side:e.team, player, first_seen_utc:e.first_seen_utc||null, channels:ch});
+  }
+  return out;
+}
 const nk5=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z]/g,'').slice(0,5);
 const U365='https://webws.365scores.com/web/games/current/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1';
 const UA='MadridTV-LiveScores/1.0 (personal non-commercial launcher)';
@@ -1136,8 +1157,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T14:37Z#0b8a9f04#live-count-in-play-now-mirror-900-centre-900-commentators-3600-scorers-7200-one-writer-not-carried-named';
-const BUILD_CODE='0b8a9f04';
+const BUILD='2026-12-15T15:44Z#9a1b618e#telegram-one-publisher-live-row-stamped-every-read-det-cap-3600-mirror-900-centre-900-commentators-3600-scorers-7200';
+const BUILD_CODE='9a1b618e';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1521,7 +1542,7 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
            and a goal_disallowed at 27'. A source row within the merge tolerance of a disallowed spine event on the
            same side is that cancelled goal, so it never enters the pool and never raises the score. The disallowed
            event stays in events[] and is drawn struck through; it is simply not counted twice. */
-        sources:{ys:__notCancelled((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:__notCancelled((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[])},scoreCap:{home:m.h,away:m.a}});
+        sources:{ys:__notCancelled((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:__notCancelled((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[]),telegram:telegramMergeRows(vis,e=>__dis.some(d=>String(d.team)===String(e.team)&&Number(d.minute)===Number(e.minute)))},scoreCap:{home:m.h,away:m.a}});
         if(__lgs||__rowLive){ ms[k].goals=__mg.goals; ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; ms[k].name_links=nameLinks(__mg.goals).slice(0,12);
         /* Owner 2026-12-14 (parent 23:34 Cairo): a live row publishes the score the merge already computed. The user
            is on build 527 watching live matches now; a null score is an empty screen, not caution. When the merge is the
@@ -1932,6 +1953,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       rule:'FT tick beats a non-terminal row (same key = same fixture); live/HT/delayed needs a tick read newer than the row as_of; the published file is not modified'};
     for(const d of dec){ const row=d.row; ov[d.why]++;
       if(String(row.status||'').toLowerCase()!==d.mapped){ row.status=d.mapped; row.status_source='worker-ticks'; row.status_as_of=new Date(d.tr).toISOString(); row.status_overlay_why=d.why; ov.status_changed++; }
+      /* 2026-12-15 (parent 17:17 Cairo): a row that says live is stamped on EVERY read, not only when its
+         status changes. Measured: 2026-12-15|14:50|ys:101911|ys:101919 and 2026-12-15|15:00|ys:178268|ys:316504
+         carried status_as_of 2026-12-14T00:52:43Z and updated_at null while the tick had read them seconds
+         earlier, because this branch only ran when the status moved. */
+      if(d.mapped==='live'||d.mapped==='delayed'){ const __asof=new Date(d.tr).toISOString(); row.status_as_of=__asof; row.updated_at=__asof; }
       // 2026-12-13 (parent 22:40): the overlay wrote the new score into `score` and left `score_home`/`score_away`
       // where the build put them, so the served centre carried {"home":2,"away":1} beside score_home 2 score_away 0
       // on the same row - and the card draws the flat pair. Measured on the served file at 22:40Z on

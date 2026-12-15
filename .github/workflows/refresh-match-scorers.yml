@@ -35,6 +35,14 @@ jobs:
           # summary. The trap now writes the line and status into $RUNNER_TEMP, which the always() step at the end
           # turns into health/match_scorers_status.json.
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; printf "line %s exited %s\n" "$LINENO" "$rc" > "$RUNNER_TEMP/ms_reason.txt"; exit $rc' ERR
+          # 2026-12-15 (parent 22:55 Cairo): `exit 1` does not fire a bash ERR trap. The retry loop below ends in a
+          # bare `exit 1`, so every failed run left $RUNNER_TEMP/ms_reason.txt unwritten and
+          # health/match_scorers_status.json said "no reason recorded by the step" - the lane failed for twenty hours
+          # and its own record never said why. Measured on run #84: the content guard refused (match_scorers.json
+          # would drop match_key 2026-12-20|16:00|ys:102049|ys:101745, inside the 210-minute window), the loop ran out
+          # of attempts, and the trap above never ran. This trap runs on every exit path, including `exit 1`, and it
+          # writes only when nothing better was written already.
+          trap 'rc=$?; if [ "$rc" -ne 0 ] && [ ! -s "$RUNNER_TEMP/ms_reason.txt" ]; then printf "exit %s at line %s (no failing command fired the ERR trap)\n" "$rc" "$LINENO" > "$RUNNER_TEMP/ms_reason.txt"; fi' EXIT
           B="${GITHUB_REF_NAME}"
           git config user.name "madrid-scorers-bot"
           git config user.email "madrid-scorers-bot@users.noreply.github.com"
@@ -97,6 +105,7 @@ jobs:
             echo "push raced, retrying on top of the new tip"
             sleep 5
           done
+          printf 'push refused after 4 attempts: the content guard or a lost race kept this build off main\n' > "$RUNNER_TEMP/ms_reason.txt"
           exit 1
 
       - name: The scorers lane says when it looked and why it failed

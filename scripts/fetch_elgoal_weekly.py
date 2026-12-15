@@ -67,8 +67,26 @@ def build_doc(html, previous=None, at=None):
     doc['source'] = 'elgoal.net'
     doc['source_url'] = SOURCE_URL
     doc['read_at_utc'] = at
-    doc['rows'] = rows
-    doc['covers_dates'] = sorted({r.get('date') for r in rows if r.get('date')})
+    # 2026-12-15 (parent 20:59 Cairo): the page is not the whole record. Measured on run n3496 (18:57Z): the fetch
+    # wrote 95 rows where origin/main carries 97 - `pipeline/elgoal_weekly.json` lost the Chelsea v Aston Villa and
+    # Athletic v Betis fixtures of 2026-12-21 - and the content guard refused the centre's push three times, so the
+    # centre stopped publishing at 18:28:40Z. A fixture that falls off a weekly page has not stopped being a fixture;
+    # the row is CARRIED from the previous snapshot with the reason on it, and the page's own list is what the next
+    # read replaces. Nothing is invented: a carried row is the last thing the page said, word for word.
+    def _key(r):
+        return (tuple(r.get('date') or []), r.get('cairo_time'), r.get('home_ar'), r.get('away_ar'))
+    seen = {_key(r) for r in rows}
+    carried = []
+    for old_row in (previous or {}).get('rows') or []:
+        if _key(old_row) in seen:
+            continue
+        keep = dict(old_row)
+        keep['carried'] = True
+        keep['carried_reason'] = 'the page no longer lists this fixture; the row is the last thing it stated'
+        carried.append(keep)
+    doc['rows'] = rows + carried
+    doc['carried_rows'] = len(carried)
+    doc['covers_dates'] = sorted({tuple(r.get('date') or []) for r in doc['rows'] if r.get('date')})
     doc.pop('fetch_failed', None)
     doc['last_fetch'] = {'at': at, 'rows': len(rows)}
     return doc

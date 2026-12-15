@@ -109,6 +109,16 @@ jobs:
               "android-all-instrumented-11-robolectric-6757853-i7.jar"
           get "org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
               "nativeruntime-dist-compat-1.0.16.jar"
+          # BootSmokeTest says @Config(sdk = [30]), and Robolectric still asked for the targetSdk's
+          # jar during setup: run 49600353231 died with
+          #   Path is not a file: .../robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar
+          # before one assertion ran. The 15 jar is warmed for that reason; the 13 jar because
+          # three tests in this tree say @Config(sdk = [33]) and the full build paid for that
+          # omission once already.
+          get "org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
+              "android-all-instrumented-15-robolectric-12650502-i7.jar"
+          get "org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/android-all-instrumented-13-robolectric-9030017-i7.jar" \
+              "android-all-instrumented-13-robolectric-9030017-i7.jar"
           ls -l "$FLAT"
           echo "ROBOLECTRIC_DEPS=$FLAT" >> "$GITHUB_ENV"
 

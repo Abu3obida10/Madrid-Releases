@@ -77,6 +77,10 @@ jobs:
       # BootSmokeTest is @Config(sdk = [30]) with native graphics, so it needs two jars and
       # nothing else. Warming all four is what the full build does because it runs 1459 tests
       # across three SDKs; this run has one test, so it fetches two files and starts.
+      # Maven Central answered 429 to this jar on run 49595136844, twice, from both hosts, and
+      # the run died before the compiler ever saw the tree - a download failing is not the tree
+      # failing. So: three hosts, the Google mirror first (different infrastructure, and it is
+      # not the host that rate-limits), two attempts each, and a long wait between rounds.
       - name: the two Robolectric jars this build needs
         run: |
           set -u
@@ -85,19 +89,20 @@ jobs:
           get() {
             dest="$FLAT/$2"
             if [ -s "$dest" ]; then echo "already there: $2"; return 0; fi
-            for try in 1 2 3 4; do
-              if [ $((try % 2)) -eq 1 ]; then host=repo1.maven.org; else host=repo.maven.apache.org; fi
-              code=$(curl -sSL --connect-timeout 20 --max-time 300 -w '%{http_code}' -o "$dest.part" "https://$host/maven2/$1" || echo 000)
-              if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
-                mv "$dest.part" "$dest"
-                echo "warmed $2 ($(stat -c%s "$dest") B) from $host"
-                return 0
-              fi
-              echo "try $try for $1 -> HTTP $code"
-              rm -f "$dest.part"
-              sleep $((try * 5))
+            for round in 1 2 3; do
+              for host in maven-central.storage-download.googleapis.com/maven2 repo1.maven.org/maven2 repo.maven.apache.org/maven2; do
+                code=$(curl -sSL --connect-timeout 20 --max-time 600 -w '%{http_code}' -o "$dest.part" "https://$host/$1" || echo 000)
+                if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
+                  mv "$dest.part" "$dest"
+                  echo "warmed $2 ($(stat -c%s "$dest") B) from $host"
+                  return 0
+                fi
+                echo "round $round: $host -> HTTP $code"
+                rm -f "$dest.part"
+              done
+              sleep $((round * 15))
             done
-            echo "::error::$1 could not be fetched; the startup test would fail on a download, not on the app"
+            echo "::error::$1 could not be fetched from three hosts over three rounds; the startup test would fail on a download, not on the app"
             return 1
           }
           get "org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \

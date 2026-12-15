@@ -191,3 +191,66 @@ class TheSecondLabel(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheFeedFill(unittest.TestCase):
+    """`--from-feed`: take the line a feed states for a row, or record why there is none."""
+
+    def setUp(self):
+        import tempfile
+        self.root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.root, 'pipeline'))
+        with open(os.path.join(self.root, 'pipeline', 'kingofsat_channels.json'), 'w', encoding='utf-8') as f:
+            json.dump({'our_channels': [
+                {'channel_id': 'kosrow', 'channel_ar': 'KOS Row', 'entries': [
+                    {'position': '13.0E', 'frequency_mhz': 11200.0, 'polarity': 'H', 'satellite': 'Hot Bird 13F'}]},
+                {'channel_id': 'noteonly', 'channel_ar': 'Note Only', 'note': 'no satellite entry (app-only platform)'},
+                {'channel_id': 'posonly', 'channel_ar': 'Pos Only', 'entries': [
+                    {'position': '13.0E', 'frequency_mhz': 11300.0, 'polarity': 'V'}]}]}, f)
+        with open(os.path.join(self.root, 'channel_sat_map.json'), 'w', encoding='utf-8') as f:
+            json.dump({'channels': [{'id': 'maprow', 'name': 'Map Row', 'country': 'Spain', 'satellites': [
+                {'satellite': 'Astra 1P', 'position': '19.2E', 'frequency_mhz': 10817.5, 'polarity': 'V'}]}]}, f)
+        with open(os.path.join(self.root, 'frequencies.json'), 'w', encoding='utf-8') as f:
+            json.dump({'rows': [{'sat': 'Hellas Sat 39E', 'name': 'Freq Row', 'freq': '12251', 'pol': 'V', 'sr': '30000'}]}, f)
+
+    def doc(self, channel_id='kosrow', name='KOS Row'):
+        return {'channels': [{'channel_id': channel_id, 'channel_ar': name, 'aliases_ar': [], 'satellites': []}],
+                'counts': {}}
+
+    def test_a_kingofsat_entry_is_taken_by_id(self):
+        report = row_script.fill_from_the_feeds(self.doc(), 'kosrow', root=self.root)
+        self.assertEqual(report['lines'], 1)
+        self.assertIn('kingofsat_channels.json', report['source'])
+
+    def test_a_map_entry_is_taken_by_id(self):
+        report = row_script.fill_from_the_feeds(self.doc('maprow', 'Map Row'), 'maprow', root=self.root)
+        self.assertEqual(report['lines'], 1)
+        self.assertIn('channel_sat_map.json', report['source'])
+
+    def test_a_frequencies_row_is_taken_by_exact_name(self):
+        report = row_script.fill_from_the_feeds(self.doc('freqrow', 'Freq Row'), 'freqrow', root=self.root)
+        self.assertEqual(report['lines'], 1)
+        self.assertIn('frequencies.json', report['source'])
+
+    def test_an_entry_with_no_satellite_name_is_not_used(self):
+        report = row_script.fill_from_the_feeds(self.doc('posonly', 'Pos Only'), 'posonly', root=self.root)
+        self.assertEqual(report['lines'], 0)
+        self.assertIsNone(report['source'])
+
+    def test_no_feed_line_records_the_reason_and_names_the_files(self):
+        report = row_script.fill_from_the_feeds(self.doc('noteonly', 'Note Only'), 'noteonly', root=self.root)
+        self.assertEqual(report['lines'], 0)
+        self.assertIn('kingofsat_channels.json', report['line_absent'])
+        self.assertIn('frequencies.json', report['line_absent'])
+
+    def test_a_row_that_already_carries_a_line_is_refused(self):
+        d = self.doc()
+        row_script.fill_from_the_feeds(d, 'kosrow', root=self.root)
+        with self.assertRaises(ValueError):
+            row_script.fill_from_the_feeds(d, 'kosrow', root=self.root)
+
+    def test_absence_is_never_recorded_over_a_line(self):
+        d = self.doc()
+        row_script.fill_from_the_feeds(d, 'kosrow', root=self.root)
+        with self.assertRaises(ValueError):
+            row_script.record_line_absent(d, 'kosrow', 'because')

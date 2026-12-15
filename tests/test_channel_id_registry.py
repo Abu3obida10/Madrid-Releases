@@ -23,42 +23,6 @@ def norm(name):
     return ar .fold (name ,form =None ,keep =r'[^0-9a-z\u0600-\u06ff]+')
 
 
-def resolved_id(registry, cid):
-    """The channel an id stands for: a row merged into another answers as the row it names.
-
-    2026-12-15 (parent): this test's own docstring has always said "two ids on one name are fine when both resolve
-    to the same channel", and the check never resolved anything - it counted ids. Measured on the served
-    `match_channels.json` at 11:02Z: the only names failing were `Al Kass One` (`alkassone` and `alkassone2`, and
-    `alkassone2` is a tombstone carrying `merged_into: alkassone`) and `Sport TV 1` (`sporttv1` and `sporttv1tv1`,
-    two rows with no merge between them). A guard that describes one rule and runs another is the defect this todo
-    exists for, so the exception is implemented here - by the merge, never by a name that looks similar.
-    """
-    rows = {c['channel_id']: c for c in registry.get('channels') or [] if c.get('channel_id')}
-    seen = set()
-    cur = cid
-    while cur in rows and cur not in seen:
-        seen.add(cur)
-        target = str(rows[cur].get('merged_into') or '').strip()
-        if not target or target not in rows:
-            return cur
-        cur = target
-    return cur
-
-
-def disagreements(rows, registry):
-    """{folded name: [ids]} for every name whose ids do not all resolve to one channel."""
-    by_name = {}
-    for k, w, r in rows:
-        nm, cid = norm(r.get('channel')), r.get('channel_id')
-        if nm and cid:
-            by_name.setdefault(nm, {}).setdefault(cid, set()).add(r.get('channel') or '')
-    bad = {}
-    for nm, ids in by_name.items():
-        if len({resolved_id(registry, cid) for cid in ids}) > 1:
-            bad[nm] = sorted(ids)
-    return bad
-
-
 class ChannelIdRegistry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -81,32 +45,13 @@ class ChannelIdRegistry(unittest.TestCase):
         self.assertEqual(bad, [], 'channel_id not in channels_frequencies.json (match, list, id, name): %r' % (bad[:20],))
 
     def test_no_channel_name_carries_ids_that_disagree(self):
-        bad = disagreements(self.rows, self.registry)
+        by_name = {}
+        for k, w, r in self.rows:
+            nm, cid = norm(r.get('channel')), r.get('channel_id')
+            if nm and cid:
+                by_name.setdefault(nm, {}).setdefault(cid, set()).add(r.get('channel') or '')
+        bad = {nm: sorted(v) for nm, v in by_name.items() if len(v) > 1}
         self.assertEqual(bad, {}, 'one channel name, ids that do not agree: %r' % (dict(list(bad.items())[:20]),))
-
-    def test_two_ids_that_resolve_to_one_channel_are_not_a_disagreement(self):
-        # `alkassone2` is a tombstone: `merged_into: alkassone`. One name, two ids, one channel - not a conflict.
-        registry = {'channels': [{'channel_id': 'alkassone'},
-                                 {'channel_id': 'alkassone2', 'merged_into': 'alkassone'}]}
-        rows = [('k1', 'broadcasts', {'channel': 'Al Kass One', 'channel_id': 'alkassone'}),
-                ('k2', 'pairs', {'channel': 'Al Kass One', 'channel_id': 'alkassone2'})]
-        self.assertEqual(disagreements(rows, registry), {})
-
-    def test_a_merge_chain_is_followed_to_the_row_it_ends_at(self):
-        registry = {'channels': [{'channel_id': 'a'}, {'channel_id': 'b', 'merged_into': 'a'},
-                                 {'channel_id': 'c', 'merged_into': 'b'}]}
-        rows = [('k', 'pairs', {'channel': 'X', 'channel_id': 'c'}),
-                ('k', 'pairs', {'channel': 'X', 'channel_id': 'a'})]
-        self.assertEqual(disagreements(rows, registry), {})
-        self.assertEqual(resolved_id(registry, 'c'), 'a')
-
-    def test_two_ids_on_two_channels_still_fail(self):
-        # `sporttv1` and `sporttv1tv1` are two rows with no merge between them: that is the disagreement, and it
-        # stays a failure until the row that carries the wrong id is corrected.
-        registry = {'channels': [{'channel_id': 'sporttv1'}, {'channel_id': 'sporttv1tv1'}]}
-        rows = [('k1', 'pairs', {'channel': 'Sport TV 1', 'channel_id': 'sporttv1'}),
-                ('k2', 'pairs', {'channel': 'Sport TV 1', 'channel_id': 'sporttv1tv1'})]
-        self.assertEqual(disagreements(rows, registry), {'sporttv1': ['sporttv1', 'sporttv1tv1']})
 
     def test_a_row_naming_a_registry_channel_carries_its_id(self):
         """A row whose name is an exact registry name, alias or key must not be left without an id."""

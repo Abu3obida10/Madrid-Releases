@@ -7074,10 +7074,20 @@ def state_coach_photo_only(doc):
 # (match_center.json's updated_at), never the build clock, and `rows` is counted from that artifact.
 CENTRE_READ = {}
 GHOST_READ_MAX_AGE_H = 6
+# A read taken this long before the cycle stamp is still this cycle's: the centre is assembled from artifacts that
+# are read a few minutes apart. A read from the previous cycle is hours earlier, not minutes, and is refused.
+GHOST_READ_EARLY_MIN = 30
 
 
 def _ghost_read_ok(record, cycle_stamp=None):
-    """True when this removal points at a read taken in this cycle that returned rows."""
+    """True when this removal points at a read taken in this cycle that returned rows.
+
+    The age is measured against the cycle, never the wall clock. Owner 2026-12-15 11:18 Cairo (parent): the builder
+    hands every rule-dropped row `{'read': CENTRE_READ}` and the caller passed no stamp, so the age was taken from
+    `utcnow()` - and a build that re-ran a cycle, or ran more than six hours after the centre was read, refused
+    every rule-dropped row, returned 3 and wrote nothing. Measured on the guard's own test: a read at
+    2026-12-14T08:00:00Z against today's clock was 27 hours old and the test was red from the day it was written.
+    """
     if not isinstance(record, dict):
         return False
     if 'read' in record:
@@ -7103,10 +7113,13 @@ def _ghost_read_ok(record, cycle_stamp=None):
         except ValueError:
             ref = datetime.datetime.utcnow()
     age_h = (ref - at).total_seconds() / 3600.0
-    return -1 <= age_h <= GHOST_READ_MAX_AGE_H
+    # positive age: the read is older than the cycle stamp, so it belongs to an earlier cycle. A caller with no
+    # cycle stamp keeps the old six-hour window on both sides rather than silently refusing every drop.
+    early_h = GHOST_READ_EARLY_MIN / 60.0 if cycle_stamp else GHOST_READ_MAX_AGE_H
+    return -GHOST_READ_MAX_AGE_H <= age_h <= early_h
 
 
-def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
+def coverage_lost(prev_idx, new_idx, ghosts_dropped=None, cycle_stamp=None):
     """The rows that carried a block last build and this one dropped without saying why.
 
     Row by row, because the counts cannot answer it: `checked_absent` falls at the same time as `present` when a
@@ -7122,9 +7135,10 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
     it. So the question here is only whether the row said anything at all.
 
     A row is accounted for when it says why (`absent[field]`), when the classifier puts it in checked_absent, or
-    when this build removed it by a written rule (`ghosts_dropped`). Anything else is a silent loss and refuses
-    the write. When the previous index carries no per-row `has` maps, the count comparison is the only thing left
-    and it is used as it was before.
+    when this build removed it by a written rule (`ghosts_dropped`) - and that last one only when the record names a
+    read taken in THIS cycle (`cycle_stamp`, the stamp the centre was read at), not one measured against the clock.
+    Anything else is a silent loss and refuses the write. When the previous index carries no per-row `has` maps, the
+    count comparison is the only thing left and it is used as it was before.
     """
     lost = {}
     prev_rows = (prev_idx.get('matches') or {}) if isinstance(prev_idx, dict) else {}
@@ -7134,7 +7148,7 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
         # a bare key carries no read record, so nothing can be checked and nothing is excused
         ghosts = set()
     else:
-        ghosts = {k for k, v in _named.items() if _ghost_read_ok(v)}
+        ghosts = {k for k, v in _named.items() if _ghost_read_ok(v, cycle_stamp)}
     prev_counts = prev_idx.get('coverage_counts') or {}
     new_counts = new_idx.get('coverage_counts') or {}
     for field in COVERAGE_GATED_FIELDS:
@@ -8139,6 +8153,66 @@ def coverage_reason_maps(index_rows, cov_counts):
         reasons[field] = absent_map
         missing[field] = missing_map
     return reasons, missing
+
+
+def an_index_row_takes_the_reason_its_document_states(index_rows):
+    """A row that states no reason for a block takes the one its own document states.
+
+    The index row holds a copy of `absent` taken when the row was built, and the only pass that carries a reason
+    from a document to a row runs inside the funnel - so a document this build did not rebuild keeps its stated
+    reason on disk while its index row says nothing, and `coverage_missing_reasons` counts it as
+    "no written reason", which the project reads as a defect of ours. Measured on the 09:11Z index: 118 referee
+    blocks counted `missing` with no written reason, and 89 of them stated one in their own document (`not_published`
+    on 86, the Latin-only sentence on 3). This reads each row's own document and fills only a field the row leaves
+    blank: a row that states its own reason keeps it, and a document that states nothing leaves the row saying
+    "no written reason", so the defect stays visible instead of being papered over.
+    """
+    taken = 0
+    for row in (index_rows or {}).values():
+        if not isinstance(row, dict):
+            continue
+        coverage = row.get('coverage') or {}
+        if not coverage:
+            continue
+        absent = row.get('absent')
+        if not isinstance(absent, dict):
+            absent = row['absent'] = {}
+        need = [f for f in coverage
+                if coverage.get(f) != 'present' and not str(absent.get(f) or '').strip()]
+        if not need:
+            continue
+        path = row.get('file')
+        if not path or not os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        stated = doc.get('absent') if isinstance(doc, dict) else None
+        if not isinstance(stated, dict):
+            continue
+        for field in need:
+            why = str(stated.get(field) or '').strip()
+            if why:
+                absent[field] = why
+                taken += 1
+    return taken
+
+
+def refresh_the_coverage_reasons(index, index_rows, cov_counts):
+    """The reason maps are built from the rows before the funnel; this is the same sum, after it.
+
+    Several passes state a reason inside the funnel (the referee block pass, the carried-row pass, the funnel's own
+    copy onto the index row), so a map summed before the funnel describes rows that are no longer the ones this file
+    writes. Measured 2026-12-15: the summary was computed at line 11885 and the funnel ran at 12400, so every reason
+    the funnel stated was missing from the count a reader sees. Recomputed here from the rows about to be published.
+    """
+    reasons, missing = coverage_reason_maps(index_rows, cov_counts)
+    index['coverage_absent_reasons'] = reasons
+    index['coverage_missing_reasons'] = missing
+    index['coverage_read_act_reasons'] = coverage_read_act_reasons(index_rows, cov_counts)
+    return index
 
 
 SCOPE_DROPPED = os.path.join('data', 'scope_dropped.json')
@@ -12031,7 +12105,7 @@ def main():
         if _after_window:
             print('coverage: %d row(s) left the index as dropped_after_the_window - finished, and outside the '
                   '%d-hour read window' % (len(_after_window), REFRESH_WINDOW_HOURS))
-        _lost = coverage_lost(_prev_idx, index, _rule_dropped)
+        _lost = coverage_lost(_prev_idx, index, _rule_dropped, CENTRE_READ.get('read_at'))
         # its own flag, not the --only-match one: saying "I mean to rewrite the whole index" is not the same
         # as saying "I mean to lose coverage", and the first must not silence the second.
         if _lost and '--i-know-coverage-drops' not in sys.argv:
@@ -12505,6 +12579,14 @@ def main():
         # rows again here, after it. The first pass is what built the index; this one is what the file says.
         # It runs after the reason cleanup above so nothing edits a row between these counts and the write.
         index['counts'].update(has_counts(index_rows))
+        # 2026-12-15 11:20 Cairo (parent): the reason maps are summed from the rows before the funnel, and both the
+        # funnel's own passes and the documents of fixtures this build did not rebuild state reasons after that
+        # point. Measured on the 09:11Z index: 118 referee blocks published as `missing` with "no written reason",
+        # 89 of them stating `not_published` (or the Latin-only sentence) in their own document on disk. The rows
+        # take what their documents state, then the summary is summed from the rows this file writes.
+        _reasons_taken = an_index_row_takes_the_reason_its_document_states(index_rows)
+        print('absent reasons: %d field(s) taken from a document the index row had not heard from' % _reasons_taken)
+        refresh_the_coverage_reasons(index, index_rows, coverage_counts(index_rows))
         index['carried_no_read'] = carry_mark.no_read_block(index.get('matches') or {})
         index['carried_stale'] = carry_mark.stale_block(index.get('matches') or {})
         # 2026-12-10: this file's own gate runs on a schedule, so a lane that stopped for 81 minutes was invisible -

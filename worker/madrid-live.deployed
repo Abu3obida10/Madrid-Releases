@@ -1330,8 +1330,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T18:42Z#03e7ad4a#two-kickoffs-one-fixture';
-const BUILD_CODE='03e7ad4a';
+const BUILD='2026-12-15T18:49Z#ed77ebfc#rate-limited-tree-classified';
+const BUILD_CODE='ed77ebfc';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1710,7 +1710,7 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
         newest_goal_age_s:__newGoal?Math.round((__now-__newGoal)/1000):null,
         at:new Date(__now).toISOString(),
         rule:'newest_goal_age_s = now minus the first_seen_utc of the most recent goal in the live rows: the age of the freshest goal at the moment this response was built. newest_read_age_s is the same for the newest source read.'};
-      }catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N},null,1),{headers:H});}
+      }catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),channel_state_aging:(await __centreAudit()).channel_state_aging||null,centre_gap:await __centreAudit(),centre_skipped:(__KB&&__KB.centre_skipped)||null,stats_age:await __statsAge(this.env),stats_audit:await __statsAudit(),stats_lane:await __statsLane(),api_n:__API_N,github_api:__ghApiReport()},null,1),{headers:H});}
     // v116 (parent 2026-12-08 06:32Z): this catch-all answered 200 with the bare string 'madrid-live' on every
     // path the DO did not know, under a JSON content-type - so a missing file was a silent success for anything
     // that only read the status code, and a JSON parse error for anything that read the body. The root keeps a
@@ -4059,6 +4059,18 @@ function __lvKey(req, u) { const h = req.headers.get("x-publish-key"); if (h) re
 // absent are different diagnoses - a binding that is down versus a file that was never published - and x-kv-error
 // carries the first one instead of leaving the caller to guess which it was.
 let __KV_ERR = null, __API_N = 0, __FILES_BODY = null, __FILES_T = 0;
+/* 2026-12-15 (parent 20:45 Cairo): the parent asked for two numbers - how many api.github.com calls this worker makes
+   in an hour, and how many of them come back 403. Neither existed: __API_N is a per-request counter for one route,
+   and the 403 was only ever visible inside a message string. Counted here, per isolate, with the uptime beside them
+   so the rate is a rate and not a raw total. `calls_per_hour` is null under a minute of uptime: a rate measured over
+   ten seconds is not a rate, and printing one would be the same lie as a zero that means "not measured". */
+const __GH_API={calls:0,r403:0,t0:Date.now()};
+function __ghApiCount(status){ __GH_API.calls++; if(Number(status)===403) __GH_API.r403++; }
+function __ghApiReport(){ const upS=Math.max(1,Math.round((Date.now()-__GH_API.t0)/1000));
+  return {calls:__GH_API.calls,r403:__GH_API.r403,uptime_s:upS,
+    calls_per_hour:(upS>=60?Math.round(__GH_API.calls*3600/upS):null),
+    since:new Date(__GH_API.t0).toISOString(),
+    rule:'per isolate, since this isolate started; api.github.com reads are counted at the call, 403s from their status. calls_per_hour is null under a minute of uptime because a rate over ten seconds is not a rate.'}; }
 // 2026-12-09 (parent 03:03Z): the file list and the repo audit are cached separately. The list (89 KV reads) lives
 // 600 s whatever the audit says; the audit retries every 600 s when it passed and every 60 s when it failed.
 let __OUT = null, __OUT_T = 0, __AUD = null, __AUD_T = 0, __AUD_OK = false, __AUD_FAIL = null;
@@ -4139,13 +4151,20 @@ async function __ghSha() {
   // the memo untouched, so every request asked again and the next hour's budget went the moment it refilled.
   // 2026-12-12 (parent): 30s put this call alone at up to 120 requests an hour against a 60/hour unauthenticated
   // budget - the host that was answering stats_lane and stats_age with http_403. 120s is 30 an hour, which leaves
-  // half the budget for anything else, and it is the largest delay in served-copy freshness the parent would take:
-  // the lanes publish every 10 to 30 minutes, so five minutes would show on the screen. The failure memo goes to
-  // the same 120s for the same reason: a failing read on a 60s clock is 60 requests an hour by itself.
-  if (now - __GH_T < 120000) return __GH_SHA || "main";
+  // half the budget for anything else. The failure memo goes to the same clock for the same reason: a failing read
+  // on a 60s clock is 60 requests an hour by itself.
+  // 2026-12-15 (parent 20:45 Cairo): 300s. Measured 18:28Z, /v1/files answered 403 remaining=0 - 120s is THIRTY
+  // calls an hour PER ISOLATE against a budget of 60 an hour shared by every isolate behind the egress, so two
+  // isolates alone spent it. 300s is twelve an hour per isolate, five isolates inside the budget. The cost to
+  // freshness is nothing: the tree this sha is used for is cached in KV for 3600 s, so the sha memo only decides how
+  // soon the worker NOTICES a repo change, and an hour-long tree cache already decides that. The old note called
+  // 120s "the largest delay in served-copy freshness the parent would take"; that note is superseded here, with the
+  // arithmetic that replaces it, rather than deleted.
+  if (now - __GH_T < 300000) return __GH_SHA || "main";
   try {
     __API_N++;
     const r = await fetch("https://api.github.com/repos/Abu3obida10/Madrid-Releases/commits/main", { headers: __ghHeaders() });
+    __ghApiCount(r.status);
     if (r.ok) { const j = await r.json(); if (j && j.sha) { __GH_SHA = j.sha; __GH_T = now; __GH_ERR = null; return __GH_SHA; } else __GH_ERR = "commits_no_sha"; }
     else __GH_ERR = "commits_http_" + r.status;
   } catch (e) { __GH_ERR = String((e && e.message) || e).slice(0, 80); }
@@ -4438,6 +4457,7 @@ async function __statsLane() {
   try {
     __API_N++;
     const r = await fetch("https://api.github.com/repos/Abu3obida10/Madrid-Releases/actions/workflows/refresh-stats.yml/runs?per_page=1", { headers: __ghHeaders() });
+    __ghApiCount(r.status);
     if (!r.ok) {
       // 2026-12-12 (parent): a field that says http_403 every time is not information - it says something is shut,
       // not what is true about the lane. A refusal from api.github.com is about the shared egress budget, not about
@@ -4880,7 +4900,7 @@ async function liveRoutes(req, env, u) {
     let treeTruncated = false;
     /* declared here, outside the try: the response body reads both after the block, and a let inside the try is out of
        scope there (the same shape of mistake that took /live_ticks.json to zero rows on 13:22Z). */
-    let __td = null, treeAgeS = null;
+    let __td = null, treeAgeS = null, __treeErr = null, __treeErrDetail = null;
     if (__audFresh) { for (const __x of __AUD.nested) nested.push(__x); for (const __x of __AUD.dirs) dirs.push(__x); dirErr = __AUD.dirErr; treeTruncated = !!__AUD.treeTruncated; treeAgeS = __AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null; }
     else try {
       /* 2026-12-13 (parent 15:42 Cairo): the tree was read from api.github.com on every cold isolate, and that budget
@@ -4897,6 +4917,7 @@ async function liveRoutes(req, env, u) {
       __API_N++;
       const shaD = await __ghSha();
       const rt = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/git/trees/${shaD}?recursive=1`, { headers: __ghHeaders() });
+      __ghApiCount(rt.status);
       if (!rt.ok) {
         /* 2026-12-11 (parent): the status alone cannot say why. A 403 from a token that has contents:write is what
            GitHub returns when the caller is rate-limited, and it reads identically to a refusal in a log that keeps
@@ -4906,7 +4927,15 @@ async function liveRoutes(req, env, u) {
         try { __rl = " remaining=" + (rt.headers.get("x-ratelimit-remaining") || "-") + " reset=" + (rt.headers.get("x-ratelimit-reset") || "-") + " retry_after=" + (rt.headers.get("retry-after") || "-"); } catch (e) {}
         let __rb = "";
         try { __rb = String(await rt.text() || "").replace(/\s+/g, " ").slice(0, 200); } catch (e) {}
-        dirErr = "tree http " + rt.status + __rl + (__rb ? " body=" + __rb : "");
+        /* 2026-12-15 (parent 20:29 Cairo): a 403 from the rate limiter is not a missing file and must not be
+           reported as one. The status field carries a reason a reader can branch on; the GitHub text, which says
+           nothing about our files, moves to error_detail. Measured 18:28Z: error read
+           `tree http 403 remaining=0 reset=... body={"message":"API rate limit exceeded ...` and the listing under it
+           was complete, from a tree 4,500 s old. */
+        const __rlhit = (rt.status === 403) || /rate limit/i.test(__rb || "");
+        __treeErr = __rlhit ? "github_rate_limited" : ("tree_http_" + rt.status);
+        __treeErrDetail = __rl + (__rb ? " body=" + __rb : "");
+        dirErr = __treeErr;
         for (const d of __DIRS) dirs.push({ dir: d, json_files: null, served: true });
       } else {
         const tr = await rt.json();
@@ -4963,7 +4992,7 @@ async function liveRoutes(req, env, u) {
       }
       __readAtChecked = __ra.checked; __readAtMissing = __ra.missing;
     } catch (e) { __readAtErr = String(e && e.message || e); }
-    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, kv_error: __KV_ERR, files_published_without_read_at: (__readAtMissing && __readAtChecked > 0 ? __readAtMissing.length : null), files_published_without_read_at_list: __readAtMissing, files_published_without_read_at_checked: __readAtChecked, files_published_without_read_at_error: __readAtErr, read_at_derived_from_files: __READAT_DERIVED, read_at_generated_per_request: __READAT_GENERATED, files: out };
+    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), error_detail: (__treeErrDetail || null), served_from_cache: (!!(__td && !__audFresh)), cache_age_s: (treeAgeS == null ? null : treeAgeS), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, github_api: __ghApiReport(), kv_error: __KV_ERR, files_published_without_read_at: (__readAtMissing && __readAtChecked > 0 ? __readAtMissing.length : null), files_published_without_read_at_list: __readAtMissing, files_published_without_read_at_checked: __readAtChecked, files_published_without_read_at_error: __readAtErr, read_at_derived_from_files: __READAT_DERIVED, read_at_generated_per_request: __READAT_GENERATED, files: out };
     /* 2026-12-13 (parent 15:42 Cairo): an unmeasured count is not sent at all. `nested_count: null` read as zero is how
        "we could not count" became "742 files are missing": the field was present, so every caller treated it as a number.
        A field that is absent gets asked about; a field that says null gets read as zero and moved past. */

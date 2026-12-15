@@ -11,6 +11,15 @@ Two stages, because a stale timestamp and a wrong channel are not the same thing
   * older than --max-hours (12, a full match day): exit 1. Past that the layer is not describing
     today and publishing from it is a guess.
 
+Which stamp it reads, and why that is the whole point of this file:
+
+  Owner 2026-12-15 13:00 Cairo (parent): the guard read the layer's `updated` field, which moves when the FILE is
+  written, not when its source was read. On 2026-12-15 it passed step 6 of refresh-channels-30 at 10:00Z while the
+  newest page read inside the layer was 27.0 hours old: the file was rewritten hourly and carried nothing new. A
+  guard that measures a file write and calls it freshness is the defect it was written to catch. It reads the
+  newest `matches[].fetched_at` now. `updated` is the fallback only when no row carries a readable read time, and
+  the line says so, so a fallback can never be mistaken for a read.
+
 Usage: channel_layer_guard.py [--warn-hours 4] [--max-hours 12] [--path channel_ys_layer.json]
 """
 import datetime
@@ -19,6 +28,34 @@ import os
 import sys
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+STAMP_FORMAT = '%Y-%m-%dT%H:%M:%SZ'
+
+
+def newest_read(doc):
+    """The newest page read inside the layer, and where that number came from.
+
+    `fetched_at` on a row is when the page behind it was read. `updated` is when this file was last written, which
+    moves on a refresh that read nothing new, so it is a fallback and is labelled as one.
+    """
+    newest, count = '', 0
+    for r in doc.get('matches') or []:
+        if not isinstance(r, dict):
+            continue
+        raw = str(r.get('fetched_at') or '').strip()
+        if not raw:
+            continue
+        try:
+            datetime.datetime.strptime(raw, STAMP_FORMAT)
+        except Exception:
+            continue
+        count += 1
+        if raw > newest:
+            newest = raw
+    if newest:
+        return newest, 'matches[].fetched_at over %d row(s)' % count, False
+    return str(doc.get('updated') or ''), 'updated', True
 
 
 def main(argv):
@@ -42,27 +79,31 @@ def main(argv):
     except OSError as e:
         print('::error::CHANNELS LANE STALE: %s could not be read (%s)' % (path, e))
         return 1
-    updated = doc.get('updated') or ''
     rows = len(doc.get('matches') or [])
+    stamp_s, stamp_source, fell_back = newest_read(doc)
     try:
-        stamp = datetime.datetime.strptime(updated, '%Y-%m-%dT%H:%M:%SZ')
+        stamp = datetime.datetime.strptime(stamp_s, STAMP_FORMAT)
     except Exception:
-        print('::error::CHANNELS LANE STALE: %s carries no readable updated stamp (%r), %d rows'
-              % (path, updated, rows))
+        print('::error::CHANNELS LANE STALE: %s carries no readable read time (%r from %s, updated %r), %d rows'
+              % (path, stamp_s, stamp_source, doc.get('updated') or '', rows))
         return 1
     age_h = (datetime.datetime.utcnow() - stamp).total_seconds() / 3600.0
-    print('channel_ys_layer.json updated=%s rows=%d age=%.1f h (warn %.1f h, fail %.1f h)'
-          % (updated, rows, age_h, warn_h, max_h))
+    print('channel_ys_layer.json source_read=%s (%s) rows=%d age=%.1f h (warn %.1f h, fail %.1f h)'
+          % (stamp_s, stamp_source, rows, age_h, warn_h, max_h))
+    if fell_back:
+        print('::warning::CHANNELS LANE: no row in %s carries a fetched_at, so this age is the FILE WRITE time '
+              '(%s), not a read. A fresh write over an unread layer reads green here.' % (path, stamp_s))
     if age_h > max_h:
         print('::error::CHANNELS LANE STALE: the layer is %.1f h old, past the %.1f h limit, so it is no longer '
               'describing today. Refusing to publish channels from it.' % (age_h, max_h))
         return 1
     if age_h > warn_h:
-        print('::warning::CHANNELS LANE DID NOT RUN: channel_ys_layer.json is %.1f h old (last %s). Channels are '
+        print('::warning::CHANNELS LANE DID NOT RUN: the newest page read in channel_ys_layer.json is %.1f h old '
+              '(last %s). Channels are '
               'being published from a layer that old - correct for a fixture that has not kicked off, but the '
-              'refresh is not happening and that is the thing to fix.' % (age_h, updated))
+              'refresh is not happening and that is the thing to fix.' % (age_h, stamp_s))
     else:
-        print('CHANNELS LANE: layer is fresh (%.1f h), nothing to flag' % age_h)
+        print('CHANNELS LANE: layer is fresh (%.1f h since the newest page read), nothing to flag' % age_h)
     return 0
 
 

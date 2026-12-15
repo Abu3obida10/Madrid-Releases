@@ -68,6 +68,26 @@ from freq_sources import measured_sources
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CENTER = os.path.join(ROOT, 'match_center.json')
+# Owner 2026-12-15 (parent 23:27 Cairo): a build that exits 0 and writes nothing is invisible. bab8103 put a
+# function definition in the middle of main(), so main() ended early and returned None - and sys.exit(None) is exit
+# 0. Every run of this lane for three hours printed a hundred lines, wrote no file and reported success, while the
+# app served a centre stamped 18:28:40Z. The build now says what it did in a record beside the file, and
+# scripts/the_centre_says_what_it_did.py fails the run when that record and the published file disagree - or when
+# "no content change" is claimed while the worker's live route carries a match this file still calls not_started.
+OUTCOME = os.path.join(ROOT, 'health', 'centre_build_outcome.json')
+
+
+def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
+    """Say, in a file, what this run did to the centre. A green exit is not a statement about the file."""
+    doc = {'at': now_utc(), 'outcome': kind, 'rows': rows, 'marker': marker, 'changed': changed, 'note': note}
+    try:
+        os.makedirs(os.path.dirname(OUTCOME), exist_ok=True)
+        with open(OUTCOME, 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh, ensure_ascii=False, indent=1)
+    except OSError as e:
+        print('::warning:: the build could not write its outcome record: %r' % (e,))
+    return doc
+
 CANDIDATES = os.path.join(ROOT, 'pipeline', 'commentator_urls.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
@@ -11368,6 +11388,8 @@ def main(argv=None):
                                                         'referee_name_from_other_lane',
                                                         'referee_name_from_other_lane_by_source',
                                                         'referee_name_no_provenance', 'centre_rows')):
+        record_build_outcome('no_content_change', rows=len(doc.get('matches') or []),
+                             note='no row, held record or referee count moved against the published file')
         print('no content change: file left alone')
         return 0
 
@@ -11380,9 +11402,11 @@ def main(argv=None):
         # 2026-12-11 (parent): the refusal goes on match_center.json. The line this guard prints has never reached
         # the file, so a centre held back by an older read and a centre nobody rebuilt published the same bytes.
         record_refusal(CENTER, doc, nonnull(prev_doc), nonnull(doc), why=_line)
+        record_build_outcome('refused_older_read', rows=len(doc.get('matches') or []), note=_line)
         return 1
     if _verdict == 'no_new_live_read':
         # nothing to publish and nothing wrong: the run is green and writes no commit
+        record_build_outcome('no_new_live_read', rows=len(doc.get('matches') or []), note=_line)
         return 0
 
     try:
@@ -11577,6 +11601,8 @@ def main(argv=None):
               % (len(_cstate_conf), ', '.join(str(m.get('match_key')) for m in _cstate_conf[:5])))
         print('refusing to write match_center.json: %d row(s) say announced and carry no channel'
               % len(_cstate_conf))
+        record_build_outcome('refused_channel_state', rows=len(doc.get('matches') or []),
+                             note='%d row(s) say announced and carry no channel' % len(_cstate_conf))
         return 2
     print('commentator_state_conflicts: %d row(s) carry a name and a state that is not announced' % len(_conf))
     if _conf:
@@ -11587,6 +11613,8 @@ def main(argv=None):
         # previous file. Losing a cycle is the price, and it is cheaper than a card that says two things at once.
         print('refusing to write match_center.json: %d row(s) carry a name and a state that says there is none'
               % len(_conf))
+        record_build_outcome('refused_commentator_state', rows=len(doc.get('matches') or []),
+                             note='%d row(s) carry a name and a state that says there is none' % len(_conf))
         return 2
     if _cs['with_evidence']:
         print('::error:: %d row(s) carried a commentator_state with its own read and lost it - a state with evidence '
@@ -11619,6 +11647,7 @@ def main(argv=None):
     print('projected date: %d row(s) moved onto the date their channels row names | the rest kept their date'
           % _date_moved)
     changed, marker = save_feed(CENTER, doc)
+    record_build_outcome('wrote', rows=len(doc.get('matches') or []), marker=marker, changed=bool(changed))
     _glyph = arabic_fields.normalise_arabic_letters(doc)
     print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'
           % (json.dumps(_glyph['before'], ensure_ascii=False), json.dumps(_glyph['after'], ensure_ascii=False),

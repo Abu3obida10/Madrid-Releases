@@ -3262,7 +3262,6 @@ def is_sport(text, strict=False):
             return False
         return True
     return True
-    return True
 
 
 def _parse_pubdate(pub):

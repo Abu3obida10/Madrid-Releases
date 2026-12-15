@@ -183,7 +183,7 @@ jobs:
       # row it named (2026-12-09|13:00|ys:8153|ys:2015789, channel_ar null) could only be repaired by a build.
       # The test guards the output, never the past: build, then test, then commit.
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores
+        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did
       # Owner 2026-12-15 (parent 15:18 Cairo): the measurement already existed and nothing failed on it. `/debug`
       # carried `lane_ages` with `match_center.json` at `LATE` (1.7 h against a 1 h ceiling) for the whole hour the
       # lane's own runs were being refused, and the run page said nothing about it. The guard reads the worker's own
@@ -314,6 +314,13 @@ jobs:
             # runs is the same as no step.
             python3 scripts/merge_incoming_commentator_fills.py
             timeout 420 python3 scripts/build_match_center.py
+            # Owner 2026-12-15 (parent 23:27 Cairo): bab8103 cut main() in two, so this script built a whole
+            # document in memory, wrote no file and exited 0 - and every counter in this repo read that as a quiet
+            # cycle. The build now writes health/centre_build_outcome.json saying what it did, and this line fails
+            # the run when that record and the published file disagree, or when "no content change" is claimed
+            # while the worker's live route carries a match the file still calls not_started. It runs before the
+            # commit, so a build that did not do what it said never reaches a push.
+            python3 scripts/the_centre_says_what_it_did.py
             # pipeline/commentator_absent.json stopped at 2026-12-09T00:33
             # because nothing in this repo wrote it, and a match missing from it reads as "nobody asked" -
             # the worst state, not the quietest. It now carries one state for every match the centre just
@@ -443,7 +450,7 @@ jobs:
             # attempt on a merge that has no answer. The suite runs on the first attempt only: it judges the builder,
             # and the builder does not change between attempts, while the window it costs is what loses the race.
             echo "centre_push_retry: $((i-1)) (rebuilt on $(git rev-parse --short origin/main))"
-            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary'; else _suite=':'; fi
+            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did'; else _suite=':'; fi
             if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD="$_suite" bash scripts/push.sh; then
               cat /tmp/push.out
               # 2026-12-14 (parent): a push that has nothing to send is not a publish. `git push` says "Everything

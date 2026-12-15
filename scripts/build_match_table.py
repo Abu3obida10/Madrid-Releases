@@ -654,7 +654,6 @@ def fill_ids(doc, verbose=True):
               'their id | left empty: %s'
               % (filled, relabelled, ', '.join('%s %d' % kv for kv in sorted(why_empty.items())) or 'none'))
     return filled
-    return filled
 
 
 def apply_source_marks(doc, links):

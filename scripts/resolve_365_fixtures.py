@@ -646,9 +646,6 @@ def match_one(rec, cid, via, cerr, games, gerr, names_read_words=False):
     return out
 
 
-    if cid:
-        out['competition_365_id'] = cid
-    return out
 
 
 # 2026-12-11 (parent): 354 finished fixtures carry a FotMob match id and were therefore never a target here - the

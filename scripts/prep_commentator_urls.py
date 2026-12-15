@@ -194,9 +194,6 @@ def main():
                       'have_url': have, 'no_candidate': missing,
                       'not_attempted': len(todo) - have - missing}, ensure_ascii=False))
     return 0
-    got = sum(1 for v in rows.values() if v.get('candidates'))
-    print(json.dumps({'upcoming_empty': len(todo), 'resolved_now': done, 'failed': failed,
-                      'with_candidates': got, 'total_rows': len(rows)}, ensure_ascii=False))
 
 
 if __name__ == '__main__':

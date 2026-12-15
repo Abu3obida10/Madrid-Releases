@@ -769,10 +769,6 @@ def telegram_records(posts_by_channel, rows, labels):
                     contributed += 1
                     used_posts += 1
             continue
-            out.setdefault(cand[0]['match_key'], []).append(
-                {'platform': None, 'channel': hit, 'commentator': None})
-            contributed += 1
-            used_posts += 1
     return out, contributed, used_posts
 
 

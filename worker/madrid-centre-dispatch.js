@@ -258,9 +258,17 @@ async function watchdog(env) {
   if (cStale) {
     if (min % 5 !== 0) c.action = 'stale; redispatch waits for a minute divisible by 5';
     else {
-      const r = await dispatchOne(env, DEFAULT_TARGET, 'watchdog');
-      c.action = r.ok ? 'redispatched ' + DEFAULT_TARGET : 'redispatch failed ' + (r.status || r.error || '');
-      if (r.ok) await noteFire(env, { at: out.at, file: 'match_center.json', why: 'no new commit in ' + centre.ageMin + ' min while ' + route.live + ' fixture(s) were live', action: c.action });
+      // 2026-12-15 (parent 22:21 Cairo): this branch had no busy check at all. With match_center.json stale it
+      // redispatched the centre every 5 minutes whether or not a centre run was working, so a 300 s lane was
+      // stacked on top of itself all evening and nothing it built ever landed. The same runInFlight() the cron
+      // path uses now guards it.
+      const cbusy = await runInFlight(env, DEFAULT_TARGET, 120);
+      if (cbusy) c.action = 'stale, but a run started ' + cbusy.ageMin + ' min ago is still working (' + cbusy.status + ')';
+      else {
+        const r = await dispatchOne(env, DEFAULT_TARGET, 'watchdog');
+        c.action = r.ok ? 'redispatched ' + DEFAULT_TARGET : 'redispatch failed ' + (r.status || r.error || '');
+        if (r.ok) await noteFire(env, { at: out.at, file: 'match_center.json', why: 'no new commit in ' + centre.ageMin + ' min while ' + route.live + ' fixture(s) were live', action: c.action });
+      }
     }
   }
   out.checks.push(c);

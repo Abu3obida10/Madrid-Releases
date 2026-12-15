@@ -12504,6 +12504,10 @@ def main():
                           ensure_ascii=False) != _age_before:
                 _changed = True
             if _changed:
+                # 2026-12-15 11:40 Cairo (parent): the old ban's residue is deleted from the document before it is
+                # written - the note that says a value came from a banned host is a claim about a rule that no
+                # longer exists, and the placeholder itself is a word, not a value.
+                publish_guard.restore_banned_source_urls(_d)
                 no_forbidden_source_survives_the_record(_d, _p)
                 with open(_p, 'w', encoding='utf-8') as f:
                     json.dump(_d, f, ensure_ascii=False, indent=1)
@@ -12598,6 +12602,7 @@ def main():
         if _moved:
             _banned_refs += len(_moved)
             _banned_docs += 1
+        publish_guard.restore_banned_source_urls(index)
         no_forbidden_source_survives_the_record(index, INDEX)
         # 2026-12-12 (parent): the mark is written where EVERY published row passes, not where the built documents
         # do - the rows it is for are exactly the ones no centre row builds a document for.

@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Add one spelling to a channel's row in the registry, and let the one name writer recompute the index.
+
+Owner 2026-12-15 (parent): «قنوات الكأس» is what the card prints and the registry carries the channel as
+«الكأس 1» with «Al Kass One» among its aliases, so the card's spelling has to reach the registry as an alias of
+the same row. The alternative - a fallback in the builder that takes a frequency from `channel_alt` - was measured
+and refused: that field names a second station on the same fixture, and eight of the nine rows it would have
+filled carried another broadcaster's transponder.
+
+This is the only shape a spelling is added in: the row is named by `channel_id`, the spelling is added, and
+`normalize_channel_names.apply()` rebuilds `name_index` and the derived counts from the rows, so the file cannot
+end up claiming a name the index does not carry. `--write` goes through `feed_stamp.save_feed`, the one writer
+that moves the file's stamp only when the body moved.
+
+    python3 scripts/add_channel_alias.py --channel alkassone --alias "قنوات الكأس" --json
+    python3 scripts/add_channel_alias.py --channel alkassone --alias "قنوات الكأس" --write
+"""
+import argparse
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import channel_name_key as nk  # noqa: E402
+import normalize_channel_names as normalize  # noqa: E402
+
+DEFAULT_FILE = os.path.join(os.path.dirname(HERE), 'channels_frequencies.json')
+
+
+def add(doc, channel_id, alias):
+    """Add `alias` to the row named `channel_id` and rebuild the index. Returns the report.
+
+    A spelling the row already carries under the same key is not added twice, and a row the file does not carry
+    raises instead of writing anything: a typo in the id must not become a silent no-op.
+    """
+    alias = str(alias or '').strip()
+    if not alias:
+        raise ValueError('an empty spelling is not an alias')
+    rows = doc.get('channels') or []
+    row = next((c for c in rows if str(c.get('channel_id') or '').strip() == str(channel_id or '').strip()), None)
+    if row is None:
+        raise KeyError('the registry carries no row with channel_id %r' % channel_id)
+    wanted = nk.key(alias)
+    carried = [n for n in [row.get('channel_ar'), row.get('ledger_name')] + list(row.get('aliases_ar') or [])
+               if isinstance(n, str) and nk.key(n) == wanted]
+    if carried:
+        normalize.apply(doc)
+        return {'channel_id': row.get('channel_id'), 'alias': alias, 'added': False,
+                'already_carried_as': carried[0], 'resolves_to': nk.key(alias) and _resolves(doc, alias)}
+    before = dict((doc.get('counts') or {}))
+    row['aliases_ar'] = list(row.get('aliases_ar') or []) + [alias]
+    normalize.apply(doc)
+    return {'channel_id': row.get('channel_id'), 'alias': alias, 'added': True,
+            'already_carried_as': None, 'resolves_to': _resolves(doc, alias),
+            'names_before': before.get('names'), 'names_after': (doc.get('counts') or {}).get('names')}
+
+
+def _resolves(doc, name):
+    by_key, _conflicts = nk.index(doc.get('channels') or [])
+    return by_key.get(nk.key(name))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--channel', required=True, help='the channel_id the spelling belongs to')
+    ap.add_argument('--alias', required=True, help='the spelling to add, as the source prints it')
+    ap.add_argument('--file', default=DEFAULT_FILE)
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--json', action='store_true')
+    a = ap.parse_args(argv)
+    with open(a.file, encoding='utf-8') as f:
+        doc = json.load(f)
+    report = add(doc, a.channel, a.alias)
+    if a.write:
+        import feed_stamp  # noqa: PLC0415
+        changed, stamp = feed_stamp.save_feed(a.file, doc)
+        report['written'] = {'changed': changed, 'stamp': stamp}
+    if a.json:
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+    else:
+        print('%s: %r -> %s (resolves to %s)'
+              % (report['channel_id'], report['alias'], 'added' if report['added'] else 'already carried',
+                 report['resolves_to']))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

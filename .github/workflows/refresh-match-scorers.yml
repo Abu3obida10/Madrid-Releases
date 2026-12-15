@@ -57,20 +57,21 @@ jobs:
           python3 scripts/build_match_scorers.py --write --skip-done --pace 12 --limit 200 --budget 3000 \
             --filgoal-goals data/filgoal_goals.json
           python3 scripts/run_tests.py tests.test_match_scorers
+          # Owner 2026-12-16 (parent 01:12 Cairo): the carry is one snapshot of the four paths this lane owns, taken
+          # before the loop and outside the tree, and every attempt puts the same build back. It used to carry
+          # match_scorers.json by hand and re-derive the rest, so a retry re-read what the first attempt had already
+          # read. `--only` is the list: match_satellite_verified.json is put back to HEAD on purpose and is not in it.
+          python3 scripts/carry_the_build.py snapshot --out /tmp/build-out \
+            --only match_scorers.json --only data/filgoal_goals.json \
+            --only data/filgoal_goals_failed.json --only data/scope_dropped_scorers.json
           for i in 1 2 3 4; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
-            cp match_scorers.json /tmp/ms.json
-            # the goals files are fetched before this loop, so the hard reset below would throw this run's read away
-            if [ -f data/filgoal_goals.json ]; then cp data/filgoal_goals.json /tmp/fg_goals.json; fi
-            if [ -f data/filgoal_goals_failed.json ]; then cp data/filgoal_goals_failed.json /tmp/fg_failed.json; fi
             git fetch -q origin "$B" && git reset -q --hard "origin/$B"
-            cp /tmp/ms.json match_scorers.json
+            python3 scripts/carry_the_build.py restore --from /tmp/build-out
             # player_names_ar.json is rebuilt on its own schedule and a finished match is never read again, so a name
             # that landed in the map after its row was written would never reach it - 64 of 92 unnamed goals on
             # 2026-12-09 were exactly that (owner). Offline: the row and the map only, no fetch, no guess.
             python3 scripts/refill_scorer_names.py --write
-            if [ -f /tmp/fg_goals.json ]; then cp /tmp/fg_goals.json data/filgoal_goals.json; fi
-            if [ -f /tmp/fg_failed.json ]; then cp /tmp/fg_failed.json data/filgoal_goals_failed.json; fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # 2026-12-13 (parent): the lane states that it ran, in the repo the worker already reads. The worker's
@@ -109,11 +110,28 @@ jobs:
             # was written, read in the same job and never committed.
             python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "match_scorers: goals parsed from the ysscores match pages"
-            PUSH_CMD="git push origin HEAD:$B" SUITE_CMD='python3 scripts/run_tests.py tests.test_match_scorers' bash scripts/push.sh && exit 0
-            echo "push raced, retrying on top of the new tip"
+            # Owner 2026-12-16 (parent 00:07 and 01:12 Cairo): every failure printed "push raced" whatever it was,
+            # so a check that refused the push looked like a lost race and was retried four times under a name that
+            # was not its cause. push.sh documents one code per kind: 1 lost race, 2 a check refused before the push.
+            set +e
+            PUSH_CMD="git push origin HEAD:$B" SUITE_CMD='python3 scripts/run_tests.py tests.test_match_scorers' bash scripts/push.sh > "/tmp/push_attempt_$i.log" 2>&1
+            rc=$?
+            set -e
+            if [ "$rc" = "0" ]; then exit 0; fi
+            echo "::warning::scorers: push attempt $i exited $rc"
+            tail -6 "/tmp/push_attempt_$i.log" || true
+            { grep -m1 -E '::error::|refusing to push' "/tmp/push_attempt_$i.log" || tail -3 "/tmp/push_attempt_$i.log"; } > /tmp/push_attempt_last_reason 2>/dev/null || true
+            if [ "$rc" = "2" ]; then
+              echo "::error::scorers: a check refused the push on attempt $i (push.sh exit 2) - not a lost race, and retrying cannot clear it"
+              break
+            fi
             sleep 5
           done
-          printf 'push refused after 4 attempts: the content guard or a lost race kept this build off main\n' > "$RUNNER_TEMP/ms_reason.txt"
+          {
+            printf 'push refused after %s attempt(s): ' "${i:-4}"
+            if [ -s /tmp/push_attempt_last_reason ]; then head -c 600 /tmp/push_attempt_last_reason; else printf 'no attempt printed a reason\n'; fi
+          } > "$RUNNER_TEMP/ms_reason.txt"
+          cat "$RUNNER_TEMP/ms_reason.txt"
           exit 1
 
       - name: The scorers lane says when it looked and why it failed

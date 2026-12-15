@@ -200,18 +200,68 @@ def get(url):
     raise RuntimeError(msg)
 
 
-def find_articles(home_html):
-    """[(date, absolute url)] of the daily table articles linked from the home page."""
+# Owner 2026-12-16 (parent 01:12 Cairo): goal.com renamed the daily table's slug. It was
+# `جدول-مباريات-اليوم-DD-شهر-YYYY-...-القنوات-الناقلة`; measured on the home page at 2026-12-15T23:12Z (754234 bytes
+# on the wire, 379 hrefs) the only article that carried today's table was
+# `/ar/أخبار/نهائي-باريس-سان-جيرمان-وصن-داونز-مباريات-الأربعاء-16-ديسمبر-والقنوات-الناقلة/blt2ecd278bbab51f10` - no
+# `جدول-مباريات-اليوم`, and no year. `find_articles` required both strings and a four-digit year, returned [] on a
+# page that carried the table, and the lane exited 2 before it read a single row.
+# The old shape is still linked (the older articles are still on the site), so both match. A slug with no year is
+# only accepted when its day and month land within DATE_WINDOW_DAYS of today; a slug that cannot is named and
+# refused, because resolving it to "the nearest match this year" would publish an old table as today's.
+DATE_WINDOW_DAYS = 2
+
+
+def _date_from_slug(u, today):
+    """(date, why) for the day a channels slug names. (None, reason) when it names no day it can stand behind."""
+    for m in re.finditer(r'-(\d{1,2})-([^-/]+)', u):
+        month = MONTHS.get(m.group(2))
+        if month is None:
+            continue
+        day = int(m.group(1))
+        year = re.match(r'-(\d{4})(?=[-/]|$)', u[m.end():])
+        if year:
+            try:
+                return dt.date(int(year.group(1)), month, day), ''
+            except ValueError:
+                return None, 'day %d does not exist in month %d' % (day, month)
+        best = None
+        for y in (today.year - 1, today.year, today.year + 1):
+            try:
+                d = dt.date(y, month, day)
+            except ValueError:
+                continue
+            if abs((d - today).days) <= DATE_WINDOW_DAYS:
+                if best is None or abs((d - today).days) < abs((best - today).days):
+                    best = d
+        if best is None:
+            return None, ('no year in the slug and %02d-%02d is more than %d day(s) from %s'
+                          % (day, month, DATE_WINDOW_DAYS, today.isoformat()))
+        return best, ''
+    return None, 'no day-and-month in the slug'
+
+
+def find_articles(home_html, today=None):
+    """[(date, absolute url)] of the daily table articles linked from the home page.
+
+    A link that is not a daily table at all (the section page, a competition guide) names no day-and-month and is
+    skipped in silence. A link that names a day it cannot place is a ::error:: with the slug in it, so a home page
+    that stopped carrying today's table says so instead of the lane reading an old one.
+    """
+    today = today or dt.datetime.utcnow().date()
     out, seen = [], set()
     for href in re.findall(r'href="([^"]+)"', home_html):
         u = urllib.parse.unquote(href)
-        if 'جدول-مباريات-اليوم' not in u or 'القنوات' not in u or u in seen:
+        if 'القنوات' not in u or u in seen:
             continue
         seen.add(u)
-        m = re.search(r'-(\d{1,2})-([^-/]+)-(\d{4})', u)
-        if not m or m.group(2) not in MONTHS:
+        if not any(MONTHS.get(m.group(2)) for m in re.finditer(r'-(\d{1,2})-([^-/]+)', u)):
             continue
-        d = dt.date(int(m.group(3)), MONTHS[m.group(2)], int(m.group(1)))
+        d, why = _date_from_slug(u, today)
+        if d is None:
+            print('::error::goal.com/ar: a channels article names no date this lane can stand behind (%s): %s'
+                  % (why, u[:200]))
+            continue
         out.append((d, urllib.parse.urljoin(HOME, href)))
     return out
 

@@ -396,17 +396,28 @@ jobs:
         # from here on; a run must never fail silently about why.
         if: always()
         run: |
+          # Owner 2026-12-16 (parent 01:09 Cairo): this guard compared the sha of the match_channels.json this run
+          # BUILT with the copy in the tree - but the lane puts the served copy back before it stages anything,
+          # because match-channels-file.yml is that file's only publisher. The two can never agree, so the guard
+          # failed on every run: measured on #491 at 22:44Z, `the suite measured 73cf6229... and the tree holds
+          # d20f1bc3...`, and #492 carries the same shape. What it has to prove is that the commit this run made is
+          # the commit on main, and that match_channels.json is not in it.
           built=$(cat /tmp/built_channels.sha 2>/dev/null || echo '')
-          now=$(sha256sum match_channels.json | cut -d' ' -f1)
-          if [ -z "$built" ]; then
-            echo "::warning::CHANNELS LANE: no built sha recorded, nothing to compare"
-            exit 0
-          fi
-          if [ "$built" != "$now" ]; then
-            echo "::error::CHANNELS LANE: the suite measured $built and the tree holds $now - a pass on a file the push did not send is not a pass"
+          head_sha=$(git rev-parse HEAD 2>/dev/null || echo '')
+          if [ -z "$head_sha" ]; then echo "::error::CHANNELS LANE: no commit to check"; exit 1; fi
+          committed=$(git show HEAD:match_channels.json 2>/dev/null | sha256sum | cut -d' ' -f1)
+          echo "CHANNELS LANE: built match_channels.json $built | this lane's commit carries $committed"
+          if [ -n "$built" ] && [ "$committed" = "$built" ]; then
+            echo "::error::CHANNELS LANE: match_channels.json is in this lane's commit - it has one publisher and this lane is not it"
             exit 1
           fi
-          echo "CHANNELS LANE: the built file and the tree agree ($built)"
+          git fetch -q origin main
+          if git merge-base --is-ancestor "$head_sha" origin/main; then
+            echo "CHANNELS LANE: the commit $head_sha this run made is on origin/main"
+          else
+            echo "::error::CHANNELS LANE: the commit $head_sha this run made is NOT on origin/main - everything this run built is unpublished"
+            exit 1
+          fi
 
       - name: Put the served copy of match_channels.json back
         # Owner 2026-12-15 (parent 19:14): match_channels.json is published by match-channels-file.yml and by

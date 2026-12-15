@@ -318,6 +318,15 @@ jobs:
           KEEP="lineups team_blocks data/match_venue_ref.json data/fotmob_page_h2h.json"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp --parents -r $KEEP /tmp/keep/
+          # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken before the commit here, which is the right
+          # order - but a carry of zero files was never a refusal, and on the lane it cost a whole build (run
+          # 49670005072). It is named and it stops the retry here.
+          carried=$(find /tmp/keep -type f | wc -l)
+          echo "lineups: carrying $carried file(s) through a retry"
+          if [ "$carried" -eq 0 ]; then
+            echo "::error::lineups: the carry holds no files, so a retry would publish the new tip instead of this build"
+            exit 1
+          fi
           # Parent 2026-12-13: ten attempts, not five. This lane builds for minutes while main takes a commit a
           # minute, so a lost push is the normal case rather than an accident - and a build that is thrown away five
           # times costs more than any red test. The built files are kept in /tmp/keep and put back on the new base

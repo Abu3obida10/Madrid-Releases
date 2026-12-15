@@ -217,6 +217,13 @@ jobs:
           # the belt for the day someone removes it.
           git add -A -- . ':(exclude)pipeline/lineup_candidates.json' ':(exclude)state.json'
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken HERE, before the commit, and written outside
+          # the tree. It used to be taken from `git diff --cached --name-only` AFTER `git commit`, and the index
+          # matches HEAD at that moment, so it was empty on every run: measured on run 49670005072 at 23:06:37Z,
+          # `kept 0 built file(s) to re-send`, then the content guard refused the push at 23:06:43Z, then
+          # `the file is already on main - nothing to re-send` at 23:06:50Z and exit 0 - the build was never sent
+          # and the step reported success.
+          python3 scripts/carry_the_build.py snapshot --out /tmp/build-out
           git commit -qm "channels: the served file, built in its own lane"
           # 2026-12-11 (parent): the merge log and the file it describes are compared after the push, reading
           # origin/main, because before the push the local file is by definition the one being sent and the
@@ -232,12 +239,6 @@ jobs:
           # commit onto a main that other lanes move several times a minute conflicts on any file they also touched
           # and then exits - which is the failure the comments above describe from runs 157 and 338. The built files
           # are copied out before the loop, main is reset hard, and the copies are put back and re-committed.
-          KEEP=/tmp/keep-built
-          rm -rf "$KEEP"; mkdir -p "$KEEP"
-          git diff --cached --name-only -z | while IFS= read -r -d '' f; do
-            mkdir -p "$KEEP/$(dirname "$f")"; cp "$f" "$KEEP/$f"
-          done
-          echo "kept $(find "$KEEP" -type f | wc -l) built file(s) to re-send"
           for i in $(seq 1 12); do
             # 2026-12-15 (parent 15:03 Cairo): the message below said "push attempt N rejected" and printed the first
             # line of /tmp/push.err. Measured on run 49541584815: push.sh returned 0 and the commit was on main, the
@@ -255,11 +256,17 @@ jobs:
             # attempt and stays jittered: attempt 1 waits 5-14 s, attempt 12 waits 60-69 s.
             sleep $(( (RANDOM % 10) + i * 5 ))
             git fetch -q origin main && git reset -q --hard origin/main
-            ( cd "$KEEP" && find . -type f -print0 ) | while IFS= read -r -d '' f; do
-              mkdir -p "$(dirname "${f#./}")"; cp "$KEEP/${f#./}" "${f#./}"
-            done
-            git add -A -- . ':(exclude)pipeline/lineup_candidates.json' ':(exclude)state.json'
-            if git diff --cached --quiet; then echo "the file is already on main - nothing to re-send"; exit 0; fi
+            # Owner 2026-12-16 (parent 01:09 Cairo): the build comes back from outside the tree and is staged by
+            # path, and a restore that carries nothing is a refusal - never a green run over an unpublished build.
+            python3 scripts/carry_the_build.py restore --from /tmp/build-out
+            if git diff --cached --quiet; then
+              # nothing staged is only "already published" when origin/main really carries this run's build
+              if python3 scripts/carry_the_build.py verify --from /tmp/build-out --rev origin/main --strict; then
+                echo "the build is already on main - nothing to re-send"; exit 0
+              fi
+              echo "::error::match-channels-file: nothing is staged and origin/main does not carry this run's build - the build is unpublished and this attempt cannot publish it"
+              exit 1
+            fi
             git commit -qm "channels: the served file, built in its own lane"
             echo "attempt $i of 12: re-sent the built file on top of $(git rev-parse --short origin/main)"
           done

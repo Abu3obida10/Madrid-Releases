@@ -59,7 +59,28 @@ assert.equal(row.last_success_utc, '2026-12-15T00:05:31Z', 'the last success is 
 assert.equal(row.ok, false, 'and whether it worked');
 assert.equal(row.reason, 'line 41 exited 1', 'a failed run says why on the row');
 
-// a failed attempt never becomes the success stamp
+// 3. the status file is absent: the row keeps its number, from the output file, and says why it fell back
+const repoWithOutput = async (name) => {
+  if (name === 'health/match_scorers_status.json') return { error: 'http_404' };
+  return { doc: { generated_utc: '2026-12-15T00:05:07Z' } };
+};
+const res3 = await run(repoWithOutput, {}, 'match_scorers.json');
+assert.equal(res3.stamp, '2026-12-15T00:05:07Z',
+  'a missing status file does not leave the lane with no stamp - the output file still has one');
+assert.equal(res3.source, 'repo', 'and the row says the number came from the repo copy');
+assert.match(res3.field, /status file absent/, 'the field says the status file was not there');
+const row3 = res3.out['match_scorers.json:status'];
+assert.ok(row3, 'the fallback is recorded on the row');
+assert.match(row3.reason, /http_404/, 'and the reason names what was missing');
+assert.equal(row3.last_success_utc, null, 'no success time is invented');
+
+// 4. the status file has no last_success_utc either: still no blank row
+const res3b = await run(async (name) => (name === 'health/match_scorers_status.json'
+  ? { doc: { ok: false, last_attempt_utc: '2026-12-15T18:23:41Z' } }
+  : { doc: { generated_utc: '2026-12-15T00:05:07Z' } }), {}, 'match_scorers.json');
+assert.equal(res3b.stamp, '2026-12-15T00:05:07Z', 'an attempt with no success falls back to the output stamp');
+
+// 5. a failed attempt never becomes the success stamp
 const failedOnly = { last_attempt_utc: '2026-12-15T18:23:41Z', ok: false, reason: 'x' };
 const res2 = await run(async () => ({ doc: failedOnly }), {}, 'match_scorers.json');
 assert.equal(res2.stamp, null, 'an attempt with no success behind it does not become a success stamp');

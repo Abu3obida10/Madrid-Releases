@@ -1330,8 +1330,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T18:53Z#651f20b2#lane-ages-reads-scorers-health';
-const BUILD_CODE='651f20b2';
+const BUILD='2026-12-15T19:11Z#464bccc8#fallback-and-api-clock';
+const BUILD_CODE='464bccc8';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2832,7 +2832,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       { const __mu=(__b&&__b.doc&&__b.doc.updated_at)?String(__b.doc.updated_at):null;
         if(__mu){ const __mage=Math.max(0,now-Date.parse(__mu)); const __mseen=this.st.mlSeen||null;
           if(__mage>5*60e3&&this.st.mlWarn!==__mu){ this.st.mlWarn=__mu;
-            this.st.err.push({t:now,ch:'match_live',e:'base '+Math.round(__mage/60000)+' min old - '+(__mseen?(__mu<=__mseen?'a stale copy was served (newest seen '+__mseen+')':'the lane has stopped writing'):'no earlier stamp to compare it with')+' | updated_at '+__mu}); }
+            this.st.err.push({t:now,ch:'match_live',e:'base '+Math.round(__mage/60000)+' min old - '+(__mseen?(__mu<=__mseen?'a stale copy was served (newest seen '+__mseen+')':(__mage>2*3600e3?'the lane has stopped writing (last write '+Math.round(__mage/60000)+' min ago)':'our copy is newer than the newest seen ('+__mseen+')')):'no earlier stamp to compare it with')+' | updated_at '+__mu}); }
           if(!__mseen||__mu>__mseen) this.st.mlSeen=__mu; } }
 
         for(const r of __rows){ const k2=r&&r.match_key; if(!k2) continue; const ko2=Date.parse(r.kickoff_utc||''); if(!isFinite(ko2)) continue;
@@ -4353,13 +4353,33 @@ async function __laneAges(st) {
            carries the attempt beside the success so the two can never be confused for one number again. A lane that
            fails while its success is old now says so on the row instead of only looking old. */
         const h = await repoFile("health/match_scorers_status.json");
-        if (h.error) { err = h.error; } else {
-          const hd = h.doc || {};
-          stamp = hd.last_success_utc || null;
+        const hd = (h && !h.error && h.doc) ? h.doc : null;
+        const __succ = (hd && hd.last_success_utc) ? hd.last_success_utc : null;
+        if (hd) {
           out[name + ":status"] = { ok: (hd.ok === true), last_attempt_utc: hd.last_attempt_utc || null,
             last_success_utc: hd.last_success_utc || null, reason: hd.reason || null, step: hd.step || null };
         }
-        field = "health/match_scorers_status.json last_success_utc"; source = "health";
+        if (__succ) {
+          stamp = __succ;
+          field = "health/match_scorers_status.json last_success_utc"; source = "health";
+        } else {
+          /* 2026-12-15 (parent 21:08 Cairo): measured on the served build 18:53Z, this lane's row went from
+             `LATE 18.7 hours` to `LATE, hours null, error http_404` the moment it started reading a status file the
+             repo does not publish yet - a number replaced by no number, which is worse than the number it had. Same
+             again one level down: a status file that exists but carries no success yet. The fallback keeps the age
+             from the output file's own stamp and records WHY, so the row is never blank. The first run that records a
+             success takes over. */
+          const f = await repoFile(name);
+          if (f.error) { err = f.error; }
+          else {
+            const d2 = f.doc;
+            stamp = (d2 && (d2.generated_utc || d2.generated_at || d2.updated_at)) || null;
+            field = "generated_utc (status file absent)"; source = "repo";
+            out[name + ":status"] = Object.assign({ ok: null, last_attempt_utc: null, last_success_utc: null, step: null },
+              (out[name + ":status"] || {}),
+              { reason: "no last_success_utc in health/match_scorers_status.json (" + ((h && h.error) || "absent or no success yet") + "), so this age is the output file's own stamp" });
+          }
+        }
       } else {
         const f = await repoFile(name.indexOf("mirror:") === 0 ? name.slice(7) : name);
         if (f.error) { out[name] = { stamp_field: null, source: source, max_h: max_h, state: "LATE", error: f.error }; continue; }

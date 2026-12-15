@@ -22,8 +22,12 @@ name: refresh-centre
 # way in is a human dispatch. A failing source does not fail the run: the builder keeps the published state for
 # the rows that source would have covered and names the source it could not read in the log.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
+  # 2026-12-15 (parent 23:13 Cairo): the schedule is gone. The file had two clocks - this cron and the worker's
+  # dispatcher - and the worker counts a cron-created run as busy, so it held every time and its own ok_at never
+  # moved (18:58:15Z all evening). Measured: runs at 20:25:56, 20:40:56, 20:50:56, 21:00:56, 21:10:56 - the seconds
+  # are a constant :56 while a `* * * * *` worker fires on :00, which is the cron's own scheduler, not the worker.
+  # One clock per lane: the worker dispatches the centre on its 1080 s cadence and holds while a run is working.
+  # The run a human needs is still available through workflow_dispatch below.
   # 2026-12-07 (owner): the push and workflow_run triggers are gone. They made this lane fire on every
   # completion of live-lane-mirror (every 5 minutes) and on every push of match_channels.json, which is a
   # rebuild per push per lane and a rate-limit risk that grows with each lane added. The timer is the only

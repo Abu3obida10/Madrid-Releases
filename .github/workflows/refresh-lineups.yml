@@ -144,6 +144,12 @@ jobs:
           python3 scripts/record_lane_step.py --step refresh_lineups_gate --exit-code "$GATE_RC" \
             --log /tmp/lineups_gate.log \
             --extra "{\"count\": ${COUNT:-null}, \"hours\": $HOURS, \"max\": $MAX, \"run_id\": \"${{ github.run_id }}\", \"event\": \"${{ github.event_name }}\"}"
+          # 2026-12-15 (parent 02:11 Cairo): the retry loop below resets to origin/main, which deletes an untracked
+          # file - and this record is written before the loop and was never committed, so the reset wiped it and
+          # `git add ... data/lane_steps/refresh_lineups_gate.json` failed with "pathspec did not match any files",
+          # exit 128, and the whole lane went red. Measured on run #2450: that is the line that failed, and it had
+          # been failing every cycle since the record was added. The record is carried across the reset instead.
+          cp -f data/lane_steps/refresh_lineups_gate.json /tmp/refresh_lineups_gate.json 2>/dev/null || true
           # 2026-12-09: a full rebuild is not a cost question - it re-reads nothing and answers the
           # whole centre - so the near-kickoff gate does not decide it. The gate still prints its line above.
           if [ "${{ github.event.inputs.full || 'false' }}" = "true" ]; then
@@ -355,7 +361,13 @@ jobs:
             # attempt on a dirty tree - "uncommitted: match_satellite_verified.json" - and expected_lineups.json
             # has not published since 23:23:22Z.
             git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json data/lineups_files_manifest.json
-            git add health/write_attempts data/lane_steps/refresh_lineups_gate.json
+            # the gate record is restored before staging: the reset above wiped it, and `git add` on a path that
+            # does not exist fails the whole run (exit 128), which is what kept this lane red
+            if [ -f /tmp/refresh_lineups_gate.json ]; then
+              mkdir -p data/lane_steps && cp -f /tmp/refresh_lineups_gate.json data/lane_steps/refresh_lineups_gate.json
+            fi
+            git add health/write_attempts
+            if [ -e data/lane_steps/refresh_lineups_gate.json ]; then git add data/lane_steps/refresh_lineups_gate.json; fi
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # 2026-12-11: player_id_365.py --build --write writes data/player_ids_365.json and nothing staged it,
             # so the tree was dirty at the commit and push.sh refused every attempt - the same shape as the satellite

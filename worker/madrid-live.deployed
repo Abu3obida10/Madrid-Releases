@@ -157,22 +157,38 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
     }))
     .sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
 
-  for (const e of spineRows) {
+  // 2026-12-15 (parent 17:55 Cairo): a source row goes to the goal it is NEAREST to, not to the first goal in
+  // minute order that happens to be inside the tolerance. Measured on the served live_ticks.json, generation
+  // 2026-12-15T15:54:09.551Z, 2026-12-15|14:50|ys:101911|ys:101919: a Telegram row printed at 6' was taken by the
+  // goal at 4' (distance 2, exactly TOL_MINUTES) because that goal was walked first, and the goal at 6' then found
+  // the row already used. The card at 4' showed the 6' scorer's name, and the 6' goal counted one publisher instead
+  // of two. The tolerance stays 2 - it is there to absorb a minute the sources disagree on - but it can no longer
+  // decide WHICH goal a row belongs to; only distance can, and a tie falls back to the source's priority and then to
+  // the order the spine carries, so the same input always lands on the same goal.
+  const pairs = [];
+  for (let ei = 0; ei < spineRows.length; ei++) {
+    const e = spineRows[ei];
     const cls = typeClass(e.type);
-    const cands = [];
     for (const r of pool) {
-      if (used.has(r.source + '#' + r.i)) continue;
       if (r.side !== e.side) continue;
       if (typeClass(r.type) !== cls) continue;
       const d = Math.abs(r.minute - e.minute);
       if (d > tol) continue;
-      cands.push({ r, d });
+      pairs.push({ ei, r, d });
     }
-    cands.sort((a, b) => a.d - b.d || a.r.priority - b.r.priority || a.r.i - b.r.i);
-    const hit = cands.map(c => c.r);
+  }
+  pairs.sort((a, b) => a.d - b.d || a.r.priority - b.r.priority || a.r.i - b.r.i || a.ei - b.ei);
+  const takenBy = new Map();
+  for (const p of pairs) {
+    if (used.has(p.r.source + '#' + p.r.i)) continue;
+    const t = takenBy.get(p.ei) || [];
     // one spine goal may collect one row from EACH source, never two rows from the same source
-    const taken = [];
-    for (const r of hit) { if (!taken.some(t => t.source === r.source)) { taken.push(r); used.add(r.source + '#' + r.i); } }
+    if (t.some(x => x.source === p.r.source)) continue;
+    t.push(p.r); takenBy.set(p.ei, t); used.add(p.r.source + '#' + p.r.i);
+  }
+  for (let ei = 0; ei < spineRows.length; ei++) {
+    const e = spineRows[ei];
+    const taken = takenBy.get(ei) || [];
     goals.push(finish({ spine: e, taken, side: e.side, minute: e.minute, type: e.type, from_spine: true }));
   }
 
@@ -1157,8 +1173,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T15:44Z#9a1b618e#telegram-one-publisher-live-row-stamped-every-read-det-cap-3600-mirror-900-centre-900-commentators-3600-scorers-7200';
-const BUILD_CODE='9a1b618e';
+const BUILD='2026-12-15T16:00Z#2b245ba2#goal-keeps-the-name-its-own-event-prints';
+const BUILD_CODE='2b245ba2';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3177,11 +3193,32 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          event now carries, with the source that printed it. */
       for(const __e of row.events){ if(__e.type==='goal'&&(__e.player||__e.player_name)){ __e.player=__e.player||__e.player_name; __e.player_name=__e.player_name||__e.player; } }
       if(Array.isArray(row.goals)&&row.goals.length){
-        for(const __g of row.goals){ if(__g.name) continue; const __e=(row.events||[]).find(x=>x.type==='goal'&&x.seq===__g.seq); if(!__e) continue; const __nm=__e.player||__e.player_name||null; if(!__nm) continue;
-          __g.name=__nm; __g.name_source=__e.name_source||'365'; /* the moment the name arrived, not the moment the goal did: stamped once, on the tick that first puts a name
+        /* 2026-12-15 (parent 17:55 Cairo): a goal that already carries a name never took the name its own 365 event
+           prints - `if(__g.name) continue;` - and the map that says where a name came from was never written here at
+           all. Measured on the served live_ticks.json, generation 2026-12-15T15:54:09.551Z, 2026-12-15|14:50|
+           ys:101911|ys:101919: the goal at 4' showed a Telegram name printed for the goal at 6', while its own event
+           still carried "جوليان كينيونيس"; and five goals carried a name with names_by_source {} - a name on the card
+           and nothing in the map that says who printed it. The member list is 365 reading its own roster, so it is
+           365 and not a second publisher: the goal records 365, the event keeps the label it was resolved by. */
+        for(const __g of row.goals){
+          const __e=(row.events||[]).find(x=>x.type==='goal'&&x.seq===__g.seq); if(!__e) continue;
+          const __nm=__e.player||__e.player_name||null; if(!__nm) continue;
+          const __src=(!__e.name_source||__e.name_source==='365_members')?'365':__e.name_source;
+          __g.names_by_source=__g.names_by_source||{};
+          if(!__g.names_by_source[__src]) __g.names_by_source[__src]=__nm;
+          __g.name_sources=Array.isArray(__g.name_sources)?__g.name_sources.slice():[];
+          if(!__g.name_sources.includes(__src)) __g.name_sources.push(__src);
+          /* the moment the name arrived, not the moment the goal did: stamped once, on the tick that first puts a name
            on this goal, so a later tick cannot walk it forward and a reader can subtract nothing. */
           if(!__e.name_seen_utc) __e.name_seen_utc=new Date(Date.now()).toISOString();
-          __g.name_first_seen_utc=__e.name_seen_utc; __g.name_lag_ms=__nameLagMs(__e.first_seen_utc,__e.name_seen_utc); __g.name_sources=[__g.name_source]; __g.state='single_source'; __g.source_count=1; }
+          // the name shown is the one seen first, whichever publisher printed it; a goal with no name takes this one.
+          const __cur=__g.name_first_seen_utc||null;
+          if(!__g.name || (!__cur || String(__e.name_seen_utc)<String(__cur))){
+            __g.name=__g.names_by_source[__src]; __g.name_source=__src;
+            __g.name_first_seen_utc=__e.name_seen_utc; __g.name_lag_ms=__nameLagMs(__e.first_seen_utc,__e.name_seen_utc);
+          }
+          __g.state=!__g.name?'unnamed':__g.name_sources.length>=2?'multi_source':'single_source';
+          __g.source_count=__g.name_sources.length; }
         if(row.goals_meta) row.goals_meta=Object.assign({},row.goals_meta,{unnamed:row.goals.filter(g=>!g.name).length,disputed:row.goals.filter(g=>g.name_disputed).length});
         /* 2026-12-15 (parent 12:43 Cairo): goals_meta.unnamed is recomputed here and goals_unnamed was not, so a goal named after the merge left goals_unnamed saying 1 on a row where every goal has a name (measured on live_ticks.json 12:41:35.982Z: three rows, goals_unnamed 1, goals_meta.unnamed 0, no goal without a name). Two counters about the same list are written by the same line or they disagree. */
         if(Array.isArray(row.goals)){ row.goals_unnamed=row.goals.filter(g=>!g.name).length; row.goals_disputed=row.goals.filter(g=>g.name_disputed).length; } }

@@ -37,6 +37,16 @@ class AGoalCountCountsGoals(unittest.TestCase):
         self.assertEqual(2, len(r['scorers']['home']))
         self.assertNotIn('goals_withheld', r)
 
+    def test_a_disallowed_goal_is_not_counted(self):
+        # measured on the served centre at 10:02:36Z, row 2026-12-01|10:00|ys:109373|ys:198616: the withheld list
+        # held a `disallowed` entry at minute 82 and the score was 2-1.
+        r = row((2, 1), home=[goal('أ'), goal('ب'), goal('ج', 'disallowed')], away=[goal('د')])
+        bc.annotate_goals_state([r])
+        self.assertEqual('recorded', r['goals_state'])
+        self.assertEqual(1, r['goals_not_goals_removed'])
+        self.assertEqual(2, len(r['scorers']['home']))
+        self.assertNotIn('goals_withheld', r)
+
     def test_own_goals_and_penalties_still_count(self):
         r = row((1, 2), home=[goal('أ', 'penalty_goal')], away=[goal('ب', 'own_goal'), goal('ج')])
         bc.annotate_goals_state([r])

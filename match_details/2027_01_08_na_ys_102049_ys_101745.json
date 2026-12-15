@@ -18,10 +18,10 @@
   "top_scorer_away": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
   "standings": "team_not_in_the_table",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (389 row(s) in the file, updated_at 2026-12-15T01:37:47Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (398 row(s) in the file, updated_at 2026-12-15T22:39:16Z)",
   "stats": "not_played",
   "goals": "not_started_has_no_goals",
-  "venue.city": "probed_empty",
+  "venue.city": "not_read_this_cycle",
   "stopped_removed.scorers.competition_ar": "not_stated_by_sources: the sources read this cycle (365 page) do not state stopped_removed at all",
   "stopped_removed.scorers.detail_source.file": "not_stated_by_sources: the sources read this cycle (365 page) do not state stopped_removed at all",
   "stopped_removed.scorers.detail_source.file_updated_at": "not_stated_by_sources: the sources read this cycle (365 page) do not state stopped_removed at all",
@@ -45,12 +45,11 @@
   "broadcasts": "no_channel_for_this_fixture: match_satellite_verified.json carries no row for this fixture, so no broadcast is published here",
   "referee": "no_source",
   "h2h": "source_has_no_h2h_field",
-  "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
-  "form": "insufficient_history: the centre holds no finished match before this one for either team (home 0, away 0)",
+  "lineups": "not_probed",
   "players.home.stars": "not_stated_by_sources: no source carried this fixture: the block has no rows and 365scores published neither player_stats nor a lineup for it",
-  "round": "not_read: the centre withdrew this round and recorded the reason; the feed follows the centre rather than freezing the row on the copy that still carries it",
-  "lineups.predicted": "not_enough_lineups"
+  "form": "no_block_for_both_sides",
+  "round": "removed_unwitnessed: the centre withdrew this round and recorded the reason; the feed follows the centre rather than freezing the row on the copy that still carries it"
  },
  "venue": {
   "name_ar": "استاد القاهرة الدولي",
@@ -984,12 +983,28 @@
      "as_of": "2026-12-15T00:51:44Z",
      "derived": true
     }
+   },
+   "form": {
+    "count": 4,
+    "derived": true,
+    "last5": {},
+    "note": "the last results from the centre, not from a team page",
+    "source": "published match_center.json"
    }
   },
   "absent_global": {
    "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
   },
-  "note": "built here from the centre's own results and our competition lists; the competition list is named as a competition list, never as the club's own scorer"
+  "note": "built here from the centre's own results and our competition lists; the competition list is named as a competition list, never as the club's own scorer",
+  "home": {
+   "form": {
+    "count": 19,
+    "derived": true,
+    "last5": {},
+    "note": "the last results from the centre, not from a team page",
+    "source": "published match_center.json + 365scores team results (data/team_results_365.json)"
+   }
+  }
  },
  "scorers": {
   "competition_ar": "كأس الكونفيدرالية",
@@ -1154,7 +1169,8 @@
   }
  },
  "absent_reason": {
-  "goals": "this fixture has not started, so it has no goals: a goal list on a match that has not kicked off is another fixture's list or a status that is wrong, and neither is published"
+  "goals": "this fixture has not started, so it has no goals: a goal list on a match that has not kicked off is another fixture's list or a status that is wrong, and neither is published",
+  "lineups": "no lineup file for this fixture; nobody has read a lineup for it"
  },
  "coverage": {
   "venue": {
@@ -1171,13 +1187,13 @@
    "reason": "no_source"
   },
   "round": {
-   "state": "present"
+   "state": "missing"
   },
   "coaches": {
    "state": "present"
   },
   "form": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "h2h": {
    "state": "missing"
@@ -1208,8 +1224,49 @@
   }
  },
  "absent_dropped": {
-  "venue": "not_read_this_cycle",
-  "venue.name_ar": "not_stated_by_sources: the page states the ground in Latin script only; no Arabic name is invented"
+  "venue": "no_source",
+  "venue.name_ar": "not_stated_by_sources: the sources read this cycle (no source at all) do not state venue at all",
+  "coaches": {
+   "away": {
+    "photo": "not_stated_by_sources: the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it",
+    "photo_read_at_utc": "not_stated_by_sources: the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it",
+    "photo_source_url": "not_stated_by_sources: the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it"
+   }
+  },
+  "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
+  "players": {
+   "away": {
+    "stars_source": "not_stated_by_sources: the sources read this cycle (no source at all) state players but not this value, so the block is published without it"
+   },
+   "home": {
+    "stars_source": "not_stated_by_sources: the sources read this cycle (no source at all) state players but not this value, so the block is published without it"
+   }
+  },
+  "teams": {
+   "away": {
+    "city_ar": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
+    "city_ar_source": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it"
+   },
+   "home": {
+    "city_ar": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
+    "city_ar_source": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it"
+   }
+  },
+  "coaches.away.photo": "not_stated_by_sources: the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it",
+  "coaches.away.photo_read_at_utc": "not_stated_by_sources: the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it",
+  "coaches.away.photo_source_url": "not_stated_by_sources: the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it",
+  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (no source at all) do not state lineups at all",
+  "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (no source at all) state players but not this value, so the block is published without it",
+  "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (no source at all) state players but not this value, so the block is published without it",
+  "teamInfo.away.form.count": "not_stated_by_sources: the sources read this cycle (no source at all) state teamInfo but not this value, so the block is published without it",
+  "teamInfo.away.form.derived": "not_stated_by_sources: the sources read this cycle (no source at all) state teamInfo but not this value, so the block is published without it",
+  "teamInfo.home.form.count": "not_stated_by_sources: the sources read this cycle (no source at all) state teamInfo but not this value, so the block is published without it",
+  "teamInfo.home.form.derived": "not_stated_by_sources: the sources read this cycle (no source at all) state teamInfo but not this value, so the block is published without it",
+  "teams.away.city_ar": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
+  "teams.away.city_ar_source": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
+  "teams.home.city_ar": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
+  "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
+  "form": "insufficient_history: the centre holds no finished match before this one for either team (home 0, away 0)"
  },
  "h2h": null,
  "data_as_of": "2026-12-10T14:09:57Z",
@@ -1223,5 +1280,266 @@
    "note": "a predicted XI needs 3 lineups for the same club; measured 2026-12-14: 222 clubs carry one and none carries three"
   }
  },
- "written_at": "2026-12-15T01:46:05Z"
+ "written_at": "2026-12-15T22:58:51Z",
+ "form": {
+  "away": {
+   "asked": 5,
+   "available": 4,
+   "computed_at_utc": "2026-12-15T00:34:23Z",
+   "count": 4,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "derived": true,
+   "last5": {},
+   "source": "published match_center.json",
+   "source_key": "match_center"
+  },
+  "home": {
+   "archive": {
+    "partial": false,
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-15T00:25:22Z",
+    "rows_from_archive": 18,
+    "source": "team_results_365"
+   },
+   "asked": 5,
+   "available": 19,
+   "computed_at_utc": "2026-12-15T00:34:23Z",
+   "count": 19,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "derived": true,
+   "last5": {},
+   "source": "published match_center.json + 365scores team results (data/team_results_365.json)",
+   "source_key": "match_center+team_results_365"
+  }
+ },
+ "key_mismatch": {},
+ "rejected_stop_names": [
+  "round"
+ ],
+ "from_orphan": [
+  {
+   "field": "absent.venue",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.coaches.away.photo",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.coaches.away.photo_read_at_utc",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.coaches.away.photo_source_url",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.lineups",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.players.away.stars_source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.players.home.stars_source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.teams.away.city_ar",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.teams.away.city_ar_source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.teams.home.city_ar",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_dropped.teams.home.city_ar_source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "absent_reason.lineups",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "coverage.venue.not_read",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "coverage.venue.reason",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.asked",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.available",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.computed_at_utc",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.count",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.derivation",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.derived",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.away.source_key",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.archive.partial",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.archive.path",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.archive.read_at_utc",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.archive.rows_from_archive",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.archive.source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.asked",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.available",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.computed_at_utc",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.count",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.derivation",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.derived",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "form.home.source_key",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "rejected_stop_names",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.away.form.count",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.away.form.derived",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.away.form.note",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.away.form.source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.home.form.count",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.home.form.derived",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.home.form.note",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  },
+  {
+   "field": "teamInfo.home.form.source",
+   "file": "2027_01_08_17_00_ys_102049_ys_101745.json",
+   "written_at": "2026-12-15T01:56:36Z"
+  }
+ ],
+ "absent_dropped_because": {
+  "form": "the served document carries this block; the reason was written for a read that has been replaced"
+ },
+ "value_changed_at": "2026-12-15T22:58:51Z"
 }

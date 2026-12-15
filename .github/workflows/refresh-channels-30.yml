@@ -61,12 +61,17 @@ jobs:
         # Moving it is not dropping it: it runs twice, both times on the output.
         run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels
       - name: Channels
-        # Owner 2026-12-15 (parent 15:31): run 49545936931 sat inside this step from 13:01:10Z and was still
-        # there 30 minutes later, so the lane read nothing new while its own slot passed. A step with no ceiling
-        # does not fail, it stalls - and a stall is worse than red, because red says something broke and a stall
-        # says nothing happened at all. Fifteen minutes is longer than this step has ever needed; past it the
-        # step fails and says so, and the next cycle gets its turn.
-        timeout-minutes: 15
+        # Owner 2026-12-15 (parent 15:31): run 49545936931 sat inside this step from 13:01:10Z until it was
+        # cancelled, so the lane read nothing new while its own slot passed. A step with no ceiling does not fail,
+        # it stalls - and a stall is worse than red, because red says something broke and a stall says nothing
+        # happened at all.
+        #
+        # The ceiling is 45, not 15 (parent 15:35): this step is not slow, it is doing 21 pages at 62 s between
+        # GETs, which is the source's own rule. Measured on the runs that got this far today - 10:00Z 1382 s,
+        # 11:00Z 2088 s, 12:00Z 2114 s, all success, and 13:00Z 1876 s when it was cancelled mid-walk. A 15-minute
+        # ceiling would have killed every one of them, so it would have failed the lane instead of unblocking it.
+        # 45 minutes (2700 s) leaves 586 s on the slowest run, and still bounds a stall.
+        timeout-minutes: 45
         run: |
           # Parent 2026-12-12: this lane puts match_channels.json back (`git checkout -- match_channels.json`, one
           # publisher) and then excludes it from the commit. A writer below that moves channel_merge_log.json for a

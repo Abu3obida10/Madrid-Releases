@@ -1,4 +1,9 @@
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4
+--madridlive20261215deploy
+Content-Disposition: form-data; name="metadata"
+Content-Type: application/json
+
+{"main_module": "worker.js", "compatibility_date": "2025-01-01", "compatibility_flags": [], "usage_model": "standard", "bindings": [{"type": "durable_object_namespace", "name": "HUB", "class_name": "Hub", "namespace_id": "c95d9d8a64dc4c2caae1dc7d0b524727"}, {"type": "kv_namespace", "name": "LIVE", "namespace_id": "040c4b4098394f60b60b56fba944bacb"}], "keep_bindings": ["secret_text"]}
+--madridlive20261215deploy
 Content-Disposition: form-data; name="goals_merge.js"
 
 // goals_merge.js - one goal list assembled from every source that names a goal.
@@ -374,7 +379,7 @@ export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now()
   return out;
 }
 
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4
+--madridlive20261215deploy
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -496,7 +501,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4
+--madridlive20261215deploy
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -579,7 +584,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4
+--madridlive20261215deploy
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -650,11 +655,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4
+--madridlive20261215deploy
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4
+--madridlive20261215deploy
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -1131,8 +1136,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T00:01Z#af286195#46536c9#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='af286195';
+const BUILD='2026-12-15T14:35Z#11d17630#live-count-in-play-now-mirror-300-centre-900-commentators-3600-scorers-7200-one-writer-not-carried-named';
+const BUILD_CODE='11d17630';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1162,6 +1167,52 @@ function availabilityOf(readAtUtc,statusWord,nowMs){
   if(age>AVAIL_STALE_MIN) return {state:'not_available',ar:'مش متاحة',reason:'no_read_in_'+AVAIL_STALE_MIN+'_min',read_age_min:age};
   return {state:'live',ar:'متاحة',reason:null,read_age_min:age};
 }
+/* 2026-12-15 (parent 14:26 Cairo): one clock, read from the row, for every counter and every availability on
+   /match_live.json. The served document carried a row with `status: "live"`, score 0-0 and minute 5' while its own
+   top level said `live_rows: 0` and `no_live_matches: true`, and that row's `availability` still read
+   {state:"upcoming"} - measured on Albukiryah x Jeddah (2026-12-15|12:20|ys:1017726|ys:1017737) at 12:25Z.
+   Rows overlaid onto the published base keep the base's `read_at_utc` (null: the lane stamps `last_read_at`, not
+   this field) and the tick's read time lands in `ticks_read_at_utc`, so a reader that knows only `read_at_utc`
+   counts nothing. The fallback chain is the one the old inline count used, plus the tick stamp - no row that was
+   counted before stops being counted, and a row that carries only the tick stamp starts being counted. */
+function __rowReadClock(r){ if(!r||typeof r!=='object') return NaN;
+  const raw=(r.read_at_utc||r.ticks_read_at_utc||r.lastSeenAt||r.minute_at);
+  const t=Date.parse(raw); return isFinite(t)?t:NaN; }
+function __liveCount(rows,nowMs){ const now=(typeof nowMs==='number'?nowMs:Date.now()); let n=0;
+  for(const r of (rows||[])){ if(!r||typeof r!=='object') continue;
+    const s=String(r.status||'').toUpperCase(); if(!(s==='LIVE'||s==='HT')) continue;
+    const t=__rowReadClock(r); if(!isNaN(t)&&(now-t)<=60*60e3) n++; }
+  return n; }
+/* 2026-12-15 (parent 14:43 Cairo): how long until a goal's name arrives is the number the owner asks for, and
+   the field that answered it returned zero every time. The single-source branch wrote
+   `name_first_seen_utc = __e.name_seen_utc || __e.first_seen_utc`, and on the tick that first published a name
+   `name_seen_utc` was still unset - so the fallback published the GOAL's first sighting as the NAME's, and the value
+   never moved again. Measured on Albukiryah x Jeddah, minute 19: 12:39:44Z the goal read unnamed with no name stamp;
+   12:43:07Z it carried the name with name_first_seen_utc 12:38:41.431Z, the goal's own stamp to the millisecond.
+   The name now carries the moment it arrived, and the lag beside it, so a reader does not have to subtract.
+   Limit, stated once: this is when WE saw the name, not when the source published it - the difference is the poll
+   gap, and no field in this payload can separate the two. */
+function __nameLagMs(firstSeenUtc,nameSeenUtc){
+  const a=Date.parse(firstSeenUtc||''), b=Date.parse(nameSeenUtc||'');
+  if(!isFinite(a)||!isFinite(b)) return null;
+  return Math.max(0,b-a); }
+/* 2026-12-15 (parent 15:22 Cairo): both live rows flipped status on every document generation for thirteen minutes -
+   ten flips in ten consecutive generations, both rows together. Two writers on one field pair run on different
+   ticks (poll365 every tick, __detOne on the detail ladder), so the winner alternates and the row oscillates
+   LIVE <-> HT with 'شوط' <-> 'Halftime' (the same 365 status, statusId 7, in two locales). One writer now, and a
+   guard on the DIRECTION: LIVE -> HT is the whistle and HT -> LIVE is the second half starting, but the same row
+   going back the other way inside a minute is the oscillation itself, and the second flip is refused. A terminal
+   status is never refused, and no readable stamp is not evidence of a flip. */
+function __statusFlipAllowed(mm,sx,nowMs){
+  const MIN=60e3;   // the window is part of the rule, kept inside it so the function stands alone in a test
+  const cur=String((mm&&mm.status365)||'').toUpperCase();
+  const next=String(sx||'').toUpperCase();
+  if(cur===next) return true;
+  const pair=(cur==='HT'&&next==='LIVE')||(cur==='LIVE'&&next==='HT');
+  if(!pair) return true;
+  const at=Date.parse((mm&&mm.status365_at)||'');
+  if(!isFinite(at)) return true;
+  return !((nowMs-at)<MIN); }
 const CARDS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_cards.json';
 // 2026-12-13 (parent 00:14Z): match_center.json is 8.2 MB. It is held parsed for 120 s and reused, and the same parse
 // that __keyBridges already does fills it - so the overlay below costs no extra fetch. CBODY holds the last served
@@ -1375,7 +1426,7 @@ export class Hub{
    reached the reader is cache age, which is now visible instead of being mistaken for a wrong clock. */
       debug_built_at:new Date().toISOString(),
       status_contradicts_kickoff:(this.st&&this.st.contraKick)||0,
-      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,live_n:this.st.liveN??null,rows_still_marked_live:this.st.liveNAll??null,rows_live_claim_expired:this.st.liveNExpired??null,cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -1772,7 +1823,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           { const __h=Math.floor(now/3600e3); const __cb=st.chalByHour||(st.chalByHour={});
             __cb[__h]=(__cb[__h]||0)+1; const __ks=Object.keys(__cb).map(Number).sort((a,b)=>b-a);
             for(const __k of __ks.slice(24)) delete __cb[__k]; }
-          st.err.push({t:now,ch:'ys_url',e:'challenge_detected #'+st.ysChalN+': Cloudflare challenge on the worker egress, ys verification paused '+Math.round(_chalWait/1000)+' s (step '+st.ysChalStep+(_chalLive?', a tracked fixture is in its live window':'')+') and retried after that | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')});
+          st.err.push({t:now,ch:'ys_url',e:'challenge_detected #'+st.ysChalN+': Cloudflare challenge on the worker egress, ys verification paused '+Math.round(_chalWait/1000)+' s (step '+st.ysChalStep+(_chalLive?', a tracked fixture is in its live window':'')+') and retried after that | http '+res.status+' | marker '+((String(_why||'').match(/Just a moment|challenges\.cloudflare\.com|cf-mitigated/i)||[String((res.headers&&res.headers.get?res.headers.get('cf-mitigated'):'')||'-')])[0])+' | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')});
           return;
         }
         st.ysBlock=(st.ysBlock||0)+1;
@@ -1993,6 +2044,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         ticks_phase:t.phase||null,ticks_phase_since_utc:t.phase_since_utc||null,
         ticks_shootout:t.shootout||null,ticks_shootout_source:t.shootout_source||null,
         score_source:t.score_source||null,score_state:(t.score_state||null),
+        ticks_read_at_utc:t.read_at_utc||null,
+        /* the availability belongs to the row's own clock, the same one __liveCount reads: an overlaid live row
+           inherits the base's "upcoming" otherwise, and the card says the match has not started in its 5th minute. */
+        availability:availabilityOf((r.read_at_utc||t.read_at_utc),__dst,now),
         score:(__pu?null:Object.assign({},(r.score||{}),{home:h,away:a,as_of:at}))}));
       touched++; if(sample.length<40) sample.push(r.match_key);
     }
@@ -2073,10 +2128,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        can print "no matches now" instead of a card that reads as frozen. A row with no read at all is not counted
        here: the stale guard above already turned an old read into "unknown", and a schedule-built row never claims
        LIVE in the first place. */
-    const __liveRows=rows.filter(r=>{ if(!r||typeof r!=='object') return false;
-      const s=String(r.status||'').toUpperCase(); if(!(s==='LIVE'||s==='HT')) return false;
-      const t=r.read_at_utc?Date.parse(r.read_at_utc):(r.lastSeenAt||r.minute_at||NaN);
-      return !isNaN(t)&&(now-t)<=60*60e3; }).length;
+    const __liveRows=__liveCount(rows,now);
     const doc=Object.assign({},src,{rows,derive_ms:-1,
       status_enum:['not_started','live','finished','scheduled','postponed','unknown'],
       note:((src.note||'')+' Status also takes "scheduled" and "postponed" - the values the base publishes - and "unknown" when a schedule-generated status outlived its window with no score; status_enum lists the full set.'),
@@ -2575,6 +2627,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     /* the number that decided active is the served one while it is under five minutes old; the state count is
        kept beside it as in_play_state and never reported as the live count. */
     st.inPlay=((st.inPlayServedAt&&(now-st.inPlayServedAt)<300e3)?st.inPlayServed:__inPlay);
+    /* 2026-12-15 (parent 14:29 Cairo): the line above is the alarm's number and it lags the state by up to 300 s by
+       design - measured today at 12:19Z, live_n 1 with in_play 0 while the served snapshot predated the kickoff.
+       That is right for waking the worker and wrong for anyone reading /debug: a monitoring number that lags five
+       minutes says "nothing is live" on a live match. The state count gets its own name beside it. One line, and
+       the gate above is untouched. */
+    st.inPlayNow=__inPlay;
     const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active; st.active=(act.length>0)||(__inPlay>0); if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }
     this.applyDyn();
     if(now-(st.saAt||0)>600000){ st.saAt=now; const sa=await __statsAge(this.env); if(sa&&sa.stats_age_s!=null&&sa.stats_age_s>5400){ const last=st.saLogAt||0; if(now-last>1800000){ st.glog=st.glog||[]; st.glog.push({t:now,ch:'stats',e:'match_stats published '+Math.round(sa.stats_age_s/60)+' min ago - the refresh-stats lane is not landing'}); st.saLogAt=now; st.ver++; } } }
@@ -3002,7 +3060,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       { const gg=rj&&rj.game; const mm=st.m[c.k];
         if(gg&&mm){ const sg=gg.statusGroup; let sx=s365Status(gg); /* 2026-12-14 (parent 17:24 Cairo): statusGroup 4 is not the same word as finished - a postponed fixture carries it too */
           if(sx==='LIVE'&&mm.status365==='FT') sx=null; // never un-finish a match on a lagging detail read
-          if(sx&&(mm.status365!==sx||mm.status365_text!==(gg.statusText||null))){ mm.status365=sx; mm.status365_text=gg.statusText||null; mm.status365_at=new Date(t).toISOString(); st.ver++; }
+          /* 2026-12-15 (parent 15:22 Cairo): this function reads the detail and no longer writes status365/status365_text.
+             It used to be the second writer on that pair, and because it runs on the detail ladder while poll365
+             runs every tick, the winner alternated and the row flipped between LIVE and HT on every generation.
+             poll365 owns the pair now, compares both halves, and consults __statusFlipAllowed. */
           if(sx==='LIVE'||sx==='HT'){ const mn=(typeof gg.gameTime==='number')?Math.floor(gg.gameTime):null; const mt=gg.gameTimeDisplay||null;
             /* 2026-12-14 (parent): the first time the source reports this fixture in play is when it actually
                started, and that instant - not the timetable - is what the kickoff-age guard measures. */
@@ -3091,8 +3152,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       for(const __e of row.events){ if(__e.type==='goal'&&(__e.player||__e.player_name)){ __e.player=__e.player||__e.player_name; __e.player_name=__e.player_name||__e.player; } }
       if(Array.isArray(row.goals)&&row.goals.length){
         for(const __g of row.goals){ if(__g.name) continue; const __e=(row.events||[]).find(x=>x.type==='goal'&&x.seq===__g.seq); if(!__e) continue; const __nm=__e.player||__e.player_name||null; if(!__nm) continue;
-          __g.name=__nm; __g.name_source=__e.name_source||'365'; __g.name_first_seen_utc=__e.name_seen_utc||__e.first_seen_utc||null; __g.name_sources=[__g.name_source]; __g.state='single_source'; __g.source_count=1; }
-        if(row.goals_meta) row.goals_meta=Object.assign({},row.goals_meta,{unnamed:row.goals.filter(g=>!g.name).length,disputed:row.goals.filter(g=>g.name_disputed).length}); }
+          __g.name=__nm; __g.name_source=__e.name_source||'365'; /* the moment the name arrived, not the moment the goal did: stamped once, on the tick that first puts a name
+           on this goal, so a later tick cannot walk it forward and a reader can subtract nothing. */
+          if(!__e.name_seen_utc) __e.name_seen_utc=new Date(Date.now()).toISOString();
+          __g.name_first_seen_utc=__e.name_seen_utc; __g.name_lag_ms=__nameLagMs(__e.first_seen_utc,__e.name_seen_utc); __g.name_sources=[__g.name_source]; __g.state='single_source'; __g.source_count=1; }
+        if(row.goals_meta) row.goals_meta=Object.assign({},row.goals_meta,{unnamed:row.goals.filter(g=>!g.name).length,disputed:row.goals.filter(g=>g.name_disputed).length});
+        /* 2026-12-15 (parent 12:43 Cairo): goals_meta.unnamed is recomputed here and goals_unnamed was not, so a goal named after the merge left goals_unnamed saying 1 on a row where every goal has a name (measured on live_ticks.json 12:41:35.982Z: three rows, goals_unnamed 1, goals_meta.unnamed 0, no goal without a name). Two counters about the same list are written by the same line or they disagree. */
+        if(Array.isArray(row.goals)){ row.goals_unnamed=row.goals.filter(g=>!g.name).length; row.goals_disputed=row.goals.filter(g=>g.name_disputed).length; } }
       const d=dt.det[k]; if(d) row.updated_detail_utc=new Date(d.at).toISOString();
       if(!d) continue;
       const pl=id=>{ const p=d.pl&&d.pl[id]; return p?{id:+id,name:p.name,photo:(p.aid&&dt.ph[p.aid])||null}:{id:id??null,name:null,photo:null}; };
@@ -3316,7 +3382,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const id=g.id, mk=MAP365[id]; const prev=s[id]; if(mk){ const cm=(st.s365c=st.s365c||{}); const o=cm[id]; if(!o||o.c!==g.competitionId){ cm[id]={c:g.competitionId,n:g.competitionDisplayName||null}; } }
       if(mk){ const f=st.fx.find(x=>x.key===mk); const sx=s365Status(g);
         if(f&&(live||g.statusGroup===4)&&!st.m[mk]){ st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[{source:'365:'+id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+id}],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; }
-        const mm=st.m[mk]; if(mm&&sx&&mm.status365!==sx){ mm.status365=sx; mm.status365_text=g.statusText; mm.status365_at=new Date(t1).toISOString(); st.ver++; }
+        const mm=st.m[mk]; if(mm&&sx&&(mm.status365!==sx||mm.status365_text!==(g.statusText||null))&&__statusFlipAllowed(mm,sx,t1)){ mm.status365=sx; mm.status365_text=g.statusText; mm.status365_at=new Date(t1).toISOString(); st.ver++; }
         if(mm){ const lv=(sx==='LIVE'||sx==='HT'); const mn=(lv&&typeof g.gameTime==='number')?Math.floor(g.gameTime):null; const mt=lv?(g.gameTimeDisplay||null):null;
           if(mm.minute!==mn||mm.minute_text!==mt){ mm.minute=mn; mm.minute_text=mt; mm.minute_at=new Date(t1).toISOString(); st.ver++; } } }
       if(!prev){ if(live||mk) s[id]={h,a,live,n:g.homeCompetitor.name+' v '+g.awayCompetitor.name}; if(!live&&!mk) delete s[id]; continue; }
@@ -3709,7 +3775,26 @@ let __GH_SHA = null, __GH_T = 0, __GH_ERR = null;
    names, frozen at 2026-12-14T19:50:57Z with two runs ever) every five minutes, and `refresh-logo-column` (the
    logo index, which has never run once) every six hours, which is the pace its own index changes at. Any new
    lane belongs in this plan in the same batch that adds it. */
-const DSP_PLAN=[{wf:'live-lane-mirror',every:60},{wf:'refresh-centre',every:180},{wf:'refresh-stats',every:300},{wf:'refresh-match-details',every:300},{wf:'live-goals',every:300},{wf:'refresh-logo-column',every:21600}];
+/* 2026-12-15 (parent 14:36 Cairo): the mirror was dispatched every 60 s against its own five-minute cron, and the lane
+   cannot finish in a minute - GitHub keeps the newest pending run and drops the rest. Measured on the Actions API at
+   12:35Z: 16 of the last 20 runs cancelled, 2 failed, 2 queued, and match_live.json unwritten since 12:18:57Z (972 s)
+   on a five minute lane. A run that is cancelled most of the time is not faster than one that lands every five
+   minutes. It is dispatched at its own cron now; tests/the_mirror_is_dispatched_at_its_own_cron.test.mjs reads the
+   cron out of the workflow file and fails if the two drift apart again. */
+/* 2026-12-15 (parent 15:51 Cairo): refresh-centre was dispatched every 180 s and its own successful runs average
+   299.7 s, with a longest of 739 s. Measured on the Actions API over the last 40 runs at 13:51Z: 21 cancelled,
+   11 failed, 6 success. A lane whose cadence is shorter than its longest successful run is killed by its own
+   dispatcher, and a killed run leaves the file it was building untouched. The centre is 860 rows rebuilt from
+   other lanes, not live data - the live window comes from live_ticks - so every fifteen minutes is enough for it
+   and every three was never enough for a run to finish. 900 s leaves 161 s over the longest measured run. */
+/* 2026-12-15 (parent 15:58 Cairo): GitHub does not fire this repo's crons. Measured today: 100 runs, one of them
+   `schedule`; refresh-commentators (cron `57 * * * *`) last ran 2026-12-14T20:23:00Z and has not run once today;
+   and the daily count is falling - 14 scheduled runs on 12 Dec, 6 on 13 Dec, 2 on 14 Dec, 0 on 15 Dec. Every lane
+   that only a cron wakes is a lane that no longer runs, and most of today's "stopped lanes" are that, not
+   concurrency. So the commentators lane joins the plan once an hour: one run an hour cannot load anything, and
+   a name that used to arrive never now arrives within the hour. dispatchDue builds the URL from the name in the
+   plan (`/actions/workflows/<wf>.yml/dispatches`), so there is no fixed list to widen. */
+const DSP_PLAN=[{wf:'live-lane-mirror',every:300},{wf:'refresh-centre',every:900},{wf:'refresh-stats',every:300},{wf:'refresh-match-details',every:300},{wf:'live-goals',every:300},{wf:'refresh-commentators',every:3600},{wf:'refresh-match-scorers',every:7200},{wf:'refresh-logo-column',every:21600}];
 const DSP_REPO='Abu3obida10/Madrid-Releases';
 function __dspDue(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; if(!s||!s.at||(now-s.at)>=p.every*1000) o.push(p); } return o; }
 function __dspStale(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every) o.push({wf:p.wf,age_s:Math.round(age),every_s:p.every}); } return o; }
@@ -4181,6 +4266,10 @@ async function __centreAudit() {
         checked_at: ch.checked_at || null,
         rule: ch.rows_older_than_policy_note || 'a row whose state is older than the interval that state allows'
       },
+      // Owner 2026-12-15 (parent 15:35 Cairo): the platforms the merge did not carry, named on the file itself.
+      // A stopgap while the line that drops them is found - shown here so the names are read every cycle instead
+      // of living in a log nobody opens. Null on a cycle that carried every value.
+      not_carried_this_run: ch.not_carried_this_run || null,
       // Owner 2026-12-13 (parent): the channel_state counter on /debug. The centre writes the distribution and
       // whether its export was late; a reader here can tell "every row says unsure" from "one file was late".
       channel_state: {
@@ -4629,7 +4718,7 @@ function __lvLineupKey(n) {
   return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
 }
 Hub.__lvLineupKey = __lvLineupKey;
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4
+--madridlive20261215deploy
 Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
@@ -4733,4 +4822,4 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---462a84ea740991bbd7302ef5ae23419754261c8830bdb74861ff84b446a4--
+--madridlive20261215deploy--

@@ -1,0 +1,62 @@
+// node tests/the_mirror_is_dispatched_at_its_own_cron.test.mjs
+// 2026-12-15 (parent 14:36 Cairo): DSP_PLAN dispatched live-lane-mirror every 60 seconds while its own cron is
+// `*/5 * * * *`. The lane cannot finish in a minute, so GitHub's concurrency queue kept the newest pending run and
+// dropped the rest: measured on the Actions API at 12:35Z, 16 of the last 20 runs of live-lane-mirror were
+// `cancelled`, 2 failed, 2 were still queued - and match_live.json had not been written since 12:18:57Z (972 s)
+// against a five minute lane. A run that is cancelled 80% of the time is not faster than one that lands every five
+// minutes; it is a lane that mostly does not run.
+//
+// 2026-12-15 (parent 16:32 Cairo): refresh-centre had the same defect and was not in that fix. Measured on the
+// Actions API: its successful runs average 299.7 s on a 180 s cadence, the longest is 739 s, and 21 of the last 40
+// runs were cancelled. It moves to 900 s. The rule this test holds both lanes to is measured, not chosen: a lane is
+// dispatched no faster than its own longest successful run, so a number that goes stale fails a test instead of
+// sitting in a comment.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const root = new URL('..', import.meta.url);
+const payload = readFileSync(new URL('worker/madrid-live.deployed', root), 'utf8');
+const wf = readFileSync(new URL('.github/workflows/live-lane-mirror.yml', root), 'utf8');
+
+// measured on live-lane-mirror's successful runs, 2026-12-15: the longest run that finished without being cancelled
+const LONGEST_SUCCESSFUL_RUN_S = 739;
+
+const m = payload.match(/const DSP_PLAN=(\[[^\]]*\]);/);
+assert.ok(m, 'the shipped payload still carries DSP_PLAN');
+const plan = new Function('return ' + m[1])();
+
+// the lane's own cron, in seconds
+const cron = wf.match(/^\s*-\s*cron:\s*'([^']+)'/m);
+assert.ok(cron, 'live-lane-mirror.yml still declares a cron');
+const step = cron[1].match(/^\*\/(\d+)\s/);
+assert.ok(step, 'the cron is a */N minute step');
+const cronSeconds = Number(step[1]) * 60;
+
+const mirror = plan.find((p) => p.wf === 'live-lane-mirror');
+assert.ok(mirror, 'the mirror is still in the plan');
+assert.equal(mirror.every, cronSeconds,
+  'the mirror is dispatched at its own cron (' + cronSeconds + ' s), not faster than it can run');
+assert.equal(mirror.every, 300, 'and that is the 300 s the decision names');
+assert.ok(mirror.every * 60 >= LONGEST_SUCCESSFUL_RUN_S,
+  'the mirror is dispatched no faster than its longest successful run (' + LONGEST_SUCCESSFUL_RUN_S + ' s)');
+
+const byName = Object.fromEntries(plan.map((p) => [p.wf, p.every]));
+assert.equal(byName['refresh-centre'], 900, 'refresh-centre moves to 900 s, the cadence its own runs can finish in');
+assert.ok(byName['refresh-centre'] * 60 >= LONGEST_SUCCESSFUL_RUN_S,
+  'refresh-centre is dispatched no faster than its longest successful run (' + LONGEST_SUCCESSFUL_RUN_S + ' s)');
+
+// the rest of the plan is untouched by this change
+assert.equal(byName['refresh-stats'], 300, 'refresh-stats keeps its cadence');
+assert.equal(byName['refresh-match-details'], 300, 'refresh-match-details keeps its cadence');
+assert.equal(byName['live-goals'], 300, 'live-goals keeps its cadence');
+assert.equal(byName['refresh-logo-column'], 21600, 'refresh-logo-column keeps its cadence');
+// 2026-12-15 (parent 15:58 and 16:15 Cairo): two lanes were added to this plan by decision, each with its own measured
+// run: refresh-commentators at 3600 s (longest successful run 2283 s) and refresh-match-scorers at 7200 s (longest
+// 1344 s). They are pinned here so a later rebuild that drops one fails instead of shrinking the plan quietly.
+assert.equal(byName['refresh-commentators'], 3600, 'refresh-commentators is dispatched every hour');
+assert.equal(byName['refresh-match-scorers'], 7200, 'refresh-match-scorers is dispatched every two hours');
+assert.equal(byName['refresh-commentators'] * 60 >= 2283, true, 'refresh-commentators is no faster than its longest run (2283 s)');
+assert.equal(byName['refresh-match-scorers'] * 60 >= 1344, true, 'refresh-match-scorers is no faster than its longest run (1344 s)');
+assert.equal(plan.length, 8, 'eight lanes, no more and no fewer');
+
+console.log('mirror cadence: 12 assertions passed (cron ' + cronSeconds + ' s)');

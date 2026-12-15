@@ -10245,8 +10245,14 @@ def carry_forward_regressions(prev_rows, rows):
             rec['channel_ar_held'] = ('the previous published row carried this channel and this build had none: '
                                       'kept, because a value the screen showed does not come off without a reason')
             held_channel.append(rec.get('match_key'))
-        if str(before.get('commentator_state') or '') == 'beyond_source_horizon' and str(
-                rec.get('commentator_state') or '') in ('not_announced_yet', 'not_listed'):
+        # 2026-12-15 06:57 Cairo (parent): the hold is for a fixture that is STILL outside the horizon, which is
+        # what its own sentence says and what it never checked. Six fixtures 5.4 to 6.5 days out carried
+        # `beyond_source_horizon` from a build before the read window opened, and this line put the word back on
+        # every build after the source had answered `not_listed` - a word that says "nobody has read this yet"
+        # sitting on a row read twice that day, and nothing could ever take it off again.
+        if (str(before.get('commentator_state') or '') == 'beyond_source_horizon'
+                and str(rec.get('commentator_state') or '') in ('not_announced_yet', 'not_listed')
+                and _outside_commentator_horizon(rec)):
             rec['commentator_state'] = 'beyond_source_horizon'
             rec['commentator_state_held'] = ('the previous published row said this fixture is outside the read '
                                              'horizon and this build said the source answered: the horizon word is '

@@ -21,6 +21,7 @@ import hashlib
 import json
 import feed_stamp
 import kickoff_policy  # the zone-kind vocabulary, one owner
+import latin_digits  # every number this file publishes is Latin
 import match_identity
 import merge_log_identity
 import placeholder_values
@@ -2913,7 +2914,23 @@ def main():
     # file it sits in. `last_read_at` is the one time this file states, so the second field is removed at the writer
     # rather than left for a reader to trust.
     doc.pop('checked_at', None)
+    # 2026-12-15 (parent): `checked_at` has no writer here and rides along inside the file, reading hours behind
+    # the file it sits in. `last_read_at` is the one time this file states, so the second field is removed at the
+    # writer rather than left for a reader to trust.
+    doc.pop('checked_at', None)
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
+    # Owner 2026-12-15 (parent 16:23): the owner's rule is Latin digits everywhere. The conversion is counted, not
+    # swallowed: a figure that holds says the sources are stable, and a figure that grows says a new source is
+    # sending Arabic-Indic digits. The font has no glyph for U+066B, so an unconverted one draws an empty box.
+    _ld_strings, _ld_chars = latin_digits.latin_digits_everywhere(doc)
+    _ld_left = latin_digits.arabic_indic_left(doc)
+    print('latin_digits: %d text(s) converted, %d char(s), %d left' % (_ld_strings, _ld_chars, len(_ld_left)))
+    if _ld_left:
+        print('::error:: %d place(s) still carry an Arabic-Indic digit or separator: %s'
+              % (len(_ld_left), ', '.join(p for p, _c in _ld_left[:5])))
+        print('refusing to write match_channels.json: %d place(s) still carry an Arabic-Indic digit'
+              % len(_ld_left))
+        return 2
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',
                                                                      'dropped': _scope_hidden})

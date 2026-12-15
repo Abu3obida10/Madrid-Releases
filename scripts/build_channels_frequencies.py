@@ -28,6 +28,7 @@ import os
 import sys
 
 from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
+import latin_digits  # every number this file publishes is Latin
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'channels_frequencies.json')
@@ -142,6 +143,17 @@ def main():
             # channels_frequencies.json says it is frozen instead of looking like a file nobody rebuilt.
             record_refusal(OUT, doc, nonnull(_live_doc), nonnull(doc),
                            why='this script emits %d channels and the file holds %d' % (len(rows), len(live)))
+            return 2
+        # Owner 2026-12-15 (parent 16:23): Latin digits everywhere, counted so a new source that sends
+        # Arabic-Indic digits shows up as a figure that moved rather than as a silent rewrite.
+        _ld_strings, _ld_chars = latin_digits.latin_digits_everywhere(doc)
+        _ld_left = latin_digits.arabic_indic_left(doc)
+        print('latin_digits: %d text(s) converted, %d char(s), %d left' % (_ld_strings, _ld_chars, len(_ld_left)))
+        if _ld_left:
+            print('::error:: %d place(s) still carry an Arabic-Indic digit or separator: %s'
+                  % (len(_ld_left), ', '.join(p for p, _c in _ld_left[:5])))
+            print('refusing to write %s: %d place(s) still carry an Arabic-Indic digit'
+                  % (os.path.basename(OUT), len(_ld_left)))
             return 2
         write_attempt(doc, nonnull(doc), False, path=OUT)
         # 2026-12-13 (owner): one writer for the stamp. A direct json.dump here would let this script - the one that

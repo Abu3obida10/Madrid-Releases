@@ -1,0 +1,100 @@
+name: font-baseline
+
+# Regenerates launcher/src/test/resources/raw-font-sizes.baseline from the compiler.
+#
+# The file is 48 lines: one `path<TAB>count` per file and a `total<TAB>n` line, and
+# RawFontSizeGuardTest asserts both the total and every per-file count. Editing the total by
+# hand would move one number and break the other, so the only honest way to move it is to let
+# the test write it: the guard documents `-Ddraw.fonts.writeBaseline=<path>` and
+# launcher/build.gradle:143-148 forwards that property to the test JVM.
+#
+# Dispatch only, and it lives on main so that pushing it does not trigger a build. It takes
+# the Real-TV commit as an input, compiles, runs one test, prints the per-file diff against
+# the baseline in that tree, and uploads the new file. Nothing is committed or published.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Real-TV commit to read the baseline from'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: checkout the launcher tree
+        uses: actions/checkout@v4
+        with:
+          repository: Abu3obida10/Real-TV
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.REALTV_TOKEN }}
+          path: src
+
+      - name: which commit is this
+        run: cd src && git rev-parse HEAD
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: the old baseline, kept for the diff
+        run: cp src/launcher/src/test/resources/raw-font-sizes.baseline "$RUNNER_TEMP/baseline.old"
+
+      - name: write the baseline from the compiler
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*RawFontSizeGuardTest' \
+            -Ddraw.fonts.writeBaseline=src/test/resources/raw-font-sizes.baseline.new \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tail -40
+          echo "=== written? ==="
+          ls -l launcher/src/test/resources/raw-font-sizes.baseline.new
+
+      - name: the per-file diff
+        run: |
+          python3 - <<'PY'
+          import os
+          old, new = {}, {}
+          old_path = os.path.join(os.environ["RUNNER_TEMP"], "baseline.old")
+          new_path = "src/launcher/src/test/resources/raw-font-sizes.baseline.new"
+          for path, d in ((old_path, old), (new_path, new)):
+              for line in open(path, encoding='utf-8'):
+                  parts = line.rstrip("\n").split("\t")
+                  if len(parts) == 2 and parts[1].isdigit():
+                      d[parts[0]] = int(parts[1])
+          grew = [(k, old.get(k, 0), v) for k, v in new.items() if k != 'total' and v > old.get(k, 0)]
+          added = [k for k in new if k != 'total' and k not in old]
+          gone = [k for k in old if k != 'total' and k not in new]
+          print("total: %s -> %s" % (old.get('total'), new.get('total')))
+          print("files whose count grew: %d" % len(grew))
+          for k, a, b in grew:
+              print("  %s: %d -> %d (+%d)" % (k, a, b, b - a))
+          print("files new in the baseline: %d" % len(added))
+          for k in added:
+              print("  %s: %d" % (k, new[k]))
+          print("files gone from the baseline: %d" % len(gone))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: font-baseline
+          path: src/launcher/src/test/resources/raw-font-sizes.baseline.new
+          if-no-files-found: error

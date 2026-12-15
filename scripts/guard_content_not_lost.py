@@ -24,6 +24,38 @@ import os
 import subprocess
 import sys
 
+# 2026-12-15 (parent 19:48 Cairo): a lane that legitimately drops a row must not be stopped by this guard. Two lanes
+# were red on it and nothing else: the mirror refused every ~3 minutes from n4133 to n4136 (three finished matches
+# left `match_live.json`'s window) and `match_scorers` refused at n81 and n82 (one fixture each). A guard that stops a
+# lane on a row that finished is a guard that freezes the screen.
+#
+# The allowance is per file and it is two conditions, not one: the lost row must PROVE it left (its own copy in the
+# base says the fixture is finished), and the number of such rows must be under a written ceiling. Measured
+# 2026-12-15 17:47Z: the mirror lost 3 in one run, the scorers lost 1. The ceilings are twice those numbers, so an
+# ordinary run passes and a run that loses a block still stops and names every row.
+# `match_satellite_verified.json` has no allowance: its lost row (`2027-01-07|20:00|ys:10260|ys:10261`) is a future
+# fixture, so nothing about it says it left, and that loss needs a cause rather than an allowance.
+FINISHED_STATES = ('ft', 'aet', 'pen', 'finished', 'ended', 'full_time', 'after extra time', 'after penalties')
+ROW_LEFT_ALLOWANCE = {
+    'match_live.json': {'ceiling': 6, 'measured': '3 in run n4136 (17:45:55Z)'},
+    'match_scorers.json': {'ceiling': 3, 'measured': '1 in run n82 (16:30:02Z)'},
+}
+ALLOWED_LOG = os.path.join('health', 'content_guard_allowed.json')
+
+
+def row_finished(row):
+    """Whether this row's own copy says the fixture it describes is over."""
+    if not isinstance(row, dict):
+        return False
+    if row.get('finished') is True:
+        return True
+    for field in ('status', 'state', 'match_status', 'status_short'):
+        value = str(row.get(field) or '').strip().lower()
+        if value and value in FINISHED_STATES:
+            return True
+    return False
+
+
 ROW_LISTS = ('channels', 'matches', 'rows', 'items', 'entries')
 IDENTITY = ('channel_id', 'match_key', 'id', 'key', 'name')
 
@@ -72,11 +104,23 @@ def compare(path, base_text, local_text):
     if base_doc is not None and local_doc is not None:
         bkey, brows = rows_of(base_doc)
         lkey, lrows = rows_of(local_doc)
+        if bkey and not lkey:
+            # 2026-12-15 (parent 19:48 Cairo): a row list that is present and EMPTY was read as "no row list here",
+            # so the file fell through to a top-level key comparison where `matches` still matched and a file that
+            # lost every row looked like a file that lost nothing. Every row the base carried is gone, and that is
+            # the largest loss the guard can be asked about.
+            out['kind'] = 'rows:%s' % bkey
+            out['missing'] = sorted(brows)
+            out['counts'] = {'base_rows': len(brows), 'local_rows': 0, 'missing_rows': len(brows)}
+            out['base_rows'] = dict(brows)
+            return out
         if bkey and lkey:
             out['kind'] = 'rows:%s' % bkey
             gone = [k for k in brows if k not in lrows]
             out['missing'] = sorted(gone)
             out['counts'] = {'base_rows': len(brows), 'local_rows': len(lrows), 'missing_rows': len(gone)}
+            # the row as the base carries it, so the allowance can ask whether it PROVES it left
+            out['base_rows'] = {k: brows[k] for k in gone}
             return out
         if isinstance(base_doc, dict) and isinstance(local_doc, dict):
             out['kind'] = 'keys'
@@ -92,6 +136,19 @@ def compare(path, base_text, local_text):
     return out
 
 
+def _write_allowed(allowed_here):
+    """Record the rows this guard let through, so a permitted loss is a number a reader can find later."""
+    try:
+        os.makedirs(os.path.dirname(ALLOWED_LOG), exist_ok=True)
+        doc = {'schema': 'content-guard-allowed/1', 'run_at': __import__('datetime').datetime.utcnow()
+               .strftime('%Y-%m-%dT%H:%M:%SZ'), 'allowed': allowed_here}
+        with open(ALLOWED_LOG, 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh, ensure_ascii=False, indent=1, sort_keys=True)
+            fh.write('\n')
+    except OSError:
+        pass
+
+
 def commit_allows_removal(message):
     for line in (message or '').splitlines():
         low = line.strip().lower()
@@ -105,6 +162,7 @@ def main():
     ap.add_argument('--base', default='origin/main')
     ap.add_argument('--message', default=None, help='the commit message; defaults to HEAD\'s')
     ap.add_argument('--max-named', type=int, default=12)
+    ap.add_argument('--no-record', action='store_true', help='print the allowance without writing health/')
     a = ap.parse_args()
 
     head = git('rev-parse', '--verify', 'HEAD')
@@ -127,6 +185,7 @@ def main():
     allowed = commit_allows_removal(message)
 
     refused = []
+    allowed_here = []
     for line in names.stdout.splitlines():
         parts = line.split('\t')
         if len(parts) < 2:
@@ -143,7 +202,29 @@ def main():
             continue
         res = compare(path, base_text, local_text)
         if res['missing']:
+            allowance = ROW_LEFT_ALLOWANCE.get(os.path.basename(path))
+            # a file that lost EVERY row is a build that produced nothing, not a window that moved on
+            if allowance and res['counts'].get('local_rows') == 0:
+                allowance = None
+            if allowance:
+                base_rows = res.get('base_rows') or {}
+                finished = [k for k in res['missing'] if row_finished(base_rows.get(k))]
+                other = [k for k in res['missing'] if k not in finished]
+                if not other and len(finished) <= allowance['ceiling']:
+                    allowed_here.append({'path': path, 'rows': finished, 'ceiling': allowance['ceiling'],
+                                         'measured': allowance['measured'], 'why': 'the fixture is finished in the '
+                                         'base copy, so the row left the window rather than being dropped'})
+                    continue
             refused.append(res)
+
+    if allowed_here:
+        print('content guard: %d row(s) left a file because the fixture is finished, which is not a loss:'
+              % sum(len(x['rows']) for x in allowed_here))
+        for x in allowed_here:
+            print('  %s: %d of at most %d (%s) - %s'
+                  % (x['path'], len(x['rows']), x['ceiling'], x['measured'], ', '.join(x['rows'][:12])))
+        if not a.no_record:
+            _write_allowed(allowed_here)
 
     if not refused:
         print('content guard: no content origin/main carries is missing from this commit (compared against %s at %s)'

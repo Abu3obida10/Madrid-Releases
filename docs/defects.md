@@ -325,3 +325,31 @@ The lesson is the one the gate's own sentence states: a declared test the gate c
 because the count claims coverage that was never exercised. Not fixed - the fix is either a `repo` fixture the gate
 can build (a throwaway git repository, which both tests already construct for themselves) or the two tests moving to
 the fixture the gate does provide.
+
+## A gate that runs everything and passes over everything
+
+Recorded 2026-12-15 (parent 14:20 Cairo). Two workflows were measured on the same afternoon, and both had the same
+shape: a step that runs a suite, `continue-on-error: true` on it, and a later step that decides the run's colour.
+
+In `Real-TV/.github/workflows/renders.yml` the whole non-render suite ran as `Run the rest of the suite` with
+`continue-on-error: true` (line 170 at `4f91ef41`), and the only step that could fail the job was `Fail the run when
+the harness failed`, gated on `steps.harness.outcome == 'failure'` (line 311) - the harness being the render classes,
+not this suite. So the rest of the suite ran, went red, and the run still went green. The step's own comment called it
+"the net that turns a broken change into a named failure"; it could not turn anything into a failure.
+
+In `Madrid-Releases/.github/workflows/build-launcher-apk.yml` on `ci/launcher-apk`, the warming step carried
+`continue-on-error: true`. Warming fetches four Robolectric runtime jars. On run #101 the jars could not be fetched and
+the suite ran anyway: 635 of 660 failures were `Failed to fetch maven artifact org.robolectric:android-all-instrumented`,
+one download wearing 635 test names. The run was red for a reason that had nothing to do with the tree, and 25 real
+failures were buried under it.
+
+The rule:
+
+> A gate that runs everything and passes over everything is a gate that tells people the tree is sound while it does
+> not know. `continue-on-error` on a suite step is not leniency - it is a declaration that the result does not matter.
+> If the result does not matter, remove the step. If it matters, let the step fail.
+
+The exception is a step whose failure must not cost something else that is more valuable, and where a later step
+names that failure explicitly: the render classes in `renders.yml` keep `continue-on-error` so the pictures are
+committed, and `Fail the run when the harness failed` fails the run by name. That is a decision with a reader. The
+two cases above had no reader.

@@ -1337,8 +1337,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T19:58Z#d03471e6#read-state-and-stuck-run';
-const BUILD_CODE='d03471e6';
+const BUILD='20:04Z#24925089#held-behind-and-read-states';
+const BUILD_CODE='24925089';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3595,6 +3595,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         if(!rec.stuck_err_at||(now-rec.stuck_err_at)>600e3){ rec.stuck_err_at=now;
           st.err.push({t:now,ch:'dispatch',e:p.wf+' dispatched past a stuck run: #'+((busy.live[0]||{}).n)+' '+String((busy.live[0]||{}).status||'?')+' for '+((busy.live[0]||{}).age_min==null?'?':(busy.live[0]||{}).age_min)+' min > '+DSP_STUCK_MIN+' (stuck_run_older_than_timeout)'}); }
       }
+      /* 2026-12-15 (parent 22:03 Cairo): a held count on its own reads as a number of failures. When the lane is
+         finally sent, the record says what it was waiting behind, so six holds read as "waited behind run #3504 six
+         times" and not as six broken runs. */
+      if(rec.busy&&rec.busy.length){ const __h=rec.busy[0]||{};
+        rec.held_behind={n:__h.n,status:__h.status,holds:(rec.held||0)};
+        st.err.push({t:now,ch:'dispatch',e:p.wf+' sent after '+(rec.held||0)+' hold(s) behind run #'+__h.n+' '+String(__h.status||'?')});
+        rec.busy=[]; }
       rec.n=(rec.n||0)+1;
       try{
         const r=await fetch('https://api.github.com/repos/'+DSP_REPO+'/actions/workflows/'+p.wf+'.yml/dispatches',{method:'POST',headers:__ghHeaders({'content-type':'application/json'}),body:JSON.stringify({ref:'main'}),signal:AbortSignal.timeout(4000)});

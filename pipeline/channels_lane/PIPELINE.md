@@ -67,6 +67,23 @@ cp /downloads/channels_freq_feed.json /downloads/pipeline_channels_freq_feed.jso
 
 خروج صف من النافذة لأنه انطلق مش حدث — يتسجل في الملف ومتبعتش.
 
+## الخطوة 6 — فهرس اللوجو وعمود اللوجو
+
+```
+python3 logo_column.py
+```
+
+بيقرا `tvg_logo_index.tsv` (اسم القناة ⇥ رابط الشعار) ويكتب:
+
+- `logo_column.tsv` — اسم واحد في السطر ورابطه بعد الفلاتر (فاضي لو الرابط مرفوض)
+- `logo_column.json` — `generated_at_utc` · `index_sha256` · `kept_rows` · `last_refresh_ok_utc`
+
+الفلاتر: رابط فاضي أو من غير دومين · `tvlogos.sytes.net` و`adtechtodayme.com` · أي `.svg` · أي رابط في `logo_exclusions.txt` · أي رابط على ٤٠ اسم قناة أو أكتر (صورة واحدة لعشرات القنوات). نفس القاعدة في `scripts/build_logo_column.py` في Real-TV، والاتنين لازم يطلعوا نفس العمود.
+
+**الفهرس نفسه بيتجدد من `refresh-logo-column` كل ٦ ساعات** (`17 */6 * * *`)، مش من اللفة: بينزّل الـM3U بتاع المالك، بيحدّث روابط الأسماء الموجودة، وبيضيف القنوات الجديدة اللي مجموعتها معروفة، ومش بيقص صف. الـM3U مش بيتحفظ ومش بيتطبع.
+
+**مش بننادي عليه من اللفة عن قصد**: العمود بيتحسب في الرنر وبيتكومِت، واللفة بتقرا الفهرس المتكومِت. لو الفهرس ما اتنزّلش ٧ أيام، السكربت بيرجع ٣ وبيطبع `STALE`.
+
 ## الحقول اللي لازم تفضل معروفة
 
 - `generated_at_utc` = ختم المحتوى (match_center.json) · `content_generated_utc` نفس القيمة · `feed_built_utc` = وقت اللفة

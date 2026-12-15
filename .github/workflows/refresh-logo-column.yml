@@ -1,0 +1,63 @@
+name: refresh-logo-column
+
+# فهرس اللوجو وعمود اللوجو، كل ٦ ساعات.
+#
+# ليه workflow لوحده: لينة القنوات بتتنادى من الـwake schedule بتاع الوكيل، والملف
+# ده بيشتغل من غير وكيل. مش بيكتب على أي ملف من ملفات اللينة التانية، فمش داخل في
+# الـconcurrency group بتاعها.
+#
+# اللي بيتكتب في الريبو: أسماء القنوات وروابط الشعارات بس. الـM3U نفسه (اللي جواه
+# مسار اشتراك المالك) بيتنزّل في ذاكرة الرنر، ومش بيتحفظ ولا بيتطبع ولا بيتكومِت.
+# السكربت بيكتب عدّادات بس في اللوج.
+#
+# لو التنزيل فشل، السكربت بيكمّل على الفهرس المتكومِت ويكتب السبب في
+# `logo_column.json`؛ والرن بيفضل أخضر. لو الفشل كمل ٧ أيام، السكربت بيرجع ٣
+# والرن بيبقى أحمر بنفسه، عشان الفهارس الميتة تبان من غير ما حد يفتش.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: logo-column
+  cancel-in-progress: false
+
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rebuild the index and the column from the M3U
+        run: |
+          python3 pipeline/channels_lane/code/logo_column.py --refresh-index
+          rm -rf /tmp/logo && mkdir -p /tmp/logo
+          for f in tvg_logo_index.tsv logo_column.tsv logo_column.json; do
+            cp -a "pipeline/channels_lane/$f" "/tmp/logo/$f"
+          done
+
+      - name: Publish what changed
+        # actions/checkout is a depth-1 clone, so a rebase has no merge base and
+        # replays the commit as an add/add on every file. The commit is rebuilt on
+        # the newest main instead: the outputs are already on disk in /tmp/logo.
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin main --depth=1
+            git checkout -q -B logo-column-build origin/main
+            for f in /tmp/logo/*; do cp -a "$f" "pipeline/channels_lane/$(basename "$f")"; done
+            git add -- pipeline/channels_lane/tvg_logo_index.tsv pipeline/channels_lane/logo_column.tsv pipeline/channels_lane/logo_column.json
+            if git diff --cached --quiet; then echo "LOGO COLUMN: nothing changed"; exit 0; fi
+            git commit -qm "logo column: index and column rebuilt from the M3U"
+            if git push -q origin HEAD:main; then echo "LOGO COLUMN: pushed on attempt $i"; exit 0; fi
+            echo "LOGO COLUMN: push raced, rebuilding on the newest main in $((i*10))s"
+            sleep $((i*10))
+          done
+          echo "::error::LOGO COLUMN: could not land the rebuilt column after 3 pushes"
+          exit 1

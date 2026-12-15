@@ -55,8 +55,27 @@ def test_two_positions_keep_both_lines():
     assert st['lines_dropped'] == 0
 
 
-def test_a_channel_nothing_resolves_is_left_alone_and_counted():
+def test_a_channel_nothing_resolves_is_not_drawn_and_is_recorded():
+    """Owner 2026-12-15 (parent): "السطر اللي قمره مش معروف مايتعرضش".
+
+    An entry with no id the app can merge and no transponder any source named is the line the screen drew as
+    «قمر غير معروف». It is not drawn and it is not deleted: the row carries it in `channels_not_drawn` with the
+    reason, and the pass counts it. What it does not do is stay in `channels[]` beside a channel that has both.
+    """
     rows = [{'match_key': 'k', 'channels': [{'name': 'قناة مجهولة', 'channel_id': None, 'satellites': []}]}]
     st = b.settle_channel_entries(rows, IDX)
-    assert rows[0]['channels'][0]['channel_id'] is None
-    assert st['unresolved'] == 1
+    assert not (rows[0].get('channels') or [])
+    assert st['entries_not_drawn'] == 1
+    assert rows[0]['channels_not_drawn'][0]['name'] == 'قناة مجهولة'
+    assert rows[0]['channels_not_drawn'][0]['why']
+
+
+def test_an_entry_with_a_line_is_drawn_even_with_no_id():
+    """The gap is the registry's, not the row's: a broadcaster with a real transponder is a line a reader can tune."""
+    rows = [{'match_key': 'k', 'channels': [
+        {'name': 'RTL Deutschland', 'channel_id': None,
+         'satellites': [{'position': '19.2E', 'frequency_mhz': 10832, 'status': 'recorded'}]}]}]
+    st = b.settle_channel_entries(rows, IDX)
+    assert len(rows[0]['channels']) == 1
+    assert len(rows[0]['channels'][0]['satellites']) == 1
+    assert st['entries_not_drawn'] == 0

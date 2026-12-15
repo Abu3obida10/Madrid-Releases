@@ -56,11 +56,30 @@ def test_a_broadcaster_that_really_went_is_still_restored_and_restored_once():
 
 
 def test_a_carried_transponder_is_a_record_and_the_settle_does_not_delete_it():
+    """Owner 2026-12-15 (parent), reading the card: «أون سبورت بلس» was drawn twice on one row, 11977 and 12015,
+    and the second one had been stale since 2026-12-05. The record stays in the file - beside the entry, in
+    `satellites_not_listed` - and only the live line is drawn. Nothing is deleted and the counter does not call
+    the record a dropped line."""
     rows = [{'match_key': 'k', 'channels': [
         {'name': 'أون سبورت', 'channel_id': 'onsport', 'satellites': [
             {'position': '7.0W', 'frequency_mhz': 11977, 'status': 'confirmed', 'primary_line': True},
             {'position': '7.0W', 'frequency_mhz': 12015, 'status': 'not_listed', 'state': 'not_listed',
              'last_seen': '2026-12-13T02:00:00Z'}]}]}]
     st = b.settle_channel_entries(rows, IDX)
-    assert [s['frequency_mhz'] for s in rows[0]['channels'][0]['satellites']] == [11977, 12015]
+    entry = rows[0]['channels'][0]
+    assert [s['frequency_mhz'] for s in entry['satellites']] == [11977]
+    assert [s['frequency_mhz'] for s in entry['satellites_not_listed']] == [12015]
+    assert entry['satellites_not_listed'][0]['state'] == 'not_listed'
+    assert entry['satellites_not_listed'][0]['last_seen'] == '2026-12-13T02:00:00Z'
     assert st['lines_dropped'] == 0
+    assert st['carried_moved'] == 1
+
+
+def test_a_carried_transponder_with_no_live_line_is_still_drawn():
+    """Nothing live holds that position, so the carried line is the only record of it and the card keeps it."""
+    rows = [{'match_key': 'k', 'channels': [
+        {'name': 'أون سبورت', 'channel_id': 'onsport', 'satellites': [
+            {'position': '7.0W', 'frequency_mhz': 12015, 'status': 'not_listed', 'state': 'not_listed',
+             'last_seen': '2026-12-13T02:00:00Z'}]}]}]
+    b.settle_channel_entries(rows, IDX)
+    assert [s['frequency_mhz'] for s in rows[0]['channels'][0]['satellites']] == [12015]

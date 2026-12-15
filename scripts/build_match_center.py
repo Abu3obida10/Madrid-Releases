@@ -2726,7 +2726,7 @@ def load_freq_index():
 ARABIC_RE = re.compile(r'[\u0600-\u06FF]')
 
 
-def settle_channel_entries(rows, freq_idx=None):
+def settle_channel_entries(rows, freq_idx=None, drop_undrawn=True):
     """One entry per channel and one line per satellite, on the row the app draws.
 
     Owner 2026-12-14 (parent), reading the published centre on 2026-12-01|15:00|ys:687954|ys:205189: `channels[]`
@@ -2744,7 +2744,8 @@ def settle_channel_entries(rows, freq_idx=None):
     resolvable name stays as it is, counted.
     """
     idx = freq_idx if freq_idx is not None else load_freq_index()
-    st = {'rows': 0, 'merged': 0, 'id_filled': 0, 'lines_dropped': 0, 'unresolved': 0, 'dropped': []}
+    st = {'rows': 0, 'merged': 0, 'id_filled': 0, 'lines_dropped': 0, 'unresolved': 0, 'dropped': [],
+          'carried_moved': 0, 'entries_not_drawn': 0, 'not_drawn': [], 'same_line_twice': 0}
     for rec in rows or []:
         chans = [c for c in (rec.get('channels') or []) if isinstance(c, dict)]
         if not chans:
@@ -2779,6 +2780,19 @@ def settle_channel_entries(rows, freq_idx=None):
                 if pos not in by_pos:
                     by_pos[pos] = []
                     pos_order.append(pos)
+                # 2026-12-15: the same transponder reaches this pass twice - once from the registry line and once
+                # from the card the layer read - and the counter called the second copy a dropped line. Measured on
+                # the 08:39Z build: 23 of the 23 "lines dropped on one position" were the same frequency on the
+                # same position as the line that was kept. A copy is not a loss, so it is counted as a copy.
+                twin = next((x for x in by_pos[pos]
+                             if same_transponder(x, ln) and x.get('frequency_mhz') == ln.get('frequency_mhz')
+                             and x.get('polarity') == ln.get('polarity')), None)
+                if twin is not None:
+                    st['same_line_twice'] += 1
+                    if (ln.get('status') in ('confirmed', 'broadcaster_confirmed')
+                            and twin.get('status') not in ('confirmed', 'broadcaster_confirmed')):
+                        twin.update({k: v for k, v in ln.items() if v not in (None, '', [], {})})
+                    continue
                 by_pos[pos].append(ln)
             kept = []
             for pos in pos_order:
@@ -2790,6 +2804,8 @@ def settle_channel_entries(rows, freq_idx=None):
                 carried = [l for l in cands if l.get('state') == 'not_listed']
                 cands = [l for l in cands if l.get('state') != 'not_listed']
                 if not cands:
+                    # nothing live holds this position, so the carried line is the only record of it and the
+                    # drawn array keeps it: losing it would be the deletion the guard exists to prevent.
                     kept.extend(carried)
                     continue
                 cands.sort(key=lambda l: (0 if (l.get('status') in ('confirmed', 'broadcaster_confirmed')) else 1,
@@ -2802,12 +2818,41 @@ def settle_channel_entries(rows, freq_idx=None):
                                           'kept_mhz': cands[0].get('frequency_mhz'),
                                           'dropped_status': lost.get('status'),
                                           'dropped_sources': lost.get('sources')})
-                kept.extend(carried)
+                # 2026-12-15 (owner, through parent): a carried line beside a live one is a record of a read the
+                # source stopped listing, not a second transponder - and the card drew it as a second line
+                # («أون سبورت بلس» 11977 and 12015 on one row, with the second one stale since 2026-12-05). The
+                # record stays in the file, beside the entry, where nothing draws it.
+                if carried:
+                    held = winner.setdefault('satellites_not_listed', [])
+                    for l in carried:
+                        if not any(same_transponder(l, x) for x in held):
+                            held.append(l)
+                            st['carried_moved'] += 1
             winner['satellites'] = kept
             merged.append(winner)
+        # 2026-12-15 (owner, through parent): "السطر اللي قمره مش معروف مايتعرضش". An entry with no id and no
+        # transponder is the line the screen drew as «قمر غير معروف»: the app cannot merge it, no source gave it a
+        # satellite, and drawing it beside a channel that has both says nothing a reader can use. It is not
+        # deleted - it is written on the row as `channels_not_drawn` with the reason, so the next reader sees it.
+        drawn, not_drawn = [], []
+        for c in merged:
+            if drop_undrawn and not c.get('channel_id') and not (c.get('satellites') or []):
+                st['entries_not_drawn'] += 1
+                not_drawn.append({'name': c.get('name'),
+                                  'why': 'no channel_id the app can merge and no transponder any source named'})
+                continue
+            drawn.append(c)
+        merged = drawn
+        if not_drawn:
+            rec['channels_not_drawn'] = not_drawn
+            st['not_drawn'].extend([dict(x, match_key=rec.get('match_key')) for x in not_drawn])
+        else:
+            rec.pop('channels_not_drawn', None)
         if not any(c.get('channel_id') for c in merged):
             st['unresolved'] += 1
         rec['channels'] = merged
+        if not merged:
+            rec.pop('channels', None)
     return st
 
 
@@ -2913,11 +2958,18 @@ def _settled_entries(entries, freq_idx=None):
     The floor is settled on a copy, so `prev_rows` is never mutated and the guard still holds the same rule over the
     same shape. With no index the merge still runs on ids and names, and no id is invented.
     """
-    rows = [{'channels': [dict(e, satellites=[dict(s) for s in (e.get('satellites') or [])])
+    # 2026-12-15: the carried records travel with the copy. They are the guard's own memory of a transponder the
+    # source stopped listing; dropping them here made the guard forget a line it had carried, so the record left the
+    # file instead of moving beside the entry where nothing draws it.
+    rows = [{'channels': [dict(e, satellites=[dict(s) for s in (e.get('satellites') or [])],
+                               **({'satellites_not_listed': [dict(s) for s in (e.get('satellites_not_listed') or [])]}
+                                  if e.get('satellites_not_listed') else {}))
                           for e in (entries or []) if isinstance(e, dict)]}]
     if not rows[0]['channels']:
         return list(entries or [])
-    settle_channel_entries(rows, freq_idx if freq_idx is not None else {})
+    # `drop_undrawn=False`: the comparison is about broadcasters, and a broadcaster that published no line is
+    # still a broadcaster the row published. Dropping it here would hide a real loss from the guard.
+    settle_channel_entries(rows, freq_idx if freq_idx is not None else {}, drop_undrawn=False)
     return rows[0]['channels']
 
 
@@ -2986,7 +3038,11 @@ def guard_channels_array(out, prev_rows, freq_idx=None):
                 r['channels'] = old_entries
                 break
             cur_sats = cur.setdefault('satellites', [])
-            old_sats = e.get('satellites') or []
+            # a record the row already keeps counts as a transponder it already published: it must not be lost
+            # because the drawn array moved it beside the entry.
+            old_sats = (e.get('satellites') or []) + [x for x in (e.get('satellites_not_listed') or [])
+                                                      if not any(same_transponder(x, y)
+                                                                 for y in (e.get('satellites') or []))]
             new_ones = [t for t in cur_sats if not any(same_transponder(t, p) for p in old_sats)]
             carried = []
             for sat in old_sats:
@@ -9174,13 +9230,21 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                 rec['channels'] = chans
             else:
                 rec.pop('channels', None)
-        # 2026-12-14 (parent): one entry per channel, one line per satellite, and no null id the app cannot merge.
+        _bc_conflicts = guard_channels_array(out, prev_rows, freq_idx)
+        # 2026-12-15 (parent): the settle runs LAST, after the guard. It ran before it, and the guard - which
+        # compares against the published array - put back what the settle had merged, so the served centre kept
+        # drawing the same channel twice. The guard still runs over the same rule and the same floor; what changes
+        # is that nothing after the settle can undo it. 2026-12-14 (parent): one entry per channel, one line per
+        # satellite, and no null id the app cannot merge.
         _chan_settled = settle_channel_entries(out, freq_idx)
         print('channels[] settled: %d row(s) | %d duplicate entr(y/ies) merged | %d id(s) filled from the registry | '
-              '%d line(s) dropped on one position | %d row(s) with no resolvable id'
+              '%d line(s) dropped on one position | %d same line read twice | '
+              '%d carried line(s) moved beside the entry | %d entr(y/ies) not drawn (no id, no line) | '
+              '%d row(s) with no resolvable id'
               % (_chan_settled['rows'], _chan_settled['merged'], _chan_settled['id_filled'],
-                 _chan_settled['lines_dropped'], _chan_settled['unresolved']))
-        _bc_conflicts = guard_channels_array(out, prev_rows, freq_idx)
+                 _chan_settled['lines_dropped'], _chan_settled['same_line_twice'],
+                 _chan_settled['carried_moved'], _chan_settled['entries_not_drawn'],
+                 _chan_settled['unresolved']))
         # 2026-12-12 (parent): `channel_ar` is the field the card shows and `channels` is the list the same row
         # publishes, and nothing made the first follow the second. Measured on the served file at 16:09:55Z: 445 of
         # 806 rows had an empty `channel_ar`, and 1 of them had a channel named in `channels` - so this derivation

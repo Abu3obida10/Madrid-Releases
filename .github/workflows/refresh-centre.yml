@@ -375,6 +375,15 @@ jobs:
             # from 23:26:37Z: that file was the only dirty path, and the lane regenerates it on every build.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if [ -e pipeline/ys_past_layer.json ]; then git add pipeline/ys_past_layer.json; fi
+            # 2026-12-15 (parent 15:14 Cairo): the content guard refused the push with
+            # `this commit removes 142 key(s) that origin/main carries, in 6 file(s)`, and all six belong to other
+            # lanes: match_details/* (four documents), match_satellite_verified.json and pipeline/ys_past_layer.json.
+            # This lane rebuilds them on a base older than their owner's last write, so the copy it stages is a stale
+            # one and the guard reads it as a deletion of published work - which it is. The guard stays exactly as it
+            # is; the files it named stop being staged, and are put back to the committed copy here so the tree this
+            # lane pushes carries only what this lane publishes (the same shape match-channels-file.yml uses for
+            # match_channels.json and state.json). The details lane and the satellite lane write their own files.
+            git restore --source=HEAD --staged --worktree -- match_details match_satellite_verified.json pipeline/ys_past_layer.json || true
             # 2026-12-10 (parent): the build writes these two and nothing staged them, so `push.sh` refused every
             # attempt on a dirty tree and the centre did not publish for three hours - run 1529 at 13:03:56Z was
             # the last success, 16 failures and 19 cancellations followed, and match_center.json stayed at

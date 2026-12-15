@@ -6,8 +6,10 @@ name: live-lane-mirror
 # Every 5 min: copy the worker's live lane into live_ticks.json and the status/minute/score fields of match_live.json.
 # GitHub cron can drift by several minutes; the app polls the worker itself for moment-by-moment results.
 on:
-  schedule:
-    - cron: '*/5 * * * *'
+  # 2026-12-15 (parent 16:39 Cairo): the `*/5` cron is gone. The dispatcher in the worker already fires this lane on
+  # DSP_PLAN (900 s), it reads the plan, and it is the only thing that knows how long the lane takes. Two triggers
+  # meant two runs of a lane that needs 315-389 s inside a 300 s slot: measured today, run 49563426818 lived 315 s and
+  # was cancelled, run 49562805835 finished `failure` after 389 s, and the longest successful run measured 739 s.
   workflow_dispatch:
 concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
@@ -36,7 +38,10 @@ jobs:
       group: push-main
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 2026-12-15 (parent 16:39 Cairo): 5 minutes is 300 s and the lane's own measured runs are 315 s (cancelled),
+    # 389 s (failed) and 739 s (the longest success). A job killed at its own limit reports `cancelled`, which is what
+    # 34 of the last 40 runs said. 15 minutes leaves the longest measured run 161 s of room.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests

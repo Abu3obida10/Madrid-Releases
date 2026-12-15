@@ -116,6 +116,15 @@ async function runInFlight(env, wf, maxAgeMin) {
   }
   return null;
 }
+// 2026-12-15 (parent 22:28 Cairo): the rule, above the one function every caller goes through.
+//
+// A watchdog that fires while its own rescue is still running is not a watchdog, it is the failure.
+// If the watchdog finds a run working, its job is done - the thing it guards is being repaired right now.
+//
+// Every path below checks runInFlight() first: the cron list (dueAt), the centre's stale branch, and the
+// channels lane's stale branch. The centre branch did not, and that is the loop that froze the centre all
+// evening: stale file -> dispatch -> the new run replaces the queued one -> the centre never finishes ->
+// the file stays stale -> dispatch again in five minutes.
 async function dispatchOne(env, wf, source) {
   const at = new Date().toISOString();
   if (!env.GITHUB_PAT) return { ok: false, workflow: wf, source, at, error: 'no GITHUB_PAT secret' };

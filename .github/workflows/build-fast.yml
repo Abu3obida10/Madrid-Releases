@@ -179,6 +179,35 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
 
+      # The player screen is the one screen the owner sees that no test opened: EveryScreenOpensTest
+      # renders twelve and none of them is TvPlayerScreen. This runs the test that composes it and
+      # saves the frame, so a change to the player is judged on pixels like every other screen.
+      # A skip here is a written one (Assume, with the reason), never a silent pass.
+      - name: the player screen opens and draws itself
+        id: player
+        if: always() && steps.compile.outcome == 'success'
+        run: |
+          cd src
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*TvPlayerFrameTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/player.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the player screen"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "TvPlayerFrameTest|Assumption|skipped|FAILED" /tmp/player.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
       # The frame this run drew, before anything is signed or sent. A visual change is judged
       # on the pixels, not on a number in a report.
       - name: the frame this build drew

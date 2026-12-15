@@ -174,9 +174,9 @@ def restore_banned_source_urls(doc):
     names a page is left alone; a value with no host or no path to rebuild from is counted and left as it is, so the
     build can say how many it could not restore instead of inventing one.
 
-    Returns {'restored': n, 'kept': n, 'unrestorable': n}.
+    Returns {'restored': n, 'kept': n, 'unrestorable': n, 'placeholder_removed': n}.
     """
-    out = {'restored': 0, 'kept': 0, 'unrestorable': 0}
+    out = {'restored': 0, 'kept': 0, 'unrestorable': 0, 'placeholder_removed': 0}
 
     def url_for(node):
         # 2026-12-13 (parent): only a value that is already a URL is put back. 601 rows carried
@@ -206,9 +206,19 @@ def restore_banned_source_urls(doc):
                     for k in BANNED_RESIDUE:
                         node.pop(k, None)
                 else:
-                    # Nothing to restore from: the row keeps the placeholder AND the record of why, so a reader sees
-                    # a value that is missing on purpose rather than a value that was quietly invented.
+                    # Owner 2026-12-15 11:40 Cairo (parent): nothing to restore from - 601 rows carried
+                    # `value_source_banned_was = not_permitted_source`, the placeholder recorded as if it were the
+                    # value that was removed, so no URL can be rebuilt. The residue goes anyway: it is a claim about
+                    # a rule that no longer exists, and a published file that says "this came from a banned host"
+                    # tells the screen a source is forbidden when the user has authorised every source.
                     out['unrestorable'] += 1
+                    for k in BANNED_RESIDUE:
+                        node.pop(k, None)
+            # the placeholder itself, wherever it stands: a field whose whole value is `not_permitted_source` is a
+            # value that was removed for a rule nobody holds any more. It is deleted, not published as a word.
+            for k in [k for k, v in list(node.items()) if isinstance(v, str) and v.strip() == NOT_PERMITTED_SOURCE]:
+                node.pop(k, None)
+                out['placeholder_removed'] = out.get('placeholder_removed', 0) + 1
             for v in list(node.values()):
                 walk(v)
         elif isinstance(node, list):

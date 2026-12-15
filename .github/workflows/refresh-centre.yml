@@ -222,7 +222,14 @@ jobs:
           # the build that already exists; the build only runs again when there is nothing to re-commit.
           SKIP_BUILD=0
           OURS=''
-          for i in 1 2 3; do
+          # 2026-12-15 (parent 21:55 Cairo): TWO attempts, and each one rebuilds. The 2026-12-14 decision below
+          # ("الـpush يرفض -> أعد الكوميت بس، مش البناء") is REVERSED here, on the parent's instruction: re-committing a
+          # build made on an older tree publishes stale data under a fresh commit, which is worse than failing. The
+          # timing problem that decision was solving - the step being killed with the build uncommitted - is handled
+          # by the commit that already exists at `$OURS` before any push, not by reusing the build.
+          # Measured on the way to this: run #3497 rebuilt nothing, re-committed 95 rows against a main that carried
+          # 97, and the content guard refused it three times - 671 s spent, nothing published.
+          for i in 1 2; do
             if [ "$i" -gt 1 ]; then sleep 5; fi
             git fetch -q origin main && git reset -q --hard origin/main
             if [ "$SKIP_BUILD" = "1" ]; then
@@ -451,19 +458,23 @@ jobs:
                 exit 0
               fi
               echo "::error::CENTRE LANE: origin/main does not carry the bytes this build wrote - this attempt published nothing"
-              echo "push published nothing; keeping this build and re-committing it on the new base"
+              # 2026-12-15 (parent 21:55 Cairo): REBUILD, do not re-commit. A build made on the old tree is the thing
+              # the content guard refused; re-committing it onto the new tip asks the same guard the same question.
+              echo "push published nothing; rebuilding from the new tip instead of re-committing the old build"
               OURS=$(git rev-parse HEAD)
-              SKIP_BUILD=1
+              SKIP_BUILD=0
               sleep 5
               continue
             fi
-            echo "push raced; keeping this build and re-committing it on the new base"
+            # 2026-12-15 (parent 21:55 Cairo): REBUILD after the rebase, do not re-commit. The next attempt resets to
+            # the new tip and runs the build again, so the file that goes out was built from the tree it is pushed to.
+            echo "push raced; rebuilding from the new tip instead of re-committing the old build"
             echo "   the remote said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
             OURS=$(git rev-parse HEAD)
-            SKIP_BUILD=1
+            SKIP_BUILD=0
             sleep 5
           done
-          echo "::error::centre could not push after 3 attempts (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          echo "::error::centre could not push after 2 attempts, each rebuilt on the new tip (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1
 
       - name: A build that stopped on a new derived field commits the record, so the next run publishes

@@ -116,11 +116,18 @@ jobs:
             python3 scripts/write_match_scorers_status.py --write --step "refresh" \
               --reason-file "$RUNNER_TEMP/ms_reason.txt" || exit 1
           fi
-          if git diff --quiet -- health/match_scorers_status.json; then
+          # 2026-12-15 (parent 22:09 Cairo): this check was `git diff --quiet` BEFORE `git add`, and `git diff` does
+          # not see a file that is not tracked yet. So on the first run that ever wrote this record the step printed
+          # "unchanged" and exited 0 without committing - measured on run #83 (created 18:30:06Z): step 3 failed,
+          # step 4 "The scorers lane says when it looked and why it failed" reported success, and
+          # health/match_scorers_status.json was still absent from main afterwards (404 on raw, unknown_file on both
+          # worker routes). The step has been a no-op on every run since it landed. Stage first, then compare the
+          # index: that sees a new file.
+          git add -- health/match_scorers_status.json
+          if git diff --cached --quiet -- health/match_scorers_status.json; then
             echo "scorers status: unchanged"
             exit 0
           fi
-          git add -- health/match_scorers_status.json
           git commit -q -m "scorers: what this run did, and why it failed if it did"
           for i in 1 2 3; do
             if git fetch -q origin main && git reset -q --hard origin/main && \

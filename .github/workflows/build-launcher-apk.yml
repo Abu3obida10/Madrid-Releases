@@ -108,31 +108,45 @@ jobs:
             exit 1
           fi
 
-      # The cap is the point: the suite took 5m22s with the feeds missing and 17 minutes and
-      # still counting with them present, and the APK must not wait behind it. At 18 minutes the
-      # step is killed, continue-on-error keeps the job alive, and the build runs on.
-      - name: unit tests (reported, never blocking the apk)
-        continue-on-error: true
-        timeout-minutes: 6
+      # The verdict is the gate. A run that reports tests=0 is never green, and neither is a
+      # suite with failures or errors. The cap is measured, not guessed: 550O started 652 of
+      # 1441 tests in its first 6 minutes (~1.8 tests a second, still progressing when the old
+      # 6-minute cap killed it), and this suite with the feeds present was still running at 17
+      # minutes before any cap existed - so 25 minutes, with the job's own 60-minute ceiling
+      # above it. The APK still builds and publishes when the suite is red (the assemble step
+      # runs with if: always()), so a red suite blocks the signal, not the delivery.
+      - name: unit tests (the verdict is the gate)
+        id: suite
+        timeout-minutes: 25
         run: |
           cd src
+          set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" || true
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+          gradle_rc=$?
+          set -e
+          echo "gradle exit: $gradle_rc"
           echo "=== tests/failures ==="
-          python3 - <<'PY' || echo "no xml"
+          python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           t=f=e=s=0
-          for p in glob.glob('launcher/build/test-results/**/*.xml', recursive=True):
+          paths = glob.glob('launcher/build/test-results/**/*.xml', recursive=True)
+          for p in paths:
               r=ET.parse(p).getroot()
               t+=int(r.get('tests',0)); f+=int(r.get('failures',0))
               e+=int(r.get('errors',0)); s+=int(r.get('skipped',0))
-          print(f"tests={t} failures={f} errors={e} skipped={s} xml_files={len(glob.glob('launcher/build/test-results/**/*.xml', recursive=True))}")
-          if t==0: raise SystemExit("ZERO TESTS PARSED - the glob is wrong")
+          print(f"tests={t} failures={f} errors={e} skipped={s} xml_files={len(paths)}")
+          if t==0:
+              raise SystemExit("ZERO TESTS PARSED - a run with no results is never green")
+          if f>0 or e>0:
+              raise SystemExit(f"RED SUITE: {f} failures and {e} errors out of {t} tests")
           PY
       - name: assembleRelease, unsigned
         id: build
+        # A red suite must not stop the APK: the verdict fails the run, the build still ships.
+        if: always()
         run: |
           set -o pipefail
           cd src

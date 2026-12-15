@@ -50,6 +50,11 @@ SEARCH_URL = YSS + '/search'
 CHAMP_URL = YSS + '/championship/%s'
 
 REQUEST_PAUSE = 1.0  # seconds between site requests; this walk is a guest on someone else's site
+# 2026-12-15 (parent 15:35 Cairo): run 49545936931 printed one `refused:` line at 13:01:10Z and then nothing at all
+# until 13:21:38Z - 1228 seconds inside this walk. The step was working (23-35 minutes is what it takes: 62 s
+# between GETs over ~21 pages), but a log that is silent for twenty minutes cannot tell a slow walk from a hung
+# one, and the person reading it has to guess. One line a minute, with how far it got and what it last refused.
+PROGRESS_EVERY_S = 60.0
 
 # ---------------------------------------------------------------- normalisation and name matching
 
@@ -455,11 +460,52 @@ def resolve_fixture(site: Site, cand: Candidate) -> tuple[Optional[dict], Option
                                source=dict(cand.source, resolution=_res))), None
 
 
-def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+class Progress:
+    """Where the walk is, once a minute, so a long walk is not indistinguishable from a hung one.
+
+    `total` is the number of candidates the walk was handed, `done` how many it has resolved. The line names the
+    last refusal so a run that is refusing every row says so while it is still running, not only at the end.
+    """
+
+    def __init__(self, total: int, every: float = PROGRESS_EVERY_S, clock=None, out=None):
+        self.total = int(total)
+        self.every = float(every)
+        self.clock = clock or time.monotonic
+        self.out = out if out is not None else sys.stderr
+        self.started = self.clock()
+        self.last = self.started
+        self.done = 0
+        self.refused = 0
+        self.last_refused: Optional[str] = None
+
+    def tick(self, refused_reason: Optional[str] = None) -> None:
+        self.done += 1
+        if refused_reason:
+            self.refused += 1
+            self.last_refused = refused_reason
+        now = self.clock()
+        if now - self.last >= self.every:
+            self.last = now
+            self._line('walking')
+
+    def finish(self) -> None:
+        self._line('walk finished')
+
+    def _line(self, word: str) -> None:
+        print('%s: %d of %d \u00b7 %ds elapsed \u00b7 refused %d \u00b7 last refused: %s'
+              % (word, self.done, self.total, int(self.clock() - self.started), self.refused,
+                 self.last_refused or 'none'), file=self.out, flush=True)
+
+
+def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict],
+         progress: Optional[Progress] = None) -> tuple[list[dict], list[dict], list[dict]]:
     refused, new_rows = [], []
+    candidates = list(candidates)
+    prog = progress if progress is not None else Progress(len(candidates))
     existing_keys = {r.get('match_key') for r in existing}
     for cand in candidates:
         row, reason = resolve_fixture(site, cand)
+        prog.tick(reason)
         if row is None:
             refused.append(dict(date=cand.date, home=cand.home_ar, away=cand.away_ar,
                                 competition=cand.competition_ar, reason=reason))
@@ -470,6 +516,7 @@ def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict]) -> t
             continue
         existing_keys.add(row['match_key'])
         new_rows.append(row)
+    prog.finish()
     rows_out, appended, skipped = merge_append_only(existing, new_rows, refused)
     return rows_out, appended, refused
 

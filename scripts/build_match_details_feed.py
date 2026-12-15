@@ -34,6 +34,7 @@ import name_script
 from read_ys_match_pages import row_named_match_id, url_names_match
 import player_names_rule as names_guard  # noqa: E402  the name map, asked before a name is left Latin
 import person_name  # noqa: E402  one matcher for a person's name, shared with the centre lane
+import referee_names_ar  # noqa: E402  the Arabic referee name and a written reason when there is none
 import difflib
 import calendar
 import datetime
@@ -516,6 +517,10 @@ def fill_from_365(doc, game, game_id, restate=False):
                                              'no Arabic name is invented')
         if prov:
             blk['provenance'] = prov
+        # 2026-12-15 10:34 Cairo (parent): the same official this read just looked at is the Arabic name the row was
+        # missing and the Latin spelling a publishable source can carry (`nameForURL`). One rule, one test, and it
+        # writes the reason when neither field yields an Arabic name.
+        referee_names_ar.settle(doc, offs[0], url, read)
         absent.pop('referee', None)
         if isinstance(doc.get('absent_dropped'), dict):
             doc['absent_dropped'].pop('referee', None)
@@ -11271,6 +11276,11 @@ def main():
         stale_absent_dropped(doc, doc.get('absent'))
         drop_build_mark_reasons(doc)
         state_a_reason_where_none_was_written(doc)
+        # 2026-12-15 10:34 Cairo (parent): a block holding a Latin name off a host this build may not publish is not
+        # empty, so the pass above skips it, and the referee pass only speaks when it finds something. The index then
+        # counted 118 referee blocks `missing` with "no written reason". The block says which of the three facts is
+        # true before the coverage map is computed from it.
+        referee_names_ar.state_the_block(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # A proven id earns the row a read, but a read that comes back with nothing at
         # all does not put an entry in the index. The index's population is the fixtures something has been read

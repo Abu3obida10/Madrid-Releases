@@ -30,6 +30,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # Owner 2026-12-15 (parent 14:54 Cairo): the suite was red five days running (2026-12-10 to 2026-12-14, the
+      # newest with `FAILED: 49 failure(s) not in scripts/known_failures.txt`), and one of the reasons was the
+      # environment, not the tree: no workflow installed pytest, so scripts/run_tests.py installed its own stand-in,
+      # and the stand-in covers `pytest.raises` only. tests/test_a_restore_that_publishes_nothing_is_not_a_success.py
+      # line 44 uses `@pytest.fixture()`, so on a runner without pytest that module could not be imported at all and
+      # every test in it ran nowhere - the run said `pytest.fixture is not available` and the suite stopped there.
+      # Installing pytest is the fix the gate's own design asks for ("When pytest is installed it is used as it is");
+      # the stand-in stays as the fallback for an environment that has no network.
+      - name: pytest, so the suite runs the real thing
+        run: python3 -m pip install --quiet pytest
+
       - name: The whole suite
         run: python3 scripts/run_tests.py
       - name: The tree is where it was when the suite started

@@ -72,7 +72,8 @@ def test_the_meta_record_names_the_bytes_and_keeps_what_it_replaced():
     assert new['bytes'] == len(stamped)
     assert new['build'] == build and new['etag'] == 'etag-123'
     assert [m['name'] for m in new['modules']] == ['parse.js', 'worker.js']
-    assert new['modules'][1]['sha256'] == hashlib.sha256(dict(S.split_parts(stamped)[1])['worker.js']).hexdigest()
+    assert new['modules'][1]['sha256'] == hashlib.sha256(
+        dict(S.split_parts(stamped)[1])['worker.js'].rstrip(b'\r\n')).hexdigest()
     assert new['superseded'][0] == {'sha256': 'a' * 64, 'bytes': 1, 'build': 'old', 'recorded_at_utc': '2026-12-14T00:17:44Z'}
 
 
@@ -88,3 +89,13 @@ def test_the_committed_payload_carries_a_code_that_matches_its_build():
     parts = build.split('#')
     assert code == parts[1], 'BUILD %s names code %s but BUILD_CODE is %s' % (build, parts[1], code)
     assert code == S.build_code(worker), 'BUILD_CODE %s is not the fingerprint of the module it is stamped on' % code
+
+
+def test_a_module_that_ends_with_a_blank_line_hashes_like_the_payload_test_hashes_it():
+    """goals_merge.js came out 9305bcae in the meta while the payload held b85e9f30: one trailing blank line."""
+    raw = body(WORKER, extra=b'// parse.js\nexport const a = 1;\n\n')
+    parts = S.split_parts(raw)[1]
+    got = {m['name']: m['sha256'] for m in S.module_hashes(parts)}
+    parse = dict(parts)['parse.js']
+    assert got['parse.js'] == hashlib.sha256(parse.rstrip(b'\r\n')).hexdigest()
+    assert got['parse.js'] != hashlib.sha256(parse).hexdigest(), 'the trailing blank line must not reach the hash'

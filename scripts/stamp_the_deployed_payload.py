@@ -94,7 +94,13 @@ def stamp(raw: bytes, build_ts: str, slug: str):
 
 
 def module_hashes(parts):
-    return [{'name': n, 'sha256': hashlib.sha256(b).hexdigest()} for n, b in parts if n != 'metadata']
+    """The hash the payload test computes: the part body with every trailing CR/LF removed.
+
+    A module whose body ends with a blank line hashes differently under a one-newline strip, and that is exactly how
+    `goals_merge.js` came out as 9305bcae in the meta while the payload held b85e9f30 (parent, 2026-12-15 16:47). The
+    rule is the one `worker/madrid-live.meta.json` documents in `module_hash_rule`, so both sides strip the same way.
+    """
+    return [{'name': n, 'sha256': hashlib.sha256(b.rstrip(b'\r\n')).hexdigest()} for n, b in parts if n != 'metadata']
 
 
 def record_meta(meta: dict, raw: bytes, build: str, etag: str, taken_at_utc: str) -> dict:
@@ -124,11 +130,26 @@ def main(argv=None):
     ap.add_argument('--build-ts')
     ap.add_argument('--slug')
     ap.add_argument('--record-meta', action='store_true')
+    ap.add_argument('--refresh-modules', action='store_true')
     ap.add_argument('--meta')
     ap.add_argument('--etag')
     ap.add_argument('--taken-at-utc')
     a = ap.parse_args(argv)
     raw = open(a.payload, 'rb').read()
+
+    if a.refresh_modules:
+        if not a.meta:
+            raise SystemExit('--refresh-modules needs --meta')
+        _b, parts = split_parts(raw)
+        meta = json.load(open(a.meta))
+        before = {m['name']: m['sha256'] for m in meta.get('modules') or []}
+        meta['modules'] = module_hashes(parts)
+        open(a.meta, 'w').write(json.dumps(meta, indent=2, ensure_ascii=False) + '\n')
+        for m in meta['modules']:
+            if before.get(m['name']) != m['sha256']:
+                print('module %s: %s -> %s' % (m['name'], (before.get(m['name']) or 'absent')[:12], m['sha256'][:12]))
+        print('modules refreshed: %d, changed %d' % (len(meta['modules']), sum(1 for m in meta['modules'] if before.get(m['name']) != m['sha256'])))
+        return 0
 
     if a.record_meta:
         if not (a.meta and a.etag and a.taken_at_utc):

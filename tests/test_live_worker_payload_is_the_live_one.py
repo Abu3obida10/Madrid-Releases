@@ -149,9 +149,12 @@ class TheCommittedPayloadIsStillWhatTheWorkerRuns(unittest.TestCase):
         running = live_payload()
         if running is None:
             self.skipTest('no Cloudflare API token on this box: the live worker was not compared')
+        # 2026-12-15 (parent 16:47 Cairo): `metadata` is the upload's form field, not a module - the API hands back the
+        # modules alone, so comparing the two sets could only ever pass where the token is missing and the test skips.
+        # The modules are what this test claims to compare, and they are what it compares now.
         with open(WORKER, 'rb') as fh:
-            committed = dict(parts(fh.read()))
-        live = dict(parts(running))
+            committed = {n: h for n, h in parts(fh.read()) if n != 'metadata'}
+        live = {n: h for n, h in parts(running) if n != 'metadata'}
         self.assertEqual(sorted(committed), sorted(live), 'the live worker carries a different set of modules')
         for name in sorted(committed):
             self.assertEqual(committed[name], live[name],

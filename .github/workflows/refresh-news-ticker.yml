@@ -38,7 +38,24 @@ concurrency:
 permissions:
   contents: write
 jobs:
+  # 2026-12-15 (parent 14:18 Cairo): the trigger cannot be removed - `schedule` runs total 120 all time and the
+  # newest is 2026-12-14T20:05:46Z, so the cron has not fired in sixteen hours while `workflow_run` carries 2500
+  # runs - and the mirror completes every 60-90 seconds, so 39 runs landed in the hour to 12:15Z (21 cancelled, 9
+  # success, 7 failure). This job answers "is the file younger than ten minutes" in about twenty seconds and lets the
+  # real job skip; the number it is judged by is runs per hour falling from 39 towards 6.
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        name: Is the ticker due?
+        run: python3 scripts/news_ticker_due.py --file news.json --min-age-minutes 10
   ticker:
+    needs: due
+    if: needs.due.outputs.due == 'true'
     # 2026-12-15 (parent 14:17): this lane was the only one of eleven without the push queue, and it paid for it:
     # seven runs between 11:35Z and 12:11Z failed in `State, check, commit, push` after the build and the tests
     # succeeded, with the content guard reporting `no content origin/main carries is missing from this commit` on the

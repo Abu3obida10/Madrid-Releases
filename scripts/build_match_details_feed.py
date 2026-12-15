@@ -2856,6 +2856,34 @@ def strip_generated_names(doc):
     return counts
 
 
+def a_carried_row_takes_the_reason_its_document_states(row):
+    """A carried index entry copies the last published row, so a reason the document has since written never arrived.
+
+    Owner 2026-12-15 10:34 Cairo (parent): 118 referee blocks were counted `missing` with "no written reason" on the
+    served index while the per-match files behind them already said `not_published`. A carried row is never rebuilt,
+    so the copy it makes of the previous index entry is the only `absent` map it ever has. It reads the reason its
+    own document states and takes that one field; nothing else on the carried row moves.
+
+    A document that says nothing leaves the row exactly as it was - this fills a blank, it does not invent one.
+    """
+    if not isinstance(row, dict):
+        return {}
+    absent = row.get('absent') if isinstance(row.get('absent'), dict) else {}
+    if str(absent.get('referee') or '').strip():
+        return {}
+    path = str(row.get('file') or '')
+    if not path:
+        return {}
+    full = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    try:
+        with open(full, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    stated = str(((doc.get('absent') or {}).get('referee')) or '').strip()
+    return {'referee': stated} if stated else {}
+
+
 def carry_forward(prev_index, index_rows, prev_updated_at=None):
     """No entry that already exists is removed by a rebuild.
 
@@ -2881,6 +2909,9 @@ def carry_forward(prev_index, index_rows, prev_updated_at=None):
             if _want:
                 row[_field + '_renamed_from'] = row[_field]
                 row[_field] = _want
+        _stated = a_carried_row_takes_the_reason_its_document_states(row)
+        if _stated:
+            row['absent'] = dict(row.get('absent') or {}, **_stated)
         index_rows[mk] = carry_mark.mark(row, INDEX, prev_updated_at)
     return carried
 

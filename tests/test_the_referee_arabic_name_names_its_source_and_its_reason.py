@@ -107,6 +107,44 @@ class TheRefereeNameComesFromTheSourceThatStatesIt(unittest.TestCase):
         self.assertIsNone(fields['name_ar'])
         self.assertEqual(fields['name_latin'], 'Victor Manuel Rivas')
 
+class ACarriedRowTakesTheReasonItsDocumentStates(unittest.TestCase):
+    """A carried index entry is a copy of the last published row, so it kept `absent.referee: null` for good.
+
+    Owner 2026-12-15 10:34 Cairo (parent): 118 referee blocks were counted `missing` with "no written reason" on the
+    served index while the documents behind them already said `not_published`.
+    """
+
+    def setUp(self):
+        import build_match_details_feed as b
+        self.b = b
+
+    def test_a_blank_is_filled_from_the_document(self):
+        import json as _json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'a.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                _json.dump({'absent': {'referee': 'not_published'}}, f)
+            row = {'file': path, 'absent': {'referee': None}}
+            got = self.b.a_carried_row_takes_the_reason_its_document_states(row)
+        self.assertEqual(got, {'referee': 'not_published'})
+
+    def test_a_row_that_already_states_a_reason_is_left_alone(self):
+        got = self.b.a_carried_row_takes_the_reason_its_document_states(
+            {'file': 'no/such/file.json', 'absent': {'referee': 'source_not_read'}})
+        self.assertEqual(got, {})
+
+    def test_a_document_that_says_nothing_does_not_invent_one(self):
+        import json as _json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'b.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                _json.dump({'absent': {}}, f)
+            got = self.b.a_carried_row_takes_the_reason_its_document_states({'file': path, 'absent': {}})
+        self.assertEqual(got, {})
+
+
 
 if __name__ == '__main__':
     unittest.main()

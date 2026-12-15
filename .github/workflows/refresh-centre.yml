@@ -188,7 +188,9 @@ jobs:
       # edge-cached, and a guard reading the cache stays green on a stale copy.
       - name: The worker's own clock says this lane is not late
         if: always()
-        run: python3 scripts/centre_lane_is_not_late.py --url "https://madrid-live.mostafahassan1582000.workers.dev/debug?cb=$RANDOM$RANDOM"
+        # Owner 2026-12-15 (parent 18:47 Cairo): records its verdict and does not fail here. A late lane used to skip
+        # the rebuild step below and stay late; the step at the end of the job decides on what this run published.
+        run: python3 scripts/centre_lane_is_not_late.py --record "$RUNNER_TEMP/centre_lane_verdict.json" --url "https://madrid-live.mostafahassan1582000.workers.dev/debug?cb=$RANDOM$RANDOM"
 
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         # Parent 2026-12-13: this step hung for two hours with the job's own `timeout-minutes: 15` never firing,
@@ -489,3 +491,10 @@ jobs:
           done
           echo "::error::derived_fields: could not commit the record after 3 attempts"
           exit 1
+
+      - name: The lane that was late has to have published, or this run says so
+        # Owner 2026-12-15 (parent 18:47 Cairo): the decision moves to the end of the run, where the answer exists.
+        if: always()
+        # The verdict lives in $RUNNER_TEMP because the rebuild step resets the tree (`git reset --hard origin/main`)
+        # and would delete a file written inside it.
+        run: python3 scripts/centre_lane_recovered.py --verdict "$RUNNER_TEMP/centre_lane_verdict.json" --file match_center.json

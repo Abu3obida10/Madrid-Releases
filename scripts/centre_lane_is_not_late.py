@@ -17,6 +17,7 @@ Two decisions are in the code, both stated here because they are the load-bearin
 stay green on a stale copy, which is worse than no guard.
 """
 import argparse
+import io
 import json
 import sys
 import urllib.request
@@ -37,6 +38,12 @@ def main(argv=None):
     ap.add_argument('--url', default=None, help='the worker /debug URL, with a cache-buster')
     ap.add_argument('--file', default=None, help='a saved /debug document instead of a fetch')
     ap.add_argument('--own', default=OWN)
+    ap.add_argument('--record', default=None,
+                    help='write the verdict to this file and exit 0; a later step decides whether the lane came back. '
+                         'Owner 2026-12-15 (parent 18:47 Cairo): this guard sat before the rebuild and returned 1 when '
+                         'the lane was late, so the rebuild was skipped and the lane could never recover - late, refuse, '
+                         'later. Recording keeps the measurement and hands the failing to the step that knows whether '
+                         'the run published.')
     a = ap.parse_args(argv)
 
     if a.file:
@@ -64,7 +71,20 @@ def main(argv=None):
 
     print('lane_ages read at %s: %d lane(s), %d late, own %s is %s (%s h of %s)'
           % (at, len(lanes), len(late), a.own, own.get('state'), own.get('hours'), own.get('max_h')))
-    if str(own.get('state')).upper() == 'LATE':
+    late_now = str(own.get('state')).upper() == 'LATE'
+    if a.record:
+        verdict = {'at': at, 'file': a.own, 'stamp': own.get('stamp'), 'state': own.get('state'),
+                   'hours': own.get('hours'), 'max_h': own.get('max_h'), 'late': late_now,
+                   'recorded_at': __import__('datetime').datetime.now(
+                       __import__('datetime').timezone.utc).isoformat().replace('+00:00', 'Z')}
+        with io.open(a.record, 'w', encoding='utf-8') as fh:
+            json.dump(verdict, fh, ensure_ascii=False, indent=1)
+            fh.write('\n')
+        if late_now:
+            print('::warning::CENTRE LANE: %s is %s h old against a %s h ceiling - recorded, the rebuild still runs'
+                  % (a.own, own.get('hours'), own.get('max_h')))
+        return 0
+    if late_now:
         print('::error::CENTRE LANE: %s is %s h old against a %s h ceiling - the file the app reads is late'
               % (a.own, own.get('hours'), own.get('max_h')))
         return 1

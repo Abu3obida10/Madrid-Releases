@@ -58,6 +58,37 @@ def row_finished(row):
 
 ROW_LISTS = ('channels', 'matches', 'rows', 'items', 'entries')
 IDENTITY = ('channel_id', 'match_key', 'id', 'key', 'name')
+# 2026-12-15 (parent 21:55 Cairo): "a guard that says 'row 95' is not a guard - that is a number nobody can act
+# on." pipeline/elgoal_weekly.json carries none of IDENTITY: its rows are date, cairo_time, competition_ar, home_ar,
+# away_ar. So every loss in it was reported as `row#95`, and the run that lost 97 -> 95 could not name the fixture
+# it dropped. A composite of the row's own natural keys is still the row's identity - it is not invented, and it is
+# stable across a rebuild, which `row#<index>` is not: the same index is a different fixture as soon as one row
+# leaves the list.
+NATURAL_IDENTITY = ('date', 'cairo_time', 'kickoff_utc', 'home_ar', 'away_ar', 'home', 'away')
+
+
+def row_identity(row, index):
+    """The row's own name, in the order that is stable across a rebuild.
+
+    An explicit identity field first; then the natural keys that name the fixture; then, only when the row carries
+    nothing that names it, its position - and the position is labelled as a position so a reader knows the guard
+    could not name it.
+    """
+    if not isinstance(row, dict):
+        return 'row#%d' % index
+    for field in IDENTITY:
+        if row.get(field):
+            return '%s=%s' % (field, row[field])
+    parts = []
+    for field in NATURAL_IDENTITY:
+        value = row.get(field)
+        if value not in (None, ''):
+            if isinstance(value, (list, tuple)):
+                value = '-'.join(str(v) for v in value)
+            parts.append('%s=%s' % (field, value))
+    if len(parts) >= 2:
+        return '|'.join(parts)
+    return 'row#%d (no identity field and no natural key)' % index
 
 
 def git(*args, **kw):
@@ -75,12 +106,7 @@ def rows_of(doc):
             for i, row in enumerate(rows):
                 if not isinstance(row, dict):
                     continue
-                ident = None
-                for f in IDENTITY:
-                    if row.get(f):
-                        ident = '%s=%s' % (f, row[f])
-                        break
-                out.setdefault(ident or 'row#%d' % i, row)
+                out.setdefault(row_identity(row, i), row)
             return key, out
     return None, None
 

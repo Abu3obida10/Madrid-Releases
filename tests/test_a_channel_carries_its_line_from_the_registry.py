@@ -108,10 +108,19 @@ class TheBlock(unittest.TestCase):
         self.assertNotIn('tuning_absent', block)
 
     def test_a_channel_with_no_line_publishes_null_and_the_reason(self):
-        block = feed.channel_block(self.rec(channel_ar='شاهد', channel_primary='شاهد',
+        block = feed.channel_block(self.rec(channel_ar='اسم مش في السجل', channel_primary='اسم مش في السجل',
                                             channel_alt='MBC ACTION'), '2026-12-10T11:43:41Z')
         self.assertIsNone(block['tuning'])
         self.assertEqual(block['tuning_absent'], 'no_key_in_the_registry')
+
+    def test_a_channel_in_the_registry_with_no_line_says_so(self):
+        # 2026-12-15: «شاهد» reaches the registry as an alias of `shahid` and that row carries no line yet, so the
+        # reason the card publishes is the registry's own state, not a missing key. The test above keeps the
+        # missing-key case with a name the registry really does not carry.
+        block = feed.channel_block(self.rec(channel_ar='شاهد', channel_primary='شاهد',
+                                            channel_alt='MBC ACTION'), '2026-12-10T11:43:41Z')
+        self.assertIsNone(block['tuning'])
+        self.assertEqual(block['tuning_absent'], 'in_the_registry_with_no_line')
 
     def test_the_alt_is_not_used_even_when_it_resolves(self):
         # the row states a station the registry does not carry, and an alt that does: the line stays null,

@@ -127,8 +127,25 @@ jobs:
       # minutes before any cap existed - so 25 minutes, with the job's own 60-minute ceiling
       # above it. The APK still builds and publishes when the suite is red (the assemble step
       # runs with if: always()), so a red suite blocks the signal, not the delivery.
+      # The suite is 26 minutes and it compiles everything on the way in, so a compile error
+      # surfaced at minute 26 of the run that had nothing else to do (run #100: one dangling
+      # .build() in IptvPlayerActivity.kt). This step is the same compilation, alone, before
+      # anything else: a red tree stops here in seconds.
+      - name: compile the tree before anything else
+        run: |
+          cd src
+          gradle :launcher:compileDebugKotlin --no-daemon --console=plain \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      # Warming is an optimisation, not a condition: when all four jars answered nothing
+      # after five tries (run #100, repo1.maven.org), this step failed and the suite was
+      # skipped - 26 minutes of tests thrown away for a download. Gradle fetches the jars at
+      # run time if they are not here; the log says so, so a run that paid that cost is known.
       - name: warm the Robolectric runtime jars before the tests
         if: always()
+        continue-on-error: true
         run: |
           set -u
           warm() {

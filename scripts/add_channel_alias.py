@@ -56,6 +56,28 @@ def add(doc, channel_id, alias):
             'names_before': before.get('names'), 'names_after': (doc.get('counts') or {}).get('names')}
 
 
+def remove(doc, channel_id, alias):
+    """Take one spelling off a row and rebuild the index. The undo of `add`, and the repair of a wrong add.
+
+    A spelling the row does not carry is not an error the file should swallow: it comes back in the report as
+    `removed: False` with what the row does carry, so a caller can see the difference between "already gone" and
+    "removed now" without reading the file.
+    """
+    alias = str(alias or '').strip()
+    if not alias:
+        raise ValueError('an empty spelling is not an alias')
+    rows = doc.get('channels') or []
+    row = next((c for c in rows if str(c.get('channel_id') or '').strip() == str(channel_id or '').strip()), None)
+    if row is None:
+        raise KeyError('the registry carries no row with channel_id %r' % channel_id)
+    aliases = list(row.get('aliases_ar') or [])
+    kept = [a for a in aliases if not (isinstance(a, str) and a.strip() == alias)]
+    row['aliases_ar'] = kept
+    normalize.apply(doc)
+    return {'channel_id': row.get('channel_id'), 'alias': alias, 'removed': len(kept) != len(aliases),
+            'aliases_ar': kept, 'resolves_to': _resolves(doc, alias)}
+
+
 def _resolves(doc, name):
     by_key, _conflicts = nk.index(doc.get('channels') or [])
     return by_key.get(nk.key(name))
@@ -64,14 +86,15 @@ def _resolves(doc, name):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--channel', required=True, help='the channel_id the spelling belongs to')
-    ap.add_argument('--alias', required=True, help='the spelling to add, as the source prints it')
+    ap.add_argument('--alias', required=True, help='the spelling to add or remove, as the source prints it')
+    ap.add_argument('--remove', action='store_true', help='take the spelling off the row instead of adding it')
     ap.add_argument('--file', default=DEFAULT_FILE)
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
     with open(a.file, encoding='utf-8') as f:
         doc = json.load(f)
-    report = add(doc, a.channel, a.alias)
+    report = remove(doc, a.channel, a.alias) if a.remove else add(doc, a.channel, a.alias)
     if a.write:
         import feed_stamp  # noqa: PLC0415
         changed, stamp = feed_stamp.save_feed(a.file, doc)
@@ -79,9 +102,14 @@ def main(argv=None):
     if a.json:
         print(json.dumps(report, ensure_ascii=False, indent=1))
     else:
-        print('%s: %r -> %s (resolves to %s)'
-              % (report['channel_id'], report['alias'], 'added' if report['added'] else 'already carried',
-                 report['resolves_to']))
+        if a.remove:
+            print('%s: %r -> %s (resolves to %s)'
+                  % (report['channel_id'], report['alias'],
+                     'removed' if report['removed'] else 'was not on the row', report['resolves_to']))
+        else:
+            print('%s: %r -> %s (resolves to %s)'
+                  % (report['channel_id'], report['alias'], 'added' if report['added'] else 'already carried',
+                     report['resolves_to']))
     return 0
 
 

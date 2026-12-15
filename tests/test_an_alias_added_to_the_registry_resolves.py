@@ -67,6 +67,30 @@ class TheAlias(unittest.TestCase):
             alias_script.add(doc(), 'alkassone', '   ')
 
 
+class TheUndo(unittest.TestCase):
+    def test_a_spelling_is_taken_off_the_row_and_the_index_stops_resolving_it(self):
+        d = doc()
+        alias_script.add(d, 'other', 'قنوات الكأس')
+        self.assertEqual(d['name_index'][nk.key('قنوات الكأس')], 'other')
+        report = alias_script.remove(d, 'other', 'قنوات الكأس')
+        self.assertTrue(report['removed'])
+        self.assertNotIn('قنوات الكأس', d['channels'][1]['aliases_ar'])
+        self.assertNotEqual(d['name_index'].get(nk.key('قنوات الكأس')), 'other')
+
+    def test_removing_a_spelling_the_row_does_not_carry_says_so(self):
+        d = doc()
+        report = alias_script.remove(d, 'other', 'اسم مش موجود')
+        self.assertFalse(report['removed'])
+        self.assertEqual(report['aliases_ar'], [])
+
+    def test_an_id_the_file_does_not_carry_raises_and_writes_nothing(self):
+        d = doc()
+        before = json.dumps(d, sort_keys=True)
+        with self.assertRaises(KeyError):
+            alias_script.remove(d, 'no-such-channel', 'اسم')
+        self.assertEqual(json.dumps(d, sort_keys=True), before)
+
+
 class ThePublishedRegistry(unittest.TestCase):
     def test_the_card_spelling_resolves_to_the_channel_that_carries_the_lines(self):
         with open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8') as f:
@@ -75,6 +99,15 @@ class ThePublishedRegistry(unittest.TestCase):
         self.assertIn('قنوات الكأس', row.get('aliases_ar') or [])
         self.assertEqual(published['name_index'][nk.key('قنوات الكأس')], 'alkassone')
         self.assertTrue(row.get('satellites'), 'the row the spelling resolves to carries no line')
+
+    def test_the_platform_word_belongs_to_the_platform_and_not_to_the_channel_it_was_mistyped_on(self):
+        # 2026-12-15: the «شاهد» alias was added to alkassone by mistake, and a card printing «شاهد» would then have
+        # been given Al Kass's transponder. It belongs on the app row, which carries no line at all.
+        with open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8') as f:
+            published = json.load(f)
+        self.assertEqual(published['name_index'][nk.key('شاهد')], 'shahid')
+        alkass = next(c for c in published['channels'] if c.get('channel_id') == 'alkassone')
+        self.assertNotIn('شاهد', alkass.get('aliases_ar') or [])
 
 
 if __name__ == '__main__':

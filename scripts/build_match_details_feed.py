@@ -12414,6 +12414,17 @@ def main():
             # two and reached the index as `missing` with "no written reason" on 118 rows. It says so here.
             if referee_names_ar.state_the_block(_d):
                 _changed = True
+            # 2026-12-15 11:08 Cairo (parent): the index row holds a reference to `doc['absent']` taken before this
+            # funnel, and several passes rebind that dict rather than write into it - so a reason the document states
+            # was still published as null on the index row. Measured: 118 referee blocks on the 08:59Z index were
+            # `missing` with "no written reason" while their own documents said `not_published`. The row takes the
+            # one field its document states, and only when the row states nothing.
+            _ir = index_rows.get(_d.get('match_key'))
+            if isinstance(_ir, dict):
+                _why = str((_d.get('absent') or {}).get('referee') or '').strip()
+                if _why and not str((_ir.get('absent') or {}).get('referee') or '').strip():
+                    _ir['absent'] = dict(_ir.get('absent') or {}, referee=_why)
+                    _changed = True
             stamp_data_as_of(_d)
             # the last word on a banned source: whatever wrote the value, it does not leave this build published.
             if drop_a_value_whose_only_source_is_banned(_d):

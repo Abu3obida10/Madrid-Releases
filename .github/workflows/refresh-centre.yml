@@ -399,16 +399,23 @@ jobs:
               # up-to-date" and exits 0, and this lane read that as success: run 3036 finished green at 16:46:05
               # having published nothing while the centre stood at 16:36:54 for fourteen minutes. The next attempt
               # re-commits the build onto the new tip; if every attempt ends here, the loop below fails the run.
-              if grep -qi 'Everything up-to-date' /tmp/push.out; then
-                echo "::error::CENTRE LANE: the push reported 'Everything up-to-date' - nothing was published, so this attempt did not deliver the build"
-                echo "push published nothing; keeping this build and re-committing it on the new base"
-                OURS=$(git rev-parse HEAD)
-                SKIP_BUILD=1
-                sleep 5
-                continue
+              # 2026-12-15 (parent 15:03 Cairo): the question is not what git said, it is whether origin/main carries
+              # the bytes this build wrote. "Everything up-to-date" after a push that landed means another lane already
+              # published exactly these bytes - a published build, not a failed one - and the old check failed it and
+              # re-committed the same content, which then said the same thing on every attempt. The reason the check
+              # exists stays: run 3036 finished green at 16:46:05 having published nothing while the centre stood at
+              # 16:36:54, so a push that carried nothing must still fail. It now fails on content, not on a phrase.
+              git fetch -q origin main
+              if python3 scripts/push_verify.py --commit origin/main --files match_center.json match_center.slim.json state.json data/score_backfill.json; then
+                echo "CENTRE LANE: origin/main carries the bytes this build wrote"
+                exit 0
               fi
-              python3 scripts/push_verify.py --files match_center.json match_center.slim.json state.json data/score_backfill.json
-              exit 0
+              echo "::error::CENTRE LANE: origin/main does not carry the bytes this build wrote - this attempt published nothing"
+              echo "push published nothing; keeping this build and re-committing it on the new base"
+              OURS=$(git rev-parse HEAD)
+              SKIP_BUILD=1
+              sleep 5
+              continue
             fi
             echo "push raced; keeping this build and re-committing it on the new base"
             echo "   the remote said: $(tail -3 /tmp/push.out | tr '\n' ' ')"

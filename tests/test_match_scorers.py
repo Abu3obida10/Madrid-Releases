@@ -54,6 +54,20 @@ def row(scorers, final=(3, 1), ys='123'):
     return {'match_key': 'k', 'ys_match_id': ys, 'final_score': list(final), 'scorers': scorers}
 
 
+def the_ratchet(measured, recorded):
+    """The population may grow and may not shrink. A drop is a failure that names the difference.
+
+    `recorded` is what the published file says it checked when it was built; `measured` is what the tree carries
+    now. Growth is a fixture that finished after the build, and the builder writes the number it measured on its
+    next run. A drop means rows left the file, and that is the thing this ratchet exists to stop.
+    """
+    if measured < recorded:
+        raise AssertionError('the ratchet measured %d fixture(s) and the file says it checked %d: the population '
+                             'went DOWN by %d, and a ratchet may not go down'
+                             % (measured, recorded, recorded - measured))
+    return measured
+
+
 class Parser(unittest.TestCase):
     def test_goals_reads_side_minute_type_name_and_assist(self):
         # the disallowed entry is read too, but only when asked for: the default list is the goals that count
@@ -363,9 +377,12 @@ class PublishedFile(unittest.TestCase):
         # `normal`/`penalty`/`own`, so `counts_as_a_goal` accepts the centre's and `goal_count` counts only the
         # builder's three. One flag, two questions, and the flag belongs to the file's own question - so that is the
         # one recomputed here. The centre-side number above stays as its own measurement, under its own name.
-        self.assertEqual(total, counts['goal_count_rows_checked'],
-                         'the ratchet measured %d fixture(s) and the file says it checked %d: the population moved'
-                         % (total, counts['goal_count_rows_checked']))
+        # Owner 2026-12-16 (parent 01:17 Cairo): this compared the two with assertEqual, so a fixture that finished
+        # after the file was built moved the population and the lane went red on its own growth - measured on clean
+        # main at 23:14Z: 403 measured, 392 in the file, `the population moved`, and the scorers lane could not run
+        # at all. The ratchet's job is to stop a DROP, not to stop a rise: a bigger population is coverage, and the
+        # builder writes the number it measured, so the file catches up on its next run.
+        the_ratchet(total, counts['goal_count_rows_checked'])
         from build_match_scorers import goal_count
         exact_rows = total_rows = 0
         for r in self.rows:
@@ -421,6 +438,20 @@ class TwoGoalsInTheSamePrintedMinute(unittest.TestCase):
         home90 = [e for e in out['scorers'] if e['side'] == 'home' and e['minute'] == 90]
         self.assertEqual(len(home90), 2)
         self.assertTrue(any(e.get('player_name_ar') == 'آدم وارتون' for e in home90))
+
+
+class TheRatchet(unittest.TestCase):
+    """Growth passes, a drop fails and names the difference. Owner 2026-12-16 (parent 01:17 Cairo)."""
+
+    def test_a_bigger_population_passes(self):
+        self.assertEqual(the_ratchet(403, 392), 403,
+                         'a fixture that finished after the build stopped the lane from running')
+
+    def test_a_smaller_population_fails_and_names_the_difference(self):
+        with self.assertRaises(AssertionError) as caught:
+            the_ratchet(390, 403)
+        self.assertIn('went DOWN by 13', str(caught.exception))
+        self.assertIn('a ratchet may not go down', str(caught.exception))
 
 
 if __name__ == '__main__':

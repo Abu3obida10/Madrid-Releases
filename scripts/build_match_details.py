@@ -456,8 +456,10 @@ def h2h_block_from_page(h2h, source_url, read_at):
             'source_url': source_url, 'read_at_utc': read_at}
 
 
-# The hosts `strip_banned_source.py` removes, kept here so the writer cannot republish one by constructing a URL.
-BANNED_HOSTS = ('fotmob.com', 'sofascore.com')
+# Owner 2026-12-15 11:38 Cairo (parent): no host is banned. The user's own words (13 Dec 00:13) authorise every
+# source, and `publish_guard.py` has carried `BANNED_HOSTS = ()` since. This list was left behind, so a writer
+# here could still refuse a host the policy allows.
+BANNED_HOSTS = ()
 
 
 def _host_is_banned(url):

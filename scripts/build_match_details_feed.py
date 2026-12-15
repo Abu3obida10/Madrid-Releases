@@ -621,13 +621,10 @@ def match_page(fotmob_id, refresh=False):
     answer for a fixture still to come and the wrong one for a match played three weeks ago. Only the page about
     the match itself knows who was in charge that day, which ground it was played at and who refereed it.
     """
-    # Owner 2026-12-11 (parent): FotMob is excluded as a source by the owner's rule, so this build must not read the
-    # page at all. It used to try, fail, and record `read_failed` beside the real failures - 205 attempts on one
-    # measurement run, every one counted as a page this build could not get, when the truth is a page this build is
-    # not allowed to use. The refusal is recorded as its own state so a row says why the field is not there.
-    return {'error': 'source_not_permitted: FotMob is excluded as a source by the owner\'s rule, so this page is '
-                     'not read',
-            'source_url': MATCH_PAGE_URL % fotmob_id, 'refused': 'source_not_permitted'}
+    # Owner 2026-12-15 11:38 Cairo (parent): this refusal was written as a literal on 2026-12-11, when the build
+    # believed FotMob was excluded. The user's own rule (13 Dec 00:13) authorises every source and `publish_guard.py`
+    # has carried `BANNED_HOSTS = ()` since, so the page is read again - a refusal kept after the policy changed is
+    # a source the build cannot use for a reason nobody holds any more.
     path = os.path.join(ROOT, MATCH_PAGE_CACHE, 'page_%s.json' % fotmob_id)
     if not refresh and os.path.exists(path):
         try:

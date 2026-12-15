@@ -79,7 +79,8 @@ MIN_STARTERS = 11
 KICKOFF_TOLERANCE_MIN = 90
 NAME_RATIO = 0.75
 CONFIRMED_WORD = 'مؤكد'
-BANNED_HOSTS = ('fotmob', 'sofascore')
+# Owner 2026-12-15 11:38 Cairo (parent): no host is banned.
+BANNED_HOSTS = ()
 
 
 def now_utc(explicit=None):

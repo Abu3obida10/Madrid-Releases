@@ -53,7 +53,9 @@ MIN_STARTERS = 11
 # Hosts this repo does not take data from. A shard whose own source is one of these does not stay on screen: it is
 # replaced when ESPN has both XIs, and withdrawn when it does not. The two are treated the same way because the
 # reason is the same - a sheet from a host the repo refuses cannot be the sheet that is shown.
-BANNED_HOSTS = ('fotmob.com', 'sofascore.com')
+# Owner 2026-12-15 11:38 Cairo (parent): no host is banned; the list is kept empty so the check below stays a
+# no-op rather than a second policy that disagrees with publish_guard.py.
+BANNED_HOSTS = ()
 
 # A sheet from one of these is kept. The owner's rule (2026-12-13 01:44): a permitted source that already wrote the
 # sheet stays, and ESPN does not take its place; a disagreement on the formation is recorded instead of settled.

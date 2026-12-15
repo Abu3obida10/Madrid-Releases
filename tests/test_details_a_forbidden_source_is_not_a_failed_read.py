@@ -1,12 +1,14 @@
-"""A page this build is not allowed to read is not a page that failed to load.
+"""A page this build is not allowed to read is not a page that failed to load - and no host is banned now.
 
-FotMob is excluded as a source by the owner's rule. The builder used to fetch its match page anyway, fail, and write
-`read_failed (FotMob page not found)` on the row - so a forbidden source and a genuine outage were the same state, and
-205 attempts on one measurement run were counted as pages the build could not get. Measured on the local run at
-2026-12-11T02:14Z: 205 fotmob match-page fetches beside 381 real 365 failures.
+Owner 2026-12-15 11:38 Cairo (parent): the refusal this file was written for was a literal in the builder, added on
+2026-12-11 when the build believed FotMob was excluded. The user's own rule (13 Dec 00:13) authorises every source
+and `publish_guard.py` has carried `BANNED_HOSTS = ()` since, so the literal is gone and the page is read again.
 
-The refusal is now its own state, `source_not_permitted`, and it is one that excuses a lost path: the value is not
-missing from the world, it is missing from the sources this lane may use.
+What the file still pins, because both remain true:
+
+  - a state that says the value was lost to a source the lane may not use still excuses a lost path, so old
+    documents that carry `source_not_permitted` keep reading as explained rather than as a silent loss;
+  - a genuine read failure is not excused.
 """
 import os
 import sys
@@ -17,11 +19,15 @@ import build_match_details_feed as B  # noqa: E402
 
 
 class AForbiddenSourceIsRefusedNotFetched(unittest.TestCase):
-    def test_the_page_is_refused_without_touching_the_network(self):
-        page = B.match_page('5795558')
-        self.assertEqual(page.get('refused'), 'source_not_permitted')
-        self.assertTrue(str(page.get('error')).startswith('source_not_permitted'))
-        self.assertIn('fotmob.com/match/5795558', str(page.get('source_url')))
+    def test_the_builder_no_longer_refuses_a_host(self):
+        """The refusal was a literal in `match_page`; a policy that lives in one string cannot be changed anywhere."""
+        import inspect
+        import publish_guard
+        self.assertEqual((), publish_guard.BANNED_HOSTS, 'the policy list carries a host again')
+        source = inspect.getsource(B.match_page)
+        self.assertNotIn('source_not_permitted', source,
+                         'match_page still refuses a page by a literal instead of reading it')
+        self.assertNotIn("BANNED_HOSTS = ('fotmob.com'", source)
 
     def test_the_state_excuses_a_lost_path(self):
         self.assertIn('source_not_permitted', B.LOSS_EXCUSING_STATES)

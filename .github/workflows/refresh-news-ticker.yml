@@ -52,7 +52,12 @@ jobs:
       - uses: actions/checkout@v4
       - id: check
         name: Is the ticker due?
-        run: python3 scripts/news_ticker_due.py --file news.json --min-age-minutes 10
+        run: python3 scripts/news_ticker_due.py --file news.json --min-age-minutes 15
+        # 2026-12-15 (parent 22:15 Cairo): 24 news commits in 90 minutes - one every 3.5 minutes - and every one
+        # of them moved main, which is the tip every other lane builds on. The gate was 10 minutes; it is 15 now,
+        # which is the parent's number. The lane still writes two commits per cycle (the refresh, then the status
+        # that can only be written after the push), so a cycle costs 2 rather than 1; folding them into one would
+        # mean the status describing the previous cycle instead of this one.
   ticker:
     needs: due
     if: needs.due.outputs.due == 'true'

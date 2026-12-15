@@ -42,7 +42,17 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
 # «إلى الحكم إبراهيم محمد حكمًا للساحة» / «للحكم محمود بسيونى حكما للساحة»
 CHARGE = re.compile(r'(?:إلى\s+)?(?:ال)?حكم\s+([\u0600-\u06ff]+(?:\s+[\u0600-\u06ff]+){0,3}?)\s+حكم(?:ا|ًا|اً)\s+للساحة')
 # «إدارة مباراة الأهلي وبترول أسيوط» - the pair the charge belongs to
-FIXTURE = re.compile(r'مباراة\s+([\u0600-\u06ff][\u0600-\u06ff\s]{1,30}?)\s+و([\u0600-\u06ff][\u0600-\u06ff\s]{1,30}?)\s*(?:،|,|\.|في|على|ضمن|المقررة|أمام|$)')
+# 2026-12-15 (parent 21:19): the away name ran past the end of its sentence - «مباراة إنبي وطلائع الجيش يشهد ستاد
+# السلام في» gave the pair ('إنبي', 'طلائع الجيش يشهد ستاد السلام'), because the paragraph break the page uses to end
+# that clause was collapsed to a space before this regex ever saw it. The break is now kept (see _text) and the name
+# stops on it, and a name longer than three words is refused rather than published - a team name in this corpus is at
+# most three words, so a fourth is the next sentence arriving, not a longer name.
+MAX_NAME_WORDS = 3
+STOP = '،,.:؛»\n'
+# the cap is deliberately wider than a name: a name that overruns must still MATCH, so the guard below can refuse it
+# with its reason. A cap narrow enough to fail the match turns a refused row into a silent one.
+FIXTURE = re.compile(r'مباراة\s+([\u0600-\u06ff][\u0600-\u06ff\s]{1,40}?)\s+و([\u0600-\u06ff][\u0600-\u06ff\s]{0,40}?)\s*([' + STOP + r']|$)')
+REFUSED = []
 
 
 def _get(url, timeout=25):
@@ -53,7 +63,12 @@ def _get(url, timeout=25):
 
 def _text(page):
     page = re.sub(r'<script.*?</script>|<style.*?</style>', ' ', page, flags=re.S)
-    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', page)))
+    # a paragraph break is where one sentence ends and the next begins, and the fixture parser needs it: collapsing
+    # it to a space is what let one team name swallow the opening of the following sentence.
+    page = re.sub(r'</p\s*>|<br\s*/?>|</div\s*>', '\n', page, flags=re.I)
+    page = html.unescape(re.sub(r'<[^>]+>', ' ', page))
+    page = re.sub(r'[ \t\r\f\v]+', ' ', page)
+    return re.sub(r' *\n *', '\n', page)
 
 
 def stories(pages=6, pause=0.6):
@@ -95,6 +110,12 @@ def crews_in(text):
         p = pairs[-1]
         a, b = p.group(1).strip(), p.group(2).strip()
         a = re.sub(r'^(?:إدارة|ادارة)\s+', '', a).strip()
+        # the guard: a name that is longer than a name is the next sentence arriving. The row is refused with its
+        # reason instead of published short or long, and it is refused here, before anything is written.
+        if len(a.split()) > MAX_NAME_WORDS or len(b.split()) > MAX_NAME_WORDS:
+            REFUSED.append({'referee_ar': name, 'home_ar': a, 'away_ar': b,
+                            'reason': 'name_longer_than_%d_words' % MAX_NAME_WORDS})
+            continue
         # «مباراة زد والسويس بتروجت للحكم ...» - the lam of «للحكم» rides along with the second name
         b = re.sub(r'\s*لل$', '', b).strip()
         a = re.sub(r'\s*لل$', '', a).strip()
@@ -119,6 +140,7 @@ def main(argv):
 
     listed = stories(pages=a.pages, pause=a.pause)
     print('stories listed: %d' % len(listed))
+    del REFUSED[:]
     read = kept = 0
     rows = []
     for href, title in listed:

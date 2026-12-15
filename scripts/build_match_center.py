@@ -4249,6 +4249,124 @@ def load_filgoal_page_keys():
         return None
 
 
+MATCH_DETAILS_INDEX = os.path.join('match_details', 'index.json')
+
+
+def the_documents_goal_list(doc):
+    """The document's `goals` as the centre's `{home: [], away: []}`, or None when it is not a whole list.
+
+    `match_details/<key>.json` carries its goals as one list, each entry naming the side in `team`. The centre
+    publishes them split by side, with `player` and `photo` where the document says `player_ar` and `player_photo`.
+    An entry that names no side, or a list that is not a list, returns None: a shape this pass cannot read is a
+    shape it does not guess at.
+    """
+    goals = (doc or {}).get('goals')
+    if not isinstance(goals, list) or not goals:
+        return None
+    out = {'home': [], 'away': []}
+    for e in goals:
+        if not isinstance(e, dict):
+            return None
+        side = str(e.get('team') or '').strip().lower()
+        if side not in ('home', 'away'):
+            return None
+        out[side].append({
+            'player': e.get('player_ar'),
+            'minute': e.get('minute'),
+            'type': e.get('type'),
+            'photo': e.get('player_photo'),
+            'assist': e.get('assist_ar'),
+            'state': 'single_source_match_details',
+            'source_urls': list(e.get('source_urls') or []),
+        })
+    return out
+
+
+def a_withheld_goal_list_gives_way_to_the_documents(rows, index_doc=None, root=None):
+    """A list withheld for exceeding its own score gives way to the document's list when the document agrees.
+
+    Owner 2026-12-15 11:34 Cairo (parent): 50 finished rows published a score and an empty list. The row was not
+    silent - 43 of them carried `goals_withheld.reason = goals_exceed_the_score`, the centre's list holding one
+    goal more than the score on 38 of them and two more on 5 - and the guard that withholds such a list is right.
+    What was missing was the second witness: the fixture's own `match_details` document states the same score and a
+    list that adds up to it, on all 50.
+
+    The rule is the one the parent set, and it needs all three facts before it moves anything:
+
+      - the row withheld a list for exceeding its score;
+      - the document's score is the row's score, both sides;
+      - the document's list adds up to that score.
+
+    When all three hold the document's list is published, the withheld totals stay on the row with the reason they
+    were withheld (`scorers_source`), and `goals_state` is recomputed by the pass that owns it. A document whose
+    score disagrees is not used at all: a disagreement about the score is a question nobody here settles.
+    """
+    if index_doc is None:
+        try:
+            index_doc = load(MATCH_DETAILS_INDEX) or {}
+        except Exception:  # noqa: BLE001 - no index is not an error, it fills nothing
+            index_doc = {}
+    index = (index_doc or {}).get('matches') or {}
+    base = root or ROOT
+    out = {'taken': 0, 'score_disagrees': 0, 'list_short': 0, 'no_document': 0}
+    for rec in rows or []:
+        if not isinstance(rec, dict):
+            continue
+        withheld = rec.get('goals_withheld') or {}
+        if withheld.get('reason') != 'goals_exceed_the_score':
+            continue
+        if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+            continue
+        entry = index.get(rec.get('match_key')) or {}
+        path = entry.get('file')
+        doc = None
+        if path:
+            full = path if os.path.isabs(path) else os.path.join(base, path)
+            try:
+                with open(full, encoding='utf-8') as f:
+                    doc = json.load(f)
+            except (OSError, ValueError):
+                doc = None
+        if not isinstance(doc, dict):
+            out['no_document'] += 1
+            continue
+        dscore = doc.get('score') if isinstance(doc.get('score'), dict) else {}
+        if not (isinstance(dscore.get('home'), int) and isinstance(dscore.get('away'), int)):
+            out['no_document'] += 1
+            continue
+        if (dscore.get('home'), dscore.get('away')) != (rec.get('score_home'), rec.get('score_away')):
+            out['score_disagrees'] += 1
+            continue
+        listed = the_documents_goal_list(doc)
+        if listed is None:
+            out['list_short'] += 1
+            continue
+        total = len(listed['home']) + len(listed['away'])
+        want = int(rec.get('score_home') or 0) + int(rec.get('score_away') or 0)
+        if total != want:
+            out['list_short'] += 1
+            continue
+        absent = dict(rec.get('absent') or {})
+        for key in [k for k in absent if str(k).startswith('goals')]:
+            absent.pop(key, None)
+        rec['absent'] = absent
+        rec['scorers'] = listed
+        rec['scorers_source'] = {
+            'source': 'match_details',
+            'document': path,
+            'reason': 'the list this row withheld held %s goals against a score of %s; the document states the '
+                      'same score and a list that adds up to it' % (withheld.get('list_total'), want),
+            'withheld_list_total': withheld.get('list_total'),
+            'withheld_reason': withheld.get('reason'),
+            # the entries that were withheld travel with the reason: the extra goal has to be nameable, and it was
+            # never published anywhere before this.
+            'withheld_entries': withheld.get('entries'),
+        }
+        rec.pop('goals_withheld', None)
+        out['taken'] += 1
+    return out
+
+
 def annotate_goals_state(rows, page_keys=None):
     """goals_state on every finished row that carries a result: the difference between "no goals" and "not known".
 
@@ -4288,8 +4406,18 @@ def annotate_goals_state(rows, page_keys=None):
                                                 'list holds %d' % (_exp, _side_got))
             rec['absent'] = absent
             rec['goals_state'] = 'incomplete'
+            # 2026-12-15 11:35 Cairo (parent): the withheld entries were dropped with no record of WHICH goal was
+            # the extra one, so nobody could say whether the source counted one player twice or named two players.
+            # Measured on 22 published builds: not one carried a list for these fixtures, so the duplicate lives in
+            # the source and was never visible anywhere. The names and minutes are kept here, which is what makes
+            # the next question answerable from the published file instead of from a guess.
             rec['goals_withheld'] = {'score_total': _want, 'list_total': _got,
-                                     'reason': 'goals_exceed_the_score'}
+                                     'reason': 'goals_exceed_the_score',
+                                     'entries': {_s: [{'player': (e or {}).get('player'),
+                                                       'minute': (e or {}).get('minute'),
+                                                       'type': (e or {}).get('type')}
+                                                      for e in (sc.get(_s) or []) if isinstance(e, dict)]
+                                                 for _s in ('home', 'away')}}
             rec['scorers'] = {'home': [], 'away': []}
             sc = rec['scorers']
             has_list = False
@@ -8842,6 +8970,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     annotate_score_read(out)
     pass_order.ran('annotate_score_read', reads_computed=('score_home', 'score_away'),
                    writes=('score_read_minutes', 'score_read_before_end'))
+    # 2026-12-15 11:34 Cairo (parent): the second witness for a list the row withheld. Runs before the pass that
+    # owns `goals_state`, so a row that takes the document's list is counted `recorded` by the same rule as any
+    # other row - the state is never written by this pass.
+    _doc_goals = a_withheld_goal_list_gives_way_to_the_documents(out)
+    print('goals from the document: %d row(s) took the list their own document states (score disagreed on %d, '
+          'document list short on %d, no document on %d)'
+          % (_doc_goals['taken'], _doc_goals['score_disagrees'], _doc_goals['list_short'], _doc_goals['no_document']))
     annotate_goals_state(out, page_keys=load_filgoal_page_keys())
     pass_order.ran('annotate_goals_state', reads_computed=('score',), writes=('goals_state',))
     annotate_score_verification(out)

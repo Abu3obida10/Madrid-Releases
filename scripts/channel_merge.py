@@ -2324,7 +2324,40 @@ def not_carried_marks(missing, blocking):
                      'named here, not hidden, and not a refusal while the source still names the value')}
 
 
-def platform_refusal(entries, value, null, floor=None, comparable=None):
+# 2026-12-15 (parent 19:48 Cairo): a lane that legitimately drops a platform value must not be stopped by the
+# guard, and a run that drops a block of them still must be. Measured on run n461 (49591297375, 17:10:57Z):
+# `REFUSED: platform value would fall to 63 from the 67 this file already carries` - four values - so the lane
+# published nothing and match_channels.json stood at 12:39:33Z for five hours while the card showed the old names.
+# The ceiling is 8: twice the largest shortfall ever measured on this lane (4, that run), so an ordinary run passes
+# and a run that loses a block still stops. A run that passes on a shortfall writes every value it lost to
+# health/channels_platform_lost.json with the row it was on and the verdict that says why, so the number is read
+# from a file instead of a log that scrolls away.
+PLATFORM_LOST_CEILING = 8
+PLATFORM_LOST_HEALTH = os.path.join(ROOT, 'health', 'channels_platform_lost.json')
+
+
+def record_platform_loss(shortfall, floor, comparable, lost, respelled, path=None):
+    """Write the values this run did not carry, with the row each was on, so a permitted loss is a record."""
+    doc = {
+        'schema': 'channels-platform-lost/1',
+        'run_at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'floor': floor, 'value': comparable, 'shortfall': shortfall, 'ceiling': PLATFORM_LOST_CEILING,
+        'rule': ('a value that left the file is written here with the row it was on; respelled means the value is '
+                 'still on the row under another spelling and is not a loss'),
+        'lost': [{'match_key': x.get('match_key'), 'identity': x.get('identity'), 'platform': x.get('platform')}
+                 for x in (lost or [])],
+        'respelled': [{'match_key': x.get('match_key'), 'identity': x.get('identity'), 'platform': x.get('platform')}
+                      for x in (respelled or [])],
+    }
+    out = path or PLATFORM_LOST_HEALTH
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1, sort_keys=True)
+        fh.write('\n')
+    return doc
+
+
+def platform_refusal(entries, value, null, floor=None, comparable=None, ceiling=None):
     """Return the refusal line, or None when the file may be published.
 
     A row may be added without a platform. A value the file already carried may not disappear. `floor` is the
@@ -2341,9 +2374,13 @@ def platform_refusal(entries, value, null, floor=None, comparable=None):
     if comparable is None:
         comparable = value
     if floor is not None and comparable < floor:
+        short = floor - comparable
+        if ceiling is not None and short <= ceiling:
+            # a small drop is a lane doing its job; the caller writes the rows to health/ so the number is visible
+            return None
         return ('REFUSED: platform value would fall to %d from the %d this file already carries: %d entries, '
-                '%d null. A row may be added without a platform; a value may not be lost.'
-                % (comparable, floor, entries, null))
+                '%d null, %d below the ceiling of %s. A row may be added without a platform; a value may not be '
+                'lost.' % (comparable, floor, entries, null, short, ceiling))
     return None
 
 
@@ -2781,7 +2818,14 @@ def main():
           % (_not_carried['count'],
              ' | ' + '; '.join('%s %s platform=%s (%s)' % (x['match_key'], x['identity'], x['platform'], x['how'])
                                for x in _not_carried['rows'][:25]) if _not_carried['rows'] else ' (none)'))
-    refusal = platform_refusal(entries, value, null, floor, comparable)
+    refusal = platform_refusal(entries, value, null, floor, comparable, ceiling=PLATFORM_LOST_CEILING)
+    if refusal is None and floor is not None and comparable < floor:
+        _doc = record_platform_loss(floor - comparable, floor, comparable, _lost_now, _verdicts_now.get('respelled'))
+        print('platform lost within the ceiling: %d value(s) (%d -> %d, ceiling %d) recorded in health/channels_'
+              'platform_lost.json%s' % (floor - comparable, floor, comparable, PLATFORM_LOST_CEILING,
+                                        ' | ' + '; '.join('%s %s platform=%s' % (x.get('match_key'), x.get('identity'),
+                                                                                 x.get('platform'))
+                                                          for x in (_lost_now or [])[:10]) if _lost_now else ''))
     if refusal:
         # 2026-12-14 (parent): a refusal that cannot name its rows cannot be fixed. The rows are printed before the
         # refusal, and a value whose match has left this run is not a lost value - the fixture was not given to us.

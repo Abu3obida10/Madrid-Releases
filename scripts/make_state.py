@@ -91,6 +91,15 @@ SKIP = {
 # did not know was read as having no stamp at all.
 from stamp_fields import REPORTED_TIME_FIELDS as STAMPS
 
+# The branch names this check treats as the published line. A branch is someone's work in progress, so an
+# unregistered root file is a hard stop there and a warning here - and the difference is decided by this tuple, not
+# by a string literal in the middle of `fallback_entry`. Owner 2026-12-15 (parent 17:57): reproducing this check
+# locally on a detached HEAD or a branch called `repro_main` exited 1 with "no row collection known", while a clean
+# checkout of `main` exited 0 on the same tree. Two diagnoses were sent on that difference before it was found, so
+# the names live here, once, where the next reader can see what the check is comparing against.
+MAIN_BRANCHES = ('main', 'master')
+
+
 def branch():
     """The branch the check runs on. A branch is someone's work in progress; main is the published line."""
     b = os.environ.get("GITHUB_REF_NAME") or os.environ.get("GITHUB_HEAD_REF") or ""
@@ -148,7 +157,7 @@ def fallback_entry(name, raw, prev):
     instead of quietly living there. On a branch it still fails hard, because that is where it should be caught.
     """
     br = branch()
-    if br not in ("main", "master"):
+    if br not in MAIN_BRANCHES:
         sys.exit("no row collection known for %s (branch %s): add it to MAIN" % (name, br))
     lane = lane_of(name)
     print("WARNING unregistered root file %s (lane: %s) LANDED IN THE FALLBACK GROUP - no row collection is known "

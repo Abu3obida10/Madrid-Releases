@@ -8,7 +8,7 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 
 import score_source as S  # noqa: E402
 
@@ -39,14 +39,24 @@ class ASeededRowCarriesNoScore(unittest.TestCase):
         self.assertFalse(S.take_preseed_marker(row))
         self.assertEqual(1, row['score']['home'])
 
+    # 2026-12-15: the two guard tests below named `score_source_state`, and the guard stopped reading that field on
+    # 2026-12-12 (the published file carries no such field on any row, so the old count reported 329 of 362 scored
+    # rows as unsourced). The guard reads `score_source` now, and these tests still described the field it had left -
+    # they were red, and nobody knew, because nothing ran them. They are pinned to the field the guard reads.
     def test_the_guard_names_a_scored_row_that_is_not_sourced(self):
-        live = {'rows': [{'match_key': 'a', 'score': {'home': 1, 'away': 0}, 'score_source_state': 'unverified'},
-                         {'match_key': 'b', 'score': {'home': 1, 'away': 0}, 'score_source_state': 'sourced'},
+        live = {'rows': [{'match_key': 'a', 'score': {'home': 1, 'away': 0}, 'score_source': 'none'},
+                         {'match_key': 'b', 'score': {'home': 1, 'away': 0}, 'score_source': 'live-lane/365scores'},
                          {'match_key': 'c', 'score': {'home': None, 'away': None}}]}
         self.assertEqual(['a'], S.scores_without_a_read(live))
 
+    def test_a_scored_row_that_names_no_source_at_all_is_named(self):
+        # the shape the served file actually had: a score, and no `score_source` key rather than the word `none`
+        live = {'rows': [{'match_key': 'd', 'score': {'home': 2, 'away': 1}}]}
+        self.assertEqual(['d'], S.scores_without_a_read(live))
+
     def test_the_guard_is_silent_on_a_clean_file(self):
-        live = {'rows': [{'match_key': 'b', 'score': {'home': 1, 'away': 0}, 'score_source_state': 'sourced'}]}
+        live = {'rows': [{'match_key': 'b', 'score': {'home': 1, 'away': 0},
+                          'score_source': 'live-lane/365scores'}]}
         self.assertEqual([], S.scores_without_a_read(live))
 
 

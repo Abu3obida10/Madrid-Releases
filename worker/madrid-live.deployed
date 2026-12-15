@@ -1131,8 +1131,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-14T23:06Z#683b08d7#2a0e0b77#the-finished-word-belongs-to-the-document';
-const BUILD_CODE='683b08d7';
+const BUILD='2026-12-15T00:01Z#af286195#46536c9#the-finished-word-belongs-to-the-document';
+const BUILD_CODE='af286195';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3794,7 +3794,7 @@ async function __lvDynFiles() {
 // never reached a deploy, so all 244 files main carries under player_stats/ answered 404 unknown_file at
 // /v1/file/ (measured 06:32Z: player_stats/2026_11_29_01_30_ys_867280_ys_1427963.json -> 404 35 B) while
 // build_player_stats.py keeps writing them (newest commit 86ade90, 04:16:31Z). Same class as match_details/.
-const __LV_DIR_PATH = /^(match_details|lineups|player_stats|competitions)\/[A-Za-z0-9_.-]+\.json$/;
+const __LV_DIR_PATH = /^(match_details|lineups|player_stats|competitions|match_events|momentum)\/[A-Za-z0-9_.-]+\.json$/;
 function __lvDirFile(file) {
   return typeof file === "string" && __LV_DIR_PATH.test(file) && !file.includes("..");
 }
@@ -4376,7 +4376,7 @@ async function liveRoutes(req, env, u) {
     // exists and is not listed is the same blind spot as a 200 that means nothing. The three served directories are
     // listed from the repo (one API call each, no KV read), and every other repo directory is named with served:false
     // so a fourth data directory cannot appear quietly.
-    const __DIRS = ["match_details", "lineups", "player_stats"];
+    const __DIRS = ["match_details", "lineups", "player_stats", "match_events", "momentum"];
     const nested = [];
     const dirs = [];
     let dirErr = null;

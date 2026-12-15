@@ -1330,8 +1330,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T18:49Z#ed77ebfc#rate-limited-tree-classified';
-const BUILD_CODE='ed77ebfc';
+const BUILD='2026-12-15T18:53Z#651f20b2#lane-ages-reads-scorers-health';
+const BUILD_CODE='651f20b2';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -4344,6 +4344,22 @@ async function __laneAges(st) {
         const h = await repoFile("health/news_status.json");
         if (h.error) { err = h.error; } else { stamp = (h.doc && h.doc.last_success_utc) || null; }
         field = "health/news_status.json last_success_utc"; source = "health";
+      } else if (name === "match_scorers.json") {
+        /* 2026-12-15 (parent 20:50 Cairo): measured 18:48Z, this lane read LATE 18.7 hours off its own
+           generated_utc, and the number was the age of the last SUCCESS while two runs had failed since - the
+           difference between "last succeeded" and "last tried" was recorded nowhere this file could read. The lane
+           now writes health/match_scorers_status.json on every run, success or not (if: always()), with
+           last_attempt_utc, last_success_utc, ok and reason. This reads it the way news.json is already read, and
+           carries the attempt beside the success so the two can never be confused for one number again. A lane that
+           fails while its success is old now says so on the row instead of only looking old. */
+        const h = await repoFile("health/match_scorers_status.json");
+        if (h.error) { err = h.error; } else {
+          const hd = h.doc || {};
+          stamp = hd.last_success_utc || null;
+          out[name + ":status"] = { ok: (hd.ok === true), last_attempt_utc: hd.last_attempt_utc || null,
+            last_success_utc: hd.last_success_utc || null, reason: hd.reason || null, step: hd.step || null };
+        }
+        field = "health/match_scorers_status.json last_success_utc"; source = "health";
       } else {
         const f = await repoFile(name.indexOf("mirror:") === 0 ? name.slice(7) : name);
         if (f.error) { out[name] = { stamp_field: null, source: source, max_h: max_h, state: "LATE", error: f.error }; continue; }

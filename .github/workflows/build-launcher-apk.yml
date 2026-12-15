@@ -377,11 +377,13 @@ jobs:
               out.write('failures=%d\n' % failures)
 
           if not os.path.exists(known_path):
-              print('::error::%s not found - the baseline the failures are judged against was not read' % known_path)
+              print('::error::the baseline was not read: %s is not there from %s. Also looked at .ci/known-failures.txt '
+                    'at the workspace root; the ci checkout is at ci/, so ci/.ci/ is the only right path.' % (known_path, os.getcwd()))
               raise SystemExit(1)
           if tests == 0:
-              print('::error::the suite produced no results: 0 tests from the xml and no gradle summary. '
-                    'The suite did not run, so the apk this run built is not a tested build.')
+              print('::error::the suite produced no results: 0 tests from src/launcher/build/test-results/**/*.xml '
+                    'and no gradle summary in suite.log, read from %s. The suite did not run, so the apk this run '
+                    'built is not a tested build.' % os.getcwd())
               raise SystemExit(1)
           if new:
               print('::error::%d test(s) failed that are not in .ci/known-failures.txt - a new failure stops the build' % len(new))

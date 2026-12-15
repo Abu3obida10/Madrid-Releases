@@ -321,6 +321,9 @@ jobs:
               -Dorg.gradle.internal.repository.initial.backoff=2000 \
               --tests '*FramesTest' \
               --tests '*IptvAccountsRenderTest' \
+              # HomeFrameTest draws home-weather-stale: the cached reading with its age and
+              # its clock. It reads the repo fixture now, not /tmp, so it can run here.
+              --tests '*HomeFrameTest' \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
           else
             echo "no *FramesTest class in this tree yet - nothing to draw"

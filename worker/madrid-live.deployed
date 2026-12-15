@@ -1330,8 +1330,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T19:11Z#464bccc8#fallback-and-api-clock';
-const BUILD_CODE='464bccc8';
+const BUILD='2026-12-15T19:20Z#4fe8f5f0#api-clock-starts-at-first-call';
+const BUILD_CODE='4fe8f5f0';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -4064,13 +4064,17 @@ let __KV_ERR = null, __API_N = 0, __FILES_BODY = null, __FILES_T = 0;
    and the 403 was only ever visible inside a message string. Counted here, per isolate, with the uptime beside them
    so the rate is a rate and not a raw total. `calls_per_hour` is null under a minute of uptime: a rate measured over
    ten seconds is not a rate, and printing one would be the same lie as a zero that means "not measured". */
-const __GH_API={calls:0,r403:0,t0:Date.now()};
-function __ghApiCount(status){ __GH_API.calls++; if(Number(status)===403) __GH_API.r403++; }
-function __ghApiReport(){ const upS=Math.max(1,Math.round((Date.now()-__GH_API.t0)/1000));
+/* 2026-12-15 (parent 21:17 Cairo): the clock started at isolate load, not at the first call, so on a fresh isolate
+   `since` printed 1970-01-01 and `uptime_s` printed 57 years - a diagnosis that lies, which is what this whole
+   counter exists to stop. The clock now starts at the first counted call, and before any call both `since` and
+   `uptime_s` are null: no call means no rate, and a zero here would read as "measured, and it was zero". */
+const __GH_API={calls:0,r403:0,t0:null};
+function __ghApiCount(status){ if(__GH_API.t0===null) __GH_API.t0=Date.now(); __GH_API.calls++; if(Number(status)===403) __GH_API.r403++; }
+function __ghApiReport(){ const t0=__GH_API.t0, upS=(t0===null?null:Math.max(1,Math.round((Date.now()-t0)/1000)));
   return {calls:__GH_API.calls,r403:__GH_API.r403,uptime_s:upS,
-    calls_per_hour:(upS>=60?Math.round(__GH_API.calls*3600/upS):null),
-    since:new Date(__GH_API.t0).toISOString(),
-    rule:'per isolate, since this isolate started; api.github.com reads are counted at the call, 403s from their status. calls_per_hour is null under a minute of uptime because a rate over ten seconds is not a rate.'}; }
+    calls_per_hour:(upS!==null&&upS>=60?Math.round(__GH_API.calls*3600/upS):null),
+    since:(t0===null?null:new Date(t0).toISOString()),
+    rule:'per isolate, since the first api.github.com call; api.github.com reads are counted at the call, 403s from their status. calls_per_hour is null under a minute of uptime because a rate over ten seconds is not a rate, and null before the first call because there is no rate to measure.'}; }
 // 2026-12-09 (parent 03:03Z): the file list and the repo audit are cached separately. The list (89 KV reads) lives
 // 600 s whatever the audit says; the audit retries every 600 s when it passed and every 60 s when it failed.
 let __OUT = null, __OUT_T = 0, __AUD = null, __AUD_T = 0, __AUD_OK = false, __AUD_FAIL = null;

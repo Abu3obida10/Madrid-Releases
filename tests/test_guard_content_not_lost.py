@@ -153,6 +153,33 @@ class AWindowScopedFileIsNotAnAccumulatingFile(unittest.TestCase):
         self.assertIn('2027-01-07|20:00|ys:10260|ys:10261', out.stdout)
         self.assertIn('inside the ceiling', out.stdout)
 
+    def test_the_listing_layer_is_a_window_too(self):
+        """The guide is re-read every cycle, so today's rows leave it and tomorrow's arrive.
+
+        Measured on run 49671780718 at 23:37:28Z: pipeline/channel_listing_layer.json had base_rows 11, local_rows 20,
+        missing_rows 11, and every one of the 11 named a fixture that had kicked off between 12:20Z and 20:00Z on
+        2026-12-15. The guard refused the push on all 12 attempts and the served file stayed at 12:39:33Z.
+        """
+        os.makedirs(os.path.join(self.tmp, 'pipeline'), exist_ok=True)
+        path = os.path.join(self.tmp, 'pipeline', 'channel_listing_layer.json')
+
+        def write(rows, message):
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump({'matches': rows}, fh)
+            git(self.tmp, 'add', '-A')
+            git(self.tmp, 'commit', '-q', '-m', message)
+            return git(self.tmp, 'rev-parse', 'HEAD').stdout.strip()
+
+        today = [{'match_key': '2026-12-15|12:20|ys:1|ys:2', 'kickoff_utc': '2026-12-15T12:20:00Z'},
+                 {'match_key': '2026-12-15|20:00|ys:3|ys:4', 'kickoff_utc': '2026-12-15T20:00:00Z'}]
+        base = write(today, 'the guide read at noon')
+        write([{'match_key': '2026-12-16|18:00|ys:5|ys:6', 'kickoff_utc': '2026-12-16T18:00:00Z'}],
+              'the guide read at night')
+        out = self.run_guard(base)
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
+        self.assertIn('window-scoped: the fixture has started', out.stdout)
+        self.assertIn('2026-12-15|20:00|ys:3|ys:4', out.stdout)
+
     def test_a_log_line_that_goes_is_allowed_and_named(self):
         """A log is a record of what a run did, not content a reader is shown - so a line may leave it.
 

@@ -54,7 +54,13 @@ ROW_LEFT_ALLOWANCE = {
 #
 # This is written down by filename on purpose. A guard that infers a file's kind from its shape can be fooled by a
 # shape that changes; a list can be read and argued with.
-WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channel_ys_layer.json')
+# 2026-12-16 (parent 01:09 + 00:21): `pipeline/channel_listing_layer.json` is re-read from the guide every cycle,
+# so the rows for today leave it the moment the guide starts listing tomorrow. Measured on run 49671780718 at
+# 23:37:28Z: base_rows 11, local_rows 20, missing_rows 11 - every one of the 11 named a fixture that had kicked
+# off between 12:20Z and 20:00Z, and the guard refused the publish on all 12 attempts, so match_channels.json
+# stayed at 12:39:33Z. Same rule as the others: a key may leave when its own kickoff has passed.
+WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channel_ys_layer.json',
+                 'channel_listing_layer.json')
 
 # 2026-12-16 (parent 00:22 Cairo): a third kind. A log is not content a reader is shown - it is a record of what a
 # run did - so a key leaving it is allowed. It is not allowed SILENTLY: the key is named in the guard's own output and

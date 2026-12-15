@@ -4,25 +4,26 @@
 // "ReferenceError: st is not defined at Hub.ticks", because a name that exists only in a sibling method was used
 // inside ticks(). This test would have caught it before the deploy.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/* 2026-12-15: this test could not run on main. It cut only the `worker.js` part out of the payload and imported that
+   one file, so the entry module's own imports ('./parse.js', './rss.js', './sources.js', './detail.js', ...) resolved
+   against /tmp and the run died with ERR_MODULE_NOT_FOUND before a single assertion - a guard that fails at import
+   guards nothing, and the delayed-row rule it owns went unchecked. The payload is a multipart form of seven modules,
+   so every part is written to one directory and the entry module is imported from there: the same bytes the worker
+   runs, with the modules it actually asks for beside it. */
 const payload = readFileSync(new URL('../worker/madrid-live.deployed', import.meta.url), 'utf8');
-const open = payload.indexOf('name="worker.js"');
-const from = payload.indexOf('\n\n', open) + 2;
-const to = payload.indexOf('\n--', from);
-const file = join(tmpdir(), 'worker-smoke-' + process.pid + '.mjs');
-writeFileSync(file, payload.slice(from, to));
+const dir = mkdtempSync(join(tmpdir(), 'worker-smoke-' + process.pid + '-'));
+const parts = [...payload.matchAll(/name="([\w.\-]+\.js)"\r?\n\r?\n([\s\S]*?)(?=\r?\n--)/g)];
+assert.ok(parts.length > 1, 'the payload is a multipart bundle of the worker modules');
+for (const [, name, body] of parts) writeFileSync(join(dir, name), body);
+assert.ok(parts.some(([, n]) => n === 'worker.js'), 'the bundle carries the entry module');
 
-// these three live in the bundle's other parts (parse.js, rss.js, sources.js); the entry module reads them as globals
-globalThis.MAP365 = globalThis.MAP365 || {};
-globalThis.resolveGoals = globalThis.resolveGoals || (() => []);
-globalThis.classifyNews = globalThis.classifyNews || (() => null);
-
-const { Hub } = await import(pathToFileURL(file).href);
-unlinkSync(file);
+const { Hub } = await import(pathToFileURL(join(dir, 'worker.js')).href);
+rmSync(dir, { recursive: true, force: true });
 const now = Date.now();
 const row = (over) => Object.assign({ h: 1, a: 0, status: 'LIVE', status365: 'LIVE', status365_text: '45',
   lastSeenAt: now - 30e3, minute: 45, minute_text: "45'", minute_at: now - 30e3, seen: [], events: [], pending: [],
@@ -60,14 +61,16 @@ const koKey = (minAgo) => {
   assert.ok(st.err.some((e) => e.ch === 'range'), 'the invalid score is logged');
 }
 
-// 3. a delayed row does not freeze for ever: past the kickoff window it is unknown, not delayed
+// 3. a delayed row does not freeze for ever: past the kickoff window it leaves the document
+// Owner 2026-12-15: an invented result is not a smaller wrong than a frozen row - a row with no result must not be
+// published at all, so the rule is not "delayed becomes unknown", it is "the row is not there".
 {
   const k = koKey(250);
-  const { out } = build({ [k]: row({ status: 'DELAYED', status365: 'DELAYED', status365_text: 'Delayed',
+  const { out, st } = build({ [k]: row({ status: 'DELAYED', status365: 'DELAYED', status365_text: 'Delayed',
     minute: null, minute_text: null, minute_at: now - 250 * 60e3, h: null, a: null, lastSeenAt: now - 240 * 60e3 }) });
-  const r = out.matches[k];
-  assert.equal(String(r.status).toLowerCase(), 'unknown',
-    'a row still saying delayed 250 min after kickoff must not stay delayed');
+  assert.equal(out.matches[k], undefined,
+    'a row still saying delayed 250 min after kickoff must leave the document, not be published as unknown');
+  assert.ok(st.tickGuard && st.tickGuard.dropped_late_delayed >= 1, 'the drop is counted on the guard');
 }
 // 4. a genuinely delayed row inside the window keeps saying delayed
 {

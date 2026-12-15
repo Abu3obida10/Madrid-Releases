@@ -25,6 +25,9 @@ import sys
 # and a test runs it against a throwaway repository.
 ROOT = os.getcwd() if os.path.exists(os.path.join(os.getcwd(), '.git')) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAMPED = ('match_center.json',)
+# a directory this lane does not own: the details lane writes every document under it, and a centre build whose base
+# predates the owner's last write can only lose keys the owner added.
+FOREIGN_PREFIX = 'match_details/'
 
 
 def _git(*args, **kw):
@@ -78,9 +81,20 @@ def main(argv=None):
     # `a commit built on an older base must not delete work origin/main already published`. The guard is right: a
     # stale base cannot know that a document it never saw should go. So a path the commit does not carry is reported
     # and left on the tip, never deleted here; only the paths the build actually wrote are restored.
-    present, gone = [], []
+    present, gone, foreign = [], [], []
     for p in paths:
+        if p.startswith(FOREIGN_PREFIX):
+            # 2026-12-15 (owner 12:37Z): run 49540307570 (built after the deletion fix) was refused with
+            # `content guard: this commit removes 3 key(s) that origin/main carries, in 3 file(s)` - all three under
+            # match_details/, and the keys (`stopped`, `absent_dropped`) belong to the details lane, which wrote them
+            # after this build's base. The centre lane does not own that directory: the details lane writes it, and a
+            # stale copy of it can only lose what the owner added. It is left on the tip and named in the log.
+            foreign.append(p)
+            continue
         (present if _git('cat-file', '-e', '%s:%s' % (args.commit, p)).returncode == 0 else gone).append(p)
+    if foreign:
+        print('restore_built_centre: %d path(s) under %s belong to another lane and are left on the tip: %s'
+              % (len(foreign), FOREIGN_PREFIX, ', '.join(foreign[:5])))
     if gone:
         print('restore_built_centre: %d path(s) this build removed are left on the tip (a stale base cannot say a '
               'published document should go): %s' % (len(gone), ', '.join(gone[:5])))

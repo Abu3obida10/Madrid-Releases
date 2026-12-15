@@ -78,3 +78,29 @@ def test_a_path_the_build_wrote_is_restored(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert (repo / 'fresh.json').exists()
     assert json.loads((repo / 'match_center.json').read_text())['matches'] == [1]
+
+
+def test_a_document_under_match_details_is_left_to_its_owner(tmp_path):
+    """Run 49540307570: the commit carried stale copies of three match_details documents and lost the keys the
+    details lane added after this build's base - `stopped` and `absent_dropped`. The centre lane does not own that
+    directory, so the restore leaves every path under it on the tip."""
+    repo = _base(tmp_path)
+    (repo / 'match_details').mkdir(exist_ok=True)
+    (repo / 'match_details' / 'index.json').write_text('{"rows": 1}')
+    _git(repo, 'add', '-A')
+    _git(repo, 'commit', '-qm', 'a details document main carries')
+    (repo / 'match_center.json').write_text(json.dumps({'updated_at': '2026-12-15T11:34:47Z', 'matches': [1]}))
+    (repo / 'match_details' / 'index.json').write_text('{"rows": 0}')
+    _git(repo, 'add', '-A')
+    _git(repo, 'commit', '-qm', 'our build')
+    ours = _git(repo, 'rev-parse', 'HEAD').stdout.strip()
+    (repo / 'match_details' / 'index.json').write_text('{"rows": 1, "stopped": 1}')
+    _git(repo, 'add', '-A')
+    _git(repo, 'commit', '-qm', 'the details lane adds a key')
+    r = _run(repo, ours)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert json.loads((repo / 'match_details' / 'index.json').read_text()) == {'rows': 1, 'stopped': 1}, \
+        'the owner key survives the centre lane'
+    assert 'match_details/index.json' in r.stdout, 'the log names the path it left alone'
+    staged = _git(repo, 'diff', '--cached', '--name-status').stdout
+    assert 'match_details' not in staged, staged

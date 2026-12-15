@@ -162,13 +162,31 @@ jobs:
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
-            if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD='python3 scripts/run_tests.py tests.test_live_from_lane' bash scripts/push.sh; then
+            # 2026-12-15 (parent 16:45 Cairo): the redirect moved off PUSH_CMD and onto the whole call. The content
+            # guard refuses inside push.sh before PUSH_CMD ever runs, so /tmp/push.out was never created and the line
+            # below printed an empty reason six times: the log said "could not push after 6 attempts:" and named
+            # nothing. Everything push.sh says now lands in the file, including the guard's refusal.
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_live_from_lane' bash scripts/push.sh > /tmp/push.out 2>&1; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_live.json live_ticks.json state.json
               exit "${LANE_RC:-0}"
             fi
+            if [ -s /tmp/push.out ]; then
+              echo "push refused; the last attempt said:"
+              tail -5 /tmp/push.out
+            else
+              echo "   the last push said nothing: /tmp/push.out was never written"
+            fi
+            # A content-guard refusal is not a race. Run 49565053900 spent six attempts and 387 s re-applying the same
+            # 194-row build over a 196-row origin/main: the guard refused it every time, correctly, and the loop called
+            # it a race. Refreshing the base cannot change a build that is narrower than the file it replaces, so this
+            # stops and names it instead of burning the retries.
+            if grep -qE 'content guard|refusing to push' /tmp/push.out 2>/dev/null; then
+              echo "::error::the content guard refused this build - retrying the same build cannot fix it"
+              grep -E 'content guard|missing match_key|refusing to push' /tmp/push.out | tail -8
+              exit 1
+            fi
             echo "push raced; keeping this build and retrying it on the new base"
-            echo "   the last push said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
           done
           echo "::error::live lane could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1

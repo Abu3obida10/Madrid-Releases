@@ -240,6 +240,13 @@ def _write_allowed(allowed_here, rekeyed_here=()):
     `rekeyed` is a separate list from `allowed` on purpose: a row that changed name was never at risk, and mixing
     the two would make a file that keeps its rows look like a file that is dropping them.
     """
+    # 2026-12-16 (parent 00:14 Cairo): a run that was REFUSED has nothing to allow, and it still wrote this file -
+    # an empty `allowed: []` record. The lane stages its files, asserts nothing is left unstaged, commits, and only
+    # then calls this guard, so the file is written after the commit and can never ride it. Measured on run #86:
+    # `health/content_guard_allowed.json was written by this run and is not in the commit (untracked)`. Writing a
+    # record of nothing is not worth a dirty tree; when there is something to record the caller stages it.
+    if not allowed_here and not rekeyed_here:
+        return
     try:
         os.makedirs(os.path.dirname(ALLOWED_LOG), exist_ok=True)
         doc = {'schema': 'content-guard-allowed/1', 'run_at': __import__('datetime').datetime.utcnow()

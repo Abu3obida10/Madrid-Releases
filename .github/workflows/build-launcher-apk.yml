@@ -139,35 +139,38 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
 
-      # Warming is an optimisation, not a condition: when all four jars answered nothing
-      # after five tries (run #100, repo1.maven.org), this step failed and the suite was
-      # skipped - 26 minutes of tests thrown away for a download. Gradle fetches the jars at
-      # run time if they are not here; the log says so, so a run that paid that cost is known.
+      # Warming is a condition, not an optimisation. A jar that is not here is fetched by
+      # Robolectric inside the test JVM, where Maven Central answered 429 and 635 tests died in
+      # the fetch with a message about a maven artifact and nothing about a screen (run #101:
+      # 635 of 660 failures were android-all-instrumented downloads). The step used to carry
+      # continue-on-error, so the suite ran anyway and reported that download as 635 broken
+      # tests. It no longer does: one ::error:: names the jar, this step fails, and the suite
+      # step - which has no `if:` - is skipped instead of run red for a reason that is not the tree.
       - name: warm the Robolectric runtime jars before the tests
-        if: always()
-        continue-on-error: true
+        id: warm
         run: |
           set -u
           warm() {
-            url="$1"; dest="$2"
+            path="$1"; dest="$2"
             mkdir -p "$(dirname "$dest")"
             if [ -s "$dest" ]; then echo "already there: $dest"; return 0; fi
-            for try in 1 2 3 4 5; do
+            for try in 1 2 3 4 5 6; do
+              # Two mirrors, alternating. repo1.maven.org answered 429 and then nothing on this
+              # box (runs #100 and #101); repo.maven.apache.org serves the same content from a
+              # different host, and trying it costs one request.
+              if [ $((try % 2)) -eq 1 ]; then host=repo1.maven.org; else host=repo.maven.apache.org; fi
+              url="https://$host/maven2/$path"
               code=$(curl -sSL --connect-timeout 20 --max-time 300 -w '%{http_code}' --retry 0 -o "$dest.part" "$url" || echo 000)
               if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
                 mv "$dest.part" "$dest"
-                echo "warmed $dest ($(stat -c%s "$dest") B)"
+                echo "warmed $dest ($(stat -c%s "$dest") B) from $host"
                 return 0
               fi
               echo "try $try for $url -> HTTP $code; sleeping $((try*5))s"
               rm -f "$dest.part"
               sleep $((try*5))
             done
-            # Not a warning. A jar that is not here is fetched by Robolectric inside the test
-            # JVM, where Maven Central answered 429 (rate limited) and 588 tests died in the
-            # fetch with a message about a maven artifact and nothing about a screen. The step
-            # fails here, by name, before the suite can spend 25 minutes saying the same thing.
-            echo "::error::could not warm $url after 5 tries"
+            echo "::error::$path could not be fetched from repo1.maven.org or repo.maven.apache.org after 6 tries; the suite is skipped, not run against a download"
             return 1
           }
           M2="$HOME/.m2/repository"
@@ -178,25 +181,25 @@ jobs:
           mkdir -p "$FLAT"
           failed=0
           # SDK 30: what a class that says `@Config(sdk = [30])` resolves.
-          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
+          warm "org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
                "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" || failed=1
           # SDK 35: the jar the 550L run actually asked for and could not get -
           # `android-all-instrumented:15-robolectric-12650502-i7`, 588 failures, one line. It was
           # never on this list, so warming the 11 jar could not have prevented it.
-          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
+          warm "org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
                "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" || failed=1
           # SDK 33: three tests say `@Config(sdk = [33])` (PrayerStripWrapTest x2, VerseBarFillTest),
           # and the jar was never on this list. On run 49504348303 all three died with
           # "Path is not a file: .../robolectric-deps/android-all-instrumented-13-robolectric-9030017-i7.jar"
           # - a Robolectric fetch failure wearing a test's name, counted among the 87.
-          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/android-all-instrumented-13-robolectric-9030017-i7.jar" \
+          warm "org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/android-all-instrumented-13-robolectric-9030017-i7.jar" \
                "$M2/org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/android-all-instrumented-13-robolectric-9030017-i7.jar" || failed=1
-          warm "https://repo1.maven.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
+          warm "org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
                "$M2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" || failed=1
           ls -l "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/" 2>/dev/null || true
           ls -l "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/" 2>/dev/null || true
           if [ "$failed" != "0" ]; then
-            echo "::error::a Robolectric runtime jar is missing; the tests would fetch it at run time"
+            # Each missing jar is named by its own ::error:: above. This is only the exit.
             exit 1
           fi
           cp "$M2"/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/*.jar "$FLAT"/ || true

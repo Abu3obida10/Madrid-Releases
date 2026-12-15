@@ -184,6 +184,21 @@ def main():
         message = git('log', '-1', '--format=%B').stdout
     allowed = commit_allows_removal(message)
 
+    # 2026-12-15 (parent 21:26 Cairo): a row that is inside the window - the match it describes is still a match on
+    # a screen - is never a row that may leave. The finished check was the only proof a row could offer, so
+    # `19:00|ys:101628|ys:101629` at 28 minutes past kickoff had no way to be kept and every mirror run was refused.
+    # The window is read from the worker that owns it, and the source is printed with it.
+    #
+    # 2026-12-15 (parent 21:30 Cairo): "the allowance's ceiling is 6 - that is not a guard, that is a pass." The
+    # fixed ceiling is gone. A row may leave when its own base copy PROVES it is over: finished, or its kickoff is
+    # past the window. A row inside the window is refused by name. The count is still written to health/ so a
+    # permitted loss stays a number a reader can find later.
+    import datetime as _dt
+    import live_window as _lw
+    window_min, window_source = _lw.read_max_kick_min()
+    now_iso = _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    print('content guard: window %d min from %s (a row inside it may not leave)' % (window_min, window_source))
+
     refused = []
     allowed_here = []
     for line in names.stdout.splitlines():
@@ -209,20 +224,25 @@ def main():
             if allowance:
                 base_rows = res.get('base_rows') or {}
                 finished = [k for k in res['missing'] if row_finished(base_rows.get(k))]
-                other = [k for k in res['missing'] if k not in finished]
-                if not other and len(finished) <= allowance['ceiling']:
-                    allowed_here.append({'path': path, 'rows': finished, 'ceiling': allowance['ceiling'],
-                                         'measured': allowance['measured'], 'why': 'the fixture is finished in the '
-                                         'base copy, so the row left the window rather than being dropped'})
+                inside = [k for k in res['missing']
+                          if k not in finished and _lw.in_window(base_rows.get(k), now_iso, window_min)]
+                outside = [k for k in res['missing'] if k not in finished and k not in inside]
+                if not inside:
+                    allowed_here.append({'path': path, 'rows': finished + outside,
+                                         'ceiling': None, 'measured': allowance['measured'],
+                                         'why': 'the row proves it is over - finished in the base copy, or its '
+                                                'kickoff is past the %d min window - so it left rather than being '
+                                                'dropped' % window_min})
                     continue
+                res['inside_window'] = inside
             refused.append(res)
 
     if allowed_here:
-        print('content guard: %d row(s) left a file because the fixture is finished, which is not a loss:'
+        print('content guard: %d row(s) left a file because the row proves the fixture is over, which is not a loss:'
               % sum(len(x['rows']) for x in allowed_here))
         for x in allowed_here:
-            print('  %s: %d of at most %d (%s) - %s'
-                  % (x['path'], len(x['rows']), x['ceiling'], x['measured'], ', '.join(x['rows'][:12])))
+            print('  %s: %d (%s) - %s'
+                  % (x['path'], len(x['rows']), x['measured'], ', '.join(x['rows'][:12])))
         if not a.no_record:
             _write_allowed(allowed_here)
 
@@ -237,7 +257,9 @@ def main():
     for res in refused:
         print('  %s (%s): %s' % (res['path'], res['kind'], res['counts']))
         for key in res['missing'][:a.max_named]:
-            print('    missing %s' % key)
+            inside = res.get('inside_window') or []
+            print('    missing %s%s' % (key, '  <- INSIDE the %d min window, may not leave' % window_min
+                                        if key in inside else ''))
         if len(res['missing']) > a.max_named:
             print('    ... and %d more' % (len(res['missing']) - a.max_named))
     if allowed:

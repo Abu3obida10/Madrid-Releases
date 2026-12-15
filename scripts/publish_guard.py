@@ -233,6 +233,15 @@ def restore_banned_source_urls(doc):
             for v in list(node.values()):
                 walk(v)
         elif isinstance(node, list):
+            # a list of field NAMES carries the residue as strings: `stopped.fields` held 9376 entries naming
+            # `coaches.away.value_source_banned_host` and its children. A string that names a residue field is a
+            # residue field, so it leaves the list with the keys that held it.
+            keep = [v for v in node
+                    if not (isinstance(v, str) and (NOT_PERMITTED_SOURCE in v
+                                                    or any(res in v for res in BANNED_RESIDUE)))]
+            if len(keep) != len(node):
+                out['placeholder_removed'] = out.get('placeholder_removed', 0) + (len(node) - len(keep))
+                node[:] = keep
             for v in node:
                 walk(v)
 

@@ -1,0 +1,35 @@
+name: stuck-run-reaper
+# Owner 2026-12-15 (parent 23:31 Cairo): "رن عالق أكتر من ١٥ دقيقة في خطوة واحدة يتكنسل تلقائي. الرَنر المعلّق مش شغل،
+# هو عطل."
+#
+# Why a workflow of its own: the centre lane's `concurrency: match-center` is what makes a hung run dangerous - the
+# group is held by the stuck run, so every run behind it waits for a runner it will never get, and the lane's own
+# gate cannot run to notice. #3517 held that group from 21:19:05Z with no update and #3518 waited in `pending` for
+# the evening. A guard inside the group cannot free the group; this one runs outside it.
+#
+# The rule is one number and it lives in scripts/cancel_a_run_that_is_not_working.py, which the lane's gate also
+# calls: a run whose `updated_at` is older than 15 minutes has not changed step, job or status in that time, and the
+# centre build is 6-8 minutes with a 13-minute step and a 15-minute job, so it is past every deadline it set itself.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: stuck-run-reaper
+  cancel-in-progress: false
+permissions:
+  actions: write
+  contents: read
+jobs:
+  reap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cancel the centre lane's runs that have stopped saying anything
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${{ github.repository }}/actions/workflows/refresh-centre.yml/runs?status=in_progress&per_page=100" > /tmp/running.json
+          python3 scripts/cancel_a_run_that_is_not_working.py /tmp/running.json --repo "${{ github.repository }}" --apply --stale-min 15

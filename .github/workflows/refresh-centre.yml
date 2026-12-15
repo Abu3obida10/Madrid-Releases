@@ -104,8 +104,15 @@ jobs:
             # heredoc terminator to satisfy YAML and bash never saw it, so the gate itself failed and the lane
             # went red every three minutes (runs 49128783579 to 49130037299). scripts/one_build_at_a_time.py is
             # the same rule, under test, and it exits 1 when an older run is building.
+            # Owner 2026-12-15 (parent 23:31 Cairo): a run that has stopped saying anything is not working, and it
+            # holds the match-center concurrency group. #3517 sat inside one step from 21:19:05Z and #3518 waited in
+            # `pending` behind it for the rest of the evening - so the rule "the oldest run keeps the build" became
+            # "one hung runner stops the lane for ever". A run silent for 15 min is past every deadline it set for
+            # itself (the build is 6-8 min, its step 13, the job 15), and it is cancelled here. stuck-run-reaper.yml
+            # runs the same rule on its own concurrency group, for the case this job never gets a runner either.
+            python3 scripts/cancel_a_run_that_is_not_working.py /tmp/running.json --repo "${{ github.repository }}" --apply --stale-min 15 || true
             rc=0
-            older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json --summary "$GITHUB_STEP_SUMMARY") || rc=$?
+            older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json --summary "$GITHUB_STEP_SUMMARY" --stale-min 10) || rc=$?
             if [ "$rc" = "1" ]; then
               echo "$older"
               echo "an older run of this workflow is already building this file - this run leaves without building"
@@ -183,7 +190,7 @@ jobs:
       # row it named (2026-12-09|13:00|ys:8153|ys:2015789, channel_ar null) could only be repaired by a build.
       # The test guards the output, never the past: build, then test, then commit.
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did
+        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane
       # Owner 2026-12-15 (parent 15:18 Cairo): the measurement already existed and nothing failed on it. `/debug`
       # carried `lane_ages` with `match_center.json` at `LATE` (1.7 h against a 1 h ceiling) for the whole hour the
       # lane's own runs were being refused, and the run page said nothing about it. The guard reads the worker's own
@@ -450,7 +457,7 @@ jobs:
             # attempt on a merge that has no answer. The suite runs on the first attempt only: it judges the builder,
             # and the builder does not change between attempts, while the window it costs is what loses the race.
             echo "centre_push_retry: $((i-1)) (rebuilt on $(git rev-parse --short origin/main))"
-            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did'; else _suite=':'; fi
+            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane'; else _suite=':'; fi
             if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD="$_suite" bash scripts/push.sh; then
               cat /tmp/push.out
               # 2026-12-14 (parent): a push that has nothing to send is not a publish. `git push` says "Everything

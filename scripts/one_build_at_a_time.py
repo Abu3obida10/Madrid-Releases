@@ -21,18 +21,44 @@ be written never changes the verdict.
 
 Only `in_progress` counts. A queued run holds no runner, and waiting on one would stall the lane for ever.
 A tie on `created_at` goes to the smaller run id, so exactly one of two simultaneous runs continues.
+
+2026-12-15 (parent 23:31 Cairo): a run that says `in_progress` was trusted for ever, so one hung runner stopped
+every run behind it. Run #3517 sat inside one step from 21:19:05Z with no update and the lane published nothing for
+the rest of the evening: #3518 was queued behind it and would have been skipped as "an older run is building" when
+it finally started. A run whose last update is older than --stale-min (10) is not working - it is stuck - and it
+does not get to stop the lane. It is named in the log and on the run page, and scripts/cancel_a_run_that_is_not_working.py
+cancels it so the group is free.
 """
+import datetime as dt
 import json
 import sys
 
+STALE_MIN = 10
 
-def older_run(me, others):
-    """The oldest in-progress run that started before this one, or None."""
-    if not isinstance(me, dict) or not isinstance(others, dict):
+
+def _ts(value):
+    if not value:
         return None
+    try:
+        return dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except (TypeError, ValueError):
+        return None
+
+
+def age_min(run, now=None):
+    """Minutes since this run last said anything, or None when it carries no readable time."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    at = _ts((run or {}).get('updated_at') or (run or {}).get('created_at'))
+    return None if at is None else (now - at).total_seconds() / 60.0
+
+
+def _older_than_me(me, others):
+    """Every in-progress run that started before this one, oldest first."""
+    if not isinstance(me, dict) or not isinstance(others, dict):
+        return []
     mine = me.get('id')
     started = me.get('created_at') or ''
-    best = None
+    out = []
     for r in others.get('workflow_runs') or []:
         if not isinstance(r, dict):
             continue
@@ -40,9 +66,31 @@ def older_run(me, others):
             continue
         at = r.get('created_at') or ''
         if at < started or (at == started and (r.get('id') or 0) < (mine or 0)):
-            if best is None or (at, r.get('id') or 0) < (best.get('created_at') or '', best.get('id') or 0):
-                best = r
-    return best
+            out.append(r)
+    return sorted(out, key=lambda r: (r.get('created_at') or '', r.get('id') or 0))
+
+
+def older_run(me, others, now=None, stale_min=STALE_MIN):
+    """The oldest in-progress run that started before this one AND is still working, or None.
+
+    A run whose last update is older than `stale_min` minutes is not working: it is stuck inside a step, and it
+    does not get to stop the lane. It is returned by `stuck_older` instead, so the caller can name it.
+    """
+    for r in _older_than_me(me, others):
+        age = age_min(r, now)
+        if age is None or age <= stale_min:
+            return r
+    return None
+
+
+def stuck_older(me, others, now=None, stale_min=STALE_MIN):
+    """The in-progress runs that started before this one and have not said anything for `stale_min` minutes."""
+    out = []
+    for r in _older_than_me(me, others):
+        age = age_min(r, now)
+        if age is not None and age > stale_min:
+            out.append(dict(r, age_min=round(age, 1)))
+    return out
 
 
 def write_summary(path, text):
@@ -56,15 +104,26 @@ def write_summary(path, text):
         print('could not write the step summary (%s) - the verdict stands' % e, file=sys.stderr)
 
 
-def main(argv=None):
+def main(argv=None, now=None):
+    """`now` is the clock, and it is a parameter so a test can be a moment rather than today."""
     argv = list(sys.argv[1:] if argv is None else argv)
     summary = None
     if '--summary' in argv:
         i = argv.index('--summary')
         summary = argv[i + 1] if i + 1 < len(argv) else None
         del argv[i:i + 2]
+    stale_min = STALE_MIN
+    if '--stale-min' in argv:
+        i = argv.index('--stale-min')
+        try:
+            stale_min = int(argv[i + 1])
+        except (IndexError, ValueError):
+            print('--stale-min needs a number of minutes; using %d' % STALE_MIN, file=sys.stderr)
+            stale_min = STALE_MIN
+        del argv[i:i + 2]
     if len(argv) != 2:
-        print('usage: one_build_at_a_time.py THIS_RUN_JSON IN_PROGRESS_JSON [--summary PATH]', file=sys.stderr)
+        print('usage: one_build_at_a_time.py THIS_RUN_JSON IN_PROGRESS_JSON [--summary PATH] '
+              '[--stale-min MIN]', file=sys.stderr)
         return 0
     try:
         me = json.load(open(argv[0], encoding='utf-8'))
@@ -74,10 +133,16 @@ def main(argv=None):
         write_summary(summary, '**gate:** builds - the run list could not be read (`%s`), and a guard that '
                                'stops publishing when the network is down is worse than no guard.' % e)
         return 0
-    other = older_run(me, others)
+    stuck = stuck_older(me, others, now=now, stale_min=stale_min)
+    for r in stuck:
+        print('older run %s has not said anything for %.1f min (ceiling %d) - it is stuck, not building'
+              % (r.get('id'), r.get('age_min') or 0, stale_min), file=sys.stderr)
+    other = older_run(me, others, now=now, stale_min=stale_min)
     if other is None:
         print('no older run is in progress - this one builds')
-        write_summary(summary, '**gate:** builds - no older run of this workflow is in progress.')
+        write_summary(summary, '**gate:** builds - no older run of this workflow is in progress.'
+                     + ((' Older run `%s` has not said anything for %s min and is not counted.'
+                         % (stuck[0].get('id'), stuck[0].get('age_min'))) if stuck else ''))
         return 0
     print('older run %s started %s is still building - this run leaves'
           % (other.get('id'), other.get('created_at')), file=sys.stderr)

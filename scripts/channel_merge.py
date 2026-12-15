@@ -531,7 +531,13 @@ def fill_channel_ids_on_every_row(rows, chans=None):
             continue
         for key in ('broadcasts', 'pairs'):
             for e in r.get(key) or []:
-                if not isinstance(e, dict) or e.get('channel_id') or e.get('channel_id_state'):
+                if not isinstance(e, dict) or e.get('channel_id'):
+                    continue
+                # 2026-12-15 (parent): `unresolved_name` is a decision made when the name matched nothing. It is not
+                # a decision that survives the registry gaining the name: `Thmanyah منصة ثمانية` was marked on two
+                # rows and the registry carries it as an alias, so the mark was holding a resolvable name unresolved.
+                # Every other state is a decision about what the name IS, and stays.
+                if e.get('channel_id_state') and e.get('channel_id_state') != 'unresolved_name':
                     continue
                 nm = _rid(e.get('channel'))
                 want = None
@@ -540,8 +546,15 @@ def fill_channel_ids_on_every_row(rows, chans=None):
                     if want:
                         break
                 if want:
+                    if e.get('channel_id_state') == 'unresolved_name':
+                        e['channel_id_state_cleared'] = 'unresolved_name'
+                        e.pop('channel_id_state', None)
+                        e['channel_id_source'] = ('channel_merge.py: the name is a registry alias, so the '
+                                                  'unresolved_name mark it carried no longer holds')
+                    else:
+                        e['channel_id_source'] = ('channel_merge.py: exact registry name (fill on a row no merge '
+                                                  'reaches)')
                     e['channel_id'] = want
-                    e['channel_id_source'] = 'channel_merge.py: exact registry name (fill on a row no merge reaches)'
                     filled += 1
     return filled
 
@@ -2026,6 +2039,110 @@ def reject_channel_name_platforms(rows, doc=None):
 platform_counts = merge_log_identity.platform_counts
 
 
+STALE_RECORD = os.path.join(ROOT, 'data', 'channel_input_stale.json')
+
+# Every file a row is built from, with the clock that file is allowed to run on and the rows it can reach. The list
+# is the guard's own manifest minus the file this run writes: `match_channels.json` is the output, and asking it for
+# its age while writing it is the closed loop that stopped this lane for a day.
+ROW_INPUTS = [
+    ('match_center.json', ('last_read_at', 'updated_at'), 6, 'every row comes from a fixture in the centre'),
+    ('pipeline/channels_freq_feed.json', ('last_read_at', 'generated_at_utc'), 6,
+     'the card joins a frequency by channel name from this feed'),
+    ('channels_frequencies.json', ('last_read_at', 'generated_at'), 3,
+     'the line under a channel is read from the registry'),
+    ('match_satellite_verified.json', ('last_read_at', 'generated_at'), 6,
+     'a satellite row is read from the verified layer'),
+    ('channel_ys_layer.json', ('matches[].fetched_at',), 6,
+     'a channel or commentator read from the ysscores layer is read from here'),
+]
+
+
+def _stamp_of(doc, keys):
+    """(age_hours, raw, measured_on) for the newest of the stamps this document carries, or (None, None, None)."""
+    for key in keys:
+        if key.endswith('[].fetched_at'):
+            head = key.split('[].')[0]
+            rows = doc.get(head) if isinstance(doc, dict) else None
+            stamps = []
+            for r in rows or []:
+                raw = (r or {}).get('fetched_at')
+                if isinstance(raw, str):
+                    try:
+                        st = dt.datetime.fromisoformat(raw.strip().replace('Z', '+00:00'))
+                    except ValueError:
+                        continue
+                    stamps.append((st if st.tzinfo else st.replace(tzinfo=dt.timezone.utc), raw))
+            if stamps:
+                best = max(stamps, key=lambda x: x[0])
+                return best[0], best[1], key
+            continue
+        raw = (doc or {}).get(key) if isinstance(doc, dict) else None
+        if isinstance(raw, str):
+            try:
+                st = dt.datetime.fromisoformat(raw.strip().replace('Z', '+00:00'))
+            except ValueError:
+                continue
+            return (st if st.tzinfo else st.replace(tzinfo=dt.timezone.utc)), raw, key
+    return None, None, None
+
+
+def mark_input_stale(rows, specs=None, now=None, record=None):
+    """Write the age of every stale input a row was built from onto that row, in the file the app reads.
+
+    2026-12-15 (parent): `pipeline/channels_freq_feed.json` is produced by this lane's own pipeline every cycle and
+    was 34 h old in the repo, and the freshness guard refused every build on it - so the lane was locked out by an
+    input it could not repair from inside the run. The decision was to publish and say so on the row: a stale input
+    is visible in the JSON the app reads, not only in a log nobody opens. This marks the row with every input it
+    actually reached and that was older than its limit; a fresh build writes nothing at all.
+    """
+    specs = specs or ROW_INPUTS
+    now = now or dt.datetime.now(dt.timezone.utc)
+    stale, ages = [], []
+    for path, keys, limit_h, why in specs:
+        full = path if os.path.isabs(path) else os.path.join(ROOT, path)
+        try:
+            doc = json.load(open(full, encoding='utf-8'))
+        except (OSError, ValueError):
+            ages.append({'input': path, 'state': 'unreadable', 'limit_hours': limit_h})
+            continue
+        stamp, raw, measured = _stamp_of(doc, keys)
+        if stamp is None:
+            ages.append({'input': path, 'state': 'no_stamp', 'limit_hours': limit_h})
+            continue
+        age_h = (now - stamp).total_seconds() / 3600.0
+        ages.append({'input': path, 'state': 'stale' if age_h > limit_h else 'fresh',
+                     'age_hours': round(age_h, 1), 'limit_hours': limit_h, 'read_at': raw, 'measured_on': measured})
+        if age_h > limit_h:
+            stale.append((path, round(age_h, 1), limit_h, raw, why))
+
+    marked = 0
+    if stale:
+        for r in rows or []:
+            here = []
+            for path, age_h, limit_h, raw, why in stale:
+                if path.endswith('channels_frequencies.json') and not (r.get('broadcasts') or r.get('pairs')):
+                    continue
+                if path.endswith('match_satellite_verified.json') and not any(
+                        b.get('satellites') for b in (r.get('broadcasts') or [])):
+                    continue
+                here.append({'input': path, 'age_hours': age_h, 'limit_hours': limit_h, 'read_at': raw, 'why': why})
+            if here:
+                r['input_stale'] = here
+                marked += 1
+    out = {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'rows': len(rows or []), 'rows_marked': marked,
+           'inputs': ages, 'stale_inputs': [s[0] for s in stale],
+           'decision': ('published with the stale inputs named on the rows' if stale else 'every input was inside '
+                        'its limit')}
+    if record is not None:
+        try:
+            os.makedirs(os.path.dirname(record), exist_ok=True)
+            with open(record, 'w', encoding='utf-8') as fh:
+                json.dump(out, fh, ensure_ascii=False, indent=1)
+        except OSError:
+            pass
+    return out
+
+
 def platform_placeholders(prev_platform, rows):
     """Rows whose previous platform was a word for an absent value.
 
@@ -2534,6 +2651,15 @@ def main():
     # that never ran, and the whole point of the line is that a reader can tell a carry of 0 from no carry at all.
     print('platform carried from the file this run replaces: %d | %s'
           % (len(_carried), ', '.join('%s=%s' % (x['channel'], x['platform']) for x in _carried[:5]) or 'none'))
+    # 2026-12-15 (parent): every stale input a row reached is written on that row, in the file the app reads, and
+    # the counts go to data/channel_input_stale.json so /debug can show the last cycle without opening a log.
+    _stale = mark_input_stale(file_rows, record=STALE_RECORD)
+    print('input_stale: %d of %d row(s) marked | %d stale input(s)%s | decision: %s'
+          % (_stale['rows_marked'], _stale['rows'],
+             len(_stale['stale_inputs']),
+             (' — ' + '; '.join('%s %.1f h (limit %.0f h)' % (i['input'], i['age_hours'], i['limit_hours'])
+                                for i in _stale['inputs'] if i['state'] == 'stale')) if _stale['stale_inputs'] else '',
+             _stale['decision']))
     entries, value, null = platform_counts(file_rows)
     recorded, blocking = platform_losses(prev_platform, file_rows)
     _placeholders = platform_placeholders(prev_platform, file_rows)
@@ -2676,6 +2802,13 @@ def main():
         log['channel_two_values'] = {'error': repr(_e)}
     log['platform_carried_from_previous_file'] = {'count': len(_carried), 'rows': _carried}
     normalise_commentator_spellings(file_rows)
+    # 2026-12-15 (parent): the two-values layer and the live-feed pair add rows AFTER the first fill ran, so a
+    # channel named on one of them reached the file with no id - measured on the built file, `Starzplay Sport 1` on
+    # three rows and `Thmanyah منصة ثمانية` on two, both names already in the registry as aliases. This fill is
+    # idempotent and fill-only, so it runs once more after every pass that can add a row, and its count prints.
+    _ids_late = fill_channel_ids_on_every_row(file_rows)
+    if _ids_late:
+        print('channel ids filled on rows a later pass added: %d' % _ids_late)
     # 2026-12-14 (parent): the last step before the write is the one that decides what the file says. A twin
     # created by a pass that ran after the collapse is still a twin in the served file.
     _dupes = drop_duplicate_channel_rows(file_rows)

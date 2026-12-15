@@ -31,7 +31,10 @@ jobs:
       - name: Refresh, state, commit, push (re-runs on top of the latest branch tip if the push races)
         run: |
           set -euo pipefail
-          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # Owner 2026-12-15 (parent 18:53 Cairo): run 81 died after 21 minutes with only "exit code 1" in the
+          # summary. The trap now writes the line and status into $RUNNER_TEMP, which the always() step at the end
+          # turns into health/match_scorers_status.json.
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; printf "line %s exited %s\n" "$LINENO" "$rc" > "$RUNNER_TEMP/ms_reason.txt"; exit $rc' ERR
           B="${GITHUB_REF_NAME}"
           git config user.name "madrid-scorers-bot"
           git config user.email "madrid-scorers-bot@users.noreply.github.com"
@@ -95,3 +98,40 @@ jobs:
             sleep 5
           done
           exit 1
+
+      - name: The scorers lane says when it looked and why it failed
+        # Owner 2026-12-15 (parent 18:53 Cairo): every run, failed or not, writes health/match_scorers_status.json in
+        # the shape news_status.json uses (last_attempt_utc, last_success_utc, ok, reason, items). A failed attempt
+        # keeps the previous last_success_utc, so the gap is the evidence instead of a 21-minute run saying nothing.
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -uo pipefail
+          git config user.name "madrid-scorers-bot"
+          git config user.email "madrid-scorers-bot@users.noreply.github.com"
+          if [ "${JOB_STATUS:-}" = "success" ]; then
+            python3 scripts/write_match_scorers_status.py --write --ok --step "refresh" || exit 1
+          else
+            python3 scripts/write_match_scorers_status.py --write --step "refresh" \
+              --reason-file "$RUNNER_TEMP/ms_reason.txt" || exit 1
+          fi
+          if git diff --quiet -- health/match_scorers_status.json; then
+            echo "scorers status: unchanged"
+            exit 0
+          fi
+          git add -- health/match_scorers_status.json
+          git commit -q -m "scorers: what this run did, and why it failed if it did"
+          for i in 1 2 3; do
+            if git fetch -q origin main && git reset -q --hard origin/main && \
+               python3 scripts/write_match_scorers_status.py --write --step "refresh" \
+                 $([ "${JOB_STATUS:-}" = "success" ] && echo --ok || echo --reason-file "$RUNNER_TEMP/ms_reason.txt") && \
+               git add -- health/match_scorers_status.json && \
+               git commit -q -m "scorers: what this run did, and why it failed if it did" && \
+               git push -q origin HEAD:main; then
+              echo "scorers status: committed"; exit 0
+            fi
+            sleep $(( (RANDOM % 8) + i * 5 ))
+          done
+          echo "::warning::scorers status: could not commit after 3 attempts"
+          exit 0

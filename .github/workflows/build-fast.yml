@@ -150,10 +150,14 @@ jobs:
         run: |
           set -o pipefail
           cd src
-          # The updater only offers a strictly higher versionCode, and the run number is
-          # monotonic: 545 + it. Same formula as the full build, so the two never collide.
-          code=$((545 + GITHUB_RUN_NUMBER))
-          echo "versionCode for this build: $code"
+          # GITHUB_RUN_NUMBER is per workflow, and this workflow is new: 545 + it is 546 on the
+          # first run, which is below the 649 already on the television. The updater only offers a
+          # strictly higher versionCode, so the published number is the floor, never the counter.
+          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
+          base=$((545 + GITHUB_RUN_NUMBER))
+          if [ "$base" -gt "$published" ]; then code=$base; else code=$((published + 1)); fi
+          echo "published=$published base=$base -> versionCode for this build: $code"
           gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
             -PardaVersionCode=$code \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -172,9 +176,21 @@ jobs:
           sha=$(sha256sum "$apk" | cut -d' ' -f1)
           aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
           code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
           name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
+          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
+          echo "the apk says $pkg versionCode=$code; update.json still says $published"
           if [ -z "$code" ]; then
             echo "::error::no versionCode decoded from the APK's manifest - refusing to publish"
+            exit 1
+          fi
+          if [ "$pkg" != "com.uobidah.madridlauncher" ]; then
+            echo "::error::the apk's package is '$pkg', not com.uobidah.madridlauncher - it would install as a second app, not an update"
+            exit 1
+          fi
+          if [ "$code" -le "$published" ]; then
+            echo "::error::versionCode $code is not strictly greater than the published $published - the updater would never offer it"
             exit 1
           fi
           srcsha=$(git -C src rev-parse --short=7 HEAD)

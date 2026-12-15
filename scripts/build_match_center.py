@@ -11106,60 +11106,6 @@ def main(argv=None):
     # card could not say which club it meant. The qualified name was already in team_country.json for 15 of those
     # 23 ids and no builder read it; a bare page gets its qualifier from the country the same page states. This
     # runs last: it reads the name name_corrections and team_names just decided.
-def mark_team_name_provenance(rows, table=None):
-    """Say, on every row, where the team names it publishes came from.
-
-    Owner 2026-12-15 (parent 19:56 Cairo): `competition_ar_provenance` answers "which page said this" on 860 of 860
-    rows and the team name answered it on none, so "where did this name come from" had no answer on any row - and a
-    club that appears under two spellings cannot be explained without it. Same shape as the competition field, not a
-    new vocabulary.
-
-    Four writers can decide a team name, and the last one that did is the one recorded:
-      * `data/team_names.json` - the decided table, one name per team id;
-      * `team_display_names` - the qualifier added where two ids share a name;
-      * `match_channels.json` - the name a channels row arrived with;
-      * the previous centre build - a row whose id the table has no decided name for, carried unchanged.
-    A row that carries a name and no team id is `unrecorded` with the reason, which is the honest answer and the one
-    the guard fails on.
-    """
-    table = team_names.load() if table is None else table
-    out = {'team_names': 0, 'qualified': 0, 'match_channels': 0, 'carried': 0, 'unrecorded': 0}
-    for rec in rows or []:
-        if not isinstance(rec, dict):
-            continue
-        if not (rec.get('home_ar') or rec.get('away_ar')):
-            continue
-        prov = {'source': 'carried', 'source_label': 'match_center.json (the previous build)'}
-        ids = []
-        for side in ('home', 'away'):
-            tid = str(rec.get(side + '_team_id') or '')
-            if not tid:
-                parts = str(rec.get('match_key') or '').split('|')
-                if len(parts) == 4:
-                    tid = parts[2] if side == 'home' else parts[3]
-            tid = tid[3:] if tid.startswith('ys:') else tid
-            if tid:
-                ids.append(tid)
-        decided = [t for t in ids if (table or {}).get(t)]
-        qualified = [side for side in ('home', 'away') if rec.get(side + '_name_qualified') or rec.get(side + '_ar_qualified')]
-        if decided:
-            prov = {'source': 'team_names', 'source_label': 'data/team_names.json', 'team_ids': decided}
-            out['team_names'] += 1
-            if qualified:
-                prov['qualified_by'] = 'team_display_names'
-                out['qualified'] += 1
-        elif rec.get('from_channels'):
-            prov = {'source': 'match_channels', 'source_label': 'match_channels.json'}
-            out['match_channels'] += 1
-        elif ids:
-            prov = {'source': 'carried', 'source_label': 'match_center.json (the previous build)',
-                    'reason': 'data/team_names.json has no decided row for this id'}
-            out['carried'] += 1
-        else:
-            prov = {'source': 'unrecorded', 'reason': 'the row carries a name and no team id, so no table can own it'}
-            out['unrecorded'] += 1
-        rec['team_name_provenance'] = prov
-    return out
 
 
     _qualified = team_display_names.apply(doc['matches'])
@@ -11679,6 +11625,62 @@ def mark_team_name_provenance(rows, table=None):
              _glyph['changed_strings'], len(doc.get('matches') or [])))
     print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0
+
+
+def mark_team_name_provenance(rows, table=None):
+    """Say, on every row, where the team names it publishes came from.
+
+    Owner 2026-12-15 (parent 19:56 Cairo): `competition_ar_provenance` answers "which page said this" on 860 of 860
+    rows and the team name answered it on none, so "where did this name come from" had no answer on any row - and a
+    club that appears under two spellings cannot be explained without it. Same shape as the competition field, not a
+    new vocabulary.
+
+    Four writers can decide a team name, and the last one that did is the one recorded:
+      * `data/team_names.json` - the decided table, one name per team id;
+      * `team_display_names` - the qualifier added where two ids share a name;
+      * `match_channels.json` - the name a channels row arrived with;
+      * the previous centre build - a row whose id the table has no decided name for, carried unchanged.
+    A row that carries a name and no team id is `unrecorded` with the reason, which is the honest answer and the one
+    the guard fails on.
+    """
+    table = team_names.load() if table is None else table
+    out = {'team_names': 0, 'qualified': 0, 'match_channels': 0, 'carried': 0, 'unrecorded': 0}
+    for rec in rows or []:
+        if not isinstance(rec, dict):
+            continue
+        if not (rec.get('home_ar') or rec.get('away_ar')):
+            continue
+        prov = {'source': 'carried', 'source_label': 'match_center.json (the previous build)'}
+        ids = []
+        for side in ('home', 'away'):
+            tid = str(rec.get(side + '_team_id') or '')
+            if not tid:
+                parts = str(rec.get('match_key') or '').split('|')
+                if len(parts) == 4:
+                    tid = parts[2] if side == 'home' else parts[3]
+            tid = tid[3:] if tid.startswith('ys:') else tid
+            if tid:
+                ids.append(tid)
+        decided = [t for t in ids if (table or {}).get(t)]
+        qualified = [side for side in ('home', 'away') if rec.get(side + '_name_qualified') or rec.get(side + '_ar_qualified')]
+        if decided:
+            prov = {'source': 'team_names', 'source_label': 'data/team_names.json', 'team_ids': decided}
+            out['team_names'] += 1
+            if qualified:
+                prov['qualified_by'] = 'team_display_names'
+                out['qualified'] += 1
+        elif rec.get('from_channels'):
+            prov = {'source': 'match_channels', 'source_label': 'match_channels.json'}
+            out['match_channels'] += 1
+        elif ids:
+            prov = {'source': 'carried', 'source_label': 'match_center.json (the previous build)',
+                    'reason': 'data/team_names.json has no decided row for this id'}
+            out['carried'] += 1
+        else:
+            prov = {'source': 'unrecorded', 'reason': 'the row carries a name and no team id, so no table can own it'}
+            out['unrecorded'] += 1
+        rec['team_name_provenance'] = prov
+    return out
 
 
 if __name__ == '__main__':

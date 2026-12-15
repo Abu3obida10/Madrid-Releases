@@ -208,8 +208,14 @@ jobs:
           # document. Measured on the tree of 13:08Z: 62 fixtures filed twice, 5,295 fields carried, 462 empty in
           # both and left empty. Nothing served is overwritten and nothing is invented to fill a gap.
           python3 scripts/resolve_duplicate_details.py --write
-          # the archive this run wrote is a record, and a record that stays in the runner says nothing.
-          if [ -d match_details_orphan ]; then git add match_details_orphan; fi
+          # 2026-12-15 (parent 20:01 Cairo): the archive is NOT staged. It was, and the lane's own guard refused the
+          # push because a file the run wrote sat untracked in the tree - so the index stood still for seven hours
+          # while every run failed on it. An orphan is rejected data, not a product: it goes to pipeline/orphan_details
+          # (gitignored), and the run's log is its record. The guard that caught it is unchanged.
+          if [ -d pipeline/orphan_details ]; then
+            echo "details quarantine: $(find pipeline/orphan_details -type f | wc -l) file(s), not committed:"
+            find pipeline/orphan_details -type f -printf '  %f\n' | head -20
+          fi
           python3 scripts/build_match_details_feed.py --write
           # 2026-12-12 (parent 01:13): the feed rebuilds the fixtures it is in scope for, and the served tree also
           # holds 464 documents it leaves alone - measured that night, 128 of the 552 coach rows still in Latin sat

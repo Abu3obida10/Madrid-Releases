@@ -41,7 +41,9 @@ import match_identity as M  # noqa: E402
 from build_match_details_feed import slug  # noqa: E402  the one naming rule for this directory
 
 DETAILS = 'match_details'
-ARCHIVE = 'match_details_orphan'   # written by resolve_duplicate_details.py; read back here (--from-archive)
+# written by resolve_duplicate_details.py, read back here (--from-archive). Moved outside the tracked tree on
+# 2026-12-15 (parent 20:01 Cairo): an orphan is rejected data, not a product, so it is never committed.
+ARCHIVE = os.path.join('pipeline', 'orphan_details')
 INDEX = os.path.join(DETAILS, 'index.json')
 LOG = os.path.join('pipeline', 'rekey_details_log.json')
 LOG_RUNS_KEPT = 50

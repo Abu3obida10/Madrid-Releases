@@ -38,7 +38,13 @@ DETAILS = 'match_details'
 # deletion is the one thing no later cycle can undo, and the repo already quarantines lineup orphans the same way
 # (scripts/quarantine_orphan_lineups.py -> lineups_orphan/). Nothing reads this directory and nothing counts it as
 # an orphan; match_details_orphan/README.md carries the way back.
-ARCHIVE = 'match_details_orphan'
+# 2026-12-15 (parent 20:01 Cairo): the quarantine lives OUTSIDE the tracked tree. Measured on runs n566 and n567:
+# the archive was written into `match_details_orphan/` and the lane's own guard refused the push -
+# "match_details_orphan/2027_01_08_17_00_ys_102049_ys_101745.20261215T015636Z.json was written by this run and is not
+# in the commit (untracked)" - so the index stood still for seven hours. An orphan is REJECTED data: it is not a
+# product, and committing it puts rejected data in the repository for ever. The guard is right; the writer was wrong.
+# The path is gitignored, and every file that goes in is printed with its reason, so the record is the log line.
+ARCHIVE = os.path.join('pipeline', 'orphan_details')
 
 # What a document is, and when it was read: owned by the centre and by the build that wrote the served file, never by
 # the older document beside it. The kickoff is the one that matters - the centre withdrew it on purpose (a La Liga

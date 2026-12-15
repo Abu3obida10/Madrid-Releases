@@ -13,6 +13,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, 'scripts'))
 
 import resolve_duplicate_details as D  # noqa: E402
+# 2026-12-15 (parent 20:01 Cairo): the quarantine moved outside the tracked tree. The test reads the writer's
+# own destination instead of a literal, so it follows the decision rather than pinning a path that changed.
+ARCHIVE = D.ARCHIVE
 
 
 def served_doc(**extra):
@@ -98,13 +101,13 @@ class TheFileIsResolvedInTheTree(unittest.TestCase):
         self.assertEqual(doc['venue']['name_latin'], 'Cairo Stadium')
         self.assertEqual(doc['venue']['city'], 'Cairo')
         self.assertEqual(doc['from_orphan'][0]['file'], '2026_12_10_05_45_ys_1_ys_2.json')
-        self.assertEqual(sorted(os.listdir(os.path.join(self.root, 'match_details_orphan'))),
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, ARCHIVE))),
                          ['2026_12_10_05_45_ys_1_ys_2.json'])
 
     def test_a_dry_run_archives_nothing(self):
         D.main(['--root', self.root])
         self.assertEqual(len(os.listdir(os.path.join(self.root, 'match_details'))), 2)
-        self.assertFalse(os.path.exists(os.path.join(self.root, 'match_details_orphan')))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ARCHIVE)))
 
     def test_the_archived_file_is_not_counted_as_an_orphan(self):
         import orphan_details_guard as G
@@ -115,7 +118,7 @@ class TheFileIsResolvedInTheTree(unittest.TestCase):
 
     def test_a_second_run_over_the_same_file_does_not_grow_the_archive(self):
         D.main(['--root', self.root, '--write'])
-        with open(os.path.join(self.root, 'match_details_orphan', '2026_12_10_05_45_ys_1_ys_2.json'),
+        with open(os.path.join(self.root, ARCHIVE, '2026_12_10_05_45_ys_1_ys_2.json'),
                   encoding='utf-8') as fh:
             first = json.load(fh)
         # the same document lands in match_details/ again (a rebuild under the old key) and is resolved again
@@ -123,7 +126,7 @@ class TheFileIsResolvedInTheTree(unittest.TestCase):
                   encoding='utf-8') as fh:
             json.dump(first, fh, ensure_ascii=False, indent=1)
         self.assertEqual(D.main(['--root', self.root, '--write']), 0)
-        self.assertEqual(sorted(os.listdir(os.path.join(self.root, 'match_details_orphan'))),
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, ARCHIVE))),
                          ['2026_12_10_05_45_ys_1_ys_2.json'])
 
     def test_a_newer_document_never_replaces_what_is_already_archived(self):
@@ -133,9 +136,9 @@ class TheFileIsResolvedInTheTree(unittest.TestCase):
                   encoding='utf-8') as fh:
             json.dump(newer, fh, ensure_ascii=False, indent=1)
         D.main(['--root', self.root, '--write'])
-        archived = sorted(os.listdir(os.path.join(self.root, 'match_details_orphan')))
+        archived = sorted(os.listdir(os.path.join(self.root, ARCHIVE)))
         self.assertEqual(len(archived), 2)
-        with open(os.path.join(self.root, 'match_details_orphan', '2026_12_10_05_45_ys_1_ys_2.json'),
+        with open(os.path.join(self.root, ARCHIVE, '2026_12_10_05_45_ys_1_ys_2.json'),
                   encoding='utf-8') as fh:
             self.assertEqual(json.load(fh)['written_at'], '2026-12-10T16:25:48Z')
 
@@ -150,7 +153,7 @@ class TheFileIsResolvedInTheTree(unittest.TestCase):
         self.assertEqual(len(restored['moves']), 1)
         R.apply(self.root, restored)
         self.assertTrue(os.path.exists(os.path.join(self.root, 'match_details', '2026_12_10_14_45_ys_1_ys_2.json')))
-        self.assertEqual(sorted(os.listdir(os.path.join(self.root, 'match_details_orphan'))),
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, ARCHIVE))),
                          ['2026_12_10_05_45_ys_1_ys_2.json'])
 
 

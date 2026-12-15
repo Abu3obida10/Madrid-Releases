@@ -71,25 +71,24 @@ def main(argv=None):
         for p in paths:
             print('  would restore %s' % p)
         return 0
-    # 2026-12-15 (owner 11:51Z): a build that DELETED a path changed it too, and `git checkout <commit> -- <path>`
-    # cannot restore a path the commit does not carry. Run 49530572132 died exactly here on
-    # match_details/2027_01_08_17_00_ys_102049_ys_101745.json - a document the centre build removed - and the lane
-    # published nothing while the build itself was fine (880 paths built, `pathspec ... did not match`). A path the
-    # commit carries is checked out; a path it does not carry is removed on the tip, which is what the build said.
+    # 2026-12-15 (owner 12:16Z): a path the commit does NOT carry is a deletion the build made, and the lane must
+    # not carry it. Run 49535384664 staged exactly that: the two deletions were
+    # match_details/2027_01_08_na_ys_102049_ys_101745.json and match_details/2027_01_15_na_ys_101667_ys_101745.json -
+    # documents another lane published after this build's base - and the content guard refused the push with
+    # `a commit built on an older base must not delete work origin/main already published`. The guard is right: a
+    # stale base cannot know that a document it never saw should go. So a path the commit does not carry is reported
+    # and left on the tip, never deleted here; only the paths the build actually wrote are restored.
     present, gone = [], []
     for p in paths:
         (present if _git('cat-file', '-e', '%s:%s' % (args.commit, p)).returncode == 0 else gone).append(p)
+    if gone:
+        print('restore_built_centre: %d path(s) this build removed are left on the tip (a stale base cannot say a '
+              'published document should go): %s' % (len(gone), ', '.join(gone[:5])))
     if present:
         r = _git('checkout', args.commit, '--', *present)
         if r.returncode != 0:
             sys.stderr.write(r.stderr)
             return 4
-    if gone:
-        r = _git('rm', '-q', '--ignore-unmatch', '--', *gone)
-        if r.returncode != 0:
-            sys.stderr.write(r.stderr)
-            return 4
-        print('restore_built_centre: %d path(s) the build removed are removed on the tip too' % len(gone))
     return 0
 
 

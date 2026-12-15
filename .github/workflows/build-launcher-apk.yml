@@ -124,6 +124,7 @@ jobs:
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../suite.log
           gradle_rc=${PIPESTATUS[0]}
           set -e
@@ -301,28 +302,61 @@ jobs:
               rm -f "$dest.part"
               sleep $((try*5))
             done
-            echo "::warning::could not warm $url - the frames will fetch it at test time"
-            return 0
+            # Not a warning. A jar that is not here is fetched by Robolectric inside the test
+            # JVM, where Maven Central answered 429 (rate limited) and 588 tests died in the
+            # fetch with a message about a maven artifact and nothing about a screen. The step
+            # fails here, by name, before the suite can spend 25 minutes saying the same thing.
+            echo "::error::could not warm $url after 5 tries"
+            return 1
           }
           M2="$HOME/.m2/repository"
+          # The flat directory Robolectric reads in offline mode: one jar per file name, no
+          # group/artifact tree. `robolectric.dependency.dir` is not the m2 layout - pointing it at
+          # ~/.m2/repository is the reason a warmed jar can still be "not found".
+          FLAT="$RUNNER_TEMP/robolectric-deps"
+          mkdir -p "$FLAT"
+          failed=0
+          # SDK 30: what a class that says `@Config(sdk = [30])` resolves.
           warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
-               "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar"
+               "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" || failed=1
+          # SDK 35: the jar the 550L run actually asked for and could not get -
+          # `android-all-instrumented:15-robolectric-12650502-i7`, 588 failures, one line. It was
+          # never on this list, so warming the 11 jar could not have prevented it.
+          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
+               "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" || failed=1
           warm "https://repo1.maven.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
-               "$M2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar"
-          ls -l "$M2/org/robolectric" 2>/dev/null || true
+               "$M2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" || failed=1
+          ls -l "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/" 2>/dev/null || true
+          ls -l "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/" 2>/dev/null || true
+          if [ "$failed" != "0" ]; then
+            echo "::error::a Robolectric runtime jar is missing; the tests would fetch it at run time"
+            exit 1
+          fi
+          cp "$M2"/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/*.jar "$FLAT"/ || true
+          cp "$M2"/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/*.jar "$FLAT"/ || true
+          cp "$M2"/org/robolectric/nativeruntime-dist-compat/1.0.16/*.jar "$FLAT"/ || true
+          ls -l "$FLAT"
+          # The one path the three gradle invocations below point Robolectric at. build.gradle only
+          # turns offline mode on when this property is present, so a missing value keeps the old
+          # behaviour instead of a broken one.
+          echo "ROBOLECTRIC_DEPS=$FLAT" >> "$GITHUB_ENV"
 
       - name: the frames
         if: always()
         run: |
           cd src
+          # HomeFrameTest is in the list for one frame: home-weather-stale, the cached reading
+          # drawn with its age and its clock. It reads the repo fixture now, not /tmp, so it can
+          # run here. (A comment inside a line-continued command is not a comment: the shell joins
+          # the lines first, so a `#` there swallows the rest of the command. It sat there once and
+          # silently dropped this flag and the jvmargs.)
           if grep -rql "FramesTest" launcher/src/test --include=*.kt; then
             gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
               -Dorg.gradle.internal.repository.max.retries=5 \
               -Dorg.gradle.internal.repository.initial.backoff=2000 \
+              -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
               --tests '*FramesTest' \
               --tests '*IptvAccountsRenderTest' \
-              # HomeFrameTest draws home-weather-stale: the cached reading with its age and
-              # its clock. It reads the repo fixture now, not /tmp, so it can run here.
               --tests '*HomeFrameTest' \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
           else
@@ -343,6 +377,7 @@ jobs:
             gradle :launcher:matchDetailFrames --no-daemon --console=plain \
               -Dorg.gradle.internal.repository.max.retries=5 \
               -Dorg.gradle.internal.repository.initial.backoff=2000 \
+              -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
           else
             echo "no MatchDetailBlocksFramesTest in this tree yet - nothing to draw"

@@ -143,6 +143,19 @@ jobs:
           if f>0 or e>0:
               raise SystemExit(f"RED SUITE: {f} failures and {e} errors out of {t} tests")
           PY
+      # Ten classes assert on the shape of the source rather than on behaviour - a count of
+      # .clickable, a door label in a file. They live in their own task so that one of them can
+      # never make the app's suite red, and they still run and still fail: a separate step, so a
+      # failure names itself in the run instead of moving the unit-test number.
+      - name: source shape checks
+        timeout-minutes: 15
+        run: |
+          cd src
+          gradle :launcher:sourceShapeCheck --no-daemon --console=plain \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
       - name: assembleRelease, unsigned
         id: build
         # A red suite must not stop the APK: the verdict fails the run, the build still ships.

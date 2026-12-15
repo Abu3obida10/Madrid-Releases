@@ -8,6 +8,7 @@ Rows in the table's day with no listed broadcaster get a channel_note saying so 
 """
 import datetime as dt, difflib, html, json, os, random, re, sys, time, unicodedata, urllib.parse, urllib.request
 import feed_stamp
+import channel_merge  # the merge owns the transponder attach; without the import the write below raises
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two team ids print one name

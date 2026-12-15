@@ -569,6 +569,7 @@ def point_every_id_at_the_channel_it_names(rows, chans=None):
                     target = str(by_id[target].get('merged_into') or '').strip()
                 if target and target != cid and target in by_id:
                     e['channel_id'] = target
+                    e['channel_id_replaced'] = cid
                     e['channel_id_source'] = ('channel_merge.py: the id named a merged row; the row it merged into '
                                               'is the channel')
                     cid = target
@@ -585,6 +586,7 @@ def point_every_id_at_the_channel_it_names(rows, chans=None):
                 if nm in own_names:
                     continue
                 e['channel_id'] = want
+                e['channel_id_replaced'] = cid
                 e['channel_id_source'] = ('channel_merge.py: the id named another channel than the one printed on '
                                           'the row; the registry channel with this name is this id')
                 out['name'] += 1
@@ -1993,12 +1995,25 @@ def platforms_not_carried(rows, prev_platform):
     real loss and still blocks.
     """
     present = set()
+    # 2026-12-15 12:32 Cairo (parent): an id this lane corrected is still the same row, in `pairs` as well as in
+    # `broadcasts` - the guard refused `id:alkassone2` because the exemption only looked at one of the two lists.
+    for r in rows:
+        mk = r.get('match_key')
+        for key in ('broadcasts', 'pairs'):
+            for b in r.get(key) or []:
+                if isinstance(b, dict) and b.get('channel_id_replaced'):
+                    present.add((mk, ('id', str(b.get('channel_id_replaced')).strip())))
     for r in rows:
         mk = r.get('match_key')
         for b in r.get('broadcasts') or []:
             if not b.get('platform'):
                 continue
             present.add(row_key(mk, b))
+            # 2026-12-15 12:32 Cairo (parent): a correction this lane made itself moved a row's id, and the guard
+            # read the id it left as a platform value that went missing - `LOST ... id:abudhabisports1` - and
+            # refused the whole merge. The entry says which id it replaced, so the value is still on the row.
+            if b.get('channel_id_replaced'):
+                present.add((mk, ('id', str(b.get('channel_id_replaced')).strip())))
             if b.get('channel'):
                 present.add((mk, ('name', norm(b['channel']))))
                 present.add((None, ('name', norm(b['channel']))))

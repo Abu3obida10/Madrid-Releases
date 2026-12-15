@@ -32,6 +32,7 @@ import goal_name_sources  # second naming source: the centre row already in the 
 import row_change  # value change vs shape change, two different stamps
 import score_source  # a score names its source, and a pre-seed marker goes when the row is fed
 import live_scope  # match_live publishes the matches the app shows, and nothing else
+import live_window  # the number that says a started fixture is over, read from the worker that owns it
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 from live_job import tick_minute  # one reading of "the minute as a number", shared with the lane's own writer
 import resolve_channel_ids as R
@@ -2024,7 +2025,15 @@ def main():
     # dropped - the content guard refused the mirror's commit six times for deleting two finished fixtures the run
     # never looked at (2026-12-15|12:20|ys:1017726|ys:1017737 and 2026-12-15|12:30|ys:582823|ys:150413).
     _read_keys = set((lane.get('matches') or {}).keys())
-    _scope = live_scope.drop_out_of_scope(live, _centre_rows, now, read_keys=_read_keys)
+    # 2026-12-15 (parent 21:29 Cairo): the window that says a started fixture is over, read from the worker that
+    # owns it. The source is written beside the number, and on every kept row, so a fallback never reads as a value
+    # the worker published.
+    _window_min, _window_source = live_window.read_max_kick_min()
+    print('window: %s min from %s' % (_window_min, _window_source))
+    live['window_min'] = _window_min
+    live['window_source'] = _window_source
+    _scope = live_scope.drop_out_of_scope(live, _centre_rows, now, read_keys=_read_keys,
+                                          window_min=_window_min, window_source=_window_source)
     if _scope is None:
         print('scope filter skipped: match_center carried no keys, the file is published as it was')
     else:
@@ -2032,13 +2041,15 @@ def main():
         # `kept_upcoming` is a fixture that has not started and kicks off inside the week, `dropped` is neither. The
         # single number this used to publish could not say which rule kept a row, and the rule that was missing kept
         # 78 not_started rows - including the 06:00 fixture the app was about to show - out of the file entirely.
-        _kept_in, _kept_up, _kept_unread, _dropped = _scope
+        _kept_in, _kept_up, _kept_unread, _kept_window, _dropped = _scope
         live['rows_kept_in_scope'] = _kept_in
         live['rows_kept_upcoming'] = _kept_up
         live['rows_kept_unread'] = _kept_unread
+        live['rows_kept_in_window'] = _kept_window
         live['rows_dropped_out_of_scope'] = _dropped
-        print('scope: %d row(s) kept (in match_center) | %d kept (not started, inside the week) | %d dropped (neither)'
-              % (_kept_in, _kept_up, _dropped))
+        print('scope: %d row(s) kept (in match_center) | %d kept (not started, inside the week) | '
+              '%d kept (started, inside the %s min window) | %d dropped (none of the three)'
+              % (_kept_in, _kept_up, _kept_window, _window_min, _dropped))
     # 2026-12-12 (parent): the counter above ran before the scope drop, so it described rows that are not in the
     # published file - 329 against the 254 the same predicate finds on the 362 published rows. A number that
     # describes rows nobody can see is worse than a wrong number. It is measured here, on what is published.

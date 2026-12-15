@@ -31,10 +31,18 @@ def _kickoff_within(rows, now_utc, days=7):
     return out
 
 
-def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None):
-    """Keep a row that is in the centre, or that has not started and kicks off inside the next week.
+def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None, window_min=None, window_source=None):
+    """Keep a row that is in the centre, that has not started and kicks off inside the next week, that this run
+    never read, or that started less than `window_min` minutes ago.
 
-    Returns (kept_in_scope, kept_upcoming, kept_unread, dropped), or None when the scope is unknown.
+    Returns (kept_in_scope, kept_upcoming, kept_unread, kept_in_window, dropped), or None when the scope is unknown.
+
+    2026-12-15 (parent 21:26 Cairo): a started row had no rule that kept it. `19:00|ys:101628|ys:101629` was 28
+    minutes past kickoff, the run read it, the centre did not list it and it had started - so all three older rules
+    dropped it, the content guard refused the push for deleting a row that is a match on a screen, and the lane
+    failed again. The window is the number that says a started fixture is over, read from the worker that owns it
+    (`live_window.read_max_kick_min`), and the row carries it as `window_min` + `window_source` so a fallback is
+    visible on the row instead of looking like a number the worker published.
 
     2026-12-15 (parent 16:45 Cairo): a row this run never read is carried, whatever the scope says. The content guard
     refused the mirror's commit six times over exactly this: the rebuild held 194 rows against origin/main's 196 and
@@ -61,7 +69,8 @@ def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None):
     rows = live.get('rows') or []
     upcoming = _kickoff_within(rows, now_utc or _now())
     read = set(read_keys) if read_keys is not None else None
-    kept, kept_upcoming, kept_unread = [], 0, 0
+    kept, kept_upcoming, kept_unread, kept_in_window = [], 0, 0, 0
+    import live_window as _lw
     for r in rows:
         k = r.get('match_key')
         if read is not None and k not in read:
@@ -72,8 +81,16 @@ def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None):
         elif k in upcoming:
             kept.append(r)
             kept_upcoming += 1
+        elif window_min is not None and _lw.in_window(r, now_utc or _now(), window_min):
+            kept.append(r)
+            kept_in_window += 1
+    if window_min is not None:
+        for r in kept:
+            r['window_min'] = window_min
+            r['window_source'] = window_source or 'unknown'
     live['rows'] = kept
-    return len(kept) - kept_upcoming - kept_unread, kept_upcoming, kept_unread, len(rows) - len(kept)
+    return (len(kept) - kept_upcoming - kept_unread - kept_in_window, kept_upcoming, kept_unread, kept_in_window,
+            len(rows) - len(kept))
 
 
 def _now():

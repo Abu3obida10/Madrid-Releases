@@ -1,0 +1,67 @@
+"""The one number that says a started fixture is over, read from the source that owns it.
+
+Parent 2026-12-15 21:29 Cairo: read `max_kick_min` from the served /debug, fall back to 210 when /debug cannot be
+read, and SAY which one was used. The worker owns the number - `KICKOFF_AGE_UNKNOWN_MIN` in
+worker/madrid-live.deployed, documented there as "a live claim may not outlive this many minutes after kickoff ...
+the longest a match can run - 90+15+90 with stoppage, or 120 plus a shootout - plus a margin", and published in
+/debug as `tickGuard.max_kick_min`. Reading it there means the mirror moves with the worker instead of carrying a
+copy that drifts; the fallback is the worker's own documented value, used only when the read fails, and it is
+labelled as a fallback wherever it is written - a fallback that does not say it is one is a number from nowhere.
+
+Why this matters for rows: `19:00|ys:101628|ys:101629` was 28 minutes past kickoff when the content guard refused
+the mirror's push, and there was no rule anywhere that kept a row which had already started. A started row inside
+this window is a match on a screen; a row past it is a match that is over and may leave the file.
+"""
+import datetime as _dt
+import json
+import time
+import urllib.request
+
+# worker/madrid-live.deployed: KICKOFF_AGE_UNKNOWN_MIN. Used only when /debug cannot be read.
+FALLBACK_MAX_KICK_MIN = 210
+DEBUG_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/debug'
+UA = {'User-Agent': 'MadridTV-personal-app'}
+
+
+def read_max_kick_min(url=None, timeout=15):
+    """(minutes, source). source is 'debug' when the worker answered, 'fallback' otherwise."""
+    try:
+        req = urllib.request.Request('%s?cb=%d' % (url or DEBUG_URL, int(time.time() * 1000)), headers=UA)
+        doc = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+        value = (doc.get('tickGuard') or {}).get('max_kick_min')
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value, 'debug'
+    except Exception:
+        pass
+    return FALLBACK_MAX_KICK_MIN, 'fallback'
+
+
+def _parse(value):
+    try:
+        return _dt.datetime.strptime(str(value)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=_dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def kickoff_age_min(row, now_utc):
+    """Minutes since this row's own kickoff, or None when the row carries no readable kickoff."""
+    if not isinstance(row, dict):
+        return None
+    now = _parse(now_utc) or _dt.datetime.now(_dt.timezone.utc)
+    ko = _parse(row.get('kickoff_utc'))
+    if ko is None:
+        return None
+    return (now - ko).total_seconds() / 60.0
+
+
+def in_window(row, now_utc, window_min):
+    """Whether a started row is still inside the window in which it is a match on a screen.
+
+    A row with no readable kickoff is NOT in the window: it cannot prove it is current, and a rule that keeps
+    everything it cannot read keeps the file growing forever. A row that has not started yet is not this rule's
+    business - `live_scope` already keeps upcoming fixtures.
+    """
+    age = kickoff_age_min(row, now_utc)
+    if age is None:
+        return False
+    return age < window_min

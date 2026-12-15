@@ -26,12 +26,12 @@ class ScopeTest(unittest.TestCase):
     def test_rows_outside_the_centre_are_dropped_when_the_run_read_them(self):
         live = _live('a', 'b', 'c')
         centre = [{'match_key': 'a'}, {'match_key': 'c'}]
-        self.assertEqual((2, 0, 0, 1), S.drop_out_of_scope(live, centre, read_keys={'a', 'b', 'c'}))
+        self.assertEqual((2, 0, 0, 0, 1), S.drop_out_of_scope(live, centre, read_keys={'a', 'b', 'c'}))
         self.assertEqual(['a', 'c'], [r['match_key'] for r in live['rows']])
 
     def test_a_row_the_centre_does_not_carry_is_not_published(self):
         live = _live('x')
-        self.assertEqual((0, 0, 0, 1), S.drop_out_of_scope(live, [{'match_key': 'a'}], read_keys={'x'}))
+        self.assertEqual((0, 0, 0, 0, 1), S.drop_out_of_scope(live, [{'match_key': 'a'}], read_keys={'x'}))
         self.assertEqual([], live['rows'])
 
     def test_an_empty_centre_leaves_the_file_alone(self):
@@ -40,19 +40,19 @@ class ScopeTest(unittest.TestCase):
 
     def test_a_row_this_run_never_read_is_carried_whatever_the_scope_says(self):
         live = _live('a', TWO_FINISHED, TWO_FINISHED_2)
-        self.assertEqual((1, 0, 2, 0), S.drop_out_of_scope(live, [{'match_key': 'a'}], read_keys={'a'}))
+        self.assertEqual((1, 0, 2, 0, 0), S.drop_out_of_scope(live, [{'match_key': 'a'}], read_keys={'a'}))
         self.assertEqual(['a', TWO_FINISHED, TWO_FINISHED_2], [r['match_key'] for r in live['rows']])
 
     def test_the_two_rows_the_guard_named_survive_a_run_that_did_not_read_them(self):
         live = _live(TWO_FINISHED, TWO_FINISHED_2, 'today|20:00|ys:1|ys:2')
-        kept_in, _up, unread, dropped = S.drop_out_of_scope(
+        kept_in, _up, unread, in_window, dropped = S.drop_out_of_scope(
             live, [{'match_key': 'today|20:00|ys:1|ys:2'}], read_keys={'today|20:00|ys:1|ys:2'})
-        self.assertEqual((1, 0, 2, 0), (kept_in, _up, unread, dropped))
+        self.assertEqual((1, 0, 2, 0, 0), (kept_in, _up, unread, in_window, dropped))
         keys = [r['match_key'] for r in live['rows']]
         self.assertIn(TWO_FINISHED, keys)
         self.assertIn(TWO_FINISHED_2, keys)
 
     def test_a_read_row_out_of_scope_is_still_dropped(self):
         live = _live('a', 'b')
-        self.assertEqual((1, 0, 0, 1), S.drop_out_of_scope(live, [{'match_key': 'a'}], read_keys={'a', 'b'}))
+        self.assertEqual((1, 0, 0, 0, 1), S.drop_out_of_scope(live, [{'match_key': 'a'}], read_keys={'a', 'b'}))
         self.assertEqual(['a'], [r['match_key'] for r in live['rows']])

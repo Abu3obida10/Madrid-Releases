@@ -53,7 +53,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels
+        # Owner 2026-12-15 11:31 Cairo (parent): `test_channel_id_registry` read `match_channels.json` from the tree
+        # BEFORE this run built it, so a name carrying two disagreeing ids kept the lane red, the lane never
+        # regenerated the file, and the test stayed red on the old file - a closed loop that held the file still
+        # from the day the two ids landed. The gate for that file is the "Channel id gate" step below, which runs on
+        # the file this run produces, and `push.sh` runs the same module again against the built tree before pushing.
+        # Moving it is not dropping it: it runs twice, both times on the output.
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels
       - name: Channels
         run: |
           # Parent 2026-12-12: this lane puts match_channels.json back (`git checkout -- match_channels.json`, one

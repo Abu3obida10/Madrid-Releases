@@ -28,6 +28,10 @@ jobs:
   fast:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # The frame stamp reads this. A frame stamped "tree unknown" is not evidence:
+      # nobody can tell which tree it came from, so the stamp may as well be absent.
+      TREE_SHA: ${{ github.sha }}
     steps:
       - name: which ref of Real-TV
         uses: actions/checkout@v4
@@ -242,6 +246,34 @@ jobs:
             echo ""
             echo '```'
             grep -E "MatchChannelsScreenFrameTest|HARNESS screenshot|FAILED|AssertionError" /tmp/channels.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: the reciter frames
+        id: reciters
+        # Reported, never gating, like the other two frame steps: a red run every time is a
+        # run nobody reads.
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*PlayerRoutesFrameTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/reciters.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the reciter frames"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "PlayerRoutesFrameTest|HARNESS screenshot|FAILED|AssertionError" /tmp/reciters.log | head -30 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0

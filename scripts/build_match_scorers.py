@@ -224,6 +224,16 @@ def now_utc():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+# 2026-12-15 (parent 18:51 Cairo): the moment this run began reading its sources. It is what the file publishes as
+# `last_read_at`, the field that says "we looked" - and this lane never wrote it: save_feed only writes that field
+# when the caller passes `read_at`, and this caller did not, so match_scorers.json carried
+# last_read_at 2026-12-12T15:45:37Z while the lane was running. A reader comparing that field to the file's own
+# marker could not tell a run that found nothing from a lane that had died. The run's start is used rather than the
+# write instant because a run can spend 42 minutes reaching its rows: the write instant would claim the newest read
+# happened at the end, and the start can only ever be older than the truth.
+RUN_STARTED_UTC = now_utc()
+
+
 def norm(s):
     return ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE)
 
@@ -2442,7 +2452,8 @@ def write_feed(doc, path=None):
         match_identity.date_from_key(_row)
     with io.open(path, encoding='utf-8') as fh:
         was = feed_stamp.marker(json.load(fh))
-    changed, marker = feed_stamp.save_feed(path, doc, scope=feed_stamp.scope_for(path, 'build_match_scorers'))
+    changed, marker = feed_stamp.save_feed(path, doc, scope=feed_stamp.scope_for(path, 'build_match_scorers'),
+                                          read_at=RUN_STARTED_UTC)
     if changed and marker == was:
         raise SystemExit('refusing to publish: the content changed but the marker did not move (%s)' % marker)
     return changed, was, marker

@@ -61,9 +61,12 @@ jobs:
     # succeeded, with the content guard reporting `no content origin/main carries is missing from this commit` on the
     # attempts that got that far - the file was built and the publish raced a main taking a commit every 24 seconds.
     # The same `push-main` group the other ten lanes hold puts this lane's publish in that queue instead of beside it.
-    concurrency:
-      group: push-main
-      cancel-in-progress: false
+    # 2026-12-15 (parent 17:29 Cairo, measured experiment): this lane is out of the shared `push-main` queue. The
+    # queue held fifteen runs from nine workflows in ten minutes and the lanes behind it were dying in their own
+    # slot - the mirror's jobs started and completed in the same second, 49576186633 at 15:27:57Z. A queue that
+    # makes every lane pay for its wait by being killed is not protecting main. The workflow-level group above
+    # still stops this lane overlapping itself, and `git fetch` + rebase before every push plus the content guard
+    # are what protect the branch. Measured after twenty minutes: successes and cancellations for this lane.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

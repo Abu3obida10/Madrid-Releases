@@ -34,9 +34,12 @@ jobs:
     # this lane still cannot overlap itself, and the lock below is held only while this job runs. The lock is
     # global across the repository, so a lane whose job is longer than this one delays it - which is why only
     # lanes with a twelve-minute ceiling join the queue.
-    concurrency:
-      group: push-main
-      cancel-in-progress: false
+    # 2026-12-15 (parent 17:29 Cairo, measured experiment): this lane is out of the shared `push-main` queue. The
+    # queue held fifteen runs from nine workflows in ten minutes and the lanes behind it were dying in their own
+    # slot - the mirror's jobs started and completed in the same second, 49576186633 at 15:27:57Z. A queue that
+    # makes every lane pay for its wait by being killed is not protecting main. The workflow-level group above
+    # still stops this lane overlapping itself, and `git fetch` + rebase before every push plus the content guard
+    # are what protect the branch. Measured after twenty minutes: successes and cancellations for this lane.
     runs-on: ubuntu-latest
     # 2026-12-15 (parent 16:39 Cairo): 5 minutes is 300 s and the lane's own measured runs are 315 s (cancelled),
     # 389 s (failed) and 739 s (the longest success). A job killed at its own limit reports `cancelled`, which is what

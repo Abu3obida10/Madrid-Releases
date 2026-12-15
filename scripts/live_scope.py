@@ -31,10 +31,16 @@ def _kickoff_within(rows, now_utc, days=7):
     return out
 
 
-def drop_out_of_scope(live, centre_rows, now_utc=None):
+def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None):
     """Keep a row that is in the centre, or that has not started and kicks off inside the next week.
 
-    Returns (kept_in_scope, kept_upcoming, dropped), or None when the scope is unknown.
+    Returns (kept_in_scope, kept_upcoming, kept_unread, dropped), or None when the scope is unknown.
+
+    2026-12-15 (parent 16:45 Cairo): a row this run never read is carried, whatever the scope says. The content guard
+    refused the mirror's commit six times over exactly this: the rebuild held 194 rows against origin/main's 196 and
+    named the two it would delete - 2026-12-15|12:20|ys:1017726|ys:1017737 and 2026-12-15|12:30|ys:582823|ys:150413 -
+    both of them finished fixtures the centre no longer lists. A run that never looked at a row has no standing to
+    drop it; the scope rule speaks about the rows this run read.
 
     An empty or unreadable centre returns None and the caller leaves the file exactly as it was: a filter that
     cannot tell what is in scope must not empty the file.
@@ -54,16 +60,20 @@ def drop_out_of_scope(live, centre_rows, now_utc=None):
         return None
     rows = live.get('rows') or []
     upcoming = _kickoff_within(rows, now_utc or _now())
-    kept, kept_upcoming = [], 0
+    read = set(read_keys) if read_keys is not None else None
+    kept, kept_upcoming, kept_unread = [], 0, 0
     for r in rows:
         k = r.get('match_key')
-        if k in keys:
+        if read is not None and k not in read:
+            kept.append(r)
+            kept_unread += 1
+        elif k in keys:
             kept.append(r)
         elif k in upcoming:
             kept.append(r)
             kept_upcoming += 1
     live['rows'] = kept
-    return len(kept) - kept_upcoming, kept_upcoming, len(rows) - len(kept)
+    return len(kept) - kept_upcoming - kept_unread, kept_upcoming, kept_unread, len(rows) - len(kept)
 
 
 def _now():

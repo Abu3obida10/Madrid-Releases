@@ -2020,7 +2020,11 @@ def main():
     except Exception as _cs:
         _centre_rows = []
         print('scope filter skipped, match_center unreadable:', _cs)
-    _scope = live_scope.drop_out_of_scope(live, _centre_rows, now)
+    # 2026-12-15 (parent 16:45 Cairo): the keys this run actually read. A published row outside them is carried, not
+    # dropped - the content guard refused the mirror's commit six times for deleting two finished fixtures the run
+    # never looked at (2026-12-15|12:20|ys:1017726|ys:1017737 and 2026-12-15|12:30|ys:582823|ys:150413).
+    _read_keys = set((lane.get('matches') or {}).keys())
+    _scope = live_scope.drop_out_of_scope(live, _centre_rows, now, read_keys=_read_keys)
     if _scope is None:
         print('scope filter skipped: match_center carried no keys, the file is published as it was')
     else:
@@ -2028,9 +2032,10 @@ def main():
         # `kept_upcoming` is a fixture that has not started and kicks off inside the week, `dropped` is neither. The
         # single number this used to publish could not say which rule kept a row, and the rule that was missing kept
         # 78 not_started rows - including the 06:00 fixture the app was about to show - out of the file entirely.
-        _kept_in, _kept_up, _dropped = _scope
+        _kept_in, _kept_up, _kept_unread, _dropped = _scope
         live['rows_kept_in_scope'] = _kept_in
         live['rows_kept_upcoming'] = _kept_up
+        live['rows_kept_unread'] = _kept_unread
         live['rows_dropped_out_of_scope'] = _dropped
         print('scope: %d row(s) kept (in match_center) | %d kept (not started, inside the week) | %d dropped (neither)'
               % (_kept_in, _kept_up, _dropped))

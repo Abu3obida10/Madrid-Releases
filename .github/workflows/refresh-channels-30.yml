@@ -289,9 +289,15 @@ jobs:
           # held it, and the content is gone. That is how nine data/lane_steps records written at 08:24:22-30 were
           # absent from the commit at 08:24:53: the retry's rebase names a local commit f20b594 it could not apply.
           # The carry is now the dirty files PLUS everything the unpushed commits changed.
+          # Owner 2026-12-15 (parent 22:32): `match_channels.json` used to be excluded from the carry because the
+          # retry was expected to rebuild it from these layers - it is not rebuilt, the reset below puts the
+          # committed copy back. That copy still carries `alkassone2`, so the suite on attempt 2 read the file this
+          # run did not build, `test_no_channel_name_carries_ids_that_disagree` refused the push, and the run that
+          # would have published the repointed ids was the run the stale file blocked. The build output is carried
+          # through a retry; the `always()` step still puts the served copy back when the step is done.
           keep=$( { git status --porcelain | awk '{print $2}'
                     git diff --name-only origin/main..HEAD 2>/dev/null; } \
-                  | grep -v '^match_channels\.json$' | sort -u || true)
+                  | sort -u || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           for f in $keep; do
             if [ -e "$f" ]; then mkdir -p "/tmp/keep/$(dirname "$f")"; cp -a "$f" "/tmp/keep/$f"; fi

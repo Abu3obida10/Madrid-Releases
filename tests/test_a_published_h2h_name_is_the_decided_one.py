@@ -90,6 +90,20 @@ class TheServedFileCarriesTheDecision(unittest.TestCase):
         self.assertTrue(doc.get('fixtures'), 'the served file holds no fixtures, so this test would check nothing')
         self.assertEqual(off[:5], [], '%d meeting row(s) print a name the table decided against' % len(off))
 
+    def test_the_served_file_records_that_the_pass_ran(self):
+        """A file that applied the names says so, in the field a reader looks at.
+
+        2026-12-15 (parent): the pass applied 222 names on a build and the file carried it only in `counts.names`,
+        while `names_applied_at` - the field the builder writes when the pass runs - was empty, because it was only
+        written under `--names-only`. A reader of the stamp saw a file nobody had named; a reader of the counter saw
+        a finished job. Two fields for one fact, and no way to tell which was lying. `counts.names` is accepted here
+        for a file built before the stamp moved onto the normal path; the stamp is what the builder writes now.
+        """
+        with open(os.path.join(ROOT, 'match_h2h.json'), encoding='utf-8') as f:
+            doc = json.load(f)
+        ran = doc.get('names_applied_at') or (doc.get('counts') or {}).get('names')
+        self.assertTrue(ran, 'the served file carries no record that the decided-name pass ran on it')
+
 
 if __name__ == '__main__':
     unittest.main()

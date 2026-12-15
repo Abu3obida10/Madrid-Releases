@@ -833,6 +833,11 @@ def main():
         print('H2H_NAMES filled %d side(s) from the team tables' % _filled)
     # the decision reaches every row, not only the side that had no name at all
     _decided = apply_decided_names(fixtures)
+    # The stamp follows the application, and it is written here - on the normal path - not only under --names-only.
+    # 2026-12-15 (parent): the pass applied 222 names on a build and the file recorded it in `counts.names` while the
+    # field a reader looks at (`names_applied_at`) existed only in the mode nobody calls. Two fields for one fact, and
+    # the one that says "it happened" was empty, so the file read as work that had not been done.
+    _names_applied_at = now()
     if _decided['renamed'] or _decided['corrected'] or _decided['age_marked']:
         print('H2H_NAMES decided %s' % json.dumps(_decided, ensure_ascii=False))
     fixtures = entries_say_how_many(fixtures)
@@ -850,6 +855,9 @@ def main():
         'schema': 1,
         'block': 'match_h2h',
         'updated_at': now(),
+        # when the decided-name pass last ran on these rows. `counts.names` says what it did; this says that it ran,
+        # and a build that skipped it cannot write it.
+        'names_applied_at': _names_applied_at,
         'note': NOTE,
         'source': S,
         'counts': counts,

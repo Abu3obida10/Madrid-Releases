@@ -233,6 +233,13 @@ def main(argv):
                 slot[0] += 1
     print('name_spelling_guard: the table decides %d team id(s); names compared against a decision, by file: %s'
           % (len(decided), ', '.join('%s %d/%d' % (f, v[0], v[1]) for f, v in sorted(per_file.items()))))
+    # 2026-12-15 (parent): the head-to-head file records the pass in two fields, and only one of them was ever
+    # written. A reader of `names_applied_at` saw a file nobody had named while `counts.names` said 222 names moved.
+    # Both are printed here, side by side, so the next disagreement about "did it run" is settled by the file.
+    _h2h = _load('match_h2h.json') or {}
+    print('name_spelling_guard: match_h2h names applied at %s | last pass %s'
+          % (_h2h.get('names_applied_at') or '(not recorded)',
+             json.dumps((_h2h.get('counts') or {}).get('names') or {}, ensure_ascii=False)))
     return 1 if bad else 0
 
 

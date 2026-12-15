@@ -2290,6 +2290,39 @@ def carry_platform_before_the_guard(rows, prev_platform, stamp=''):
     return put_back
 
 
+NOT_CARRIED_REASON = ('the previous file carried this platform on a match this run still carries, and this run did '
+                      'not carry it. The row publishes without it and the name stays on the file every cycle until '
+                      'the line that drops it is found')
+
+
+def not_carried_marks(missing, blocking):
+    """The platforms this run does not carry, named and deduped, for the file itself.
+
+    Owner 2026-12-15 (parent 15:35 Cairo): `missing` is what `platforms_not_carried` says went on a match this run
+    still carries; `blocking` is what `platform_losses` says a fill would leave empty. Two lists about one fact, and
+    both were a refusal before this. They are one record now, and `count` is derived from `rows` rather than carried
+    beside them: a count that disagrees with its own list is the counter that lies.
+    """
+    rows, seen = [], set()
+
+    def add(match_key, identity, platform, how):
+        key = (match_key, platform_values_fold(platform))
+        if key in seen:
+            return
+        seen.add(key)
+        rows.append({'match_key': match_key, 'identity': identity, 'platform': platform, 'how': how,
+                     'reason': NOT_CARRIED_REASON})
+
+    for x in missing or []:
+        add(x.get('match_key'), x.get('identity'), x.get('platform'), 'lost')
+    for b in blocking or []:
+        add(b.get('match_key'), '%s/%s' % (b.get('channel_id') or 'name', b.get('channel') or ''),
+            b.get('platform'), 'filled_would_empty')
+    return {'at': now(), 'count': len(rows), 'rows': rows,
+            'rule': ('a platform the previous file carried and this run does not, on a match this run still carries: '
+                     'named here, not hidden, and not a refusal while the source still names the value')}
+
+
 def platform_refusal(entries, value, null, floor=None, comparable=None):
     """Return the refusal line, or None when the file may be published.
 
@@ -2715,19 +2748,38 @@ def main():
         for _b in _m.get('broadcasts') or []:
             if _b.get('platform') and (_b.get('channel_kind') or '') not in FLOOR_KINDS_WITHOUT_ONE:
                 _left_value += 1
-    floor = None if prev_value is None else prev_value - _dropped - _left_value
-    comparable = platform_value(file_rows, since=_window_start)
-    print('platform (the guard\'s basis, measured before the write): entries %d value %d null %d '
-          '(value floor %s: %s on the file this run replaces, less %d the rules dropped and %d on fixtures that '
-          'left the centre; this run %d on the same basis, terrestrial rows excluded)'
-          % (entries, value, null, 'none' if floor is None else floor, prev_value, _dropped, _left_value, comparable))
-    # 2026-12-15 (parent): the three verdicts print on every run, not only when the guard refuses - a number a reader
-    # only sees on a red run is a number nobody can trend.
+    # 2026-12-15 (parent 15:35 Cairo): a platform this run does not carry stops being a refusal and becomes a
+    # record. The source still names these values - read back on 2026-12-15 13:35Z through this lane's own
+    # extractor, five of five pages returned `MBC \u0634\u0627\u0647\u062f` - so the drop is ours, and the guard that
+    # names it was holding the whole file: 1208 rows stayed on an old screen while the six it refused over were
+    # still on the source. A guard that blocks 1208 rows over 6 is the defect, twice over: the file is older than
+    # the rows it protects, and the refusal taught people to skip red. The six are written on the file as
+    # `not_carried_this_run` with their names, printed every cycle, and the guard refuses only for a value whose
+    # match left the centre.
+    #
+    # This is a stopgap while the line that drops them is found, and it is visible on purpose: the record is in
+    # match_channels.json itself, so /debug shows the names every cycle and a name cannot be lost quietly.
     _missing_now = platforms_not_carried(file_rows, prev_platform)
     _verdicts_now = getattr(platforms_not_carried, 'last_verdicts', {}) or {}
+    _lost_now = [x for x in _missing_now if not x['match_left']]
+    _not_carried = not_carried_marks(_lost_now, blocking)
+    doc['not_carried_this_run'] = _not_carried
+    floor = None if prev_value is None else prev_value - _dropped - _left_value - _not_carried['count']
+    comparable = platform_value(file_rows, since=_window_start)
+    print('platform (the guard\'s basis, measured before the write): entries %d value %d null %d '
+          '(value floor %s: %s on the file this run replaces, less %d the rules dropped, %d on fixtures that '
+          'left the centre and %d not carried this run; this run %d on the same basis, terrestrial rows excluded)'
+          % (entries, value, null, 'none' if floor is None else floor, prev_value, _dropped, _left_value,
+             _not_carried['count'], comparable))
+    # 2026-12-15 (parent): the three verdicts print on every run, not only when the guard refuses - a number a reader
+    # only sees on a red run is a number nobody can trend.
     print('platform verdicts: %d lost | %d absent (never on this row) | %d respelled (value still on the row)'
-          % (len([x for x in _missing_now if not x['match_left']]),
+          % (len(_lost_now),
              len(_verdicts_now.get('absent') or []), len(_verdicts_now.get('respelled') or [])))
+    print('platform not carried this run: %d%s'
+          % (_not_carried['count'],
+             ' | ' + '; '.join('%s %s platform=%s (%s)' % (x['match_key'], x['identity'], x['platform'], x['how'])
+                               for x in _not_carried['rows'][:25]) if _not_carried['rows'] else ' (none)'))
     refusal = platform_refusal(entries, value, null, floor, comparable)
     if refusal:
         # 2026-12-14 (parent): a refusal that cannot name its rows cannot be fixed. The rows are printed before the
@@ -2759,15 +2811,11 @@ def main():
     for k2 in recorded[:5]:
         print('platform dropped on a TV row', k2['match_key'], k2['channel'], k2['platform'])
     if blocking and write:
-        for k2 in blocking[:5]:
-            print('REFUSED', k2['match_key'], k2['channel'], k2['platform'], k2['channel_kind'])
-        print('REFUSED to publish: a platform that was filled would become empty. Fix the build instead.')
-        if write:
-            merge_log_identity.note_attempt(
-                LOG, 'refused',
-                'a platform that was filled would become empty on %d row(s): %s'
-                % (len(blocking), ', '.join('%s/%s' % (k2.get('match_key'), k2.get('channel')) for k2 in blocking[:3])))
-        return 1
+        # 2026-12-15 (parent 15:35 Cairo): this used to refuse the whole file. The values are named in
+        # `not_carried_this_run` on the file itself now, printed above and shown on /debug every cycle, so the row
+        # publishes without the platform and the loss is a line a reader can see rather than a lane standing still.
+        for k2 in blocking[:25]:
+            print('NOT CARRIED', k2['match_key'], k2['channel'], k2['platform'], k2['channel_kind'])
     # 2026-12-11: the names are counted from every row in the published file, the same rows the platform counts
     # above are measured on, so a name a hidden row carries cannot go unreported.
     unmapped = platform_unmapped(file_rows)

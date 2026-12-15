@@ -1096,14 +1096,21 @@ function __normaliseStatuses(ms,now){
       r.status_note='status '+JSON.stringify(shown)+' is outside the closed set '+__STATUS_SET.join('/');
       continue; }
     if(canon!==raw) r.status=canon;
+    /* 2026-12-15 (parent 21:38 Cairo): a row that was never read said nothing about it. Measured on the served file
+       at 19:38:20.927Z: 1 row of 411 with `read_at_utc: null` - `2026-12-15|18:00|ys:189639|ys:9864`, DELAYED from the
+       schedule, 98 minutes past its kickoff, with no score and no age. `read_at_utc: null` and `score_read_age_s: null`
+       are a missing field and a missing number; neither says "nothing has ever read this row", which is the fact. One
+       closed field, three values, on every row - the same discipline as `status`. */
+    const __rt=r.read_at_utc?Date.parse(r.read_at_utc):NaN;
+    r.read_state=(!isFinite(__rt))?'never_read':'read';
     if(canon!=='LIVE'&&canon!=='HT') continue;
-    const t=r.read_at_utc?Date.parse(r.read_at_utc):NaN;
+    const t=__rt;
     if(!isFinite(t)){ demoted.push({key:k,age_min:null,why:'never read'});
       __keepLastRead(r); r.live_status_before=canon; r.status='UNKNOWN'; r.status_source='no_read_refused';
       r.status_note='claimed '+canon+' with no read on the row'; r.live_demoted=true; continue; }
     const ageMin=Math.round((now-t)/60000);
     if((now-t)>LIVE_WINDOW_MIN*60e3){ demoted.push({key:k,age_min:ageMin,why:'read '+ageMin+' min ago'});
-      __keepLastRead(r); r.live_status_before=canon; r.status='UNKNOWN'; r.status_source='stale_live_demoted';
+      __keepLastRead(r); r.read_state='read_stale'; r.live_status_before=canon; r.status='UNKNOWN'; r.status_source='stale_live_demoted';
       r.status_text='no read for '+ageMin+' min'; r.live_demoted=true; }
   }
   return {refused,demoted};
@@ -1678,7 +1685,7 @@ export class Hub{
          of live rows in the worker state read within the hour - the same rule as served.read_within_60m, applied to
          the other set of rows. */
       pace_live_n:this.st.liveN??null,
-      superseded:this.st.superseded||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -1974,6 +1981,9 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
       this.st.statusDemoted={at:new Date(now).toISOString(),n:__sn.demoted.length,rows:__sn.demoted.slice(0,20)};
       const __sup=__supersedeDuplicateKickoffs(ms,now);
       this.st.superseded={at:new Date(now).toISOString(),n:__sup.length,rows:__sup.slice(0,20)};
+      { const __rs={read:0,read_stale:0,never_read:0};
+        for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(__r&&typeof __r==='object'&&__rs[__r.read_state]!=null) __rs[__r.read_state]++; }
+        this.st.readStates={at:new Date(now).toISOString(),counts:__rs,rule:'never_read = no read on the row at all; read = it carries one; read_stale = it carries one older than LIVE_WINDOW_MIN and was claiming LIVE or HT, so it was demoted for it. A finished row whose last read is old is `read`, not stale: it claims nothing current. Counted on the rows this document publishes.'}; }
       this.st.liveCensus=__liveRowCensus(ms,now);
       if(__sn.refused.length){ const __sig=__sn.refused.map(x=>x.key+'='+x.status_raw).join(',');
         if(this.st.statusRefusedSig!==__sig){ this.st.statusRefusedSig=__sig;
@@ -1991,6 +2001,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       ys_verify_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,note:'the ysscores page check is off by decision 2026-12-15: the worker egress is Cloudflare-challenged and no backoff fixes that. Not a fault, and it never gated the score lane.'},lane_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,detail_reads_this_hour:((this.st.detH||{}).n||0),egress:'worker',note:'ys page reads only; the score and status path never reads ysPause'},
       status_values:__STATUS_SET.slice(),
       superseded:(this.st.superseded||null),
+      read_states:(this.st.readStates||null),
       status_refused:(this.st.statusRefused||null),
       status_demoted:(this.st.statusDemoted||null),
       /* 2026-12-15 (parent 20:29 Cairo): this object used to count the rows itself with its own IN_PLAY list. It now

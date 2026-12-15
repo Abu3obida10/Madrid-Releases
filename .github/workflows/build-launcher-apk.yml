@@ -171,6 +171,7 @@ jobs:
       # publish is gated on assembleRelease. A compile gate that reads half the tree is a gate that
       # says the tree compiles.
       - name: compile the tree before anything else
+        id: compile
         run: |
           cd src
           gradle :launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin --no-daemon --console=plain \
@@ -336,7 +337,9 @@ jobs:
       # the file from the compiler on every build and uploads it: the number in the artifact is the
       # only one nobody typed. It runs the one class, so it costs about a minute.
       - name: write the font baseline from the compiler
-        if: always()
+        # Only after the tree compiled. A baseline written by a run whose compiler failed is a file
+        # of zeroes or a step that dies, and both are worse than no step at all.
+        if: always() && steps.compile.outcome == 'success'
         run: |
           set -o pipefail
           cd src

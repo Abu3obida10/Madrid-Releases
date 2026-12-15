@@ -93,6 +93,70 @@ class TheSweepTakesTheLastTwoSlots(unittest.TestCase):
         self.assertIn('done|1', out)
 
 
+
+class TheRecordIsWrittenAfterEveryRead(unittest.TestCase):
+    """Owner 2026-12-15: "a sweeper that reads a row and throws the read away is worse than no sweeper, because the
+    number says it worked and it did not". A run cancelled by the lane's concurrency keeps nothing written at the end
+    of it, so the file is rewritten the moment each read lands."""
+
+    def test_the_first_read_is_on_disk_before_the_second_one_starts(self):
+        import contextlib
+        import io
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        cpath, ipath = os.path.join(d, 'c.json'), os.path.join(d, 'i.json')
+        opath = os.path.join(d, 'sweep.json')
+        json.dump(centre(row('done|1', '2026-12-01T10:00:00Z'), row('done|2', '2026-12-02T10:00:00Z')),
+                  open(cpath, 'w'))
+        json.dump({'fixtures': ids_for('done|1', 'done|2')}, open(ipath, 'w'))
+
+        seen = {}
+
+        def fake_read(gid, timeout=25):
+            seen.setdefault('calls', []).append(gid)
+            if len(seen['calls']) == 2:
+                # the second read starts here: the first one must already be in the record
+                with open(opath, encoding='utf-8') as fh:
+                    on_disk = json.load(fh)
+                seen['mid_run'] = list(on_disk.get('reads') or {})
+            return {'homeCompetitor': {'score': 2}, 'awayCompetitor': {'score': 1}}
+
+        from unittest import mock
+        buf = io.StringIO()
+        with mock.patch.object(S, 'read_game', fake_read), contextlib.redirect_stdout(buf):
+            S.main(['--slots', '2', '--centre', cpath, '--ids', ipath, '--out', opath, '--pause', '0'])
+        self.assertEqual(['done|1'], seen.get('mid_run'),
+                         'the record must be on disk before the next read starts')
+        with open(opath, encoding='utf-8') as fh:
+            final = json.load(fh)
+        self.assertEqual({'done|1', 'done|2'}, set(final['reads']))
+        self.assertEqual(2, final['counts']['taken'])
+        self.assertEqual(0, final['counts']['empty_slots'])
+
+    def test_a_failed_read_is_recorded_too(self):
+        import contextlib
+        import io
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        cpath, ipath = os.path.join(d, 'c.json'), os.path.join(d, 'i.json')
+        opath = os.path.join(d, 'sweep.json')
+        json.dump(centre(row('done|1', '2026-12-01T10:00:00Z')), open(cpath, 'w'))
+        json.dump({'fixtures': ids_for('done|1')}, open(ipath, 'w'))
+
+        def boom(gid, timeout=25):
+            raise OSError('connection reset')
+
+        from unittest import mock
+        with mock.patch.object(S, 'read_game', boom), contextlib.redirect_stdout(io.StringIO()):
+            S.main(['--slots', '2', '--centre', cpath, '--ids', ipath, '--out', opath, '--pause', '0'])
+        with open(opath, encoding='utf-8') as fh:
+            final = json.load(fh)
+        self.assertEqual(0, final['counts']['taken'])
+        self.assertEqual(1, final['counts']['failed'])
+        self.assertEqual(1, final['counts']['empty_slots'])
+        self.assertEqual('done|1', final['failed'][0]['match_key'],
+                         'a read that failed is a record, not a silence')
+
 class TheOrderIsKickoffForTheUnstampedAndReadForTheStamped(unittest.TestCase):
     def test_an_unstamped_row_comes_before_a_stamped_one(self):
         c = centre(row('stamped|old', '2026-11-20T10:00:00Z', stamp='2026-12-14T10:00:00Z'),
@@ -189,10 +253,12 @@ class TheSweepIsTheLastReaderBeforeTheBuild(unittest.TestCase):
         self.assertIsNotNone(build)
         self.assertLess(idx, build, 'the centre must apply the sweep record in the same run')
 
-    def test_two_slots(self):
+    def test_six_slots_and_the_record_pushed_per_read(self):
         lines = self._lines()
-        self.assertTrue(any('sweep_finished_scores.py' in ln and '--slots 2' in ln for ln in lines),
-                        'the lane runs the sweep with a slot count the owner can read')
+        run = next((ln for ln in lines if 'sweep_finished_scores.py' in ln), '')
+        self.assertIn('--slots 6', run, 'six slots a cycle, the count the owner set')
+        self.assertIn('--push', run,
+                      'a run cancelled by the lane concurrency must keep the reads it already made')
 
 if __name__ == '__main__':
     unittest.main()

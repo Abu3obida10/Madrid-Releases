@@ -14,10 +14,14 @@ show, and a sweeper ordered by a clock that does not exist cannot order anything
 
 The rules, as the owner set them:
 
-* **Two slots a cycle, and they are the last two of the cycle.** A slot that could have gone to a live or upcoming
+* **Six slots a cycle, and they are the last six of the cycle.** A slot that could have gone to a live or upcoming
   fixture is not a slot this lane may take. The pick list refuses every row whose status is not `finished` and every
   row whose kickoff has not passed, so the lane cannot starve a live read by construction. Every run prints the slots
   it took, the rows it took them for, and how many slots were empty.
+* **The record is written after every read, not at the end of the run.** A run that is cancelled by the lane's
+  concurrency keeps nothing it wrote at the end, so a sweep that read six rows and lost them is worse than no sweep:
+  the number says work happened and the tree says it did not. Each read is written to the record file the moment it
+  lands, and `--push` commits and pushes that file per read, so a cancelled run keeps what it already read.
 * **The stamp lands on the centre row, in the same read.** This lane writes a read record and never edits
   `match_center.json` - the lane that owns the centre applies it (`apply_score_sweep`), which goes through
   `name_the_page_a_lane_score_was_read_from`, the one function that writes `score_read_at_utc`. A sweeper that reads
@@ -31,6 +35,7 @@ The rules, as the owner set them:
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -41,7 +46,7 @@ OUT = os.path.join(ROOT, 'data', 'score_sweep_reads.json')
 C365 = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21'
 GAME = 'https://webws.365scores.com/web/game/?' + C365 + '&gameId=%s'
 PAUSE_S = 0.4
-SLOTS = 2
+SLOTS = 6
 
 
 def load(path):
@@ -101,11 +106,47 @@ def pick(centre, ids, slots=SLOTS, now=None):
     return queue[:slots], refused, len(queue)
 
 
+def _write_record(path, reads, failed, counts):
+    """Write the record now, atomically, so a run that dies here keeps every read it already made."""
+    doc = {'schema': 1,
+           'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+           'note': ('the score of a finished fixture re-read from 365scores\' public game page, for rows whose centre '
+                    'row carries no score_read_at_utc. The centre is not edited here: the lane that owns it applies '
+                    'this record, and only when the page states the same score the row already publishes. The file is '
+                    'rewritten after every read, so a cancelled run keeps what it read.'),
+           'counts': counts, 'reads': reads, 'failed': failed}
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    os.replace(tmp, path)
+    return doc
+
+
+def _commit_and_push(path, key):
+    """One commit per read, so the read is in the tree before the next one starts. Best effort: a push that fails
+    leaves the read in the local file, and the lane's own commit step picks it up."""
+    rel = os.path.relpath(path, ROOT)
+    cmds = [['git', 'add', '--', rel],
+            ['git', '-c', 'user.name=kickoff-queue', '-c', 'user.email=kickoff-queue@users.noreply.github.com',
+             'commit', '-q', '-m', 'finished-score sweep: read %s' % key],
+            ['git', 'push', '-q']]
+    for cmd in cmds:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        if r.returncode != 0:
+            print('  push per read: %s failed (%s)' % (' '.join(cmd[:2]), (r.stderr or '').strip()[:120]))
+            return False
+    return True
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--slots', type=int, default=SLOTS)
     ap.add_argument('--pause', type=float, default=PAUSE_S)
     ap.add_argument('--dry-run', action='store_true', help='print the queue and read nothing')
+    ap.add_argument('--push', action='store_true',
+                    help='commit and push the record after every read, so a cancelled run keeps what it read')
+    ap.add_argument('--out', default=OUT)
     ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
     ap.add_argument('--ids', default=os.path.join(ROOT, 'data', 'fixture_365_ids.json'))
     a = ap.parse_args(argv)
@@ -120,6 +161,8 @@ def main(argv):
         return 0
 
     reads, failed = {}, []
+    counts = {'queue': queue_len, 'slots': a.slots, 'taken': 0, 'failed': 0,
+              'empty_slots': a.slots, 'live_or_upcoming_refused': refused}
     for _t, key, gid in todo:
         try:
             game = read_game(gid)
@@ -127,6 +170,11 @@ def main(argv):
             failed.append({'match_key': key, 'game_365_id': gid, 'error': str(e)[:120],
                            'read_attempt': {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                                             'url': GAME % gid, 'outcome': 'failed'}})
+            counts['failed'] = len(failed)
+            # a slot spent on a failed read was used, not empty: 'nothing to read' and 'tried and failed' are two
+            # different facts, and the failed list already names the second one
+            counts['empty_slots'] = max(0, a.slots - len(reads) - len(failed))
+            _write_record(a.out, reads, failed, counts)
             continue
         _h = (game.get('homeCompetitor') or {}).get('score')
         _aw = (game.get('awayCompetitor') or {}).get('score')
@@ -136,21 +184,17 @@ def main(argv):
                       'score_away': int(_aw) if isinstance(_aw, (int, float)) else None,
                       'source_url': GAME % gid, 'read_at_utc': at,
                       'read_attempt': {'at': at, 'url': GAME % gid, 'outcome': 'read'}}
+        counts['taken'] = len(reads)
+        counts['empty_slots'] = max(0, a.slots - len(reads) - len(failed))
+        _write_record(a.out, reads, failed, counts)
+        print('  read %s -> %s (record written)' % (key, reads[key]['read_at_utc']))
+        if a.push and not _commit_and_push(a.out, key):
+            print('  read %s kept in the local record; the lane commit will carry it' % key)
         if a.pause:
             time.sleep(a.pause)
 
-    doc = {'schema': 1,
-           'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-           'note': ('the score of a finished fixture re-read from 365scores\' public game page, for rows whose centre '
-                    'row carries no score_read_at_utc. The centre is not edited here: the lane that owns it applies '
-                    'this record, and only when the page states the same score the row already publishes.'),
-           'counts': {'queue': queue_len, 'slots': a.slots, 'taken': len(reads), 'failed': len(failed),
-                      'empty_slots': a.slots - len(reads), 'live_or_upcoming_refused': refused},
-           'reads': reads, 'failed': failed}
-    with open(OUT, 'w', encoding='utf-8') as fh:
-        json.dump(doc, fh, ensure_ascii=False, indent=1)
-        fh.write('\n')
-    print('read %d of %d slot(s) | failed %d | wrote %s' % (len(reads), a.slots, len(failed), OUT))
+    _write_record(a.out, reads, failed, counts)
+    print('read %d of %d slot(s) | failed %d | wrote %s' % (len(reads), a.slots, len(failed), a.out))
     return 0
 
 

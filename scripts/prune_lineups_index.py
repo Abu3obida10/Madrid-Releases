@@ -64,8 +64,15 @@ def inspect(index, docs):
     dangling, unlisted, duplicates = [], [], []
     referenced = set()
     for key, entry in entries.items():
-        name = os.path.basename((entry or {}).get('file') or '')
-        if not name or name not in docs:
+        raw = str((entry or {}).get('file') or '').strip()
+        if not raw:
+            # Owner 2026-12-15 (parent 19:17 Cairo): an entry with no file is a STATE the index states - this fixture
+            # was checked and there is no shard (`predicted`: the published document carried the XI; `not_covered`:
+            # nothing to read) - not a promise the tree cannot keep. The guard dropped 52 of them at 16:52Z on commit
+            # c49273dd8, which turned "checked, no shard" into "not in the record". A state is never pruned.
+            continue
+        name = os.path.basename(raw)
+        if name not in docs:
             dangling.append((key, name))
             continue
         referenced.add(name)
@@ -94,9 +101,43 @@ def entry_for(name, doc, lineup_dir):
     }
 
 
+def counts_of(entries):
+    """Every number in the counts block, derived from the entries in front of it."""
+    by_type = {}
+    for entry in (entries or {}).values():
+        t = str((entry or {}).get('lineup_type') or 'standard')
+        by_type[t] = by_type.get(t, 0) + 1
+    counts = {'matches': len(entries or {})}
+    counts.update(by_type)
+    counts['with_fotmob_id'] = sum(1 for e in (entries or {}).values() if (e or {}).get('fotmob_match_id'))
+    counts['with_file'] = sum(1 for e in (entries or {}).values() if str((e or {}).get('file') or '').strip())
+    counts['without_file'] = counts['matches'] - counts['with_file']
+    counts['errors'] = sum(1 for e in (entries or {}).values() if (e or {}).get('error'))
+    return counts
+
+
+def restore_states(index, old_index):
+    """Put back the entries the prune removed that were states: no file, a lineup_type and its note."""
+    entries = index.get('matches') or {}
+    restored = 0
+    for key, entry in (old_index.get('matches') or {}).items():
+        if key in entries:
+            continue
+        if str((entry or {}).get('file') or '').strip():
+            continue
+        if not (entry or {}).get('lineup_type'):
+            continue
+        entries[key] = entry
+        restored += 1
+    index['matches'] = entries
+    return restored
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='report and fail when the index and the directory disagree')
+    ap.add_argument('--restore-states-from', default=None,
+                    help='a lineups_index.json (a previous revision) whose file-less entries are put back')
     ap.add_argument('--index', default=INDEX)
     ap.add_argument('--lineups', default=LINEUP_DIR)
     ap.add_argument('--now', default=None)
@@ -135,9 +176,16 @@ def main():
         if key:
             entries[key] = entry_for(name, doc, args.lineups)
     index['matches'] = entries
+    if getattr(args, 'restore_states_from', None):
+        with open(args.restore_states_from, encoding='utf-8') as fh:
+            old = json.load(fh)
+        print('restored %d state entries that carried no file' % restore_states(index, old))
+        entries = index['matches']
     index['updated_at'] = now
-    index['counts'] = dict(index.get('counts') or {})
-    index['counts']['matches'] = len(entries)
+    # Owner 2026-12-15 (parent 19:17 Cairo): every count is computed from the entries in this same pass, never read
+    # back from the file. The counts block said `predicted: 42` while no entry was `predicted` - a counter promising
+    # 42 rows that did not exist.
+    index['counts'] = counts_of(entries)
     with open(args.index, 'w', encoding='utf-8') as f:
         json.dump(index, f, ensure_ascii=False, indent=1)
         f.write('\n')

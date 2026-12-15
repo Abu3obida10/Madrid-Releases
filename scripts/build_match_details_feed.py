@@ -11276,11 +11276,6 @@ def main():
         stale_absent_dropped(doc, doc.get('absent'))
         drop_build_mark_reasons(doc)
         state_a_reason_where_none_was_written(doc)
-        # 2026-12-15 10:34 Cairo (parent): a block holding a Latin name off a host this build may not publish is not
-        # empty, so the pass above skips it, and the referee pass only speaks when it finds something. The index then
-        # counted 118 referee blocks `missing` with "no written reason". The block says which of the three facts is
-        # true before the coverage map is computed from it.
-        referee_names_ar.state_the_block(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # A proven id earns the row a read, but a read that comes back with nothing at
         # all does not put an entry in the index. The index's population is the fixtures something has been read
@@ -11296,6 +11291,12 @@ def main():
         # 12:26:50Z. The reason is written before the copy now. The funnel still calls the same pass; it returns 0
         # on a row that already says why.
         say_why_a_referee_block_is_missing(doc)
+        # 2026-12-15 10:47 Cairo (parent): after that pass, not before it. Called first, this token took the place of
+        # the builder's own word on 29 rows and moved them out of `not_probed` into `missing` - the defect count rose
+        # 118 -> 147 on the 08:41Z index for a fact that was already stated. The pass above owns the block reason
+        # wherever it speaks; this one fills only the blank it leaves on a row holding a Latin name off a host this
+        # build may not publish.
+        referee_names_ar.state_the_block(doc)
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
@@ -12375,6 +12376,12 @@ def main():
                                      ensure_ascii=False)
             say_why_a_block_is_missing(_d)
             if say_why_a_referee_block_is_missing(_d):
+                _changed = True
+            # 2026-12-15 10:47 Cairo (parent): the funnel is the one place every shipped document passes, carried
+            # ones included, and the referee pass above speaks only when it can name one of its two facts. A block
+            # holding a Latin name off a host this build may not publish, with no read this cycle, fell between the
+            # two and reached the index as `missing` with "no written reason" on 118 rows. It says so here.
+            if referee_names_ar.state_the_block(_d):
                 _changed = True
             stamp_data_as_of(_d)
             # the last word on a banned source: whatever wrote the value, it does not leave this build published.

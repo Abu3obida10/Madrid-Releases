@@ -351,6 +351,41 @@ def shape_live_rows(live):
     return count
 
 
+# 2026-12-15 (parent 22:03 Cairo): the worker publishes this counter in /debug, and /debug is not what the app reads -
+# the app reads live_ticks.json. A counter that exists only where nobody looks is the same as no counter: the whole
+# point of `read_state` is that a row nobody has ever read stops looking like a quiet row. So the same three words are
+# counted here, on the rows this file publishes, and written into the file beside them.
+READ_WINDOW_MIN = 10
+LIVE_CLAIMS = ('live', 'in_play', 'ht', '1h', '2h', 'et', 'p')
+READ_STATE_RULE = (
+    'never_read = no read on the row at all; read = it carries one; read_stale = it carries one older than '
+    'READ_WINDOW_MIN (%d min) and was claiming LIVE or HT, so it was demoted for it. A finished row whose last read '
+    'is old is `read`, not stale: it claims nothing current. Counted on the rows this document publishes.'
+    % READ_WINDOW_MIN)
+
+
+def read_states(matches, now=None):
+    """{at, counts:{read, read_stale, never_read}, rule} for the rows this file publishes."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    counts = {'read': 0, 'read_stale': 0, 'never_read': 0}
+    rows = list(matches.values()) if isinstance(matches, dict) else list(matches or [])
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        raw = row.get('read_at_utc') or row.get('ticks_read_at_utc') or row.get('score_read_at_utc')
+        at = parse_utc(raw) if raw else None
+        if at is None:
+            counts['never_read'] += 1
+            continue
+        age_min = (now - at).total_seconds() / 60.0
+        claims_live = str(row.get('status') or '').strip().lower() in LIVE_CLAIMS
+        if claims_live and age_min > READ_WINDOW_MIN:
+            counts['read_stale'] += 1
+        else:
+            counts['read'] += 1
+    return {'at': now.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z', 'counts': counts, 'rule': READ_STATE_RULE}
+
+
 def publish_lane(root, lane, now=None, state=None):
     """Write live_ticks.json with an honest header, and stay quiet when only the clock moved.
 
@@ -385,7 +420,23 @@ def publish_lane(root, lane, now=None, state=None):
         print('row honesty: %d stale row(s), %d disputed score(s) named'
               % (stale_rows, disputed))
     stamp_served(lane, now, state=state)
-    if isinstance(prev, dict) and lane_body(prev) == lane_body(lane):
+    # 2026-12-15 (parent 22:03 Cairo): the counter goes in the file the app reads, not only in /debug.
+    _rs = read_states(lane.get('matches'), now)
+    lane['read_states'] = _rs
+    print('read states: %d read | %d read_stale | %d never_read (of %d published row(s))'
+          % (_rs['counts']['read'], _rs['counts']['read_stale'], _rs['counts']['never_read'],
+             sum(_rs['counts'].values())))
+    # the counter carries the time it was counted at, so it must be compared by its counts and not by that stamp -
+    # otherwise an idle lane rewrites the file every cycle, which is the thing the header drift rule exists to stop.
+    def _body(doc):
+        if not isinstance(doc, dict):
+            return doc
+        out = {k: v for k, v in doc.items() if k not in LANE_MARKER_FIELDS}
+        rs = out.get('read_states')
+        if isinstance(rs, dict):
+            out['read_states'] = {'counts': rs.get('counts')}
+        return out
+    if isinstance(prev, dict) and _body(prev) == _body(lane):
         at = parse_utc(prev.get('served_at_utc'))
         drift = None if at is None else (now or dt.datetime.now(dt.timezone.utc)) - at
         if prev.get('lane_state') == lane.get('lane_state') and drift is not None \

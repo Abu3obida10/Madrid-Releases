@@ -34,9 +34,12 @@ const cronSeconds = Number(step[1]) * 60;
 
 const mirror = plan.find((p) => p.wf === 'live-lane-mirror');
 assert.ok(mirror, 'the mirror is still in the plan');
-assert.equal(mirror.every, cronSeconds,
-  'the mirror is dispatched at its own cron (' + cronSeconds + ' s), not faster than it can run');
-assert.equal(mirror.every, 300, 'and that is the 300 s the decision names');
+// 2026-12-15 (parent 16:35 Cairo): 300 s was still faster than the lane's runs. Run 4069 lived 315 s and was
+// cancelled, run 4065 finished `failure` after 389 s, and the longest successful run measured 739 s. The dispatcher
+// moves to 900 s. The workflow's own cron stays at 300 s and still fires the lane by itself - that is a separate
+// collision source, named here so it cannot be mistaken for solved by this number.
+assert.equal(cronSeconds, 300, 'live-lane-mirror.yml still declares its own */5 cron');
+assert.equal(mirror.every, 900, 'the mirror is dispatched every 15 minutes, the cadence its own runs can finish in');
 assert.ok(mirror.every * 60 >= LONGEST_SUCCESSFUL_RUN_S,
   'the mirror is dispatched no faster than its longest successful run (' + LONGEST_SUCCESSFUL_RUN_S + ' s)');
 
@@ -59,4 +62,4 @@ assert.equal(byName['refresh-commentators'] * 60 >= 2283, true, 'refresh-comment
 assert.equal(byName['refresh-match-scorers'] * 60 >= 1344, true, 'refresh-match-scorers is no faster than its longest run (1344 s)');
 assert.equal(plan.length, 8, 'eight lanes, no more and no fewer');
 
-console.log('mirror cadence: 12 assertions passed (cron ' + cronSeconds + ' s)');
+console.log('mirror cadence: 15 assertions passed (cron ' + cronSeconds + ' s)');

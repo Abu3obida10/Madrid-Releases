@@ -1136,8 +1136,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T14:35Z#11d17630#live-count-in-play-now-mirror-300-centre-900-commentators-3600-scorers-7200-one-writer-not-carried-named';
-const BUILD_CODE='11d17630';
+const BUILD='2026-12-15T14:37Z#0b8a9f04#live-count-in-play-now-mirror-900-centre-900-commentators-3600-scorers-7200-one-writer-not-carried-named';
+const BUILD_CODE='0b8a9f04';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3794,7 +3794,7 @@ let __GH_SHA = null, __GH_T = 0, __GH_ERR = null;
    concurrency. So the commentators lane joins the plan once an hour: one run an hour cannot load anything, and
    a name that used to arrive never now arrives within the hour. dispatchDue builds the URL from the name in the
    plan (`/actions/workflows/<wf>.yml/dispatches`), so there is no fixed list to widen. */
-const DSP_PLAN=[{wf:'live-lane-mirror',every:300},{wf:'refresh-centre',every:900},{wf:'refresh-stats',every:300},{wf:'refresh-match-details',every:300},{wf:'live-goals',every:300},{wf:'refresh-commentators',every:3600},{wf:'refresh-match-scorers',every:7200},{wf:'refresh-logo-column',every:21600}];
+const DSP_PLAN=[{wf:'live-lane-mirror',every:900},{wf:'refresh-centre',every:900},{wf:'refresh-stats',every:300},{wf:'refresh-match-details',every:300},{wf:'live-goals',every:300},{wf:'refresh-commentators',every:3600},{wf:'refresh-match-scorers',every:7200},{wf:'refresh-logo-column',every:21600}];
 const DSP_REPO='Abu3obida10/Madrid-Releases';
 function __dspDue(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; if(!s||!s.at||(now-s.at)>=p.every*1000) o.push(p); } return o; }
 function __dspStale(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every) o.push({wf:p.wf,age_s:Math.round(age),every_s:p.every}); } return o; }

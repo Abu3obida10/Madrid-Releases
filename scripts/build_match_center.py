@@ -4230,6 +4230,11 @@ def annotate_score_source_state(rows):
 
 
 GOALS_STATES = ('recorded', 'not_recorded', 'zero_zero', 'missing')
+# Owner 2026-12-15 12:12 Cairo (parent): a goal that did not count is not a goal, and an event that is not a goal at
+# all (a missed penalty) must not be counted against the score. Measured on the published files: the scorer lists
+# carry `goal`, `penalty_goal`, `own_goal` and `penalty_missed` - three entries of the last kind - and a count that
+# includes a non-goal makes a list look longer than the score and gets the whole list withheld.
+SCORING_GOAL_TYPES = ('goal', 'penalty_goal', 'own_goal')
 
 
 def load_filgoal_page_keys():
@@ -4383,6 +4388,18 @@ def annotate_goals_state(rows, page_keys=None):
         if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
             continue
         sc = rec.get('scorers') if isinstance(rec.get('scorers'), dict) else {}
+        # 2026-12-15 12:12 Cairo (parent): drop the entries that are not goals before anything is counted, so a
+        # missed penalty (or a goal that did not count) cannot make a list look longer than its own score. What was
+        # dropped is written on the row: a list that loses an entry silently is the same lie in the other direction.
+        _not_goals = 0
+        for _side in ('home', 'away'):
+            _kept = [e for e in (sc.get(_side) or [])
+                     if not isinstance(e, dict) or str(e.get('type') or 'goal') in SCORING_GOAL_TYPES]
+            if len(_kept) != len(sc.get(_side) or []):
+                _not_goals += len(sc.get(_side) or []) - len(_kept)
+                sc[_side] = _kept
+        if _not_goals:
+            rec['goals_not_goals_removed'] = _not_goals
         has_list = bool(sc.get('home') or sc.get('away'))
         # A list shorter than the score is a list that lies: it prints four goals under a 6-0 and the screen has
         # no way to say the other two are missing. Measured 2026-12-12 on مالقا × برشلونة, score 0-6 with four
@@ -4464,6 +4481,16 @@ def annotate_goals_state(rows, page_keys=None):
         else:
             state = 'missing'
         rec['goals_state'] = state
+        # 2026-12-15 12:12 Cairo (parent): absence without a reason is the complaint itself. Every finished row that
+        # publishes no list says why in `goals_withheld.reason`, even when the reason is that no source stated one.
+        if state in ('not_recorded', 'missing') and not (rec.get('goals_withheld') or {}).get('reason'):
+            absent_keys = [k for k in (rec.get('absent') or {}) if str(k).startswith('goals')]
+            rec['goals_withheld'] = {
+                'reason': (str((rec.get('absent') or {}).get(absent_keys[0])) if absent_keys
+                           else 'no_goal_list_stated_by_any_source_read'),
+                'score_total': int(rec.get('score_home') or 0) + int(rec.get('score_away') or 0),
+                'list_total': 0,
+            }
         counts[state] += 1
     print('goals_state: %s' % ' '.join('%s=%d' % (v, counts[v]) for v in GOALS_STATES))
     return counts

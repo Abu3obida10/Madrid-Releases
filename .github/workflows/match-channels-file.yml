@@ -226,7 +226,19 @@ jobs:
           # rejection is always `fetch first`, never a permission. A fixed sleep lines the next attempt up with the
           # same collision, so the wait is jittered, and every rejection is printed - a silent retry that finally
           # gives up looks the same on the run page as a lane that never tried.
-          for i in $(seq 1 8); do
+          # 2026-12-15 (parent 18:51 Cairo): a refused push now re-sends the file that was already built, on top of
+          # the newest main, instead of replaying this lane's commit with a rebase. Measured on run 285: the build
+          # succeeded, and the push failed 8 of 8 with "could not push after 8 attempts". A rebase of this lane's
+          # commit onto a main that other lanes move several times a minute conflicts on any file they also touched
+          # and then exits - which is the failure the comments above describe from runs 157 and 338. The built files
+          # are copied out before the loop, main is reset hard, and the copies are put back and re-committed.
+          KEEP=/tmp/keep-built
+          rm -rf "$KEEP"; mkdir -p "$KEEP"
+          git diff --cached --name-only -z | while IFS= read -r -d '' f; do
+            mkdir -p "$KEEP/$(dirname "$f")"; cp "$f" "$KEEP/$f"
+          done
+          echo "kept $(find "$KEEP" -type f | wc -l) built file(s) to re-send"
+          for i in $(seq 1 12); do
             # 2026-12-15 (parent 15:03 Cairo): the message below said "push attempt N rejected" and printed the first
             # line of /tmp/push.err. Measured on run 49541584815: push.sh returned 0 and the commit was on main, the
             # guard that refused was channel_merge_log_agrees.py, and the line printed was git's "Everything
@@ -235,14 +247,23 @@ jobs:
             if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then
               git fetch -q origin main
               if python3 scripts/channel_merge_log_agrees.py --rev origin/main; then exit 0; fi
-              echo "::warning::match-channels-file: the push went through and the file is on origin/main, but the merge-log guard refused it (its sentence is above); attempt $i of 8"
+              echo "::warning::match-channels-file: the push went through and the file is on origin/main, but the merge-log guard refused it (its sentence is above); attempt $i of 12"
             else
-              echo "::warning::match-channels-file: push attempt $i of 8 failed: $(tail -2 /tmp/push.err | tr '\n' ' ')"
+              echo "::warning::match-channels-file: push attempt $i of 12 failed: $(tail -2 /tmp/push.err | tr '\n' ' ')"
             fi
-            sleep $(( (RANDOM % 4) + 1 ))
-            git fetch -q origin main && git rebase -q origin/main || exit 1
+            # a fixed short wait lines the next attempt up with the same collision, so the wait grows with the
+            # attempt and stays jittered: attempt 1 waits 5-14 s, attempt 12 waits 60-69 s.
+            sleep $(( (RANDOM % 10) + i * 5 ))
+            git fetch -q origin main && git reset -q --hard origin/main
+            ( cd "$KEEP" && find . -type f -print0 ) | while IFS= read -r -d '' f; do
+              mkdir -p "$(dirname "${f#./}")"; cp "$KEEP/${f#./}" "${f#./}"
+            done
+            git add -A -- . ':(exclude)pipeline/lineup_candidates.json' ':(exclude)state.json'
+            if git diff --cached --quiet; then echo "the file is already on main - nothing to re-send"; exit 0; fi
+            git commit -qm "channels: the served file, built in its own lane"
+            echo "attempt $i of 12: re-sent the built file on top of $(git rev-parse --short origin/main)"
           done
-          echo "::error::match-channels-file could not push after 8 attempts"
+          echo "::error::match-channels-file could not push after 12 attempts"
           exit 1
 
       - name: Every recorded step must have succeeded, and neither the records nor the file may be an hour old

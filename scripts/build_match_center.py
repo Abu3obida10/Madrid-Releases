@@ -1900,6 +1900,8 @@ STATUS_WORD_NOTES = ('delayed',)
 
 # A match is over roughly three hours after kickoff. That is a clock fact, used only to decide whether a result
 # read proves the match ended, never to invent one.
+# the code a row carries when a stored `finished` could not be proved by its own kickoff.
+FINISHED_WITHOUT_PROOF = 'no_kickoff_to_prove_it_finished'
 PLAY_WINDOW = dt.timedelta(hours=3)
 
 # The corroboration labels the channels layer carries in its own status field. They are not a match state; they
@@ -1972,6 +1974,18 @@ def resolve_status(rec, now):
     low = raw.lower()
     label = KICKOFF_LABELS.get(low) or rec.get('kickoff_state')
     if low in APP_STATUSES:
+        # 2026-12-15: a stored `finished` on a row whose own clock cannot support it. The return leg of
+        # Raja/Al Ahly (`2027-01-15|17:00|ys:101667|ys:101745`) carried `finished` - the same two clubs as the
+        # first leg, reversed, and that leg did finish - while its own kickoff was not even announced. A fixture
+        # that has not kicked off cannot have finished: the word would put a match from January on the screen
+        # marked as over, with no result. The word goes, the reason stays, and `status_as_of` is left untouched so
+        # the read that claimed it is still on the row. The absence refuses; it does not pass.
+        _ko_finished = kickoff_instant(rec)
+        if low == 'finished' and (_ko_finished is None or _ko_finished > now):
+            rec['status_unresolved_code'] = FINISHED_WITHOUT_PROOF
+            return None, label, (
+                'the row says finished but its own kickoff is %s, so nothing on the row proves it finished'
+                % ('missing' if _ko_finished is None else 'still ahead'))
         # a stored `not_started` on a kickoff that has already passed is a stored
         # value outliving the fact it described - the same defect as carried_forward, one word over. A preseeded row
         # carries not_started because the match had not started when the row was written, and the app draws it as a
@@ -2104,6 +2118,7 @@ def normalise_statuses(rows, now):
                                'was': rec.get('status_raw'), 'reason': why})
         else:
             rec.pop('status_unresolved', None)
+            rec.pop('status_unresolved_code', None)
     return {'unresolved': unresolved, 'labels_moved': moved}
 
 

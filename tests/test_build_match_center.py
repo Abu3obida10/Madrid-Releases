@@ -138,8 +138,14 @@ class T(unittest.TestCase):
     def test_a_row_with_no_live_row_keeps_its_published_state_and_proof(self):
         proof = {'home': 2, 'away': 1, 'source': 'filgoal', 'as_of': '2026-12-05T23:06:52Z',
                  'verified_url': 'https://www.filgoal.com/matches/1', 'verified_at': '2026-12-05T19:00:00Z'}
-        prev = centre_row(status='finished', score=proof, score_home=2, score_away=1)
-        out, _ = self.build([prev], live=[])
+        # the kickoff is behind the build's own clock: `finished` on a fixture that has not kicked off is refused
+        # since 2026-12-15, and this test is about the published state and proof surviving, not about that refusal.
+        prev = centre_row(status='finished', score=proof, score_home=2, score_away=1,
+                          date='2026-12-05', kickoff_utc='2026-12-05T15:15:00Z',
+                          match_key='2026-12-05|15:15|athletic-club|real-madrid')
+        # no channel row: the default one names 2026-12-06 15:15 and re-keys this row onto a kickoff that is still
+        # ahead of the build's clock, which is the one thing a `finished` row may no longer carry.
+        out, _ = self.build([prev], ch=[], live=[])
         row = out['matches'][0]
         self.assertEqual(row['status'], 'finished')
         self.assertEqual(row['score']['verified_url'], 'https://www.filgoal.com/matches/1')

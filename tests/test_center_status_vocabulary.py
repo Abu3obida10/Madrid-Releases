@@ -70,8 +70,12 @@ class ResolveStatus(unittest.TestCase):
         self.assertIsNone(why)
 
     def test_the_four_words_pass_through(self):
+        # 2026-12-15 (owner): a stored word passes through, but `finished` now needs a kickoff behind it. A fixture
+        # whose own kickoff is still ahead cannot have finished, and the word used to pass on that row untouched -
+        # which is how the return leg of Raja v Al Ahly published as finished five weeks early.
         for word in bmc.APP_STATUSES:
-            status, _, why = bmc.resolve_status(rec(status=word), NOW)
+            ko = '2026-12-07T06:00:00Z' if word == 'finished' else '2026-12-07T18:00:00Z'
+            status, _, why = bmc.resolve_status(rec(status=word, kickoff_utc=ko), NOW)
             self.assertEqual(status, word)
             self.assertIsNone(why)
 

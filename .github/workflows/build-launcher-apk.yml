@@ -60,6 +60,18 @@ jobs:
           echo "src commit: $(git rev-parse HEAD)"
           grep -n 'versionCode\|versionName' launcher/build.gradle | head -3
 
+      # The compiler is the second reader of this tree. This is the first, and it costs seconds
+      # where the compiler costs twenty minutes of a suite: two builds were lost in one night to
+      # defects that are visible in the text - a Compose symbol used with no import
+      # (IptvScreen.kt:909, LaunchedEffect), and the same named argument passed twice to one call
+      # (HomeScreen.kt:649, stale=). Both are shape, so they are checked before anything is built.
+      # The script is red on bed4dfff by name and green on the trees that compiled; a guard that
+      # fires on clean code is a guard nobody reads.
+      - name: source shape before the compiler sees it
+        run: |
+          cd src
+          bash scripts/pre_push_shape.sh .
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

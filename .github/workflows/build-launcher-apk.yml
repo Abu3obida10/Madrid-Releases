@@ -162,7 +162,21 @@ jobs:
         timeout-minutes: 15
         run: |
           cd src
+          # The ten classes are named here, on the command line. `--tests` is the supported
+          # filter for a Test task; an `include` set inside the task was dropped twice by the
+          # class-tree wiring, and the task ran the whole suite instead. The task itself now
+          # depends only on the compilation, so this step runs 27 checks and nothing else.
           gradle :launcher:sourceShapeCheck --no-daemon --console=plain \
+            --tests '*RawFontSizeGuardTest' \
+            --tests '*PlatformFaceGuardTest' \
+            --tests '*GlyphCoverageTest' \
+            --tests '*NoOrphanComposablesTest' \
+            --tests '*FocusCoverageTest' \
+            --tests '*TokensContrastTest' \
+            --tests '*ScreenIdRouteTest' \
+            --tests '*PageScaffoldTest' \
+            --tests '*AllMatchesNoLeagueStripTest' \
+            --tests '*TransponderRuleTest' \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
@@ -307,6 +321,14 @@ jobs:
               -Dorg.gradle.internal.repository.initial.backoff=2000 \
               --tests '*FramesTest' \
               --tests '*IptvAccountsRenderTest' \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+            # MatchDetailBlocksFramesTest is excluded from the unit suite so it cannot gate it,
+            # and a task-level exclude beats --tests, so the run above cannot reach it. Its own
+            # task draws the two match-block frames; without this the artifact has never held
+            # match-blocks-with-h2h or match-blocks-empty.
+            gradle :launcher:matchDetailFrames --no-daemon --console=plain \
+              -Dorg.gradle.internal.repository.max.retries=5 \
+              -Dorg.gradle.internal.repository.initial.backoff=2000 \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
           else
             echo "no *FramesTest class in this tree yet - nothing to draw"

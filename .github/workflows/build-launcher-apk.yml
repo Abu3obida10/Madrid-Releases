@@ -115,6 +115,64 @@ jobs:
       # minutes before any cap existed - so 25 minutes, with the job's own 60-minute ceiling
       # above it. The APK still builds and publishes when the suite is red (the assemble step
       # runs with if: always()), so a red suite blocks the signal, not the delivery.
+      - name: warm the Robolectric runtime jars before the tests
+        if: always()
+        run: |
+          set -u
+          warm() {
+            url="$1"; dest="$2"
+            mkdir -p "$(dirname "$dest")"
+            if [ -s "$dest" ]; then echo "already there: $dest"; return 0; fi
+            for try in 1 2 3 4 5; do
+              code=$(curl -sSL --connect-timeout 20 --max-time 300 -w '%{http_code}' --retry 0 -o "$dest.part" "$url" || echo 000)
+              if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
+                mv "$dest.part" "$dest"
+                echo "warmed $dest ($(stat -c%s "$dest") B)"
+                return 0
+              fi
+              echo "try $try for $url -> HTTP $code; sleeping $((try*5))s"
+              rm -f "$dest.part"
+              sleep $((try*5))
+            done
+            # Not a warning. A jar that is not here is fetched by Robolectric inside the test
+            # JVM, where Maven Central answered 429 (rate limited) and 588 tests died in the
+            # fetch with a message about a maven artifact and nothing about a screen. The step
+            # fails here, by name, before the suite can spend 25 minutes saying the same thing.
+            echo "::error::could not warm $url after 5 tries"
+            return 1
+          }
+          M2="$HOME/.m2/repository"
+          # The flat directory Robolectric reads in offline mode: one jar per file name, no
+          # group/artifact tree. `robolectric.dependency.dir` is not the m2 layout - pointing it at
+          # ~/.m2/repository is the reason a warmed jar can still be "not found".
+          FLAT="$RUNNER_TEMP/robolectric-deps"
+          mkdir -p "$FLAT"
+          failed=0
+          # SDK 30: what a class that says `@Config(sdk = [30])` resolves.
+          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
+               "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" || failed=1
+          # SDK 35: the jar the 550L run actually asked for and could not get -
+          # `android-all-instrumented:15-robolectric-12650502-i7`, 588 failures, one line. It was
+          # never on this list, so warming the 11 jar could not have prevented it.
+          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
+               "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" || failed=1
+          warm "https://repo1.maven.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
+               "$M2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" || failed=1
+          ls -l "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/" 2>/dev/null || true
+          ls -l "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/" 2>/dev/null || true
+          if [ "$failed" != "0" ]; then
+            echo "::error::a Robolectric runtime jar is missing; the tests would fetch it at run time"
+            exit 1
+          fi
+          cp "$M2"/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/*.jar "$FLAT"/ || true
+          cp "$M2"/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/*.jar "$FLAT"/ || true
+          cp "$M2"/org/robolectric/nativeruntime-dist-compat/1.0.16/*.jar "$FLAT"/ || true
+          ls -l "$FLAT"
+          # The one path the three gradle invocations below point Robolectric at. build.gradle only
+          # turns offline mode on when this property is present, so a missing value keeps the old
+          # behaviour instead of a broken one.
+          echo "ROBOLECTRIC_DEPS=$FLAT" >> "$GITHUB_ENV"
+
       - name: unit tests (the verdict is the gate)
         id: suite
         timeout-minutes: 45
@@ -283,64 +341,6 @@ jobs:
       # ~/.m2/repository - outside the Gradle cache, so the 429s that hit resolution hit this
       # too and every *FramesTest dies in MavenArtifactFetcher before drawing a pixel. Warming
       # that directory here, with retries and backoff, keeps the download out of the test run.
-      - name: warm the Robolectric runtime jars before the tests
-        if: always()
-        run: |
-          set -u
-          warm() {
-            url="$1"; dest="$2"
-            mkdir -p "$(dirname "$dest")"
-            if [ -s "$dest" ]; then echo "already there: $dest"; return 0; fi
-            for try in 1 2 3 4 5; do
-              code=$(curl -sSL -w '%{http_code}' --retry 0 -o "$dest.part" "$url" || echo 000)
-              if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
-                mv "$dest.part" "$dest"
-                echo "warmed $dest ($(stat -c%s "$dest") B)"
-                return 0
-              fi
-              echo "try $try for $url -> HTTP $code; sleeping $((try*5))s"
-              rm -f "$dest.part"
-              sleep $((try*5))
-            done
-            # Not a warning. A jar that is not here is fetched by Robolectric inside the test
-            # JVM, where Maven Central answered 429 (rate limited) and 588 tests died in the
-            # fetch with a message about a maven artifact and nothing about a screen. The step
-            # fails here, by name, before the suite can spend 25 minutes saying the same thing.
-            echo "::error::could not warm $url after 5 tries"
-            return 1
-          }
-          M2="$HOME/.m2/repository"
-          # The flat directory Robolectric reads in offline mode: one jar per file name, no
-          # group/artifact tree. `robolectric.dependency.dir` is not the m2 layout - pointing it at
-          # ~/.m2/repository is the reason a warmed jar can still be "not found".
-          FLAT="$RUNNER_TEMP/robolectric-deps"
-          mkdir -p "$FLAT"
-          failed=0
-          # SDK 30: what a class that says `@Config(sdk = [30])` resolves.
-          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
-               "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" || failed=1
-          # SDK 35: the jar the 550L run actually asked for and could not get -
-          # `android-all-instrumented:15-robolectric-12650502-i7`, 588 failures, one line. It was
-          # never on this list, so warming the 11 jar could not have prevented it.
-          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
-               "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" || failed=1
-          warm "https://repo1.maven.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
-               "$M2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" || failed=1
-          ls -l "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/" 2>/dev/null || true
-          ls -l "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/" 2>/dev/null || true
-          if [ "$failed" != "0" ]; then
-            echo "::error::a Robolectric runtime jar is missing; the tests would fetch it at run time"
-            exit 1
-          fi
-          cp "$M2"/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/*.jar "$FLAT"/ || true
-          cp "$M2"/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/*.jar "$FLAT"/ || true
-          cp "$M2"/org/robolectric/nativeruntime-dist-compat/1.0.16/*.jar "$FLAT"/ || true
-          ls -l "$FLAT"
-          # The one path the three gradle invocations below point Robolectric at. build.gradle only
-          # turns offline mode on when this property is present, so a missing value keeps the old
-          # behaviour instead of a broken one.
-          echo "ROBOLECTRIC_DEPS=$FLAT" >> "$GITHUB_ENV"
-
       - name: the frames
         if: always()
         run: |

@@ -65,9 +65,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # الكاش: من غيره كل رَن بينزّل نفس الـclasspath من Maven Central من الأول،
+      # وMaven بيرد 429 لما الريبو بيعمل عشرات الرَنّات في ساعة. مقاس على رَن
+      # 49431442328 (`kotlin-gradle-plugin:2.1.21` → 429) ورَن 49427534006
+      # (`org.robolectric:nativeruntime-dist-compat:1.0.16` → 429).
+      # `cache-read-only: false` مطلوب صراحةً: الفرع مش الافتراضي، والاكشن بيكتب
+      # الكاش للفرع الافتراضي بس — يعني من غيره الكاش بيتقرا ومابيتكتبش أبدًا.
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
 
       # One line, space separated: a block scalar here reaches the action as a
       # single package name with a newline in it, and sdkmanager answers
@@ -110,6 +117,8 @@ jobs:
         run: |
           cd src
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" || true
           echo "=== tests/failures ==="
           python3 - <<'PY' || echo "no xml"
@@ -128,6 +137,8 @@ jobs:
           set -o pipefail
           cd src
           gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
 
       - name: publish the apk on out-497
@@ -197,6 +208,8 @@ jobs:
           cd src
           if grep -rql "FramesTest" launcher/src/test --include=*.kt; then
             gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+              -Dorg.gradle.internal.repository.max.retries=5 \
+              -Dorg.gradle.internal.repository.initial.backoff=2000 \
               --tests '*FramesTest' \
               --tests '*IptvAccountsRenderTest' \
               -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"

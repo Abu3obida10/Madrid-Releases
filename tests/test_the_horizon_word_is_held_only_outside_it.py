@@ -51,6 +51,21 @@ class TheHorizonWordIsHeldOnlyOutsideTheHorizon(unittest.TestCase):
         m.carry_forward_regressions([before(5.5)], [rec])
         self.assertEqual(rec['commentator_state'], 'announced')
 
+    def test_a_stale_note_comes_off_when_the_hold_does_not_apply(self):
+        rec = a_row(5.5, commentator_state_held='the horizon word is kept until the fixture is inside it')
+        m.carry_forward_regressions([before(5.5)], [rec])
+        self.assertEqual(rec['commentator_state'], 'not_listed')
+        self.assertNotIn('commentator_state_held', rec)
+
+    def test_no_row_carries_a_held_note_whose_condition_is_false(self):
+        rows = [a_row(5.5, commentator_state_held='stale'), a_row(5.6, commentator_state_held='stale'),
+                a_row(10, commentator_state_held='stale'), a_row(5.7)]
+        m.carry_forward_regressions([before(5.5), before(5.6), before(10), before(5.7)], rows)
+        false_notes = [r['match_key'] for r in rows
+                       if r.get('commentator_state_held') and r.get('commentator_state') != 'beyond_source_horizon']
+        self.assertEqual(false_notes, [])
+        self.assertEqual(sum(1 for r in rows if r.get('commentator_state_held')), 1)
+
     def test_the_channel_hold_still_works_beside_it(self):
         rec = a_row(10, channel_ar='')
         held_channel, held_state = m.carry_forward_regressions([dict(before(10), channel_ar='شاهد')], [rec])

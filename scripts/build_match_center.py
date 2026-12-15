@@ -10258,6 +10258,12 @@ def carry_forward_regressions(prev_rows, rows):
                                              'horizon and this build said the source answered: the horizon word is '
                                              'kept until the fixture is inside it')
             held_state.append(rec.get('match_key'))
+        elif rec.get('commentator_state_held'):
+            # 2026-12-15 07:20 Cairo (parent): a row that says `not_listed` and carries a note saying the word is
+            # being held is worse than either state alone, because a reader has to decide which one is true. This
+            # field is only ever written by the branch above, so a note on a row that branch did not take is a note
+            # carried over from the previous published row, about a hold this build did not make.
+            rec.pop('commentator_state_held', None)
     return held_channel, held_state
 
 

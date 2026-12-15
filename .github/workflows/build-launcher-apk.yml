@@ -150,7 +150,14 @@ jobs:
         run: |
           set -o pipefail
           cd src
+          # The updater only offers a strictly higher versionCode. Every APK through 550L
+          # carried 545, so a device that installed one was never offered the next. The run
+          # number is monotonic, so 545 + it is too, and it is derived here instead of being
+          # remembered by a person.
+          code=$((545 + GITHUB_RUN_NUMBER))
+          echo "versionCode for this build: $code"
           gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
+            -PardaVersionCode=$code \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
@@ -165,8 +172,23 @@ jobs:
           apk=$(ls src/launcher/build/outputs/apk/release/*.apk | head -1)
           bytes=$(stat -c%s "$apk")
           sha=$(sha256sum "$apk" | cut -d' ' -f1)
-          code=$(sed -n 's/^ *versionCode \([0-9][0-9]*\).*/\1/p' src/launcher/build.gradle | head -1)
+          # Read from the APK's own manifest, not from the gradle file: a number that exists
+          # only in update.json is not a version bump. aapt is the same tool a device's
+          # package manager reads the manifest with.
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
+          code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
           name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
+          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
+          echo "the apk says versionCode=$code; update.json still says $published"
+          if [ -z "$code" ]; then
+            echo "::error::no versionCode decoded from the APK's manifest - refusing to publish"
+            exit 1
+          fi
+          if [ "$code" -le "$published" ]; then
+            echo "::error::the new APK's versionCode ($code) is not strictly greater than the published one ($published) - the in-app updater would never offer it"
+            exit 1
+          fi
           srcsha=$(git -C src rev-parse --short=7 HEAD)
           out="arda-v${name}-${code}-${srcsha}-unsigned.apk"
           echo "apk=$out" >> "$GITHUB_OUTPUT"

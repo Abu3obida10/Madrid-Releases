@@ -202,6 +202,39 @@ jobs:
       # compile: the render lane has 1 core, 1993 MB, and compileDebugKotlin is killed at
       # 120 seconds. The filter is skipped while no *FramesTest exists in the tree, and it
       # says so instead of failing for a test that was never written.
+      # Robolectric fetches its Android runtime jar itself at test time, from Maven, into
+      # ~/.m2/repository - outside the Gradle cache, so the 429s that hit resolution hit this
+      # too and every *FramesTest dies in MavenArtifactFetcher before drawing a pixel. Warming
+      # that directory here, with retries and backoff, keeps the download out of the test run.
+      - name: warm the Robolectric runtime jars before the tests
+        if: always()
+        run: |
+          set -u
+          warm() {
+            url="$1"; dest="$2"
+            mkdir -p "$(dirname "$dest")"
+            if [ -s "$dest" ]; then echo "already there: $dest"; return 0; fi
+            for try in 1 2 3 4 5; do
+              code=$(curl -sSL -w '%{http_code}' --retry 0 -o "$dest.part" "$url" || echo 000)
+              if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
+                mv "$dest.part" "$dest"
+                echo "warmed $dest ($(stat -c%s "$dest") B)"
+                return 0
+              fi
+              echo "try $try for $url -> HTTP $code; sleeping $((try*5))s"
+              rm -f "$dest.part"
+              sleep $((try*5))
+            done
+            echo "::warning::could not warm $url - the frames will fetch it at test time"
+            return 0
+          }
+          M2="$HOME/.m2/repository"
+          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
+               "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar"
+          warm "https://repo1.maven.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
+               "$M2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar"
+          ls -l "$M2/org/robolectric" 2>/dev/null || true
+
       - name: the frames
         if: always()
         run: |

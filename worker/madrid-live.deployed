@@ -1530,8 +1530,13 @@ async function __laneBusy(wf) {
     if (r.status !== 200) return { known: false, why: 'http ' + r.status };
     const j = await r.json();
     const runs = (j && j.workflow_runs) || [];
+    /* 2026-12-15 (parent 21:29 Cairo): `n` and `status` alone cannot tell a run that is working from one that is
+       stuck, so the decision downstream had no age to judge. The age comes from the run's own start, and from its
+       creation time when it never started. */
+    const __nowMs=Date.now();
     const live = runs.filter(x => x && (x.status === 'in_progress' || x.status === 'queued'))
-      .map(x => ({ n: x.run_number, status: x.status }));
+      .map(x => { const st=(x.run_started_at||x.created_at||null); const t=st?Date.parse(st):NaN;
+        return { n: x.run_number, status: x.status, since: st, age_min: (isFinite(t)?Math.round((__nowMs-t)/60000):null) }; });
     // a run that was cancelled without ever starting is what this guard exists to stop making
     const superseded = runs.filter(x => x && x.conclusion === 'cancelled' && !x.run_started_at).map(x => x.run_number);
     return { known: true, live, superseded };
@@ -3561,9 +3566,23 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // ask before sending: a lane with a run in flight gets nothing, and the decision is written down
       const busy=await __laneBusy(p.wf);
       if(busy.known && busy.live.length){
-        rec.decision='held'; rec.held=(rec.held||0)+1; rec.busy=busy.live;
-        __dspRecord(st,{at:now,wf:p.wf,decision:'held',busy:busy.live.length,superseded:busy.superseded||[]});
-        continue;
+        const __stuck=__dspStuck(busy);
+        if(!__stuck){
+          rec.decision='held'; rec.held=(rec.held||0)+1; rec.busy=busy.live;
+          /* 2026-12-15 (parent 21:29 Cairo): the held count was only inside `dispatch`, where nobody reading /debug
+             looks. It goes in the err line too, with the run number and its age, throttled like the other dispatch
+             errors so one stuck lane cannot flood the list. */
+          const __b=busy.live[0]||{};
+          if(!rec.held_err_at||(now-rec.held_err_at)>600e3){ rec.held_err_at=now;
+            st.err.push({t:now,ch:'dispatch',e:p.wf+' held '+rec.held+' time(s): run #'+__b.n+' '+String(__b.status||'?')+' for '+(__b.age_min==null?'?':__b.age_min)+' min (limit '+DSP_STUCK_MIN+')'}); }
+          __dspRecord(st,{at:now,wf:p.wf,decision:'held',busy:busy.live.length,superseded:busy.superseded||[]});
+          continue;
+        }
+        /* the run is older than any job timeout: it is dead, not busy. Dispatch, and name it. */
+        rec.stuck=(rec.stuck||0)+1; rec.stuck_reason='stuck_run_older_than_timeout';
+        rec.stuck_run=busy.live.map(x=>({n:x.n,age_min:x.age_min,status:x.status}));
+        if(!rec.stuck_err_at||(now-rec.stuck_err_at)>600e3){ rec.stuck_err_at=now;
+          st.err.push({t:now,ch:'dispatch',e:p.wf+' dispatched past a stuck run: #'+((busy.live[0]||{}).n)+' '+String((busy.live[0]||{}).status||'?')+' for '+((busy.live[0]||{}).age_min==null?'?':(busy.live[0]||{}).age_min)+' min > '+DSP_STUCK_MIN+' (stuck_run_older_than_timeout)'}); }
       }
       rec.n=(rec.n||0)+1;
       try{
@@ -4302,6 +4321,17 @@ let __RA_CACHE = null, __RA_T = 0;
    before it is LATE - the lane's own cadence with room for one missed run. `match_live.json` gets 12 hours, not one:
    its stamp only moves when its content moves, and a night with nothing live is not a stalled lane - `live_ticks`
    (15 minutes) is the liveness clock. A ceiling that cries wolf every night makes the red meaningless. */
+/* 2026-12-15 (parent 21:29 Cairo): a run reported `in_progress` was trusted for ever, so one stuck run stopped its
+   lane for good. Measured 19:29:25Z: refresh-centre held 4 times in an hour behind run #3498 (in_progress), and
+   live-lane-mirror held 8 times in two hours behind run #4169 - the centre had not been written since 18:28:40Z and
+   the mirror's last successful dispatch was 17:25:21Z. The longest job timeout in these workflows is 15 minutes, so
+   twenty minutes of `in_progress` is not a live run, it is a dead one; the lane is dispatched anyway and the fact is
+   written down by name. `cancel-in-progress: false` means the new run waits in the queue instead of killing the old
+   one, which is why dispatching is safe.
+   The parent's decision, 2026-12-15 21:29 Cairo: dispatch, record `stuck_run_older_than_timeout`. */
+const DSP_STUCK_MIN=20;
+function __dspStuck(busy){ return !!(busy && busy.known && Array.isArray(busy.live) && busy.live.length &&
+  busy.live.every(x => x && x.age_min != null && x.age_min > DSP_STUCK_MIN)); }
 const __LANE_MAX_H = {"match_center.json": 1, "match_stats.json": 1, "match_live.json": 12, "match_channels.json": 1,
   "match_scorers.json": 3, "news.json": 1, "live_ticks.json": 0.25, "channels_frequencies.json": 8,
   /* 2026-12-15 (parent 18:49 Cairo): the mirror is its own lane. live_ticks.json exists twice - the worker builds the
@@ -4394,8 +4424,12 @@ async function __laneAges(st) {
       const at = stamp ? Date.parse(stamp) : NaN;
       out[name] = isNaN(at)
         ? { stamp: stamp || null, stamp_field: field, source: source, hours: null, max_h: max_h, state: "LATE", error: err || "no_stamp" }
+        /* 2026-12-15 (parent 21:29 Cairo): a lane exactly at its limit was called ok - `h > max_h`, not `>=`.
+           Measured 19:28:31Z: match_center.json read `hours: 1, max_h: 1, state: "ok"` while the centre had not been
+           written for 3,594 seconds and was one minute from the alert. A guard that says "fine" at the exact moment
+           the limit is reached is saying it in the minute the problem starts. At the limit is late. */
         : (() => { const h = Math.round((now - at) / 36e5 * 10) / 10;
-            return { stamp: stamp, stamp_field: field, source: source, hours: h, max_h: max_h, state: h > max_h ? "LATE" : "ok" }; })();
+            return { stamp: stamp, stamp_field: field, source: source, hours: h, max_h: max_h, state: (h >= max_h) ? "LATE" : "ok" }; })();
     } catch (e) { out[name] = { stamp_field: null, source: null, max_h: max_h, state: "LATE", error: String((e && e.message) || e).slice(0, 60) }; }
   }
   __LA_CACHE = { at: new Date(now).toISOString(), lanes: out };

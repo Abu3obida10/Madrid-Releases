@@ -331,6 +331,57 @@ jobs:
             exit 1
           fi
 
+      # The baseline is 48 lines - a per-file count each and a total - and RawFontSizeGuardTest
+      # asserts both, so moving the total by hand fixes one number and breaks another. This writes
+      # the file from the compiler on every build and uploads it: the number in the artifact is the
+      # only one nobody typed. It runs the one class, so it costs about a minute.
+      - name: write the font baseline from the compiler
+        if: always()
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*RawFontSizeGuardTest' \
+            -Ddraw.fonts.writeBaseline=src/test/resources/raw-font-sizes.baseline.new \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tail -20 || true
+          if [ -f launcher/src/test/resources/raw-font-sizes.baseline.new ]; then
+            echo "=== per-file diff against the baseline in this tree ==="
+            python3 - <<'PY'
+          import sys
+          old, new = {}, {}
+          for path, d in (("launcher/src/test/resources/raw-font-sizes.baseline", old),
+                          ("launcher/src/test/resources/raw-font-sizes.baseline.new", new)):
+              try:
+                  for line in open(path, encoding='utf-8'):
+                      parts = line.rstrip("\n").split("\t")
+                      if len(parts) == 2 and parts[1].isdigit():
+                          d[parts[0]] = int(parts[1])
+              except OSError:
+                  pass
+          grew = [(k, old.get(k, 0), v) for k, v in new.items() if k != 'total' and v > old.get(k, 0)]
+          added = [k for k in new if k != 'total' and k not in old]
+          print("total: %s -> %s" % (old.get('total'), new.get('total')))
+          print("files whose count grew: %d" % len(grew))
+          for k, a, b in grew:
+              print("  %s: %d -> %d (+%d)" % (k, a, b, b - a))
+          print("files new in the baseline: %d" % len(added))
+          for k in added:
+              print("  %s: %d" % (k, new[k]))
+          PY
+          else
+            echo "::warning::the guard wrote no baseline - it did not reach the write branch"
+          fi
+
+      - name: the font baseline, as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: font-baseline
+          path: src/launcher/src/test/resources/raw-font-sizes.baseline.new
+          if-no-files-found: warn
+
       - name: source shape checks
         if: always()
         timeout-minutes: 15

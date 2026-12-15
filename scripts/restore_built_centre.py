@@ -71,10 +71,25 @@ def main(argv=None):
         for p in paths:
             print('  would restore %s' % p)
         return 0
-    r = _git('checkout', args.commit, '--', *paths)
-    if r.returncode != 0:
-        sys.stderr.write(r.stderr)
-        return 4
+    # 2026-12-15 (owner 11:51Z): a build that DELETED a path changed it too, and `git checkout <commit> -- <path>`
+    # cannot restore a path the commit does not carry. Run 49530572132 died exactly here on
+    # match_details/2027_01_08_17_00_ys_102049_ys_101745.json - a document the centre build removed - and the lane
+    # published nothing while the build itself was fine (880 paths built, `pathspec ... did not match`). A path the
+    # commit carries is checked out; a path it does not carry is removed on the tip, which is what the build said.
+    present, gone = [], []
+    for p in paths:
+        (present if _git('cat-file', '-e', '%s:%s' % (args.commit, p)).returncode == 0 else gone).append(p)
+    if present:
+        r = _git('checkout', args.commit, '--', *present)
+        if r.returncode != 0:
+            sys.stderr.write(r.stderr)
+            return 4
+    if gone:
+        r = _git('rm', '-q', '--ignore-unmatch', '--', *gone)
+        if r.returncode != 0:
+            sys.stderr.write(r.stderr)
+            return 4
+        print('restore_built_centre: %d path(s) the build removed are removed on the tip too' % len(gone))
     return 0
 
 

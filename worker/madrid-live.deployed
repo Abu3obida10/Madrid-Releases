@@ -1546,7 +1546,11 @@ async function __laneBusy(wf) {
         return { n: x.run_number, status: x.status, since: st, age_min: (isFinite(t)?Math.round((__nowMs-t)/60000):null) }; });
     // a run that was cancelled without ever starting is what this guard exists to stop making
     const superseded = runs.filter(x => x && x.conclusion === 'cancelled' && !x.run_started_at).map(x => x.run_number);
-    return { known: true, live, superseded };
+    /* 2026-12-15 (parent 22:29 Cairo): runs_since_write counts RUNS, not dispatch attempts - a lane on an 18-minute
+       cadence still gets a run every 10 minutes from its own cron, so counting evaluations would report a third of
+       the truth. The newest run number in this same response is the clock the count is read from. */
+    const __newest = runs.reduce((mx, x) => (x && typeof x.run_number === 'number' && x.run_number > mx) ? x.run_number : mx, 0);
+    return { known: true, live, superseded, newest: __newest || null };
   } catch (e) {
     return { known: false, why: String((e && e.message) || e).slice(0, 40) };
   }
@@ -1685,6 +1689,7 @@ export class Hub{
          of live rows in the worker state read within the hour - the same rule as served.read_within_60m, applied to
          the other set of rows. */
       pace_live_n:this.st.liveN??null,
+      runs_since_write:this.st.rsw||null,
       superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
@@ -2001,6 +2006,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       ys_verify_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,note:'the ysscores page check is off by decision 2026-12-15: the worker egress is Cloudflare-challenged and no backoff fixes that. Not a fault, and it never gated the score lane.'},lane_blocked:{known:true,disabled:true,disabled_reason:'egress_challenged',blocked:false,detail_reads_this_hour:((this.st.detH||{}).n||0),egress:'worker',note:'ys page reads only; the score and status path never reads ysPause'},
       status_values:__STATUS_SET.slice(),
       superseded:(this.st.superseded||null),
+      runs_since_write:(this.st.rsw||null),
       read_states:(this.st.readStates||null),
       status_refused:(this.st.statusRefused||null),
       status_demoted:(this.st.statusDemoted||null),
@@ -2931,6 +2937,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        minutes says "nothing is live" on a live match. The state count gets its own name beside it. One line, and
        the gate above is untouched. */
     st.inPlayNow=__inPlay;
+    try{ await __stuckSweep(st, now); }catch(e){ st.err.push({t:now,ch:'dispatch',e:'stuck sweep '+String(e).slice(0,40)}); }
     const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active; st.active=(act.length>0)||(__inPlay>0); if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }
     this.applyDyn();
     if(now-(st.saAt||0)>600000){ st.saAt=now; const sa=await __statsAge(this.env); if(sa&&sa.stats_age_s!=null&&sa.stats_age_s>5400){ const last=st.saLogAt||0; if(now-last>1800000){ st.glog=st.glog||[]; st.glog.push({t:now,ch:'stats',e:'match_stats published '+Math.round(sa.stats_age_s/60)+' min ago - the refresh-stats lane is not landing'}); st.saLogAt=now; st.ver++; } } }
@@ -3576,6 +3583,31 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       rec.at=now;
       // ask before sending: a lane with a run in flight gets nothing, and the decision is written down
       const busy=await __laneBusy(p.wf);
+      /* 2026-12-15 (parent 22:29 Cairo): the stuck-run guard asks "is a run hung?", and the centre's real failure was
+         that NO run lived long enough to be hung - run numbers advanced #3504, #3508, #3511 inside 23 minutes, each
+         one younger than the twenty-minute limit, while match_center.json did not change once. A guard that only sees
+         a long run is silent about a lane that restarts for ever, and silence reads as "fine".
+         So each lane counts the runs it has been given since its own file last changed, and the third run with no
+         change writes a line into err naming the lane, the count, the file, its stamp and its age. The count resets
+         the moment the file's stamp moves. A lane with no file registered in lane_ages is not guessed at: it reports
+         null and says why. */
+      { const __f=DSP_LANE_FILE[p.wf]; st.rsw=st.rsw||{};
+        if(!__f){ st.rsw[p.wf]=Object.assign(st.rsw[p.wf]||{runs_since_write:0},{at:now,file:null,
+          why:'no file for this lane is registered in lane_ages, so it is not counted rather than guessed at'}); }
+        else {
+          let __entry=null;
+          try { const __la=await __laneAges(st); __entry=(__la&&__la.lanes&&__la.lanes[__f])||null; } catch(e) { __entry=null; }
+          const __stamp=__entry?__entry.stamp:null;
+          const __newest=(busy&&busy.newest)||null;
+          const cur=st.rsw[p.wf]||{stamp:null,runs_at_change:null,runs_since_write:0};
+          if(__stamp&&__stamp!==cur.stamp){ cur.stamp=__stamp; cur.changed_at=now; cur.runs_at_change=__newest; cur.runs_since_write=0; }
+          else if(__stamp&&cur.runs_at_change==null){ cur.runs_at_change=__newest; cur.runs_since_write=0; }
+          else if(__stamp&&__newest!=null&&cur.runs_at_change!=null){ cur.runs_since_write=Math.max(0,__newest-cur.runs_at_change); }
+          cur.at=now; cur.file=__f; cur.newest_run=__newest; cur.hours=(__entry?__entry.hours:null); cur.state=(__entry?__entry.state:null);
+          st.rsw[p.wf]=cur;
+          if(cur.runs_since_write>=RSW_LIMIT&&(!cur.err_at||(now-cur.err_at)>600e3)){ cur.err_at=now;
+            st.err.push({t:now,ch:'dispatch',e:p.wf+' has run '+(cur.runs_since_write+1)+' time(s) with no change to '+__f+' (stamp '+(__stamp||'none')+', '+((__entry&&__entry.hours!=null)?__entry.hours+'h old':'age unknown')+')'}); }
+        } }
       if(busy.known && busy.live.length){
         const __stuck=__dspStuck(busy);
         if(!__stuck){
@@ -4179,6 +4211,10 @@ let __GH_SHA = null, __GH_T = 0, __GH_ERR = null;
    `scripts/set_a_lane_cadence.py` refuses a cadence faster than the floor it is handed, so a rebuild cannot quietly
    restore the old number; re-measure before lowering one. */
 const DSP_PLAN=[{wf:'live-lane-mirror',every:900},{wf:'refresh-centre',every:1080},{wf:'refresh-stats',every:300},{wf:'refresh-match-details',every:1860},{wf:'live-goals',every:300},{wf:'refresh-commentators',every:3600},{wf:'refresh-match-scorers',every:7200},{wf:'refresh-logo-column',every:21600}];
+/* 2026-12-15 (parent 22:29 Cairo): which file each lane owns, as lane_ages already names it. Only the lanes whose
+   file is registered there are counted; the other four report null with the reason instead of a guessed file. */
+const DSP_LANE_FILE={'refresh-centre':'match_center.json','refresh-stats':'match_stats.json','refresh-match-scorers':'match_scorers.json','live-lane-mirror':'mirror:live_ticks.json'};
+const RSW_LIMIT=3;
 const DSP_REPO='Abu3obida10/Madrid-Releases';
 function __dspDue(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; if(!s||!s.at||(now-s.at)>=p.every*1000) o.push(p); } return o; }
 function __dspStale(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every) o.push({wf:p.wf,age_s:Math.round(age),every_s:p.every}); } return o; }
@@ -4350,6 +4386,40 @@ let __RA_CACHE = null, __RA_T = 0;
 const DSP_STUCK_MIN=20;
 function __dspStuck(busy){ return !!(busy && busy.known && Array.isArray(busy.live) && busy.live.length &&
   busy.live.every(x => x && x.age_min != null && x.age_min > DSP_STUCK_MIN)); }
+/* 2026-12-15 (parent 23:00 Cairo): the stuck guard was only asked when a lane came due, and a run that outlives its
+   own cadence is exactly the run that never gets asked. Measured 20:54Z: refresh-match-scorers run #84 was created
+   20:30:11Z and still `in_progress` at 24 minutes - past the twenty-minute limit - and nothing in the worker had
+   said so, because that lane is only judged when it is due (every 7200 s). A guard that is silent about the shape
+   that actually happens is not a guard.
+   So every tick asks the same question of every lane, with the cost written down: one api.github.com read per lane
+   per five minutes, and only while a match is in play. Eight lanes at 12 reads an hour is 96 calls an hour against
+   the 14 the worker was making, and no call at all when nothing is being played - a slow run is not urgent then.
+   The line names the lane, the run, its age and the limit, and repeats at most once per ten minutes per lane. */
+const STUCK_SWEEP_MS=5*60e3;
+const STUCK_ERR_MS=10*60e3;
+async function __stuckSweep(st, now){
+  /* in_play > 0 is the gate, and it is the STATE count (inPlayNow), not the served number the alarm wakes on: the
+     served one lags by up to 300 s by design, and a guard that says "nothing is live" on a live match is the bug
+     this file already fixed once. */
+  if(!(Number(st.inPlayNow)>0)) return {checked:0,why:'nothing in play'};
+  st.stuckChk=st.stuckChk||{}; st.stuckErr=st.stuckErr||{};
+  let checked=0, found=0;
+  for(const p of DSP_PLAN){
+    if(now-(st.stuckChk[p.wf]||0)<STUCK_SWEEP_MS) continue;
+    st.stuckChk[p.wf]=now; checked++;
+    let busy=null;
+    try{ busy=await __laneBusy(p.wf); }catch(e){ continue; }
+    if(!busy||!busy.known||!Array.isArray(busy.live)||!busy.live.length) continue;
+    if(!__dspStuck(busy)) continue;
+    found++;
+    if(st.dsp&&st.dsp[p.wf]){ const rec=st.dsp[p.wf]; rec.stuck=(rec.stuck||0)+1; rec.stuck_reason='stuck_run_older_than_timeout'; }
+    if(now-(st.stuckErr[p.wf]||0)<STUCK_ERR_MS) continue;
+    st.stuckErr[p.wf]=now;
+    const run=busy.live[0]||{};
+    st.err.push({t:now,ch:'dispatch',e:p.wf+' run #'+(run.n==null?'?':run.n)+' '+String(run.status||'?')+' for '+(run.age_min==null?'?':run.age_min)+' min > '+DSP_STUCK_MIN+' (stuck_run_older_than_timeout, seen on a tick, not at the next due time)'});
+  }
+  return {checked, found};
+}
 const __LANE_MAX_H = {"match_center.json": 1, "match_stats.json": 1, "match_live.json": 12, "match_channels.json": 1,
   "match_scorers.json": 3, "news.json": 1, "live_ticks.json": 0.25, "channels_frequencies.json": 8,
   /* 2026-12-15 (parent 18:49 Cairo): the mirror is its own lane. live_ticks.json exists twice - the worker builds the

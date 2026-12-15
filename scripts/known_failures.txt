@@ -111,7 +111,6 @@ tests.test_every_lane_declares_its_suite.EveryLaneDeclaresItsSuite.test_every_pu
 tests.test_every_published_file_has_a_named_test.EveryPublishedFamilyIsNamed.test_the_baseline_only_shrinks
 tests.test_every_written_file_has_a_reader.TheReport.test_the_app_readers_file_names_its_source
 tests.test_expected_lineups_no_empty_strings.NoTextFieldIsAssignedStraightFromTheSource.test_the_builder_has_no_un_normalised_text_assignment
-tests.test_expected_lineups_xi_state.TheRowState.test_one_side_parsed
 tests.test_feed_gate_blocking_split.EveryCheckIsClassified.test_no_check_runs_without_a_classification
 tests.test_fields_coverage_in_the_index.TheThirdNumber.test_a_lineup_file_is_matched_on_the_key_it_carries
 tests.test_frequency_tune.FrequencyTune.test_every_fractional_centre_carries_a_tune
@@ -177,3 +176,8 @@ tests.test_worker_request_budget.TheLanesAreSplitByCost.test_every_guard_that_re
 tests.test_a_derived_value_is_recomputed_from_its_stamp.TheValueIsRecomputedFromItsStamp.test_a_row_the_lane_does_not_carry_is_left_alone
 tests.test_a_derived_value_is_recomputed_from_its_stamp.TheValueIsRecomputedFromItsStamp.test_a_state_with_no_channel_anywhere_is_counted_and_no_word_is_invented
 tests.test_the_horizon_word_is_derived_not_inherited.TheValueThatWasOnScreenIsKept.test_a_state_that_moves_backwards_is_put_back
+
+# Owner 2026-12-15 (parent, this lane): one line removed because the test passes now, not because anyone stopped
+# running it. `test_one_side_parsed` asserted `('one_side', None)` while `xi_row_state` returned `ONE_SIDE_AR` - the
+# sentence the screen prints. The test read the constant now, so the two cannot disagree unless someone changes one
+# of them on purpose. It went red on the lineups lane's own unit-test step and would have blocked the build.

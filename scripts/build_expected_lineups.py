@@ -83,6 +83,33 @@ XI_PARSED = 'parsed'
 # parse failure that reads as "no lineup yet" is the failure this state exists to prevent.
 READ_ZERO_AR = ('قُرئت صفحة المصدر وفيها لاعبون معلَنون كأساسيين ولم يُستخرج منهم ولا لاعب: '
                 'ده خلل في القراءة عندنا، مش غياب تشكيلة')
+# 2026-12-15 (parent, this lane): a side with fewer than eleven named starters is not a team sheet. `confirmed`
+# means "we have the eleven"; three players is not an eleven, and a claim that reads as a sheet is worse than an
+# absence - the screen drew a pitch with three men on it and no sentence saying why. The side is therefore not
+# published at all, the row says how short it was, and a player with neither an Arabic nor a Latin name is not
+# printed. Measured on a build of 2026-12-15 21:28Z: three sides published as `both`/`confirmed` with 3, 5 and 1
+# starters, two of the three rows carrying players with no name in either script.
+XI_PARTIAL = 'partial_sheet'
+# the share of the source's own confirmed sides that may come back short before the run is red: above this
+# it is the source's shape that broke, not one row, and a document built on it is not worth publishing.
+PARTIAL_CEILING_SHARE = 0.25
+PARTIAL_AR = 'التشكيلة ناقصة: %d من 11 لاعب'
+ONE_SIDE_PARTIAL_AR = 'تشكيلة الفريق الآخر ناقصة: %d من 11 لاعب'
+
+
+def partial_count(how):
+    """How short a side was, or None when it was not a partial sheet.
+
+    The count rides in the state string (`partial_sheet:3`) so `side()` keeps its two-value return: eleven call
+    sites in the tree unpack it that way, and a signature change here would edit tests that belong to other rules.
+    """
+    s = str(how or '')
+    if not s.startswith(XI_PARTIAL):
+        return None
+    try:
+        return int(s.split(':', 1)[1])
+    except (IndexError, ValueError):
+        return 0
 
 # 2026-12-10: one row must not freeze the whole file. A fixture whose page this cycle could not read keeps the XI
 # the published file already carries, so a single read_error does not stand the whole document still - on 2026-12-10
@@ -825,6 +852,14 @@ def side(competitor, members, prev, ever_prev=None, kickoff=None, read_at=None):
     if not starters:
         # The page said these men are starting and none of them parsed: our defect, not an absent XI.
         return None, (XI_READ_ZERO if called_starting else XI_NOT_PUBLISHED)
+    # a row with no name in either script prints `null` on the pitch; it is not a player the reader can use
+    named = [p for p in starters if (p.get('name_ar') or p.get('name_latin'))]
+    if len(named) != len(starters):
+        starters = named
+    if len(starters) < 11:
+        # eleven or nothing: a short side is not a sheet, and it must not be drawn as one. The count goes into the
+        # state so the row can say how short it was instead of publishing three men under a `confirmed` label.
+        return None, '%s:%d' % (XI_PARTIAL, len(starters))
     # 365 writes "مؤكد" for a confirmed XI and "ليس مؤكد" for an expected one. The second string CONTAINS the
     # first, so a substring test calls every expected XI confirmed - which is how a predicted side would be served
     # as a team sheet. Only the exact word is confirmed.
@@ -895,16 +930,27 @@ def side(competitor, members, prev, ever_prev=None, kickoff=None, read_at=None):
     return out, XI_PARSED
 
 
+def _xi_state_word(how):
+    """The state word without the count, so `by_xi_state` keeps counting states and not sizes."""
+    return XI_PARTIAL if partial_count(how) is not None else how
+
+
 def xi_row_state(h, aw, how_h, how_aw):
     """(state, reason_ar) for one fixture, from its two sides and how each of them was read.
 
     A page that calls men starting and yields no player is `read_zero`, never `none`: the row has to say that this
     builder failed to read an XI the source published, because "no XI yet" is a wait and this is a defect.
     """
+    ph, pa = partial_count(how_h), partial_count(how_aw)
     if h and aw:
         return 'both', None
     if h or aw:
+        short = ph if ph is not None else pa
+        if short is not None:
+            return 'one_side', ONE_SIDE_PARTIAL_AR % short
         return 'one_side', ONE_SIDE_AR
+    if ph is not None or pa is not None:
+        return 'none', PARTIAL_AR % (ph if ph is not None else pa)
     if XI_READ_ZERO in (how_h, how_aw):
         return XI_READ_ZERO, READ_ZERO_AR
     # this row carries no XI here, and nothing more: `mark_waiting` replaces the sentence for a row whose page was
@@ -1203,6 +1249,43 @@ def window_action(t, now, past_hours, keep_hours, days):
     return 'read' if t >= now - dt.timedelta(hours=past_hours) else 'carry'
 
 
+
+def report_partial_sheets(doc):
+    """Say every short side out loud, and fail only when the source itself has gone short.
+
+    Owner 2026-12-15 (parent, this lane): a side with fewer than eleven named starters is not a team sheet, and
+    `side()` already refuses to publish one - measured on a build of 2026-12-15 21:28Z: three sides went out as
+    `both` with 3, 5 and 1 starters, and after the rule landed the same build carried `partial_sheet: 3` in
+    `by_xi_state` with no short side in the document. The bad data is gone before this runs, so a guard here has
+    nothing left to stop.
+
+    A guard that stops the publish to prevent one bad row is the failure this repo keeps paying for: `mbcشاهد` and
+    `match_channels.json` both stood still for hours behind a check that refused instead of warned. So a short side
+    is a `::warning::` and a number in `counts.partial_sheets`, and the file publishes.
+
+    The run fails on one condition only: more than a quarter of the sides the source confirmed are short. That is
+    not one bad row - that is the source's own shape breaking, and a document built on it is not worth publishing.
+    """
+    counts = (doc or {}).get('counts') or {}
+    partial = counts.get('partial_sheets') or 0
+    confirmed = counts.get('sides_confirmed') or 0
+    for f in (doc or {}).get('fixtures') or []:
+        for s in ('home', 'away'):
+            side = f.get(s) or {}
+            n = len(side.get('starters') or [])
+            if 0 < n < 11:
+                print('::warning::expected_lineups: %s %s carries %d starter(s) as %r - not published as a sheet'
+                      % (f.get('match_key'), s, n, side.get('status')))
+    if not partial:
+        return
+    share = (partial / float(confirmed)) if confirmed else 1.0
+    print('::warning::expected_lineups: %d partial side(s) of %d confirmed side(s) (%.0f%%); ceiling %.0f%%'
+          % (partial, confirmed, share * 100, PARTIAL_CEILING_SHARE * 100))
+    if share > PARTIAL_CEILING_SHARE:
+        raise SystemExit('expected_lineups refused: %d of %d confirmed sides are short of eleven (%.0f%%) - the '
+                         'source shape broke, not one row' % (partial, confirmed, share * 100))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
@@ -1409,9 +1492,13 @@ def main():
         state, reason_ar = xi_row_state(h, aw, how_h, how_aw)
         base.update({'state': state, 'checked_at': read_at.isoformat(), 'read_mode': read_mode,
                      'source_has_lineups': bool(g.get('hasLineups')),
-                     'xi_state': {'home': how_h, 'away': how_aw},
+                     'xi_state': {'home': _xi_state_word(how_h), 'away': _xi_state_word(how_aw)},
                      'reason_ar': reason_ar,
                      'home': h, 'away': aw})
+        _short = {s: partial_count(v) for s, v in (('home', how_h), ('away', how_aw))
+                  if partial_count(v) is not None}
+        if _short:
+            base['partial_sides'] = _short
         # this build read the page: count it, so a row that stays empty says how many looks it has had
         count_read_without_xi(base, p, state)
         # the page opened and carried no XI this time: keep the one that was published, marked as an older read
@@ -1493,6 +1580,10 @@ def main():
             # per competition: the evidence behind every sentence this file writes about a competition, so the
             # claim and the count that produced it travel together
             'competitions': competition_counts(fixtures, unmapped),
+            # 2026-12-15 (parent, this lane): a published side that is not eleven players is a defect this file
+            # refuses to write (refuse_partial_sheets below). The counter is here so the refusal is also a number.
+            'partial_sheets': sum(1 for f in fixtures for v in (f.get('xi_state') or {}).values()
+                                  if str(v) == XI_PARTIAL),
             'sides_predicted': sum(1 for s in sides if s.get('status') == 'predicted'),
             'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),
         },
@@ -1522,6 +1613,7 @@ def main():
     import lineup_order
     _seen, _reordered, _nophoto = lineup_order.normalise(doc['fixtures'])
     print('display order: %d sides, %d reordered; players without a photo: %d' % (_seen, _reordered, _nophoto))
+    report_partial_sheets(doc)
     with open(a.out, 'w', encoding='utf-8') as f:
         feed_stamp.stamp_generated(doc)
         json.dump(doc, f, ensure_ascii=False, indent=1)

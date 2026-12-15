@@ -52,11 +52,18 @@ def verdict(doc, centre, now, max_age_hours=MAX_AGE_HOURS, window_hours=WINDOW_H
         return True, 'expected_lineups.json carries no readable build clock, so nobody can say when it was read'
     age_h = (now - written).total_seconds() / 3600.0
     waiting = fixtures_inside(centre, now, window_hours)
-    if not waiting:
-        return False, 'no fixture inside the %.0f h window; age %.1f h is not a freeze' % (window_hours, age_h)
+    # 2026-12-15 (parent, this lane): the age is absolute, and the window is an alarm on top of it, not a
+    # condition on it. Measured on the failing run of 2026-12-15T20:54Z: the feed was 20.4 h old and this guard
+    # said "no fixture inside the 6 h window; age 20.4 h is not a freeze" - so a feed frozen for a whole day read
+    # green for as long as no kickoff was imminent, which is most of the day. A writer that has not written in
+    # three hours has stopped, whether or not anyone is waiting for its next line.
     if age_h > max_age_hours:
-        return True, ('expected_lineups.json is %.1f h old (ceiling %.1f) while %d fixture(s) kick off inside %.0f h'
-                      % (age_h, max_age_hours, len(waiting), window_hours))
+        if waiting:
+            return True, ('expected_lineups.json is %.1f h old (ceiling %.1f) while %d fixture(s) kick off inside '
+                          '%.0f h' % (age_h, max_age_hours, len(waiting), window_hours))
+        return True, ('expected_lineups.json is %.1f h old (ceiling %.1f) and no fixture kicks off inside %.0f h: '
+                      'a feed nobody is waiting on is still a feed that stopped moving'
+                      % (age_h, max_age_hours, window_hours))
     return False, ('expected_lineups.json is %.1f h old, %d fixture(s) inside %.0f h'
                    % (age_h, len(waiting), window_hours))
 

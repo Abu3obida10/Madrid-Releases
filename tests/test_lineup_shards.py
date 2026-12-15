@@ -151,16 +151,23 @@ class AFormationSaysWhereItCameFrom(unittest.TestCase):
     read from and the instant it was read, and the shard writer refuses a document that has one without the other.
     """
 
-    def test_a_banned_source_is_never_republished_as_a_link(self):
-        """`strip_banned_source.py` cleared `source_url` on 354 shards on purpose: fotmob.com and sofascore.com are
-        banned sources and a removed link must not be republished. So the side says why it cannot name the page
-        instead of carrying the link - an honest absence, never a link we are forbidden to publish."""
+    def test_the_policy_is_asked_of_the_builder_not_restated_here(self):
+        """Owner 2026-12-15 11:38 Cairo (parent): no host is banned - the user's own words of 13 Dec 00:13 authorise
+        every source, and `publish_guard.py` has carried `BANNED_HOSTS = ()` since. This test used to assert the
+        opposite, that fotmob.com and sofascore.com are banned. It went red the moment the policy changed and took
+        this lane's whole unit-test step with it, so `expected_lineups.json` was never rebuilt: measured 2026-12-15
+        20:54Z, run 49645021258 stopped at "Unit tests", the build step was skipped, and the served file's
+        `generated_at` stayed at 2026-12-15T00:28:25Z for 21 hours while every screen kept yesterday's elevens.
+
+        The ban list is one fact in one place. The test asks the builder what it is and then holds the builder to
+        it, instead of keeping a second copy of the policy that can disagree with the first.
+        """
         import sys
         sys.path.insert(0, os.path.join(ROOT, 'scripts'))
         import build_match_details as B
-        self.assertTrue(B._host_is_banned('https://www.fotmob.com/match/123'))
-        self.assertTrue(B._host_is_banned('https://www.sofascore.com/x'))
-        self.assertFalse(B._host_is_banned('https://example.org/match/1'))
+        self.assertEqual(tuple(B.BANNED_HOSTS), (), 'a host is banned again: %r' % (B.BANNED_HOSTS,))
+        for url in ('https://www.fotmob.com/match/123', 'https://www.sofascore.com/x', 'https://example.org/match/1'):
+            self.assertFalse(B._host_is_banned(url), url)
 
     def test_the_page_builder_stamps_every_side(self):
         import sys
@@ -180,10 +187,18 @@ class AFormationSaysWhereItCameFrom(unittest.TestCase):
             block = B.match_page('123')
         for side in ('homeTeam', 'awayTeam'):
             s = block['sides'][side]
-            # the read time is always stated; the link only when the page is not a banned source
+            # The read time is always stated, and the side always says where it came from: either the page it was
+            # read from or the reason it cannot name one - never neither, never both. Which of the two is the source
+            # policy's business, and the policy is `BANNED_HOSTS`, asserted above; a test that restates the policy
+            # is a second copy of it that goes red when the first one changes.
             self.assertEqual(s.get('read_at_utc'), '2026-12-13T01:00:00Z', side)
-            self.assertNotIn('source_url', s, side)
-            self.assertEqual(s.get('source_url_absent'), 'banned_source_removed', side)
+            self.assertTrue(bool(s.get('source_url')) != bool(s.get('source_url_absent')),
+                            '%s must state exactly one of source_url / source_url_absent: %r' % (side, s))
+            if B.BANNED_HOSTS:
+                self.assertNotIn('source_url', s, side)
+                self.assertEqual(s.get('source_url_absent'), 'banned_source_removed', side)
+            else:
+                self.assertEqual(s.get('source_url'), 'https://www.fotmob.com/match/123', side)
 
     def test_the_shard_writer_refuses_a_side_that_states_a_formation_and_no_source(self):
         src = open(os.path.join(ROOT, 'scripts', 'build_match_details.py'), encoding='utf-8').read()

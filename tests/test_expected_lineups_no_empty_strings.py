@@ -23,15 +23,21 @@ import build_expected_lineups as BEL  # noqa: E402
 BUILDER = os.path.join(ROOT, 'scripts', 'build_expected_lineups.py')
 
 
-def a_side(formation='4-2-3-1', team='فريق', name='لاعب'):
+def a_side(formation='4-2-3-1', team='فريق', name='لاعب', blank_one=False):
+    """A complete eleven, because a side publishes only as one (owner 2026-12-15: eleven or nothing).
+
+    `blank_one` gives the last man an empty name, which is the case these tests are about: he is not printed at all,
+    so the side is ten named men and is not published as a sheet.
+    """
     pos_id = next(iter(BEL.POSITION))
-    member = {'id': 1, 'athleteId': 2, 'statusText': 'starting', 'position': {'id': pos_id},
-              'jerseyNumber': 7, 'yardFormation': {'fieldSide': 50, 'fieldLine': 10}}
+    rows = [{'id': i, 'athleteId': 100 + i, 'statusText': 'starting', 'position': {'id': pos_id},
+             'jerseyNumber': i, 'yardFormation': {'fieldSide': 50, 'fieldLine': 10}} for i in range(1, 12)]
     competitor = {'name': team, 'id': 9,
                   'lineups': {'formation': formation, 'status': 'مؤكد', 'hasFieldPositions': True,
-                              'members': [member]}}
-    members = [{'id': 1, 'name': name, 'athleteId': 2}]
-    return BEL.side(competitor, members, None)
+                              'members': rows}}
+    roster = [{'id': i, 'name': ('' if (blank_one and i == 11) else name), 'athleteId': 100 + i}
+              for i in range(1, 12)]
+    return BEL.side(competitor, roster, None)
 
 
 class TextIsNullOrAValue(unittest.TestCase):
@@ -59,7 +65,7 @@ class TheSideItBuildsCarriesNullNotBlank(unittest.TestCase):
         lineup, how = a_side(formation='')
         self.assertEqual(how, BEL.XI_PARSED)
         self.assertIsNone(lineup['formation'])
-        self.assertEqual(len(lineup['starters']), 1)
+        self.assertEqual(len(lineup['starters']), 11)
 
     def test_a_real_formation_survives(self):
         lineup, _ = a_side(formation='3-4-3')
@@ -69,9 +75,18 @@ class TheSideItBuildsCarriesNullNotBlank(unittest.TestCase):
         lineup, _ = a_side(team='')
         self.assertIsNone(lineup['team_name_ar'])
 
-    def test_an_empty_player_name_is_null_too(self):
-        lineup, _ = a_side(name='')
-        self.assertIsNone(lineup['starters'][0]['name_ar'])
+    def test_an_empty_player_name_is_never_printed(self):
+        # every name empty: no man on this side can be drawn, so the side is not a sheet at all
+        lineup, how = a_side(name='')
+        self.assertIsNone(lineup)
+        self.assertEqual(how, 'partial_sheet:0')
+
+    def test_one_empty_name_makes_the_side_ten_men_and_not_a_sheet(self):
+        # 2026-12-15 (parent, this lane): a man with no name in either script is not printed, and ten named men is
+        # not an eleven - the row says so instead of drawing a pitch with a blank shirt on it
+        lineup, how = a_side(blank_one=True)
+        self.assertIsNone(lineup)
+        self.assertEqual(how, 'partial_sheet:10')
 
 
 class NoTextFieldIsAssignedStraightFromTheSource(unittest.TestCase):

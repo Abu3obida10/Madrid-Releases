@@ -54,6 +54,71 @@ class Status(unittest.TestCase):
         self.assertEqual(how, builder.XI_NOT_PUBLISHED)
 
 
+class AShortSideIsNotASheet(unittest.TestCase):
+    """Owner 2026-12-15 (parent, this lane): a side with fewer than eleven named starters is not a team sheet.
+
+    Measured on a build of 2026-12-15 21:28Z: three sides published as `both` with 3, 5 and 1 starters, two of them
+    carrying players with no name in either script. The screen drew a pitch with three men on it under «مؤكدة» and
+    said nothing about why. `confirmed` means "we have the eleven"; a short side is an absence, and an absence that
+    states its reason is worth more than a claim that reads as a sheet.
+    """
+
+    def test_a_short_side_is_not_published_and_says_how_short(self):
+        rows = [member(i, 2, "Starting") for i in range(1, 4)]
+        s, how = builder.side(competitor(rows=rows), members(*range(1, 4)), None)
+        self.assertIsNone(s)
+        self.assertEqual(how, 'partial_sheet:3')
+
+    def test_a_complete_eleven_still_publishes(self):
+        rows = [member(i, 2, "Starting") for i in range(1, 12)]
+        s, how = builder.side(competitor(rows=rows), members(*range(1, 12)), None)
+        self.assertEqual(how, builder.XI_PARSED)
+        self.assertEqual(len(s['starters']), 11)
+
+    def test_a_player_with_no_name_in_either_script_is_not_printed(self):
+        # id 5 is not in the roster, so the builder has no name for him in either script: he cannot be drawn
+        rows = [member(i, 2, "Starting") for i in range(1, 12)]
+        roster = [m for m in members(*range(1, 12)) if m['id'] != 5]
+        s, how = builder.side(competitor(rows=rows), roster, None)
+        self.assertIsNone(s, 'ten named men is not an eleven')
+        self.assertEqual(how, 'partial_sheet:10')
+
+    def test_the_row_says_which_side_was_short(self):
+        state, reason = builder.xi_row_state({'x': 1}, None, builder.XI_PARSED, 'partial_sheet:3')
+        self.assertEqual(state, 'one_side')
+        self.assertIn('3 من 11', reason)
+
+    def test_a_row_with_no_complete_side_says_the_sheet_was_short(self):
+        state, reason = builder.xi_row_state(None, None, 'partial_sheet:3', builder.XI_NOT_PUBLISHED)
+        self.assertEqual(state, 'none')
+        self.assertIn('3 من 11', reason)
+
+    def test_a_short_side_is_reported_and_the_document_still_publishes(self):
+        """Owner 2026-12-15 (parent, this lane): a guard must not stop the publish to prevent one bad row.
+
+        `match_channels.json` stood still for hours behind a check that refused instead of warned. The short side is
+        already dropped before this runs, so the guard's job is to say the number, not to hold the file back.
+        """
+        doc = {'counts': {'partial_sheets': 1, 'sides_confirmed': 10},
+               'fixtures': [{'match_key': 'k', 'home': {'status': 'confirmed',
+                                                        'starters': [{'name_ar': 'لاعب'}] * 3},
+                             'away': None}]}
+        self.assertIsNone(builder.report_partial_sheets(doc))
+
+    def test_a_source_that_goes_short_fails_the_run(self):
+        # 6 of 10 confirmed sides short: the source's shape broke, not one row
+        doc = {'counts': {'partial_sheets': 6, 'sides_confirmed': 10}, 'fixtures': []}
+        with self.assertRaises(SystemExit) as caught:
+            builder.report_partial_sheets(doc)
+        self.assertIn('source shape broke', str(caught.exception))
+
+    def test_a_document_of_complete_sides_is_silent(self):
+        doc = {'counts': {'partial_sheets': 0, 'sides_confirmed': 12},
+               'fixtures': [{'match_key': 'k', 'home': {'status': 'confirmed', 'starters': [{}] * 11},
+                             'away': None}]}
+        self.assertIsNone(builder.report_partial_sheets(doc))
+
+
 class Players(unittest.TestCase):
     def test_starters_and_bench_are_split_and_management_is_dropped(self):
         rows = ([member(i, 2, "Starting") for i in range(1, 12)]

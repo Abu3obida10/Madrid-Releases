@@ -40,11 +40,18 @@ class AStoppedFeed(unittest.TestCase):
         frozen, _ = G.verdict(doc, centre('2026-12-13T19:00:00Z'), NOW)
         self.assertFalse(frozen)
 
-    def test_an_old_file_with_nothing_waiting_is_not_a_freeze(self):
+    def test_an_old_file_is_a_freeze_even_with_nothing_waiting(self):
+        """Owner 2026-12-15 (parent, this lane): the age is absolute.
+
+        The rule used to be that an old file with nothing waiting on it was not a freeze, and that is the state the
+        guard stayed silent about for a whole day: at 2026-12-15T20:54Z expected_lineups.json was 20.4 h old and the
+        guard answered "no fixture inside the 6 h window; age 20.4 h is not a freeze", because the next kickoff was
+        18 h away. A feed nobody is waiting on is still a feed that stopped moving, and the window is the alarm on
+        top of the age, not a condition on it."""
         doc = {'generated_at': '2026-12-10T22:54:00Z'}
         frozen, why = G.verdict(doc, centre('2026-12-20T19:00:00Z'), NOW)
-        self.assertFalse(frozen)
-        self.assertIn('no fixture inside', why)
+        self.assertTrue(frozen)
+        self.assertIn('no fixture kicks off inside', why)
 
     def test_a_file_with_no_clock_is_frozen(self):
         frozen, why = G.verdict({}, centre('2026-12-13T19:00:00Z'), NOW)

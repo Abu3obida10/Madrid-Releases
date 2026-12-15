@@ -15,6 +15,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import build_expected_lineups as b  # noqa: E402
 
 PHOTOS = [{'id': 1, 'name': 'لاعب أول'}, {'id': 2, 'name': 'لاعب تاني'}]
+# 2026-12-15 (parent, this lane): a side is published only as a complete eleven, so a test that asks for a
+# parsed XI builds one. The eleven named men below are the roster `player()` reads names from.
+XI = [{'id': i, 'name': 'لاعب %d' % i} for i in range(1, 12)]
 
 
 def comp(members, status='ليس مؤكد'):
@@ -27,9 +30,9 @@ def starter(pid=1, pos=1):
 
 class TheThreeWorlds(unittest.TestCase):
     def test_a_source_that_published_an_xi_is_parsed(self):
-        out, how = b.side(comp([starter()]), PHOTOS, None)
+        out, how = b.side(comp([starter(pid=i) for i in range(1, 12)]), XI, None)
         self.assertEqual(how, b.XI_PARSED)
-        self.assertTrue(out['starters'])
+        self.assertEqual(len(out['starters']), 11)
 
     def test_a_page_with_no_starting_row_is_not_published(self):
         out, how = b.side(comp([]), PHOTOS, None)
@@ -55,8 +58,17 @@ class TheRowState(unittest.TestCase):
         self.assertEqual(b.xi_row_state({'x': 1}, {'y': 1}, b.XI_PARSED, b.XI_PARSED), ('both', None))
 
     def test_one_side_parsed(self):
+        """The sentence a one-sided row prints is the builder's own, not a copy kept in the test.
+
+        The assertion used to read `('one_side', None)` while the builder returned `ONE_SIDE_AR` - a sentence the
+        screen prints and a test that said there was none. It sat in `known_failures.txt` as a standing red for four
+        days, which is how a real disagreement between the code and the test gets read as noise. Reading the
+        constant here means the two can only disagree if someone changes one of them on purpose.
+        """
         state, reason = b.xi_row_state({'x': 1}, None, b.XI_PARSED, b.XI_NOT_PUBLISHED)
-        self.assertEqual((state, reason), ('one_side', None))
+        self.assertEqual(state, 'one_side')
+        self.assertEqual(reason, b.ONE_SIDE_AR)
+        self.assertTrue(reason, 'a row with one side must say which side is missing')
 
     def test_an_empty_parse_is_never_none(self):
         state, reason = b.xi_row_state(None, None, b.XI_READ_ZERO, b.XI_NOT_PUBLISHED)

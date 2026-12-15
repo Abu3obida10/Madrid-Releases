@@ -153,6 +153,8 @@ def attach_satellites(rows, channels=None):
     chans = channels if channels is not None else registry_channels()
     by_id, by_name = {}, {}
     for c in chans or []:
+        if str(c.get('merged_into') or '').strip():
+            continue  # a tombstone answers for no channel: the row it names is the one with the transponder
         cid = str(c.get('channel_id') or '').strip()
         if cid:
             by_id.setdefault(cid, c)
@@ -494,6 +496,8 @@ def fill_channel_ids_on_every_row(rows, chans=None):
     for c in chans:
         if not c.get('channel_id'):
             continue
+        if str(c.get('merged_into') or '').strip():
+            continue  # a tombstone answers for no channel: the row it names is the one that carries the id
         for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
             if s:
                 by_name.setdefault(_rid(s), c['channel_id'])

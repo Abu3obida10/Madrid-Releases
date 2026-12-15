@@ -38,7 +38,12 @@ class OneKeyPerChannel(unittest.TestCase):
                 # Latin name publishes that name once to a reader keying by name.
                 # ...and a spelling that differs only by case is the same spelling to any reader that folds case,
                 # while both strings have to survive for the reader that does not.
-                if (k, script) in seen and str(name).lower() != str(seen[(k, script)][1]).lower():
+                # 2026-12-15 (owner): a spelling a card prints stays in `aliases_ar` even when its key folds onto
+                # another spelling on the same row - the row names those in `aliases_raw_match`, because the app
+                # resolves a frequency by the raw string and never folds. That list is the one exception.
+                raw_match = {str(a) for a in (row.get('aliases_raw_match') or [])}
+                if (k, script) in seen and str(name).lower() != str(seen[(k, script)][1]).lower() \
+                        and name not in raw_match:
                     doubled.append((row['channel_id'], seen[(k, script)][1], field, name))
                 seen[(k, script)] = (field, name)
             # the row's own key is the display name's key, so a spelling that folds onto it is the same name
@@ -76,7 +81,9 @@ class OneKeyPerChannel(unittest.TestCase):
 
     def test_a_display_name_is_not_another_rows_alias(self):
         # two rows claiming one name is the ambiguity the resolver refuses, so it must not reach the file
-        displays = {nk.key(c['channel_ar']) for c in CHANNELS}
+        # 2026-12-15: a merged row is a tombstone, not a channel - it publishes no name (channel_name_key.is_merged),
+        # so its `channel_ar` is not a display name another row's alias could collide with.
+        displays = {nk.key(c['channel_ar']) for c in CHANNELS if not nk.is_merged(c)}
         self.assertEqual([(c['channel_id'], a) for c in CHANNELS for a in c.get('aliases_ar') or []
                           if nk.key(a) in displays], [])
 

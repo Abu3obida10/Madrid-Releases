@@ -23,6 +23,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
 import channel_listing_layer as cl  # noqa: E402
+import channel_name_key as nk  # noqa: E402
 
 FIXTURE = os.path.join(HERE, 'fixtures', 'tvguide_excerpt.html')
 KICK = '2026-12-07T17:30:00Z'
@@ -373,6 +374,10 @@ class RegistryIdentityTests(unittest.TestCase):
         platform = {cl.channel_key(x) for x in cl.PLATFORM_LABELS}
         seen = {}
         for c in json.load(open(cl.REGISTRY, encoding='utf-8'))['channels']:
+            # 2026-12-15 (owner): a merged row is a tombstone, not a channel - it publishes no name
+            # (channel_name_key.is_merged), because the name it still carries is the target row's now.
+            if nk.is_merged(c):
+                continue
             cid = c.get('channel_id')
             for n in [cid, c.get('channel_ar'), c.get('ledger_name')] + list(c.get('aliases_ar') or []):
                 k = cl.channel_key(n)

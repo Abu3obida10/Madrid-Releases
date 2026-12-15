@@ -68,8 +68,11 @@ class TheLimitsHold(unittest.TestCase):
         self.assertNotIn('channel_kind_previous', feed['matches'][0]['pairs'][0])
 
     def test_a_name_the_classifier_cannot_place_never_overwrites_a_real_kind(self):
-        self.assertEqual(rc.channel_kind_of('Al Kass 1'), 'unknown')
-        feed = feed_with(channel='Al Kass 1', channel_kind='tv')
+        # 2026-12-15 (owner): 'Al Kass 1' stopped being unplaceable - the registry now carries it as an alias of
+        # `alkassone`, so channel_kind_of answers 'tv'. The name here is one the registry does not carry, which is
+        # what this test measures.
+        self.assertEqual(rc.channel_kind_of('Sports X 9'), 'unknown')
+        feed = feed_with(channel='Sports X 9', channel_kind='tv')
         rc.fill_channel_kinds(feed)
         self.assertEqual(feed['matches'][0]['pairs'][0]['channel_kind'], 'tv',
                          'an unknown classification overwrote a kind we already had')

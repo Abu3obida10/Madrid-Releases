@@ -63,23 +63,39 @@ def normalize_row(row):
     display = row.get(nk.DISPLAY_FIELD)
     if not isinstance(display, str) or not display.strip():
         return False, []
-    seen = {nk.key(display)}
+    # 2026-12-15: one spelling per key holds inside one script, and the script that decides is the one the two
+    # spellings are written in - not the display name's. Comparing every alias to the display kept «Al Kass One»
+    # beside «Alkass One» on one latin row and made the row publish two spellings of one key. The same string twice
+    # is not two spellings (a row whose ledger name and alias are the same Latin name publishes that name once to a
+    # reader keying by name), so the comparison is on the string, not only on the key.
+    seen = {(nk.key(display), _script(display)): display}
     kept, dropped = [], []
+    # 2026-12-15 (owner): the app resolves a frequency by the raw name the card prints, so a spelling that comes
+    # off a card stays in `aliases_ar` even when its key folds onto another spelling on the same row - the fold is
+    # this repo's rule, the raw string is the app's. The row names those spellings in `aliases_raw_match`, which is
+    # the only exception here and is written by hand on the row, never inferred.
+    raw_match = {str(a) for a in (row.get('aliases_raw_match') or []) if isinstance(a, str)}
     for name in row.get('aliases_ar') or []:
         k = nk.key(name) if isinstance(name, str) else ''
         if not k:
             dropped.append(name)
             continue
-        if k in seen and _script(name) == _script(display):
+        slot = (k, _script(name))
+        first = seen.get(slot)
+        if first is not None and str(first).lower() != str(name).lower() and name not in raw_match:
             dropped.append(name)
             continue
-        seen.add(k)
+        seen[slot] = name
         kept.append(name)
-    # a ledger name is not an alias, but it is the same name: if it folds onto an alias, the alias is the
-    # duplicate that goes, because the ledger name is the one the matcher reads.
-    ledger_key = nk.key(row.get('ledger_name') or '')
-    if ledger_key:
-        kept = [a for a in kept if nk.key(a) != ledger_key or _script(a) != _script(display)]
+    # a ledger name is not an alias, but it is the same name: if a different spelling of the ledger's own key and
+    # script sits in the aliases, the alias is the duplicate that goes, because the ledger name is the one the
+    # matcher reads. The identical string stays: it is the only spelling the app's raw name match has.
+    ledger = row.get('ledger_name') or ''
+    ledger_slot = (nk.key(ledger), _script(ledger))
+    if ledger_slot[0]:
+        kept = [a for a in kept
+                if (nk.key(a), _script(a)) != ledger_slot or str(a).lower() == str(ledger).lower()
+                or a in raw_match]
     changed = kept != (row.get('aliases_ar') or [])
     if 'aliases_ar' in row or kept:
         row['aliases_ar'] = kept

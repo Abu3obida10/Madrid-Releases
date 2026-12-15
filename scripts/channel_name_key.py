@@ -27,6 +27,18 @@ import ar_text as ar  # noqa: E402  the one fold
 DISPLAY_FIELD = 'channel_ar'
 NAME_FIELDS = ('channel_ar', 'ledger_name')
 
+# A row another row absorbed is not a channel: `merged_into` names the row that is, and the tombstone stays in the
+# file only so a reader who finds it sees where it went (owner 2026-12-15: one channel, one row, nothing deleted).
+# It publishes no name, because the name it carries is the other row's now - a tombstone that keeps its key is a
+# key two rows claim, which `index()` refuses to guess at, and it would leave the channel resolving to a row with
+# no satellite line, which is the defect the merge exists to close.
+MERGED_FIELD = 'merged_into'
+
+
+def is_merged(row):
+    """True for a tombstone: a row marked as merged into another row."""
+    return bool(str(row.get(MERGED_FIELD) or '').strip())
+
 
 # A page writes the platform into the channel name - «MBC Shahid منصة شاهد», «Shasha منصة شاشا» - while the
 # registry keeps the platform in its own `platform` field. Folded as written, the two spellings of one channel
@@ -57,6 +69,8 @@ def key(name):
 
 def published_names(row):
     """Every spelling this row publishes for its channel, as (field, name), display name first."""
+    if is_merged(row):
+        return []
     out = []
     for field in NAME_FIELDS:
         value = row.get(field)

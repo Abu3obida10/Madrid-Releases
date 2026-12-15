@@ -53,7 +53,10 @@ writeFileSync(gmPath, part('goals_merge.js'));
 const { mergeGoals } = await import(pathToFileURL(gmPath).href);
 
 const nameLagMs = (a, b) => (a && b) ? (Date.parse(b) - Date.parse(a)) : null;
-const runNameBlock = new Function('row', '__nameLagMs', nameBlock());
+// k, st and now are the other bindings decorate() gives this block; passing them keeps this test running on a
+// payload that also carries the name-seen stamp in the durable state (the next patch), not only on this one.
+const runNameBlock = new Function('row', '__nameLagMs', 'k', 'st', 'now', nameBlock());
+const TICK = '2026-12-15T15:00:00.000Z';
 
 // The spine as the merge sees it on the tick before the 4' goal has a name: 365's own feed carries no player for
 // it yet (that name arrives from the member list, which decorate() applies after the merge).
@@ -95,7 +98,7 @@ const row = {
       name_source: '365', first_seen_utc: '2026-12-15T14:57:19.822Z', name_seen_utc: '2026-12-15T15:02:14.406Z' },
   ],
 };
-runNameBlock(row, nameLagMs);
+runNameBlock(row, nameLagMs, 'K', {}, TICK);
 const r4 = row.goals.find(g => g.minute === 4), r6 = row.goals.find(g => g.minute === 6);
 
 assert.equal(r4.name, 'جوليان كينيونيس', 'the goal at 4 minutes shows the name its own 365 event prints');
@@ -118,7 +121,7 @@ for (const g of row.goals) {
 
 // and a goal with no name in either place stays unnamed rather than borrowing one
 const bare = { goals: [{ seq: 9, minute: 70, team: 'home', name: null, name_sources: [], source_count: 0 }], events: [] };
-runNameBlock(bare, nameLagMs);
+runNameBlock(bare, nameLagMs, 'K', {}, TICK);
 assert.equal(bare.goals[0].name, null, 'a goal whose event has no name stays unnamed');
 
 console.log('the_goal_keeps_the_name_its_own_event_prints: all assertions passed');

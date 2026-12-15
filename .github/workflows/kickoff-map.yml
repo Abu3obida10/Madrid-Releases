@@ -22,7 +22,10 @@ permissions:
 
 concurrency:
   group: kickoff-map
-  cancel-in-progress: true
+  # 2026-12-15 (parent 22:15 Cairo): the run takes ~200 s and the dispatch tick is 10 min, so the interval was
+  # never the problem - cancelling was. Seven runs, zero successes. With this false a queued run waits its turn
+  # instead of being replaced by the next tick.
+  cancel-in-progress: false
 
 jobs:
   build:

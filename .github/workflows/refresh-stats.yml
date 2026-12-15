@@ -173,6 +173,10 @@ jobs:
             --cards-out match_cards.json \
             --state .events_cache/events_state.json
           python3 -c 'import json,sys; sys.exit(0 if json.load(open("/tmp/match_events_report.json"))["cursor_saved"] else "events cursor was not saved")'
+          # Owner 2026-12-15 02:00 Cairo: match_events.json is 6.8 MB and the television has 1 GB of memory and reads
+          # one match at a time. One file per match, under 40 KB, with the momentum moved out when a match would go
+          # over. Written here, in the same run that builds the timeline, so a shard is never older than its source.
+          python3 scripts/publish_match_shards.py --write
           python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \
             --frequencies channels_frequencies.json --out /tmp/msv.json \
             --previous match_satellite_verified.json \
@@ -183,6 +187,9 @@ jobs:
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
             git fetch -q origin main && git reset -q --hard origin/main
             cp -f "$BUILT"/match_stats.json "$BUILT"/match_events.json "$BUILT"/match_cards.json "$BUILT"/match_satellite_verified.json .
+            # the reset above puts the tree back to origin/main, which does not carry this run's shards: they are
+            # rewritten from the match_events.json just copied in, so what is committed is this run's timeline
+            python3 scripts/publish_match_shards.py --write
             # state.json is regenerated for THIS head, never replayed: other lanes add root files, and a
             # state.json built against an older file set would under-report them.
             python3 scripts/make_state.py
@@ -194,7 +201,7 @@ jobs:
             ls -1 *.json | grep -v '^manifest.json$' | sort | python3 -c "import json,sys; json.dump([l.strip() for l in sys.stdin if l.strip()], open('manifest.json','w'), indent=1)"
             # Owner 2026-12-13 (parent): the guard records the files the worker does not serve, and the record is
             # published with the cycle so the skip is a fact on disk and not a line in a log nobody keeps.
-            git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/file_manifest_skipped.json data/score_corrections.json health/write_attempts 2>/dev/null || git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/score_corrections.json health/write_attempts
+            git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/file_manifest_skipped.json data/score_corrections.json health/write_attempts match_events momentum 2>/dev/null || git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/score_corrections.json health/write_attempts
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             # The subject names the files the commit actually carries. state.json is regenerated on every run and
             # manifest.json is rebuilt from `ls *.json`, so a fixed subject naming match_stats described a file the

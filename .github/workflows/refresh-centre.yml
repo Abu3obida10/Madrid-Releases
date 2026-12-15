@@ -495,6 +495,41 @@ jobs:
           echo "::error::centre could not push after 2 attempts, each rebuilt on the new tip (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1
 
+      - name: Ask for a lineups run only when a fixture kicks off soon
+        # Owner 2026-12-16 (parent 01:34 Cairo): "أي حاجة بتدسّبتش المركز تدسّبتش refresh-lineups كمان... بشرط واحد:
+        # فيه ماتش كيك أوفه خلال 3 ساعات... ولو مفيش ماتش قريب، متدسّبتشش. مش عايز 48 رن في اليوم على الفاضي."
+        # The centre is the lane that just rebuilt the fixtures, so it is the one that can answer with the file it
+        # wrote. The condition reads `kickoff_utc` (starts_at is null on all 436 not_started rows), a run that is
+        # in progress OR queued counts as in flight (GitHub cancels a pending run in the same group the moment a
+        # newer one queues), and the decision and the counters go to health/lineups_dispatch.json. It runs after a
+        # failed push too: the fixtures are what the question is about, not the publish.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          python3 scripts/dispatch_lineups_near_kickoff.py --write || echo "::warning::lineups dispatch: the check itself failed; nothing was dispatched"
+          if git status --porcelain -- health/lineups_dispatch.json | grep -q .; then
+            # the decision is made once and carried: a retry that re-ran the check would dispatch a second run and
+            # count it twice, and the reset below would throw the record away with the tree.
+            cp health/lineups_dispatch.json /tmp/lineups_dispatch.json
+            git add -- health/lineups_dispatch.json
+            git -c user.name="madrid-live-bot" -c user.email="madrid-live-bot@users.noreply.github.com" \
+              commit -qm "lineups: what the centre asked for, and what it skipped" || true
+            for i in 1 2 3; do
+              if git fetch -q origin main && git reset -q --hard origin/main && \
+                 cp /tmp/lineups_dispatch.json health/lineups_dispatch.json && \
+                 git add -- health/lineups_dispatch.json && \
+                 git -c user.name="madrid-live-bot" -c user.email="madrid-live-bot@users.noreply.github.com" \
+                   commit -qm "lineups: what the centre asked for, and what it skipped" && \
+                 git push -q origin HEAD:main; then
+                exit 0
+              fi
+              sleep $(( (RANDOM % 8) + i * 5 ))
+            done
+            echo "::warning::lineups dispatch: the record could not be committed after 3 attempts"
+          fi
+
       - name: A build that stopped on a new derived field commits the record, so the next run publishes
         # Owner 2026-12-15 (parent 18:19 Cairo): the record is written before the stop, but a stopped build commits
         # nothing - and the guard's memory lives in that file. Without this step the same rows stop every run, which

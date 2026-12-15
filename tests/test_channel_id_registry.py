@@ -31,11 +31,29 @@ class ChannelIdRegistry(unittest.TestCase):
         with open(REGISTRY, encoding='utf-8') as fh:
             cls.registry = json.load(fh)
         cls.ids = {c['channel_id'] for c in cls.registry.get('channels') or [] if c.get('channel_id')}
+        # parent instructed, 2026-12-15: `sporttv1tv1` carries `merged_into: sporttv1`. A merged row answers for no
+        # channel - `channel_merge` walks the pointer before it compares two ids - so a row still carrying the old
+        # id is not a disagreement about which channel a name belongs to. Without this the test refuses the push for
+        # every legitimate merge, and the run that would repoint the rows is the run it blocks.
+        cls.merged = {str(c.get('channel_id')): str(c.get('merged_into') or '').strip()
+                      for c in cls.registry.get('channels') or [] if c.get('channel_id')}
         cls.rows = []
         for m in cls.feed.get('matches') or []:
             for key in ('broadcasts', 'pairs'):
                 for r in m.get(key) or []:
                     cls.rows.append((m.get('match_key'), key, r))
+
+    @classmethod
+    def live_id(cls, cid):
+        """The row a merged id points at, or the id itself."""
+        seen = set()
+        while cid and cid not in seen:
+            seen.add(cid)
+            nxt = cls.merged.get(cid) or ''
+            if not nxt or nxt == cid:
+                break
+            cid = nxt
+        return cid
 
     def test_every_channel_id_is_a_registry_key_or_null(self):
         self.assertTrue(self.ids, 'the registry holds no channels: the check cannot run')
@@ -47,11 +65,27 @@ class ChannelIdRegistry(unittest.TestCase):
     def test_no_channel_name_carries_ids_that_disagree(self):
         by_name = {}
         for k, w, r in self.rows:
-            nm, cid = norm(r.get('channel')), r.get('channel_id')
+            nm, cid = norm(r.get('channel')), self.live_id(r.get('channel_id'))
             if nm and cid:
                 by_name.setdefault(nm, {}).setdefault(cid, set()).add(r.get('channel') or '')
         bad = {nm: sorted(v) for nm, v in by_name.items() if len(v) > 1}
         self.assertEqual(bad, {}, 'one channel name, ids that do not agree: %r' % (dict(list(bad.items())[:20]),))
+
+
+    def test_a_merged_id_is_not_a_disagreement(self):
+        """A tombstone points at the row that carries the channel; walking it is what makes two ids one channel."""
+        saved = ChannelIdRegistry.merged
+        ChannelIdRegistry.merged = {'old1': 'new1', 'new1': ''}
+        try:
+            self.assertEqual(self.live_id('old1'), 'new1')
+        finally:
+            ChannelIdRegistry.merged = saved
+
+    def test_two_ids_without_a_merge_are_still_two_channels(self):
+        """The merge rule must not become a way to hide a real disagreement: no pointer, no walk."""
+        a, b = 'sporttv1', 'sporttv2'
+        self.assertEqual(self.live_id(a), a)
+        self.assertEqual(self.live_id(b), b)
 
     def test_a_row_naming_a_registry_channel_carries_its_id(self):
         """A row whose name is an exact registry name, alias or key must not be left without an id."""

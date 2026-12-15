@@ -371,10 +371,23 @@ def main():
                             _b['platform'] = got
                             carried += 1
             stats['platform_carried_from_file'] = carried
-        _new_null = sum(1 for _m in (doc.get('matches') or [])
-                        for _b in (_m.get('broadcasts') or []) if not _b.get('platform'))
+        # parent instructed, 2026-12-15: an empty `platform` is three different facts, and the registry already
+        # says which one this is through `channel_kind`. A platform with no transponder is not a missing frequency
+        # - the screen prints «التردد غير متاح» for it today, and the user goes looking for a transponder that does
+        # not exist. Only the kinds that sit on a satellite can be missing one.
+        _kinds = ('app', 'tv', 'both', 'discovered', 'terrestrial')
+        _null_by_kind = {}
+        for _m in (doc.get('matches') or []):
+            for _b in (_m.get('broadcasts') or []):
+                if not _b.get('platform'):
+                    _k = str(_b.get('channel_kind') or '').strip().lower() or 'unknown'
+                    _null_by_kind[_k] = _null_by_kind.get(_k, 0) + 1
+        _new_null = sum(v for k, v in _null_by_kind.items() if k in ('tv', 'both', 'discovered', 'unknown'))
+        print('platform null by kind: %s (a platform needs none; tv/both/discovered do)'
+              % json.dumps(_null_by_kind, ensure_ascii=False, sort_keys=True))
         if _prev_null is not None and _new_null > _prev_null:
-            print('REFUSED: platform null would grow %d -> %d. Fix the build, do not publish.' % (_prev_null, _new_null))
+            print('REFUSED: platform null would grow %d -> %d on the kinds that carry one (%s). Fix the build, '
+                  'do not publish.' % (_prev_null, _new_null, ', '.join(sorted(_null_by_kind))))
             return 1
         # Pipeline parent 2026-12-11: the registry publishes one key and one display name per channel, but this file
         # still carried the same channel under two spellings (2 keys, one of them a casing difference alone).

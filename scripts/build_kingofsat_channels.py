@@ -314,6 +314,36 @@ def build(directory, ours, operator=None):
     return side
 
 
+def carry_merged_into(ours, new):
+    """A `merged_into` decision survives a rebuild, and a pointer at a channel that is gone is dropped with its why.
+
+    parent instructed, 2026-12-15: `annotate` starts from the served file, so the pointer survives there - but the
+    pass that re-adds a channel the directory dropped builds the row again, and `sporttv1tv1` came back with
+    `merged_into: None`. The id test then refused every push for a merge that was still correct. Carried by
+    channel_id, once, so a second rebuild answers the same question.
+    """
+    ids = {str(c.get('channel_id') or '') for c in new.get('channels') or []}
+    before = {str(c.get('channel_id') or ''): str(c.get('merged_into') or '').strip()
+              for c in ours.get('channels') or [] if str(c.get('merged_into') or '').strip()}
+    carried = dangling = 0
+    for ch in new.get('channels') or []:
+        cid = str(ch.get('channel_id') or '')
+        want = before.get(cid) or ''
+        if not want:
+            continue
+        if want == cid or want not in ids:
+            ch.pop('merged_into', None)
+            ch['merged_into_dropped'] = {'to': want,
+                                         'why': 'the registry no longer carries the channel this row was merged into'}
+            dangling += 1
+            continue
+        if str(ch.get('merged_into') or '').strip() != want:
+            ch['merged_into'] = want
+            carried += 1
+    print('merged_into: %d pointer(s) carried, %d dropped as dangling' % (carried, dangling))
+    return carried, dangling
+
+
 def annotate(ours, side):
     """source_count on the served file: a number, never a source name.
 
@@ -604,6 +634,7 @@ def main(argv=None):
     from feed_stamp import save_feed, now_z  # noqa: PLC0415 - one writer for every feed's marker
 
     new = annotate(ours, side)
+    carry_merged_into(ours, new)
     # owner 2026-12-07: both files go through save_feed, so the marker moves exactly when the content does. This
     # builder used to write channels_frequencies.json raw and stamp the sidecar off its own clock, which left the
     # served registry's updated_at frozen at 2026-12-07T10:05:56Z while its content kept changing, and the feed gate

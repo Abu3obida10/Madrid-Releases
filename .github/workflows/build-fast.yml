@@ -1,0 +1,214 @@
+name: build-fast
+
+# The fast path to an APK: compile, one startup test, assembleRelease, unsigned bytes on
+# out-fast. No suite.
+#
+# Why it exists (owner, 2026-12-15): every APK took about thirty minutes to reach the
+# television, and twenty-three to twenty-seven of them were the suite. A gate that holds the
+# APK for one test is a gate that costs the owner an evening. What protects him is that the
+# tree compiles and that the app opens; the suite still runs, in build-launcher-apk, on the
+# same commit, and it reports afterwards. Red there does not retract what this run published.
+#
+# What this run does NOT do: sign. The APK here is unsigned and lands on out-fast; the signing
+# key never enters CI. The signed file is what reaches w550bn-built and update.json.
+
+on:
+  push:
+    branches: [ci/fast]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-fast
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: which ref of Real-TV
+        uses: actions/checkout@v4
+        with:
+          path: ci
+
+      - name: read the source ref
+        id: ref
+        run: echo "ref=$(tr -d '[:space:]' < ci/.ci/source-ref.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: checkout the launcher tree
+        uses: actions/checkout@v4
+        with:
+          repository: Abu3obida10/Real-TV
+          ref: ${{ steps.ref.outputs.ref }}
+          token: ${{ secrets.REALTV_TOKEN }}
+          path: src
+
+      - name: which commit is this
+        run: |
+          cd src
+          echo "src commit: $(git rev-parse HEAD)"
+          git log -1 --format='%s'
+
+      # Seconds here, twenty minutes there: a Compose symbol with no import and a named
+      # argument passed twice are both visible in the text. It does not prove the tree
+      # compiles - the compile step below does that - but it costs nothing to ask.
+      - name: source shape before the compiler sees it
+        run: |
+          cd src
+          bash scripts/pre_push_shape.sh .
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      # BootSmokeTest is @Config(sdk = [30]) with native graphics, so it needs two jars and
+      # nothing else. Warming all four is what the full build does because it runs 1459 tests
+      # across three SDKs; this run has one test, so it fetches two files and starts.
+      - name: the two Robolectric jars this build needs
+        run: |
+          set -u
+          FLAT="$RUNNER_TEMP/robolectric-deps"
+          mkdir -p "$FLAT"
+          get() {
+            dest="$FLAT/$2"
+            if [ -s "$dest" ]; then echo "already there: $2"; return 0; fi
+            for try in 1 2 3 4; do
+              if [ $((try % 2)) -eq 1 ]; then host=repo1.maven.org; else host=repo.maven.apache.org; fi
+              code=$(curl -sSL --connect-timeout 20 --max-time 300 -w '%{http_code}' -o "$dest.part" "https://$host/maven2/$1" || echo 000)
+              if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
+                mv "$dest.part" "$dest"
+                echo "warmed $2 ($(stat -c%s "$dest") B) from $host"
+                return 0
+              fi
+              echo "try $try for $1 -> HTTP $code"
+              rm -f "$dest.part"
+              sleep $((try * 5))
+            done
+            echo "::error::$1 could not be fetched; the startup test would fail on a download, not on the app"
+            return 1
+          }
+          get "org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
+              "android-all-instrumented-11-robolectric-6757853-i7.jar"
+          get "org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
+              "nativeruntime-dist-compat-1.0.16.jar"
+          ls -l "$FLAT"
+          echo "ROBOLECTRIC_DEPS=$FLAT" >> "$GITHUB_ENV"
+
+      - name: compile
+        id: compile
+        run: |
+          cd src
+          gradle :launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin --no-daemon --console=plain \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      # The one test on this path: the real MainActivity, its real lifecycle, its real
+      # composition, and a capture of what it drew. If startup throws, this throws.
+      - name: the app opens
+        id: boot
+        run: |
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*BootSmokeTest' \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      # The frame this run drew, before anything is signed or sent. A visual change is judged
+      # on the pixels, not on a number in a report.
+      - name: the frame this build drew
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-frame
+          path: src/launcher/build/screenshots/**
+          if-no-files-found: warn
+
+      - name: assembleRelease, unsigned
+        id: build
+        if: always() && steps.compile.outcome == 'success' && steps.boot.outcome == 'success'
+        run: |
+          set -o pipefail
+          cd src
+          # The updater only offers a strictly higher versionCode, and the run number is
+          # monotonic: 545 + it. Same formula as the full build, so the two never collide.
+          code=$((545 + GITHUB_RUN_NUMBER))
+          echo "versionCode for this build: $code"
+          gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
+            -PardaVersionCode=$code \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
+
+      - name: publish the unsigned apk on out-fast
+        id: publish
+        if: always() && steps.build.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(ls src/launcher/build/outputs/apk/release/*.apk | head -1)
+          bytes=$(stat -c%s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
+          code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
+          if [ -z "$code" ]; then
+            echo "::error::no versionCode decoded from the APK's manifest - refusing to publish"
+            exit 1
+          fi
+          srcsha=$(git -C src rev-parse --short=7 HEAD)
+          out="arda-v${name}-${code}-${srcsha}-unsigned.apk"
+          work="$RUNNER_TEMP/out"
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 -b out-fast "$url" "$work" 2>/dev/null; then
+            mkdir -p "$work"; git -C "$work" init -q -b out-fast
+            git -C "$work" remote add origin "$url"
+          fi
+          cp "$apk" "$work/$out"
+          cp "$apk" "$work/arda-latest-unsigned.apk"
+          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=%s\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\nfast_path=true\n' \
+            "$name" "$code" "$bytes" "$sha" "${{ steps.ref.outputs.ref }}" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > "$work/build-report.txt"
+          cd "$work"
+          git config user.name "arda-build-bot"
+          git config user.email "arda-build-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "v${name} (${code}): ${srcsha} unsigned release apk, fast path"
+          git push -q origin "HEAD:out-fast"
+          echo "published $out ($bytes bytes) sha256 $sha"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
+          echo "versionCode=$code" >> "$GITHUB_OUTPUT"
+
+      - name: what this run produced
+        if: always()
+        run: |
+          {
+            echo "### fast build"
+            echo "- source ref: ${{ steps.ref.outputs.ref }}"
+            echo "- compile: ${{ steps.compile.outcome }}"
+            echo "- the app opens: ${{ steps.boot.outcome }}"
+            echo "- assembleRelease: ${{ steps.build.outcome }}"
+            echo "- published: ${{ steps.publish.outputs.apk }}"
+            echo "- sha256: ${{ steps.publish.outputs.sha256 }}"
+            echo "- bytes: ${{ steps.publish.outputs.bytes }}"
+            echo "- versionCode: ${{ steps.publish.outputs.versionCode }}"
+            echo "The suite is not part of this run. build-launcher-apk runs it on the same commit and reports afterwards."
+          } >> "$GITHUB_STEP_SUMMARY"

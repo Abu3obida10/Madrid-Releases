@@ -164,10 +164,16 @@ jobs:
       # surfaced at minute 26 of the run that had nothing else to do (run #100: one dangling
       # .build() in IptvPlayerActivity.kt). This step is the same compilation, alone, before
       # anything else: a red tree stops here in seconds.
+      # Both source sets, not just the app. Run 49543146591 compiled the app clean and published an
+      # APK while the test sources did not compile at all: AudioControlsBehaviorTest.kt:83 and
+      # ReminderNotificationOnceTest.kt:47,53. The suite then died before running a single test and
+      # reported "ZERO TESTS PARSED" - 1445 tests became none, and the APK shipped anyway because
+      # publish is gated on assembleRelease. A compile gate that reads half the tree is a gate that
+      # says the tree compiles.
       - name: compile the tree before anything else
         run: |
           cd src
-          gradle :launcher:compileDebugKotlin --no-daemon --console=plain \
+          gradle :launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin --no-daemon --console=plain \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
@@ -288,6 +294,22 @@ jobs:
       # .clickable, a door label in a file. They live in their own task so that one of them can
       # never make the app's suite red, and they still run and still fail: a separate step, so a
       # failure names itself in the run instead of moving the unit-test number.
+      # A run that parsed zero tests did not test anything, and it is not a green run - it is a run
+      # that did not happen. Run 49543146591 compiled the app, failed to compile the test sources,
+      # never ran one test, and published an APK anyway, because publish is gated on assembleRelease.
+      # This step turns `tests=0` into a failure the publish step can see.
+      - name: the suite parsed tests
+        id: parsed
+        if: always()
+        run: |
+          n=$(grep -o 'tests=[0-9]*' ../suite.log 2>/dev/null | tail -1 | cut -d= -f2)
+          echo "parsed=${n:-0}" >> "$GITHUB_OUTPUT"
+          echo "the suite parsed ${n:-0} test(s)"
+          if [ "${n:-0}" = "0" ]; then
+            echo "::error::the suite parsed zero tests. The run did not test anything, so the apk it built is not a tested build - fix the test sources, then build again."
+            exit 1
+          fi
+
       - name: source shape checks
         if: always()
         timeout-minutes: 15
@@ -335,7 +357,7 @@ jobs:
         id: publish
         # always() first, or a red suite's implicit success() check skips the publish and the
         # build is thrown away. The APK ships when it compiled; the run stays red on the suite.
-        if: always() && steps.build.outcome == 'success'
+        if: always() && steps.build.outcome == 'success' && steps.parsed.outputs.parsed != '0' && steps.parsed.outputs.parsed != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |

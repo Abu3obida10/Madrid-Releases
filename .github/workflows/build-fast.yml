@@ -217,6 +217,35 @@ jobs:
 
       # The frame this run drew, before anything is signed or sent. A visual change is judged
       # on the pixels, not on a number in a report.
+      - name: the channels screen, drawn
+        id: channels
+        # Reported, never gating, for the same reason the player step is: a red run every
+        # time is a run nobody reads. This screen is ordinary Compose, so Robolectric can
+        # draw it - which is the whole point, because the player screen cannot be drawn here.
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*MatchChannelsScreenFrameTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/channels.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the channels screen"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "MatchChannelsScreenFrameTest|HARNESS screenshot|FAILED|AssertionError" /tmp/channels.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
       - name: the frame this build drew
         if: always()
         uses: actions/upload-artifact@v4

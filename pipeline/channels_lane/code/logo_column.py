@@ -62,9 +62,9 @@ M3U_PAGE = os.environ.get(
     "LOGO_M3U_URL",
     "https://www.mediafire.com/file/uoedc08mpunvg8u/tv_channels_icon4k_plus.m3u/file",
 )
-#: لو الفهرس ما اتغيّرش بالزمن ده، السجل بيصرّح بيه والسكربت بيرجع ٣
-#: عشان اللينّة تلاحظ إن حد لازم يعيد التوليد.
-STALE_AFTER_DAYS = 7
+#: حارس: الفهرس اللي عمره أكبر من كده (أو اللي مالوش وقت توليد مسجّل) = فشل،
+#: والرسالة بتسمّي الملف والعمر. ٤٨ ساعة = دورتين ضايعين من الجدول (كل ٦ ساعات).
+STALE_AFTER_HOURS = 48
 DROP_HOSTS = {"tvlogos.sytes.net", "adtechtodayme.com"}
 
 _COUNTRY = re.compile(r"\|[a-z+]{2,4}\|")
@@ -211,13 +211,23 @@ def index_from_m3u(body: bytes, groups, known=()) -> list:
     return out
 
 
-def merge_index(current, fresh):
-    """الفهرس الجديد: صفوف الفهرس الحالي بنفس الترتيب، والرابط بيتحدّث من الـM3U."""
+def merge_index(current, fresh, usable=lambda url: True):
+    """الفهرس الجديد: صفوف الفهرس الحالي بنفس الترتيب، والرابط بيتحدّث من الـM3U.
+
+    `usable` بيمنع التنزيل من إنه يرجّع عيب اتصلّح: صف الاسم في الـM3U ممكن
+    يكون رابط مكسور (`HIDDENrakuten-…`)، ولو أخدناه على إنه «آخر رابط» هنمسح
+    الرابط الصح اللي في الفهرس. فلو الجاي مش صالح والموجود صالح، بيفضل الموجود.
+    """
     last = {}
     for name, url in fresh:
         if url:
             last[name] = url
-    out = [(name, last.get(name, url)) for name, url in current]
+    out = []
+    for name, url in current:
+        candidate = last.get(name, url)
+        if candidate and not usable(candidate) and url and usable(url):
+            candidate = url
+        out.append((name, candidate))
     known = {name for name, _ in current}
     for name, url in fresh:
         if name not in known:
@@ -254,7 +264,8 @@ def main(argv):
             fresh = index_from_m3u(body, groups, [n for n, _ in current])
             if not fresh:
                 raise RuntimeError("the M3U produced 0 rows")
-            merged = merge_index(current, fresh)
+            hosts, paths = load_exclusions()
+            merged = merge_index(current, fresh, lambda u: keep(u, hosts, paths, set()))
             if not args.check:
                 write_index(merged)
             note.append(
@@ -304,7 +315,9 @@ def main(argv):
     state["last_refresh_ok_utc"] = now if refreshed else (previous or {}).get("last_refresh_ok_utc")
     age_days = (time.time() - _parse_utc(state["last_refresh_ok_utc"] or state["index_first_seen_utc"])) / 86400.0
     state["index_age_days"] = round(age_days, 1)
-    stale = age_days > STALE_AFTER_DAYS and args.refresh_index
+    age_hours = age_days * 24.0
+    stale = age_hours > STALE_AFTER_HOURS
+    no_stamp = not state["last_refresh_ok_utc"]
 
     print(
         "index %d rows (%d names) · kept %d (%.1f%%) · shared-rule dropped %d urls · gz %.1f KB"
@@ -313,19 +326,25 @@ def main(argv):
     )
     for n in note:
         print("  " + n)
-    if args.check:
-        return 0
-    with open(COLUMN, "w", encoding="utf-8") as f:
-        for name, url in column:
-            f.write("%s\t%s\n" % (name, url))
-    with open(STATE, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=1)
-        f.write("\n")
-    print("wrote %s and %s at %s" % (COLUMN, STATE, state["generated_at_utc"]))
+    if not args.check:
+        with open(COLUMN, "w", encoding="utf-8") as f:
+            for name, url in column:
+                f.write("%s\t%s\n" % (name, url))
+        with open(STATE, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+        print("wrote %s and %s at %s" % (COLUMN, STATE, state["generated_at_utc"]))
+    # الحارس بيشتغل في --check كمان: الخطوة اللي بتقيس لازم تفشل زي اللي بتكتب.
+    if no_stamp:
+        print(
+            "FAIL: %s has no recorded generation time (no last_refresh_ok_utc in %s) - "
+            "run this once with --refresh-index" % (INDEX, STATE)
+        )
+        return 4
     if stale:
         print(
-            "STALE: %s hasn't changed in %.1f days (limit %d) - rebuild it from the M3U with --refresh-index"
-            % (INDEX, age_days, STALE_AFTER_DAYS)
+            "FAIL: %s is %.1f h old (limit %d h) - the M3U refresh has not succeeded; "
+            "run it by hand with --refresh-index" % (INDEX, age_hours, STALE_AFTER_HOURS)
         )
         return 3
     return 0

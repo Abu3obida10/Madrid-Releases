@@ -279,6 +279,18 @@ jobs:
             else
               echo "::error::CENTRE LANE: elgoal fetch FAILED at $(date -u +%H:%M:%SZ); the snapshot states its own age and channels_age_guard will fail on it"
             fi
+            # Owner 2026-12-15 (parent): a finished fixture with a score and no read stamp of its own is never read
+            # again, so a parser fix never reaches it - measured on the served centre: 410 finished rows, 176 carrying
+            # score_read_at_utc, 234 with a score and no read stamp. This lane spends the LAST two slots of the cycle
+            # on them: it runs after every live and upcoming reader above, and its pick list refuses a row that is not
+            # finished or whose kickoff has not passed, so it cannot take a slot a live match needed. It writes a read
+            # record; the build below applies it and is the only writer of score_read_at_utc. It prints the slots it
+            # took, the rows, and the empty slots every run.
+            if timeout 180 python3 scripts/sweep_finished_scores.py --slots 2; then
+              echo "CENTRE LANE: finished-score sweep done at $(date -u +%H:%M:%SZ)"
+            else
+              echo "::warning::CENTRE LANE: finished-score sweep did not finish at $(date -u +%H:%M:%SZ); the centre builds from the reads it has"
+            fi
             # 2026-12-13 (parent): the build gets a wall clock of its own. A step timeout kills the step; this kills
             # the command and leaves the rest of the attempt (the retry loop, the state writes) able to say why.
             timeout 420 python3 scripts/build_match_center.py

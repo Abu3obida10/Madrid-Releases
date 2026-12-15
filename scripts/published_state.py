@@ -637,9 +637,16 @@ def shape_row(row):
         carried = row.get('channel_provenance') if isinstance(row.get('channel_provenance'), dict) else {}
         new['carried_from'] = {'file': carried.get('source_label') or carried.get('source') or None,
                                'cycle': carried.get('checked_at') or None}
+    # Owner 2026-12-15: `reads{}` is the record of a READ, and it was built out of `read_at_utc` - the row's own
+    # build clock. Measured on the served centre at 12:52Z: 233 of 410 finished rows carried a
+    # `reads.score.read_at_utc` equal to their `read_at_utc` to the second, reader "unknown", so a field named for a
+    # read carried the moment the row was written. That is the same lie as a serve clock standing in for a read clock,
+    # and it made 234 rows with no read of their own look read. Only a real read writes `score_read_at_utc`
+    # (build_match_center's page path and the live lane), so only that stamp may fill this record; a row nothing read
+    # carries no entry rather than a false one.
     reads = {}
-    url = row.get('source_url')
-    read_at = row.get('read_at_utc')
+    url = row.get('score_read_url') or row.get('source_url')
+    read_at = row.get('score_read_at_utc')
     if url and parse_instant(read_at):
         reads['score'] = source('unknown', url, read_at)
     new['reads'] = reads

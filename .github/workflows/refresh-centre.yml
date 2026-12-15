@@ -487,6 +487,11 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
+          # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
+          # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
+          # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
+          # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
+          # becomes a new file, stage first and compare `git diff --cached --quiet`.
           if git diff --quiet -- data/derived_stale_rows.json; then
             echo "derived_fields: the record did not change in this run"
             exit 0

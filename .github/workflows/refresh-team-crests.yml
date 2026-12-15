@@ -63,6 +63,11 @@ jobs:
             # --probe: a published crest url the catalogue disagrees with is LOADED before it is kept, and a
             # dead one is replaced by the catalogue's. What matters is that the logo draws, not its host.
             python3 scripts/build_crests_by_id.py --probe --write
+            # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
+            # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
+            # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
+            # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
+            # becomes a new file, stage first and compare `git diff --cached --quiet`.
             if git diff --quiet -- team_crests.json crests_by_id.json; then
               echo "no change since the last run; nothing to commit"
               exit 0

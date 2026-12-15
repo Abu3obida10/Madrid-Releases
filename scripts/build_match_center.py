@@ -4057,6 +4057,43 @@ CHANNEL_READ_WINDOW_BACK_HOURS = 24
 CHANNEL_READ_WINDOW_AHEAD_HOURS = 48
 
 
+# Owner 2026-12-15 (parent 16:07): the 5325 repair writes `announced` from `channel_ar`, which the settle below
+# then overrides. Kept for now, and counted, so a run can say whether it still does anything: a count of zero
+# over a cycle means it is dead and can go in the next patch.
+CHANNEL_AR_PROMOTIONS = []
+
+
+def settle_channel_state_from_the_primary(rows):
+    """`channel_state` is a function of `channel_primary`, and the lane file keeps the timing, not the value.
+
+    Owner 2026-12-15 (parent 16:06): the state was read off the lane's word at 4143 and `channel_primary` off the
+    row's own broadcasts at 2632 - two sources for one fact, with nothing comparing them. A row the lane called
+    `announced` and whose broadcasts named nothing published `announced` with an empty `channel_primary`, and the
+    card reads both: it says a channel was announced and prints no name. The value now comes from the row, and the
+    lane's read time (`channel_state_read_at`) still says how old that knowledge is.
+    """
+    changed = 0
+    for rec in rows or []:
+        if not isinstance(rec, dict):
+            continue
+        primary = str(rec.get('channel_primary') or '').strip()
+        state = str(rec.get('channel_state') or '').strip()
+        if primary:
+            if state != 'announced':
+                rec['channel_state'] = 'announced'
+                rec['channel_state_from'] = 'channel_primary'
+                changed += 1
+            continue
+        if state == 'announced':
+            # a name is what `announced` means, and this row has none. The lane's own word for the row is the
+            # honest fallback: if it also said `announced`, no source names a channel, which is `not_listed`.
+            lane = str(rec.get('channel_state_lane_word') or '').strip()
+            rec['channel_state'] = lane if lane and lane != 'announced' else 'not_listed'
+            rec['channel_state_from'] = 'channel_primary'
+            changed += 1
+    return changed
+
+
 def _in_channel_read_window(rec, now, doc=None):
     """Whether this fixture's kickoff is inside the window the channels lane reads.
 
@@ -5301,7 +5338,7 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
     for r in (channels or []):
         if isinstance(r, dict) and r.get('match_key'):
             by_key[str(r['match_key'])] = r
-    counts = {'channel_line_restored': 0, 'credit_restored': 0, 'no_pair_to_ask': 0}
+    counts = {'channel_line_restored': 0, 'credit_restored': 0}
     for rec in rows or []:
         lane = by_key.get(str(rec.get('match_key') or '')) or {}
         pairs = [p for p in (lane.get('pairs') or []) if isinstance(p, dict)]
@@ -5314,10 +5351,11 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
                     counts['channel_line_restored'] += 1
                     break
             else:
-                if str(rec.get('channel_state') or '') == 'announced':
-                    # the state says a channel is named and neither the row nor the lane names one. This pass will
-                    # not write a word for that; the count is what the next reader sees.
-                    counts['no_pair_to_ask'] += 1
+                # Owner 2026-12-15 (parent 16:07): the counter that stood here counted a contradiction instead
+                # of preventing it - "announced" with no name on the row or in the lane. The guard before
+                # save_feed now refuses that row, so a count of it would only reassure a reader about a state
+                # that can no longer be published.
+                pass
         if str(rec.get('channel_ar') or '').strip() and \
                 str(rec.get('channel_state') or '').strip().lower() in derived_fields.NO_CHANNEL_STATES:
             # 2026-12-14: the line names a channel and the state still says none - the state is a function of the
@@ -5325,6 +5363,7 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
             rec['channel_state'] = 'announced'
             rec['channel_state_from'] = 'channel_ar'
             counts['state_recomputed'] = counts.get('state_recomputed', 0) + 1
+            CHANNEL_AR_PROMOTIONS.append(rec.get('match_key'))
         prov = rec.get('commentator_provenance')
         if isinstance(prov, dict):
             # 2026-12-14: the kind is a pure function of the url and the build already derives it after the join,
@@ -5347,10 +5386,9 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
                         break
     if any(counts.values()):
         print('derived from their stamps: %d channel line(s) restored from the lane pair, %d credit(s) restored, '
-              '%d source kind(s) recomputed from the url, %d channel state(s) recomputed from the line, '
-              '%d row(s) say a channel is named and the lane names none'
+              '%d source kind(s) recomputed from the url, %d channel state(s) recomputed from the line'
               % (counts['channel_line_restored'], counts['credit_restored'], counts.get('kind_recomputed', 0),
-                 counts.get('state_recomputed', 0), counts['no_pair_to_ask']))
+                 counts.get('state_recomputed', 0)))
     return counts
 
 
@@ -11452,6 +11490,19 @@ def main(argv=None):
                  or any(not_a_placeholder((c or {}).get('commentator_ar'))
                         for c in (m.get('commentators') or []) if isinstance(c, dict)))
              and str(m.get('commentator_state') or '').strip().lower() not in ('announced', 'disputed')]
+    _cstate = settle_channel_state_from_the_primary(doc.get('matches') or [])
+    print('channel_state: %d row(s) took their state from channel_primary' % _cstate)
+    _cstate_conf = [m for m in (doc.get('matches') or [])
+                    if str(m.get('channel_state') or '').strip() == 'announced'
+                    and not str(m.get('channel_primary') or '').strip()]
+    print('channel_ar_promotions: %d row(s) took announced from channel_ar' % len(CHANNEL_AR_PROMOTIONS))
+    print('channel_state_conflicts: %d row(s) say announced and carry no channel' % len(_cstate_conf))
+    if _cstate_conf:
+        print('::error:: %d row(s) say a channel was announced and name none: %s'
+              % (len(_cstate_conf), ', '.join(str(m.get('match_key')) for m in _cstate_conf[:5])))
+        print('refusing to write match_center.json: %d row(s) say announced and carry no channel'
+              % len(_cstate_conf))
+        return 2
     print('commentator_state_conflicts: %d row(s) carry a name and a state that is not announced' % len(_conf))
     if _conf:
         print('::error:: %d row(s) carry a commentator name and a state that says there is none: %s'

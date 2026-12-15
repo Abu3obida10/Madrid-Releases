@@ -764,6 +764,13 @@ def player(m, photo_by_id):
     raw = text(a.get('name'))
     name_ar = raw if name_script.script_of(raw) == 'ar' else None
     name_latin = None if name_ar else raw
+    # Owner 2026-12-15 01:51 Cairo: the player rating the screen shows is 365's `ranking` on the lineup member
+    # (7.1 on the keeper of the game measured that night). It is read here, in the builder, because this file is
+    # rewritten every cycle: a rating added by a script afterwards is gone by the next build. 365 answers 0 for a
+    # man it has not rated yet, and 0 is not a rating - it is "not known" written as a fact, the same defect as
+    # jerseyNumber 0 above, so only a positive number is published.
+    _rank = m.get('ranking')
+    ranking = round(float(_rank), 1) if isinstance(_rank, (int, float)) and _rank > 0 else None
     return {
         'player_id': m.get('id'),
         'name_ar': name_ar,
@@ -786,6 +793,8 @@ def player(m, photo_by_id):
         'photo': (PHOTO % (a.get('imageVersion'), a.get('athleteId'))) if a.get('athleteId') else None,
         'x': x,
         'y': y,
+        'ranking': ranking,
+        'has_stats': bool(m.get('hasStats')),
     }
 
 

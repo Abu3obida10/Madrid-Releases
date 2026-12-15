@@ -44,8 +44,16 @@ EVENT_TYPES = {
     1: 'goal',
     2: 'yellow_card',
     3: 'red_card',
+    6: 'penalty_missed',
+    11: 'disallowed_goal',
     1000: 'substitution',
 }
+# Owner 2026-12-15 01:51 Cairo: "حدث من غير نوع مفهوم أسوأ من حدث مش موجود". Two 365 event types were published
+# as `other_11` (16 events) and `other_6` (16) because this map did not name them. The page labels them itself, and
+# those labels are already on the rows as `event_label`: 11 = "الهدف الغي" (a goal that was chalked off, the VAR
+# case), 6 = "إضاعة الضّربات الجّزائيّة" (a missed penalty). Checked before mapping: no match in match_events.json
+# carries both a filgoal `disallowed_goal` and a 365 id-11 event at the same minute and side, and no match carries
+# both a `penalty_goal` and an id-6 event, so naming them cannot double-count a goal on the timeline.
 SKIP_TYPES = {12}  # woodwork: not an event the card draws
 SHOOTOUT_STAGE = 11  # 365 files shootout kicks under their own stage; they are not match events
 
@@ -619,6 +627,55 @@ def save_verified(path, records):
     return written
 
 
+def momentum_from_chart_events(g):
+    """The match's own shots on one time line: what the momentum strip is drawn from, with no new source.
+
+    Owner 2026-12-15 01:51 Cairo: "الزخم: اتبنيه من `chartEvents` (تسديدات + xG + كروت على خط الزمن)". 365 publishes
+    the momentum as a SportRadar widget whose URL answers an HTML page, not data - the owner does not want anything
+    on the screen whose stability is unproven. `chartEvents` is in the game page this builder already reads, and it
+    carries every shot with its minute, its side, its xG and its outcome.
+
+    Each shot becomes one row, and the same shots are summed into five-minute buckets so a strip can be drawn without
+    re-reading the list. `competitorNum` is 1 for the home side and 2 for the away side as the page writes it; a shot
+    whose side cannot be read is kept in `shots` and counted in `unplaced` rather than dropped, so the strip's total
+    is the page's total.
+    """
+    ev = ((g.get('chartEvents') or {}).get('events') or [])
+    shots, unplaced = [], 0
+    for e in ev:
+        if not isinstance(e, dict):
+            continue
+        side = {1: 'home', 2: 'away'}.get(e.get('competitorNum'))
+        if side is None:
+            unplaced += 1
+        minute = e.get('gameTime')
+        if minute is None:
+            t = str(e.get('time') or '').split("'")[0].strip()
+            minute = int(t) if t.isdigit() else None
+        try:
+            xg = float(e.get('xg')) if e.get('xg') not in (None, '') else None
+        except (TypeError, ValueError):
+            xg = None
+        shots.append({'minute': minute, 'side': side, 'xg': xg,
+                      'body_part_ar': e.get('bodyPart'),
+                      'outcome_ar': (e.get('outcome') or {}).get('name'),
+                      'description_ar': e.get('goalDescription')})
+    buckets = {}
+    for s in shots:
+        if s['minute'] is None or s['side'] is None:
+            continue
+        b = (s['minute'] // 5) * 5
+        row = buckets.setdefault(b, {'minute': b, 'home_xg': 0.0, 'away_xg': 0.0, 'home_shots': 0, 'away_shots': 0})
+        row['%s_shots' % s['side']] += 1
+        if s['xg'] is not None:
+            row['%s_xg' % s['side']] = round(row['%s_xg' % s['side']] + s['xg'], 2)
+    return {'source': '365scores chartEvents',
+            'bucket_minutes': 5,
+            'shots': shots,
+            'series': [buckets[k] for k in sorted(buckets)],
+            'unplaced': unplaced}
+
+
 def build_row(match, game):
     g = game.get('game') or {}
     members = {}
@@ -745,6 +802,7 @@ def build_row(match, game):
         'final_score': [match.get('score_home'), match.get('score_away')],
         'shootout': (shootout if (shootout['home'] or shootout['away']) else None),
         'events': events,
+        'momentum': momentum_from_chart_events(g),
         'ft_scorers': ft_scorers,
         'scorers': scorers,
         'counts': {'events': len(events),

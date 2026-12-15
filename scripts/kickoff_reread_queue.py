@@ -122,6 +122,12 @@ def build(feed, now, days_floor=2, days_ahead=18):
         by_day[r['date'] or 'none'] = by_day.get(r['date'] or 'none', 0) + 1
     return {'schema': 'kickoff-reread/1',
             'generated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            # Owner 2026-12-15: the queue carried its own stamp and nothing about the file it was derived from, so a
+            # list rebuilt this second from a thirteen-hour-old feed read as a fresh list - the same lie as a serve
+            # clock standing in for a read clock. `generated_at` says when this list was built; `built_from` says what
+            # it was built on. A feed that carries no stamp gives null here, never this run's clock: the queue must not
+            # invent a stamp its input does not have.
+            'built_from': {'file': 'match_channels.json', 'generated_utc': feed.get('generated_utc') or None},
             'rule': 'a fixture up to 18 days out whose kickoff is not corroborated by two sources is re-read. '
                     'Outside 48h a correction lands through apply_match_channels_patch.py; inside 48h '
                     '(window: published) the read is recorded and the published time is kept, with a '
@@ -145,6 +151,10 @@ def main(argv):
     feed = json.load(open(os.path.join(a.root, 'match_channels.json'), encoding='utf-8'))
     doc = build(feed, now, a.days_floor, a.days_ahead)
     print(json.dumps(doc['counts'], ensure_ascii=False))
+    fed = _iso(doc['built_from']['generated_utc'])
+    print('built from match_channels.json generated %s (%s)'
+          % (doc['built_from']['generated_utc'],
+             'age %.1f h' % ((now - fed).total_seconds() / 3600.0) if fed else 'no stamp in the feed'))
     for r in doc['rows'][:10]:
         print('  by %s (%+dd) %s | %s v %s | %s' % (r['read_by_utc'], r['due_in_days'], r['kickoff_utc'],
                                                     r['home_ar'], r['away_ar'], r['why']))

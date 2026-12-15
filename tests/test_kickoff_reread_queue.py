@@ -133,3 +133,56 @@ class TheQueueSaysWhetherARowWasRead(unittest.TestCase):
         self.assertEqual('corrected', rows[0]['outcome'])
         self.assertEqual('replaced_by_newer_read', rows[0]['read_why'])
         self.assertIsNone(rows[1]['read_at'])
+
+
+class TheQueueSaysWhatItWasBuiltFrom(unittest.TestCase):
+    """Owner 2026-12-15: the queue carried its own `generated_at` and nothing about the file it was derived from, so a
+    list rebuilt this second from a thirteen-hour-old feed read as a fresh list - the same lie as a serve clock standing
+    in for a read clock."""
+
+    def test_the_queue_records_the_feed_it_was_built_from(self):
+        f = feed(row("2026-12-17|15:00|ys:1|ys:2", "2026-12-17T15:00:00Z"))
+        f["generated_utc"] = "2026-12-15T12:39:33Z"
+        doc = Q.build(f, NOW)
+        self.assertEqual({"file": "match_channels.json", "generated_utc": "2026-12-15T12:39:33Z"},
+                         doc["built_from"])
+
+    def test_a_feed_with_no_stamp_is_null_not_this_run(self):
+        f = feed(row("2026-12-17|15:00|ys:1|ys:2", "2026-12-17T15:00:00Z"))
+        f.pop("generated_utc", None)
+        doc = Q.build(f, NOW)
+        self.assertIsNone(doc["built_from"]["generated_utc"],
+                          "a queue must not stamp its own clock on a feed that carries none")
+
+
+class TheQueueIsPublishedWithoutTheChannelsGates(unittest.TestCase):
+    """Owner 2026-12-15 (parent): the rebuild lived inside refresh-channels-30.yml, whose step 8 commits it - and step 8
+    is skipped because step 7 "Channel id gate" fails. Measured 12:48Z: the queue was 13.3 h old while the feed it is
+    derived from was 0.2 h old. A list that is rebuilt and dropped every run is not a list."""
+
+    WF = os.path.join(ROOT, '.github', 'workflows', 'kickoff-queue.yml')
+
+    def test_the_standalone_lane_rebuilds_and_commits_the_queue(self):
+        self.assertTrue(os.path.exists(self.WF), 'no lane publishes the queue on its own')
+        bodies = [s['run'] or '' for s in W.steps(self.WF)]
+        commands = [ln for b in bodies for ln in W.command_lines(b)]
+        self.assertTrue(any('kickoff_reread_queue.py --write' in ln for ln in commands),
+                        'the lane never rebuilds the queue')
+        self.assertTrue(any(ln.strip().startswith('git add') and 'data/kickoff_reread_queue.json' in ln
+                            for ln in commands),
+                        'the lane rebuilds the queue but never stages that one file')
+        self.assertTrue(any('git push' in ln for ln in commands), 'the lane never pushes')
+
+    def test_the_lane_owns_one_file_and_depends_on_no_other_job(self):
+        text = open(self.WF, encoding='utf-8').read()
+        self.assertNotIn('needs:', text, 'a dependency is what froze the queue in the first place')
+        self.assertEqual(1, text.count('\njobs:'), 'one job')
+        self.assertNotIn('match_channels.json --write', text, 'this lane must not rewrite the feed it reads')
+
+    def test_the_lane_runs_at_least_hourly(self):
+        text = open(self.WF, encoding='utf-8').read()
+        cron = next((ln.split("'")[1] for ln in text.splitlines() if 'cron:' in ln), None)
+        self.assertIsNotNone(cron, 'no schedule')
+        minute, hour = cron.split()[:2]
+        self.assertNotEqual('*', minute, 'a bare * minute field fires every minute')
+        self.assertEqual('*', hour, 'the queue must be rebuilt at least once an hour')

@@ -523,6 +523,74 @@ def fill_channel_ids_on_every_row(rows, chans=None):
     return filled
 
 
+def point_every_id_at_the_channel_it_names(rows, chans=None):
+    """An id that names another channel is corrected to the channel the entry names.
+
+    Owner 2026-12-15 11:27 Cairo (parent): two ids in the published file named the wrong channel, measured by
+    `tests/test_channel_id_registry.py::test_no_channel_name_carries_ids_that_disagree`:
+
+      - `alkassone2` is a tombstone (`merged_into: alkassone`) and still stood on six rows. The fill skips a
+        tombstone when it looks a name up, so an id already on the row was never rewritten.
+      - `sporttv1tv1` («Sport TV 1 (Å TV 1)») stood on the row printed `Sport TV 1`, whose registry channel is
+        `sporttv1`. The two are NOT merged - there is no evidence they are one channel - so the row is corrected
+        and the registry is left alone.
+
+    One rule covers both: the published id must be the id of the channel the entry names. A tombstone's target is
+    followed (and a chain to its end), and an id whose registry display name is not the name the entry prints gives
+    way to the live channel whose display name is. Nothing is merged, nothing is deleted, and an entry whose name
+    matches no registry channel is left exactly as it is.
+    """
+    chans = chans if chans is not None else registry_channels()
+    by_id, by_display = {}, {}
+    for c in chans or []:
+        cid = str(c.get('channel_id') or '').strip()
+        if not cid:
+            continue
+        by_id.setdefault(cid, c)
+        if not str(c.get('merged_into') or '').strip():
+            disp = _rid(c.get('channel_ar'))
+            if disp:
+                by_display.setdefault(disp, cid)
+    out = {'tombstone': 0, 'name': 0}
+    for r in rows or []:
+        if not isinstance(r, dict):
+            continue
+        for key in ('broadcasts', 'pairs'):
+            for e in r.get(key) or []:
+                if not isinstance(e, dict):
+                    continue
+                cid = str(e.get('channel_id') or '').strip()
+                if not cid:
+                    continue
+                target, seen = cid, set()
+                while target in by_id and str(by_id[target].get('merged_into') or '').strip() \
+                        and target not in seen:
+                    seen.add(target)
+                    target = str(by_id[target].get('merged_into') or '').strip()
+                if target and target != cid and target in by_id:
+                    e['channel_id'] = target
+                    e['channel_id_source'] = ('channel_merge.py: the id named a merged row; the row it merged into '
+                                              'is the channel')
+                    cid = target
+                    out['tombstone'] += 1
+                nm = _rid(e.get('channel'))
+                if not nm:
+                    continue
+                want = by_display.get(nm)
+                if not want or want == cid:
+                    continue
+                own = by_id.get(cid) or {}
+                own_names = {_rid(own.get('channel_ar'))} | {_rid(a) for a in (own.get('aliases_ar') or [])}
+                own_names.discard('')
+                if nm in own_names:
+                    continue
+                e['channel_id'] = want
+                e['channel_id_source'] = ('channel_merge.py: the id named another channel than the one printed on '
+                                          'the row; the registry channel with this name is this id')
+                out['name'] += 1
+    return out
+
+
 def read_ysscores(rows, ids):
     """ysscores is the layer already applied to pairs[]: it is the only source that carries both fields."""
     out, n = {}, 0
@@ -2365,6 +2433,13 @@ def main():
     _ids_filled = fill_channel_ids_on_every_row(file_rows)
     if _ids_filled:
         print('channel ids filled on rows no merge pass reaches: %d' % _ids_filled)
+    # 2026-12-15 11:27 Cairo (parent): a fill-only pass cannot correct an id the row already carries, and two of
+    # them named another channel (a tombstone on six rows, and `sporttv1tv1` on the row printed `Sport TV 1`). This
+    # one only rewrites an id that is provably the wrong channel - the row it merged into, or the registry channel
+    # whose display name is the name on the row - and prints both counts so a silent zero is visible.
+    _ids_pointed = point_every_id_at_the_channel_it_names(file_rows)
+    print('channel ids pointed at the channel the row names: %d from a merged row, %d by the name on the row'
+          % (_ids_pointed['tombstone'], _ids_pointed['name']))
     # 2026-12-14 (parent): a value the file already carried goes back on the row before the guard is asked. The
     # guard stays exactly as it is; what changes is that it is no longer asked about a file missing values the
     # previous one had only because a name was spelled the other way round.

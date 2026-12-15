@@ -52,6 +52,52 @@ INDEX_FIELDS = ('file', 'lineup_type', 'source', 'source_by_side', 'status_by_si
                 'read_mode', 'read_age_s')
 
 
+# The counters the builder computes and this function has no way to recompute. They are carried across the rewrite
+# instead of being dropped: a counter computed and then overwritten is a number that never arrives.
+CARRY_COUNTERS = ('read_zero', 'zero_yield', 'sofascore', 'by_source', 'competition_gate', 'unmapped_by_coverage')
+
+
+def drop_short_sides(doc):
+    """A side that is not eleven named players is not a team sheet, whoever put it there.
+
+    Owner 2026-12-15 (parent, this lane): `build_expected_lineups.py` refuses to publish a short side, and this merge
+    runs after it and can put one back from the lane's export - a side the source confirmed with three starters went
+    out as `both`. It also rewrote `counts` from the file without the builder's own counters, so `partial_sheets`
+    and `by_xi_state` were written by the builder every cycle and never reached the published file. Both halves are
+    fixed here, at the last writer, because this is the file the app reads.
+    """
+    dropped = []
+    for f in doc.get('fixtures') or []:
+        if not isinstance(f, dict):
+            continue
+        short = dict(f.get('partial_sides') or {})
+        for s in ('home', 'away'):
+            side = f.get(s)
+            if not isinstance(side, dict):
+                continue
+            starters = side.get('starters') or []
+            named = [p for p in starters
+                     if isinstance(p, dict) and (p.get('name_ar') or p.get('name_latin'))]
+            if len(named) != len(starters):
+                side['starters'] = named
+            n = len(side.get('starters') or [])
+            if 0 < n < 11:
+                f[s] = None
+                short[s] = n
+                dropped.append((f.get('match_key'), s, n))
+        if short:
+            f['partial_sides'] = short
+            n = short.get('home', short.get('away'))
+            f['reason_ar'] = (bel.ONE_SIDE_PARTIAL_AR % n) if (f.get('home') or f.get('away')) else (bel.PARTIAL_AR % n)
+        # the state is restated only for a row this function changed. A fixture's state is the builder's word about
+        # what it read, and a merge that rewrites it for every row is a second opinion nobody asked for.
+        if short and (f.get('home') or f.get('away')):
+            f['state'] = 'both' if (f.get('home') and f.get('away')) else 'one_side'
+        elif short:
+            f['state'] = 'none'
+    return dropped
+
+
 def recount_predicted(doc):
     """Every counter in the document is computed from the document, in the same write.
 
@@ -59,6 +105,11 @@ def recount_predicted(doc):
     builder's numbers and the merge never recomputed them. A counter describing a file it is no longer is the same
     defect as a stamp that lies. `oldest_checked_at` is not a count and is left exactly as it stands.
     """
+    carried = {k: v for k, v in (doc.get('counts') or {}).items() if k in CARRY_COUNTERS}
+    dropped = drop_short_sides(doc)
+    if dropped:
+        print('::warning::expected_lineups: %d short side(s) dropped from the merged document: %s'
+              % (len(dropped), ', '.join('%s %s %d' % d for d in dropped)))
     fixtures = doc.get('fixtures') or []
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if isinstance(s, dict)]
     starters = [p for s in sides for p in (s.get('starters') or [])]
@@ -80,8 +131,15 @@ def recount_predicted(doc):
         'unmapped': len(unmapped),
         'sides_predicted': sum(1 for s in sides if s.get('status') == 'predicted'),
         'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),
+        # 2026-12-15 (parent, this lane): the two numbers that say a side was short. They are computed from the file
+        # this write leaves behind, so a merge can never hide a short side by rewriting the counters.
+        'partial_sheets': sum(len(f.get('partial_sides') or {}) for f in fixtures),
+        'by_xi_state': dict(sorted({v: sum(1 for f in fixtures for w in (f.get('xi_state') or {}).values() if w == v)
+                                    for v in {w for f in fixtures for w in (f.get('xi_state') or {}).values()}}.items())),
         'counted_from': 'the fixtures in this file, at this write',
     }
+    for k, v in carried.items():
+        counts.setdefault(k, v)
     # 2026-12-11: this function rewrote `counts` from the file and dropped the two counters the builder computes -
     # `none_waiting` and `competitions` - so they were written every cycle and never reached the published file. A
     # counter computed and then overwritten is a number that never arrives, the same family as a stamp that lies.

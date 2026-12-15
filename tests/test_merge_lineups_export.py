@@ -168,7 +168,11 @@ class TheCountersDescribeTheFileTheyAreIn(unittest.TestCase):
     def doc(self):
         return {
             'fixtures': [
-                {'state': 'predicted', 'home': {'status': 'predicted', 'starters': [{'photo': 'p'}], 'bench': []},
+                # a side publishes only as a complete eleven of named men (owner 2026-12-15), so the one side this
+                # fixture carries is a real one; the counters below are about the file, not about a short side
+                {'state': 'predicted',
+                 'home': {'status': 'predicted', 'bench': [],
+                          'starters': [{'name_ar': 'لاعب %d' % i, 'photo': 'p'} for i in range(11)]},
                  'away': {'status': 'predicted', 'starters': [], 'bench': [1, 2]}},
                 {'state': 'none', 'home': {'status': None, 'starters': [], 'bench': []},
                  'away': {'status': None, 'starters': [], 'bench': []}},
@@ -187,7 +191,7 @@ class TheCountersDescribeTheFileTheyAreIn(unittest.TestCase):
         self.assertEqual(doc['counts']['by_state'], {'none': 1, 'predicted': 1})
         self.assertEqual(doc['counts']['sides_predicted'], 2)
         self.assertEqual(doc['counts']['unmapped'], 1)
-        self.assertEqual(doc['fill']['starter_slots'], 1)
+        self.assertEqual(doc['fill']['starter_slots'], 11)
         self.assertEqual(doc['fill']['bench_sides'], 1)
         self.assertEqual(doc['fill']['bench_max'], 2)
 
@@ -210,6 +214,51 @@ class TheCountersDescribeTheFileTheyAreIn(unittest.TestCase):
     def test_the_age_of_the_document_is_not_a_count_and_is_left_alone(self):
         doc = M.recount_predicted(self.doc())
         self.assertEqual(doc['oldest_checked_at'], '2026-12-06T21:22:18Z')
+
+
+class AShortSideNeverReachesTheServedFile(unittest.TestCase):
+    """Owner 2026-12-15 (parent, this lane): the builder refuses a short side and this merge runs after it.
+
+    Measured on the served file of 2026-12-15T00:28Z: three sides carried `status: confirmed` with 3, 5 and 1
+    starters. The builder now drops them, but a lane export merged afterwards can put one back, and this function
+    then rewrote `counts` without the builder's own `partial_sheets` and `by_xi_state` - so the number that would
+    have said a side was short never reached the file the app reads.
+    """
+
+    def test_a_short_side_is_dropped_and_the_row_says_which_one(self):
+        doc = {'fixtures': [{'match_key': 'k1', 'state': 'both',
+                             'home': {'status': 'confirmed', 'starters': [{'name_ar': 'لاعب'}] * 3},
+                             'away': {'status': 'confirmed', 'starters': [{'name_ar': 'لاعب'}] * 11}}],
+               'unmapped': []}
+        out = M.recount_predicted(doc)
+        row = out['fixtures'][0]
+        self.assertIsNone(row['home'])
+        self.assertEqual(row['state'], 'one_side')
+        self.assertEqual(row['partial_sides'], {'home': 3})
+        self.assertIn('3 من 11', row['reason_ar'])
+        self.assertEqual(out['counts']['partial_sheets'], 1)
+
+    def test_a_player_with_no_name_in_either_script_is_not_counted_as_eleven(self):
+        unnamed = {'name_ar': None, 'name_latin': None}
+        doc = {'fixtures': [{'match_key': 'k2', 'state': 'both',
+                             'home': {'status': 'confirmed',
+                                      'starters': [{'name_ar': 'لاعب'}] * 10 + [unnamed]},
+                             'away': {'status': 'confirmed', 'starters': [{'name_ar': 'لاعب'}] * 11}}],
+               'unmapped': []}
+        out = M.recount_predicted(doc)
+        self.assertIsNone(out['fixtures'][0]['home'])
+        self.assertEqual(out['counts']['partial_sheets'], 1)
+
+    def test_the_builders_counters_survive_the_rewrite(self):
+        doc = {'counts': {'zero_yield': ['دوري'], 'read_zero': 2},
+               'fixtures': [{'match_key': 'k3', 'state': 'both',
+                             'home': {'status': 'confirmed', 'starters': [{'name_ar': 'لاعب'}] * 11},
+                             'away': {'status': 'confirmed', 'starters': [{'name_ar': 'لاعب'}] * 11}}],
+               'unmapped': []}
+        out = M.recount_predicted(doc)
+        self.assertEqual(out['counts']['zero_yield'], ['دوري'])
+        self.assertEqual(out['counts']['read_zero'], 2)
+        self.assertEqual(out['counts']['partial_sheets'], 0)
 
 
 class AConfirmedSheetIsNotAnAbsentOne(unittest.TestCase):

@@ -39,6 +39,14 @@ permissions:
   contents: write
 jobs:
   ticker:
+    # 2026-12-15 (parent 14:17): this lane was the only one of eleven without the push queue, and it paid for it:
+    # seven runs between 11:35Z and 12:11Z failed in `State, check, commit, push` after the build and the tests
+    # succeeded, with the content guard reporting `no content origin/main carries is missing from this commit` on the
+    # attempts that got that far - the file was built and the publish raced a main taking a commit every 24 seconds.
+    # The same `push-main` group the other ten lanes hold puts this lane's publish in that queue instead of beside it.
+    concurrency:
+      group: push-main
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

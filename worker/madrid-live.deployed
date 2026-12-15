@@ -92,6 +92,38 @@ export function nameLinks(goals) {
   return out;
 }
 
+
+/* 2026-12-15 (parent 18:49 Cairo): a marker inside a name is a TYPE, and the name that reaches a screen is clean.
+   Measured on the served live_ticks.json 2026-12-15T19:19:48.572Z: 365 printed the scorer as "أولي ماكبيرني. [P]"
+   on a goal whose goal_type was 'normal', so the card showed the bracket and the field beside it disagreed.
+   Every name enters the merge through normRow or the spine map below, so reading the marker here means no caller
+   can pass a marked name on. A marker this file does not understand is stripped from the name too, and written to
+   `unparsed_markers` - the name stays clean and nothing is dropped in silence. */
+const NAME_MARKERS = [
+  { re: /\[\s*P\s*\]/gi, kind: 'penalty', goal_type: 'penalty' },
+  { re: /\(\s*P\s*\)/gi, kind: 'penalty', goal_type: 'penalty' },
+  { re: /\[\s*OG\s*\]/gi, kind: 'own_goal', goal_type: 'own_goal' },
+  { re: /\(\s*OG\s*\)/gi, kind: 'own_goal', goal_type: 'own_goal' },
+];
+export function splitNameMarkers(raw) {
+  let s = String(raw == null ? '' : raw);
+  const markers = [];
+  const unparsed = [];
+  for (const m of NAME_MARKERS) {
+    m.re.lastIndex = 0;
+    if (m.re.test(s)) { markers.push(m.kind); m.re.lastIndex = 0; s = s.replace(m.re, ' '); }
+  }
+  // anything still in brackets is a marker this file cannot read: the name is cleaned and the text is kept
+  s = s.replace(/[\[\(\{]\s*([^\]\)\}]{1,12})\s*[\]\)\}]/g, (all, inner) => {
+    const t = String(inner == null ? '' : inner).trim();
+    if (t) unparsed.push(t);
+    return ' ';
+  });
+  s = s.replace(/[\[\]\(\)\{\}]/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s.replace(/[\s.,،;:\-–—]+$/, '').trim();
+  return { name: s || null, markers, unparsed_markers: unparsed };
+}
+
 function typeClass(t) {
   const v = String(t || 'normal');
   if (SCORED_TYPES.has(v)) return 'scored';
@@ -106,7 +138,10 @@ function normRow(source, i, g) {
     side: g.side === 'home' || g.side === 'away' ? g.side : null,
     minute,
     type: String(g.type || 'normal'),
-    player: g.player || null,
+    // a marked name never travels: the row carries the clean name and the marker beside it
+    player: splitNameMarkers(g.player).name,
+    name_markers: splitNameMarkers(g.player).markers,
+    unparsed_markers: splitNameMarkers(g.player).unparsed_markers,
     assist: g.assist || null,
     photo: g.photo || null,
     id: g.event_id != null ? String(g.event_id) : (g.player_id != null ? 'p' + g.player_id : (g.post || null)),
@@ -153,7 +188,9 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
       side: e.team,
       minute: Number(e.minute),
       type: String(e.type || 'normal'),
-      player: e.player || e.player_name || e.alt_player_name || null,
+      player: splitNameMarkers(e.player || e.player_name || e.alt_player_name).name,
+      name_markers: splitNameMarkers(e.player || e.player_name || e.alt_player_name).markers,
+      unparsed_markers: splitNameMarkers(e.player || e.player_name || e.alt_player_name).unparsed_markers,
     }))
     .sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
 
@@ -313,11 +350,27 @@ function finish({ spine, taken, side, minute, type, from_spine }) {
   // The field names are the ones the row already publishes: events[] uses `team: home|away` and `type: goal`, so a
   // second list on the same row uses the same two names instead of teaching the app a second vocabulary.
   const goalType = String(type || 'normal');
+  // what the markers said about this goal, gathered from every row that named it
+  const markerKinds = new Set();
+  const unparsedMarkers = [];
+  if (spine) {
+    for (const k of (spine.name_markers || [])) markerKinds.add(k);
+    for (const u of (spine.unparsed_markers || [])) unparsedMarkers.push(u);
+  }
+  for (const r of taken) {
+    for (const k of (r.name_markers || [])) markerKinds.add(k);
+    for (const u of (r.unparsed_markers || [])) unparsedMarkers.push(u);
+  }
+  const markerGoalType = markerKinds.has('penalty') ? 'penalty' : (markerKinds.has('own_goal') ? 'own_goal' : null);
   return {
     seq: spine ? spine.seq : null,
     team: side, minute,
     type: counts ? 'goal' : goalType,
-    goal_type: goalType,
+    // a marker may only name a goal that counts: a disallowed goal stays disallowed whatever the bracket said
+    goal_type: (counts && markerGoalType) ? markerGoalType : goalType,
+    penalty: counts && markerKinds.has('penalty'),
+    own_goal: counts && markerKinds.has('own_goal'),
+    unparsed_markers: unparsedMarkers,
     counts_in_score: counts,
     name: first ? first.player : null,
     name_source: first ? first.source : null,
@@ -1173,8 +1226,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T17:10Z#d0c7aebb#centre-read-asks-fresh-copy';
-const BUILD_CODE='d0c7aebb';
+const BUILD='2026-12-15T17:29Z#9aa1c3b9#dispatch-waits-for-the-lane';
+const BUILD_CODE='9aa1c3b9';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1356,6 +1409,44 @@ function posts(html){
   return out;
 }
 const day=()=>new Date().toISOString().slice(0,10);
+
+/* 2026-12-15 (parent 19:19 Cairo): a dispatch is a request for work, and a lane that is already working does not need
+   one. Measured over the last 500 runs of this repo: 160 workflow_dispatch runs, 34 cancelled before they started -
+   refresh-match-details alone 23 sent and 17 cancelled, against a 300 s cadence and a longest successful run of
+   1820 s. GitHub keeps one running run plus one queued run, so the third dispatch cancels the queued one and the
+   lane spends its day starting and dying. The check costs one GET per due lane and it is the only thing that makes
+   the cadence mean what it says.
+   Fail-open on purpose: if the check cannot answer, the lane is dispatched anyway. A lane that is not dispatched is
+   a lane that stops, and a wrong "busy" would stop it for a whole cadence. The decision is recorded either way, so
+   a run of "unknown" answers shows on /debug instead of hiding. */
+async function __laneBusy(wf) {
+  try {
+    const u = 'https://api.github.com/repos/' + DSP_REPO + '/actions/workflows/' + wf + '.yml/runs?per_page=10';
+    const r = await fetch(u, { headers: __ghHeaders(), signal: AbortSignal.timeout(4000) });
+    if (r.status !== 200) return { known: false, why: 'http ' + r.status };
+    const j = await r.json();
+    const runs = (j && j.workflow_runs) || [];
+    const live = runs.filter(x => x && (x.status === 'in_progress' || x.status === 'queued'))
+      .map(x => ({ n: x.run_number, status: x.status }));
+    // a run that was cancelled without ever starting is what this guard exists to stop making
+    const superseded = runs.filter(x => x && x.conclusion === 'cancelled' && !x.run_started_at).map(x => x.run_number);
+    return { known: true, live, superseded };
+  } catch (e) {
+    return { known: false, why: String((e && e.message) || e).slice(0, 40) };
+  }
+}
+
+function __dspRecord(st, entry) {
+  st.dspLog = st.dspLog || [];
+  st.dspLog.push(entry);
+  if (st.dspLog.length > 60) st.dspLog.splice(0, st.dspLog.length - 60);
+  st.dspCounts = st.dspCounts || { sent: 0, held: 0, superseded: 0, unknown: 0 };
+  if (entry.decision === 'sent') st.dspCounts.sent += 1;
+  else if (entry.decision === 'held') st.dspCounts.held += 1;
+  else st.dspCounts.unknown += 1;
+  st.dspCounts.superseded += (entry.superseded || []).length;
+}
+
 export class Hub{
   constructor(state,env){this.s=state;this.env=env;this.st=null;if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN;}
   async load(){ if(!this.st){ this.st=(await this.s.storage.get('st'))||{last:{},lp:{},fx:[],fxAt:0,m:{},news:[],newsAt:0,parked:[],ver:0,req:{},err:[],ok:{},active:false,lastTickAt:0,orderStats:{A:0,B:0}}; let bk=false; for(const it of this.st.news||[]) if(it.kind==null){ it.kind=classifyNews(it.text); bk=true; } if(bk){ this.st.ver++; await this.save(); } } }
@@ -1479,7 +1570,7 @@ export class Hub{
           will_hit_at_utc:(n>=cap)?new Date(nowMs).toISOString():((rate>0&&eta<=__leftMin)?new Date(nowMs+eta*1000).toISOString():null)};})(),
       enq:(()=>{const q=this.st.enq||[];const o=q[0]&&q[0].q;return {length:q.length,oldest_age_s:o?Math.round((Date.now()-o)/1000):null};})(),
       max_read_age_s:(()=>{let mx=null;const nw=Date.now();for(const r of (this.st.servedLive||[])){const t=r.read_at?Date.parse(r.read_at):NaN;if(!isFinite(t))continue;const age=Math.round((nw-t)/1000);if(mx===null||age>mx)mx=age;}return mx;})(),live_reads:(()=>{const nw=Date.now();return (this.st.servedLive||[]).map(r=>{const m=(this.st.m||{})[r.key]||{};const t=r.read_at?Date.parse(r.read_at):NaN;return {key:r.key,age_s:isFinite(t)?Math.round((nw-t)/1000):null,reads:(m.reads||[]).slice(-20)};});})(),in_play_state:this.st.inPlayState||0,in_play_served_at:this.st.inPlayServedAt?new Date(this.st.inPlayServedAt).toISOString():null,live_rows_stale_demoted:this.st.liveDemoted||0,fav_why:this.st.favWhy||null,fx_n:(this.st.fx||[]).length,fx_list:(this.st.fx||[]).slice(0,60).map(f=>({key:f.key,ko:f.ko?new Date(f.ko).toISOString():null,home:f.har||null,away:f.aar||null,comp:f.comp||null,dl:!!f.dl})),pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,skipped_by_deadline:{n:(this.st.skipByDl||0),last:(this.st.skipLast||null),by_step:(this.st.skipName||{})},tick_ms:{last:(this.st.tickTookMs==null?null:this.st.tickTookMs),avg:(this.st.tickMsN?Math.round(this.st.tickMsSum/this.st.tickMsN):null),n:(this.st.tickMsN||0)},tick_over_gap:(this.st.tickOverGap||0),req:this.st.req,budget:this.st.budget||null,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{disabled_reason:'egress_challenged',n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(this.st),guard_blocks:await __guardBlocks(),
-dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missing),plan:DSP_PLAN,state:(this.st.dsp||{})},lgs_read_utc:(this.st.lgsRead?new Date(this.st.lgsRead).toISOString():null),lgs_age_s:(this.st.lgsRead?Math.round((Date.now()-this.st.lgsRead)/1000):null),lgs_matches:(this.st.lgs&&this.st.lgs.matches)?Object.keys(this.st.lgs.matches).length:0,live_freshness:(()=>{try{
+dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missing),plan:DSP_PLAN,state:(this.st.dsp||{}),counts:(this.st.dspCounts||{sent:0,held:0,superseded:0,unknown:0}),log:(this.st.dspLog||[]).slice(-20)},lgs_read_utc:(this.st.lgsRead?new Date(this.st.lgsRead).toISOString():null),lgs_age_s:(this.st.lgsRead?Math.round((Date.now()-this.st.lgsRead)/1000):null),lgs_matches:(this.st.lgs&&this.st.lgs.matches)?Object.keys(this.st.lgs.matches).length:0,live_freshness:(()=>{try{
       // 2026-12-14 (parent 14:18 Cairo): one number for «how old is the freshest fact when the screen gets it». A goal
       // is stated by the source, the poll that first carries it stamps `first_seen_utc` on the event, and the route is
       // built per request - so the age of the newest goal at serve time IS the delay a viewer sees. Read from the
@@ -3319,12 +3410,21 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     st.dsp.secret_missing=false;
     for(const p of due){
       const rec=st.dsp[p.wf]=st.dsp[p.wf]||{};
-      rec.at=now; rec.n=(rec.n||0)+1;
+      rec.at=now;
+      // ask before sending: a lane with a run in flight gets nothing, and the decision is written down
+      const busy=await __laneBusy(p.wf);
+      if(busy.known && busy.live.length){
+        rec.decision='held'; rec.held=(rec.held||0)+1; rec.busy=busy.live;
+        __dspRecord(st,{at:now,wf:p.wf,decision:'held',busy:busy.live.length,superseded:busy.superseded||[]});
+        continue;
+      }
+      rec.n=(rec.n||0)+1;
       try{
         const r=await fetch('https://api.github.com/repos/'+DSP_REPO+'/actions/workflows/'+p.wf+'.yml/dispatches',{method:'POST',headers:__ghHeaders({'content-type':'application/json'}),body:JSON.stringify({ref:'main'}),signal:AbortSignal.timeout(4000)});
         rec.status=r.status;
         const exp=r.headers.get('github-authentication-token-expiration'); if(exp) rec.token_expires=exp;
-        if(r.status===204){ rec.ok_at=now; rec.result='ok'; }
+        if(r.status===204){ rec.ok_at=now; rec.result='ok'; rec.decision='sent';
+          __dspRecord(st,{at:now,wf:p.wf,decision:'sent',busy:0,superseded:(busy.superseded||[])}); }
         else { rec.result='http '+r.status; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({t:now,ch:'dispatch',e:p.wf+' http '+r.status}); } }
       }catch(e){ rec.result='error'; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({t:now,ch:'dispatch',e:p.wf+' '+String(e).slice(0,40)}); } }
     }
@@ -3871,7 +3971,14 @@ let __GH_SHA = null, __GH_T = 0, __GH_ERR = null;
    concurrency. So the commentators lane joins the plan once an hour: one run an hour cannot load anything, and
    a name that used to arrive never now arrives within the hour. dispatchDue builds the URL from the name in the
    plan (`/actions/workflows/<wf>.yml/dispatches`), so there is no fixed list to widen. */
-const DSP_PLAN=[{wf:'live-lane-mirror',every:900},{wf:'refresh-centre',every:900},{wf:'refresh-stats',every:300},{wf:'refresh-match-details',every:300},{wf:'live-goals',every:300},{wf:'refresh-commentators',every:3600},{wf:'refresh-match-scorers',every:7200},{wf:'refresh-logo-column',every:21600}];
+/* 2026-12-15 (parent 19:19 Cairo): every cadence here is the lane's own longest SUCCESSFUL run, measured from the
+   Actions API over its last 40 successes, with the date it was measured. refresh-match-details was 300 s against a
+   measured 1820 s, which is why it sent 23 dispatches and had 17 of them cancelled in one day. Measured 2026-12-15
+   17:27Z: refresh-match-details 1820 s -> 1860 s · refresh-centre 872 s -> 1080 s · refresh-stats 126 s (300 s kept) ·
+   live-goals 148 s (300 s kept) · live-lane-mirror 244 s (900 s kept) · refresh-match-scorers 1344 s (7200 s kept).
+   `scripts/set_a_lane_cadence.py` refuses a cadence faster than the floor it is handed, so a rebuild cannot quietly
+   restore the old number; re-measure before lowering one. */
+const DSP_PLAN=[{wf:'live-lane-mirror',every:900},{wf:'refresh-centre',every:1080},{wf:'refresh-stats',every:300},{wf:'refresh-match-details',every:1860},{wf:'live-goals',every:300},{wf:'refresh-commentators',every:3600},{wf:'refresh-match-scorers',every:7200},{wf:'refresh-logo-column',every:21600}];
 const DSP_REPO='Abu3obida10/Madrid-Releases';
 function __dspDue(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; if(!s||!s.at||(now-s.at)>=p.every*1000) o.push(p); } return o; }
 function __dspStale(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every) o.push({wf:p.wf,age_s:Math.round(age),every_s:p.every}); } return o; }

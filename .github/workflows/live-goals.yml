@@ -36,7 +36,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: node --test tests/goals_merge.test.mjs
+        # 2026-12-15 (parent 18:49 Cairo): a marker inside a name is a type, not part of the name. The merge that
+        # actually runs is the goals_merge.js part inside the deployed payload, so that is what the second file reads.
+        run: node --test tests/goals_merge.test.mjs tests/goal_names_carry_no_marker.test.mjs
       - name: Read the pages for the fixtures in play
         id: read
         continue-on-error: true

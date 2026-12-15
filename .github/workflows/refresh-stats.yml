@@ -202,6 +202,12 @@ jobs:
             # Owner 2026-12-13 (parent): the guard records the files the worker does not serve, and the record is
             # published with the cycle so the skip is a fact on disk and not a line in a log nobody keeps.
             git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/file_manifest_skipped.json data/score_corrections.json health/write_attempts match_events momentum 2>/dev/null || git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/score_corrections.json health/write_attempts
+            # 2026-12-15 (parent 15:42 Cairo): this lane staged match_satellite_verified.json, which the channels
+            # lane builds, and run 49552459676 was refused by the content guard for it: 389 rows in and out, one
+            # row missing, because the commit was built on a base older than the row another lane had published.
+            # state.json and the rest of health/write_attempts are not this lane's either. The rule that worked in
+            # refresh-centre.yml: commit what this lane builds, put the rest back, and name what went back.
+            python3 scripts/restore_what_this_lane_does_not_build.py --lane refresh-stats --own match_stats.json --own match_events.json --own match_events --own match_cards.json --own manifest.json --own data/file_manifest_skipped.json --own data/score_corrections.json --own momentum --own health/write_attempts/match_stats.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             # The subject names the files the commit actually carries. state.json is regenerated on every run and
             # manifest.json is rebuilt from `ls *.json`, so a fixed subject naming match_stats described a file the

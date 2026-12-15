@@ -148,6 +148,13 @@ jobs:
             # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
+            # 2026-12-15 (parent 15:42 Cairo): state.json and match_satellite_verified.json are staged only so
+            # push.sh does not refuse an uncommitted tree. Neither is this lane's: make_state.py writes state.json in
+            # 28 workflows and the channels lane builds match_satellite_verified.json. Putting them back to the
+            # committed copy leaves the tree clean for the same reason and keeps another lane's file out of this
+            # commit. `scripts/` stays: a module this lane needs ships with it (2026-12-12).
+            python3 scripts/restore_what_this_lane_does_not_build.py --lane live-lane-mirror --own match_live.json --own live_ticks.json --own scripts --own health/write_attempts/match_live.json
+            if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
             if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD='python3 scripts/run_tests.py tests.test_live_from_lane' bash scripts/push.sh; then

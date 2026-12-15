@@ -156,6 +156,12 @@ jobs:
           # never on this list, so warming the 11 jar could not have prevented it.
           warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
                "$M2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" || failed=1
+          # SDK 33: three tests say `@Config(sdk = [33])` (PrayerStripWrapTest x2, VerseBarFillTest),
+          # and the jar was never on this list. On run 49504348303 all three died with
+          # "Path is not a file: .../robolectric-deps/android-all-instrumented-13-robolectric-9030017-i7.jar"
+          # - a Robolectric fetch failure wearing a test's name, counted among the 87.
+          warm "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/android-all-instrumented-13-robolectric-9030017-i7.jar" \
+               "$M2/org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/android-all-instrumented-13-robolectric-9030017-i7.jar" || failed=1
           warm "https://repo1.maven.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
                "$M2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" || failed=1
           ls -l "$M2/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/" 2>/dev/null || true
@@ -166,6 +172,7 @@ jobs:
           fi
           cp "$M2"/org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/*.jar "$FLAT"/ || true
           cp "$M2"/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/*.jar "$FLAT"/ || true
+          cp "$M2"/org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/*.jar "$FLAT"/ || true
           cp "$M2"/org/robolectric/nativeruntime-dist-compat/1.0.16/*.jar "$FLAT"/ || true
           ls -l "$FLAT"
           # The one path the three gradle invocations below point Robolectric at. build.gradle only

@@ -176,7 +176,7 @@ def restore_banned_source_urls(doc):
 
     Returns {'restored': n, 'kept': n, 'unrestorable': n, 'placeholder_removed': n}.
     """
-    out = {'restored': 0, 'kept': 0, 'unrestorable': 0, 'placeholder_removed': 0}
+    out = {'restored': 0, 'kept': 0, 'unrestorable': 0, 'placeholder_removed': 0, 'residue_removed': 0}
 
     def url_for(node):
         # 2026-12-13 (parent): only a value that is already a URL is put back. 601 rows carried
@@ -216,9 +216,20 @@ def restore_banned_source_urls(doc):
                         node.pop(k, None)
             # the placeholder itself, wherever it stands: a field whose whole value is `not_permitted_source` is a
             # value that was removed for a rule nobody holds any more. It is deleted, not published as a word.
-            for k in [k for k, v in list(node.items()) if isinstance(v, str) and v.strip() == NOT_PERMITTED_SOURCE]:
+            # any field that NAMES the placeholder or carries it in its value, in any shape: a published file that
+            # mentions the word at all is a file that tells a reader a source is forbidden.
+            for k in [k for k, v in list(node.items())
+                      if (isinstance(v, str) and (NOT_PERMITTED_SOURCE in v or
+                                                  any(res in v for res in BANNED_RESIDUE)))
+                      or any(tok in str(k) for tok in (NOT_PERMITTED_SOURCE,) + BANNED_RESIDUE)]:
                 node.pop(k, None)
                 out['placeholder_removed'] = out.get('placeholder_removed', 0) + 1
+            # 2026-12-15 11:41 Cairo (parent): the residue also rides in FLAT dotted keys - `stopped.reasons`
+            # carried `coaches.away.value_source_banned_host` and its `_was.at` / `_was.host_removed` children, 20k
+            # of them in one index - so a key that NAMES a residue field is a residue field, wherever it sits.
+            for k in [k for k in list(node) if any(res in str(k) for res in BANNED_RESIDUE)]:
+                node.pop(k, None)
+                out['residue_removed'] = out.get('residue_removed', 0) + 1
             for v in list(node.values()):
                 walk(v)
         elif isinstance(node, list):

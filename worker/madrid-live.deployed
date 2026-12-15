@@ -1173,8 +1173,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T16:06Z#2b245ba2#goal-keeps-the-name-its-own-event-prints-v2';
-const BUILD_CODE='2b245ba2';
+const BUILD='2026-12-15T16:07Z#460d21c9#goal-name-and-name-first-seen';
+const BUILD_CODE='460d21c9';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3192,6 +3192,9 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          unification that fills player on events fills it here, and a goal with no name takes the name its own
          event now carries, with the source that printed it. */
       for(const __e of row.events){ if(__e.type==='goal'&&(__e.player||__e.player_name)){ __e.player=__e.player||__e.player_name; __e.player_name=__e.player_name||__e.player; } }
+      /* the name-seen map is per match and per goal, so it grows with the season. Prune it only when it is large
+         enough to be worth the pass, and keep a full day so a match that is still being read never loses its stamp. */
+      if(st.nseen&&Object.keys(st.nseen).length>20000){ for(const __q of Object.keys(st.nseen)){ const __t=Date.parse(st.nseen[__q]); if(!(__t>=now-86400e3)) delete st.nseen[__q]; } }
       if(Array.isArray(row.goals)&&row.goals.length){
         /* 2026-12-15 (parent 17:55 Cairo): a goal that already carries a name never took the name its own 365 event
            prints - `if(__g.name) continue;` - and the map that says where a name came from was never written here at
@@ -3209,8 +3212,19 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           __g.name_sources=Array.isArray(__g.name_sources)?__g.name_sources.slice():[];
           if(!__g.name_sources.includes(__src)) __g.name_sources.push(__src);
           /* the moment the name arrived, not the moment the goal did: stamped once, on the tick that first puts a name
-           on this goal, so a later tick cannot walk it forward and a reader can subtract nothing. */
-          if(!__e.name_seen_utc) __e.name_seen_utc=new Date(Date.now()).toISOString();
+           on this goal, so a later tick cannot walk it forward and a reader can subtract nothing.
+           2026-12-15 (parent 18:05 Cairo): the stamp was written on the event object, and decorate() rebuilds
+           row.events with .map() every tick, so a value written here did not survive the tick it was written in and was
+           re-stamped with a fresh clock on every generation. Measured on the served live_ticks.json: the goal at 30'
+           of 2026-12-15|14:50|ys:101911|ys:101919 carried 15:53:43.281Z, then 15:54:01.789Z, then 15:54:21.268Z, then
+           15:54:36.683Z - each later than the generated_utc of the file it was read from (15:54:19.548Z and
+           15:54:29.554Z). A field called "first seen" that says "now" is the defect. The stamp now lives in the durable
+           object, keyed by match and goal, written once with the tick's own clock, and read back on every later tick.
+           A stamp the event already carries (365 prints one when it resolves the name itself) is kept as it is. */
+          st.nseen=st.nseen||{};
+          const __nk=k+'#'+(__g.seq??'');
+          if(__e.name_seen_utc){ if(!st.nseen[__nk]) st.nseen[__nk]=__e.name_seen_utc; }
+          else { st.nseen[__nk]=st.nseen[__nk]||new Date(now).toISOString(); __e.name_seen_utc=st.nseen[__nk]; }
           // the name shown is the one seen first, whichever publisher printed it; a goal with no name takes this one.
           const __cur=__g.name_first_seen_utc||null;
           if(!__g.name || (!__cur || String(__e.name_seen_utc)<String(__cur))){

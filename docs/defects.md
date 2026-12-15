@@ -391,3 +391,36 @@ The rule:
 
 The same reading applies to an `index` line inside a patch: it is the pre-image blob, so it names the tree the patch
 was cut on. A blob that differs from the head means a different tree, not a broken patch.
+
+## `git apply --check` is not a compile
+
+Recorded 2026-12-15 (parent 14:44 Cairo). The `alert-log` patch applied clean and did not compile. Two lines, one
+class:
+
+    MatchAlerts.kt:166:52  Unresolved reference 'EXTRA_LEAD'
+    MatchAlerts.kt:167:51  Unresolved reference 'EXTRA_AT'
+
+`EXTRA_LEAD` and `EXTRA_AT` are `const val` inside `object MatchAlerts` (line 36, constants at 47-48). Lines 166 and
+167 sit inside `class MatchAlertReceiver` (line 113), so an unqualified name does not resolve there. The same file
+already writes the qualified form one line away, at 117: `intent.getLongExtra(MatchAlerts.EXTRA_AT, 0L)`.
+
+`git apply --check` answers one question: do these hunks apply to this tree. It says nothing about whether the result
+compiles, and a patch whose context matches perfectly can still name a symbol the enclosing scope cannot see.
+
+The rule:
+
+> A patch that applies is not a patch that builds. Before applying a patch that adds a reference to a constant, an
+> import or a function, grep for that symbol in the tree and read the scope it lives in. One `grep -n "EXTRA_LEAD"`
+> would have caught this in a second, and CI is not the place to find out.
+
+What the same run did prove is worth keeping next to it. On a tree that does not compile, run 49540082872 reported:
+
+    source shape - the files this build needs are in the tree : success
+    compile the tree before anything else                    : failure (2 real errors)
+    warm the Robolectric runtime jars                        : skipped
+    unit tests (the verdict is the gate)                     : skipped
+    assembleRelease / publish                                : failure / skipped
+
+Run #101 on the same shape of tree reported 660 failures, 635 of them a Maven download. Two changes did that: warming
+fails the run with one `::error::` naming the jar, and the compile runs before the suite. 660 misleading failures
+became 2 named errors, and nothing was published from a tree that does not build.

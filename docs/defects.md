@@ -306,3 +306,22 @@ reads. Two consequences, both measured the same day:
 
 The lesson: a guard that judges a file must read the file that ships. A comparison against a scratch copy measures
 the build's own steps, and a refusal on a scratch copy is a refusal on something nobody is looking at.
+
+## The gate declares two tests it cannot run, and exits red on main
+
+Recorded 2026-12-15 (parent 13:56 Cairo). On a clean `origin/main` worktree (`c6ab8ebf3`):
+
+    python3 scripts/run_tests.py tests.test_a_restore_that_publishes_nothing_is_not_a_success
+    tests: 1 passed, 0 skipped, 0 failed, 0 errors
+      unseen  test_a_restore_that_publishes_nothing_is_not_a_success.py:61 test_the_restored_build_becomes_a_commit_that_carries_it (needs fixture(s) repo, which this gate does not provide) (declared, and the gate cannot run it)
+      unseen  test_a_restore_that_publishes_nothing_is_not_a_success.py:74 test_a_restore_of_the_tip_onto_itself_stages_nothing_and_fails_the_attempt (needs fixture(s) repo, which this gate does not provide) (declared, and the gate cannot run it)
+    FAILED: 4 test(s) declared and not collected - a test the gate cannot see is worse than none, because the count says the coverage is there
+
+Two tests in that module take a `repo` fixture (`scripts/run_tests.py:178` is where the gate says it does not provide
+one), so they are declared and never run, and the module is counted as coverage while measuring one test of three. The
+same run exits 1, so the gate is red on main before anything in this change touched it.
+
+The lesson is the one the gate's own sentence states: a declared test the gate cannot collect is worse than no test,
+because the count claims coverage that was never exercised. Not fixed - the fix is either a `repo` fixture the gate
+can build (a throwaway git repository, which both tests already construct for themselves) or the two tests moving to
+the fixture the gate does provide.

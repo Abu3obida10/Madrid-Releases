@@ -52,7 +52,7 @@ on:
   # workflow, so this schedule is the only repeating coverage the lane pushes have. The gate itself now runs inside
   # the centre lane before its commit; this is the net underneath it, not the gate.
   schedule:
-    - cron: '0 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -291,6 +291,20 @@ jobs:
         # that is never rewritten never looks broken. This reads the run history: a live cron that has never fired or
         # has not fired in 24 hours fails, and every lane that has not run in a day is printed whether it fails or not.
         scripts/workflow_lane_guard.py
+        # 2026-12-15 (owner 01:45 Cairo): `refresh-match-scorers` has `cron: '23 */2 * * *'`, its state is `active`,
+        # and it ran zero times between 2026-12-14T08:09Z and 2026-12-15T01:45Z - about eight missed cycles. Nothing
+        # failed, because nothing ran: the only trace was `health/lanes/match_scorers.json`, 15.6 hours old, and no
+        # guard read its `at`. `workflow_lane_guard.py` asks the API whether a lane ran in 24 hours; this asks the
+        # file the lane writes, against the interval its own cron names, so a lane that dies in the afternoon is red
+        # before the next morning. Red on a stopped lane is the point: the lane is running again as this lands.
+        scripts/lane_health_age_guard.py
+        # 2026-12-15 (owner 02:26 Cairo): the age of a file and the failure of its lane are two signals and neither one
+        # alone stays quiet. refresh-lineups failed every cycle on a git add of a file the retry reset had deleted, and
+        # expected_lineups.json stood at 2026-12-12T22:54Z - three days - while the age guard watched a different file.
+        # This reads the run history for the lanes that feed the screen and fails when the newest run did not succeed
+        # AND the file it publishes is older than twice its own cron interval; two failures in a row are red even with
+        # a fresh file, and a single failed run over a fresh file is printed, not failed.
+        scripts/lane_failure_guard.py
         # 2026-12-11: a field that was published yesterday and is gone today is a regression the shape guards cannot
         # see - they judge the file as it is, not against the file it replaced. This compares the two.
         scripts/field_set_guard.py --current match_center.json --previous-rev HEAD~1 --path match_center.json

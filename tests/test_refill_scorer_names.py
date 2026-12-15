@@ -154,3 +154,35 @@ class Counts(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheGoalsListIsRebuiltWhenANameLands(unittest.TestCase):
+    """`goals` is a copy of the counted entries, so a name this pass writes has to reach both lists.
+
+    Owner 2026-12-15 02:00 Cairo: the build writes `goals` from `scorers`, then this pass names goals afterwards. A
+    copy that is not rebuilt keeps the null, and the two lists disagree about the same goal.
+    """
+
+    def test_a_refilled_name_reaches_the_goals_list_too(self):
+        doc = {'rows': [{'match_key': 'k', 'scorers': [stale('Alex Grimaldo', aid='39937')]}]}
+        f = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8')
+        json.dump(doc, f, ensure_ascii=False)
+        f.close()
+        R.main(['--write', '--path', f.name, '--map', write_map()])
+        out = json.load(open(f.name, encoding='utf-8'))
+        row = out['rows'][0]
+        self.assertEqual(row['scorers'][0]['player_name_ar'], 'اليخاندرو جريمالدو')
+        self.assertEqual(len(row['goals']), 1)
+        self.assertEqual(row['goals'][0]['player_name_ar'], 'اليخاندرو جريمالدو')
+
+    def test_a_disallowed_entry_never_reaches_the_goals_list(self):
+        doc = {'rows': [{'match_key': 'k', 'scorers': [
+            stale('Alex Grimaldo', aid='39937'),
+            {'player_name_ar': None, 'side': 'away', 'minute': 70, 'type': 'disallowed', 'name_latin': 'X'}]}]}
+        f = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8')
+        json.dump(doc, f, ensure_ascii=False)
+        f.close()
+        R.main(['--write', '--path', f.name, '--map', write_map()])
+        row = json.load(open(f.name, encoding='utf-8'))['rows'][0]
+        self.assertEqual(len(row['scorers']), 2)
+        self.assertEqual([g['type'] for g in row['goals']], ['normal'])

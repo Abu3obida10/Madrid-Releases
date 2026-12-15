@@ -72,6 +72,10 @@ def main(argv=None):
               'before': before, 'after': after,
               'names': sorted(set(filled))}
     if filled and a.write:
+        # 2026-12-15 (owner 02:00 Cairo): a refilled name lands in `scorers` after the build wrote the file, so the
+        # copy in `goals` would keep the null it was published with and the two lists would disagree about the same
+        # goal. Rebuilt here from the list this pass just named, which is the only list it touches.
+        B.publish_only_the_goals_that_count(doc.get('rows') or [])
         doc['name_refill'] = {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                               'filled': len(filled), 'rows_touched': rows_touched,
                               'still_unnamed': after['unnamed'],

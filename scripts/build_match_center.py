@@ -10539,6 +10539,78 @@ def mark_state_gated_absence(doc):
     return changed
 
 
+def settle_a_projected_date_against_its_channel_evidence(doc, channels_rows):
+    """A row seeded from a channels row onto a date nothing read is moved to the date that row's evidence names.
+
+    Owner 2026-12-15 02:00 Cairo: the centre published `2026-12-20|16:00|ys:102049|ys:101745` (Raja x Al Ahly)
+    beside `2026-12-20|16:00|ys:101745|ys:102049` (Al Ahly x Raja). The second row is the second leg: its channels
+    row carries `kickoff_evidence` naming round 4 on 8 January (`kickoff_source_time 2027-01-08T17:00:00Z`, maspero),
+    and its own ysscores page 63334573 reads `Fri, 08 Jan 2027 17:00:00 GMT`. It had been re-keyed onto the first
+    leg's date by an alignment, and the seed copied that date, so the fixture its evidence names was published
+    nowhere and the pair appeared twice on 20 December.
+
+    The rule, and it invents nothing: a row seeded from a channels row, whose own `kickoff_evidence` says
+    `unrecorded` (nothing was read for the date it carries), takes the date its channels row's `kickoff_source_time`
+    names. A settled match is never moved - its date is proven by its result, and the 2026-11-29 row carries a
+    2027-01-15 evidence field left over from another leg. The old values stay on the row as `date_was` and
+    `kickoff_was`, and both keys go to `legacy_keys` so a stored key still resolves.
+    """
+    if not channels_rows:
+        return 0
+    by_pair = {}
+    for ch in channels_rows:
+        if not isinstance(ch, dict):
+            continue
+        parts = str(ch.get('match_key') or '').split('|')
+        if len(parts) != 4:
+            continue
+        t = str(ch.get('kickoff_source_time') or '').strip()
+        if len(t) < 16 or 'T' not in t:
+            continue
+        if str(ch.get('status') or '').strip().lower() in ('finished', 'ft', 'aet', 'played', 'postponed',
+                                                          'cancelled', 'canceled'):
+            continue
+        by_pair.setdefault((parts[2], parts[3]), []).append((ch, t))
+    if not by_pair:
+        return 0
+    moved = 0
+    for rec in doc.get('matches') or []:
+        if not isinstance(rec, dict) or rec.get('source') != 'match_channels_projection':
+            continue
+        sc = rec.get('score') or {}
+        if isinstance(sc, dict) and sc.get('home') is not None:
+            continue
+        if str(rec.get('status') or rec.get('match_status') or '').strip().lower() in (
+                'finished', 'ft', 'aet', 'played', 'postponed', 'cancelled', 'canceled'):
+            continue
+        if (rec.get('kickoff_evidence') or {}).get('state') != 'unrecorded':
+            continue
+        parts = str(rec.get('match_key') or '').split('|')
+        if len(parts) != 4:
+            continue
+        cands = by_pair.get((parts[2], parts[3])) or []
+        if not cands:
+            continue
+        ch, t = next((c for c in cands if c[0].get('match_key') == rec.get('match_key')), cands[0])
+        if str(rec.get('date') or '')[:10] == t[:10] and str(rec.get('kickoff_utc') or '')[11:16] == t[11:16]:
+            continue
+        old_key, old_date, old_kick = rec.get('match_key'), rec.get('date'), rec.get('kickoff_utc')
+        rec['date'] = t[:10]
+        rec['kickoff_utc'] = t
+        rec['match_key'] = '%s|%s|%s|%s' % (t[:10], t[11:16], parts[2], parts[3])
+        rec['date_was'] = old_date
+        rec['kickoff_was'] = old_kick
+        rec['kickoff_source'] = ((ch.get('kickoff_evidence') or {}).get('source_url')
+                                 or "the channels row's own kickoff evidence")
+        rec['date_moved_by'] = ('the date this row carried had no read behind it; its channels row names this one')
+        legacy = rec.setdefault('legacy_keys', [])
+        for k in (old_key, ch.get('match_key')):
+            if k and k not in legacy:
+                legacy.append(k)
+        moved += 1
+    return moved
+
+
 def shape_the_rows(doc):
     """Add the state contract's fields to every row, and move nothing the launcher reads.
 
@@ -11153,6 +11225,15 @@ def main(argv=None):
     pass_order.ran('clear_a_score_that_did_not_change', reads_computed=('score',), writes=('score_was',))
     print('score_was: %d row(s) cleared because the score did not move | %d kept with a real move'
           % (_sw_cleared, _sw_kept))
+    # Owner 2026-12-15 02:00 Cairo: a row seeded onto a date nothing read is moved to the date its channels row's
+    # evidence names. Runs late so it sees the row the build finally shaped, and before the write so the key it
+    # moves to is the key that is published.
+    _date_moved = settle_a_projected_date_against_its_channel_evidence(doc, channels_rows)
+    pass_order.ran('settle_a_projected_date_against_its_channel_evidence',
+                   reads_previous=('kickoff_evidence', 'source'),
+                   writes=('date', 'kickoff_utc', 'match_key'))
+    print('projected date: %d row(s) moved onto the date their channels row names | the rest kept their date'
+          % _date_moved)
     changed, marker = save_feed(CENTER, doc)
     _glyph = arabic_fields.normalise_arabic_letters(doc)
     print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'

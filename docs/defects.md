@@ -424,3 +424,38 @@ What the same run did prove is worth keeping next to it. On a tree that does not
 Run #101 on the same shape of tree reported 660 failures, 635 of them a Maven download. Two changes did that: warming
 fails the run with one `::error::` naming the jar, and the compile runs before the suite. 660 misleading failures
 became 2 named errors, and nothing was published from a tree that does not build.
+
+## A gate that compiles half the tree says the tree compiles
+
+Recorded 2026-12-15 (parent 14:59 Cairo). Run 49543146591 compiled the app clean and published an APK while the test
+sources did not compile at all:
+
+    AudioControlsBehaviorTest.kt:83:13  Argument type mismatch: actual 'String', but 'Function0<Any>' expected
+    ReminderNotificationOnceTest.kt:47  Cannot access 'cancelAll(): Unit': it is protected in ShadowNotificationManager
+    ReminderNotificationOnceTest.kt:53  same
+
+The compile gate ran `gradle :launcher:compileDebugKotlin` - the app source set only. It passed. The suite step then
+ran `testDebugUnitTest`, which compiles the test sources first, and died before running a single test:
+
+    gradle exit: 1
+    ZERO TESTS PARSED - a run with no results is never green
+    tests=0 failures=0 errors=0 skipped=0 xml_files=0
+
+1445 tests became none, and the APK shipped anyway, because publish is gated on `assembleRelease`, which succeeded.
+
+The rule:
+
+> A gate that compiles half the tree says the tree compiles. When a gate names a task, the task must cover every
+> source set the build will later compile - otherwise the gate reports on the half it read and the other half fails
+> where nobody is looking.
+
+Two fixes came out of it, both in `build-launcher-apk.yml`:
+
+* `compile the tree before anything else` now runs `:launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin`.
+* A new step, `the suite parsed tests`, reads `tests=<n>` out of the suite log, fails the run at zero, and
+  `publish the apk on out-497` is gated on it. A run that parsed zero tests is not a green run; it is a run that did
+  not happen, and it must not ship.
+
+This is the fourth case of one pattern on this day: a gate that reports success about something it did not measure.
+The others are the suite step that could not fail the run, the baseline that was committed with the wrong number, and
+`names_applied_at` written only in the mode nobody calls.

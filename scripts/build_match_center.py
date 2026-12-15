@@ -11459,11 +11459,19 @@ def main(argv=None):
     # check would teach the guard the value it just refused.
     summary['derived_stale_marked'] = derived_fields.mark(doc, _stuck)
     _recorded = derived_fields.read_record()
+    # Owner 2026-12-15 (parent 18:19 Cairo): the record is written BEFORE the stop, so a build that refuses a new
+    # field still leaves the record that makes the next build publish. The comment this replaces said the opposite
+    # ("recording before the check would teach the guard the value it just refused") - and a stopped build commits
+    # nothing, so the guard never learned and the same rows stopped every run for forty minutes.
+    _recorded_after = derived_fields.record(doc, _stuck, recorded=_recorded) or {}
+    summary['derived_stale_recorded'] = _recorded_after.get('count')
+    summary['rows_on_a_known_defect'] = _recorded_after.get('rows_on_a_known_defect', len(_stuck))
+    # The DECISION reads the record as it was before this build (`_recorded`), so the first sighting of a field still
+    # stops the run; the WRITE above already taught the disk, so the next build publishes instead of stopping again.
     derived_fields.stop_on_new(_stuck, _recorded)
     # Owner 2026-12-15 (parent 00:18 Cairo): a known field no longer stops the build, so a row stuck past three builds
     # is named as an error instead of sitting there quietly. It names, it does not stop: one row may not hold 850.
     summary['derived_stuck_too_long'] = len(derived_fields.report_long_stuck(_recorded, _stuck) or [])
-    summary['derived_stale_recorded'] = (derived_fields.record(doc, _stuck, recorded=_recorded) or {}).get('count')
     write_attempt(doc, nonnull(doc), False, path=CENTER)
     # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
     # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write

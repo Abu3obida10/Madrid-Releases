@@ -463,3 +463,29 @@ jobs:
           done
           echo "::error::centre could not push after 3 attempts (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1
+
+      - name: A build that stopped on a new derived field commits the record, so the next run publishes
+        # Owner 2026-12-15 (parent 18:19 Cairo): the record is written before the stop, but a stopped build commits
+        # nothing - and the guard's memory lives in that file. Without this step the same rows stop every run, which
+        # is what happened from 15:27Z: six red runs, the record frozen at 15:25:20Z. Only the record is committed;
+        # the published file is not touched, and the guard still fails the run that saw the new field.
+        if: failure()
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          if git diff --quiet -- data/derived_stale_rows.json; then
+            echo "derived_fields: the record did not change in this run"
+            exit 0
+          fi
+          git add -- data/derived_stale_rows.json
+          git commit -q -m "derived_fields: the record learns the field this build stopped on"
+          for i in 1 2 3; do
+            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
+              echo "derived_fields: the record is on main"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::derived_fields: could not commit the record after 3 attempts"
+          exit 1

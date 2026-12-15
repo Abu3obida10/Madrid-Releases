@@ -293,8 +293,11 @@ def report_long_stuck(recorded, rows=None, limit=3):
 def record(doc, rows, path=None, now=None, recorded=None):
     """Write `data/derived_stale_rows.json`: every stuck value, the row it is on, and how old that row's clock is.
 
-    Written AFTER `stop_on_new`, so a value that stopped the build is never recorded as known by the run that
-    refused it. That order is the whole point: a guard that learns the value it just refused accepts it next time.
+    Owner 2026-12-15 (parent 18:19 Cairo): written BEFORE `stop_on_new`, so the run that stops on a new field still
+    teaches the record what it saw. The order this replaced wrote the record after the stop, and a stopped build
+    commits nothing - so the same two rows stopped every build from 15:27Z, forty minutes of red with the record
+    frozen at the last green run. The guard still refuses a field it has never carried; what changed is that the
+    refusal is remembered instead of repeating.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
     path = path or STALE_PATH
@@ -349,6 +352,10 @@ def record(doc, rows, path=None, now=None, recorded=None):
             live[field] = {'rows': [], 'builds': {}}     # resolved: out of live, still in known
     out['known'] = {f: e for f, e in sorted(known.items())}
     out['live'] = {f: e for f, e in sorted(live.items()) if e.get('rows') or e.get('builds')}
+    # Owner 2026-12-15 (parent 18:19 Cairo): a known defect that keeps collecting rows is the thing that should
+    # shout, not the run. The number is published in `counts` and in this record so a growing backlog is visible
+    # without anyone re-reading the row list.
+    out['rows_on_a_known_defect'] = len(rows or [])
     directory = os.path.dirname(path)
     if directory and not os.path.isdir(directory):
         os.makedirs(directory)
@@ -404,10 +411,16 @@ def stop_on_new(rows, recorded=None, path=None):
     for field, info in (recorded.get('fields') or {}).items():   # the field map written by the first version
         for key in (info or {}).get('rows') or []:
             known_pairs.add((field, key))
-    new = [r for r in (rows or []) if (r[1], r[0]) not in known_pairs]
+    # Owner 2026-12-15 (parent 18:19 Cairo): the decision is per FIELD, which is what this function's own docstring
+    # has said since 2026-12-13 and what the code did not do. A new row on a defect the record already carries is a
+    # case and not a new kind; stopping on it is how two ordinary rows held 860 for forty minutes.
+    known_fields = set((recorded.get('known') or {})) | set((recorded.get('fields') or {}))
+    for _key, info in (recorded.get('rows') or {}).items():
+        known_fields |= set((info or {}).get('fields') or [])
+    new = sorted({r[1] for r in (rows or [])} - known_fields)
     if new:
         raise SystemExit('::error:: derived_fields: the build stopped before writing match_center.json - %d value(s) '
                          'on a FIELD the record has never carried (%s): %s'
-                         % (len(new), ', '.join(sorted({r[1] for r in new})),
-                            ', '.join('%s %s' % (r[0], r[1]) for r in new[:5])))
+                         % (len(rows or []), ', '.join(new),
+                            ', '.join('%s %s' % (r[0], r[1]) for r in (rows or [])[:5])))
     return new

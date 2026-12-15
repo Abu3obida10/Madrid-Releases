@@ -34,16 +34,30 @@ def test_a_pair_the_record_has_seen_does_not_stop_the_build():
     assert d.stop_on_new([('a', 'commentator_state', 's', 'v', 'why')], recorded) == []
 
 
-def test_a_pair_never_seen_stops_the_build():
+def test_a_new_row_on_a_known_field_does_not_stop_the_build():
+    """The decision is per FIELD (parent 2026-12-15 18:19 Cairo), which is what `stop_on_new`'s docstring always said.
+
+    Measured before the change: two ordinary rows (`2026-12-15|14:50|ys:101911|ys:101919` and
+    `2026-12-15|17:30|ys:2530|ys:101915`) on the already-known field `commentator_state` stopped every centre build
+    from 15:27Z, because the record was written after the stop and a stopped build commits nothing. A new row on a
+    known defect is a case to burn down, not a new kind; a new FIELD still stops.
+    """
+    path = _tmp()
+    d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path)
+    recorded = d.read_record(path)
+    assert d.stop_on_new([('b', 'commentator_state', 's', 'v', 'why')], recorded) == []
+
+
+def test_a_field_never_seen_still_stops_the_build():
     path = _tmp()
     d.record(_doc('a'), [('a', 'commentator_state', 's', 'v', 'why')], path=path)
     recorded = d.read_record(path)
     try:
-        d.stop_on_new([('b', 'commentator_state', 's', 'v', 'why')], recorded)
+        d.stop_on_new([('a', 'channel_state', 's', 'v', 'why')], recorded)
     except SystemExit as e:
-        assert 'commentator_state' in str(e)
+        assert 'channel_state' in str(e)
     else:
-        raise AssertionError('an unseen pair must stop the build')
+        raise AssertionError('a field the record has never carried must stop the build')
 
 
 def test_known_keeps_a_pair_after_the_value_is_resolved_and_live_lets_it_go():

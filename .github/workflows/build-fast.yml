@@ -143,11 +143,27 @@ jobs:
         id: compile
         run: |
           cd src
+          set +e
           gradle :launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin --no-daemon --console=plain \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/compile.log
+          code=${PIPESTATUS[0]}
+          # The compiler's own lines, on the run page: an error list that only exists in a log
+          # someone has to fetch is an error list nobody reads.
+          {
+            echo "## compile"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E '^e: ' /tmp/compile.log | sed 's|file:///home/runner/work/Madrid-Releases/Madrid-Releases/src/||' | head -60 || true
+            echo '```'
+            echo ""
+            echo "total errors: $(grep -cE '^e: ' /tmp/compile.log || true)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
 
       # The one test on this path: the real MainActivity, its real lifecycle, its real
       # composition, and a capture of what it drew. If startup throws, this throws.

@@ -4266,7 +4266,7 @@ def annotate_score_source_state(rows):
     return counts
 
 
-GOALS_STATES = ('recorded', 'not_recorded', 'zero_zero', 'missing')
+GOALS_STATES = ('recorded', 'not_recorded', 'zero_zero', 'missing', 'incomplete')
 # Owner 2026-12-15 12:12 Cairo (parent): a goal that did not count is not a goal, and an event that is not a goal at
 # all (a missed penalty) must not be counted against the score. Measured on the published files: the scorer lists
 # carry `goal`, `penalty_goal`, `own_goal` and `penalty_missed` - three entries of the last kind - and a count that
@@ -4292,6 +4292,24 @@ def load_filgoal_page_keys():
 
 
 MATCH_DETAILS_INDEX = os.path.join('match_details', 'index.json')
+
+
+def scoring_entries(entries):
+    """The entries that are goals. An entry whose `type` is a string this file does not count is not a goal.
+
+    2026-12-15 (owner via parent 12:12 Cairo): the scorer lists carry `penalty_missed` beside `goal`, `penalty_goal`
+    and `own_goal`, and a count that includes the missed one makes a list look longer than the score - which withheld
+    the whole list. An entry with no `type` at all is counted: absence of a type is not evidence that it is not a goal.
+    """
+    out = []
+    for e in entries or []:
+        if not isinstance(e, dict):
+            continue
+        kind = e.get('type')
+        if isinstance(kind, str) and kind.strip() and kind.strip() not in SCORING_GOAL_TYPES:
+            continue
+        out.append(e)
+    return out
 
 
 def the_documents_goal_list(doc):
@@ -4443,7 +4461,9 @@ def annotate_goals_state(rows, page_keys=None):
         # goals carried from the live tick. The score stays, the list is withheld with its own numbers, and what
         # was withheld is written on the row so nothing leaves the file unrecorded.
         _want = int(rec.get('score_home') or 0) + int(rec.get('score_away') or 0)
-        _got = len(sc.get('home') or []) + len(sc.get('away') or [])
+        # 2026-12-15 (owner via parent): a missed penalty in the list is not a goal, and counting it made the list
+        # look longer than the score, which withheld the whole list. Only entries that are goals are counted.
+        _got = len(scoring_entries(sc.get('home'))) + len(scoring_entries(sc.get('away')))
         # 2026-12-13 (parent 22:41): the same rule in both directions. The branch below handles a list SHORTER
         # than the score; a list LONGER than it was published as it stood. Measured on the served centre at 22:40
         # Cairo: 112 of the finished rows carried a list that did not add up to their score, and the short branch
@@ -4482,22 +4502,23 @@ def annotate_goals_state(rows, page_keys=None):
             # goal state lives: goals_state = incomplete plus goals_incomplete.{side} = {expected, found}.
             absent = dict(rec.get('absent') or {})
             absent.pop('goals', None)
-            _kept = {'home': list(sc.get('home') or []), 'away': list(sc.get('away') or [])}
+            # 2026-12-15 (parent 16:44 Cairo, rule 2 of the goal-list decision): a list that is there and short is
+            # published with what it has and a mark, instead of being withheld whole. Withholding it printed a score
+            # with nobody who scored it, which is the card the owner complains about, and it did that to 130 finished
+            # rows in the served centre. `goals_partial` says the list is not the whole story and `goals_missing`
+            # says by how much, per side, so a reader can print the names it has and say the rest are missing.
+            _kept = {'home': scoring_entries(sc.get('home')), 'away': scoring_entries(sc.get('away'))}
+            _missing = {}
             for _side in ('home', 'away'):
                 _exp = int(rec.get('score_' + _side) or 0)
-                _got = len(_kept[_side])
-                if _got == 0 and _exp > 0:
-                    # the side that is short is named on its own and its names are withheld; the side whose list
-                    # the score agrees with keeps its names. Clearing both would take a name the file has and
-                    # print nothing in its place, which is the card the owner complained about.
-                    absent['goals.' + _side] = ('goals_incomplete: the score says %d for this side and the list '
-                                                'holds %d' % (_exp, _got))
-                    _kept[_side] = []
+                _got_side = len(_kept[_side])
+                if _got_side < _exp:
+                    _missing[_side] = _exp - _got_side
             rec['absent'] = absent
-            rec['goals_state'] = 'incomplete'
-            rec['goals_withheld'] = {'score_total': _want,
-                                     'list_total': len(sc.get('home') or []) + len(sc.get('away') or []),
-                                     'reason': 'goals_incomplete'}
+            rec['goals_partial'] = True
+            rec['goals_missing'] = _missing
+            rec['goals_withheld'] = {'score_total': _want, 'list_total': _got,
+                                     'reason': 'goals_partial', 'missing': _missing}
             rec['scorers'] = _kept
             sc = rec['scorers']
             has_list = False
@@ -4517,6 +4538,9 @@ def annotate_goals_state(rows, page_keys=None):
             state = 'not_recorded'
         else:
             state = 'missing'
+        # a published list that is short is not `recorded`: the state says so, and `goals_partial` carries the mark
+        if rec.get('goals_partial'):
+            state = 'incomplete'
         rec['goals_state'] = state
         # 2026-12-15 12:12 Cairo (parent): absence without a reason is the complaint itself. Every finished row that
         # publishes no list says why in `goals_withheld.reason`, even when the reason is that no source stated one.

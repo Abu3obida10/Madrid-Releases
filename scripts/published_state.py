@@ -471,7 +471,11 @@ APP_VALUE_BRANCHES = {
     'state': ('appended_by_mirror',),
     'status': ('live', 'finished', 'postponed'),
     'scorers_state': ('parsed',),
-    'goals_state': ('recorded', 'not_recorded', 'zero_zero'),
+    # 2026-12-15 (parent 16:44 Cairo): the build publishes two more values than this list accepted - `missing`
+    # (a finished row whose list no source stated) and `incomplete` (a list that is there and short, published
+    # with `goals_partial`). A contract that does not carry what the writer writes counts the writer's own values
+    # as unknown, which is the same defect as a field nobody reads.
+    'goals_state': ('recorded', 'not_recorded', 'zero_zero', 'missing', 'incomplete'),
     'coverage': ('full',),
 }
 

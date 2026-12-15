@@ -326,32 +326,26 @@ because the count claims coverage that was never exercised. Not fixed - the fix 
 can build (a throwaway git repository, which both tests already construct for themselves) or the two tests moving to
 the fixture the gate does provide.
 
-## A gate that runs everything and passes over everything
+## A field named for "a match is live now" that can be five minutes old
 
-Recorded 2026-12-15 (parent 14:20 Cairo). Two workflows were measured on the same afternoon, and both had the same
-shape: a step that runs a suite, `continue-on-error: true` on it, and a later step that decides the run's colour.
+Recorded 2026-12-15 (parent 14:21 Cairo). `in_play` on `/debug` is computed in the worker's `tick`:
 
-In `Real-TV/.github/workflows/renders.yml` the whole non-render suite ran as `Run the rest of the suite` with
-`continue-on-error: true` (line 170 at `4f91ef41`), and the only step that could fail the job was `Fail the run when
-the harness failed`, gated on `steps.harness.outcome == 'failure'` (line 311) - the harness being the render classes,
-not this suite. So the rest of the suite ran, went red, and the run still went green. The step's own comment called it
-"the net that turns a broken change into a named failure"; it could not turn anything into a failure.
+    const __inPlay = Object.values(st.m||{}).filter(m => m && !m.off &&
+      ['LIVE','HT','1H','2H','ET','P'].includes(String(m.status365||m.status||'').toUpperCase())).length;
+    st.inPlayState = __inPlay;
+    st.inPlay = ((st.inPlayServedAt && (now - st.inPlayServedAt) < 300e3) ? st.inPlayServed : __inPlay);
 
-In `Madrid-Releases/.github/workflows/build-launcher-apk.yml` on `ci/launcher-apk`, the warming step carried
-`continue-on-error: true`. Warming fetches four Robolectric runtime jars. On run #101 the jars could not be fetched and
-the suite ran anyway: 635 of 660 failures were `Failed to fetch maven artifact org.robolectric:android-all-instrumented`,
-one download wearing 635 test names. The run was red for a reason that had nothing to do with the tree, and 25 real
-failures were buried under it.
+So the published number is the count taken from the **served document** while that reading is under five minutes old,
+and the live count only when it is older. Measured at 12:20:11Z: `in_play` 0 while `live_n` 1; twenty-four seconds
+later both were 1, because a match had kicked off in between. A reader who asks "is a match live right now" gets a
+value up to five minutes behind, and the same lag runs the other way: after the final whistle `in_play` can keep
+saying 1 for five minutes.
 
-The rule:
+The rule: a field whose name promises a fact and whose value lags is not a missing field, it is a field that lies. The
+name has to describe what is measured, not what is hoped for. `in_play` keeps its name and its value untouched (every
+reader of it is left working), and the live count is published beside it as `in_play_now` - one new field, no change
+in behaviour.
 
-> A gate that runs everything and passes over everything is a gate that tells people the tree is sound while it does
-> not know. `continue-on-error` on a suite step is not leniency - it is a declaration that the result does not matter.
-> If the result does not matter, remove the step. If it matters, let the step fail.
-
-The exception is a step whose failure must not cost something else that is more valuable, and where a later step
-names that failure explicitly: the render classes in `renders.yml` keep `continue-on-error` so the pictures are
-committed, and `Fail the run when the harness failed` fails the run by name. That is a decision with a reader. The
-two cases above had no reader.
-
-Fixed the same afternoon, in `ci-gate-outcomes`: the suite keeps `continue-on-error` and gains `id: suite`, and a final step reads `suite.outcome` and `harness.outcome` and fails the run. The failure is named by a reader, which is the exception this section describes.
+`live_n` is not the same defect: it counts two words (LIVE, HT) and requires a read inside the hour, which is a
+different question from `in_play`'s six words. The two disagreeing is design, not error; the five-minute lag is the
+error.

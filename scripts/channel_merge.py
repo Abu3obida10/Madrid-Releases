@@ -2163,6 +2163,11 @@ def platform_placeholders(prev_platform, rows):
     return out
 
 
+def platform_values_fold(value):
+    """A platform value compared as a value: case, spacing and punctuation folded, so a respelling is not a loss."""
+    return re.sub(r'[^0-9a-z\u0600-\u06ff]+', '', str(value or '').casefold())
+
+
 def platforms_not_carried(rows, prev_platform):
     """The previous file's platformed broadcasts this run does not carry, named.
 
@@ -2188,20 +2193,46 @@ def platforms_not_carried(rows, prev_platform):
             if b.get('channel_ledger_name'):
                 present.add((mk, ('name', norm(b['channel_ledger_name']))))
                 present.add((None, ('name', norm(b['channel_ledger_name']))))
+    # 2026-12-15 (parent): one word for three different things stopped a lane for 12.7 hours on five rows with
+    # nothing wrong with them. A value that was never on THIS row, a value whose channel is still on the row under
+    # another spelling, and a value that really went are three verdicts, and only the third is a loss:
+    #   absent    the value came from the match-independent key - this row never carried it, so this run cannot lose
+    #             it. Measured: three 2026-12-13 rows carried no platform at all before the build and were reported
+    #             as losing `StarZ Play`.
+    #   respelled the row still carries the same platform value, folded - the channel's name changed spelling, the
+    #             value did not go anywhere. Measured: `Starzplay Sport 1` -> `StarZPlay` on two rows.
+    #   lost      the row carries the value nowhere, and it did before. Only this one blocks.
+    # A guard that says LOST without telling those apart stops a lane on nothing, and teaches people to skip red.
     matches_now = {r.get('match_key') for r in rows}
-    missing = []
+    values_now = {}
+    for r in rows:
+        mk = r.get('match_key')
+        for b in r.get('broadcasts') or []:
+            if b.get('platform'):
+                values_now.setdefault(mk, set()).add(platform_values_fold(b['platform']))
+        for b in r.get('pairs') or []:
+            if b.get('platform'):
+                values_now.setdefault(mk, set()).add(platform_values_fold(b['platform']))
+    missing, absent, respelled = [], [], []
     for k, was in prev_platform.items():
         if not was:
             continue
         if placeholder_values.not_a_placeholder(was) is None:
             continue  # a placeholder is not a value this list is about; platform_placeholders() counts it
         mk, ident = k
-        if k in present:
+        if mk is None:
+            absent.append({'identity': '%s:%s' % (ident[0], ident[1]), 'platform': was})
             continue
-        if (None, ident) in present:
+        if k in present or (None, ident) in present:
+            continue
+        if platform_values_fold(was) in values_now.get(mk, set()):
+            respelled.append({'match_key': mk, 'identity': '%s:%s' % (ident[0], ident[1]), 'platform': was})
             continue
         missing.append({'match_key': mk, 'identity': '%s:%s' % (ident[0], ident[1]),
-                        'platform': was, 'match_left': mk not in matches_now})
+                        'platform': was, 'match_left': mk not in matches_now,
+                        'verdict': 'lost'})
+    missing_absent = {'absent': absent, 'respelled': respelled}
+    platforms_not_carried.last_verdicts = missing_absent
     return missing
 
 
@@ -2690,6 +2721,13 @@ def main():
           '(value floor %s: %s on the file this run replaces, less %d the rules dropped and %d on fixtures that '
           'left the centre; this run %d on the same basis, terrestrial rows excluded)'
           % (entries, value, null, 'none' if floor is None else floor, prev_value, _dropped, _left_value, comparable))
+    # 2026-12-15 (parent): the three verdicts print on every run, not only when the guard refuses - a number a reader
+    # only sees on a red run is a number nobody can trend.
+    _missing_now = platforms_not_carried(file_rows, prev_platform)
+    _verdicts_now = getattr(platforms_not_carried, 'last_verdicts', {}) or {}
+    print('platform verdicts: %d lost | %d absent (never on this row) | %d respelled (value still on the row)'
+          % (len([x for x in _missing_now if not x['match_left']]),
+             len(_verdicts_now.get('absent') or []), len(_verdicts_now.get('respelled') or [])))
     refusal = platform_refusal(entries, value, null, floor, comparable)
     if refusal:
         # 2026-12-14 (parent): a refusal that cannot name its rows cannot be fixed. The rows are printed before the
@@ -2697,9 +2735,16 @@ def main():
         _missing = platforms_not_carried(file_rows, prev_platform)
         _left = [x for x in _missing if x['match_left']]
         _lost = [x for x in _missing if not x['match_left']]
-        if _missing:
-            print('platform values this run does not carry: %d (%d whose match left the centre, %d on a match this '
-                  'run still carries)' % (len(_missing), len(_left), len(_lost)))
+        _verdicts = getattr(platforms_not_carried, 'last_verdicts', {}) or {}
+        _absent, _respelled = _verdicts.get('absent') or [], _verdicts.get('respelled') or []
+        if _missing or _absent or _respelled:
+            print('platform verdicts: %d lost (blocks) | %d absent (this row never carried it) | %d respelled (the '
+                  'value is still on the row under another spelling) | %d whose match left the centre'
+                  % (len(_lost), len(_absent), len(_respelled), len(_left)))
+            for x in _absent[:10]:
+                print('  ABSENT   %s platform=%s' % (x['identity'], x['platform']))
+            for x in _respelled[:10]:
+                print('  RESPELLED %s %s platform=%s' % (x['match_key'], x['identity'], x['platform']))
             for x in _missing[:25]:
                 print('  %s %s %s platform=%s' % ('MATCH-LEFT' if x['match_left'] else 'LOST',
                                                   x['match_key'], x['identity'], x['platform']))
@@ -2816,6 +2861,10 @@ def main():
     print('duplicate channel rows dropped before the write: %d | %s'
           % (len(_dupes), ', '.join('%s=%s' % (x['channel_id'], x['dropped_channel']) for x in _dupes[:5]) or 'none'))
     log['duplicate_rows_dropped'] = {'count': len(_dupes), 'rows': _dupes}
+    # 2026-12-15 (parent): `checked_at` has no writer here and rides along inside the file, reading hours behind the
+    # file it sits in. `last_read_at` is the one time this file states, so the second field is removed at the writer
+    # rather than left for a reader to trust.
+    doc.pop('checked_at', None)
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',

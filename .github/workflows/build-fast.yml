@@ -278,6 +278,34 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
+      - name: the channel matcher tests
+        id: channeltests
+        # Reported, never gating: the same rule the frame steps follow.
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*ChannelMatchTest' --tests '*WatchIndexTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/channeltests.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the channel matcher tests"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "ChannelMatchTest|WatchIndexTest|PASSED|FAILED|AssertionError|^e: " /tmp/channeltests.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
       - name: the frame this build drew
         if: always()
         uses: actions/upload-artifact@v4

@@ -306,6 +306,34 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
+      - name: the match detail frames
+        id: matchframes
+        # Reported, never gating, like the other frame steps.
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*MatchDetailBlocksFramesTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/matchframes.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the match detail frames"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "MatchDetailBlocksFramesTest|HARNESS screenshot|FAILED|AssertionError" /tmp/matchframes.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
       - name: the frame this build drew
         if: always()
         uses: actions/upload-artifact@v4

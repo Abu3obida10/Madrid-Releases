@@ -180,6 +180,16 @@ jobs:
       # The test guards the output, never the past: build, then test, then commit.
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores
+      # Owner 2026-12-15 (parent 15:18 Cairo): the measurement already existed and nothing failed on it. `/debug`
+      # carried `lane_ages` with `match_center.json` at `LATE` (1.7 h against a 1 h ceiling) for the whole hour the
+      # lane's own runs were being refused, and the run page said nothing about it. The guard reads the worker's own
+      # clock, not this runner's, and only this lane's file is fatal - another lane being late is printed as a warning,
+      # because this run cannot fix `match_scorers.json` or `news.json`. The cache-buster is not optional: `/debug` is
+      # edge-cached, and a guard reading the cache stays green on a stale copy.
+      - name: The worker's own clock says this lane is not late
+        if: always()
+        run: python3 scripts/centre_lane_is_not_late.py --url "https://madrid-live.mostafahassan1582000.workers.dev/debug?cb=$RANDOM$RANDOM"
+
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         # Parent 2026-12-13: this step hung for two hours with the job's own `timeout-minutes: 15` never firing,
         # which is what a silently dead runner looks like. A step timeout does not prevent that death; it turns it

@@ -64,4 +64,11 @@ def in_window(row, now_utc, window_min):
     age = kickoff_age_min(row, now_utc)
     if age is None:
         return False
+    # 2026-12-15 (parent 22:57 Cairo): a kickoff that has not happened yet is not inside this window. `age` is
+    # NEGATIVE for a future fixture, and `age < window_min` was true for every one of them - so the guard kept every
+    # future row, and refused a build that re-keyed one. The docstring above already said a row that has not started
+    # is not this rule's business; the code now says it too. A row that has started and is inside the window is
+    # unchanged, and a row past it still leaves.
+    if age < 0:
+        return False
     return age < window_min

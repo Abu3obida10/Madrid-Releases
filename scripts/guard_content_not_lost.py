@@ -115,6 +115,65 @@ def keys_of_text(text):
     return {ln.strip() for ln in (text or '').splitlines() if len(ln.strip()) >= 40}
 
 
+def _reversed_key(key):
+    """`date|time|ys:A|ys:B` -> `date|time|ys:B|ys:A`, or None when the key carries no two ys ids to swap."""
+    parts = str(key).split('|')
+    if len(parts) != 4 or not parts[2].startswith('ys:') or not parts[3].startswith('ys:'):
+        return None
+    return '|'.join([parts[0], parts[1], parts[3], parts[2]])
+
+
+def _raw_key(identity):
+    """The fixture key itself, without the `match_key=` the row identity carries."""
+    s = str(identity)
+    return s.split('=', 1)[1] if s.startswith('match_key=') else s
+
+
+def _local_key_for(candidate, local_rows):
+    """The key this file carries for `candidate`, in either the bare or the `match_key=` form."""
+    if candidate in local_rows:
+        return candidate
+    prefixed = 'match_key=%s' % candidate
+    return prefixed if prefixed in local_rows else None
+
+
+def rekey_target(key, base_row, local_rows):
+    """The key this fixture now carries, or None when it really did leave.
+
+    2026-12-15 (parent 22:57 Cairo): `2026-12-20|16:00|ys:102049|ys:101745` was refused for 20 hours and the lane
+    that feeds the scorers screen sat still. The fixture never left: `match_live` corrected its orientation, the
+    builder keyed it `ys:101745|ys:102049`, and the base row had been carrying that very key in `legacy_keys` since
+    it was first written. The guard compared `match_key` alone, so a row that changed its NAME read as a row that
+    was LOST - and the file stayed frozen to protect a key nobody needed.
+
+    A missing key is a re-key, and not a loss, when the fixture is in this commit under another name:
+      1. the key the base row itself already lists in `legacy_keys`;
+      2. the same two ys ids in the other order;
+      3. a local row that lists this key in its own `legacy_keys` (a merge carrying the old name forward).
+    Nothing else is guessed at: a key with no such evidence stays a loss and is named.
+    """
+    raw = _raw_key(key)
+    hit = _local_key_for(raw, local_rows)
+    if hit:
+        return hit
+    legacy = (base_row or {}).get('legacy_keys') if isinstance(base_row, dict) else None
+    if isinstance(legacy, list):
+        for candidate in legacy:
+            hit = _local_key_for(candidate, local_rows)
+            if hit:
+                return hit
+    rev = _reversed_key(raw)
+    if rev:
+        hit = _local_key_for(rev, local_rows)
+        if hit:
+            return hit
+    for new_identity, row in local_rows.items():
+        mine = row.get('legacy_keys') if isinstance(row, dict) else None
+        if isinstance(mine, list) and raw in mine:
+            return new_identity
+    return None
+
+
 def compare(path, base_text, local_text):
     """{kind, missing, removed_rows} - what this commit drops from one file."""
     out = {'path': path, 'kind': None, 'missing': [], 'counts': {}}
@@ -143,10 +202,23 @@ def compare(path, base_text, local_text):
         if bkey and lkey:
             out['kind'] = 'rows:%s' % bkey
             gone = [k for k in brows if k not in lrows]
-            out['missing'] = sorted(gone)
-            out['counts'] = {'base_rows': len(brows), 'local_rows': len(lrows), 'missing_rows': len(gone)}
+            # 2026-12-15 (parent 22:57 Cairo): a key that changed name is not a key that left. Ask every missing
+            # key whether its fixture is still in this commit under a name the base row already knows, and keep
+            # the two apart in the counts so a reader sees `rekeyed_rows` next to `missing_rows`.
+            rekeyed = {}
+            still = []
+            for k in gone:
+                new_key = rekey_target(k, brows.get(k), lrows)
+                if new_key:
+                    rekeyed[_raw_key(k)] = _raw_key(new_key)
+                else:
+                    still.append(k)
+            out['rekeyed'] = rekeyed
+            out['missing'] = sorted(still)
+            out['counts'] = {'base_rows': len(brows), 'local_rows': len(lrows),
+                             'missing_rows': len(still), 'rekeyed_rows': len(rekeyed)}
             # the row as the base carries it, so the allowance can ask whether it PROVES it left
-            out['base_rows'] = {k: brows[k] for k in gone}
+            out['base_rows'] = {k: brows[k] for k in still}
             return out
         if isinstance(base_doc, dict) and isinstance(local_doc, dict):
             out['kind'] = 'keys'
@@ -162,12 +234,16 @@ def compare(path, base_text, local_text):
     return out
 
 
-def _write_allowed(allowed_here):
-    """Record the rows this guard let through, so a permitted loss is a number a reader can find later."""
+def _write_allowed(allowed_here, rekeyed_here=()):
+    """Record the rows this guard let through, so a permitted loss is a number a reader can find later.
+
+    `rekeyed` is a separate list from `allowed` on purpose: a row that changed name was never at risk, and mixing
+    the two would make a file that keeps its rows look like a file that is dropping them.
+    """
     try:
         os.makedirs(os.path.dirname(ALLOWED_LOG), exist_ok=True)
         doc = {'schema': 'content-guard-allowed/1', 'run_at': __import__('datetime').datetime.utcnow()
-               .strftime('%Y-%m-%dT%H:%M:%SZ'), 'allowed': allowed_here}
+               .strftime('%Y-%m-%dT%H:%M:%SZ'), 'allowed': allowed_here, 'rekeyed': list(rekeyed_here)}
         with open(ALLOWED_LOG, 'w', encoding='utf-8') as fh:
             json.dump(doc, fh, ensure_ascii=False, indent=1, sort_keys=True)
             fh.write('\n')
@@ -227,6 +303,7 @@ def main():
 
     refused = []
     allowed_here = []
+    rekeyed_here = []
     for line in names.stdout.splitlines():
         parts = line.split('\t')
         if len(parts) < 2:
@@ -242,6 +319,8 @@ def main():
         if not base_text:
             continue
         res = compare(path, base_text, local_text)
+        if res.get('rekeyed'):
+            rekeyed_here.append({'path': path, 'rows': dict(res['rekeyed'])})
         if res['missing']:
             allowance = ROW_LEFT_ALLOWANCE.get(os.path.basename(path))
             # a file that lost EVERY row is a build that produced nothing, not a window that moved on
@@ -269,8 +348,15 @@ def main():
         for x in allowed_here:
             print('  %s: %d (%s) - %s'
                   % (x['path'], len(x['rows']), x['measured'], ', '.join(x['rows'][:12])))
-        if not a.no_record:
-            _write_allowed(allowed_here)
+    if rekeyed_here:
+        print('content guard: %d key(s) changed name rather than leaving - the fixture is in this commit under a key '
+              'the base row already lists in legacy_keys, or under the same two ys ids in the other order:'
+              % sum(len(x['rows']) for x in rekeyed_here))
+        for x in rekeyed_here:
+            for old_key, new_key in sorted(x['rows'].items()):
+                print('  %s: %s -> %s' % (x['path'], old_key, new_key))
+    if (allowed_here or rekeyed_here) and not a.no_record:
+        _write_allowed(allowed_here, rekeyed_here)
 
     if not refused:
         print('content guard: no content origin/main carries is missing from this commit (compared against %s at %s)'

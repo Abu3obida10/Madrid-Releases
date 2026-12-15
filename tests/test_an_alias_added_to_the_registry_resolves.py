@@ -91,6 +91,55 @@ class TheUndo(unittest.TestCase):
         self.assertEqual(json.dumps(d, sort_keys=True), before)
 
 
+class TheLanePatch(unittest.TestCase):
+    def ops(self):
+        return [
+            {'kind': 'set_fields', 'channel_id': 'alkassone', 'changes': [
+                {'field': 'aliases_ar', 'from': [], 'to': ['Al Kass One']},
+                {'field': 'aliases_raw_match', 'from': None, 'to': ['Al Kass One']}]},
+            {'kind': 'set_fields', 'channel_id': 'alkassone', 'changes': [
+                {'field': 'aliases_ar', 'from': ['Al Kass One'], 'to': ['Al Kass One', 'قنوات الكأس']}]},
+        ]
+
+    def test_the_ops_apply_in_order_and_the_index_resolves_every_one_of_them(self):
+        d = doc()
+        report = alias_script.apply_set_fields(d, self.ops())
+        row = d['channels'][0]
+        self.assertEqual(row['aliases_ar'], ['Al Kass One', 'قنوات الكأس'])
+        self.assertEqual(row['aliases_raw_match'], ['Al Kass One'])
+        self.assertEqual(d['name_index'][nk.key('قنوات الكأس')], 'alkassone')
+        self.assertEqual(report['changed'], 2)
+
+    def test_replaying_the_sequence_lands_on_the_same_document(self):
+        # the ops are a sequence over the same field, not a set: a replay writes the intermediate value back and
+        # then the final one again. What must hold is that the document ends where the first run left it.
+        d = doc()
+        alias_script.apply_set_fields(d, self.ops())
+        first = json.dumps(d['channels'][0], sort_keys=True)
+        alias_script.apply_set_fields(d, self.ops())
+        self.assertEqual(json.dumps(d['channels'][0], sort_keys=True), first)
+
+    def test_a_from_that_no_longer_matches_is_reported_and_the_value_still_lands(self):
+        d = doc()
+        d['channels'][0]['aliases_ar'] = ['Something Else']
+        report = alias_script.apply_set_fields(d, self.ops())
+        self.assertEqual(len(report['from_did_not_match']), 1)
+        self.assertEqual(report['from_did_not_match'][0]['found'], ['Something Else'])
+        self.assertEqual(d['channels'][0]['aliases_ar'], ['Al Kass One', 'قنوات الكأس'])
+
+    def test_an_id_the_file_does_not_carry_raises_and_writes_nothing(self):
+        d = doc()
+        before = json.dumps(d, sort_keys=True)
+        with self.assertRaises(KeyError):
+            alias_script.apply_set_fields(d, [{'kind': 'set_fields', 'channel_id': 'nope',
+                                               'changes': [{'field': 'aliases_ar', 'to': []}]}])
+        self.assertEqual(json.dumps(d, sort_keys=True), before)
+
+    def test_an_unknown_op_kind_raises(self):
+        with self.assertRaises(ValueError):
+            alias_script.apply_set_fields(doc(), [{'kind': 'delete_row', 'channel_id': 'alkassone'}])
+
+
 class ThePublishedRegistry(unittest.TestCase):
     def test_the_card_spelling_resolves_to_the_channel_that_carries_the_lines(self):
         with open(os.path.join(ROOT, 'channels_frequencies.json'), encoding='utf-8') as f:

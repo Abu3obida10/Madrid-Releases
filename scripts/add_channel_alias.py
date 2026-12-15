@@ -78,6 +78,45 @@ def remove(doc, channel_id, alias):
             'aliases_ar': kept, 'resolves_to': _resolves(doc, alias)}
 
 
+def apply_set_fields(doc, ops):
+    """Set-only corrections from a `channel-registry-patch/1` op list (`kind: set_fields`).
+
+    The channels lane prepares a patch as data and has no way to push it, so the ops are applied here, by the one
+    script that writes a spelling onto a row. Each change states the field and the value it must end at (`to`), not
+    a delta: a `to` applied twice leaves the file where one application left it, and a row the file does not carry
+    raises instead of being skipped. `from` is the lane's record of the state it wrote against: a difference is
+    reported, never enforced.
+    """
+    rows = doc.get('channels') or []
+    by_id = {str(c.get('channel_id') or '').strip(): c for c in rows}
+    notes, drift, changed = [], [], 0
+    for op in ops or []:
+        kind = str(op.get('kind') or 'set_fields')
+        if kind != 'set_fields':
+            raise ValueError('unknown op kind %r' % kind)
+        cid = str(op.get('channel_id') or '').strip()
+        row = by_id.get(cid)
+        if row is None:
+            raise KeyError('the registry carries no row with channel_id %r' % cid)
+        for change in op.get('changes') or []:
+            field = str(change.get('field') or '').strip()
+            if not field:
+                raise ValueError('%s: a change with no field' % cid)
+            before = row.get(field)
+            if change.get('from') is not None and before != change.get('from'):
+                drift.append({'channel_id': cid, 'field': field,
+                              'the_patch_wrote_against': change.get('from'), 'found': before})
+            if before != change.get('to'):
+                row[field] = change.get('to')
+                changed += 1
+                notes.append('%s %s: set' % (cid, field))
+    normalize.apply(doc)
+    return {'changed': changed, 'notes': notes, 'from_did_not_match': drift,
+            'names': (doc.get('counts') or {}).get('names'),
+            'name_keys': (doc.get('counts') or {}).get('name_keys'),
+            'groups': (doc.get('counts') or {}).get('name_groups_with_more_than_one_spelling')}
+
+
 def _resolves(doc, name):
     by_key, _conflicts = nk.index(doc.get('channels') or [])
     return by_key.get(nk.key(name))
@@ -85,8 +124,9 @@ def _resolves(doc, name):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--channel', required=True, help='the channel_id the spelling belongs to')
-    ap.add_argument('--alias', required=True, help='the spelling to add or remove, as the source prints it')
+    ap.add_argument('--channel', help='the channel_id the spelling belongs to')
+    ap.add_argument('--alias', help='the spelling to add or remove, as the source prints it')
+    ap.add_argument('--patch', help='a channel-registry-patch/1 file whose set_fields ops are applied in order')
     ap.add_argument('--remove', action='store_true', help='take the spelling off the row instead of adding it')
     ap.add_argument('--file', default=DEFAULT_FILE)
     ap.add_argument('--write', action='store_true')
@@ -94,7 +134,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     with open(a.file, encoding='utf-8') as f:
         doc = json.load(f)
-    report = remove(doc, a.channel, a.alias) if a.remove else add(doc, a.channel, a.alias)
+    if a.patch:
+        with open(a.patch, encoding='utf-8') as f:
+            report = apply_set_fields(doc, (json.load(f) or {}).get('ops'))
+    elif a.channel and a.alias:
+        report = remove(doc, a.channel, a.alias) if a.remove else add(doc, a.channel, a.alias)
+    else:
+        raise SystemExit('either --patch, or --channel with --alias')
     if a.write:
         import feed_stamp  # noqa: PLC0415
         changed, stamp = feed_stamp.save_feed(a.file, doc)
@@ -102,7 +148,12 @@ def main(argv=None):
     if a.json:
         print(json.dumps(report, ensure_ascii=False, indent=1))
     else:
-        if a.remove:
+        if a.patch:
+            print('changed %(changed)d field(s) | names %(names)s | name_keys %(name_keys)s | groups %(groups)s'
+                  % report)
+            if report['from_did_not_match']:
+                print('from did not match on %d change(s)' % len(report['from_did_not_match']))
+        elif a.remove:
             print('%s: %r -> %s (resolves to %s)'
                   % (report['channel_id'], report['alias'],
                      'removed' if report['removed'] else 'was not on the row', report['resolves_to']))

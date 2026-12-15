@@ -52,6 +52,23 @@ jobs:
           echo "src commit: $(git rev-parse HEAD)"
           git log -1 --format='%s'
 
+      # One number for the whole run. The release apk's manifest carries it, and so must
+      # BuildConfig: the debug build the harness runs had no -PardaVersionCode, so
+      # BuildConfig.VERSION_CODE was the 545 fallback in build.gradle while the apk said 650 -
+      # the boot frame's stamp read "build 545", and the in-app updater compared the served
+      # versionCode against 545 and drew the update banner on an apk that was already newest.
+      # Same tree, two numbers, and the smaller one was the one the screen used.
+      - name: the versionCode for this run
+        id: code
+        run: |
+          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
+          base=$((545 + GITHUB_RUN_NUMBER))
+          if [ "$base" -gt "$published" ]; then code=$base; else code=$((published + 1)); fi
+          echo "published=$published base=$base -> versionCode $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "ARDA_VERSION_CODE=$code" >> "$GITHUB_ENV"
+
       # Seconds here, twenty minutes there: a Compose symbol with no import and a named
       # argument passed twice are both visible in the text. It does not prove the tree
       # compiles - the compile step below does that - but it costs nothing to ask.
@@ -127,6 +144,7 @@ jobs:
         run: |
           cd src
           gradle :launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin --no-daemon --console=plain \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
@@ -139,6 +157,7 @@ jobs:
           cd src
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*BootSmokeTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
@@ -160,14 +179,10 @@ jobs:
         run: |
           set -o pipefail
           cd src
-          # GITHUB_RUN_NUMBER is per workflow, and this workflow is new: 545 + it is 546 on the
-          # first run, which is below the 649 already on the television. The updater only offers a
-          # strictly higher versionCode, so the published number is the floor, never the counter.
-          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
-          base=$((545 + GITHUB_RUN_NUMBER))
-          if [ "$base" -gt "$published" ]; then code=$base; else code=$((published + 1)); fi
-          echo "published=$published base=$base -> versionCode for this build: $code"
+          # The same number the compile and the harness were given: one value for the run, so
+          # the apk's manifest, BuildConfig and the update check cannot disagree.
+          code="$ARDA_VERSION_CODE"
+          echo "versionCode for this build: $code"
           gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
             -PardaVersionCode=$code \
             -Dorg.gradle.internal.repository.max.retries=5 \

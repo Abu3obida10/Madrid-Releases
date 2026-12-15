@@ -28,10 +28,6 @@ jobs:
   fast:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # The frame stamp reads this. A frame stamped "tree unknown" is not evidence:
-      # nobody can tell which tree it came from, so the stamp may as well be absent.
-      TREE_SHA: ${{ github.sha }}
     steps:
       - name: which ref of Real-TV
         uses: actions/checkout@v4
@@ -197,6 +193,8 @@ jobs:
         continue-on-error: true
         run: |
           cd src
+          # The stamp must name the launcher tree this frame came from, not the CI commit.
+          export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*TvPlayerFrameTest' \
@@ -230,6 +228,7 @@ jobs:
         continue-on-error: true
         run: |
           cd src
+          export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*MatchChannelsScreenFrameTest' \
@@ -258,6 +257,7 @@ jobs:
         continue-on-error: true
         run: |
           cd src
+          export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*PlayerRoutesFrameTest*' \

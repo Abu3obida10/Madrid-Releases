@@ -56,6 +56,12 @@ ROW_LEFT_ALLOWANCE = {
 # shape that changes; a list can be read and argued with.
 WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channel_ys_layer.json')
 
+# 2026-12-16 (parent 00:22 Cairo): a third kind. A log is not content a reader is shown - it is a record of what a
+# run did - so a key leaving it is allowed. It is not allowed SILENTLY: the key is named in the guard's own output and
+# in health/content_guard_allowed.json, because `file_moved` leaving is itself information. A guard that lets a log
+# lose a line without saying which line has stopped keeping a record and started losing one.
+LOG_FILES = ('channel_merge_log.json',)
+
 ALLOWED_LOG = os.path.join('health', 'content_guard_allowed.json')
 
 
@@ -352,6 +358,12 @@ def main():
             # 2026-12-16 (parent 00:21 Cairo): a match that has started has left the window, and leaving it is not a
             # loss. A match that has not started, or whose kickoff cannot be read, is still a loss and still stops
             # the push - the same refusal the guard made on the future row it was written for.
+            if os.path.basename(path) in LOG_FILES:
+                allowed_here.append({'path': path, 'kind': 'log', 'rows': list(res['missing']), 'ceiling': None,
+                                     'measured': 'log: a record of what a run did, not content a reader is shown',
+                                     'why': 'a key left a log file; it is named here and in health/ so the line that '
+                                            'went is a number a reader can find, not a silence'})
+                continue
             if os.path.basename(path) in WINDOW_SCOPED and res['counts'].get('local_rows') != 0:
                 base_rows = res.get('base_rows') or {}
                 gone = [k for k in res['missing']
@@ -386,8 +398,9 @@ def main():
         print('content guard: %d row(s) left a file because the row proves the fixture is over, which is not a loss:'
               % sum(len(x['rows']) for x in allowed_here))
         for x in allowed_here:
-            print('  %s: %d (%s) - %s'
-                  % (x['path'], len(x['rows']), x['measured'], ', '.join(x['rows'][:12])))
+            print('  %s: %d (%s) - %s%s'
+                  % (x['path'], len(x['rows']), x['measured'], ', '.join(x['rows'][:12]),
+                     '  [log line left: %s]' % ', '.join(x['rows'][:12]) if x.get('kind') == 'log' else ''))
     if rekeyed_here:
         print('content guard: %d key(s) changed name rather than leaving - the fixture is in this commit under a key '
               'the base row already lists in legacy_keys, or under the same two ys ids in the other order:'

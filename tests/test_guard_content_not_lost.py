@@ -131,3 +131,23 @@ class AWindowScopedFileIsNotAnAccumulatingFile(unittest.TestCase):
         self.assertEqual(1, out.returncode, out.stdout + out.stderr)
         self.assertIn('2027-01-07|20:00|ys:10260|ys:10261', out.stdout)
         self.assertIn('REFUSED', out.stdout)
+
+    def test_a_log_line_that_goes_is_allowed_and_named(self):
+        """A log is a record of what a run did, not content a reader is shown - so a line may leave it.
+
+        It may not leave silently: `file_moved` going is itself information, and a guard that lets a log lose a line
+        without saying which line has stopped keeping a record and started losing one.
+        """
+        with open(os.path.join(self.tmp, 'channel_merge_log.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'file_moved': {'why': 'a'}, 'kept': {'why': 'b'}}, fh)
+        git(self.tmp, 'add', '-A')
+        git(self.tmp, 'commit', '-q', '-m', 'base')
+        base = git(self.tmp, 'rev-parse', 'HEAD').stdout.strip()
+        with open(os.path.join(self.tmp, 'channel_merge_log.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'kept': {'why': 'b'}}, fh)
+        git(self.tmp, 'add', '-A')
+        git(self.tmp, 'commit', '-q', '-m', 'hourly refresh')
+        out = self.run_guard(base)
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
+        self.assertIn('channel_merge_log.json', out.stdout)
+        self.assertIn('file_moved', out.stdout, 'the log line that left was not named')

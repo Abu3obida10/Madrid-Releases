@@ -9763,20 +9763,41 @@ def _ts(value):
 STATUS_AGE_FIELDS = ('channel_state_read_at', 'read_at_utc', 'score_read_at_utc')
 
 
+# 2026-12-15 (parent 17:17 Cairo): a row that says `live` was being stamped from the FIRST field that carried any
+# time, so an old `channel_state_read_at` won over a fresh `read_at_utc` and the served centre carried a live row with
+# `status_as_of` 38 hours old and `updated_at` null while the tick had read it seconds earlier (measured on
+# 2026-12-15|14:50|ys:101911|ys:101919 and 2026-12-15|15:00|ys:178268|ys:316504: centre minute 16 and 5 against tick
+# minute 24 and 13, both stamped 2026-12-14T00:52:43Z). A live row is stamped by the read that produced it, on every
+# read - not by whichever field happened to be first in a tuple.
+LIVE_STATUSES = ('live', 'in_play', 'ht', '1h', '2h', 'et', 'p')
+
+
 def stamp_status_age(rows):
-    """`status_as_of` on every row, from the read that stated the status, plus the reason when there is none."""
+    """`status_as_of` on every row, from the NEWEST read that stated the status, plus the reason when there is none.
+
+    A row whose status is live also takes `updated_at` from that same read, so the pair that a reader uses to judge
+    freshness cannot disagree with each other or with the minute the row carries.
+    """
     stamped = absent = 0
     for rec in rows or []:
         if not isinstance(rec, dict):
             continue
+        best = None
         for field in STATUS_AGE_FIELDS:
             value = rec.get(field)
             if isinstance(value, str) and value.strip():
-                rec['status_as_of'] = value
-                rec['status_as_of_source'] = field
-                rec.pop('status_as_of_absent', None)
-                stamped += 1
-                break
+                got = _ts(value)
+                if best is None or (got is not None and (best[0] is None or got > best[0])):
+                    best = (got, value, field)
+        if best is not None:
+            rec['status_as_of'] = best[1]
+            rec['status_as_of_source'] = best[2]
+            rec.pop('status_as_of_absent', None)
+            if str(rec.get('status') or '').strip().lower() in LIVE_STATUSES:
+                prev = _ts(rec.get('updated_at') or '')
+                if prev is None or best[0] is None or best[0] > prev:
+                    rec['updated_at'] = best[1]
+            stamped += 1
         else:
             rec['status_as_of'] = None
             rec['status_as_of_absent'] = (

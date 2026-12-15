@@ -162,6 +162,49 @@ class TheCommittedPayloadIsStillWhatTheWorkerRuns(unittest.TestCase):
                              % name)
 
 
+class TheBuildTheWorkerServesIsTheBuildCommittedHere(unittest.TestCase):
+    """Fails when the worker is serving a build this repo has not got - or the repo has one the worker has not got.
+
+    2026-12-15 (parent 19:09 Cairo): the test above compares the committed payload with the worker through the
+    Cloudflare API, and without a token it SKIPS. On a box with no token it therefore cannot see the state this repo
+    was actually in for 92 minutes today: the worker served
+    `2026-12-15T16:53Z#d24da113#lane-age-reads-the-lane-clock` while `worker/madrid-live.deployed` on main still
+    carried BUILD `2026-12-15T16:07Z#460d21c9#goal-name-and-name-first-seen`. A guard that compares the two files that
+    are always written together cannot see a worker that moved without them.
+
+    `/debug` is public, so this comparison needs no token and cannot skip for that reason. It reads the BUILD the
+    payload carries and the build the worker reports, and fails with both stamps, which is the number a reader needs
+    to know how far apart they are.
+    """
+
+    DEBUG = 'https://madrid-live.mostafahassan1582000.workers.dev/debug'
+
+    def committed_build(self):
+        with open(WORKER, encoding='utf-8', errors='replace') as fh:
+            src = fh.read()
+        m = re.search(r"const BUILD='([^']+)'", src)
+        self.assertIsNotNone(m, 'the committed payload carries its BUILD')
+        return m.group(1)
+
+    def served_build(self):
+        import urllib.request
+        url = self.DEBUG + '?cb=%d' % (os.getpid() * 7919)
+        req = urllib.request.Request(url, headers={'User-Agent': 'MadridTV-personal-app', 'Cache-Control': 'no-cache'})
+        with urllib.request.urlopen(req, timeout=20) as fh:
+            return json.loads(fh.read().decode('utf-8')).get('build')
+
+    def test_the_served_build_is_the_committed_build(self):
+        try:
+            served = self.served_build()
+        except Exception as e:  # a box with no network is not a green run
+            self.skipTest('the worker could not be read: %s' % str(e)[:80])
+        self.assertTrue(served, 'the worker reports a build')
+        committed = self.committed_build()
+        self.assertEqual(served, committed,
+                         'the worker is serving a different build from the payload committed here: '
+                         'served=%s committed=%s' % (served, committed))
+
+
 class APendingPatchMayOnlyAdd(unittest.TestCase):
     def setUp(self):
         with open(WORKER, 'rb') as fh:

@@ -89,19 +89,20 @@ def parse_stamp(value):
 
 
 def check(entry, now):
-    """(ok, line): one verdict per file, in the words a reader needs to act on."""
+    """(ok, line, rec): one verdict per file, in the words a reader needs to act on, plus the same
+    verdict as a record so a caller can publish it instead of only printing it."""
     path = entry['file']
     full = path if os.path.isabs(path) else os.path.join(ROOT, path)
     label = os.path.basename(path)
     if not os.path.exists(full):
-        return False, '%-38s MISSING   %s' % (label, full)
+        return False, '%-38s MISSING   %s' % (label, full), {'file': path, 'decision': 'missing'}
     try:
         doc = json.load(open(full, encoding='utf-8'))
     except Exception as exc:  # noqa: BLE001 - an unreadable file is a failure with a reason
-        return False, '%-38s UNREADABLE %s' % (label, exc)
+        return False, '%-38s UNREADABLE %s' % (label, exc), {'file': path, 'decision': 'unreadable'}
     schema = entry.get('schema')
     if schema is not None and doc.get('schema') != schema:
-        return False, '%-38s WRONG SCHEMA %r (expected %r)  %s' % (label, doc.get('schema'), schema, path)
+        return False, '%-38s WRONG SCHEMA %r (expected %r)  %s' % (label, doc.get('schema'), schema, path), {'file': path, 'decision': 'wrong_schema'}
     # 2026-12-14 (parent 06:35 EET): a file whose content can be rewritten without a read is not fresh because its
     # content stamp moved. channels_frequencies.json was rewritten by the audit pass at 03:03:13Z while the KingOfSat
     # read behind it was 2026-12-13T10:46:48Z, and this guard passed on the audit stamp - 18 hours of a lane that had
@@ -129,18 +130,41 @@ def check(entry, now):
         stamp = parse_stamp(raw)
     if stamp is None:
         return False, '%-38s NO STAMP   no readable last_read_at and key %r is %r - freshness that cannot be read cannot be proven' % (
-            label, entry.get('key'), raw)
+            label, entry.get('key'), raw), {'file': path, 'decision': 'no_stamp'}
     age_h = (now - stamp).total_seconds() / 3600.0
     if (stamp - now).total_seconds() > FUTURE_TOLERANCE_S:
         return False, '%-38s FUTURE     stamp %s is ahead of now %s' % (
-            label, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), now.strftime('%Y-%m-%dT%H:%M:%SZ'))
+            label, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), now.strftime('%Y-%m-%dT%H:%M:%SZ')), {'file': path, 'decision': 'future'}
     limit = entry.get('max_age_h')
+    rec = {'file': path, 'measured_on': measured_on, 'stamp': stamp.strftime('%Y-%m-%dT%H:%M:%SZ'),
+           'age_h': round(age_h, 2), 'limit_h': limit, 'input_stale': False, 'decision': 'fresh'}
     if limit is not None and age_h > limit:
+        rec['input_stale'] = True
+        rec['decision'] = 'input_stale'
         return False, '%-38s STALE      %.1f h old (limit %.0f h)  stamp %s  measured on %s  %s' % (
-            label, age_h, limit, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), measured_on, path)
+            label, age_h, limit, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), measured_on, path), rec
     return True, '%-38s fresh      %.1f h old (limit %s h)  stamp %s  measured on %s%s' % (
         label, age_h, limit if limit is not None else '-', stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), measured_on,
-        '' if measured_on == 'last_read_at' else ' (this file carries no read stamp)')
+        '' if measured_on == 'last_read_at' else ' (this file carries no read stamp)'), rec
+
+
+# 2026-12-15 (parent 14:00 Cairo): two stamps on one file must move together. `generated_at_utc` moving while
+# `last_read_at` stands still is a writer that rebuilt without reading, and a build that reads it publishes a number
+# from a read that did not happen. This is a WRITE fault, not old data, so it stays fatal even under --record-stale.
+STAMP_PAIR_GAP_H = 0.25
+
+
+def stamp_pair_fault(doc, now):
+    """(fault, gap_h): a file that carries both stamps must not rebuild on a read it never made."""
+    gen = parse_stamp(read_key(doc, 'generated_at_utc'))
+    read = parse_stamp(read_key(doc, 'last_read_at'))
+    if gen is None or read is None:
+        return None, None
+    gap_h = (gen - read).total_seconds() / 3600.0
+    if gap_h > STAMP_PAIR_GAP_H:
+        return 'generated_at_utc %s is %.2f h ahead of last_read_at %s - a rebuild without a read' % (
+            gen.strftime('%Y-%m-%dT%H:%M:%SZ'), gap_h, read.strftime('%Y-%m-%dT%H:%M:%SZ')), gap_h
+    return None, gap_h
 
 
 def main(argv=None):
@@ -151,6 +175,10 @@ def main(argv=None):
     ap.add_argument('--max-age-h', type=float)
     ap.add_argument('--schema')
     ap.add_argument('--now')
+    ap.add_argument('--record-stale', action='store_true',
+                    help='a stale INPUT is a recorded verdict, not a refusal: the lane that produces its own '
+                         'inputs can never rebuild if its own outputs block it. Write faults stay fatal.')
+    ap.add_argument('--json-out', help='write the per-input verdicts here so a lane can publish them')
     args = ap.parse_args(argv)
 
     if args.file:
@@ -167,15 +195,44 @@ def main(argv=None):
         return 1
 
     bad = []
+    records = []
     for entry in entries:
-        ok, line = check(entry, now)
+        ok, line, rec = check(entry, now)
+        # the pair rule runs on any file that carries both stamps, whatever its age says
+        full = entry['file'] if os.path.isabs(entry['file']) else os.path.join(ROOT, entry['file'])
+        try:
+            doc = json.load(open(full, encoding='utf-8'))
+        except Exception:  # noqa: BLE001 - already reported by check()
+            doc = None
+        if doc is not None:
+            fault, gap_h = stamp_pair_fault(doc, now)
+            rec['stamp_pair_gap_h'] = round(gap_h, 3) if gap_h is not None else None
+            if fault:
+                ok = False
+                line = '%-38s STAMP PAIR %s' % (os.path.basename(entry['file']), fault)
+                rec['decision'] = 'stamp_pair'
+        if not ok and rec.get('decision') == 'input_stale' and args.record_stale:
+            rec['decision'] = 'input_stale_recorded'
+            line = line + '  [recorded: the lane builds and says so]'
+            ok = True
         print(line)
+        records.append(rec)
         if not ok:
             bad.append(line)
+    summary = {'generated_at': (now.strftime('%Y-%m-%dT%H:%M:%SZ')), 'record_stale': bool(args.record_stale),
+               'inputs': records, 'input_stale_n': sum(1 for r in records if r.get('input_stale')),
+               'refused_n': len(bad), 'rule': 'a stale input is data getting old; a write fault is a fault. '
+               '--record-stale records the first and still refuses the second.'}
+    if args.json_out:
+        os.makedirs(os.path.dirname(args.json_out) or '.', exist_ok=True)
+        with open(args.json_out, 'w', encoding='utf-8') as f:
+            json.dump(summary, f, ensure_ascii=False, indent=1)
     if bad:
         print('REFUSED: %d file(s) a build may not read from. A build that reads an old file publishes an old '
               'number, and nothing downstream can tell the difference.' % len(bad))
         return 1
+    if summary['input_stale_n']:
+        print('RECORDED: %d stale input(s); the build may run and must publish input_stale.' % summary['input_stale_n'])
     return 0
 
 

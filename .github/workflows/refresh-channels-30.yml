@@ -193,6 +193,50 @@ jobs:
           echo "::error::CHANNELS LANE: the guard refused to publish from a stale channel layer - the counter below says how stale"
           python3 scripts/lane_counters.py --max-hours 12
           exit 1
+      - name: The frequency feed the layer reads
+        # 2026-12-15 (parent 14:00 Cairo): pipeline/channels_freq_feed.json stood at 34.5 h while the layer read it
+        # every cycle. build_upcoming.py writes it, and no workflow ran build_upcoming.py at all - the step lived in
+        # pipeline/channels_lane/PIPELINE.md:53 as something a person does by hand. A file the lane reads is the
+        # lane's to produce: it is built here, in the run that commits, and the guard below refuses an unreadable
+        # one, one with no matches, or one with no stamp - a feed with no stamp is worse than an old one because
+        # nothing downstream can tell how old it is. Measured 2026-12-15: one second, no network, rc=0.
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/feed
+          for f in match_center.json channels_frequencies.json match_channels.json; do
+            cp -f "$f" "/tmp/feed/$f"
+          done
+          for f in livefeed.json kof_transponders.json; do
+            [ -f "$f" ] && cp -f "$f" "/tmp/feed/$f" || true
+          done
+          # both write paths are env-overridable: a runner has no /downloads, and a step that dies creating one is a
+          # step that failed for a reason that has nothing to do with the feed
+          export FEED_OUT="${RUNNER_TEMP}/channels_freq_feed.json"
+          export FEED_STATE="${RUNNER_TEMP}/channel_reads.json"
+          [ -f pipeline/feed/channel_reads.json ] && cp -f pipeline/feed/channel_reads.json "$FEED_STATE" || true
+          if ! python3 pipeline/channels_lane/code/build_upcoming.py; then
+            echo "::error::build_upcoming.py failed; the layer would read a feed this run did not build"
+            exit 1
+          fi
+          python3 - <<'PYEOF'
+          import json, os, shutil, sys
+          src, dst = os.environ['FEED_OUT'], 'pipeline/channels_freq_feed.json'
+          try:
+              doc = json.load(open(src, encoding='utf-8'))
+          except Exception as exc:                      # noqa: BLE001
+              print('::error::build_upcoming.py produced no readable feed: %s' % exc); sys.exit(1)
+          if not doc.get('matches'):
+              print('::error::the frequency feed carries no matches'); sys.exit(1)
+          if not doc.get('generated_at_utc'):
+              print('::error::the frequency feed carries no generated_at_utc - an input with no stamp cannot be '
+                    'proven fresh or proven stale'); sys.exit(1)
+          shutil.copyfile(src, dst)
+          print('frequency feed: %d matches, generated_at_utc %s, %d bytes'
+                % (len(doc['matches']), doc['generated_at_utc'], os.path.getsize(dst)))
+          PYEOF
+          # the safety net: with the feed rebuilt, anything still stale is recorded and published, never a refusal -
+          # a lane whose own outputs block it can never rebuild. Write faults still stop the run.
+          python3 scripts/assert_content_age.py --record-stale --json-out pipeline/input_freshness.json
       - name: Channel id gate
         # Owner 2026-12-07: the gate runs on the file the build just produced, before anything is committed, so a
         # channel_id outside the registry or a name carrying two ids that disagree is named before it reaches a

@@ -1,8 +1,11 @@
 import json,re,unicodedata,datetime,os
 MC='/tmp/feed/match_center.json'; REG='/tmp/feed/channels_frequencies.json'
-LF='/tmp/feed/livefeed.json'; STATE='/downloads/pipeline/feed/channel_reads.json'
+LF='/tmp/feed/livefeed.json'; STATE=os.environ.get('FEED_STATE','/downloads/pipeline/feed/channel_reads.json')
 KOF='/tmp/feed/kof_transponders.json'
-OUT='/downloads/channels_freq_feed.json'
+# 2026-12-15 (parent 14:00 Cairo): this script runs in the lane now, not by hand on a box that happens to have
+# /downloads. Both write paths are overridable so a runner can keep them inside the workspace: an absolute path a
+# runner cannot create is a step that fails for a reason that has nothing to do with the data.
+OUT=os.environ.get('FEED_OUT','/downloads/channels_freq_feed.json')
 def now(): return datetime.datetime.now(datetime.timezone.utc)
 def pk(s): return datetime.datetime.fromisoformat(s.replace('Z','+00:00'))
 UESC=re.compile(r'\\u([0-9a-fA-F]{4})')

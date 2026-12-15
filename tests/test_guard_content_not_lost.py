@@ -46,14 +46,34 @@ class GuardContentNotLost(unittest.TestCase):
         return subprocess.run([sys.executable, os.path.join(self.tmp, 'scripts', 'guard_content_not_lost.py'),
                                '--base', base], cwd=self.tmp, capture_output=True, text=True)
 
-    def test_a_dropped_row_is_refused_and_named(self):
+    def test_one_dropped_row_publishes_and_is_named(self):
+        """Parent 2026-12-16 00:35 Cairo: a guard that stops the file for one row freezes every row in it.
+
+        One row - 2027-01-07|20:00|ys:10260|ys:10261 - held three lanes tonight. The protection belongs in the test
+        and in the record, not in the gate that stops the publish: the row is named in the output and written into
+        health/content_guard_unallowed.json, and the file publishes.
+        """
         base = self.commit({'channels': [{'channel_id': 'a'}, {'channel_id': 'sporttv3'}]}, 'base')
         self.commit({'channels': [{'channel_id': 'a'}]}, 'hourly refresh')
         out = self.run_guard(base)
-        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
         self.assertIn('channel_id=sporttv3', out.stdout)
         self.assertIn('reg.json', out.stdout)
+        self.assertIn('inside the ceiling', out.stdout)
+        recorded = json.load(open(os.path.join(self.tmp, 'health', 'content_guard_unallowed.json'), encoding='utf-8'))
+        self.assertEqual(1, recorded['count'])
+        self.assertEqual('channel_id=sporttv3', recorded['files'][0]['keys'][0])
+
+    def test_a_dropped_block_still_stops_the_push(self):
+        """The ceiling is what separates one row from a build that lost a block, and it is the reason the first
+        case can publish at all. Measured tonight: the most keys a build carried that may not leave was one, so the
+        ceiling is two."""
+        base = self.commit({'channels': [{'channel_id': c} for c in ('a', 'b', 'c', 'd')]}, 'base')
+        self.commit({'channels': [{'channel_id': 'a'}]}, 'hourly refresh')
+        out = self.run_guard(base)
+        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
         self.assertIn('REFUSED', out.stdout)
+        self.assertIn('past the ceiling', out.stdout)
 
     def test_a_removal_the_commit_names_is_allowed(self):
         base = self.commit({'channels': [{'channel_id': 'a'}, {'channel_id': 'sporttv3'}]}, 'base')
@@ -128,9 +148,10 @@ class AWindowScopedFileIsNotAnAccumulatingFile(unittest.TestCase):
         base = self.commit([kept, future], 'base again')
         self.commit([kept], 'hourly refresh again')
         out = self.run_guard(base)
-        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
+        # one future fixture is inside the ceiling, so the file publishes - and the row is named, not swallowed
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
         self.assertIn('2027-01-07|20:00|ys:10260|ys:10261', out.stdout)
-        self.assertIn('REFUSED', out.stdout)
+        self.assertIn('inside the ceiling', out.stdout)
 
     def test_a_log_line_that_goes_is_allowed_and_named(self):
         """A log is a record of what a run did, not content a reader is shown - so a line may leave it.

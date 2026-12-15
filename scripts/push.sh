@@ -282,6 +282,15 @@ while : ; do
     echo "refusing to push: this commit would remove content origin/main already carries (named above)" >&2
     exit 5
   fi
+  # 2026-12-16 (parent 00:35 Cairo): the guard records the keys it let through inside the ceiling in
+  # health/content_guard_unallowed.json, and it runs AFTER the lane made its commit - so the record can never ride
+  # that commit unless it is added here. Left untracked it would be a dirty tree for the next run's
+  # assert_nothing_written_is_left_unstaged.py, which is the same shape as the refusal record that failed run #86.
+  if [ -f health/content_guard_unallowed.json ] && ! git diff --quiet -- health/content_guard_unallowed.json 2>/dev/null; then
+    git add health/content_guard_unallowed.json
+    git -c user.name="$(git config user.name || echo madrid-bot)" -c user.email="$(git config user.email || echo bot@invalid)" \
+        commit -q --amend --no-edit && echo "push: carried health/content_guard_unallowed.json in the commit" >&2
+  fi
   if bash -c "$PUSH_CMD"; then
     exit 0
   fi

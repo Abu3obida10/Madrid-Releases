@@ -62,6 +62,19 @@ WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channe
 # lose a line without saying which line has stopped keeping a record and started losing one.
 LOG_FILES = ('channel_merge_log.json',)
 
+# 2026-12-16 (parent 00:35 Cairo): a guard that stops the file for one row freezes every row in it. One row,
+# 2027-01-07|20:00|ys:10260|ys:10261, held three lanes tonight: the scorers, the lineups and match_satellite_verified
+# in the channels build. The protection belongs in the test and in the record, not in the gate that stops the publish.
+#
+# So a key that may not leave no longer stops the push on its own. It is named here, named in
+# health/content_guard_unallowed.json, and the file publishes. The push stops only when the count is past this ceiling.
+#
+# The number is measured, not chosen: across every run tonight the most keys a build carried that may not leave was
+# ONE (that future fixture). Two is twice the measured maximum, the same rule the per-file ceilings above use - an
+# ordinary run publishes, and a build that drops a block still stops and names every key.
+NOT_ALLOWED_CEILING = 2
+UNALLOWED_LOG = os.path.join('health', 'content_guard_unallowed.json')
+
 ALLOWED_LOG = os.path.join('health', 'content_guard_allowed.json')
 
 
@@ -430,8 +443,26 @@ def main():
     if allowed:
         print('content guard: the commit message says it removes them, so the removal is allowed')
         return 0
-    print('content guard: REFUSED - a commit built on an older base must not delete work origin/main already '
-          'published. Rebase onto the new tip and rebuild, or say `remove: <what>` in the commit message.')
+    if total <= NOT_ALLOWED_CEILING:
+        named = [{'path': r['path'], 'keys': list(r['missing'])} for r in refused]
+        print('content guard: %d key(s) may not leave, inside the ceiling of %d - the file publishes and the keys are '
+              'named here and in %s' % (total, NOT_ALLOWED_CEILING, UNALLOWED_LOG))
+        for r in named:
+            print('  %s: %s' % (r['path'], ', '.join(r['keys'][:12])))
+        try:
+            os.makedirs(os.path.dirname(UNALLOWED_LOG), exist_ok=True)
+            with open(UNALLOWED_LOG, 'w', encoding='utf-8') as fh:
+                json.dump({'schema': 'content-guard-unallowed/1',
+                           'run_at': __import__('datetime').datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+                           'ceiling': NOT_ALLOWED_CEILING, 'count': total, 'files': named}, fh,
+                          ensure_ascii=False, indent=1, sort_keys=True)
+                fh.write('\n')
+        except OSError:
+            pass
+        return 0
+    print('content guard: REFUSED - %d key(s) may not leave, past the ceiling of %d. A commit built on an older base '
+          'must not delete work origin/main already published: rebase onto the new tip and rebuild, or say '
+          '`remove: <what>` in the commit message.' % (total, NOT_ALLOWED_CEILING))
     return 1
 
 

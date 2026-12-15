@@ -372,3 +372,22 @@ The rule:
 In practice, for this repository: a listing step fails with the command named when its output is empty, and names the
 missing file only when a lookup by object name says so. `build-launcher-apk.yml` runs
 `source shape - the files this build needs are in the tree` before the compiler sees the tree for exactly this reason.
+
+## The sha in an attachment's filename is not evidence of its contents
+
+Recorded 2026-12-15 (parent 14:34 Cairo). Three patches arrived in one afternoon whose filenames carried a sha that
+the file did not hash to: `arda-lineups-top-fields-8ac929e1` measured `0276d494`, `arda-clockonly-assets-ed99797d`
+measured `9eb07a59`, `alert-log-851ee35e` measured `9efd749a`, `names-lane-stamp-2893a9de` measured `70b0a632`.
+
+The suffix is written by the transport, not by the author: it is a hash of the blob that was moved. A filename
+therefore records what was sent, and the author's sha records what was written. When the two disagree, the file that
+arrived is not the file the author cut - and that is worth knowing before applying it, not after.
+
+The rule:
+
+> The sha in an attached file's name is not evidence of its contents. The only hash that counts is the one measured
+> on disk (`sha256sum`) or on the tree (`git hash-object`). Every patch is measured before it is applied, and its
+> number is stated.
+
+The same reading applies to an `index` line inside a patch: it is the pre-image blob, so it names the tree the patch
+was cut on. A blob that differs from the head means a different tree, not a broken patch.

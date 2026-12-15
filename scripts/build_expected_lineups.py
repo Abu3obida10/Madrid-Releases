@@ -1115,6 +1115,74 @@ def competition_counts(fixtures, unmapped):
     return dict(sorted(out.items()))
 
 
+ZERO_YIELD_MIN_FIXTURES = 2
+ZERO_YIELD_MIN_READS_EACH = 2
+ZERO_YIELD_REREAD_HOURS = 6
+
+
+def zero_yield_competitions(prev_fixtures):
+    """{competition: evidence} for a competition the source has never published an XI for.
+
+    Owner 2026-12-15 (parent 14:25 Cairo): «اعمل الحكم على مستوى المسابقة ... `zero_yield` تبقى قيمة معلنة في الملف
+    - مش صمت ... إعادة القراية مرة كل ٦ ساعات ... وأول ما مسابقة تطلع من `zero_yield` الحكم يتشال تلقائيًا.»
+
+    Measured the same hour on the published `expected_lineups.json`: 44 of the 70 `none` rows sit in five
+    competitions with no XI on any fixture (كأس ملك إسبانيا 16 · الدوري المصري 10 · كأس الكونفيدرالية 8 ·
+    دوري أبطال أفريقيا 8 · كأس السوبر السعودي 2), and the 365 page for a finished Egyptian-league match
+    (`gameId=4804782`, سموحة × الزمالك) answers with `lineups: []` - so one row's 159 reads could never have found a
+    sheet. The verdict is taken from the lane's own reads of the previous document, never from a guess, and it
+    disappears the moment one fixture of that competition carries an XI.
+    """
+    seen = {}
+    for f in prev_fixtures or []:
+        comp = str((f or {}).get('competition_ar') or '').strip()
+        if not comp:
+            continue
+        e = seen.setdefault(comp, {'fixtures': 0, 'with_xi': 0, 'reads': 0, 'min_reads': None, 'since': None})
+        e['fixtures'] += 1
+        if str(f.get('state')) in ('both', 'confirmed', 'one_side'):
+            e['with_xi'] += 1
+        try:
+            n = int(f.get('checks_without_xi') or 0)
+        except (TypeError, ValueError):
+            n = 0
+        e['reads'] += n
+        e['min_reads'] = n if e['min_reads'] is None else min(e['min_reads'], n)
+        s = f.get('checks_without_xi_since')
+        if isinstance(s, str) and s and (e['since'] is None or s < e['since']):
+            e['since'] = s
+    out = {}
+    for comp, e in seen.items():
+        if (e['with_xi'] == 0 and e['fixtures'] >= ZERO_YIELD_MIN_FIXTURES
+                and (e['min_reads'] or 0) >= ZERO_YIELD_MIN_READS_EACH):
+            out[comp] = {
+                'fixtures': e['fixtures'], 'with_xi': 0, 'reads': e['reads'],
+                'reads_each_at_least': e['min_reads'], 'since': e['since'],
+                'rule': 'every fixture of this competition was read at least %d times and none carried an XI'
+                        % ZERO_YIELD_MIN_READS_EACH,
+                'reread_every_hours': ZERO_YIELD_REREAD_HOURS,
+            }
+    return out
+
+
+def zero_yield_due(prev_row, now, hours=ZERO_YIELD_REREAD_HOURS):
+    """True when a fixture of a zero-yield competition is due its next look.
+
+    The six-hour clock is the whole point of the verdict: a source that publishes nothing for a competition is not
+    worth a page every cycle, and it is still worth one look every six hours so that the day it starts publishing is
+    the day we notice. A row with no readable `checked_at` is always due - the gate must not be the reason a page is
+    never read.
+    """
+    at = b365.parse_iso((prev_row or {}).get('checked_at'))
+    if not at:
+        return True
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=dt.timezone.utc)      # a naive stamp is UTC, which is what checked_at writes
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=dt.timezone.utc)
+    return (now - at) > dt.timedelta(hours=hours)
+
+
 def window_action(t, now, past_hours, keep_hours, days):
     """What the build does with one fixture: `read` it, `carry` the published row, or `skip` it.
 
@@ -1152,7 +1220,7 @@ def main():
     # match whose sheet was read kept it only if the next build happened to run inside those two hours.
     ap.add_argument('--keep-hours', type=int, default=24,
                     help='how long a published row stays after kickoff, carried as it was written (never re-read)')
-    ap.add_argument('--limit', type=int, default=200, help='hard cap on game pages fetched in one run')
+    ap.add_argument("--limit", type=int, default=200, help="hard cap on game PAGES fetched in one run - not a cap on fixtures; a fixture is a row and this number never removes one")
     ap.add_argument('--refresh', action='store_true')
     ap.add_argument('--stamp', default=None)
     a = ap.parse_args()
@@ -1164,6 +1232,13 @@ def main():
     except (OSError, ValueError):
         pass
     prev = {f.get('match_key'): f for f in (prev_doc.get('fixtures') or []) if f.get('match_key')}
+    # the verdict a competition carries into this build, taken from the reads the previous document records
+    zero_yield = zero_yield_competitions(prev_doc.get('fixtures') or [])
+    if zero_yield:
+        print('zero_yield: %d competition(s) the source has never published an XI for: %s'
+              % (len(zero_yield), ', '.join('%s (%d/%d read, %d reads)'
+                                            % (c, v['with_xi'], v['fixtures'], v['reads'])
+                                            for c, v in sorted(zero_yield.items()))))
     cross = {p.get('ys_id'): p.get('c365') for p in (load(a.crosswalk).get('pairs') or []) if p.get('ys_id')}
     aliases = unmapped_coverage.load_aliases()
 
@@ -1196,6 +1271,15 @@ def main():
             continue
         key = row.get('match_key')
         _prev = prev.get(key) or {}
+        # 2026-12-15 (parent 14:25 Cairo): a competition the source has never published an XI for is looked at once
+        # every six hours instead of every cycle. The row is carried with the read it already has, and it says why.
+        _comp = str(row.get('competition_ar') or '').strip()
+        if _comp in zero_yield and _prev and not zero_yield_due(_prev, now):
+            row_out = dict(_prev)
+            row_out['zero_yield'] = True
+            row_out['game_id_source'] = 'previous_build'
+            fixtures.append(row_out)
+            continue
         # Past the read window the row is carried exactly as it was published: same state, same sides, same
         # `checked_at`. Re-reading it would cost a page for a match whose sheet cannot change any more, and
         # re-stamping it would make an old read look like this cycle's.
@@ -1360,6 +1444,12 @@ def main():
         print('::error::lineups carried %d row(s) from the published file: %s (budget %d rows / %d hours)'
               % (len(CARRY['rows']), ', '.join(CARRY['rows']), CARRY_MAX_ROWS, CARRY_MAX_HOURS))
     waiting_counts = mark_waiting(fixtures, now, measured_competitions())
+    for _f in fixtures:
+        if str(_f.get('competition_ar') or '').strip() in zero_yield:
+            # the row says the source does not publish, instead of a bare `none` that reads as the lane's failure
+            _f['zero_yield'] = True
+        else:
+            _f.pop('zero_yield', None)
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]
     benches = [len(s.get('bench') or []) for s in sides]
@@ -1385,6 +1475,9 @@ def main():
             'read_zero': sum(1 for f in fixtures if f.get('state') == 'read_zero'),
             # of the `none` rows: how many are a wait and how many are not (waiting_why says why on each row)
             'none_waiting': waiting_counts,
+            # 2026-12-15 (parent 14:25 Cairo): a competition the source has never published an XI for, with the
+            # evidence it was judged on. A declared value, not silence.
+            'zero_yield': zero_yield,
             'sofascore': ss_summary,
             # a number per source, so "two sides came from the payload" is
             # readable in the file's own counts instead of only fixture by fixture.

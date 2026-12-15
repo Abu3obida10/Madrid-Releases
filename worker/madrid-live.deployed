@@ -1173,8 +1173,8 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T16:07Z#460d21c9#goal-name-and-name-first-seen';
-const BUILD_CODE='460d21c9';
+const BUILD='2026-12-15T16:53Z#d24da113#lane-age-reads-the-lane-clock';
+const BUILD_CODE='d24da113';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1478,7 +1478,7 @@ export class Hub{
         return {used:n,cap,rate_per_min:rate,mins_left_in_hour:Math.round(60-elMin),
           will_hit_at_utc:(n>=cap)?new Date(nowMs).toISOString():((rate>0&&eta<=__leftMin)?new Date(nowMs+eta*1000).toISOString():null)};})(),
       enq:(()=>{const q=this.st.enq||[];const o=q[0]&&q[0].q;return {length:q.length,oldest_age_s:o?Math.round((Date.now()-o)/1000):null};})(),
-      max_read_age_s:(()=>{let mx=null;const nw=Date.now();for(const r of (this.st.servedLive||[])){const t=r.read_at?Date.parse(r.read_at):NaN;if(!isFinite(t))continue;const age=Math.round((nw-t)/1000);if(mx===null||age>mx)mx=age;}return mx;})(),live_reads:(()=>{const nw=Date.now();return (this.st.servedLive||[]).map(r=>{const m=(this.st.m||{})[r.key]||{};const t=r.read_at?Date.parse(r.read_at):NaN;return {key:r.key,age_s:isFinite(t)?Math.round((nw-t)/1000):null,reads:(m.reads||[]).slice(-20)};});})(),in_play_state:this.st.inPlayState||0,in_play_served_at:this.st.inPlayServedAt?new Date(this.st.inPlayServedAt).toISOString():null,live_rows_stale_demoted:this.st.liveDemoted||0,fav_why:this.st.favWhy||null,fx_n:(this.st.fx||[]).length,fx_list:(this.st.fx||[]).slice(0,60).map(f=>({key:f.key,ko:f.ko?new Date(f.ko).toISOString():null,home:f.har||null,away:f.aar||null,comp:f.comp||null,dl:!!f.dl})),pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,skipped_by_deadline:{n:(this.st.skipByDl||0),last:(this.st.skipLast||null),by_step:(this.st.skipName||{})},tick_ms:{last:(this.st.tickTookMs==null?null:this.st.tickTookMs),avg:(this.st.tickMsN?Math.round(this.st.tickMsSum/this.st.tickMsN):null),n:(this.st.tickMsN||0)},tick_over_gap:(this.st.tickOverGap||0),req:this.st.req,budget:this.st.budget||null,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{disabled_reason:'egress_challenged',n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(),guard_blocks:await __guardBlocks(),
+      max_read_age_s:(()=>{let mx=null;const nw=Date.now();for(const r of (this.st.servedLive||[])){const t=r.read_at?Date.parse(r.read_at):NaN;if(!isFinite(t))continue;const age=Math.round((nw-t)/1000);if(mx===null||age>mx)mx=age;}return mx;})(),live_reads:(()=>{const nw=Date.now();return (this.st.servedLive||[]).map(r=>{const m=(this.st.m||{})[r.key]||{};const t=r.read_at?Date.parse(r.read_at):NaN;return {key:r.key,age_s:isFinite(t)?Math.round((nw-t)/1000):null,reads:(m.reads||[]).slice(-20)};});})(),in_play_state:this.st.inPlayState||0,in_play_served_at:this.st.inPlayServedAt?new Date(this.st.inPlayServedAt).toISOString():null,live_rows_stale_demoted:this.st.liveDemoted||0,fav_why:this.st.favWhy||null,fx_n:(this.st.fx||[]).length,fx_list:(this.st.fx||[]).slice(0,60).map(f=>({key:f.key,ko:f.ko?new Date(f.ko).toISOString():null,home:f.har||null,away:f.aar||null,comp:f.comp||null,dl:!!f.dl})),pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,skipped_by_deadline:{n:(this.st.skipByDl||0),last:(this.st.skipLast||null),by_step:(this.st.skipName||{})},tick_ms:{last:(this.st.tickTookMs==null?null:this.st.tickTookMs),avg:(this.st.tickMsN?Math.round(this.st.tickMsSum/this.st.tickMsN):null),n:(this.st.tickMsN||0)},tick_over_gap:(this.st.tickOverGap||0),req:this.st.req,budget:this.st.budget||null,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{disabled_reason:'egress_challenged',n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(this.st),guard_blocks:await __guardBlocks(),
 dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missing),plan:DSP_PLAN,state:(this.st.dsp||{})},lgs_read_utc:(this.st.lgsRead?new Date(this.st.lgsRead).toISOString():null),lgs_age_s:(this.st.lgsRead?Math.round((Date.now()-this.st.lgsRead)/1000):null),lgs_matches:(this.st.lgs&&this.st.lgs.matches)?Object.keys(this.st.lgs.matches).length:0,live_freshness:(()=>{try{
       // 2026-12-14 (parent 14:18 Cairo): one number for «how old is the freshest fact when the screen gets it». A goal
       // is stated by the source, the poll that first carries it stamps `first_seen_utc` on the event, and the route is
@@ -4026,26 +4026,64 @@ let __RA_CACHE = null, __RA_T = 0;
    its stamp only moves when its content moves, and a night with nothing live is not a stalled lane - `live_ticks`
    (15 minutes) is the liveness clock. A ceiling that cries wolf every night makes the red meaningless. */
 const __LANE_MAX_H = {"match_center.json": 1, "match_stats.json": 1, "match_live.json": 12, "match_channels.json": 1,
-  "match_scorers.json": 3, "news.json": 1, "live_ticks.json": 0.25, "channels_frequencies.json": 8};
+  "match_scorers.json": 3, "news.json": 1, "live_ticks.json": 0.25, "channels_frequencies.json": 8,
+  /* 2026-12-15 (parent 18:49 Cairo): the mirror is its own lane. live_ticks.json exists twice - the worker builds the
+     served one every few seconds, and a workflow copies it into the repo for history. Measuring the lane by the copy
+     made a lane that was writing every 3 s read LATE at 4.5 h because the mirror had not pushed since 12:16:40Z. */
+  "mirror:live_ticks.json": 0.5};
 const __LANE_FILES = Object.keys(__LANE_MAX_H);
 let __LA_CACHE = null, __LA_T = 0;
-async function __laneAges() {
+async function __laneAges(st) {
   const now = Date.now();
   if (__LA_CACHE && now - __LA_T < 120000) return Object.assign({}, __LA_CACHE, { cached: true });
   const out = {};
+  /* 2026-12-15 (parent 18:49 Cairo): a lane is measured on the artifact it is responsible for, on a GENERATION clock.
+     Three lanes were being judged on something else, and every one of them read LATE while its own work was current:
+       - live_ticks.json: this read the mirror's copy in the repo, so a lane the worker writes every 3 s read 4.5 h old
+         because the mirror had not pushed since 12:16:40Z. The worker knows the served clock without a fetch.
+       - match_live.json: aged from a root updated_at frozen since 12:18:57Z while every row inside it was read
+         seconds ago. The rows are the clock; the root field is not.
+       - news.json: aged from a content stamp, and that lane commits "no change" when the ticker has nothing new, so
+         a lane running green every 3 minutes read 4.9 h late. health/news_status.json.last_success_utc is the run.
+     A field that records a write is not a generation clock; where a file has both, the generation one is read first. */
+  let servedTicks = null;
+  try { servedTicks = mlSourceRead(st || {}).utc; } catch (e) { servedTicks = null; }
+  let newestRow = null;
+  try {
+    let mx = 0;
+    for (const r of ((st || {}).servedLive || [])) { const t = (r && r.read_at) ? Date.parse(r.read_at) : NaN; if (isFinite(t) && t > mx) mx = t; }
+    newestRow = mx ? new Date(mx).toISOString() : null;
+  } catch (e) { newestRow = null; }
+  const repoFile = async (name) => {
+    const r = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/" + name + "?t=" + Math.floor(now / 60000), { headers: __ghHeaders() });
+    if (!r.ok) return { error: "http_" + r.status };
+    return { doc: await r.json() };
+  };
   for (const name of __LANE_FILES) {
+    const max_h = __LANE_MAX_H[name];
     try {
-      const r = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/" + name + "?t=" + Math.floor(now / 60000), { headers: __ghHeaders() });
-      if (!r.ok) { out[name] = { error: "http_" + r.status }; continue; }
-      const d = await r.json();
-      const stamp = (d && (d.generated_utc || d.updated_at || d.generated_at)) || null;
+      let stamp = null, field = null, source = "repo", err = null;
+      if (name === "live_ticks.json") {
+        stamp = servedTicks; field = "served generated_utc"; source = "served";
+      } else if (name === "match_live.json") {
+        stamp = newestRow; field = "newest served row read_at"; source = "served";
+      } else if (name === "news.json") {
+        const h = await repoFile("health/news_status.json");
+        if (h.error) { err = h.error; } else { stamp = (h.doc && h.doc.last_success_utc) || null; }
+        field = "health/news_status.json last_success_utc"; source = "health";
+      } else {
+        const f = await repoFile(name.indexOf("mirror:") === 0 ? name.slice(7) : name);
+        if (f.error) { out[name] = { stamp_field: null, source: source, max_h: max_h, state: "LATE", error: f.error }; continue; }
+        const d = f.doc;
+        stamp = (d && (d.generated_utc || d.generated_at || d.updated_at)) || null;
+        field = stamp && d && d.generated_utc === stamp ? "generated_utc" : (stamp && d && d.generated_at === stamp ? "generated_at" : "updated_at");
+      }
       const at = stamp ? Date.parse(stamp) : NaN;
-      const max_h = __LANE_MAX_H[name];
       out[name] = isNaN(at)
-        ? { stamp: stamp || null, hours: null, max_h: max_h, state: "LATE", error: "no_stamp" }
+        ? { stamp: stamp || null, stamp_field: field, source: source, hours: null, max_h: max_h, state: "LATE", error: err || "no_stamp" }
         : (() => { const h = Math.round((now - at) / 36e5 * 10) / 10;
-            return { stamp: stamp, hours: h, max_h: max_h, state: h > max_h ? "LATE" : "ok" }; })();
-    } catch (e) { out[name] = { error: String((e && e.message) || e).slice(0, 60) }; }
+            return { stamp: stamp, stamp_field: field, source: source, hours: h, max_h: max_h, state: h > max_h ? "LATE" : "ok" }; })();
+    } catch (e) { out[name] = { stamp_field: null, source: null, max_h: max_h, state: "LATE", error: String((e && e.message) || e).slice(0, 60) }; }
   }
   __LA_CACHE = { at: new Date(now).toISOString(), lanes: out };
   __LA_T = now;

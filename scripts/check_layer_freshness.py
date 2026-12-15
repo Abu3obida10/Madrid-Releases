@@ -83,10 +83,22 @@ def check(layer_path, limits_path, now=None):
             root_age = '%.1f hours old' % ((now - root_at).total_seconds() / 3600.0)
         except ValueError:
             root_age = 'absent or unreadable'
+        # 2026-12-15 (parent 20:41 Cairo): `int(doc.get('rows_live') or 0)` turned a null into a zero, so a layer that
+        # said nothing about its live window read as "no live window" - a quiet night, and a pass. Absence is not
+        # zero: the number this gate is built on has to be stated. A null is refused with the fact it is missing, and
+        # a value that is not a count is refused too instead of being coerced to 0.
+        raw_live = doc.get('rows_live')
+        if raw_live is None:
+            return False, ('%s: rows_live is present and null - "no live window" and "nothing said about the live '
+                           'window" are not the same fact, and this gate cannot pass on the second one; the writer '
+                           'publishes a count (0 on a quiet night) or leaves the key out' % key)
+        if isinstance(raw_live, bool):
+            return False, ('%s: rows_live is %r, a boolean rather than a count' % (key, raw_live))
         try:
-            live_rows = int(doc.get('rows_live') or 0)
+            live_rows = int(raw_live)
         except (TypeError, ValueError):
-            live_rows = 0
+            return False, ('%s: rows_live is %r, which is not a count - a layer that cannot say how many rows are in '
+                           'its live window cannot be judged fresh' % (key, raw_live))
         if live_rows == 0:
             return True, ('%s: no live window (rows_live 0), so no row in it claims to be current; data_as_of %s, %s '
                           '- the root is printed, not judged' % (key, root or 'absent', root_age))

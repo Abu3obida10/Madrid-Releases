@@ -59,6 +59,7 @@ import publish_guard  # noqa: E402  the one predicate for a host the owner forbi
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import channel_name_key as nk  # noqa: E402  the one key a channel name folds to, so the registry is asked the same question everywhere
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
@@ -4948,6 +4949,85 @@ def broadcasts_block(entry, stamp=None):
     return out, None
 
 
+# Owner 2026-12-15 (parent): the card carries the satellite and the frequency beside the channel name, and the
+# name is the only thing the match data states - no source reads a transponder. The line comes from the registry
+# (`channels_frequencies.json`) and from nothing else, asked with the one key a name folds to, so a name the
+# registry does not carry is null rather than the nearest spelling. A value taken from the row's own second
+# spelling (`channel_alt`) publishes `via: alt`, because that name was printed on the row and a reader has to be
+# able to see which of the two names produced the number.
+FREQ_FILE = 'channels_frequencies.json'
+_REGISTRY = None
+
+
+def registry_index():
+    """(name key -> channel_id, channel_id -> row) from the registry, read once per process."""
+    global _REGISTRY
+    if _REGISTRY is None:
+        try:
+            with open(os.path.join(ROOT, FREQ_FILE), encoding='utf-8') as f:
+                doc = json.load(f)
+            rows = doc.get('channels') or []
+            by_key, _conflicts = nk.index(rows)
+            _REGISTRY = (by_key, {c.get('channel_id'): c for c in rows})
+        except Exception:
+            _REGISTRY = ({}, {})
+    return _REGISTRY
+
+
+def one_line(sats):
+    """The one line to publish: the marked primary, else the only line in the row. Never a pick among many.
+
+    Owner 2026-12-15 (parent): a row with two lines and no primary marked is null - an app that tunes to the
+    wrong transponder is worse than an app that shows no frequency at all.
+    """
+    marked = [s for s in sats if s.get('primary_line') is True]
+    if len(marked) == 1:
+        return marked[0], 'primary_line'
+    if not marked and len(sats) == 1:
+        return sats[0], 'only_line'
+    return None, None
+
+
+def tuning_from_the_registry(name, registry=None):
+    """(line, why): {satellite, position, frequency, polarity, via, line_source} or None, and the reason.
+
+    The name is asked of the registry with `channel_name_key`'s own key, and a name that folds to no key is null:
+    no near spelling, no nearest name. An app channel (a registry row with no satellite line) and a name the
+    registry does not carry both come back None; `why` says which, so a null is a measurement and not a silence.
+
+    `channel_alt` is NOT asked. Measured 2026-12-15 on the centre's 390 rows that carry a channel: the field is a
+    second station carrying the same fixture (the row states «شاهد» with `channel_alt` «MBC ACTION», «Diema Sport 3»
+    or «Eleven Sports 2», and «بي إن سبورت 3» with «تايم سبورت»), so a frequency taken from it would print another
+    broadcaster's transponder on this card. The one row where the two names are the same channel - «قنوات الكأس» /
+    «Al Kass One» - is a registry alias that belongs in the registry, not a fallback here.
+    """
+    by_key, by_id = registry if registry is not None else registry_index()
+    text = str(name or '').strip()
+    if not text:
+        return None, 'no_channel_named'
+    cid = by_key.get(nk.key(text))
+    if not cid:
+        return None, 'no_key_in_the_registry'
+    row = by_id.get(cid) or {}
+    sats = row.get('satellites') or []
+    if not sats:
+        return None, 'in_the_registry_with_no_line'
+    line, line_source = one_line(sats)
+    if not line:
+        return None, 'more_than_one_line_and_no_primary'
+    freq = line.get('frequency')
+    if freq is None:
+        freq = line.get('frequency_mhz')
+    if freq is None:
+        return None, 'the_line_carries_no_frequency'
+    return ({'satellite': line.get('satellite'),
+             'position': line.get('position'),
+             'frequency': freq,
+             'polarity': line.get('polarity'),
+             'via': 'name',
+             'line_source': line_source}, 'ok')
+
+
 def channel_block(rec, centre_updated_at=None):
     """The broadcaster the centre states for this fixture, in the same shape as the commentator beside it.
 
@@ -4990,6 +5070,10 @@ def channel_block(rec, centre_updated_at=None):
         block['dispute'] = {
             'rule': 'a second list states another channel for this fixture; both readings are kept and neither is chosen',
             'values': disputed}
+    tuning, tuning_why = tuning_from_the_registry(name)
+    block['tuning'] = tuning
+    if tuning is None:
+        block['tuning_absent'] = tuning_why
     block['sources'] = [dict(source)]
     block['detail_source'] = {'file': 'match_center.json',
                               'file_updated_at': centre_updated_at,

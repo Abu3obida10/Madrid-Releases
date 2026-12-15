@@ -35,6 +35,7 @@ set -euo pipefail
 #      checks writing into the tree. The push was never attempted and retrying the same build cannot clear it.
 #   3  the rebase onto origin/main failed and the tree was left as it was
 #   4  the caller must rebuild on the new tip (PUSH_NO_REBASE=1 and the rebase conflicted)
+#   5  this commit would remove content origin/main already carries (scripts/guard_content_not_lost.py)
 # Owner 2026-12-13 (parent 04:24): a lane printed "match table could not push after 6 attempts" for a suite refusal
 # that never reached a push, and the report read as a runner race. One row blocked the publish and the message said
 # the network did. Three paths, three messages.
@@ -272,6 +273,14 @@ while : ; do
       sed 's/^/  rebase: /' /tmp/push-rebase.err >&2 || true
       exit 3
     fi
+  fi
+  # 2026-12-15 (parent): a commit built on a base older than origin/main can remove work that is already published -
+  # `d8a9346b6` reverted a published registry patch and the run reported success. The push is the last place that can
+  # be caught, so every file this commit changes is compared with origin/main key by key first: a key that exists
+  # there and not here stops the push and is named, unless the commit message says it removes it (`remove: ...`).
+  if ! python3 scripts/guard_content_not_lost.py --base origin/main; then
+    echo "refusing to push: this commit would remove content origin/main already carries (named above)" >&2
+    exit 5
   fi
   if bash -c "$PUSH_CMD"; then
     exit 0

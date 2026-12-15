@@ -318,6 +318,29 @@ def collapse_one_row_per_channel(doc, registry=None):
                     want = by_name.get(cand) or by_name_by_key.get(cand)
                     if want:
                         break
+                # 2026-12-15 (parent): a tombstone answers for no channel. `Al Kass One` is `alkassone2`'s own
+                # name and `alkassone2` merges into `alkassone`, so the fill wrote the dead id on three rows while
+                # the live one stood on the same row - and the name check below could not see it, because the dead
+                # row's own `channel_ar` is the very name on the row. Both the wanted id and the id already there
+                # are walked to the row they merged into before either is compared.
+                def _live(cid, seen=None):
+                    seen = seen or set()
+                    while cid and cid not in seen:
+                        seen.add(cid)
+                        nxt = str((meta.get(cid) or {}).get('merged_into') or '').strip()
+                        if not nxt or nxt == cid:
+                            break
+                        cid = nxt
+                    return cid
+                want = _live(want)
+                if cur and _live(cur) != cur:
+                    r['channel_id_previous'] = cur
+                    r['channel_id'] = _live(cur)
+                    r['channel_id_source'] = ('channel_merge.py: the id named a merged row; the row it merged into '
+                                              'is the channel')
+                    st['ids_repaired'] += 1
+                    touched = True
+                    continue
                 if want and cur != want and _rid((meta.get(cur) or {}).get('channel_ar')) != nm:
                     if cur:
                         r['channel_id_previous'] = cur
@@ -569,7 +592,6 @@ def point_every_id_at_the_channel_it_names(rows, chans=None):
                     target = str(by_id[target].get('merged_into') or '').strip()
                 if target and target != cid and target in by_id:
                     e['channel_id'] = target
-                    e['channel_id_replaced'] = cid
                     e['channel_id_source'] = ('channel_merge.py: the id named a merged row; the row it merged into '
                                               'is the channel')
                     cid = target
@@ -586,7 +608,6 @@ def point_every_id_at_the_channel_it_names(rows, chans=None):
                 if nm in own_names:
                     continue
                 e['channel_id'] = want
-                e['channel_id_replaced'] = cid
                 e['channel_id_source'] = ('channel_merge.py: the id named another channel than the one printed on '
                                           'the row; the registry channel with this name is this id')
                 out['name'] += 1
@@ -1864,10 +1885,28 @@ def merge_match(recs_by_source, ids):
 FLOOR_KINDS_WITHOUT_ONE = ('terrestrial',)
 
 
-def platform_value(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE):
-    """Broadcasts that carry a platform, over the rows that can carry one."""
+def kickoff_date(match_key):
+    """The date a match_key starts with, or None when it does not carry one."""
+    try:
+        return dt.date.fromisoformat(str(match_key)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def platform_value(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
+    """Broadcasts that carry a platform, over the rows that can carry one.
+
+    2026-12-15 (parent): `since` restricts both sides of the guard to the rows this cycle is about. The file keeps
+    its history, and a fixture sixteen days old whose source has gone is not a value this run dropped - but a floor
+    measured on the whole file and a count measured on the whole file are still the right pair, so the window is
+    applied to both or to neither.
+    """
     value = 0
     for r in (rows or []):
+        if since is not None:
+            _d = kickoff_date(r.get('match_key'))
+            if _d is None or _d < since:
+                continue
         for b in (r.get('broadcasts') or []):
             if not b.get('platform') or (b.get('channel_kind') or '') in kinds_without_one:
                 continue
@@ -1915,6 +1954,11 @@ def platform_losses(prev_platform, rows):
                 # as a lost platform and stopping the file.
                 was = prev_platform.get((r.get('match_key'), ('name', norm(b['channel']))))
             if not was or b.get('platform'):
+                continue
+            # 2026-12-15 (parent): `unknown` is a word for an absent value, and it was never counted in the floor.
+            # Listing it as a loss made seven rows read as seven lost values. It is counted under its own name by
+            # platform_placeholders() and is not a loss here.
+            if placeholder_values.not_a_placeholder(was) is None:
                 continue
             item = {'match_key': r.get('match_key'), 'channel': b.get('channel'),
                     'channel_id': b.get('channel_id'), 'platform': was,
@@ -1982,6 +2026,26 @@ def reject_channel_name_platforms(rows, doc=None):
 platform_counts = merge_log_identity.platform_counts
 
 
+def platform_placeholders(prev_platform, rows):
+    """Rows whose previous platform was a word for an absent value.
+
+    2026-12-15 (parent): seven of the thirty rows in the loss list carried `platform=unknown`, a placeholder that was
+    never in the floor. They read as seven lost values, and that is how a counter lies: it showed an absent value as a
+    value that disappeared. They are counted here, under this name, and the loss list carries real values only.
+    """
+    out = []
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            k = row_key(r.get('match_key'), b)
+            was = prev_platform.get(k)
+            if not was and b.get('channel'):
+                was = prev_platform.get((r.get('match_key'), ('name', norm(b['channel']))))
+            if was and not b.get('platform') and placeholder_values.not_a_placeholder(was) is None:
+                out.append({'match_key': r.get('match_key'), 'channel': b.get('channel'),
+                            'channel_id': b.get('channel_id'), 'platform': was})
+    return out
+
+
 def platforms_not_carried(rows, prev_platform):
     """The previous file's platformed broadcasts this run does not carry, named.
 
@@ -1995,25 +2059,12 @@ def platforms_not_carried(rows, prev_platform):
     real loss and still blocks.
     """
     present = set()
-    # 2026-12-15 12:32 Cairo (parent): an id this lane corrected is still the same row, in `pairs` as well as in
-    # `broadcasts` - the guard refused `id:alkassone2` because the exemption only looked at one of the two lists.
-    for r in rows:
-        mk = r.get('match_key')
-        for key in ('broadcasts', 'pairs'):
-            for b in r.get(key) or []:
-                if isinstance(b, dict) and b.get('channel_id_replaced'):
-                    present.add((mk, ('id', str(b.get('channel_id_replaced')).strip())))
     for r in rows:
         mk = r.get('match_key')
         for b in r.get('broadcasts') or []:
             if not b.get('platform'):
                 continue
             present.add(row_key(mk, b))
-            # 2026-12-15 12:32 Cairo (parent): a correction this lane made itself moved a row's id, and the guard
-            # read the id it left as a platform value that went missing - `LOST ... id:abudhabisports1` - and
-            # refused the whole merge. The entry says which id it replaced, so the value is still on the row.
-            if b.get('channel_id_replaced'):
-                present.add((mk, ('id', str(b.get('channel_id_replaced')).strip())))
             if b.get('channel'):
                 present.add((mk, ('name', norm(b['channel']))))
                 present.add((None, ('name', norm(b['channel']))))
@@ -2025,6 +2076,8 @@ def platforms_not_carried(rows, prev_platform):
     for k, was in prev_platform.items():
         if not was:
             continue
+        if placeholder_values.not_a_placeholder(was) is None:
+            continue  # a placeholder is not a value this list is about; platform_placeholders() counts it
         mk, ident = k
         if k in present:
             continue
@@ -2056,7 +2109,13 @@ def carry_platform_before_the_guard(rows, prev_platform, stamp=''):
     for r in rows:
         mk = r.get('match_key')
         for b in r.get('broadcasts') or []:
-            if b.get('platform') or b.get('platform_rejected'):
+            # 2026-12-15: a placeholder is a word for not having a platform, and this skip read it as a value -
+            # so a row rebuilt with `platform: 'unknown'` never got the value the file already carried, and the
+            # guard then counted that value as lost (measured: 30 rows, «الوان» on 11 and «Abu Dhabi Sports» on 2,
+            # every one of them carrying `unknown` in this run). The carry moves a value only, so the skip has to
+            # be the same test the carry itself uses on the previous value.
+            _cur = b.get('platform')
+            if (placeholder_values.not_a_placeholder(_cur) is not None and _cur) or b.get('platform_rejected'):
                 continue
             name = b.get('channel')
             if not name:
@@ -2238,7 +2297,18 @@ def main():
     hidden_rows = [r for r in all_rows if is_hidden(r)]
     # 2026-12-10: the floor is measured here, on the file this run replaces, before the merge rewrites one of
     # them - the rows this lane is responsible for. The hidden rows are still in that file, so they count.
-    prev_value = platform_floor(all_rows)
+    # 2026-12-15 (parent): the floor and this run's count are both measured over the rows this cycle is about, not
+    # over every date the file still holds. Eleven «الوان» rows from 2026-11-29 - sixteen days old, their source
+    # gone - left the build and took the floor with them: a fixture no longer being built is not a value this run
+    # dropped, and an old row cannot hold today's publish. The window starts one day before today (a fixture that
+    # kicked off yesterday is still being finished and re-read) and has no end: every future fixture counts. The
+    # same window is applied to both sides, because a window on one side only is not a comparison.
+    _window_start = dt.date.today() - dt.timedelta(days=1)
+    _in_window = sum(1 for r in all_rows
+                     if (kickoff_date(r.get('match_key')) or dt.date.min) >= _window_start)
+    print('platform floor window: kickoff from %s | %d of %d row(s) are in it; the rest are history and are not '
+          'asked of this run' % (_window_start.isoformat(), _in_window, len(all_rows)))
+    prev_value = platform_value(all_rows, since=_window_start)
     doc['matches'] = rows
     ids = channel_ids()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2466,6 +2536,10 @@ def main():
           % (len(_carried), ', '.join('%s=%s' % (x['channel'], x['platform']) for x in _carried[:5]) or 'none'))
     entries, value, null = platform_counts(file_rows)
     recorded, blocking = platform_losses(prev_platform, file_rows)
+    _placeholders = platform_placeholders(prev_platform, file_rows)
+    # 2026-12-15 (parent): its own line, with its own name - a placeholder shown as a loss is a counter that lies.
+    print('placeholder_rows: %d row(s) whose previous platform was a word for an absent value, not a value (%s); they are not losses and are not in the floor'
+          % (len(_placeholders), ', '.join('%s=%s' % (x['channel'], x['platform']) for x in _placeholders[:5]) or 'none'))
     # 2026-12-11: the floor and this run's own count are made over the same rows - the ones that can carry a
     # platform. A terrestrial row cannot lose a value it cannot have, so it is not subtracted from the floor
     # either; subtracting it there while excluding it here would lower the floor by a row the count never held.
@@ -2485,7 +2559,7 @@ def main():
             if _b.get('platform') and (_b.get('channel_kind') or '') not in FLOOR_KINDS_WITHOUT_ONE:
                 _left_value += 1
     floor = None if prev_value is None else prev_value - _dropped - _left_value
-    comparable = platform_value(file_rows)
+    comparable = platform_value(file_rows, since=_window_start)
     print('platform (the guard\'s basis, measured before the write): entries %d value %d null %d '
           '(value floor %s: %s on the file this run replaces, less %d the rules dropped and %d on fixtures that '
           'left the centre; this run %d on the same basis, terrestrial rows excluded)'

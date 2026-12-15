@@ -647,6 +647,22 @@ def main(argv=None):
     for _row in new.get('channels') or []:
         for _line in _row.get('satellites') or []:
             _line['verified_in_round'] = _verified_in_round(_line)
+    # 2026-12-15 (parent): this lane rebuilds the registry every hour, and a rebuild that silently drops a channel is
+    # indistinguishable from a channel nobody added. Every channel the file carried before this run and does not carry
+    # after it is put back and marked, so the pass enriches the registry and never thins it. A channel that really
+    # should go needs a commit that says so, not a refresh that forgot it.
+    _kept = []
+    _now_ids = {c.get('channel_id') for c in new.get('channels') or []}
+    for _ch in ours.get('channels') or []:
+        if _ch.get('channel_id') and _ch['channel_id'] not in _now_ids:
+            _ch = json.loads(json.dumps(_ch))
+            _ch['source'] = 'kept_from_previous'
+            _ch['kept_reason'] = ('this run rebuilt the registry from the KingOfSat directory and did not emit this '
+                                  'channel; it is kept as it was rather than deleted by a refresh')
+            new.setdefault('channels', []).append(_ch)
+            _kept.append(_ch['channel_id'])
+    if _kept:
+        print('channels kept from the previous file: %d | %s' % (len(_kept), ', '.join(_kept[:10])))
     recount(new)
     freq_changed, freq_stamp = save_feed(FREQ, new, read_at=read_at)
     print('written %s (%s, %s) and annotated %s (%s, %s, with_two_sources=%d)' % (

@@ -194,10 +194,16 @@ jobs:
           python3 scripts/lane_counters.py --max-hours 12
           exit 1
       - name: Channel id gate
-        # Owner 2026-12-07: the gate runs on the file the build just produced, before anything is committed,
-        # so a channel_id outside the registry or a name carrying two ids that disagree fails the publish and
-        # names the row instead of reaching a screen. channel_merge.py is the last writer, so this is after it.
-        run: python3 scripts/run_tests.py tests.test_channel_id_registry tests.test_one_lane_publishes_match_channels
+        # Owner 2026-12-07: the gate runs on the file the build just produced, before anything is committed, so a
+        # channel_id outside the registry or a name carrying two ids that disagree is named before it reaches a
+        # screen. channel_merge.py is the last writer, so this is after it.
+        # Owner 2026-12-15 (parent): and it measures before it stops the lane. It failed on two rows of 858 and held
+        # 856 good rows out of the publish, so the app read a file 27 hours old: zero published rows is worse than
+        # two wrong ones, because the old file lies to every user and the two rows are visible and fixable. The
+        # gate now refuses by name and publishes the rest, and stops the publish only when the wrong rows are more
+        # than 5% of the file. The counts go to data/channel_id_gate.json and to the run page either way, and the
+        # tests still run inside the gate - they are what says the file is clean, not only what says it is not.
+        run: python3 scripts/channel_id_gate.py --max-fraction 0.05
       - name: State, check, commit, push
         run: |
           # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else.

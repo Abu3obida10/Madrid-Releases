@@ -50,6 +50,12 @@ DEFAULT_MANIFEST = [
     # stopped lane is a red light the same morning.
     {'file': 'channels_frequencies.json', 'key': 'generated_at', 'max_age_h': 3, 'schema': None},
     {'file': 'match_satellite_verified.json', 'key': 'generated_at', 'max_age_h': 6, 'schema': None},
+    # 2026-12-15 (parent): the layer every channel on a row is read from was not in this manifest at all, and its
+    # `updated` stamp moves without a read - at 22:54Z the file said it was fresh while the newest page behind it
+    # had been read at 08:03Z. It is measured on the newest `fetched_at` its rows hold, because that is the only
+    # clock that says a channel was read rather than only rewritten.
+    {'file': 'channel_ys_layer.json', 'key': 'updated', 'max_age_h': 6,
+     'max_of': 'matches.fetched_at', 'schema': None},
 ]
 
 FUTURE_TOLERANCE_S = 60
@@ -101,12 +107,26 @@ def check(entry, now):
     # read behind it was 2026-12-13T10:46:48Z, and this guard passed on the audit stamp - 18 hours of a lane that had
     # stopped. A file that carries a read stamp is measured on it; a file that carries none is measured on its
     # content stamp and says so in its own line, so a pass never hides which clock it used.
-    read_raw = read_key(doc, 'last_read_at')
-    if parse_stamp(read_raw) is not None:
-        measured_on, raw = 'last_read_at', read_raw
+    max_of = entry.get('max_of')
+    if max_of:
+        # The newest read the file itself holds, over the rows that carry one. A file whose rows hold no readable
+        # read cannot prove freshness and is a failure, not a pass.
+        head, _, leaf = max_of.rpartition('.')
+        rows = read_key(doc, head) if head else doc
+        stamps = [parse_stamp(read_key(r, leaf)) for r in (rows if isinstance(rows, list) else [])]
+        stamps = [x for x in stamps if x is not None]
+        if not stamps:
+            return False, '%-38s NO STAMP   %r holds no readable %s - freshness that cannot be read cannot be proven' % (
+                label, path, max_of)
+        stamp = max(stamps)
+        measured_on = '%s (newest of %d rows)' % (max_of, len(stamps))
     else:
-        measured_on, raw = (entry.get('key') or ''), read_key(doc, entry.get('key') or '')
-    stamp = parse_stamp(raw)
+        read_raw = read_key(doc, 'last_read_at')
+        if parse_stamp(read_raw) is not None:
+            measured_on, raw = 'last_read_at', read_raw
+        else:
+            measured_on, raw = (entry.get('key') or ''), read_key(doc, entry.get('key') or '')
+        stamp = parse_stamp(raw)
     if stamp is None:
         return False, '%-38s NO STAMP   no readable last_read_at and key %r is %r - freshness that cannot be read cannot be proven' % (
             label, entry.get('key'), raw)

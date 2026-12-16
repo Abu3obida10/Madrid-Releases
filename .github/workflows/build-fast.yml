@@ -212,6 +212,86 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
 
+      # Published right after the build, before any frame: the unsigned file on out-fast is not a
+      # delivery (signing and the served update.json are separate, later, and wait for the frames).
+      # Putting it at the end of a 50-minute run made the APK wait for every frame to finish.
+      # Parent 2026-12-16 16:39 (Cairo): a versionCode that is already published is not a build, it is
+      # a second app the update check cannot tell apart from the one on the television. It happened
+      # twice today - 672 was built twice (the first failed on size) and 673 came out stamped 672
+      # because the floor was not moved. One line: the number this run would publish, against the
+      # number the served update.json already carries.
+      - name: the versionCode is not the one already published
+        id: versioncheck
+        if: always() && steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("versionCode"))')
+          echo "served versionCode: $served | this run: $ARDA_VERSION_CODE"
+          if [ "$served" = "$ARDA_VERSION_CODE" ]; then
+            echo "::error::versionCode $ARDA_VERSION_CODE is already published - the update check cannot tell the two apart"
+            exit 1
+          fi
+          if [ "$ARDA_VERSION_CODE" -lt "$served" ]; then
+            echo "::error::versionCode $ARDA_VERSION_CODE is below the served $served - it would never install"
+            exit 1
+          fi
+
+      - name: publish the unsigned apk on out-fast
+        id: publish
+        if: always() && steps.build.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(ls src/launcher/build/outputs/apk/release/*.apk | head -1)
+          bytes=$(stat -c%s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
+          code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
+          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
+          echo "the apk says $pkg versionCode=$code; update.json still says $published"
+          if [ -z "$code" ]; then
+            echo "::error::no versionCode decoded from the APK's manifest - refusing to publish"
+            exit 1
+          fi
+          if [ "$pkg" != "com.uobidah.madridlauncher" ]; then
+            echo "::error::the apk's package is '$pkg', not com.uobidah.madridlauncher - it would install as a second app, not an update"
+            exit 1
+          fi
+          if [ "$code" -le "$published" ]; then
+            echo "::error::versionCode $code is not strictly greater than the published $published - the updater would never offer it"
+            exit 1
+          fi
+          srcsha=$(git -C src rev-parse --short=7 HEAD)
+          out="arda-v${name}-${code}-${srcsha}-unsigned.apk"
+          work="$RUNNER_TEMP/out"
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 -b out-fast "$url" "$work" 2>/dev/null; then
+            mkdir -p "$work"; git -C "$work" init -q -b out-fast
+            git -C "$work" remote add origin "$url"
+          fi
+          cp "$apk" "$work/$out"
+          cp "$apk" "$work/arda-latest-unsigned.apk"
+          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=%s\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\nfast_path=true\n' \
+            "$name" "$code" "$bytes" "$sha" "${{ steps.ref.outputs.ref }}" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > "$work/build-report.txt"
+          cd "$work"
+          git config user.name "arda-build-bot"
+          git config user.email "arda-build-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "v${name} (${code}): ${srcsha} unsigned release apk, fast path"
+          git push -q origin "HEAD:out-fast"
+          echo "published $out ($bytes bytes) sha256 $sha"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
+          echo "versionCode=$code" >> "$GITHUB_OUTPUT"
+
       # Owner via parent 2026-12-16 22:57 Cairo: the favourites page changed its slot logic in 679 and no
       # step drew it. FavouritesScreenRenderTest was in the tree and ran nowhere, so a red or empty
       # favourites page could ship with nobody having seen it. This step is REQUIRED (no
@@ -811,83 +891,6 @@ jobs:
           name: boot-frame
           path: src/launcher/build/screenshots/**
           if-no-files-found: warn
-
-      # Parent 2026-12-16 16:39 (Cairo): a versionCode that is already published is not a build, it is
-      # a second app the update check cannot tell apart from the one on the television. It happened
-      # twice today - 672 was built twice (the first failed on size) and 673 came out stamped 672
-      # because the floor was not moved. One line: the number this run would publish, against the
-      # number the served update.json already carries.
-      - name: the versionCode is not the one already published
-        id: versioncheck
-        if: always() && steps.build.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          served=$(curl -fsS "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("versionCode"))')
-          echo "served versionCode: $served | this run: $ARDA_VERSION_CODE"
-          if [ "$served" = "$ARDA_VERSION_CODE" ]; then
-            echo "::error::versionCode $ARDA_VERSION_CODE is already published - the update check cannot tell the two apart"
-            exit 1
-          fi
-          if [ "$ARDA_VERSION_CODE" -lt "$served" ]; then
-            echo "::error::versionCode $ARDA_VERSION_CODE is below the served $served - it would never install"
-            exit 1
-          fi
-
-      - name: publish the unsigned apk on out-fast
-        id: publish
-        if: always() && steps.build.outcome == 'success'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          apk=$(ls src/launcher/build/outputs/apk/release/*.apk | head -1)
-          bytes=$(stat -c%s "$apk")
-          sha=$(sha256sum "$apk" | cut -d' ' -f1)
-          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
-          code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
-          pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
-          name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
-          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
-          echo "the apk says $pkg versionCode=$code; update.json still says $published"
-          if [ -z "$code" ]; then
-            echo "::error::no versionCode decoded from the APK's manifest - refusing to publish"
-            exit 1
-          fi
-          if [ "$pkg" != "com.uobidah.madridlauncher" ]; then
-            echo "::error::the apk's package is '$pkg', not com.uobidah.madridlauncher - it would install as a second app, not an update"
-            exit 1
-          fi
-          if [ "$code" -le "$published" ]; then
-            echo "::error::versionCode $code is not strictly greater than the published $published - the updater would never offer it"
-            exit 1
-          fi
-          srcsha=$(git -C src rev-parse --short=7 HEAD)
-          out="arda-v${name}-${code}-${srcsha}-unsigned.apk"
-          work="$RUNNER_TEMP/out"
-          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if ! git clone -q --depth 1 -b out-fast "$url" "$work" 2>/dev/null; then
-            mkdir -p "$work"; git -C "$work" init -q -b out-fast
-            git -C "$work" remote add origin "$url"
-          fi
-          cp "$apk" "$work/$out"
-          cp "$apk" "$work/arda-latest-unsigned.apk"
-          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=%s\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\nfast_path=true\n' \
-            "$name" "$code" "$bytes" "$sha" "${{ steps.ref.outputs.ref }}" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            > "$work/build-report.txt"
-          cd "$work"
-          git config user.name "arda-build-bot"
-          git config user.email "arda-build-bot@users.noreply.github.com"
-          git add -A
-          git commit -qm "v${name} (${code}): ${srcsha} unsigned release apk, fast path"
-          git push -q origin "HEAD:out-fast"
-          echo "published $out ($bytes bytes) sha256 $sha"
-          echo "apk=$out" >> "$GITHUB_OUTPUT"
-          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
-          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
-          echo "versionCode=$code" >> "$GITHUB_OUTPUT"
 
       - name: what this run produced
         if: always()

@@ -34,6 +34,22 @@ OUT_MOMENTUM = os.path.join(ROOT, 'momentum')
 
 MAX_BYTES = 40 * 1024
 
+# 2026-12-16 (parent 01:47 Cairo): a fixture leaves expected_lineups.json when the match falls out of its window
+# (that file carries today and tomorrow), and a shard rebuilt without one lost the keys the published shard carried.
+# Seven 2026-12-14 shards each lost lineups_state, lineups_checked_at and lineups_reason_ar, and
+# guard_content_not_lost.py refused every refresh-stats push over those 21 keys from run 840 to run 849 while
+# match_stats.json stood still at 22:39:19Z.
+#
+# The keys stay; the values are this build's truth, not the old claim. Inheriting the published state would put
+# "a lineup was read" over a match nothing is reading any more - a stamp moving above a stopped read. So the state
+# says out_of_window, the reason says it in Arabic, and checked_at is the last REAL read (the published copy's),
+# never the moment this file was written.
+OUT_OF_WINDOW_STATE = 'out_of_window'
+OUT_OF_WINDOW_REASON_AR = ('الماتش خرج من نافذة التشكيلات، ومفيش قراءة تشكيل جديدة؛ '
+                           'آخر قراءة حقيقية كانت %s')
+OUT_OF_WINDOW_NEVER_READ_AR = 'الماتش خرج من نافذة التشكيلات، ومفيش قراءة تشكيل مسجّلة عليه'
+LINEUP_KEYS = ('lineups_state', 'lineups_checked_at', 'lineups_reason_ar')
+
 
 def _page_of(events):
     """The page the events were read from, named once instead of on every event."""
@@ -121,12 +137,40 @@ def build(events_doc, lineups_doc):
     return out
 
 
+def keep_lineup_keys_saying_out_of_window(doc, out_events=OUT_EVENTS):
+    """A match this build has no fixture for keeps the lineup keys the published shard carried, and says why.
+
+    Only the keys are kept. `lineups` stays null: this build read no lineup for the match, and the lineup a reader
+    can still show lives in lineups/<name>.json, which this lane does not touch.
+    """
+    if doc.get('lineups_state') is not None:
+        return doc          # this build found a fixture: its own values stand
+    path = os.path.join(out_events, key_to_name(doc.get('match_key')))
+    old = None
+    if os.path.exists(path):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                old = json.load(fh)
+        except (OSError, ValueError):
+            old = None
+    if not isinstance(old, dict) or old.get('match_key') != doc.get('match_key'):
+        return doc
+    if not any(k in old for k in LINEUP_KEYS):
+        return doc          # the published copy carried no lineup claim, so there is none to keep honest
+    checked = old.get('lineups_checked_at')
+    doc['lineups_state'] = OUT_OF_WINDOW_STATE
+    doc['lineups_checked_at'] = checked
+    doc['lineups_reason_ar'] = (OUT_OF_WINDOW_REASON_AR % checked) if checked else OUT_OF_WINDOW_NEVER_READ_AR
+    return doc
+
+
 def write(shards, out_events=OUT_EVENTS, out_momentum=OUT_MOMENTUM):
     """Write every shard, and remove a momentum file whose match no longer needs one."""
     for d in (out_events, out_momentum):
         os.makedirs(d, exist_ok=True)
     written = split_out = 0
     for name, (doc, mom) in shards.items():
+        doc = keep_lineup_keys_saying_out_of_window(doc, out_events)
         with open(os.path.join(out_events, name), 'w', encoding='utf-8') as fh:
             json.dump(doc, fh, ensure_ascii=False)
         written += 1

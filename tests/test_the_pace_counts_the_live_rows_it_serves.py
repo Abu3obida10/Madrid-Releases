@@ -10,21 +10,26 @@ ships. Node is needed for that; without node the test says so instead of passing
 """
 import json
 import os
+import sys
 import shutil
 import subprocess
 import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import worker_source_slice as S  # noqa: E402
 WORKER = os.path.join(ROOT, 'worker', 'madrid-live.deployed')
 
+# Owner 2026-12-16 18:50 (parent): the block is cut out by scripts/worker_source_slice.py now, not by an exact source
+# string here. The approved refactor moved the count into `function __liveRowCensus(rows,now)` and the block calls it,
+# so the old slice ran half a function: `ReferenceError: __liveRowCensus is not defined`. The slice comes with its
+# helpers, and a marker that is not there raises instead of running an empty block.
 HARNESS = r'''
 const fs = require('fs');
 const src = fs.readFileSync(process.argv[2], 'utf8');
-const a = src.indexOf('const __nowMs=Date.now(); let liveN=0, liveAll=0;');
-if (a < 0) { console.log(JSON.stringify({error: 'the pace count is not in this shape'})); process.exit(2); }
-const aEnd = src.indexOf('st.liveN=liveN; st.liveNAll=liveAll;', a) + 'st.liveN=liveN; st.liveNAll=liveAll;'.length;
-const fixed = src.slice(a, aEnd);
+const fixed = src;
 const now = Date.now();
 const old = now - 3 * 3600e3;
 const rows = {
@@ -38,18 +43,33 @@ new Function('st', fixed)(st);
 let oldN = 0;
 for (const m of Object.values(rows)) if (m && (m.status365 === 'LIVE' || m.status365 === 'HT')) oldN++;
 console.log(JSON.stringify({counted: st.liveN, all: st.liveNAll, old: oldN,
-  published: /live_n:this\.st\.liveN/.test(src) && /live_n_all:this\.st\.liveNAll/.test(src)}));
+  // the field is published from the census now, not from st.liveN: what matters is that /debug carries the pace
+  // number and the all-rows number, not which variable name the line happens to use.
+  published: null}));
 '''
 
 
 @unittest.skipUnless(shutil.which('node'), 'node is not installed here, so the shipped block cannot be run')
 class ThePaceCountsTheRowsItServes(unittest.TestCase):
+    def block(self):
+        """The shipped census function plus the shipped pace block, or a raise - never an empty string."""
+        src = open(WORKER, encoding='utf8').read()
+        census = S.extract_with_helpers(src, '__liveRowCensus', supplied=('st', '__nowMs'))
+        self.assertIn('function __liveRowCensus(', census, 'the census function has to be in the slice')
+        self.assertGreater(len(census), 200, 'a slice this small is not the function')
+        # the block writes three counters now (liveN, liveNAll, liveNExpired), so the slice runs to the last of them
+        block = S.extract_between(src, 'const __nowMs=Date.now(); let liveN=0, liveAll=0', 'st.liveNExpired=liveExpired;')
+        self.assertIn('liveN=0', block, 'the block has to be the pace count')
+        return census + '\n' + block
+
     def result(self):
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         h = os.path.join(d, 'h.js')
+        sliced = os.path.join(d, 'slice.js')
         open(h, 'w', encoding='utf8').write(HARNESS)
-        out = subprocess.run(['node', h, WORKER], capture_output=True, text=True)
+        open(sliced, 'w', encoding='utf8').write(self.block())
+        out = subprocess.run(['node', h, sliced], capture_output=True, text=True)
         self.assertEqual(0, out.returncode, out.stdout + out.stderr)
         return json.loads(out.stdout.strip().splitlines()[-1])
 
@@ -64,8 +84,19 @@ class ThePaceCountsTheRowsItServes(unittest.TestCase):
         self.assertEqual(5, r['counted'])
         self.assertEqual(7, r['all'], 'live_n_all must still count every row marked live')
 
+    def published(self, field):
+        """Whether /debug carries this field, built from the census - read from the whole payload, not the slice."""
+        src = open(WORKER, encoding='utf8').read()
+        i = src.find(field + ':')
+        if i < 0:
+            return False
+        return bool(__import__('re').search(r'liveCensus|liveN', src[i:i + 240]))
+
     def test_the_number_the_pace_used_is_published(self):
-        self.assertTrue(self.result()['published'], 'live_n is not in /debug, so the pace cannot be measured from outside')
+        self.assertTrue(self.published('live_n'),
+                        'live_n is not in /debug, so the pace cannot be measured from outside')
+        self.assertTrue(self.published('live_n_all'),
+                        'live_n_all is not in /debug, so the number of rows still marked live is not published')
 
 
 if __name__ == '__main__':

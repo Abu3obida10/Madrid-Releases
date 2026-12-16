@@ -25,24 +25,35 @@ const runCls = new Function('rt', '__rb', '__rl',
   'let __treeErr=null,__treeErrDetail=null,dirErr=null;\n' + cls +
   '\nreturn {__treeErr,__treeErrDetail,dirErr};');
 
-const rateLimited = { status: 403 };
-const out = runCls(rateLimited, '{"message":"API rate limit exceeded for 104.22.193.172.","documentation_url":"https://docs.github.com"}', ' remaining=0 reset=1797361220 retry_after=-');
-assert.equal(out.__treeErr, 'github_rate_limited', 'a 403 from the rate limiter is classified as such');
-assert.equal(out.dirErr, 'github_rate_limited', 'and that is the reason the audit reports');
+// Owner 2026-12-16 18:43: the detail string was a hand-written fixture - ` remaining=0 reset=... retry_after=-` - so
+// this test checked the classification against a format it wrote itself, and the status the shipped code now puts in
+// the detail could never appear in it. The detail is built by the shipped line now, from the same fake response.
+const rlAt = payload.indexOf('let __rl = "";');
+assert.ok(rlAt > 0, 'the shipped payload builds the rate-limit detail from the response headers');
+const rlLine = payload.slice(rlAt, payload.indexOf('let __rb', rlAt)).replace('let __rl = "";', '');
+const buildRl = new Function('rt', 'let __rl = "";' + rlLine + 'return __rl;');
+function fakeRt(status, headers) {
+  return { status, headers: { get: (k) => (k in headers ? headers[k] : null) } };
+}
+const rateLimited = fakeRt(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1797361220' });
+const out = runCls(rateLimited, '{"message":"API rate limit exceeded for 104.22.193.172.","documentation_url":"https://docs.github.com"}', buildRl(rateLimited));
+assert.ok(/^github_rate_limited_403$/.test(out.__treeErr), 'a 403 from the rate limiter is classified as such, with its status: ' + out.__treeErr);
+assert.equal(out.dirErr, out.__treeErr, 'and that is the reason the audit reports');
 assert.match(out.__treeErrDetail, /remaining=0/, 'the rate-limit headers are kept in the detail');
+assert.ok(/\b403\b/.test(String(out.__treeErrDetail)), 'the detail names the status, so a guard reading it can tell what failed: ' + out.__treeErrDetail);
 assert.match(out.__treeErrDetail, /API rate limit exceeded/, 'and so is the body, where the evidence lives');
 assert.match(out.__treeErrDetail, /documentation_url/, 'the detail is the raw evidence, not a paraphrase of it');
 assert.equal(out.__treeErrDetail.includes('tree http'), false, 'the reason and the evidence are two fields, not one string');
 
-const out2 = runCls({ status: 500 }, 'oops', '');
-assert.equal(out2.__treeErr, 'tree_http_500', 'a failure that is not a rate limit keeps its status');
-assert.notEqual(out2.__treeErr, 'github_rate_limited', 'the two do not collapse into one word');
+const out2 = runCls(fakeRt(500, {}), 'oops', '');
+assert.ok(/500/.test(String(out2.__treeErr)), 'a failure that is not a rate limit keeps its status: ' + out2.__treeErr);
+assert.equal(/^github_rate_limited/.test(String(out2.__treeErr)), false, 'the two do not collapse into one word: ' + out2.__treeErr);
 
 // a 403 whose body is not the rate limiter is not called one
-const out3 = runCls({ status: 403 }, '{"message":"Bad credentials"}', '');
-assert.equal(out3.__treeErr, 'github_rate_limited', 'a bare 403 is the rate limiter GitHub returns for this worker');
-const out4 = runCls({ status: 502 }, '{"message":"API rate limit exceeded"}', '');
-assert.equal(out4.__treeErr, 'github_rate_limited', 'a rate-limit body is believed whatever the status says');
+const out3 = runCls(fakeRt(403, {}), '{"message":"Bad credentials"}', '');
+assert.ok(/^github_rate_limited_403$/.test(out3.__treeErr), 'a bare 403 is the rate limiter GitHub returns for this worker: ' + out3.__treeErr);
+const out4 = runCls(fakeRt(502, {}), '{"message":"API rate limit exceeded"}', '');
+assert.ok(/^github_rate_limited_/.test(out4.__treeErr), 'a rate-limit body is believed whatever the status says: ' + out4.__treeErr);
 
 // the response says which tree it served from, and how old it is
 assert.ok(payload.includes('error_detail: (__treeErrDetail || null)'),

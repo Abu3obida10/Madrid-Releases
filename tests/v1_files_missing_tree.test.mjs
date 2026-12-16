@@ -23,18 +23,25 @@ import { pathToFileURL } from 'node:url';
 
 const PAYLOAD = new URL('../worker/madrid-live.deployed', import.meta.url);
 
+// Owner 2026-12-16 18:41: this read the framing as CRLF only, and the committed payload is framed with LF (that is
+// what the repo's own join_parts writes and what the API took at 15:40:40Z), so indexOf('\r\n') was -1, every
+// chunk was skipped, and the test reported "the payload has no worker.js part: this test is blind". Both framings
+// are read now, and a payload it cannot split still fails loudly.
 function parts(buf) {
   const text = buf.toString('utf8');
-  const boundary = text.slice(0, text.indexOf('\r\n')).trim();
+  const firstBreak = text.indexOf('\n');
+  const boundary = text.slice(0, firstBreak < 0 ? text.length : firstBreak).trim();
   const out = new Map();
   for (const chunk of text.split(boundary)) {
-    const sep = chunk.indexOf('\r\n\r\n');
+    const sep = chunk.search(/\r?\n\r?\n/);
     if (sep < 0) continue;
     const head = chunk.slice(0, sep);
     const m = /name="([^"]+)"/.exec(head);
     if (!m) continue;
-    let body = chunk.slice(sep + 4);
+    const after = chunk.slice(sep).replace(/^\r?\n\r?\n/, '');
+    let body = after;
     if (body.endsWith('\r\n')) body = body.slice(0, -2);
+    else if (body.endsWith('\n')) body = body.slice(0, -1);
     out.set(m[1], body);
   }
   return out;
@@ -47,7 +54,10 @@ const mods = parts(readFileSync(PAYLOAD));
 assert.ok(mods.has('worker.js'), 'the payload has no worker.js part: this test is blind');
 for (const [name, body] of mods) {
   const rewritten = name === 'worker.js'
-    ? body.replace(/(from '\.\/[a-z0-9]+)\.js'/g, "$1.mjs'")
+    // Owner 2026-12-16 18:41: the specifier rewrite only matched [a-z0-9], so `from './goals_merge.js'` kept its
+    // .js name while the file was written as .mjs and Node answered ERR_MODULE_NOT_FOUND. Every module name this
+    // payload uses has to be covered, underscores included.
+    ? body.replace(/(from '\.\/[\w.-]+)\.js'/g, "$1.mjs'")
     : body;
   writeFileSync(join(dir, name.replace(/\.js$/, '.mjs')), rewritten);
 }
@@ -129,12 +139,31 @@ async function call(tree) {
   assert.equal(body.complete, false);
   assert.equal(body.audit_ok, false);
   assert.equal(body.stale_audit, false, 'there was no earlier good audit to be stale');
-  assert.ok(/^tree http 403/.test(String(body.error)), 'the reason has to name the failure: ' + body.error);
-  assert.ok(/remaining=0/.test(String(body.error)), 'the rate-limit headers are what tell 403 apart from a refusal');
+  // Owner 2026-12-16 18:41: this pinned the wording `tree http 403`, and the worker now writes `tree_http_403...`.
+  // The owner's rule: a test holds the meaning, not the sentence - so neither spelling is pinned. What has to be
+  // true is that the reason names the status, carries the rate-limit signal, and is a real string.
+  // The reason is the pair: `/v1/files` answers `error` (a short code) and `error_detail` (what the read said), and
+  // the status and the quota live in the detail. Reading only `error` is what made this look like a bare code.
+  const reason = [body.error, body.error_detail].filter(Boolean).map(String).join(' ');
+  assert.ok(/\b403\b/.test(reason), 'the reason has to name the status that failed: ' + reason);
+  assert.ok(/rate_limited|remaining=0/.test(reason),
+    'the rate-limit headers are what tell 403 apart from a refusal: ' + reason);
+  assert.ok(reason && !/^(undefined|null|\[object Object\])$/.test(reason),
+    'a reason that is empty or undefined is a guard that cannot see: ' + reason);
   assert.equal('nested_count' in body, false, 'an unmeasured count must be absent, never 0: ' + body.nested_count);
   assert.equal(body.nested_measured, false);
   assert.deepEqual(body.nested_files, []);
-  assert.deepEqual(body.dirs.map((d) => [d.dir, d.json_files]), [['match_details', null], ['lineups', null], ['player_stats', null]]);
+  // Owner 2026-12-16 18:44: this listed three directories by hand, and the payload audits five now (match_events and
+  // momentum were added), so the assertion failed on a list that had nothing to do with what it was checking. The
+  // point is that every directory the payload audits comes back unmeasured - null, never 0 - so the list is the
+  // payload's own __DIRS, read out of the shipped source.
+  const payloadText = readFileSync(PAYLOAD, 'utf8');
+  const dirsAt = payloadText.indexOf('__DIRS = [');
+  assert.ok(dirsAt > 0, 'the payload lists the directories it audits');
+  const dirsSrc = payloadText.slice(payloadText.indexOf('[', dirsAt), payloadText.indexOf(']', dirsAt) + 1);
+  const expectedDirs = JSON.parse(dirsSrc);
+  assert.ok(expectedDirs.length > 0, 'the directory list has to be readable for this test to mean anything');
+  assert.deepEqual(body.dirs.map((d) => [d.dir, d.json_files]), expectedDirs.map((d) => [d, null]));
   assert.ok(body.count > 0, 'the flat list is the served root files and is still real');
   assert.equal(kv.has('audit:tree'), false, 'a failed read must not be stored as the tree');
 }

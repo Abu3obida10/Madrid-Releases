@@ -326,7 +326,9 @@ function __liveRowCensus(rows,now){
   const out={n:0,read_within_10m:0,read_within_60m:0,claim_expired:0,no_read_at_all:0,at:new Date(now).toISOString()};
   for(const r of list){ if(!r||typeof r!=='object') continue;
     if(r.superseded===true) continue;
-    const st=__normStatus(r.status!=null?r.status:r.status365);
+    /* 2026-12-16 18:57 (parent): status365 decides first. A row that finished hours ago can still carry our own
+       status:'LIVE' - the frozen-row defect - and reading our field first counted it live forever. */
+    const st=__normStatus(r.status365!=null?r.status365:r.status);
     if(st!=='LIVE'&&st!=='HT') continue;
     out.n++;
     const t=__rowReadMs(r);
@@ -335,7 +337,7 @@ function __liveRowCensus(rows,now){
     if(age<=LIVE_WINDOW_MIN*60e3) out.read_within_10m++;
     if(age<=3600e3) out.read_within_60m++; else out.claim_expired++;
   }
-  out.rule='n = every row whose own status is LIVE or HT; read_within_10m = of those, read inside LIVE_WINDOW_MIN ('+LIVE_WINDOW_MIN+' min) off the row timestamp; read_within_60m = read inside an hour (what the detail pace is set from); claim_expired = read over an hour ago and still claiming live; no_read_at_all = no timestamp on the row. A row marked superseded is not counted: it is the same fixture under an older kickoff key, not a second live match.';
+  out.rule='n = every row whose status365 (or, when it carries none, its own status) is LIVE or HT; read_within_10m = of those, read inside LIVE_WINDOW_MIN ('+LIVE_WINDOW_MIN+' min) off the row timestamp; read_within_60m = read inside an hour (what the detail pace is set from); claim_expired = read over an hour ago and still claiming live; no_read_at_all = no timestamp on the row. A row marked superseded is not counted: it is the same fixture under an older kickoff key, not a second live match.';
   return out;
 }
 /* 2026-12-15 (parent 20:29 Cairo): one fixture under two kickoff keys is two rows for one match, and the reader
@@ -723,8 +725,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T15:40Z#f39077ca#f0d0eb207#the-guard-reads-the-read-clock-and-the-read-records-itself';
-const BUILD_CODE='f39077ca';
+const BUILD='2026-12-16T17:02Z#4bacf01a#467ff012c#the-census-lets-status365-decide-and-live-n-all-is-published';
+const BUILD_CODE='4bacf01a';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1091,6 +1093,9 @@ export class Hub{
    the fix - but they can no longer disagree with it. */
       live_rows:{served:(this.st.liveCensus||null),state:(this.st.liveCensusState||null),reference:'served',rule:'live_rows.served is counted on the rows the document publishes; live_rows.state on the worker state the detail pace is set from. live_n, rows_still_marked_live and rows_live_claim_expired are derived from served; pace_live_n is the pace input from state.'},
       live_n:((this.st.liveCensus&&this.st.liveCensus.read_within_60m!=null)?this.st.liveCensus.read_within_60m:null),
+      /* 2026-12-16 18:58 (parent): live_n_all was dropped when the count moved into the census, so the number of
+         rows still marked live - expired or not - stopped being published. It is back, from the same census. */
+      live_n_all:((this.st.liveCensus&&this.st.liveCensus.n!=null)?this.st.liveCensus.n:null),
       rows_still_marked_live:((this.st.liveCensus)?(this.st.liveCensus.n-this.st.liveCensus.claim_expired):null),
       rows_live_claim_expired:((this.st.liveCensus)?this.st.liveCensus.claim_expired:null),
       /* 2026-12-15 (parent 20:39 Cairo): pace_live_n is the only number on this response that is allowed to differ
@@ -2746,7 +2751,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        it separately from the served census so the two cannot be read as one number with two values. */
     const __nowMs=Date.now(); let liveN=0, liveAll=0, liveExpired=0;
     { const __c=__liveRowCensus(st.m,__nowMs); st.liveCensusState=__c;
-      liveN=__c.read_within_60m; liveAll=__c.n-__c.claim_expired; liveExpired=__c.claim_expired; }
+      liveN=__c.read_within_60m; liveAll=__c.n; liveExpired=__c.claim_expired; }
+    /* 2026-12-16 18:58 (parent): liveAll was __c.n - __c.claim_expired, which is the same number as liveN -
+       two fields carrying one count, the defect this whole block exists to prevent. liveAll means every row
+       still marked live, expired or not. */
     /* The two filters that used to be spelled here - read inside the hour for the pace, read inside
        LIVE_CLAIM_MAX_MIN for the claim - are now the census's read_within_60m and claim_expired. The history that
        set them (2026-12-13 22:42Z: only status365 counted; 2026-12-14 09:49: six rows still LIVE 18-38 h after
@@ -4532,7 +4540,11 @@ async function liveRoutes(req, env, u) {
            only the number. The worker is the only place that sees this response, so it keeps the three headers that
            tell the two apart and the first 200 characters of the body, on the failure itself. */
         let __rl = "";
-        try { __rl = " remaining=" + (rt.headers.get("x-ratelimit-remaining") || "-") + " reset=" + (rt.headers.get("x-ratelimit-reset") || "-") + " retry_after=" + (rt.headers.get("retry-after") || "-"); } catch (e) {}
+        /* 2026-12-16 18:43 (parent): the detail did not name the status at all, so a guard reading it could not tell a 403
+           rate limit from any other failure - measured on the shipped payload: `github_rate_limited  remaining=0 reset=...`
+           with no number in it. The status goes into the detail AND into the short reason, so a reader of either sees the
+           same truth. A header that is not there is written `null`, not `-`: a dash reads like a value. */
+        try { __rl = " http " + rt.status + " remaining=" + (rt.headers.get("x-ratelimit-remaining") || "null") + " reset=" + (rt.headers.get("x-ratelimit-reset") || "null") + " retry_after=" + (rt.headers.get("retry-after") || "null"); } catch (e) {}
         let __rb = "";
         try { __rb = String(await rt.text() || "").replace(/\s+/g, " ").slice(0, 200); } catch (e) {}
         /* 2026-12-15 (parent 20:29 Cairo): a 403 from the rate limiter is not a missing file and must not be
@@ -4541,7 +4553,7 @@ async function liveRoutes(req, env, u) {
            `tree http 403 remaining=0 reset=... body={"message":"API rate limit exceeded ...` and the listing under it
            was complete, from a tree 4,500 s old. */
         const __rlhit = (rt.status === 403) || /rate limit/i.test(__rb || "");
-        __treeErr = __rlhit ? "github_rate_limited" : ("tree_http_" + rt.status);
+        __treeErr = __rlhit ? ("github_rate_limited_" + rt.status) : ("tree_http_" + rt.status);
         __treeErrDetail = __rl + (__rb ? " body=" + __rb : "");
         dirErr = __treeErr;
         for (const d of __DIRS) dirs.push({ dir: d, json_files: null, served: true });

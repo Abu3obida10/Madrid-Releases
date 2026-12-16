@@ -10,7 +10,6 @@ The rule is on the builder, not on the two fields the guard happened to reach fi
 takes from the source goes through `text()`, so the next payload that sends "" lands as null.
 """
 import os
-import re
 import sys
 import unittest
 
@@ -89,18 +88,75 @@ class TheSideItBuildsCarriesNullNotBlank(unittest.TestCase):
         self.assertEqual(how, 'partial_sheet:10')
 
 
-class NoTextFieldIsAssignedStraightFromTheSource(unittest.TestCase):
+def every_string(node, path=''):
+    """(path, value) for every string in a built document, so a rule can be held over the whole of it."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            for got in every_string(v, '%s.%s' % (path, k) if path else str(k)):
+                yield got
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            for got in every_string(v, '%s[%d]' % (path, i)):
+                yield got
+    elif isinstance(node, str):
+        yield path, node
 
-    def test_the_builder_has_no_un_normalised_text_assignment(self):
-        # a source-level pin, because a new field added tomorrow will not be covered by the three tests above
-        with open(BUILDER, encoding='utf-8') as fh:
-            src = fh.read()
-        raw = re.findall(r"'(\w+)':\s*\(?\w+ or \{\}\)?\.get\('[a-zA-Z_]+'\)", src)
-        # team_id is a number, not a text field: an empty string cannot arrive there and text() would be the wrong tool
-        raw = [f for f in raw if f != 'team_id']
-        self.assertEqual(raw, [], 'these fields skip text(): %s' % raw)
-        for field in ('formation', 'team_name_ar', 'name_ar', 'competition_ar', 'home_name_ar', 'away_name_ar'):
-            self.assertIn("'%s': text(" % field, src, '%s is not normalised' % field)
+
+class NoTextValueInTheBuiltDocumentIsEmpty(unittest.TestCase):
+    """The behaviour the source pin was standing in for, measured where it hurts: on the built rows.
+
+    Owner 2026-12-16 (parent 19:55 Cairo): the test this replaces asserted the literal `'name_ar': text(` appears in
+    the builder's source - a shape, not a result. The field it named is normalised harder than `text()` alone: the
+    builder reads `raw = text(a.get('name'))` and then throws it away unless the script is Arabic, so a Latin name
+    never reaches a field whose name ends in `_ar`. A pin on the line shape said "not normalised" about a value that
+    is normalised twice. These tests ask the built side instead.
+    """
+
+    def test_a_blank_formation_is_not_published_as_an_empty_string(self):
+        lineup, how = a_side(formation='')
+        self.assertIsNotNone(lineup, 'a side with a blank formation and eleven named men is still a side')
+        self.assertIsNone(lineup.get('formation'))
+        empty = [(path, v) for path, v in every_string(lineup) if v == '']
+        self.assertEqual(empty, [], 'the built side carries empty strings: %s' % empty)
+
+    def test_a_blank_team_name_is_null_not_empty(self):
+        lineup, _ = a_side(team='')
+        self.assertIsNone(lineup.get('team_name_ar'))
+
+    def test_a_side_of_nameless_men_is_not_published_at_all(self):
+        # eleven men with no name are not eleven names: the side is dropped, which is the builder's own rule
+        lineup, how = a_side(name='')
+        self.assertIsNone(lineup)
+        self.assertTrue(str(how).startswith('partial_sheet'), how)
+
+    def test_a_blank_player_name_is_not_published_at_all(self):
+        lineup, how = a_side(blank_one=True)
+        self.assertTrue(str(how).startswith('partial_sheet'), how)
+        for path, v in every_string(lineup or {}):
+            self.assertNotEqual(v, '', '%s is an empty string' % path)
+
+    def test_a_latin_name_never_lands_in_an_arabic_field(self):
+        # owner 19:55 Cairo: "name_ar بحروف لاتيني -> None. دي القاعدة اللي الكود بيعملها ومحدش بيقيسها"
+        lineup, _ = a_side(name='Mostafa Shoubir')
+        for p in lineup.get('starters') or []:
+            self.assertIsNone(p.get('name_ar'), 'a Latin name reached name_ar')
+            self.assertEqual(p.get('name_latin'), 'Mostafa Shoubir')
+            self.assertEqual(p.get('name_ar_source'), 'latin',
+                             'a row with no Arabic name says where its spelling came from')
+
+    def test_an_arabic_name_stays_in_the_arabic_field(self):
+        lineup, _ = a_side(name='محمد صلاح')
+        p = (lineup.get('starters') or [{}])[0]
+        self.assertEqual(p.get('name_ar'), 'محمد صلاح')
+        self.assertIsNone(p.get('name_latin'))
+
+    def test_no_string_anywhere_in_a_document_of_these_sides_is_empty(self):
+        home, _ = a_side(formation='', team='')
+        away, _ = a_side(name='محمد صلاح')
+        doc = {'schema': 'expected-lineups/1', 'fixtures': [{'match_key': 'k', 'home': home, 'away': away,
+                                                             'reason_ar': None, 'state': 'both'}]}
+        empty = [(path, v) for path, v in every_string(doc) if v == '']
+        self.assertEqual(empty, [], 'empty strings in the document: %s' % empty)
 
 
 if __name__ == '__main__':

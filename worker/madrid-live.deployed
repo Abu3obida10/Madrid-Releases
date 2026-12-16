@@ -1,628 +1,50 @@
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d
-Content-Disposition: form-data; name="goals_merge.js"
-
-export const TOL_MINUTES = 2;                 // the owner's key: match + team + minute, tolerant to +-2
-// FilGoal prints 'goal' where ysscores prints 'normal', and 365 prints neither: the class is what the key uses,
-// so the spellings of a scored goal are listed once, here.
-export const SCORED_TYPES = new Set(['normal', 'goal', 'penalty', 'penalty_goal', 'own', 'own_goal']);
-export const NOT_SCORED_TYPES = new Set(['disallowed', 'penalty_missed']);
-// A goal and a disallowed goal on the same minute are two different events, never one. The class is part of the key.
-export const DEFAULT_PRIORITY = ['365', 'telegram', 'ys', 'filgoal'];
-// A source that only ever CONFIRMS: it may name a goal the spine already has, and it may add a goal another source
-// named too, but it may not create a goal on its own. FilGoal is here because the publisher records it as not
-// trustworthy for some competitions (Iraq, La Liga) and that warning could not be scoped to a fixture from inside
-// this file - so FilGoal is used where a second source already stands, and a goal only FilGoal names is held in
-// `held`, written down and off the card, until a second source names it.
-export const DEFAULT_CONFIRM_ONLY = ['filgoal'];
-
-// Arabic that differs only in spelling is the same name: أ/ا/إ/آ, ة/ه, ى/ي, and the diacritics.
-export function nameKey(s) {
-  let x = String(s == null ? '' : s).normalize('NFKC');
-  x = x.replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g, '');
-  x = x.replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ک/g, 'ك').replace(/ی/g, 'ي')
-      .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
-  x = x.replace(/\s+/g, ' ').trim();
-  return x;
-}
-/* 2026-12-15 (owner via main, 01:05 Cairo): the old rule compared the flattened strings with `includes`, so a short
-   name could sit inside a longer, different name and call two men one scorer. The words now decide: a word under
-   three letters never decides a match, and one unmatched word on the shorter side is enough to say no. Ambiguity is
-   still no match - a name the sources disagree about is not invented. */
-export function tokenEq(a, b) {
-  const x = nameKey(a), y = nameKey(b);
-  if (!x || !y) return false;
-  if (x === y) return true;
-  const words = (s) => s.split(' ').map((t) => t.replace(/^ال/, '')).filter((t) => t.length >= 3);
-  const A = words(x), B = words(y);
-  if (!A.length || !B.length) return false;
-  const [small, big] = A.length <= B.length ? [A, B] : [B, A];
-  const set = new Set(big);
-  return small.every((t) => set.has(t));
-}
-export function samePlayer(a, b) {
-  const x = nameKey(a), y = nameKey(b);
-  if (!x || !y) return false;
-  if (x === y) return true;
-  if (tokenEq(a, b)) return true;
-  // one printed with an extra word (بن شرقي / أشرف بن شرقي) is the same scorer, not a conflict, and the space
-  // inside a compound name (بن شرقي / بنشرقي) is a spelling, not a second player. Five letters is the floor: a
-  // four-letter name is never allowed to sit inside a longer one.
-  const flatX = x.replace(/\s+/g, ''), flatY = y.replace(/\s+/g, '');
-  const [s, l] = flatX.length <= flatY.length ? [flatX, flatY] : [flatY, flatX];
-  return s.length >= 5 && (l === s || l.startsWith(s) || l.endsWith(s));
-}
-
-/* 2026-12-15 (owner via main, 01:06 Cairo): a name the sources disagree about has to be visible in the file, not
-   hidden behind a single `name` field. One record per named goal: what the published row says, what each source
-   printed, which source named it first, and whether the sources conflict. Compact keys on purpose - this rides on
-   every live row of live_ticks.json. */
-export function nameLinks(goals) {
-  const out = [];
-  for (const g of goals || []) {
-    if (!g || !g.name) continue;
-    const printed = g.names_by_source || {};
-    const srcs = Object.keys(printed);
-    out.push({
-      m: g.minute, t: g.team, k: String(g.type || 'normal'),
-      n: g.name, src: g.name_source || null,
-      p: printed,
-      by: srcs.length > 1 ? 'two_sources' : 'one_source',
-      d: g.name_disputed ? 1 : 0,
-      c: (g.conflicts || []).slice(0, 3).map((x) => ({ s: x.source, p: x.player, m: x.minute })),
-    });
-  }
-  return out;
-}
-
-
-/* 2026-12-15 (parent 18:49 Cairo): a marker inside a name is a TYPE, and the name that reaches a screen is clean.
-   Measured on the served live_ticks.json 2026-12-15T19:19:48.572Z: 365 printed the scorer as "أولي ماكبيرني. [P]"
-   on a goal whose goal_type was 'normal', so the card showed the bracket and the field beside it disagreed.
-   Every name enters the merge through normRow or the spine map below, so reading the marker here means no caller
-   can pass a marked name on. A marker this file does not understand is stripped from the name too, and written to
-   `unparsed_markers` - the name stays clean and nothing is dropped in silence. */
-const NAME_MARKERS = [
-  { re: /\[\s*P\s*\]/gi, kind: 'penalty', goal_type: 'penalty' },
-  { re: /\(\s*P\s*\)/gi, kind: 'penalty', goal_type: 'penalty' },
-  { re: /\[\s*OG\s*\]/gi, kind: 'own_goal', goal_type: 'own_goal' },
-  { re: /\(\s*OG\s*\)/gi, kind: 'own_goal', goal_type: 'own_goal' },
-];
-export function splitNameMarkers(raw) {
-  let s = String(raw == null ? '' : raw);
-  const markers = [];
-  const unparsed = [];
-  for (const m of NAME_MARKERS) {
-    m.re.lastIndex = 0;
-    if (m.re.test(s)) { markers.push(m.kind); m.re.lastIndex = 0; s = s.replace(m.re, ' '); }
-  }
-  // anything still in brackets is a marker this file cannot read: the name is cleaned and the text is kept
-  s = s.replace(/[\[\(\{]\s*([^\]\)\}]{1,12})\s*[\]\)\}]/g, (all, inner) => {
-    const t = String(inner == null ? '' : inner).trim();
-    if (t) unparsed.push(t);
-    return ' ';
-  });
-  s = s.replace(/[\[\]\(\)\{\}]/g, ' ').replace(/\s+/g, ' ').trim();
-  s = s.replace(/[\s.,،;:\-–—]+$/, '').trim();
-  return { name: s || null, markers, unparsed_markers: unparsed };
-}
-
-function typeClass(t) {
-  const v = String(t || 'normal');
-  if (SCORED_TYPES.has(v)) return 'scored';
-  return v;                                    // 'disallowed' | 'penalty_missed'
-}
-
-function normRow(source, i, g) {
-  const minute = Number(g && g.minute);
-  if (!g || g.side == null || !Number.isFinite(minute)) return null;
-  return {
-    source, i,
-    side: g.side === 'home' || g.side === 'away' ? g.side : null,
-    minute,
-    type: String(g.type || 'normal'),
-    // a marked name never travels: the row carries the clean name and the marker beside it
-    player: splitNameMarkers(g.player).name,
-    name_markers: splitNameMarkers(g.player).markers,
-    unparsed_markers: splitNameMarkers(g.player).unparsed_markers,
-    assist: g.assist || null,
-    photo: g.photo || null,
-    id: g.event_id != null ? String(g.event_id) : (g.player_id != null ? 'p' + g.player_id : (g.post || null)),
-    first_seen_utc: g.first_seen_utc || null,
-  };
-}
-
-function byMinuteThenOrder(a, b) {
-  return a.minute - b.minute || a.priority - b.priority || a.i - b.i;
-}
-
-/**
- * mergeGoals({spine, sources, tol, priority})
- *   spine   the events the score already drives on, usually 365scores:
- *           [{seq, minute, team:'home'|'away', player, player_photo, assist, type}]
- *   sources {ys:[...], filgoal:[...], telegram:[...]} rows:
- *           [{side:'home'|'away', minute, type, player, assist, photo, event_id, player_id, post, first_seen_utc}]
- * Returns {goals, extra_goals, score_from_sources, unnamed, disputed, sources_seen}.
- *
- * Every returned goal carries its own provenance: which sources named it, what each of them called the scorer,
- * which minute each of them printed, and whether a name is disputed. Nothing is dropped for being alone.
- */
-export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priority = DEFAULT_PRIORITY, scoreCap = null, confirmOnly = DEFAULT_CONFIRM_ONLY } = {}) {
-  const order = (s) => { const k = priority.indexOf(s); return k < 0 ? priority.length + 1 : k; };
-  const pool = [];
-  for (const s of Object.keys(sources)) {
-    for (let i = 0; i < (sources[s] || []).length; i++) {
-      const r = normRow(s, i, sources[s][i]);
-      if (r && r.side) { r.priority = order(s); pool.push(r); }
-    }
-  }
-  const used = new Set();
-  const goals = [];
-
-  // 1. the spine keeps its own order and its own minute: it is what the score is counted from.
-  // The name of a spine event can arrive in either field. Measured on the published lane 2026-12-14: a 365 goal
-  // carried `player: null` beside `player_name: "علي محمود"`, and reading only `player` lost the name for ever -
-  // the publisher counts 326 events in that state in the file. So the spine row is resolved here, once, and no
-  // caller can get it wrong by passing the event as it stands.
-  const spineRows = (spine || [])
-    .filter(e => e && (e.team === 'home' || e.team === 'away') && Number.isFinite(Number(e.minute)))
-    .map(e => ({
-      ...e,
-      side: e.team,
-      minute: Number(e.minute),
-      type: String(e.type || 'normal'),
-      player: splitNameMarkers(e.player || e.player_name || e.alt_player_name).name,
-      name_markers: splitNameMarkers(e.player || e.player_name || e.alt_player_name).markers,
-      unparsed_markers: splitNameMarkers(e.player || e.player_name || e.alt_player_name).unparsed_markers,
-    }))
-    .sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
-
-  // 2026-12-15 (parent 17:55 Cairo): a source row goes to the goal it is NEAREST to, not to the first goal in
-  // minute order that happens to be inside the tolerance. Measured on the served live_ticks.json, generation
-  // 2026-12-15T15:54:09.551Z, 2026-12-15|14:50|ys:101911|ys:101919: a Telegram row printed at 6' was taken by the
-  // goal at 4' (distance 2, exactly TOL_MINUTES) because that goal was walked first, and the goal at 6' then found
-  // the row already used. The card at 4' showed the 6' scorer's name, and the 6' goal counted one publisher instead
-  // of two. The tolerance stays 2 - it is there to absorb a minute the sources disagree on - but it can no longer
-  // decide WHICH goal a row belongs to; only distance can, and a tie falls back to the source's priority and then to
-  // the order the spine carries, so the same input always lands on the same goal.
-  const pairs = [];
-  for (let ei = 0; ei < spineRows.length; ei++) {
-    const e = spineRows[ei];
-    const cls = typeClass(e.type);
-    for (const r of pool) {
-      if (r.side !== e.side) continue;
-      if (typeClass(r.type) !== cls) continue;
-      const d = Math.abs(r.minute - e.minute);
-      if (d > tol) continue;
-      pairs.push({ ei, r, d });
-    }
-  }
-  pairs.sort((a, b) => a.d - b.d || a.r.priority - b.r.priority || a.r.i - b.r.i || a.ei - b.ei);
-  const takenBy = new Map();
-  for (const p of pairs) {
-    if (used.has(p.r.source + '#' + p.r.i)) continue;
-    const t = takenBy.get(p.ei) || [];
-    // one spine goal may collect one row from EACH source, never two rows from the same source
-    if (t.some(x => x.source === p.r.source)) continue;
-    t.push(p.r); takenBy.set(p.ei, t); used.add(p.r.source + '#' + p.r.i);
-  }
-  for (let ei = 0; ei < spineRows.length; ei++) {
-    const e = spineRows[ei];
-    const taken = takenBy.get(ei) || [];
-    goals.push(finish({ spine: e, taken, side: e.side, minute: e.minute, type: e.type, from_spine: true }));
-  }
-
-  // 2. a goal no spine row has (ys or filgoal named it and 365 has not yet) is still a goal, marked as what it is.
-  const rest = pool.filter(r => !used.has(r.source + '#' + r.i));
-  rest.sort(byMinuteThenOrder);
-  const groups = [];
-  for (const r of rest) {
-    const cls = typeClass(r.type);
-    const g = groups.find(x => x.side === r.side && x.cls === cls && Math.abs(x.minute - r.minute) <= tol
-      && !x.rows.some(t => t.source === r.source));
-    if (g) g.rows.push(r); else groups.push({ side: r.side, cls, minute: r.minute, rows: [r] });
-  }
-  const held = [];
-  const extra = [];
-  // "No room for another goal" is a fact the score gives us, and it is stronger than the tolerance. Measured on
-  // 2026-12-14 19:35Z: the same Petrol Asyut goal sat at 71' in 365scores and ysscores and at 76' in FilGoal, while
-  // the score said 3-1 - one away goal. A +-2 filter alone would have drawn it twice. When a side already has as
-  // many scored goals as the fastest source's score for that side, an unmatched row cannot be a new goal: it is the
-  // same goal printed on a different minute, so it is attached to the nearest one and the minute it disagreed on is
-  // written on the row.
-  if (scoreCap) {
-    for (const side of ['home', 'away']) {
-      const cap = Number(scoreCap[side]);
-      if (!Number.isFinite(cap)) continue;
-      const scored = goals.filter(g => g.team === side && g.counts_in_score);
-      if (scored.length < cap) continue;                 // there is room: a goal the spine has not got yet
-      for (let i = groups.length - 1; i >= 0; i--) {
-        const g = groups[i];
-        if (g.side !== side || g.cls !== 'scored') continue;
-        const near = scored.slice().sort((a, b) => Math.abs(a.minute - g.minute) - Math.abs(b.minute - g.minute))[0];
-        if (!near) continue;
-        for (const r of g.rows) {
-          if (near.minute_by_source[r.source] != null) continue;   // that source already named this goal
-          near.minute_by_source[r.source] = r.minute;
-          near.minute_spread = Math.max(...Object.values(near.minute_by_source)) - Math.min(...Object.values(near.minute_by_source));
-          (near.minute_conflicts = near.minute_conflicts || []).push({ source: r.source, minute: r.minute, matched_minute: near.minute });
-          if (r.player && !near.names_by_source[r.source]) {
-            if (!near.name) {
-              near.name = r.player; near.name_source = r.source; near.name_first_seen_utc = r.first_seen_utc;
-              near.state = 'single_source'; near.name_sources = [r.source];
-            } else if (!samePlayer(r.player, near.name)) {
-              near.conflicts.push({ source: r.source, player: r.player, minute: r.minute });
-              near.name_disputed = true;
-            }
-            near.names_by_source[r.source] = r.player;
-            if (!near.name_sources.includes(r.source)) near.name_sources.push(r.source);
-            near.source_count = near.name_sources.length;
-            if (near.source_count >= 2) near.state = 'multi_source';
-          }
-          near.photo = near.photo || r.photo || null;
-          near.assist = near.assist || r.assist || null;
-        }
-        groups.splice(i, 1);
-      }
-    }
-  }
-  for (const g of groups) {
-    const sources_named = [...new Set(g.rows.map(r => r.source))];
-    if (confirmOnly.length && sources_named.every(s => confirmOnly.includes(s))) {
-      const one = finish({ spine: null, taken: g.rows, side: g.side, minute: g.minute, type: g.rows[0].type, from_spine: false });
-      one.held_reason = 'confirm_only_source:' + sources_named.join('+');
-      held.push(one);
-      continue;
-    }
-    extra.push(finish({
-      spine: null, taken: g.rows, side: g.side, minute: Math.min(...g.rows.map(r => r.minute)), type: g.rows[0].type, from_spine: false,
-    }));
-  }
-
-  const all = goals.concat(extra).sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
-  // A goal no source but one has, sitting past the tolerance of the spine, must never raise the score above the
-  // fastest source's own number: that would be a goal this file invented. The cap is the 365 score field, and the
-  // goal stays in the list with counts_in_score false so a later read can promote it when a second source names it.
-  if (scoreCap) {
-    for (const side of ['home', 'away']) {
-      const cap = Number(scoreCap[side]);
-      if (!Number.isFinite(cap)) continue;
-      let n = all.filter(g => g.team === side && g.counts_in_score).length;
-      if (n <= cap) continue;
-      const demote = all.filter(g => g.team === side && g.counts_in_score && !g.from_spine)
-        .sort((a, b) => a.source_count - b.source_count || b.minute - a.minute);
-      for (const g of demote) {
-        if (n <= cap) break;
-        g.counts_in_score = false; g.capped_by_score = true; n -= 1;
-      }
-    }
-  }
-  const score = { home: 0, away: 0 };
-  for (const g of all) if (g.counts_in_score) score[g.team] += 1;
-  return {
-    goals: all,
-    held,
-    extra_goals: extra.length,
-    score_from_sources: score,
-    unnamed: all.filter(g => !g.name).length,
-    disputed: all.filter(g => g.name_disputed).length,
-    sources_seen: Object.keys(sources).filter(s => (sources[s] || []).length),
-  };
-}
-
-function finish({ spine, taken, side, minute, type, from_spine }) {
-  const counts = SCORED_TYPES.has(String(type));
-  // the spine's own name is the first one shown, because that is the source the score and the photo come from
-  const names = [];
-  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.first_seen_utc || null });
-  for (const r of taken) if (r.player) names.push({ source: r.source, player: r.player, first_seen_utc: r.first_seen_utc || null });
-  // first seen wins; a source that has no stamp keeps its place after the stamped ones, never before them
-  const stamped = names.filter(n => n.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)));
-  const unstamped = names.filter(n => !n.first_seen_utc);
-  const ranked = stamped.concat(unstamped);
-  const first = ranked[0] || null;
-  const conflicts = ranked.slice(1).filter(n => !samePlayer(n.player, first.player))
-    .map(n => ({ source: n.source, player: n.player, minute: minuteOf(taken, n.source) }));
-  const minuteBy = {};
-  if (spine) minuteBy['365'] = minute;
-  for (const r of taken) minuteBy[r.source] = r.minute;
-  const minutes = Object.values(minuteBy);
-  const photo = (spine && (spine.player_photo || spine.photo)) || (taken.find(r => r.photo) || {}).photo || null;
-  const earliest = taken.filter(r => r.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)))[0] || null;
-  const assist = (spine && spine.assist) || (taken.find(r => r.assist) || {}).assist || null;
-  // The field names are the ones the row already publishes: events[] uses `team: home|away` and `type: goal`, so a
-  // second list on the same row uses the same two names instead of teaching the app a second vocabulary.
-  const goalType = String(type || 'normal');
-  // what the markers said about this goal, gathered from every row that named it
-  const markerKinds = new Set();
-  const unparsedMarkers = [];
-  if (spine) {
-    for (const k of (spine.name_markers || [])) markerKinds.add(k);
-    for (const u of (spine.unparsed_markers || [])) unparsedMarkers.push(u);
-  }
-  for (const r of taken) {
-    for (const k of (r.name_markers || [])) markerKinds.add(k);
-    for (const u of (r.unparsed_markers || [])) unparsedMarkers.push(u);
-  }
-  const markerGoalType = markerKinds.has('penalty') ? 'penalty' : (markerKinds.has('own_goal') ? 'own_goal' : null);
-  return {
-    seq: spine ? spine.seq : null,
-    team: side, minute,
-    type: counts ? 'goal' : goalType,
-    // a marker may only name a goal that counts: a disallowed goal stays disallowed whatever the bracket said
-    goal_type: (counts && markerGoalType) ? markerGoalType : goalType,
-    penalty: counts && markerKinds.has('penalty'),
-    own_goal: counts && markerKinds.has('own_goal'),
-    unparsed_markers: unparsedMarkers,
-    counts_in_score: counts,
-    name: first ? first.player : null,
-    name_source: first ? first.source : null,
-    name_first_seen_utc: first ? first.first_seen_utc : null,
-    name_sources: ranked.map(n => n.source),
-    source_count: ranked.length,
-    state: !first ? 'unnamed' : ranked.length >= 2 ? 'multi_source' : 'single_source',
-    name_disputed: conflicts.length > 0,
-    conflicts,
-    names_by_source: ranked.reduce((o, n) => { o[n.source] = n.player; return o; }, {}),
-    minute_by_source: minuteBy,
-    minute_spread: minutes.length ? Math.max(...minutes) - Math.min(...minutes) : 0,
-    assist, photo,
-    // the two fields a measurement joins on. Without them a goal read from goals[] alone has no clock and no
-    // first sighting, and the latency numbers can only be taken by joining events[] by hand.
-    minute_source: spine ? (spine.minute_source || null) : (earliest ? earliest.source : null),
-    first_seen_utc: spine ? (spine.first_seen_utc || null) : (earliest ? earliest.first_seen_utc : null),
-    from_spine: !!from_spine,
-    capped_by_score: false,
-  };
-}
-
-function minuteOf(taken, source) {
-  const r = taken.find(x => x.source === source);
-  return r ? r.minute : null;
-}
-
-
-// ---------------------------------------------------------------------------------------------------------------
-// The goal trigger (owner 2026-12-14 21:42 Cairo): the name must not wait for a five-minute lane. The moment the
-// fastest source reports a goal with no name, one request goes out for THAT match's ysscores page and the name is
-// written on the row the next tick reads.
-//
-// What this pair of functions owns is the decision, not the request: when to ask, how often at most, and when to
-// stop asking because the page refuses us. The caller does the GET and hands the rows back to mergeGoals, which is
-// what fills the name - there is no second merge path to drift.
-export const DEFAULT_FETCH_GAP_MS = 20000;   // one request per match per 20 s, and it covers every unnamed goal
-export const DEFAULT_CHALLENGE_LIMIT = 3;    // three refusals in a row stop the trigger instead of burning requests
-export const DEFAULT_BLOCK_MS = 1800000;     // 30 minutes off, then one probe; the lane keeps reading meanwhile
-
-/**
- * planGoalFetch({goals, state, now, gapMs})
- *   goals  the merged goal list for one match (mergeGoals(...).goals)
- *   state  {last_fetch_ms, blocked_until_ms, challenge_streak}
- * Returns {fetch:boolean, reason, ...}. A goal that is not counted (disallowed, held, capped) never triggers a
- * request: there is no name to look for on a goal that does not exist.
- */
-export function planGoalFetch({ goals = [], state = {}, now = Date.now(), gapMs = DEFAULT_FETCH_GAP_MS } = {}) {
-  if (state.blocked_until_ms && now < state.blocked_until_ms) {
-    return { fetch: false, reason: 'circuit_open', until_ms: state.blocked_until_ms };
-  }
-  const unnamed = (goals || []).filter(g => !g.name && g.counts_in_score !== false);
-  if (!unnamed.length) return { fetch: false, reason: 'no_unnamed_goal' };
-  if (state.last_fetch_ms && now - state.last_fetch_ms < gapMs) {
-    // three goals inside the gap are one request, not three: the page lists every goal of the match anyway
-    return { fetch: false, reason: 'debounced', unnamed: unnamed.length,
-             minutes: unnamed.map(g => g.minute), wait_ms: gapMs - (now - state.last_fetch_ms) };
-  }
-  return { fetch: true, reason: 'unnamed_goal', unnamed: unnamed.length, minutes: unnamed.map(g => g.minute) };
-}
-
-/**
- * noteGoalFetchResult(state, {ok, at_ms, challenge, limit, blockMs})
- * The state after one attempt. A failure is never fatal: the score keeps running on the fastest source and the name
- * stays null, which is what the row already does when no source has named the goal.
- */
-export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now(), challenge = false,
-  limit = DEFAULT_CHALLENGE_LIMIT, blockMs = DEFAULT_BLOCK_MS } = {}) {
-  const out = { ...state, last_fetch_ms: at_ms, last_ok: !!ok, last_at_ms: at_ms };
-  if (ok) { out.challenge_streak = 0; out.blocked_until_ms = 0; return out; }
-  if (!challenge) { out.challenge_streak = 0; return out; }   // a timeout or a 500 is retried on the normal gap
-  const streak = (state.challenge_streak || 0) + 1;
-  out.challenge_streak = streak;
-  if (streak >= limit) { out.blocked_until_ms = at_ms + blockMs; out.blocked_reason = 'cloudflare_challenge x' + streak; }
-  return out;
-}
-
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d
-Content-Disposition: form-data; name="livescore.js"
-
-const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
-
-export function normName(s){
-  let x = String(s || '');
-  try { x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
-  x = x.replace(/\u0131/g,'i').replace(/\u00f8/g,'o').replace(/\u00df/g,'ss').replace(/\u0111/g,'d');
-  x = x.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
-  return x.split(/\s+/).filter(t => t && !STOP.has(t)).join(' ');
-}
-
-function ratio(a,b){
-  if (a === b) return 1;
-  const m = a.length, n = b.length;
-  if (!m || !n) return 0;
-  const d = new Array(n+1); for (let j=0;j<=n;j++) d[j]=j;
-  for (let i=1;i<=m;i++){ let prev=d[0]; d[0]=i;
-    for (let j=1;j<=n;j++){ const tmp=d[j]; d[j]=Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev=tmp; } }
-  return 1 - d[n]/Math.max(m,n);
-}
-function nameEq(a,b){
-  if (!a || !b) return false;
-  if (a === b || a.includes(b) || b.includes(a)) return true;
-  return ratio(a,b) > 0.85;
-}
-
-// arabic -> set(latin), built from team_canon teams[] and ys_names teams{lat:ar}
-export function buildIndex(teamCanon, ysNames){
-  const ar2lat = new Map();
-  const add = (ar, lat) => { const a = String(ar||'').trim(), l = normName(lat); if (!a || !l) return;
-    if (!ar2lat.has(a)) ar2lat.set(a, new Set()); ar2lat.get(a).add(l); };
-  for (const t of (teamCanon && teamCanon.teams) || []){
-    for (const a of t.names_ar || []) for (const l of t.names_latin || []) add(a, l);
-  }
-  for (const [lat, ar] of Object.entries((ysNames && ysNames.teams) || {})) if (typeof ar === 'string') add(ar, lat);
-  const byCid = new Map();
-  for (const t of (teamCanon && teamCanon.teams) || []) byCid.set(t.cid, t);
-  return { ar2lat, byCid };
-}
-
-function latinFor(idx, cid, arName){
-  const out = new Set();
-  const t = idx.byCid.get(cid);
-  for (const l of (t && t.names_latin) || []){ const n = normName(l); if (n) out.add(n); }
-  if (arName && idx.ar2lat.has(String(arName).trim())) for (const n of idx.ar2lat.get(String(arName).trim())) out.add(n);
-  return out;
-}
-
-const EPS_NS = new Set(['NS','Postp.','Canc.','Abn.','Awrd.']);
-export function parseEps(eps){
-  const s = String(eps == null ? '' : eps).trim();
-  if (!s) return { status: null, minute: null };
-  if (/^FT$/i.test(s) || /^AET$/i.test(s) || /^FT.?Pen/i.test(s) || /^AP$/i.test(s)) return { status: 'FT', minute: null };
-  if (/^HT$/i.test(s)) return { status: 'HT', minute: null };
-  if (/^Pen/i.test(s)) return { status: 'penalties', minute: null };
-  if (/^2nd Half$/i.test(s)) return { status: 'LIVE', minute: null };
-  if (EPS_NS.has(s)) return { status: 'not_started', minute: null };
-  const m = /^(\d{1,3})(?:\+(\d{1,2}))?'?$/.exec(s);
-  if (m) return { status: 'LIVE', minute: Number(m[1]) + (m[2] ? Number(m[2]) : 0) };
-  return { status: null, minute: null };
-}
-
-// minute is only carried when it is consistent with the kickoff (spec 4)
-export function minuteConsistent(minute, koMs, nowMs, status){
-  if (minute == null) return null;
-  const elapsedMin = Math.floor((nowMs - koMs) / 60000);
-  if (elapsedMin < 0) return null;
-  let allowance = 15;                                  // half time
-  if (elapsedMin > 45 + 15) allowance = 15 + 15;       // second half plus the break
-  if (minute > elapsedMin + 2) return null;            // a clock ahead of the wall clock
-  if (minute < elapsedMin - 45 - allowance) return null;
-  if (status === 'penalties' || status === 'FT') return null;
-  return minute;
-}
-
-// rows: [{key, ko, home, away, har, aar}]  events: LiveScore Events[]
-export function resolve(rows, events, idx, nowMs){
-  const byKey = new Map();
-  const cand = [];
-  for (const e of events || []){
-    let koMs = null; const esd = String(e.Esd || '');
-    if (esd.length >= 14){
-      koMs = Date.UTC(+esd.slice(0,4), +esd.slice(4,6)-1, +esd.slice(6,8), +esd.slice(8,10), +esd.slice(10,12), +esd.slice(12,14));
-    }
-    if (!koMs) continue;
-    const hn = normName((e.T1 && e.T1[0] && e.T1[0].Nm) || '');
-    const an = normName((e.T2 && e.T2[0] && e.T2[0].Nm) || '');
-    if (!hn || !an) continue;
-    cand.push({ e, koMs, hn, an });
-  }
-  for (const r of rows){
-    const parts = String(r.key || '').split('|');
-    const cidH = 'ys:' + String(parts[2] || '').replace(/^ys:/,'');
-    const cidA = 'ys:' + String(parts[3] || '').replace(/^ys:/,'');
-    const hSet = latinFor(idx, cidH, r.har), aSet = latinFor(idx, cidA, r.aar);
-    if (!hSet.size || !aSet.size) continue;
-    const hits = cand.filter(c => Math.abs(c.koMs - r.ko) <= 10*60000
-      && [...hSet].some(x => nameEq(x, c.hn)) && [...aSet].some(x => nameEq(x, c.an)));
-    if (hits.length !== 1) continue;                    // ambiguous or absent: no row
-    const e = hits[0].e, p = parseEps(e.Eps);
-    const minute = minuteConsistent(p.minute, r.ko, nowMs, p.status);
-    byKey.set(r.key, {
-      status: p.status, minute, minute_state: minute == null ? 'not_reported' : 'reported',
-      status_word: String(e.Eps == null ? '' : e.Eps),
-      // Tr excludes the shootout (Mali U17: Tr 2-2 with Trp 5-4), Trp is the shootout itself. Both are published
-      // numbers, so neither is derived from the other and neither is inferred from the other.
-      score: [Number(e.Tr1), Number(e.Tr2)],
-      pen: (e.Trp1 != null && e.Trp2 != null && e.Trp1 !== '' && e.Trp2 !== '') ? [Number(e.Trp1), Number(e.Trp2)] : null,
-      kickoff_utc: new Date(hits[0].koMs).toISOString(),
-      home_latin: (e.T1 && e.T1[0] && e.T1[0].Nm) || null, away_latin: (e.T2 && e.T2[0] && e.T2[0].Nm) || null
-    });
-  }
-  return byKey;
-}
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d
-Content-Disposition: form-data; name="parse.js"
-
-
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d
-Content-Disposition: form-data; name="rss.js"
-
-export const RSS_FEEDS = [
-  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
-  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
-  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
-];
-
-const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
-
-// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
-export function parseArabicDate(s){
-  if(!s) return NaN;
-  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
-  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
-  if(!m) return NaN;
-  const mon=AR_MONTHS[m[2]];
-  if(mon===undefined) return NaN;
-  let hh=+m[4]; const ap=m[7];
-  if(ap==='ص'&&hh===12) hh=0;
-  if(ap==='م'&&hh<12) hh+=12;
-  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
-}
-
-export function unesc(s){
-  return String(s||'')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
-    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
-    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
-    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
-    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
-}
-
-function tag(block,name){
-  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
-  return m?unesc(m[1]):'';
-}
-
-export function parseRss(xml, feed){
-  const out=[];
-  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
-  for(const b of blocks){
-    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
-    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
-    let t=Date.parse(raw);
-    if(!isFinite(t)) t=parseArabicDate(raw);
-    if(!title||!isFinite(t)) continue;
-    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
-      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
-      link:link||'', raw_date:raw });
-  }
-  return out;
-}
-
-export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
-  const all=[];
-  await Promise.all(RSS_FEEDS.map(async f=>{
-    try{
-      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
-      if(r.status!==200) return;
-      const xml=await r.text();
-      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
-    }catch(e){}
-  }));
-  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
-}
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
 Content-Disposition: form-data; name="sources.js"
 
-
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d
+export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
 Content-Disposition: form-data; name="worker.js"
+
+import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
+import { rssIngest } from './rss.js';
+import CFG from './sources.js';
+import {parseDetail,resolveGoals,compactRows,isMajor,photoUrl} from './detail.js';
+import {buildIndex,resolve as lsResolve} from './livescore.js';
+import { mergeGoals, nameLinks } from './goals_merge.js';
+const MAP365={4772987:'2026-12-03|12:30|pharco-fc|ismaily-sc',4805307:'2026-12-03|15:00|petrol-asyut|el-mokawloon-sc',4805308:'2026-12-03|18:00|talaea-el-gaish|ittihad-alexandria-sc',4789419:'2026-12-03|17:30|al-hilal-sfc|al-diriyah-fc',4741972:'2026-12-03|20:00|tottenham-hotspur|fulham-fc',4732610:'2026-12-04|19:45|bologna-fc-1909|as-roma',4734501:'2026-12-04|19:00|sc-telstar|fc-groningen',4735183:'2026-12-04|19:45|fc-toulouse|paris-saint-germain',4745996:'2026-12-04|20:00|sheffield-united|west-ham-united',4747914:'2026-12-04|18:30|scr-altach|red-bull-salzburg',4750771:'2026-12-04|20:00|deportivo-alavés|rcd-espanyol-barcelona',4755326:'2026-12-04|19:30|fc-bayern-munich|sc-paderborn-07',4763725:'2026-12-04|17:00|galatasaray|caykur-rizespor',4772979:'2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club',4772980:'2026-12-04|12:30|tersana-fc|entag-el-harby',4772981:'2026-12-04|12:30|baladiyat-el-mahalla|dayrout-sc',4772982:'2026-12-04|12:30|el-dakhlia-sc|tanta-sc',4772983:'2026-12-04|12:30|proxy-fc|la-viena-fc',4772984:'2026-12-04|12:30|masar|mega-sport',4789411:'2026-12-04|12:40|neom-sc|al-kholood-club',4789415:'2026-12-04|17:30|al-nassr-fc|al-qadsiah-fc',4789416:'2026-12-04|12:55|al-khaleej-fc|al-ittihad-club',4789418:'2026-12-04|15:15|al-ahli-sfc|al-faisaly-fc',4886683:'2026-12-04|19:00|mc-algiers|zamalek-sc',4886725:'2026-12-04|16:00|durban-city-football-club|azam-fc',4903985:'2026-12-04|15:00|serbia-u17|france-u17',4903986:'2026-12-04|13:00|mali-u17|venezuela-u17',4904022:'2026-12-04|16:00|japan-u17|colombia-u17',4905471:'2026-12-04|19:30|wimborne-town-fc|bradford-city',4905473:'2026-12-04|19:45|wycombe-wanderers|milton-keynes-dons',4741965:'2026-12-05|15:00|manchester-united|coventry-city',4741968:'2026-12-05|12:30|chelsea-fc|liverpool-fc',4741971:'2026-12-05|15:00|afc-bournemouth|hull-city',4741970:'2026-12-05|15:00|aston-villa|crystal-palace',4741966:'2026-12-05|15:00|leeds-united|ipswich-town',4741963:'2026-12-05|17:30|nottingham-forest|brighton-hove-albion',4741969:'2026-12-05|20:00|brentford-fc|manchester-city',4750765:'2026-12-05|13:00|racing-santander|deportivo-a-coruña',4750764:'2026-12-05|15:15|rayo-vallecano|levante-ud',4750762:'2026-12-05|17:30|villarreal-cf|real-sociedad',4750768:'2026-12-05|20:00|fc-barcelona|celta-de-vigo',4732604:'2026-12-05|14:00|ac-monza|como-1907',4732608:'2026-12-05|17:00|frosinone-calcio|inter-milan',4732602:'2026-12-05|19:45|ssc-napoli|us-lecce',4755321:'2026-12-05|14:30|fc-augsburg|1.fc-köln',4755324:'2026-12-05|14:30|bayer-04-leverkusen|borussia-mönchengladbach',4755323:'2026-12-05|14:30|sc-freiburg|tsg-1899-hoffenheim',4755325:'2026-12-05|14:30|rb-leipzig|1.fsv-mainz-05',4755320:'2026-12-05|14:30|1.fc-union-berlin|hamburger-sv',4755322:'2026-12-05|17:30|eintracht-frankfurt|sv-werder-bremen',4735189:'2026-12-05|16:15|losc-lille|aj-auxerre',4735190:'2026-12-05|19:45|rc-lens|le-havre-ac',4735187:'2026-12-05|19:45|as-monaco|angers-sco',4735186:'2026-12-05|19:45|paris-fc|le-mans-fc',4735184:'2026-12-05|19:45|rc-strasbourg-alsace|fc-lorient',4789414:'2026-12-05|14:40|al-riyadh-sc|al-hazem-sc',4886681:'2026-12-05|13:00|orlando-pirates|renaissance-de-berkane',4886682:'2026-12-05|16:00|club-africain|young-africans-sc',4886678:'2026-12-05|19:00|mas-fès|al-hilal-club',4886724:'2026-12-05|13:00|red-arrows-fc|as-maniema-union',4904318:'2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad',4886726:'2026-12-05|19:00|al-ahli-sc-libya|as-far-rabat',4905475:'2026-12-05|15:00|chesterfield-fc|cheltenham-town',4905476:'2026-12-05|15:00|wigan-athletic|barnsley-fc',4905477:'2026-12-05|15:00|exeter-city|stevenage-fc',4905478:'2026-12-05|15:00|york-city|carlisle-united',4905479:'2026-12-05|15:00|colchester-united|mansfield-town',4905480:'2026-12-05|15:00|rochdale-afc|newport-county',4905481:'2026-12-05|15:00|port-vale-fc|leyton-orient',4905482:'2026-12-05|15:00|shrewsbury-town|burton-albion',4905472:'2026-12-05|15:00|rotherham-united|bristol-rovers',4905474:'2026-12-05|15:00|reading-fc|stockport-county',4905485:'2026-12-05|17:15|dover-athletic|leicester-city',4905484:'2026-12-05|20:00|barrow-afc|kidderminster-harriers',4763728:'2026-12-05|16:00|basaksehir-fk|fenerbahce',4757219:'2026-12-05|15:30|cd-nacional|sl-benfica',4757221:'2026-12-05|18:00|cd-santa-clara|fc-porto',4746004:'2026-12-05|12:30|bolton-wanderers|blackburn-rovers',4746003:'2026-12-05|12:30|bristol-city|swansea-city',4745998:'2026-12-05|12:30|middlesbrough-fc|derby-county',4745994:'2026-12-05|12:30|watford-fc|millwall-fc',4746001:'2026-12-05|15:00|cardiff-city|lincoln-city',4746000:'2026-12-05|15:00|charlton-athletic|birmingham-city',4745999:'2026-12-05|15:00|norwich-city|wrexham-afc',4745997:'2026-12-05|15:00|portsmouth-fc|west-bromwich-albion',4745995:'2026-12-05|15:00|stoke-city|queens-park-rangers',4734500:'2026-12-05|15:30|willem-ii-tilburg|feyenoord-rotterdam',4734502:'2026-12-05|17:45|sparta-rotterdam|nec-nijmegen',4734507:'2026-12-05|19:00|az-alkmaar|psv-eindhoven',4734506:'2026-12-05|20:00|fortuna-sittard|pec-zwolle',4741593:'2026-12-05|15:00|celtic-fc|st.-johnstone-fc',4776045:'2026-12-05|18:00|olympiacos-piraeus|aek-athens',4747917:'2026-12-05|16:00|tsv-hartberg|grazer-ak-1902',4747918:'2026-12-05|18:30|rapid-vienna|lask',4789417:'2026-12-05|12:15|al-fayha-fc|al-fateh-sc',4905483:'2026-12-05|15:00|grimsby-town|oldham-athletic',4745993:'2026-12-05|15:00|wolverhampton-wanderers|southampton-fc',4638379:'2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt',4905517:'2026-12-07|16:00|ys:6585|ys:78789',4818346:'2026-12-07|16:00|ys:102111|ys:8577',4818347:'2026-12-07|16:00|ys:101919|ys:101904'};
+const ULS='https://prod-public-api.livescore.com/v1/api/app/live/soccer/0?locale=en';
+// LiveScore as an independent field source (spec 2026-12-07). Its own floor is max-age=10, so the date feed is
+// polled at 10 s no matter what the 365 lane is doing.
+const LSDATE='https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/';
+const TC_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/team_canon.json';
+const YSN_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json';
+const LGS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/data/live_goals_sources.json';
+/* 2026-12-15 (parent 17:35 Cairo): the merge was only ever handed {ys, filgoal}, so a goal that a Telegram channel
+   named arrived with one source while events[] carried three - measured on 2026-12-15|14:50|ys:101911|ys:101919,
+   minute 6: events sources ["365","Offsideahdaff","OffsideOffside1"], goals[] name_sources ["365"], source_count 1.
+   The channels are one publisher: three channels naming one goal are not three witnesses, and a count that says
+   three is worse than a count that says one. Every channel collapses to `telegram` here, at the boundary, before
+   the merge sees it - normalising inside the merge or in the source data would leave the next caller to do it again. */
+function telegramMergeRows(events,isDisallowed){
+  const NOT=new Set(['365','ys','filgoal','365_members']);
+  const out=[];
+  for(const e of (events||[])){
+    if(!e||e.type!=='goal') continue;
+    if(e.state==='cancelled') continue;
+    if(isDisallowed&&isDisallowed(e)) continue;
+    const ch=(e.sources||[]).map(x=>String(x)).filter(x=>!NOT.has(x.toLowerCase()));
+    if(!ch.length) continue;
+    const player=e.player||e.player_name||null;
+    if(!player) continue;
+    out.push({minute:e.minute, side:e.team, player, first_seen_utc:e.first_seen_utc||null, channels:ch});
+  }
+  return out;
+}
+const nk5=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z]/g,'').slice(0,5);
+const U365='https://webws.365scores.com/web/games/current/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1';
+const UA='MadridTV-LiveScores/1.0 (personal non-commercial launcher)';
+const SCU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_scorers.json';
+const DET365='https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&lineups=true&gameId=';
 
 // v51: the 365 id map was a hand-written table that stopped at 2026-12-05, so later fixtures had no live score, clock, detail or lineups.
 // Now fixtures are mapped to 365 games automatically: same UTC kickoff minute AND at least one shared name token on BOTH sides, unique best candidate only.
@@ -2534,7 +1956,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         st.pinEv[k0]=(best.conf==='both')?{game:g.id,ok:'verified',conf:'both',feed_has_game:true,pool:(games||[]).length,verdict_at:new Date(now).toISOString()}:{game:g.id,ok:'unverified',why:'one_team_id',conf:'one',feed_has_game:true,pool:(games||[]).length,verdict_at:new Date(now).toISOString()};
         if(best.conf!=='both') teamUnverified++;
         if(st.mapLog) st.mapLog.pin=(st.mapLog.pin||0)+1;
-        if(ev.length<20) ev.push({key:k0,game:g.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100,
+        if(ev.length<20) ev.push({key:k0,game:g.id,sum:Math.round(best.sum*100)/100,
           home:[f.har,(g.homeCompetitor||{}).name,Math.round(best.h*100)/100],away:[f.aar,(g.awayCompetitor||{}).name,Math.round(best.a*100)/100]});
       }
       // 2026-12-12 (parent): a name that folds to nothing is a normalisation failure, not a miss. It is counted
@@ -5158,9 +4580,12 @@ function __lvLineupKey(n) {
   if (typeof n !== "string" || n.slice(0, 8) !== "lineups/") return n;
   return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
 }
-Hub.__lvLineupKey = __lvLineupKey;
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d
+Hub.__lvLineupKey = __lvLineupKey;
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
 Content-Disposition: form-data; name="detail.js"
+
+// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
+// No network, no state. worker.js owns scheduling and storage.
 
 export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
 // 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
@@ -5259,5 +4684,726 @@ export function resolveGoals(evs, rows) {
 // compact rows kept in state
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
-}
---841b5e50f20007608aab6ba82d49d2543b31aaa2a64c5c334d51265a8c0d--
+}
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
+Content-Disposition: form-data; name="goals_merge.js"
+
+// goals_merge.js - one goal list assembled from every source that names a goal.
+//
+// The rule this file exists for (owner 2026-12-14 21:30 Cairo): the merge is a CORRECTION layer, not a gate.
+// A goal appears the moment any source names it, carrying the number of sources that named it. A second source
+// that names a different player is written down beside the first name and never replaces it. Waiting for two
+// sources before showing a name is exactly the delay the owner rejected.
+//
+// The score is not decided here. It comes from the fastest source (365scores' score field, which the worker
+// already reads every few seconds) and is corrected on the next read; this module only counts what the sources
+// say so a disagreement is visible instead of silent.
+//
+// No network, no state, no clock: pure functions over rows the caller already has.
+
+export const TOL_MINUTES = 2;                 // the owner's key: match + team + minute, tolerant to +-2
+// FilGoal prints 'goal' where ysscores prints 'normal', and 365 prints neither: the class is what the key uses,
+// so the spellings of a scored goal are listed once, here.
+export const SCORED_TYPES = new Set(['normal', 'goal', 'penalty', 'penalty_goal', 'own', 'own_goal']);
+export const NOT_SCORED_TYPES = new Set(['disallowed', 'penalty_missed']);
+// A goal and a disallowed goal on the same minute are two different events, never one. The class is part of the key.
+export const DEFAULT_PRIORITY = ['365', 'telegram', 'ys', 'filgoal'];
+// A source that only ever CONFIRMS: it may name a goal the spine already has, and it may add a goal another source
+// named too, but it may not create a goal on its own. FilGoal is here because the publisher records it as not
+// trustworthy for some competitions (Iraq, La Liga) and that warning could not be scoped to a fixture from inside
+// this file - so FilGoal is used where a second source already stands, and a goal only FilGoal names is held in
+// `held`, written down and off the card, until a second source names it.
+export const DEFAULT_CONFIRM_ONLY = ['filgoal'];
+
+// Arabic that differs only in spelling is the same name: أ/ا/إ/آ, ة/ه, ى/ي, and the diacritics.
+export function nameKey(s) {
+  let x = String(s == null ? '' : s).normalize('NFKC');
+  x = x.replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g, '');
+  x = x.replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ک/g, 'ك').replace(/ی/g, 'ي')
+      .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+  x = x.replace(/\s+/g, ' ').trim();
+  return x;
+}
+/* 2026-12-15 (owner via main, 01:05 Cairo): the old rule compared the flattened strings with `includes`, so a short
+   name could sit inside a longer, different name and call two men one scorer. The words now decide: a word under
+   three letters never decides a match, and one unmatched word on the shorter side is enough to say no. Ambiguity is
+   still no match - a name the sources disagree about is not invented. */
+export function tokenEq(a, b) {
+  const x = nameKey(a), y = nameKey(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const words = (s) => s.split(' ').map((t) => t.replace(/^ال/, '')).filter((t) => t.length >= 3);
+  const A = words(x), B = words(y);
+  if (!A.length || !B.length) return false;
+  const [small, big] = A.length <= B.length ? [A, B] : [B, A];
+  const set = new Set(big);
+  return small.every((t) => set.has(t));
+}
+export function samePlayer(a, b) {
+  const x = nameKey(a), y = nameKey(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  if (tokenEq(a, b)) return true;
+  // one printed with an extra word (بن شرقي / أشرف بن شرقي) is the same scorer, not a conflict, and the space
+  // inside a compound name (بن شرقي / بنشرقي) is a spelling, not a second player. Five letters is the floor: a
+  // four-letter name is never allowed to sit inside a longer one.
+  const flatX = x.replace(/\s+/g, ''), flatY = y.replace(/\s+/g, '');
+  const [s, l] = flatX.length <= flatY.length ? [flatX, flatY] : [flatY, flatX];
+  return s.length >= 5 && (l === s || l.startsWith(s) || l.endsWith(s));
+}
+
+/* 2026-12-15 (owner via main, 01:06 Cairo): a name the sources disagree about has to be visible in the file, not
+   hidden behind a single `name` field. One record per named goal: what the published row says, what each source
+   printed, which source named it first, and whether the sources conflict. Compact keys on purpose - this rides on
+   every live row of live_ticks.json. */
+export function nameLinks(goals) {
+  const out = [];
+  for (const g of goals || []) {
+    if (!g || !g.name) continue;
+    const printed = g.names_by_source || {};
+    const srcs = Object.keys(printed);
+    out.push({
+      m: g.minute, t: g.team, k: String(g.type || 'normal'),
+      n: g.name, src: g.name_source || null,
+      p: printed,
+      by: srcs.length > 1 ? 'two_sources' : 'one_source',
+      d: g.name_disputed ? 1 : 0,
+      c: (g.conflicts || []).slice(0, 3).map((x) => ({ s: x.source, p: x.player, m: x.minute })),
+    });
+  }
+  return out;
+}
+
+
+/* 2026-12-15 (parent 18:49 Cairo): a marker inside a name is a TYPE, and the name that reaches a screen is clean.
+   Measured on the served live_ticks.json 2026-12-15T19:19:48.572Z: 365 printed the scorer as "أولي ماكبيرني. [P]"
+   on a goal whose goal_type was 'normal', so the card showed the bracket and the field beside it disagreed.
+   Every name enters the merge through normRow or the spine map below, so reading the marker here means no caller
+   can pass a marked name on. A marker this file does not understand is stripped from the name too, and written to
+   `unparsed_markers` - the name stays clean and nothing is dropped in silence. */
+const NAME_MARKERS = [
+  { re: /\[\s*P\s*\]/gi, kind: 'penalty', goal_type: 'penalty' },
+  { re: /\(\s*P\s*\)/gi, kind: 'penalty', goal_type: 'penalty' },
+  { re: /\[\s*OG\s*\]/gi, kind: 'own_goal', goal_type: 'own_goal' },
+  { re: /\(\s*OG\s*\)/gi, kind: 'own_goal', goal_type: 'own_goal' },
+];
+export function splitNameMarkers(raw) {
+  let s = String(raw == null ? '' : raw);
+  const markers = [];
+  const unparsed = [];
+  for (const m of NAME_MARKERS) {
+    m.re.lastIndex = 0;
+    if (m.re.test(s)) { markers.push(m.kind); m.re.lastIndex = 0; s = s.replace(m.re, ' '); }
+  }
+  // anything still in brackets is a marker this file cannot read: the name is cleaned and the text is kept
+  s = s.replace(/[\[\(\{]\s*([^\]\)\}]{1,12})\s*[\]\)\}]/g, (all, inner) => {
+    const t = String(inner == null ? '' : inner).trim();
+    if (t) unparsed.push(t);
+    return ' ';
+  });
+  s = s.replace(/[\[\]\(\)\{\}]/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s.replace(/[\s.,،;:\-–—]+$/, '').trim();
+  return { name: s || null, markers, unparsed_markers: unparsed };
+}
+
+function typeClass(t) {
+  const v = String(t || 'normal');
+  if (SCORED_TYPES.has(v)) return 'scored';
+  return v;                                    // 'disallowed' | 'penalty_missed'
+}
+
+function normRow(source, i, g) {
+  const minute = Number(g && g.minute);
+  if (!g || g.side == null || !Number.isFinite(minute)) return null;
+  return {
+    source, i,
+    side: g.side === 'home' || g.side === 'away' ? g.side : null,
+    minute,
+    type: String(g.type || 'normal'),
+    // a marked name never travels: the row carries the clean name and the marker beside it
+    player: splitNameMarkers(g.player).name,
+    name_markers: splitNameMarkers(g.player).markers,
+    unparsed_markers: splitNameMarkers(g.player).unparsed_markers,
+    assist: g.assist || null,
+    photo: g.photo || null,
+    id: g.event_id != null ? String(g.event_id) : (g.player_id != null ? 'p' + g.player_id : (g.post || null)),
+    first_seen_utc: g.first_seen_utc || null,
+  };
+}
+
+function byMinuteThenOrder(a, b) {
+  return a.minute - b.minute || a.priority - b.priority || a.i - b.i;
+}
+
+/**
+ * mergeGoals({spine, sources, tol, priority})
+ *   spine   the events the score already drives on, usually 365scores:
+ *           [{seq, minute, team:'home'|'away', player, player_photo, assist, type}]
+ *   sources {ys:[...], filgoal:[...], telegram:[...]} rows:
+ *           [{side:'home'|'away', minute, type, player, assist, photo, event_id, player_id, post, first_seen_utc}]
+ * Returns {goals, extra_goals, score_from_sources, unnamed, disputed, sources_seen}.
+ *
+ * Every returned goal carries its own provenance: which sources named it, what each of them called the scorer,
+ * which minute each of them printed, and whether a name is disputed. Nothing is dropped for being alone.
+ */
+export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priority = DEFAULT_PRIORITY, scoreCap = null, confirmOnly = DEFAULT_CONFIRM_ONLY } = {}) {
+  const order = (s) => { const k = priority.indexOf(s); return k < 0 ? priority.length + 1 : k; };
+  const pool = [];
+  for (const s of Object.keys(sources)) {
+    for (let i = 0; i < (sources[s] || []).length; i++) {
+      const r = normRow(s, i, sources[s][i]);
+      if (r && r.side) { r.priority = order(s); pool.push(r); }
+    }
+  }
+  const used = new Set();
+  const goals = [];
+
+  // 1. the spine keeps its own order and its own minute: it is what the score is counted from.
+  // The name of a spine event can arrive in either field. Measured on the published lane 2026-12-14: a 365 goal
+  // carried `player: null` beside `player_name: "علي محمود"`, and reading only `player` lost the name for ever -
+  // the publisher counts 326 events in that state in the file. So the spine row is resolved here, once, and no
+  // caller can get it wrong by passing the event as it stands.
+  const spineRows = (spine || [])
+    .filter(e => e && (e.team === 'home' || e.team === 'away') && Number.isFinite(Number(e.minute)))
+    .map(e => ({
+      ...e,
+      side: e.team,
+      minute: Number(e.minute),
+      type: String(e.type || 'normal'),
+      player: splitNameMarkers(e.player || e.player_name || e.alt_player_name).name,
+      name_markers: splitNameMarkers(e.player || e.player_name || e.alt_player_name).markers,
+      unparsed_markers: splitNameMarkers(e.player || e.player_name || e.alt_player_name).unparsed_markers,
+    }))
+    .sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
+
+  // 2026-12-15 (parent 17:55 Cairo): a source row goes to the goal it is NEAREST to, not to the first goal in
+  // minute order that happens to be inside the tolerance. Measured on the served live_ticks.json, generation
+  // 2026-12-15T15:54:09.551Z, 2026-12-15|14:50|ys:101911|ys:101919: a Telegram row printed at 6' was taken by the
+  // goal at 4' (distance 2, exactly TOL_MINUTES) because that goal was walked first, and the goal at 6' then found
+  // the row already used. The card at 4' showed the 6' scorer's name, and the 6' goal counted one publisher instead
+  // of two. The tolerance stays 2 - it is there to absorb a minute the sources disagree on - but it can no longer
+  // decide WHICH goal a row belongs to; only distance can, and a tie falls back to the source's priority and then to
+  // the order the spine carries, so the same input always lands on the same goal.
+  const pairs = [];
+  for (let ei = 0; ei < spineRows.length; ei++) {
+    const e = spineRows[ei];
+    const cls = typeClass(e.type);
+    for (const r of pool) {
+      if (r.side !== e.side) continue;
+      if (typeClass(r.type) !== cls) continue;
+      const d = Math.abs(r.minute - e.minute);
+      if (d > tol) continue;
+      pairs.push({ ei, r, d });
+    }
+  }
+  pairs.sort((a, b) => a.d - b.d || a.r.priority - b.r.priority || a.r.i - b.r.i || a.ei - b.ei);
+  const takenBy = new Map();
+  for (const p of pairs) {
+    if (used.has(p.r.source + '#' + p.r.i)) continue;
+    const t = takenBy.get(p.ei) || [];
+    // one spine goal may collect one row from EACH source, never two rows from the same source
+    if (t.some(x => x.source === p.r.source)) continue;
+    t.push(p.r); takenBy.set(p.ei, t); used.add(p.r.source + '#' + p.r.i);
+  }
+  for (let ei = 0; ei < spineRows.length; ei++) {
+    const e = spineRows[ei];
+    const taken = takenBy.get(ei) || [];
+    goals.push(finish({ spine: e, taken, side: e.side, minute: e.minute, type: e.type, from_spine: true }));
+  }
+
+  // 2. a goal no spine row has (ys or filgoal named it and 365 has not yet) is still a goal, marked as what it is.
+  const rest = pool.filter(r => !used.has(r.source + '#' + r.i));
+  rest.sort(byMinuteThenOrder);
+  const groups = [];
+  for (const r of rest) {
+    const cls = typeClass(r.type);
+    const g = groups.find(x => x.side === r.side && x.cls === cls && Math.abs(x.minute - r.minute) <= tol
+      && !x.rows.some(t => t.source === r.source));
+    if (g) g.rows.push(r); else groups.push({ side: r.side, cls, minute: r.minute, rows: [r] });
+  }
+  const held = [];
+  const extra = [];
+  // "No room for another goal" is a fact the score gives us, and it is stronger than the tolerance. Measured on
+  // 2026-12-14 19:35Z: the same Petrol Asyut goal sat at 71' in 365scores and ysscores and at 76' in FilGoal, while
+  // the score said 3-1 - one away goal. A +-2 filter alone would have drawn it twice. When a side already has as
+  // many scored goals as the fastest source's score for that side, an unmatched row cannot be a new goal: it is the
+  // same goal printed on a different minute, so it is attached to the nearest one and the minute it disagreed on is
+  // written on the row.
+  if (scoreCap) {
+    for (const side of ['home', 'away']) {
+      const cap = Number(scoreCap[side]);
+      if (!Number.isFinite(cap)) continue;
+      const scored = goals.filter(g => g.team === side && g.counts_in_score);
+      if (scored.length < cap) continue;                 // there is room: a goal the spine has not got yet
+      for (let i = groups.length - 1; i >= 0; i--) {
+        const g = groups[i];
+        if (g.side !== side || g.cls !== 'scored') continue;
+        const near = scored.slice().sort((a, b) => Math.abs(a.minute - g.minute) - Math.abs(b.minute - g.minute))[0];
+        if (!near) continue;
+        for (const r of g.rows) {
+          if (near.minute_by_source[r.source] != null) continue;   // that source already named this goal
+          near.minute_by_source[r.source] = r.minute;
+          near.minute_spread = Math.max(...Object.values(near.minute_by_source)) - Math.min(...Object.values(near.minute_by_source));
+          (near.minute_conflicts = near.minute_conflicts || []).push({ source: r.source, minute: r.minute, matched_minute: near.minute });
+          if (r.player && !near.names_by_source[r.source]) {
+            if (!near.name) {
+              near.name = r.player; near.name_source = r.source; near.name_first_seen_utc = r.first_seen_utc;
+              near.state = 'single_source'; near.name_sources = [r.source];
+            } else if (!samePlayer(r.player, near.name)) {
+              near.conflicts.push({ source: r.source, player: r.player, minute: r.minute });
+              near.name_disputed = true;
+            }
+            near.names_by_source[r.source] = r.player;
+            if (!near.name_sources.includes(r.source)) near.name_sources.push(r.source);
+            near.source_count = near.name_sources.length;
+            if (near.source_count >= 2) near.state = 'multi_source';
+          }
+          near.photo = near.photo || r.photo || null;
+          near.assist = near.assist || r.assist || null;
+        }
+        groups.splice(i, 1);
+      }
+    }
+  }
+  for (const g of groups) {
+    const sources_named = [...new Set(g.rows.map(r => r.source))];
+    if (confirmOnly.length && sources_named.every(s => confirmOnly.includes(s))) {
+      const one = finish({ spine: null, taken: g.rows, side: g.side, minute: g.minute, type: g.rows[0].type, from_spine: false });
+      one.held_reason = 'confirm_only_source:' + sources_named.join('+');
+      held.push(one);
+      continue;
+    }
+    extra.push(finish({
+      spine: null, taken: g.rows, side: g.side, minute: Math.min(...g.rows.map(r => r.minute)), type: g.rows[0].type, from_spine: false,
+    }));
+  }
+
+  const all = goals.concat(extra).sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
+  // A goal no source but one has, sitting past the tolerance of the spine, must never raise the score above the
+  // fastest source's own number: that would be a goal this file invented. The cap is the 365 score field, and the
+  // goal stays in the list with counts_in_score false so a later read can promote it when a second source names it.
+  if (scoreCap) {
+    for (const side of ['home', 'away']) {
+      const cap = Number(scoreCap[side]);
+      if (!Number.isFinite(cap)) continue;
+      let n = all.filter(g => g.team === side && g.counts_in_score).length;
+      if (n <= cap) continue;
+      const demote = all.filter(g => g.team === side && g.counts_in_score && !g.from_spine)
+        .sort((a, b) => a.source_count - b.source_count || b.minute - a.minute);
+      for (const g of demote) {
+        if (n <= cap) break;
+        g.counts_in_score = false; g.capped_by_score = true; n -= 1;
+      }
+    }
+  }
+  const score = { home: 0, away: 0 };
+  for (const g of all) if (g.counts_in_score) score[g.team] += 1;
+  return {
+    goals: all,
+    held,
+    extra_goals: extra.length,
+    score_from_sources: score,
+    unnamed: all.filter(g => !g.name).length,
+    disputed: all.filter(g => g.name_disputed).length,
+    sources_seen: Object.keys(sources).filter(s => (sources[s] || []).length),
+  };
+}
+
+function finish({ spine, taken, side, minute, type, from_spine }) {
+  const counts = SCORED_TYPES.has(String(type));
+  // the spine's own name is the first one shown, because that is the source the score and the photo come from
+  const names = [];
+  if (spine && spine.player) names.push({ source: '365', player: spine.player, first_seen_utc: spine.first_seen_utc || null });
+  for (const r of taken) if (r.player) names.push({ source: r.source, player: r.player, first_seen_utc: r.first_seen_utc || null });
+  // first seen wins; a source that has no stamp keeps its place after the stamped ones, never before them
+  const stamped = names.filter(n => n.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)));
+  const unstamped = names.filter(n => !n.first_seen_utc);
+  const ranked = stamped.concat(unstamped);
+  const first = ranked[0] || null;
+  const conflicts = ranked.slice(1).filter(n => !samePlayer(n.player, first.player))
+    .map(n => ({ source: n.source, player: n.player, minute: minuteOf(taken, n.source) }));
+  const minuteBy = {};
+  if (spine) minuteBy['365'] = minute;
+  for (const r of taken) minuteBy[r.source] = r.minute;
+  const minutes = Object.values(minuteBy);
+  const photo = (spine && (spine.player_photo || spine.photo)) || (taken.find(r => r.photo) || {}).photo || null;
+  const earliest = taken.filter(r => r.first_seen_utc).sort((a, b) => String(a.first_seen_utc).localeCompare(String(b.first_seen_utc)))[0] || null;
+  const assist = (spine && spine.assist) || (taken.find(r => r.assist) || {}).assist || null;
+  // The field names are the ones the row already publishes: events[] uses `team: home|away` and `type: goal`, so a
+  // second list on the same row uses the same two names instead of teaching the app a second vocabulary.
+  const goalType = String(type || 'normal');
+  // what the markers said about this goal, gathered from every row that named it
+  const markerKinds = new Set();
+  const unparsedMarkers = [];
+  if (spine) {
+    for (const k of (spine.name_markers || [])) markerKinds.add(k);
+    for (const u of (spine.unparsed_markers || [])) unparsedMarkers.push(u);
+  }
+  for (const r of taken) {
+    for (const k of (r.name_markers || [])) markerKinds.add(k);
+    for (const u of (r.unparsed_markers || [])) unparsedMarkers.push(u);
+  }
+  const markerGoalType = markerKinds.has('penalty') ? 'penalty' : (markerKinds.has('own_goal') ? 'own_goal' : null);
+  return {
+    seq: spine ? spine.seq : null,
+    team: side, minute,
+    type: counts ? 'goal' : goalType,
+    // a marker may only name a goal that counts: a disallowed goal stays disallowed whatever the bracket said
+    goal_type: (counts && markerGoalType) ? markerGoalType : goalType,
+    penalty: counts && markerKinds.has('penalty'),
+    own_goal: counts && markerKinds.has('own_goal'),
+    unparsed_markers: unparsedMarkers,
+    counts_in_score: counts,
+    name: first ? first.player : null,
+    name_source: first ? first.source : null,
+    name_first_seen_utc: first ? first.first_seen_utc : null,
+    name_sources: ranked.map(n => n.source),
+    source_count: ranked.length,
+    state: !first ? 'unnamed' : ranked.length >= 2 ? 'multi_source' : 'single_source',
+    name_disputed: conflicts.length > 0,
+    conflicts,
+    names_by_source: ranked.reduce((o, n) => { o[n.source] = n.player; return o; }, {}),
+    minute_by_source: minuteBy,
+    minute_spread: minutes.length ? Math.max(...minutes) - Math.min(...minutes) : 0,
+    assist, photo,
+    // the two fields a measurement joins on. Without them a goal read from goals[] alone has no clock and no
+    // first sighting, and the latency numbers can only be taken by joining events[] by hand.
+    minute_source: spine ? (spine.minute_source || null) : (earliest ? earliest.source : null),
+    first_seen_utc: spine ? (spine.first_seen_utc || null) : (earliest ? earliest.first_seen_utc : null),
+    from_spine: !!from_spine,
+    capped_by_score: false,
+  };
+}
+
+function minuteOf(taken, source) {
+  const r = taken.find(x => x.source === source);
+  return r ? r.minute : null;
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// The goal trigger (owner 2026-12-14 21:42 Cairo): the name must not wait for a five-minute lane. The moment the
+// fastest source reports a goal with no name, one request goes out for THAT match's ysscores page and the name is
+// written on the row the next tick reads.
+//
+// What this pair of functions owns is the decision, not the request: when to ask, how often at most, and when to
+// stop asking because the page refuses us. The caller does the GET and hands the rows back to mergeGoals, which is
+// what fills the name - there is no second merge path to drift.
+export const DEFAULT_FETCH_GAP_MS = 20000;   // one request per match per 20 s, and it covers every unnamed goal
+export const DEFAULT_CHALLENGE_LIMIT = 3;    // three refusals in a row stop the trigger instead of burning requests
+export const DEFAULT_BLOCK_MS = 1800000;     // 30 minutes off, then one probe; the lane keeps reading meanwhile
+
+/**
+ * planGoalFetch({goals, state, now, gapMs})
+ *   goals  the merged goal list for one match (mergeGoals(...).goals)
+ *   state  {last_fetch_ms, blocked_until_ms, challenge_streak}
+ * Returns {fetch:boolean, reason, ...}. A goal that is not counted (disallowed, held, capped) never triggers a
+ * request: there is no name to look for on a goal that does not exist.
+ */
+export function planGoalFetch({ goals = [], state = {}, now = Date.now(), gapMs = DEFAULT_FETCH_GAP_MS } = {}) {
+  if (state.blocked_until_ms && now < state.blocked_until_ms) {
+    return { fetch: false, reason: 'circuit_open', until_ms: state.blocked_until_ms };
+  }
+  const unnamed = (goals || []).filter(g => !g.name && g.counts_in_score !== false);
+  if (!unnamed.length) return { fetch: false, reason: 'no_unnamed_goal' };
+  if (state.last_fetch_ms && now - state.last_fetch_ms < gapMs) {
+    // three goals inside the gap are one request, not three: the page lists every goal of the match anyway
+    return { fetch: false, reason: 'debounced', unnamed: unnamed.length,
+             minutes: unnamed.map(g => g.minute), wait_ms: gapMs - (now - state.last_fetch_ms) };
+  }
+  return { fetch: true, reason: 'unnamed_goal', unnamed: unnamed.length, minutes: unnamed.map(g => g.minute) };
+}
+
+/**
+ * noteGoalFetchResult(state, {ok, at_ms, challenge, limit, blockMs})
+ * The state after one attempt. A failure is never fatal: the score keeps running on the fastest source and the name
+ * stays null, which is what the row already does when no source has named the goal.
+ */
+export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now(), challenge = false,
+  limit = DEFAULT_CHALLENGE_LIMIT, blockMs = DEFAULT_BLOCK_MS } = {}) {
+  const out = { ...state, last_fetch_ms: at_ms, last_ok: !!ok, last_at_ms: at_ms };
+  if (ok) { out.challenge_streak = 0; out.blocked_until_ms = 0; return out; }
+  if (!challenge) { out.challenge_streak = 0; return out; }   // a timeout or a 500 is retried on the normal gap
+  const streak = (state.challenge_streak || 0) + 1;
+  out.challenge_streak = streak;
+  if (streak >= limit) { out.blocked_until_ms = at_ms + blockMs; out.blocked_reason = 'cloudflare_challenge x' + streak; }
+  return out;
+}
+
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
+Content-Disposition: form-data; name="livescore.js"
+
+// livescore.js - LiveScore as an independent source for status, minute and score.
+// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
+// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
+// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
+// No inferred identity: an unmatched row stays unmatched.
+
+const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
+
+export function normName(s){
+  let x = String(s || '');
+  try { x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
+  x = x.replace(/\u0131/g,'i').replace(/\u00f8/g,'o').replace(/\u00df/g,'ss').replace(/\u0111/g,'d');
+  x = x.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+  return x.split(/\s+/).filter(t => t && !STOP.has(t)).join(' ');
+}
+
+function ratio(a,b){
+  if (a === b) return 1;
+  const m = a.length, n = b.length;
+  if (!m || !n) return 0;
+  const d = new Array(n+1); for (let j=0;j<=n;j++) d[j]=j;
+  for (let i=1;i<=m;i++){ let prev=d[0]; d[0]=i;
+    for (let j=1;j<=n;j++){ const tmp=d[j]; d[j]=Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev=tmp; } }
+  return 1 - d[n]/Math.max(m,n);
+}
+function nameEq(a,b){
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  return ratio(a,b) > 0.85;
+}
+
+// arabic -> set(latin), built from team_canon teams[] and ys_names teams{lat:ar}
+export function buildIndex(teamCanon, ysNames){
+  const ar2lat = new Map();
+  const add = (ar, lat) => { const a = String(ar||'').trim(), l = normName(lat); if (!a || !l) return;
+    if (!ar2lat.has(a)) ar2lat.set(a, new Set()); ar2lat.get(a).add(l); };
+  for (const t of (teamCanon && teamCanon.teams) || []){
+    for (const a of t.names_ar || []) for (const l of t.names_latin || []) add(a, l);
+  }
+  for (const [lat, ar] of Object.entries((ysNames && ysNames.teams) || {})) if (typeof ar === 'string') add(ar, lat);
+  const byCid = new Map();
+  for (const t of (teamCanon && teamCanon.teams) || []) byCid.set(t.cid, t);
+  return { ar2lat, byCid };
+}
+
+function latinFor(idx, cid, arName){
+  const out = new Set();
+  const t = idx.byCid.get(cid);
+  for (const l of (t && t.names_latin) || []){ const n = normName(l); if (n) out.add(n); }
+  if (arName && idx.ar2lat.has(String(arName).trim())) for (const n of idx.ar2lat.get(String(arName).trim())) out.add(n);
+  return out;
+}
+
+const EPS_NS = new Set(['NS','Postp.','Canc.','Abn.','Awrd.']);
+export function parseEps(eps){
+  const s = String(eps == null ? '' : eps).trim();
+  if (!s) return { status: null, minute: null };
+  if (/^FT$/i.test(s) || /^AET$/i.test(s) || /^FT.?Pen/i.test(s) || /^AP$/i.test(s)) return { status: 'FT', minute: null };
+  if (/^HT$/i.test(s)) return { status: 'HT', minute: null };
+  if (/^Pen/i.test(s)) return { status: 'penalties', minute: null };
+  if (/^2nd Half$/i.test(s)) return { status: 'LIVE', minute: null };
+  if (EPS_NS.has(s)) return { status: 'not_started', minute: null };
+  const m = /^(\d{1,3})(?:\+(\d{1,2}))?'?$/.exec(s);
+  if (m) return { status: 'LIVE', minute: Number(m[1]) + (m[2] ? Number(m[2]) : 0) };
+  return { status: null, minute: null };
+}
+
+// minute is only carried when it is consistent with the kickoff (spec 4)
+export function minuteConsistent(minute, koMs, nowMs, status){
+  if (minute == null) return null;
+  const elapsedMin = Math.floor((nowMs - koMs) / 60000);
+  if (elapsedMin < 0) return null;
+  let allowance = 15;                                  // half time
+  if (elapsedMin > 45 + 15) allowance = 15 + 15;       // second half plus the break
+  if (minute > elapsedMin + 2) return null;            // a clock ahead of the wall clock
+  if (minute < elapsedMin - 45 - allowance) return null;
+  if (status === 'penalties' || status === 'FT') return null;
+  return minute;
+}
+
+// rows: [{key, ko, home, away, har, aar}]  events: LiveScore Events[]
+export function resolve(rows, events, idx, nowMs){
+  const byKey = new Map();
+  const cand = [];
+  for (const e of events || []){
+    let koMs = null; const esd = String(e.Esd || '');
+    if (esd.length >= 14){
+      koMs = Date.UTC(+esd.slice(0,4), +esd.slice(4,6)-1, +esd.slice(6,8), +esd.slice(8,10), +esd.slice(10,12), +esd.slice(12,14));
+    }
+    if (!koMs) continue;
+    const hn = normName((e.T1 && e.T1[0] && e.T1[0].Nm) || '');
+    const an = normName((e.T2 && e.T2[0] && e.T2[0].Nm) || '');
+    if (!hn || !an) continue;
+    cand.push({ e, koMs, hn, an });
+  }
+  for (const r of rows){
+    const parts = String(r.key || '').split('|');
+    const cidH = 'ys:' + String(parts[2] || '').replace(/^ys:/,'');
+    const cidA = 'ys:' + String(parts[3] || '').replace(/^ys:/,'');
+    const hSet = latinFor(idx, cidH, r.har), aSet = latinFor(idx, cidA, r.aar);
+    if (!hSet.size || !aSet.size) continue;
+    const hits = cand.filter(c => Math.abs(c.koMs - r.ko) <= 10*60000
+      && [...hSet].some(x => nameEq(x, c.hn)) && [...aSet].some(x => nameEq(x, c.an)));
+    if (hits.length !== 1) continue;                    // ambiguous or absent: no row
+    const e = hits[0].e, p = parseEps(e.Eps);
+    const minute = minuteConsistent(p.minute, r.ko, nowMs, p.status);
+    byKey.set(r.key, {
+      status: p.status, minute, minute_state: minute == null ? 'not_reported' : 'reported',
+      status_word: String(e.Eps == null ? '' : e.Eps),
+      // Tr excludes the shootout (Mali U17: Tr 2-2 with Trp 5-4), Trp is the shootout itself. Both are published
+      // numbers, so neither is derived from the other and neither is inferred from the other.
+      score: [Number(e.Tr1), Number(e.Tr2)],
+      pen: (e.Trp1 != null && e.Trp2 != null && e.Trp1 !== '' && e.Trp2 !== '') ? [Number(e.Trp1), Number(e.Trp2)] : null,
+      kickoff_utc: new Date(hits[0].koMs).toISOString(),
+      home_latin: (e.T1 && e.T1[0] && e.T1[0].Nm) || null, away_latin: (e.T2 && e.T2[0] && e.T2[0].Nm) || null
+    });
+  }
+  return byKey;
+}
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
+Content-Disposition: form-data; name="parse.js"
+
+export function norm(s){
+  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
+   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
+  return s;
+}
+const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
+const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
+const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
+const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
+const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
+const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
+const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
+function parse(text){
+  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
+  if(!sc) return {goal:false,why:'no-bracket-score'};
+  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
+  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
+  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
+  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
+  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
+  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
+  let team=null,opp=null;
+  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
+  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
+  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
+  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
+}
+export function parse2(text){
+  const r=parse(text); if(r.goal) return r;
+  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
+  const m=flat.match(LATIN);
+  if(m&&!NEG.test(n)){
+    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
+    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
+  }
+  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
+    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
+  return {goal:false,why:r.why};
+}
+export function key(s){
+  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
+  return s.trim();
+}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+export function sim(a,b){
+  if(!a||!b) return 0; if(a===b) return 1;
+  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
+  const sub=(x,y)=>[...x].every(t=>y.has(t));
+  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
+  return 1-lev(a,b)/Math.max(a.length,b.length);
+}
+// fx: [{key, home, away}] already key()'d
+export function attribute(team,opp,fx,thr=0.85){
+  const kt=key(team),ko=key(opp); let best=null,cands=0;
+  for(const f of fx){
+    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
+    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
+  }
+  return (best&&cands===1)?best:null;
+}
+const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
+const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
+const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
+const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
+const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
+const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
+export function classifyNews(text){
+  const t=norm(text||'');
+  if(RE_NONSPORT.test(t)) return 'other';
+  if(RE_INJURY.test(t)) return 'injury';
+  if(RE_TRANSFER.test(t)) return 'transfer';
+  if(RE_LINEUP.test(t)) return 'lineup';
+  if(RE_ANNOUNCE.test(t)) return 'announcement';
+  if(RE_SPORT.test(t)) return 'announcement';
+  return 'other';
+}
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
+Content-Disposition: form-data; name="rss.js"
+
+// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
+// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
+// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
+
+export const RSS_FEEDS = [
+  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
+  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
+  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
+];
+
+const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
+
+// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
+export function parseArabicDate(s){
+  if(!s) return NaN;
+  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
+  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
+  if(!m) return NaN;
+  const mon=AR_MONTHS[m[2]];
+  if(mon===undefined) return NaN;
+  let hh=+m[4]; const ap=m[7];
+  if(ap==='ص'&&hh===12) hh=0;
+  if(ap==='م'&&hh<12) hh+=12;
+  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
+}
+
+export function unesc(s){
+  return String(s||'')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
+    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function tag(block,name){
+  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
+  return m?unesc(m[1]):'';
+}
+
+export function parseRss(xml, feed){
+  const out=[];
+  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
+  for(const b of blocks){
+    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
+    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
+    let t=Date.parse(raw);
+    if(!isFinite(t)) t=parseArabicDate(raw);
+    if(!title||!isFinite(t)) continue;
+    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
+      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
+      link:link||'', raw_date:raw });
+  }
+  return out;
+}
+
+export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
+  const all=[];
+  await Promise.all(RSS_FEEDS.map(async f=>{
+    try{
+      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
+      if(r.status!==200) return;
+      const xml=await r.text();
+      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
+    }catch(e){}
+  }));
+  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
+}
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d--

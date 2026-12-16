@@ -121,6 +121,20 @@ jobs:
         if: always()
         run: python3 scripts/guard_score_check_is_fresh.py
 
+      # Owner 2026-12-16 16:26 (parent): the crosswalk moves here because this lane is the one that actually runs.
+      # refresh-crosswalk.yml is state: active, registered 12:14:03Z, cron '17 * * * *', and two opportunities
+      # (13:17Z, 14:17Z) produced zero scheduled runs while the repo scheduled other workflows normally - 71
+      # workflows, and the scheduler drops runs under load. The cron stays as a bonus: the gate is the file's own
+      # generated_at, so a second trigger the same day is a no-op and never a second build.
+      - name: Carry the crosswalk forward, once a day
+        if: always()
+        run: |
+          python3 scripts/refresh_crosswalk_once_a_day.py || echo "::warning::the crosswalk was not carried forward this cycle (see above); the lane continues"
+
+      - name: A crosswalk older than 24 h is red
+        if: always()
+        run: python3 scripts/guard_crosswalk_is_fresh.py
+
       - name: State, check, commit, push
         # Owner 2026-12-08 (parent): this ran only on rc == 0, and the paused path exits 2, so the paused snapshot
         # the mirror now writes was left in the runner's working tree and never committed - the fix existed and did
@@ -186,6 +200,8 @@ jobs:
             git add match_live.json live_ticks.json state.json health/write_attempts
             # the live score history: named, so a cycle that wrote nothing does not create an empty dir
             if [ -d live_history ]; then git add live_history; fi
+            # the crosswalk this lane now carries forward: staged here or the build above is thrown away
+            if [ -e ys_365_crosswalk.json ]; then git add ys_365_crosswalk.json; fi
             git add scripts/
             # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
@@ -199,7 +215,7 @@ jobs:
             # so the file this lane's own two new steps write never reached main. The check's once-a-day gate reads
             # that file from the checkout, so every cycle re-ran the check and asked 365 for 13 days again, and the
             # freshness guard could never see a file from an earlier run. live_history is this lane's own output.
-            python3 scripts/restore_what_this_lane_does_not_build.py --lane live-lane-mirror --own match_live.json --own live_ticks.json --own live_history --own scripts --own health/write_attempts/match_live.json
+            python3 scripts/restore_what_this_lane_does_not_build.py --lane live-lane-mirror --own match_live.json --own live_ticks.json --own live_history --own ys_365_crosswalk.json --own scripts --own health/write_attempts/match_live.json
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"

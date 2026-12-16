@@ -321,6 +321,52 @@ jobs:
             exit 1
           fi
 
+      # The frame cannot judge a crest it never loads: the screen reads CrestBook.url(team_id)
+      # (LiveMatch.kt:1145) and the render box has no network, so every crest resolved to null and
+      # the tile drew its own light background - the blank white square in the 679 frame. The book
+      # comes from the feed the step above already fetched; the pixels are staged here from the same
+      # file, into the shape the harness hook reads (RemoteImages.override: url -> a file on disk).
+      # Nothing is committed and no snapshot is trusted: every run stages the crests the feed names.
+      - name: the crests the frames draw, staged from disk
+        id: crests
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python3 - <<'PY2'
+          import json, os, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+          os.makedirs("/downloads/crest_stage", exist_ok=True)
+          teams = json.load(open("/downloads/team_crests.json")).get("teams") or []
+          jobs = {}
+          for t in teams:
+              url = (t.get("crest") or "").strip()
+              ys = t.get("ys_team_id")
+              if not url or url == "null" or not ys:
+                  continue
+              jobs[int(ys)] = url
+          def get(item):
+              ys, url = item
+              path = "/downloads/crest_stage/%s.png" % ys
+              try:
+                  urllib.request.urlretrieve(url, path)
+                  if os.path.getsize(path) > 0:
+                      return url, path
+              except Exception as e:
+                  print("crest failed", ys, e)
+              return None
+          with ThreadPoolExecutor(max_workers=16) as pool:
+              results = list(pool.map(get, jobs.items()))
+          stage = {r[0]: r[1] for r in results if r}
+          json.dump(stage, open("/downloads/crest_stage.json", "w"))
+          print("staged %d of %d crests" % (len(stage), len(jobs)))
+          must = [101745, 8633, 10260]
+          missing = [ys for ys in must if jobs.get(ys) and jobs[ys] not in stage]
+          if missing:
+              print("::error::favourites crests missing: %s" % missing)
+              raise SystemExit(1)
+          PY2
+          wc -c /downloads/crest_stage.json
+
       - name: the favourites frame
         id: favframe
         if: always() && steps.compile.outcome == 'success'
@@ -329,7 +375,7 @@ jobs:
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
-            --tests '*FavouritesScreenRenderTest*' \
+            --tests 'com.uobidah.madridlauncher.harness.FavouritesScreenRenderTest' \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -360,6 +406,42 @@ jobs:
           name: favourites-frame
           path: src/launcher/build/screenshots/favourites*
           if-no-files-found: error
+
+      # The batch's own gate, and it runs after the frame step so a red assert cannot cost the
+      # picture. What it measures, all of it on the drawn tree: three columns on one row, every
+      # goal row 31 px and unclipped (bounds vs unclipped bounds), the goals box 105 px with 93 px
+      # inside = 3x31, a kickoff time on the upcoming card, and the finished card's word where it is
+      # actually drawn - MatchCard, not the favourites screen, which never reads stateLabel.
+      - name: the favourites batch asserts
+        id: favasserts
+        if: always() && steps.compile.outcome == 'success'
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests 'com.uobidah.madridlauncher.harness.FavouritesScreenRenderTestAsserts' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/favasserts.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the favourites batch asserts"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "FavouritesScreenRenderTestAsserts|FAILED|AssertionError|No tests found" /tmp/favasserts.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -q "No tests found for given includes" /tmp/favasserts.log; then
+            echo "::error::the asserts class did not run - the gate is not there"
+            exit 1
+          fi
+          exit "$code"
+
 
       # The player screen is the one screen the owner sees that no test opened: EveryScreenOpensTest
       # renders twelve and none of them is TvPlayerScreen. This runs the test that composes it and

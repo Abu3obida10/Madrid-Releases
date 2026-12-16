@@ -401,6 +401,16 @@ def publish_lane(root, lane, now=None, state=None):
             prev = json.load(f)
     except (IOError, OSError, ValueError):
         prev = None
+    # Owner 2026-12-16 16:05Z, measured on run 49840276319 at 16:01:30Z: this path publishes the document it read
+    # from the worker, and that document does not carry `source_degraded` - the previous file does. Writing the lane
+    # over it removed the 11 rows origin/main carries, and the content guard refused the push for it on every cycle:
+    #   live_ticks.json (rows:source_degraded): {'base_rows': 11, 'local_rows': 0, 'missing_rows': 11}
+    # The same fix went into live_job.py first, which is the fallback; this is the writer that runs most of the day.
+    # A field this path does not measure is carried forward, never emptied.
+    if isinstance(prev, dict) and not lane.get('source_degraded') and prev.get('source_degraded'):
+        lane['source_degraded'] = prev['source_degraded']
+        print('source_degraded: preserved %d row(s) from the previous document (this path does not measure it)'
+              % len(prev['source_degraded']))
     # Owner 2026-12-09 (parent 05:25Z): two rules on the row, before this payload is allowed to replace the file.
     # b876363de replaced 31 rows the lane had written - 30 of them FT -> FT where only the provenance moved, and
     # one FT -> LIVE from a schedule-derived status that stayed on the screen for 176 minutes. scripts/lane_guard.py

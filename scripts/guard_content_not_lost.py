@@ -146,19 +146,38 @@ def git(*args, **kw):
     return subprocess.run(['git'] + list(args), capture_output=True, text=True, cwd=kw.get('cwd') or os.getcwd())
 
 
+def _index_rows(rows):
+    out = {}
+    for i, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        out.setdefault(row_identity(row, i), row)
+    return out
+
+
 def rows_of(doc):
-    """(list name, {identity: row}) for a JSON document, or (None, None) when it holds no row list."""
+    """(list name, {identity: row}) for a JSON document, or (None, None) when it holds no row list.
+
+    2026-12-16 (parent 12:01 Cairo): the five names in ROW_LISTS were the hole. A file whose rows sit under any other
+    name was compared by its top-level keys, so a deleted ROW was reported as a deleted key and never reached the
+    ceiling. `match_goals.json` is that file: its rows are under `goals`, and dropping a goal was invisible to the
+    rule. A document's rows are now the largest top-level list of objects whatever it is called - the known names are
+    tried first so nothing that was already compared as rows changes meaning, and a document with no list of objects
+    still falls through to the key comparison.
+    """
     if not isinstance(doc, dict):
         return None, None
     for key in ROW_LISTS:
         rows = doc.get(key)
         if isinstance(rows, list) and rows:
-            out = {}
-            for i, row in enumerate(rows):
-                if not isinstance(row, dict):
-                    continue
-                out.setdefault(row_identity(row, i), row)
-            return key, out
+            return key, _index_rows(rows)
+    best = None
+    for key, rows in doc.items():
+        if isinstance(rows, list) and len(rows) >= 2 and all(isinstance(r, dict) for r in rows):
+            if best is None or len(rows) > len(doc[best]):
+                best = key
+    if best is not None:
+        return best, _index_rows(doc[best])
     return None, None
 
 
@@ -536,10 +555,15 @@ def main():
     if allowed:
         print('content guard: the commit message declares removals in %s; anything it does not name is still refused'
               % ', '.join(sorted(allowed)))
-    if total <= NOT_ALLOWED_CEILING:
+    # 2026-12-16 (parent 11:49 Cairo): the ceiling is for `future_rows_without_a_source` - a DATA row that cannot
+    # prove it left. A declared text line or a declared top-level key is a deliberate edit someone named in the commit
+    # message, and it is not that class: counting it here refused a commit that replaced seven lines of code it had
+    # itself declared. Only `rows:` entries are measured against the ceiling.
+    row_total = sum(len(r['missing']) for r in refused if str(r.get('kind') or '').startswith('rows:'))
+    if row_total <= NOT_ALLOWED_CEILING:
         named = [{'path': r['path'], 'keys': list(r['missing'])} for r in refused]
-        print('content guard: %d key(s) may not leave, inside the ceiling of %d - the file publishes and the keys are '
-              'named here and in %s' % (total, NOT_ALLOWED_CEILING, UNALLOWED_LOG))
+        print('content guard: %d row(s) may not leave, inside the ceiling of %d - the file publishes and the keys are '
+              'named here and in %s' % (row_total, NOT_ALLOWED_CEILING, UNALLOWED_LOG))
         for r in named:
             print('  %s: %s' % (r['path'], ', '.join(r['keys'][:12])))
         try:

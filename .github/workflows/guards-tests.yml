@@ -125,8 +125,12 @@ jobs:
           sudo mkdir -p /downloads
           sudo chown "$(id -u):$(id -g)" /downloads
           missing=""
+          # Eight books, counted from the harness's own reads on 2026-12-16, not seven:
+          # match_center (35 references), team_crests (30), player_names_ar (22), match_stats (22),
+          # crest_stage (9), channels_frequencies (8), live_ticks, news. Seven here meant the first
+          # missing one still stopped the same six tests.
           for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
-                   channels_frequencies.json news.json live_ticks.json; do
+                   crest_stage.json channels_frequencies.json live_ticks.json news.json; do
             if curl -sSfL --retry 3 --max-time 180 -o "/downloads/$f" \
                  "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f" 2>/tmp/curl.err; then
               echo "got $f ($(stat -c%s "/downloads/$f") B)"

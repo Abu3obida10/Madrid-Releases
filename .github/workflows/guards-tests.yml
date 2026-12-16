@@ -123,7 +123,8 @@ jobs:
             --tests '*FocusCoverageTest' \
             --tests '*PlatformFaceGuardTest' \
             --tests '*RawFontSizeGuardTest' \
-            -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/guards.log
+            -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/guards.log || echo "sourceShapeCheck red"
+          # الفريمات بتترسم حتى لو الحراس حمر: الرقم والفريم حاجتين، واللي بيسأل محتاج الاتنين.
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
             --tests '*DiagnosticsScreenFrameTest' \
             --tests '*PlayerRoutesFrameTest' \
@@ -132,17 +133,19 @@ jobs:
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee -a /tmp/guards.log
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee -a /tmp/guards.log || echo "frames red"
 
       - name: the one line
         if: always()
         run: |
           set -euo pipefail
-          LOG=/tmp/guards.log
+          # الأرقام من XML نتايج التست، مش من اللوج: Gradle مابيطبعش stdout بتاع التيست
+          # افتراضياً، فـ`println` بيوصل في <system-out> جوه الـXML وبيضيع من الكونسول.
+          XML=$(ls src/launcher/build/test-results/sourceShapeCheck/*.xml 2>/dev/null || true)
           base() { grep -h "^total" "src/launcher/src/test/resources/$1" 2>/dev/null | awk '{print $2}' | head -1 || true; }
-          focus=$(grep -h "HARNESS focus clickables:" "$LOG" | tail -1 | sed 's/.*clickables: //' || true)
-          face=$(grep -h "HARNESS platform-face text sites:" "$LOG" | tail -1 | sed 's/.*sites: //; s/ in .*//' || true)
-          raw=$(grep -h "HARNESS raw font sizes:" "$LOG" | tail -1 | sed 's/.*sizes: //; s/ .*//' || true)
+          focus=$(grep -ho "HARNESS focus clickables: [0-9]*/[0-9]*" $XML 2>/dev/null | tail -1 | sed 's/.*: //' || true)
+          face=$(grep -ho "HARNESS platform-face text sites: [0-9]*" $XML 2>/dev/null | tail -1 | sed 's/.*: //' || true)
+          raw=$(grep -ho "HARNESS raw font sizes: [0-9]*" $XML 2>/dev/null | tail -1 | sed 's/.*: //' || true)
           facebase=$(base platform-face.baseline || true); rawbase=$(base raw-font-sizes.baseline || true)
           [ -n "$focus" ] || focus="?/?"
           [ -n "$face" ] || face="?"

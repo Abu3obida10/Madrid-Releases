@@ -59,8 +59,12 @@ ROW_LEFT_ALLOWANCE = {
 # 23:37:28Z: base_rows 11, local_rows 20, missing_rows 11 - every one of the 11 named a fixture that had kicked
 # off between 12:20Z and 20:00Z, and the guard refused the publish on all 12 attempts, so match_channels.json
 # stayed at 12:39:33Z. Same rule as the others: a key may leave when its own kickoff has passed.
+# 2026-12-16 (parent 23:05 EET): `quarantine.json` was the one file in the refusal with no window rule at all, so
+# every row that left it refused the centre however old the fixture was - six rows on run 3610, three of them eleven
+# days old. It is a match-keyed list like the rest: a row may leave when its own kickoff has passed, and a row inside
+# the window still stops the push.
 WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channel_ys_layer.json',
-                 'channel_listing_layer.json', 'score_backfill.json')
+                 'channel_listing_layer.json', 'score_backfill.json', 'quarantine.json')
 
 # 2026-12-16 (parent 00:22 Cairo): a third kind. A log is not content a reader is shown - it is a record of what a
 # run did - so a key leaving it is allowed. It is not allowed SILENTLY: the key is named in the guard's own output and

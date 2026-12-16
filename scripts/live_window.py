@@ -43,12 +43,31 @@ def _parse(value):
         return None
 
 
+def kickoff_from_key(match_key):
+    """The kickoff a match_key states, or None. `2026-12-16|20:00|ys:..|ys:..` says 2026-12-16T20:00:00Z.
+
+    2026-12-16 (parent 23:05 EET): the key carries the time, it is UTC, and it is already the row's identity. A row
+    without a `kickoff_utc` stamp is not a row nobody knows about - refusing it for the missing stamp is the guard
+    guessing, and letting it pass is the guard guessing the other way. It reads the key.
+    """
+    parts = str(match_key or '').split('|')
+    if len(parts) < 2:
+        return None
+    date, clock = parts[0].strip(), parts[1].strip()
+    if len(date) != 10 or len(clock) < 4:
+        return None
+    return _parse('%sT%s:00Z' % (date, clock[:5]))
+
+
 def kickoff_age_min(row, now_utc):
-    """Minutes since this row's own kickoff, or None when the row carries no readable kickoff."""
+    """Minutes since this row's own kickoff, or None when the row carries no readable kickoff.
+
+    The row's `kickoff_utc` first; the key's own time when the stamp is missing (parent 23:05 EET).
+    """
     if not isinstance(row, dict):
         return None
     now = _parse(now_utc) or _dt.datetime.now(_dt.timezone.utc)
-    ko = _parse(row.get('kickoff_utc'))
+    ko = _parse(row.get('kickoff_utc')) or kickoff_from_key(row.get('match_key'))
     if ko is None:
         return None
     return (now - ko).total_seconds() / 60.0

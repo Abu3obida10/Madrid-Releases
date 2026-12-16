@@ -109,6 +109,47 @@ def lane_in_flight():
     return None, None
 
 
+def lane_last_result():
+    """What this lane's newest run DID, read back from the API - not what the centre asked for.
+
+    Owner 2026-12-16 (parent 15:32 Cairo): the counters measured the request. Five dispatches went out between
+    12:22Z and 13:22Z, every one of them failed at its unit-test step, and `health/lineups_dispatch.json` said
+    `decision: dispatched, reason: ""` the whole time while `expected_lineups.json` sat at 09:28:37Z - four hours
+    of a near-kickoff window with nothing published, and a green run over it. `dispatched: 5, skipped: 49` is a
+    counter in a log, not a guard: it does not move when the thing it asked for fails. The counters stay (they say
+    how many asks went out); these fields say what came back.
+    """
+    doc = _get('%s/repos/%s/actions/workflows/%s/runs?per_page=10' % (API, REPO, LANE))
+    empty = {'result': 'unknown', 'run_number': None, 'conclusion': None, 'created_at_utc': None,
+             'last_success_at_utc': None, 'error': None}
+    if doc.get('_error'):
+        empty['error'] = doc['_error']
+        return empty
+    runs = [r for r in (doc.get('workflow_runs') or []) if isinstance(r, dict)]
+    if not runs:
+        empty['result'] = 'none'
+        return empty
+    newest = runs[0]
+    status = str(newest.get('status') or '').lower()
+    conclusion = str(newest.get('conclusion') or '').lower() or None
+    if status in ('queued', 'in_progress', 'requested', 'waiting', 'pending'):
+        result = 'in_progress'
+    elif conclusion == 'success':
+        result = 'success'
+    elif conclusion in ('failure', 'timed_out', 'cancelled', 'startup_failure', 'action_required'):
+        result = 'failure'
+    else:
+        result = 'unknown'
+    successes = [r for r in runs if str(r.get('conclusion') or '').lower() == 'success']
+    last_success = max((str(r.get('updated_at') or r.get('created_at') or '') for r in successes), default='')
+    return {'result': result,
+            'run_number': newest.get('run_number'),
+            'conclusion': conclusion,
+            'created_at_utc': newest.get('created_at'),
+            'last_success_at_utc': last_success or None,
+            'error': None}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
@@ -141,6 +182,7 @@ def main(argv=None):
     counts.setdefault('dispatched', 0)
     counts.setdefault('skipped', 0)
 
+    last = lane_last_result()
     decision, reason, run_number = 'skipped', '', None
     if not near:
         reason = 'no_kickoff_in_window'
@@ -174,6 +216,14 @@ def main(argv=None):
         'decision': decision,
         'reason': reason,
         'run_in_flight': run_number,
+        # the result, next to the request: `counts` says how many asks went out, these say what came back
+        'last_dispatch_result': last.get('result'),
+        'last_run_number': last.get('run_number'),
+        'last_run_conclusion': last.get('conclusion'),
+        'last_run_created_at_utc': last.get('created_at_utc'),
+        'last_success_at_utc': last.get('last_success_at_utc'),
+        'result_checked_at_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'result_error': last.get('error'),
         'counts': counts,
         'note': ('a lineups run is asked for only when a not_started fixture kicks off inside the window and no run '
                  'of this lane is in progress or queued; the counters add up across runs'),
@@ -182,6 +232,8 @@ def main(argv=None):
           % (decision, (' (' + reason + ')') if reason else '', len(not_started), len(near), args.window_hours,
              (' nearest ' + out['nearest_kickoff_utc']) if near else ''))
     print('lineups dispatch counts: dispatched %(dispatched)d, skipped %(skipped)d' % counts)
+    print('lineups dispatch result: %s (run %s, last success %s)'
+          % (out['last_dispatch_result'], out['last_run_number'], out['last_success_at_utc']))
     if args.write:
         os.makedirs(os.path.dirname(args.record) or '.', exist_ok=True)
         with open(args.record, 'w', encoding='utf-8') as f:

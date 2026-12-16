@@ -979,11 +979,11 @@ def carry_from_prev(base, prev_row, prev_doc, now):
         return 0
     read_at = b365.parse_iso(prev_row.get('checked_at'))
     if read_at is None or (now - read_at) > dt.timedelta(hours=CARRY_MAX_HOURS):
-        print('::error::lineups carry refused: %s was read %s, past the %d-hour budget; the row stays as built'
+        print('::warning::lineups carry refused: %s was read %s, past the %d-hour budget; the row stays as built'
               % (base.get('match_key'), prev_row.get('checked_at'), CARRY_MAX_HOURS))
         return 0
     if len(CARRY['rows']) >= CARRY_MAX_ROWS:
-        print('::error::lineups carry refused: %s would be row %d, past the %d-row budget; the row stays as built'
+        print('::warning::lineups carry refused: %s would be row %d, past the %d-row budget; the row stays as built'
               % (base.get('match_key'), len(CARRY['rows']) + 1, CARRY_MAX_ROWS))
         return 0
     cause = base.get('state')
@@ -995,7 +995,7 @@ def carry_from_prev(base, prev_row, prev_doc, now):
     base['carry_cause'] = cause
     base['reason_ar'] = CARRY_AR % read_at.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M')
     CARRY['rows'].append(base.get('match_key'))
-    print('::error::lineups carry: %s shows the XI read at %s (%s); %d of %d rows used'
+    print('::warning::lineups carry: %s shows the XI read at %s (%s); %d of %d rows used'
           % (base.get('match_key'), prev_row.get('checked_at'), cause, len(CARRY['rows']), CARRY_MAX_ROWS))
     return len(sides)
 
@@ -1282,8 +1282,16 @@ def report_partial_sheets(doc):
     print('::warning::expected_lineups: %d partial side(s) of %d confirmed side(s) (%.0f%%); ceiling %.0f%%'
           % (partial, confirmed, share * 100, PARTIAL_CEILING_SHARE * 100))
     if share > PARTIAL_CEILING_SHARE:
-        raise SystemExit('expected_lineups refused: %d of %d confirmed sides are short of eleven (%.0f%%) - the '
-                         'source shape broke, not one row' % (partial, confirmed, share * 100))
+        # Owner 2026-12-16 (parent 15:44 Cairo): "SystemExit يتشال. نهائيًا." A ceiling that stops the publish is the
+        # same 8-hour freeze it was written to prevent - and today it did exactly that: the 13:43Z run carried 6
+        # short sides of 10 confirmed ones (60%), raised here, and `expected_lineups.json` stayed at 09:28:37Z while
+        # a fixture kicked off at 14:30Z. A share over ten rows is not a shape; it is ten rows. The short sides are
+        # already dropped before this runs, so the document that publishes carries no sheet it cannot draw, and the
+        # number is in `counts.partial_sheets` for whoever wants to read the source's quality.
+        print('::warning::expected_lineups: %d of %d confirmed sides are short of eleven (%.0f%%, over the %.0f%% '
+              'ceiling) - the file publishes without them and `counts.partial_sheets` says so'
+              % (partial, confirmed, share * 100, PARTIAL_CEILING_SHARE * 100))
+    return
 
 
 def main():
@@ -1378,7 +1386,7 @@ def main():
             # published nothing at all about a match the reader can open. Measured on the file of 2026-12-10T22:33Z:
             # 2026-12-10|14:45|ys:205687|ys:550433 (Saudi, finished 3-1) had no row because it entered the centre
             # after its kickoff. It is read now, inside the same keep window that would have carried it.
-            print('::error::lineups late row: %s kicked off %s with no published row; reading it'
+            print('::warning::lineups late row: %s kicked off %s with no published row; reading it'
                   % (key, row.get('kickoff_utc')))
         day = cairo_day(row.get('kickoff_utc'))
         if day not in days:
@@ -1528,7 +1536,7 @@ def main():
     _with_rows, _without_rows = attach_rows(fixtures)
     print('rows: %d sides with rows, %d sides with an eleven and none' % (_with_rows, _without_rows))
     if CARRY['rows']:
-        print('::error::lineups carried %d row(s) from the published file: %s (budget %d rows / %d hours)'
+        print('::warning::lineups carried %d row(s) from the published file: %s (budget %d rows / %d hours)'
               % (len(CARRY['rows']), ', '.join(CARRY['rows']), CARRY_MAX_ROWS, CARRY_MAX_HOURS))
     waiting_counts = mark_waiting(fixtures, now, measured_competitions())
     for _f in fixtures:

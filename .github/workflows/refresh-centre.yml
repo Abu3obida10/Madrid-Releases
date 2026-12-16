@@ -558,6 +558,18 @@ jobs:
             echo "::warning::lineups dispatch: the record could not be committed after 3 attempts"
           fi
 
+      - name: The lane that was asked for has to have answered, or this run says so
+        # Owner 2026-12-16 (parent 15:32 Cairo): "الحارس يبقى أحمر على النتيجة مش على الطلب". Between 12:22Z and
+        # 13:22Z five dispatches went out and every one of them failed at its unit-test step; the record said
+        # `decision: dispatched, reason: ""` and the run stayed green while expected_lineups.json sat at 09:28:37Z
+        # with a fixture kicking off at 14:30Z. It runs after the dispatch step so it reads the record that step
+        # just wrote, and it judges what the lane DID: a failed last run, or no successful publish inside the hour
+        # while a kickoff is in the window, is red. A run that is queued or in progress is green - it is answering.
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 scripts/guard_lineups_dispatch_result.py --record health/lineups_dispatch.json --expected expected_lineups.json
+
       - name: A build that stopped on a new derived field commits the record, so the next run publishes
         # Owner 2026-12-15 (parent 18:19 Cairo): the record is written before the stop, but a stopped build commits
         # nothing - and the guard's memory lives in that file. Without this step the same rows stop every run, which

@@ -105,12 +105,17 @@ class AShortSideIsNotASheet(unittest.TestCase):
                              'away': None}]}
         self.assertIsNone(builder.report_partial_sheets(doc))
 
-    def test_a_source_that_goes_short_fails_the_run(self):
-        # 6 of 10 confirmed sides short: the source's shape broke, not one row
+    def test_a_source_that_goes_short_is_named_and_the_file_still_publishes(self):
+        """Owner 2026-12-16 (parent 15:44 Cairo): "SystemExit يتشال. نهائيًا."
+
+        The 13:43Z run carried 6 short sides of 10 confirmed ones (60%, over the 25% ceiling) and raised here, so
+        `expected_lineups.json` stayed at 09:28:37Z through a kickoff at 14:30Z. A share over ten rows is not a
+        source shape, and the short sides are dropped before this runs, so the publish carries nothing it cannot
+        draw. The number is said out loud and the document goes out.
+        """
         doc = {'counts': {'partial_sheets': 6, 'sides_confirmed': 10}, 'fixtures': []}
-        with self.assertRaises(SystemExit) as caught:
-            builder.report_partial_sheets(doc)
-        self.assertIn('source shape broke', str(caught.exception))
+        self.assertIsNone(builder.report_partial_sheets(doc))
+        self.assertEqual(doc['counts']['partial_sheets'], 6)
 
     def test_a_document_of_complete_sides_is_silent(self):
         doc = {'counts': {'partial_sheets': 0, 'sides_confirmed': 12},

@@ -9,6 +9,7 @@ It is still the whole suite, judged the way every lane judges it: a new failure 
 Both halves are tested here, because a change that only proved the first half would be a rubber stamp.
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -43,7 +44,6 @@ class ASharedModulePushIsJudgedByTheBaseline(unittest.TestCase):
 
     def tree(self, baseline_line):
         """A tree that touches a shared module and carries one failing test."""
-        import shutil
         shutil.copy(RUNNER, os.path.join(self.repo, 'scripts', 'run_tests.py'))
         # 2026-12-13 (parent 04:26): push.sh narrows a shared-module push to the tests that reach the changed path,
         # through scripts/tests_for_paths.py. The fixture claimed to be "a tree that touches a shared module" but

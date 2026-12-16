@@ -6,6 +6,7 @@ numbers lived in whoever last ran a query. This guard is that place, and S2 runs
 is a measurement rather than an opinion.
 """
 import os
+import shutil
 import sys
 import unittest
 

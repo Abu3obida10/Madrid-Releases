@@ -39,6 +39,10 @@ class Sandbox(object):
 
     def __init__(self):
         self.dir = tempfile.mkdtemp(prefix='stable_')
+        # 2026-12-15: `self.addCleanup(...)` was called on this object, which is not a TestCase, so every test
+        # using it died with AttributeError before it measured anything. The object registers its own cleanups
+        # and `close()` runs them, so the tests measure what they were written to measure.
+        self._cleanups = []
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.mc = os.path.join(self.dir, 'match_channels.json')
         json.dump({'schema': 'channel-merge/1', 'matches': [json.loads(json.dumps(ROW))]},
@@ -71,10 +75,19 @@ class Sandbox(object):
     def rows(self):
         return json.load(open(self.mc, encoding='utf-8'))['matches']
 
+    def addCleanup(self, fn, *args, **kwargs):
+        """The one TestCase method this object needs: a place to put a teardown."""
+        self._cleanups.append((fn, args, kwargs))
+
     def close(self):
         for name, value in self.keep.items():
             setattr(cm, name, value)
-        shutil.rmtree(self.dir, ignore_errors=True)
+        while self._cleanups:
+            fn, args, kwargs = self._cleanups.pop()
+            try:
+                fn(*args, **kwargs)
+            except Exception:  # noqa: BLE001 - a teardown that fails must not hide the test's own verdict
+                pass
 
 
 class TheSecondRunWritesTheSameFile(unittest.TestCase):

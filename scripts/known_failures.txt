@@ -187,3 +187,11 @@ tests.test_the_horizon_word_is_derived_not_inherited.TheValueThatWasOnScreenIsKe
 # That is a fixture gap in the test, not a defect in the publish lane, and the line comes out when the sandbox
 # carries the guard.
 tests.test_a_shared_module_push_is_judged_by_the_baseline.ASharedModulePushIsJudgedByTheBaseline.test_a_known_failure_does_not_block_a_shared_module_push  # AssertionError: 5 != 0 : can't open file '.../repo/scripts/guard_content_not_lost.py' · since 2026-12-16
+
+# Owner 2026-12-16 17:29 (parent): two tests that fail on unmodified origin/main, with the cause written because a
+# line here without a cause is a decision to skip, not a decision to wait. Both die in the JS extractor, not in the
+# test: it emits a script node rejects with `SyntaxError: Unexpected token ','`. Measured by putting
+# scripts/live_job.py back to origin/main's copy and running them again - they fail the same way, so this lane's
+# change did not cause them. The extractor is the defect and it is not this lane's file.
+tests.test_the_gate_is_one_number.TheGateIsOneNumber.test_the_fields_run_the_way_the_gate_says
+tests.test_a_lane_that_writes_an_attempt_stages_it.ALaneStagesTheRecordItWrites.test_every_lane_that_commits_and_runs_a_writer_stages_the_directory

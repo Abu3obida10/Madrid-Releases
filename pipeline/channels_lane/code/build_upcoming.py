@@ -42,6 +42,48 @@ def lat_base(s):
     s=unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode().lower()
     s=re.sub(r'[^a-z0-9]+','',s); s=re.sub(r'\d+$','',s)
     return s.replace('sports','sport').replace('hd','')
+# 2026-12-16 (parent 12:50): the pipeline already folds a name (norm_ar for Arabic, lat_base for Latin), but neither
+# crosses the two scripts, so «ثمانية 3» and «Thmanyah 3» were two different channels to every comparison that used
+# them. This extends the existing matcher instead of adding a second one: the same fold, then one table of the brand
+# words that exist in both scripts, then the same digit/suffix handling. It is the single place a channel name is
+# reduced to a key for comparison, and `resolve()` keeps its own VARIANTS/MANUAL tables above it.
+BRAND_WORDS = {
+    'ثمانيه': 'thmanyah', 'thmanyah': 'thmanyah', 'ثمانية': 'thmanyah',
+    'شاهد': 'shahid', 'shahid': 'shahid',
+    'ستارزبلاي': 'starzplay', 'starzplay': 'starzplay', 'ستارز': 'starz', 'starz': 'starz',
+    'تود': 'tod', 'tod': 'tod', 'نتفليكس': 'netflix', 'netflix': 'netflix',
+    'بي ان': 'bein', 'bein': 'bein', 'الكاس': 'alkass', 'alkass': 'alkass',
+    'اون': 'on', 'on': 'on', 'ام بي سي': 'mbc', 'mbc': 'mbc',
+    'سبورت': 'sport', 'sport': 'sport',
+}
+NOISE_WORDS = {'hd', 'fhd', 'uhd', 'sd', '4k', 'قناه', 'قناة', 'channel', 'tv'}
+ARABIC_FOLD = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و', 'ة': 'ه'})
+
+
+def channel_key(name):
+    """One key for a channel name, across both scripts: «ثمانية 3» and «Thmanyah 3» are the same channel.
+
+    The fold is the pipeline's own (Arabic letters unified, noise words dropped, `sports` -> `sport`), plus the one
+    thing it did not have: the brand words that exist in both scripts map to one token, so a name one source prints
+    in Arabic and another prints in Latin lands on the same key.
+    """
+    raw = str(name or '')
+    s = raw.lower() if re.search(r'[\u0621-\u064a]', raw) else unicodedata.normalize('NFKD', raw).encode('ascii', 'ignore').decode().lower()
+    s = re.sub(r'[^\w\u0621-\u064a]+', ' ', s)
+    words = [w.translate(ARABIC_FOLD) for w in s.split() if w and w not in NOISE_WORDS]
+    out = []
+    i = 0
+    while i < len(words):
+        two = ' '.join(words[i:i + 2])
+        if two in BRAND_WORDS:
+            out.append(BRAND_WORDS[two])
+            i += 2
+            continue
+        out.append(BRAND_WORDS.get(words[i], words[i]))
+        i += 1
+    return ''.join(out).replace('sports', 'sport')
+
+
 VARIANTS={'On Sport 1':'onsport','BeIn Sports English 2':'beinsports2en','Starzplay Sport 1':'starzplay-admn',
  'Thmanyah منصة ثمانية':'thmanyahapp','تطبيق شاشا':'shasha','beIN SPORTS 5 HD':'beinsports5'}
 PLATFORMS={'الوان 1','الوان 2','الوان 3','الوان 5','الوان 7'}
@@ -57,6 +99,26 @@ MANUAL={'الوان 1':None,'الوان 2':None,'الوان 3':None,'الوان 
  'beIN Xtra 5':'beinsportsxtra5','beIN Xtra 7':'beinsportsxtra7','beIN SPORTS 5':'beinsports5','BEIN SPORTS 7':'beinsports7',
  'TIME Sport':'time-sport','الجزائرية السادسة':'algeria-six','الوطنية (بث أرضي)':'watania-terrestrial',
  'القناة الأرضية الجزائرية':'algeria-terrestrial','تطبيق ثمانية':'thmanyahapp','تود':'tod'}
+# 2026-12-16 (parent 12:18): a witness is a PUBLISHER, not an entry. Ten entries from en.kingofsat.net are one
+# witness, and the local kingofsat sidecar is the same publisher again - counting them as two is how a line resting on
+# one source came out "confirmed by two". The domain is read out of the source string itself; a source that names no
+# domain keeps its own text as its identity, so two unnamed sources are still two witnesses and never merge by accident.
+WITNESS_HOST = re.compile(r'\b((?:[a-z0-9-]+\.)+(?:com|net|org|eg|sa|ae|qa|info|tv|io|co|me|ly|de|it|fr|es|uk|tr))\b',
+                          re.I)
+
+
+def witness_domain(text):
+    s = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
+    m = WITNESS_HOST.search(s)
+    if m:
+        return m.group(1).lower().replace('www.', '')
+    t = s.lower()
+    for name in ('kingofsat', 'lyngsat', 'sporsat', 'live-feed', 'ysscores', 'btolat'):
+        if name in t:
+            return {'live-feed': 'live-feed.net'}.get(name, name + '.net')
+    return 'unattributed:' + t[:40]
+
+
 def _buckets(rows):
     """Four mutually exclusive answers for the next 48 hours, and they must add up to the window.
     2026-12-12 (parent): a match counted as «has an Arabic channel» while its carriers were apps or foreign
@@ -71,8 +133,12 @@ def _buckets(rows):
         # 2026-12-13 (parent 17:05Z): only a witness that names the CHANNEL counts. A transponder page proves the
         # frequency exists, not that this channel is on it, and counting it turned a one-source line into a
         # two-witness one.
+        # 2026-12-16 (parent 12:18): two entries from one publisher are one witness. This counts domains, so a line
+        # resting on KingOfSat alone - however many of its entries say KingOfSat - is not «confirmed by two».
+        # `shown` is untouched: a line with one witness still has a frequency and still belongs on the screen.
         conf=[c for c in chans
-              if any(len([w for w in (s.get('witnesses') or []) if w.get('kind')!='transponder'])>=2
+              if any(len({(w.get('domain') or witness_domain(w.get('source')))
+                          for w in (s.get('witnesses') or []) if w.get('kind')!='transponder'})>=2
                      for s in (c.get('satellites') or []) if s.get('frequency_mhz'))]
         # 2026-12-13 (parent 05:04Z): a row was landing in `foreign_only` because it named one foreign channel, even
         # when it also named an Arabic channel on a satellite whose line only one reader had seen. The screen reads
@@ -197,6 +263,8 @@ def main():
             # clear, because the renderer had to guess an Arabic word from an English token it did not match. The line
             # now carries the answer itself - is_clear, encryption_label_ar, encryption_state - and a line with no
             # encryption value says «غير معروف» instead of claiming «مشفرة».
+            for _w in w:
+                _w.setdefault('domain', witness_domain(_w.get('source')))
             _enc=s.get('encryption')
             _iscl=(True if _enc=='clear' else (False if _enc in ('encrypted','encrypted_unknown') else None))
             out.append({'satellite':s.get('satellite'),'position':s.get('position'),'frequency_mhz':s.get('frequency'),
@@ -212,7 +280,11 @@ def main():
                         'witnesses':w,
                         'channel_witnesses':len([x for x in w if x.get('kind')=='channel_line']),
                         'channel_witnesses_with_url':len([x for x in w if x.get('kind')=='channel_line' and x.get('url')]),
-                        'state':('confirmed' if len([x for x in w if x.get('kind')=='channel_line'])>=2
+                        # 2026-12-16 (parent 12:18): the number that decides «confirmed» is independent publishers, and
+                        # it is written next to the entry count so a reader can see the two are not the same number.
+                        'witness_domains':len({x.get('domain') for x in w if x.get('kind')=='channel_line'}),
+                        'witness_domain_names':sorted({x.get('domain') for x in w if x.get('kind')=='channel_line'}),
+                        'state':('confirmed' if len({x.get('domain') for x in w if x.get('kind')=='channel_line'})>=2
                                  else ('single_witness' if any(x.get('kind')=='channel_line' for x in w) else 'transponder_only'))})
         return out
     # live-feed cards by arabic team pair.
@@ -412,19 +484,28 @@ def main():
         # silently. The row keeps both lists with both sources; a quiet pick is the mistake nobody finds later.
         # identity, not spelling: «BEIN SPORTS 4» and «Bein Sport 4» are one channel, and a string compare called
         # every row a conflict. A channel with no registry id falls back to its name.
-        def _key(c):
-            if c.get('channel_id'): return 'id:'+str(c['channel_id'])
-            return 'nm:'+re.sub(r'[^a-z0-9]+','',str(c.get('channel')).lower()).replace('beinsports','bein')
+        def _keys(c):
+            """Everything this entry is known as: its registry id and its folded name.
+
+            Two entries are the same channel when their key sets overlap, so an entry carrying an id and an entry
+            carrying only the other script's spelling of the same channel are one channel, not a disagreement.
+            """
+            ks=set()
+            if c.get('channel_id'): ks.add('id:'+str(c['channel_id']))
+            nm=str(c.get('channel') or '')
+            if nm: ks.add('nm:'+channel_key(nm))
+            return ks
         # only the tunable Arabic channels count as a disagreement: one source naming beIN and the other naming a
         # Serbian channel is not a conflict, it is one source listing more of the world.
         def _tunable(c):
             return bool(c.get('satellites')) and c.get('access')=='satellite'
         _bt_ch=[c for c in channels if 'btolat' in ((c.get('source') or {}).get('url') or '') and _tunable(c)]
         _lf_ch=[c for c in channels if 'live-feed' in ((c.get('source') or {}).get('url') or '') and _tunable(c)]
-        _b=set(_key(c) for c in _bt_ch); _l=set(_key(c) for c in _lf_ch)
+        _bk=[_keys(c) for c in _bt_ch]; _lk=[_keys(c) for c in _lf_ch]
+        _b=set().union(*_bk) if _bk else set(); _l=set().union(*_lk) if _lk else set()
         if _b and _l:
-            _onlyb=sorted({c['channel'] for c in _bt_ch if _key(c) not in _l})
-            _onlyl=sorted({c['channel'] for c in _lf_ch if _key(c) not in _b})
+            _onlyb=sorted({c['channel'] for c,k in zip(_bt_ch,_bk) if not any(k & x for x in _lk)})
+            _onlyl=sorted({c['channel'] for c,k in zip(_lf_ch,_lk) if not any(k & x for x in _bk)})
             if _onlyb and _onlyl:
                 row['source_conflict']={'kind':'both_sources_name_different_channels',
                     'btolat':{'url':'https://www.btolat.com/match-score','channels':_bt_list[:8]},

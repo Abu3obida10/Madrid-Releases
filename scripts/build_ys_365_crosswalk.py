@@ -159,6 +159,104 @@ def content_as_of(doc):
     return max(times) if times else None
 
 
+def load_existing(path):
+    """The pairs and the rejections a previous build wrote, and when it was built.
+
+    No file, or a file that cannot be read, carries nothing. The rejections come too: the document promises that
+    "rejected candidates are kept so the misses stay auditable", and a run that reads one day of fixtures can only
+    re-reject what that day offered - measured 2026-12-16, the first incremental run would have cut 333 recorded
+    rejections to 15 and left no trace of the other 318.
+    """
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return [], [], None
+    if not isinstance(doc, dict):
+        return [], [], None
+    pairs = doc.get('pairs') if isinstance(doc.get('pairs'), list) else []
+    rejected = doc.get('rejected') if isinstance(doc.get('rejected'), list) else []
+    return pairs, rejected, doc.get('generated_at')
+
+
+def merge_rejected(rejected, existing, carried_at=None):
+    """Carry a rejection this run did not re-offer, so a miss stays auditable after the fixtures leave the window.
+
+    A rejection is keyed by the fixture and the side it was refused on: this run's own refusal replaces the carried
+    one for the same (match_key, side, ys_id), and everything else the file recorded is carried as it was written.
+    A carried rejection says when it was carried; it never claims to have been re-read.
+    """
+    seen = {(r.get('match_key'), r.get('side'), r.get('ys_id')) for r in rejected if isinstance(r, dict)}
+    carried = 0
+    for r in existing or []:
+        if not isinstance(r, dict):
+            continue
+        k = (r.get('match_key'), r.get('side'), r.get('ys_id'))
+        if k in seen:
+            continue
+        entry = dict(r)
+        entry['carried_at'] = carried_at
+        rejected.append(entry)
+        seen.add(k)
+        carried += 1
+    return carried
+
+
+def merge_existing(pairs, conflicts, existing, carried_at=None, carried_from=None):
+    """Carry a pair the file already proves, unless this run's own reads contradict it.
+
+    A build from scratch loses every pair whose fixtures have left the window. Measured 2026-12-16: the file stood
+    at 393 pairs built on 2026-12-10T23:20Z, nothing in the repository rebuilt it, and `--days 1` - the only
+    affordable cadence, two fetches instead of fifty-three - would have replaced all 393 with what one day proves.
+
+    The condition on a carried pair is the same one the votes are held to: one ys id never maps to two competitors.
+    A carried pair that this run's reads contradict is DROPPED and named in `conflicts`, never kept because it was
+    there first - a file that only accretes keeps its first mistake for ever, and this file already knows how to
+    reject a candidate.
+
+    A carried pair keeps the evidence it was built on and gains `last_seen_utc` (the newest moment its own evidence
+    names: the read time when the pair was read from a page, the kickoff when it was proven from a fixture),
+    `carried_at` and `carried_from` (the build it was carried out of), so a reader can tell a pair proven today
+    from one carried forward.
+    """
+    by_ys = {p.get('ys_id'): p for p in pairs}
+    by_c = {p.get('c365'): p for p in pairs}
+    carried = dropped = 0
+    for p in existing or []:
+        if not isinstance(p, dict):
+            continue
+        ys_id, c365 = p.get('ys_id'), p.get('c365')
+        if not ys_id or not c365:
+            continue
+        hit_ys, hit_c = by_ys.get(ys_id), by_c.get(c365)
+        if hit_ys is not None and hit_ys.get('c365') != c365:
+            conflicts.append({'ys_id': ys_id, 'c365': c365,
+                              'reason': 'this run reads %s as %s and the file carried %s: the read wins and the '
+                                        'carried pair is dropped' % (ys_id, hit_ys.get('c365'), c365)})
+            dropped += 1
+            continue
+        if hit_c is not None and hit_c.get('ys_id') != ys_id:
+            conflicts.append({'ys_id': ys_id, 'c365': c365,
+                              'reason': 'this run reads competitor %s as %s and the file carried %s: the read wins '
+                                        'and the carried pair is dropped' % (c365, hit_c.get('ys_id'), ys_id)})
+            dropped += 1
+            continue
+        if hit_ys is not None:
+            continue  # proven again this run: the vote entry already carries the better evidence
+        ev = dict(p.get('evidence') or {})
+        entry = {'ys_id': ys_id, 'c365': c365, 'evidence': ev,
+                 'votes': p.get('votes', 0), 'names': list(p.get('names') or []),
+                 'last_seen_utc': ev.get('read_at') or ev.get('kickoff_utc'),
+                 'carried_at': carried_at, 'carried_from': carried_from}
+        if p.get('pinned'):
+            entry['pinned'] = True
+        pairs.append(entry)
+        by_ys[ys_id] = entry
+        by_c[c365] = entry
+        carried += 1
+    return carried, dropped
+
+
 def merge_pinned(pairs, conflicts, pinned=PINNED):
     """Add the hand-checked pairs that no kickoff vote produced, and return the ones added.
 
@@ -203,10 +301,19 @@ def merge_pinned(pairs, conflicts, pinned=PINNED):
     return added
 
 
-def main():
+def build_parser():
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--days', type=int, default=0, help='only matches within N days of now')
+    # 2026-12-16 (owner via main, 14:00 Cairo): without this the run is a rebuild from scratch, and `--days 1`
+    # would replace 393 pairs with whatever one day of fixtures proves. See merge_existing below.
+    ap.add_argument('--merge-existing', action='store_true',
+                    help='carry the pairs the file already proves, unless this run reads otherwise')
+    return ap
+
+
+def main():
+    ap = build_parser()
     a = ap.parse_args()
     ch = json.load(open(os.path.join(ROOT, 'match_channels.json'), encoding='utf-8'))
     canon = {}
@@ -290,6 +397,18 @@ def main():
             continue
         pairs.append({'ys_id': ys_id, 'c365': c365, 'evidence': ev[0],
                       'votes': len(ev), 'names': sorted({e['c365_name'] for e in ev})})
+    carried = carried_dropped = rejected_carried = 0
+    if a.merge_existing:
+        existing, existing_rejected, existing_stamp = load_existing(OUT)
+        carried, carried_dropped = merge_existing(
+            pairs, conflicts, existing,
+            carried_at=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            carried_from=existing_stamp)
+        rejected_carried = merge_rejected(rejected, existing_rejected,
+                                          carried_at=datetime.datetime.now(datetime.timezone.utc)
+                                          .strftime('%Y-%m-%dT%H:%M:%SZ'))
+        print('merge-existing: %d pair(s) carried from %s | %d dropped by a contradiction this run read | '
+              '%d rejection(s) carried' % (carried, existing_stamp or 'no file', carried_dropped, rejected_carried))
     pinned = merge_pinned(pairs, conflicts)
     doc = {
         'schema': 1,
@@ -301,7 +420,13 @@ def main():
         'content_as_of': None,
         'pairs': pairs, 'conflicts': conflicts, 'rejected': rejected,
         'stats': {'pairs': len(pairs), 'pinned': len(pinned), 'conflicts': len(conflicts),
-                  'rejected': len(rejected), 'ys_ids': len(by_ys), 'c365_ids': len(by_c)},
+                  'carried': carried, 'carried_dropped': carried_dropped,
+                  'rejected_carried': rejected_carried,
+                  'rejected': len(rejected),
+                  # counted from the pairs that are written, not from this run's votes: after a merge the vote
+                  # maps hold 65 ids while the file carries 396 pairs, and a number named ys_ids that describes
+                  # the run instead of the file is the defect this repository keeps finding.
+                  'ys_ids': len({p['ys_id'] for p in pairs}), 'c365_ids': len({p['c365'] for p in pairs})},
     }
     # derived from the document's own text, never typed: the newest read time any evidence line carries. A patch
     # that adds a read later than the build moves this stamp with the content it added, and one that forgets is

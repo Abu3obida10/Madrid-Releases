@@ -1,0 +1,98 @@
+name: refresh-crosswalk
+
+# 2026-12-16 (owner via main, 14:03 Cairo): ys_365_crosswalk.json was built by hand on 2026-12-10T23:20Z and
+# nothing in this repository rebuilt it - 61 workflows, none of them runs build_ys_365_crosswalk.py. The worker
+# maps a fixture to a 365 game only when both ys team ids are in that file (`mapped_dropped_by.no_team_id`), so
+# six days of fixtures were offered and refused: measured on the 11:45:31Z tick, need 15, mapped 0, no_team_id 9,
+# and the two fixtures that survived at 1.85 against 0.53 were refused for the same reason.
+#
+# The builder starts from scratch - main() never reads its own output - so a cheap cadence would have replaced 393
+# pairs with what one day proves. --merge-existing carries the file forward and drops only a pair this run reads
+# differently, which is what makes --days 1 (two fetches instead of fifty-three) safe.
+#
+# Every run prints the four numbers the decision needs - pairs, carried, carried_dropped, and the worker's own
+# no_team_id - because a run that adds three pairs and drops five is not green, and the file's own stats say so.
+
+on:
+  schedule:
+    # past the hour, away from the lanes that fire on it
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-crosswalk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # one lane pushes to main at a time, the same lock every publishing lane takes
+    concurrency:
+      group: push-main
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Unit tests
+        # the merge's own rules, and the pinned pairs it must not lose
+        run: python3 -m unittest tests.test_crosswalk_carries_its_file_forward tests.test_ys_365_crosswalk_pinned
+
+      - name: Carry the file forward on the last day of fixtures
+        run: python3 scripts/build_ys_365_crosswalk.py --write --days 1 --merge-existing
+
+      - name: Say the four numbers
+        # a run is judged by what the worker then does with the file, not by the file having been written
+        run: |
+          set -o pipefail
+          python3 - <<'PY' | tee /tmp/crosswalk_numbers.txt
+          import json, time, urllib.request
+          doc = json.load(open('ys_365_crosswalk.json', encoding='utf-8'))
+          stats = doc.get('stats') or {}
+          ml = {}
+          try:
+              req = urllib.request.Request(
+                  'https://madrid-live.mostafahassan1582000.workers.dev/debug?cb=%d' % int(time.time() * 1000),
+                  headers={'User-Agent': 'MadridTV-personal-app'})
+              ml = json.loads(urllib.request.urlopen(req, timeout=15).read()).get('map_log') or {}
+          except Exception as e:
+              print('worker /debug unreadable, the worker's two numbers are unknown: %s' % e)
+          dropped = (ml.get('mapped_dropped_by') or {}).get('no_team_id')
+          print('crosswalk: pairs %s | carried %s | carried_dropped %s | worker xw %s | worker no_team_id %s'
+                % (stats.get('pairs'), stats.get('carried'), stats.get('carried_dropped'), ml.get('xw'), dropped))
+          print('crosswalk: content_as_of %s | built %s' % (doc.get('content_as_of'), doc.get('generated_at')))
+          PY
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          # only this lane's file: everything else in the tree belongs to a lane that is writing it
+          git add ys_365_crosswalk.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          pairs=$(python3 -c "import json;d=json.load(open('ys_365_crosswalk.json'));print((d.get('stats') or {}).get('pairs'))")
+          carried=$(python3 -c "import json;d=json.load(open('ys_365_crosswalk.json'));print((d.get('stats') or {}).get('carried'))")
+          dropped=$(python3 -c "import json;d=json.load(open('ys_365_crosswalk.json'));print((d.get('stats') or {}).get('carried_dropped'))")
+          git commit -qm "crosswalk: $pairs pair(s), $carried carried forward, $dropped dropped by a contradiction"
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then echo "pushed"; exit 0; fi
+            case $i in 1) sleep 5;; 2) sleep 15;; 3) sleep 30;; esac
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 scripts/build_ys_365_crosswalk.py --write --days 1 --merge-existing
+            git add ys_365_crosswalk.json
+            if git diff --cached --quiet; then echo "no change on the new base"; exit 0; fi
+            # the numbers in the message are read again: a commit that names the pre-reset build would be a
+            # message describing bytes that are not in it
+            pairs=$(python3 -c "import json;d=json.load(open('ys_365_crosswalk.json'));print((d.get('stats') or {}).get('pairs'))")
+            carried=$(python3 -c "import json;d=json.load(open('ys_365_crosswalk.json'));print((d.get('stats') or {}).get('carried'))")
+            dropped=$(python3 -c "import json;d=json.load(open('ys_365_crosswalk.json'));print((d.get('stats') or {}).get('carried_dropped'))")
+            git commit -qm "crosswalk: $pairs pair(s), $carried carried forward, $dropped dropped by a contradiction"
+          done
+          echo "::error::the crosswalk could not be pushed after 3 attempts"
+          exit 1

@@ -84,6 +84,22 @@ class ADroppedMatchIsNamed(unittest.TestCase):
         cls.plain = cls._build("plain.json")
         cls.withfeed = cls._build("withfeed.json", feed=True)
         cls.withnotfound = cls._build("withnotfound.json", feed=cls.feed_not_found)
+        # the feed carrying a real channel for the match this build derived nothing for: the pass runs before the drop,
+        # so this row publishes with the pass's line instead of being left out
+        cls.feed_with_channels = os.path.join(cls.tmp, "feed_with_channels.json")
+        with open(cls.feed_with_channels, "w", encoding="utf-8") as f:
+            json.dump({"last_read_at": "2026-12-16T09:00:00Z", "matches": [{
+                "match_key": DROPPED_KEY, "kickoff_utc": "2026-12-16T18:00:00Z", "competition": "اختبار",
+                "home": "ج", "away": "د", "channels": [{
+                    "channel_ar": "قناة الاختبار", "channel": "Test Channel", "channel_id": None,
+                    "scope": "arabic", "state": "confirmed",
+                    "satellites": [{"satellite": "Eutelsat 8 West B", "position": "8.0W",
+                                    "frequency_mhz": 11013, "polarity": "H", "symbol_rate": 27500,
+                                    "fec": "2/3", "system": "DVB-S2 8PSK",
+                                    "witnesses": [{"source": "test", "url": "https://example.invalid/"}]}],
+                }],
+            }]}, f, ensure_ascii=False)
+        cls.withchannels = cls._build("withchannels.json", feed=cls.feed_with_channels)
 
     @classmethod
     def _build(cls, name, feed=False):
@@ -146,6 +162,24 @@ class ADroppedMatchIsNamed(unittest.TestCase):
         named = {m.get("match_key"): m for m in self.plain["dropped_empty"]["matches"]}
         self.assertIsNone(named[DROPPED_KEY]["in_feed"],
                           "in_feed claims an answer when no feed was given")
+
+    def test_a_match_the_feed_fills_is_published_and_not_named_as_dropped(self):
+        """Owner 2026-12-16 11:23 Cairo: the feed pass runs before the drop.
+
+        Measured on origin/main before the move: 405 of 816 dropped matches are named by the feed and 3 carry a
+        `channels` list the build never read. A match the channels pass has channels for is not an empty match.
+        """
+        rows = {m.get("match_key"): m for m in self.withchannels["matches"]}
+        self.assertIn(DROPPED_KEY, rows,
+                      "the feed carried a channel for this match and the build left it out anyway")
+        got = rows[DROPPED_KEY]["broadcasts"]
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0]["access"], "satellite")
+        self.assertEqual(got[0]["frequency_mhz"], 11013)
+        self.assertTrue(rows[DROPPED_KEY]["has_satellite_row"])
+        named = {m.get("match_key") for m in self.withchannels["dropped_empty"]["matches"]}
+        self.assertNotIn(DROPPED_KEY, named, "a match the feed filled is also named as dropped")
+        self.assertEqual(self.withchannels["dropped_empty"]["count"], 0)
 
 
 if __name__ == "__main__":

@@ -724,6 +724,9 @@ def main():
     # this file does not carry is named with its key and the reason it is not here. Behaviour is unchanged - these
     # rows still do not publish - only the silence is fixed.
     dropped_empty = []
+    # A match this build derived no row for is not dropped yet: the feed pass runs first and may fill it. Only a match
+    # the feed does not fill is left out, and `_empty_keys` is how the two are told apart.
+    _empty_keys = set()
     satellite_rows = 0
     app_rows = 0
     unknown_rows = 0
@@ -1030,7 +1033,7 @@ def main():
                 "broadcast_rows_in": len(m.get("broadcasts") or []),
                 "in_feed": None,
             })
-            continue
+            _empty_keys.add(m.get("match_key"))
         if sat_here:
             matches_with_satellite += 1
         elif rows:
@@ -1101,8 +1104,19 @@ def main():
         print("channels feed: %d match(es) took the pass's channels (%d rows), %d recorded not_found"
               % (feed_applied["matches"], feed_applied["broadcasts"], feed_applied["not_found"]))
 
-    # A row left out above is not the same as a row the feed could not find: the feed pass runs after the loop, so a
-    # match dropped for having no broadcast row never reaches it. `in_feed` says whether the feed the lane passes
+    # 2026-12-16 (parent 11:23 Cairo): the feed pass runs before the drop, not after it. A match the channels pass has
+    # channels for is not an empty match - the file that publishes it did not know about it, which is not the same
+    # thing. Measured on origin/main before the move: 405 of the 816 dropped matches are named by the feed and 3 of
+    # them carry a `channels` list this build never read. A row the pass fills stays; a row still empty after the pass
+    # is left out; a row the pass says it looked at and found nothing for publishes with an empty list and says why.
+    _still_empty = {om.get("match_key") for om in out_matches
+                    if om.get("match_key") in _empty_keys
+                    and not (om.get("broadcasts") or [])
+                    and str(om.get("channels_state") or "") != "not_found"}
+    if _still_empty:
+        out_matches = [om for om in out_matches if om.get("match_key") not in _still_empty]
+
+    # A match left out above may still be one the feed names. `in_feed` says whether the feed this build was given
     # named that match at all, so the reason a row is missing can be read instead of guessed.
     for _d in dropped_empty:
         _d["in_feed"] = (str(_d.get("match_key")) in feed_keys) if feed_keys else None
@@ -1121,8 +1135,8 @@ def main():
                         "the only reason this build has produced; `unresolved channels` is the fallback for a "
                         "broadcast list that resolves to no row, which is not reachable today because an "
                         "unresolved name still publishes an access:unknown row"),
-        "in_feed_rule": ("true when the channels feed this build was given names the match; the feed pass runs after "
-                         "the drop, so a dropped row never takes the feed's channels"),
+        "in_feed_rule": ("true when the channels feed this build was given names the match; a match the feed fills "
+                         "publishes, and a match it only names is listed here with in_feed true"),
         "matches": dropped_empty,
     }
 

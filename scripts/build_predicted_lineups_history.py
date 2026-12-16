@@ -533,12 +533,33 @@ def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups,
         'shape_shortfall': None if matches else (shortfall or None),
         'lineups_used_count': len(used),
         'players_in_pool': len(players),
-        'has_field_positions': True,
+        # Owner 2026-12-16 (parent 19:04 Cairo): "ده مش صف ناقص، ده حقل بيعلن إن فيه إحداثيات ومفيش." Measured on the
+        # published file of 16:44:45Z: 25 sides carried `has_field_positions: true` with `x`/`y` null on every one of
+        # their eleven - five fixtures had both sides that way, and the match screen draws a side without coordinates
+        # as nothing at all, so those pitches came out empty. The flag is counted from the players now, here, where
+        # the coordinates are in hand; a side whose eleven came out of the history has none.
+        'players_with_positions': field_positions(xi)[0],
+        'has_field_positions': field_positions(xi)[1],
         'single_source': True,
         'sources_seen': ['own_history'],
         'starters': xi,
     })
     return side, 'predicted'
+
+
+def field_positions(xi):
+    """(how many players carry x and y, whether that is all of them). The flag is this number, never a literal.
+
+    Owner 2026-12-16 (parent 19:04 Cairo): 25 sides on the published file of 16:44:45Z said `has_field_positions:
+    true` with `x`/`y` null on every starter, and the match screen draws a side without coordinates as nothing - so
+    five fixtures with both sides at eleven came out as an empty pitch. A side that came out of the history has no
+    coordinates at all; saying it does is the defect this function exists to prevent.
+    """
+    def ok(p):
+        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
+                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+    n = sum(1 for p in (xi or []) if ok(p))
+    return n, bool(xi) and n == len(xi)
 
 
 def centre_team_ids(repo_dir):

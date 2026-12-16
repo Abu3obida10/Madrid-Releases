@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import build_expected_lineups as B  # noqa: E402
 import guard_a_row_says_what_it_carries as G  # noqa: E402
+import build_predicted_lineups_history as H  # noqa: E402
 import merge_lineups_export as M  # noqa: E402
 
 NO_XI = B.NO_XI_AR
@@ -117,6 +118,51 @@ class TheCountersCountTheSides(unittest.TestCase):
         for f in (row('a', 'both', 11, 11, reason=None), row('b', 'one_side', 11, 0),
                   row('c', 'none', 0, 0), row('d', 'confirmed', 11, 11, reason=''), row('e', 'none', 3, 0)):
             self.assertEqual(B.sides_shape(f), M.shape_of(f), f['match_key'])
+
+
+class TheFieldPositionsFlagIsCounted(unittest.TestCase):
+    """Owner 2026-12-16 (parent 19:04 Cairo): "ده مش صف ناقص، ده حقل بيعلن إن فيه إحداثيات ومفيش."
+
+    Measured on the published file of 16:44:45Z: 25 sides said `has_field_positions: true` with x/y null on every
+    starter - 22 of them with no coordinate at all, and five fixtures with both sides that way, which the match screen
+    draws as an empty pitch. The flag is now the count of players that carry x and y.
+    """
+
+    def test_a_side_from_the_history_has_no_field_positions(self):
+        xi = [{'name_ar': 'لاعب %d' % i, 'x': None, 'y': None} for i in range(11)]
+        self.assertEqual(H.field_positions(xi), (0, False))
+
+    def test_a_side_with_every_coordinate_says_so(self):
+        xi = [{'name_ar': 'لاعب %d' % i, 'x': 50, 'y': i} for i in range(11)]
+        self.assertEqual(H.field_positions(xi), (11, True))
+
+    def test_a_side_missing_one_coordinate_does_not_claim_positions(self):
+        xi = [{'x': 50, 'y': i} for i in range(10)] + [{'x': None, 'y': None}]
+        self.assertEqual(H.field_positions(xi), (10, False))
+
+    def test_a_boolean_is_not_a_coordinate(self):
+        xi = [{'x': True, 'y': True} for _ in range(11)]
+        self.assertEqual(H.field_positions(xi), (0, False))
+
+    def test_the_guard_refuses_a_side_that_claims_positions_it_does_not_carry(self):
+        f = row('2026-12-20|19:00|ys:101628|ys:102106', 'both', 11, 11, reason=None)
+        for sd in ('home', 'away'):
+            f[sd]['has_field_positions'] = True
+            for p in f[sd]['starters']:
+                p['x'] = None
+                p['y'] = None
+        bad = G.check({'fixtures': [f]})
+        self.assertEqual(len(bad), 1)
+        self.assertEqual(len(bad[0][1]), 2)          # both sides named, one line each
+
+    def test_a_side_that_really_carries_positions_passes(self):
+        f = row('k', 'both', 11, 11, reason=None)
+        for sd in ('home', 'away'):
+            f[sd]['has_field_positions'] = True
+            for i, p in enumerate(f[sd]['starters']):
+                p['x'] = 50
+                p['y'] = i
+        self.assertEqual(G.check({'fixtures': [f]}), [])
 
 
 if __name__ == '__main__':

@@ -64,11 +64,37 @@ def problems(row):
     return out
 
 
+def has_real_position(p):
+    return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
+            and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+
+
+def position_problems(row):
+    """Sides that claim field positions they do not carry.
+
+    Owner 2026-12-16 (parent 19:04 Cairo): a side with eleven starters, `has_field_positions: true` and fewer than
+    eleven players with coordinates is a row that announces something it does not have - and the screen draws a side
+    without coordinates as nothing, so the pitch comes out empty. Measured on the published file of 16:44:45Z: 25
+    sides, 22 of them with no coordinate at all, five fixtures with both sides that way.
+    """
+    out = []
+    for side_name in ('home', 'away'):
+        side = row.get(side_name) or {}
+        starters = side.get('starters') or []
+        if len(starters) < 11 or not side.get('has_field_positions'):
+            continue
+        with_pos = sum(1 for p in starters if has_real_position(p))
+        if with_pos < 11:
+            out.append('%s claims field positions but %d of %d starter(s) carry x/y'
+                       % (side_name, with_pos, len(starters)))
+    return out
+
+
 def check(doc):
     """[(match_key, [problem, ...])] for every row that disagrees with itself."""
     bad = []
     for f in (doc or {}).get('fixtures') or []:
-        why = problems(f)
+        why = problems(f) + position_problems(f)
         if why:
             bad.append((f.get('match_key'), why))
     return bad

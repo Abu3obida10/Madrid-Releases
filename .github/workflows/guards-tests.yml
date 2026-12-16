@@ -204,6 +204,65 @@ jobs:
           echo "frames_rc=$frames_rc" >> "$GITHUB_ENV"
           if [ "$guards_rc" -ne 0 ] || [ "$frames_rc" -ne 0 ]; then exit 1; fi
 
+      # 2026-12-16 (parent 17:37 Cairo): 310 of 338 test classes run in no workflow. Every
+      # `testDebugUnitTest` call in this repository carries a `--tests` filter, and the thirteen
+      # classes excluded from the task run under `sourceShapeCheck`. A class nobody names therefore
+      # never executes - `HomeVerdictTest`, `ReminderNotificationOnceTest`, `PrayerBannerOnceTest`,
+      # `DiagnosticsActionsTest` and three hundred more. This counts them before anything decides what
+      # to do about them: passed, failed, and errored, with the failing names on the run page.
+      #
+      # It never fails the run. 310 classes that have never executed will not be green on their first
+      # try, and a workflow that is red from its first day teaches people to ignore red - which is the
+      # defect this file already exists to prevent.
+      - name: the tests that run in no workflow
+        id: deadtests
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          cd src
+          set +e
+          export TREE_SHA=$(git rev-parse HEAD)
+          rm -rf launcher/build/test-results/testDebugUnitTest
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/deadtests.log
+          code=${PIPESTATUS[0]}
+          python3 - "$code" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, sys, xml.etree.ElementTree as ET
+          ran = failed = errored = skipped = 0
+          bad = []
+          files = glob.glob('launcher/build/test-results/testDebugUnitTest/*.xml')
+          for f in files:
+              try:
+                  r = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              ran += int(r.get('tests') or 0)
+              skipped += int(r.get('skipped') or 0)
+              failed += int(r.get('failures') or 0)
+              errored += int(r.get('errors') or 0)
+              if int(r.get('failures') or 0) or int(r.get('errors') or 0):
+                  bad.append(r.get('name') or f)
+          print('## the tests that run in no workflow')
+          print('')
+          print('310 of 338 test classes run in no workflow - this counts them before anything decides what to do about them.')
+          print('')
+          print('| classes reported | tests | passed | failed | errored | skipped | gradle exit |')
+          print('|---|---|---|---|---|---|---|')
+          passed = ran - failed - errored - skipped
+          print('| %d | %d | %d | %d | %d | %d | %s |' % (len(files), ran, passed, failed, errored, skipped, sys.argv[1]))
+          if bad:
+              print('')
+              print('failing classes:')
+              for b in bad[:80]:
+                  print('- ' + b)
+          PY
+          echo "deadtests exit: $code"
+          exit 0
+
       - name: the one line
         if: always()
         run: |

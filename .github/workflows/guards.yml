@@ -47,6 +47,10 @@ on:
       - 'club_profile/**'
       - '.stats_cache/**'
       - 'docs/**'
+      # 2026-12-16: goals_merge.js is generated at the repo root by live-goals.yml, and it was the only top-level
+      # artifact this list did not cover - tests/test_worker_request_budget.py walked the tree and named it. A bot
+      # lane writing it must not put this lane back on every goals commit, which is the split the lane exists for.
+      - 'goals_merge.js'
   # Owner 2026-12-14 (parent): "و`schedule` كل ٣٠ دقيقة بدل ٦ ساعات كشبكة أمان للدفعات اللي بتحصل من مسارات تانية.
   # متخليهاش ٦ ساعات." Six hours is long enough for a red guard to live half a day, and the lane pushes start no
   # workflow, so this schedule is the only repeating coverage the lane pushes have. The gate itself now runs inside

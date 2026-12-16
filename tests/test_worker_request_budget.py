@@ -126,9 +126,20 @@ class TheLanesAreSplitByCost(unittest.TestCase):
         self.assertLessEqual(per_run * runs, DAY_CEILING,
                              'the worker lane now costs %d requests a day' % (per_run * runs))
 
-    def test_the_worker_lane_is_a_thirty_minute_cron_not_a_push(self):
+    def test_the_worker_lane_is_an_hourly_cron_not_a_push(self):
+        """The worker lane runs hourly; the thirty-minute cron is the push lane's, and it is guards.yml's.
+
+        Parent 2026-12-16 14:19 (Cairo): this test asked for "cron: '*/30 * * * *'" in guards-worker.yml, and
+        `git log -S"cron: '*/30 * * * *'" -- .github/workflows/guards-worker.yml` returns nothing: the file has
+        never carried it. It was created hourly in b23d5a739, and its own header says "hourly, not on every push"
+        - the split exists to keep the worker-reading guards off a main that takes a push every three minutes.
+        The owner's thirty-minute decision (guards.yml:50) is about the push lane, which carries the net under the
+        lane pushes. So the file is the deliberate artifact and the assertion was stale; it now holds hourly, and
+        the two things it is actually for - a cron rather than a push, and no push trigger - are unchanged.
+        """
         raw = open(WORKER_LANE, encoding='utf-8').read()
-        self.assertIn("cron: '*/30 * * * *'", raw)
+        self.assertIn("cron: '0 * * * *'", raw)
+        self.assertNotIn("cron: '*/30 * * * *'", raw)
         self.assertNotIn('\n  push:', raw)
 
     def test_the_expensive_guard_has_exactly_one_cron_lane(self):

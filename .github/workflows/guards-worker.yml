@@ -10,7 +10,9 @@ name: guards-worker
 # what exhausted the free plan's 100,000 a day and left the feed route returning 429 from the afternoon.
 #
 # The two numbers this lane is built around: a push run costs zero worker requests (repo-only guards), and this lane
-# costs ~125 requests a run, 48 runs a day, ~6,000 a day - about 6% of the plan instead of 23% in one morning.
+# costs ~125 requests a run, 24 runs a day at this lane's hourly cron, ~3,000 a day - about 3% of the plan
+# instead of 23% in one morning. (It read 48 runs and ~6,000 while the lane was written for a thirty-minute
+# cadence it never had; the number describes the cron above it, so it is 24.)
 #
 # 2026-12-09 (parent): identity_guard.py is in this list for the opposite reason to the rest. It reads the repo
 # checkout and spends zero worker requests. It is here because its only other home, guards.yml, ignores every path a

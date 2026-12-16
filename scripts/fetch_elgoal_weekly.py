@@ -44,6 +44,37 @@ def stamp():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+LAST_RESPONSE = {}
+
+# Words a challenge or a block leaves in the markup. Presence is a fact to record, never something to work around:
+# the owner's rule is that nothing sits behind a protection or a login and no captcha is solved.
+BLOCK_MARKERS = ('cf-challenge', 'challenge-platform', 'captcha', 'just a moment', 'attention required',
+                 'cf-browser-verification', '__cf_chl', 'access denied', 'forbidden')
+
+
+def say_why_it_parsed_to_nothing(html, page_path=None):
+    """What came back, in facts, on stderr - never the body itself.
+
+    Owner 2026-12-16 20:57 (parent): the auditor read the same page at 18:46Z and got 110 rows over 7 days, so the
+    source answers and the difference is the environment. This prints the facts that tell the two apart - status,
+    size, content type, and whether the markup carries a challenge - and stops there.
+    """
+    low = (html or '').lower()
+    hit = [m for m in BLOCK_MARKERS if m in low]
+    resp = LAST_RESPONSE or {}
+    raw_len = resp.get('bytes')
+    if raw_len is None:
+        raw_len = len((html or '').encode('utf-8'))
+    sys.stderr.write('elgoal: the page parsed to zero rows\n')
+    sys.stderr.write('elgoal: source=%s\n' % ('a local --page file' if page_path else SOURCE_URL))
+    sys.stderr.write('elgoal: http_status=%s content_type=%s bytes=%s decoded_chars=%d\n'
+                     % (resp.get('status') if resp.get('status') is not None else 'not fetched',
+                        resp.get('content_type') or 'not fetched',
+                        raw_len, len(html or '')))
+    sys.stderr.write('elgoal: block_markers=%s\n' % (', '.join(hit) if hit else 'none'))
+    sys.stderr.write('elgoal: recorded, not worked around - nothing here tries to pass a challenge\n')
+
+
 def get(url, timeout=45):
     # 2026-12-12 (parent): `SOURCE_URL` carries the page's Arabic path, and `Request(url)` encodes the request line
     # as ascii before any connection is made - so every run since this file landed failed with
@@ -52,7 +83,14 @@ def get(url, timeout=45):
     # safe on an already-encoded url.
     req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
+        # Owner 2026-12-16 20:57 (parent): the caller has to say what came back when the page parses to nothing,
+        # and it must say it in facts, not by pasting the body. Recorded here because this is the only place the
+        # response object exists.
+        LAST_RESPONSE.clear()
+        LAST_RESPONSE['status'] = getattr(r, 'status', None)
+        LAST_RESPONSE['content_type'] = r.headers.get('Content-Type')
         raw = r.read()
+        LAST_RESPONSE['bytes'] = len(raw)
     return raw.decode('utf-8', 'replace')
 
 
@@ -130,6 +168,7 @@ def main(argv=None):
           % (doc['read_at_utc'], len(doc['rows']), len(doc['covers_dates'])))
     if not doc['rows']:
         # a page that parsed to nothing is a page whose markup moved, not a week without football
+        say_why_it_parsed_to_nothing(html, page_path)
         doc = fail(previous, ValueError('the page parsed to zero rows'))
         print('elgoal fetch FAILED: %s | the snapshot stands at %s'
               % (doc['fetch_failed']['error'], previous.get('read_at_utc') or 'never'))

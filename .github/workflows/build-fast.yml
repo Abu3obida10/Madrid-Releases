@@ -212,6 +212,75 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
 
+      # Owner via parent 2026-12-16 22:57 Cairo: the favourites page changed its slot logic in 679 and no
+      # step drew it. FavouritesScreenRenderTest was in the tree and ran nowhere, so a red or empty
+      # favourites page could ship with nobody having seen it. This step is REQUIRED (no
+      # continue-on-error) and fails when the test ran and drew nothing. It sits after assembleRelease,
+      # so it never delays the APK; the APK still publishes, and delivering a build that says
+      # "favourites" without this frame is the parent's decision, not the workflow's.
+      - name: the published feeds the frames read
+        id: feeds
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          sudo mkdir -p /downloads && sudo chown "$USER" /downloads
+          rm -f /tmp/missing
+          for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
+                   channels_frequencies.json news.json live_ticks.json; do
+            if curl -fsSL --retry 3 -o "/downloads/$f" \
+                "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f"; then
+              echo "got $f $(wc -c < "/downloads/$f") bytes"
+            else
+              echo "MISSING $f"
+              echo "$f" >> /tmp/missing
+            fi
+          done
+          ls -l /downloads
+          if [ -s /tmp/missing ]; then
+            echo "::error::feeds published in main and not fetched: $(tr '\n' ' ' < /tmp/missing)"
+            exit 1
+          fi
+
+      - name: the favourites frame
+        id: favframe
+        if: always() && steps.compile.outcome == 'success'
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*FavouritesScreenRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/favframe.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/favframe.log)
+          {
+            echo "## the favourites frame"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "FavouritesScreenRenderTest|HARNESS (favourites|screenshot)|FAILED|AssertionError|No tests found" /tmp/favframe.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::FavouritesScreenRenderTest ran and drew no frame - this step would otherwise pass empty"
+            exit 1
+          fi
+          exit "$code"
+
+      - name: the favourites frame, kept
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: favourites-frame
+          path: src/launcher/build/screenshots/favourites*
+          if-no-files-found: error
+
       # The player screen is the one screen the owner sees that no test opened: EveryScreenOpensTest
       # renders twelve and none of them is TvPlayerScreen. This runs the test that composes it and
       # saves the frame, so a change to the player is judged on pixels like every other screen.

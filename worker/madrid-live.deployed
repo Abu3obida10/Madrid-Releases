@@ -575,7 +575,7 @@ function __rangeCheckRow(row,ch,st){
     if(isFinite(v)&&v>=r[0]&&v<=r[1]) continue;
     row[f+'_invalid']=v; row[f]=null; bad++;
     if(st){ st.rangeLog=st.rangeLog||{}; const id=String(ch)+':'+f;
-      if(!st.rangeLog[id]){ st.rangeLog[id]=1; st.err.push({t:Date.now(),ch:'range',e:'invalid '+f+'='+v+' not published: '+String(ch)}); } }
+      if(!st.rangeLog[id]){ st.rangeLog[id]=1; st.err.push({build:BUILD,t:Date.now(),ch:'range',e:'invalid '+f+'='+v+' not published: '+String(ch)}); } }
   }
   return bad;
 }
@@ -670,7 +670,7 @@ async function __feedFreshness() {
   } catch (e) { out.error = String((e && e.message) || e).slice(0, 120); }
   __FRESH_CACHE = out; __FRESH_T = now; return out;
 }
-const __PIN_LOG_KEYS = ['need','games','pinned','orphan_verdicts_cleared','team_id_mismatch','team_id_unverified',
+const __PIN_LOG_KEYS = ['build','need','games','pinned','orphan_verdicts_cleared','team_id_mismatch','team_id_unverified',
   'static_checked','static_refused','static_unverified','dyn_refused','stale_pin','min','margin','fold_empty',
   'team_no_id','team_one_loose','ev'];
 function __pinLogShape(m) {
@@ -681,7 +681,7 @@ function __pinLogShape(m) {
 /* 2026-12-16 (parent 12:19 Cairo): idle_inputs was written out twice, and the two copies had already drifted:
    the /debug copy never carried `idle`, the other one did. One function, called from both places. */
 function __idleInputs(st){ return (()=>{try{const __m=st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}}); }
-const __MAP_LOG_KEYS = ['need','mapped','map_fixed','xw','xw_err','ar','ar_amb','ar_games','fz','fz_ev',
+const __MAP_LOG_KEYS = ['build','need','mapped','map_fixed','xw','xw_err','ar','ar_amb','ar_games','fz','fz_ev',
   'mapped_total','games','ar_log','ar_amb_sample','fz_games','mapped_dropped_by','xw_refused'];
 function __mapLogShape(m) {
   const o = { t: (m && m.t) || null };
@@ -710,13 +710,13 @@ function __errSummary(err) {
     const b = channels[ch] || (channels[ch] = { n: 0, last_at: null, last: [] });
     b.n++;
     b.last_at = e.t ? new Date(e.t).toISOString() : null;
-    b.last.push({ at: e.t ? new Date(e.t).toISOString() : null, e: String(e.e == null ? '' : e.e).slice(0, 120) });
+    b.last.push({ build: e.build || null, at: e.t ? new Date(e.t).toISOString() : null, e: String(e.e == null ? '' : e.e).slice(0, 120) });
     if (b.last.length > __ERR_PER_CH) b.last.shift();
   }
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
-    rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
+    rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T11:30Z#2f30e7ec#map-log-is-shaped-when-it-is-written';
+const BUILD='2026-12-16T11:52Z#36bf3498#every-stored-log-names-the-build-that-wrote-it';
 const BUILD_CODE='map-log-is-shaped-when-it-is-written';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
@@ -1010,13 +1010,13 @@ export class Hub{
   this.st.scoreGateN=__bad.length; this.st.scoreGateAt=new Date().toISOString(); this.st.scoreGateSkipped=__sk;
   const __skTxt='skipped '+Object.keys(__sk).map(x=>x+':'+__sk[x]).join(' ');
   const __e='score gate: '+__bad.length+' disagree; '+(__skTxt==='skipped '?'skipped none':__skTxt)+( __bad.length?(' | '+__bad.slice(0,3).map(x=>x.key+' '+(x.why||'')).join(' | ')):'' );
-  this.st.err=(this.st.err||[]).filter(x=>x&&x.ch!=='score_gate'); this.st.err.push({t:Date.now(),ch:'score_gate',e:__e.slice(0,220)}); }
+  this.st.err=(this.st.err||[]).filter(x=>x&&x.ch!=='score_gate'); this.st.err.push({build:BUILD,t:Date.now(),ch:'score_gate',e:__e.slice(0,220)}); }
 
         if(__KB&&__KB.centre_skipped) __lt.centre_skipped=__KB.centre_skipped;
         return new Response(JSON.stringify(__lt),{headers:{...H,etag}});
       }catch(e){
         const __m=String((e&&e.stack)||(e&&e.message)||e).slice(0,300);
-        this.st.err.push({t:Date.now(),ch:'live_ticks',e:__m.slice(0,60)});
+        this.st.err.push({build:BUILD,t:Date.now(),ch:'live_ticks',e:__m.slice(0,60)});
         return new Response(JSON.stringify({ok:false,degraded:true,error:__m,idle_inputs:__idleInputs(this.st)(),ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
       }
     }
@@ -1041,12 +1041,12 @@ export class Hub{
         return new Response(JSON.stringify({schema:__full.schema,generated_utc:__full.generated_utc,served_at_utc:new Date(__now).toISOString(),source_read_utc:__full.source_read_utc,source_read_ok:__full.source_read_ok,matches:__ms}),{headers:H});
       }catch(e){
         const __m=String((e&&e.message)||e).slice(0,200);
-        this.st.err.push({t:Date.now(),ch:'live_focus',e:__m.slice(0,60)});
+        this.st.err.push({build:BUILD,t:Date.now(),ch:'live_focus',e:__m.slice(0,60)});
         return new Response(JSON.stringify({ok:false,error:'focus_failed',detail:__m}),{status:200,headers:H});
       }
     }
-    if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
-    if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
+    if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({build:BUILD,t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
+    if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({build:BUILD,t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
     if(u.pathname==='/debug'){ const __ra=await __repoAudit(); const __ff=await __feedFreshness(); return new Response(JSON.stringify({build:BUILD,build_code:BUILD_CODE,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,/* 2026-12-14 (parent 15:59 Cairo): mc_served_age_s is the age of the centre's generated_utc at the moment this
    body was assembled, not the age of the serve - so on a cached /debug the two do not add up. debug_built_at
    closes the arithmetic: generated_utc + mc_served_age_s == debug_built_at, and any gap to the time the response
@@ -1249,7 +1249,7 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
       // waiting for a game that is over. A fixture the source itself flagged (f.dl) keeps its row to the 6h bound.
       if(!f.dl&&late>=120*60e3){
         if(!this.st.glog) this.st.glog=[];
-        this.st.glog.push({t:now,ch:'live',e:'schedule row dropped after 120 min with no source: '+f.key});
+        this.st.glog.push({build:BUILD,t:now,ch:'live',e:'schedule row dropped after 120 min with no source: '+f.key});
         continue; }
       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
@@ -1367,11 +1367,11 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
       __g.dropped_late_delayed=__dropLateDelayed(ms,now);
       const __ret=__retireUnknown(ms,now,'FT');
       __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published_live_ticks=__ret.unknown_published; __g.unknown_published_match_live=(this.st.retiredMl&&this.st.retiredMl.unknown_published)||0;
-      if(__ret.unknown_published){ __g.ok=false; this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
+      if(__ret.unknown_published){ __g.ok=false; this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;
       const __sig=__g.keys.join(',');
       if((__g.read_stale_n||__g.unread_n)&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
-        this.st.err.push({t:now,ch:'live',e:'row past the live window: '+((__g.read_stale_n||0))+' read over '+LIVE_READ_MAX_MIN+' min ago, '+((__g.unread_n||0))+' never read, '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
+        this.st.err.push({build:BUILD,t:now,ch:'live',e:'row past the live window: '+((__g.read_stale_n||0))+' read over '+LIVE_READ_MAX_MIN+' min ago, '+((__g.unread_n||0))+' never read, '+((__g.kick_live||0))+' by kickoff age: '+__sig}); }
       if(!__g.read_stale_n&&!__g.unread_n) this.st.tickGuardSig=''; }
     this.decorate(ms,now,wantDetail);
     /* 2026-12-15 (parent 20:29 Cairo): the closed set and the ten-minute window are applied here, once, on the rows
@@ -1389,7 +1389,7 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
       this.st.liveCensus=__liveRowCensus(ms,now);
       if(__sn.refused.length){ const __sig=__sn.refused.map(x=>x.key+'='+x.status_raw).join(',');
         if(this.st.statusRefusedSig!==__sig){ this.st.statusRefusedSig=__sig;
-          this.st.err.push({t:now,ch:'live',e:'status outside the closed set on '+__sn.refused.length+' row(s): '+__sig}); } }
+          this.st.err.push({build:BUILD,t:now,ch:'live',e:'status outside the closed set on '+__sn.refused.length+' row(s): '+__sig}); } }
       else this.st.statusRefusedSig=''; }
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
     const __sr=mlSourceRead(this.st); const out={schema:1,build:'v109',source_read_utc:__sr.utc,source_read_ok:__sr.ok,/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
@@ -1444,7 +1444,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // 06:52:38Z was still standing after the ladder shipped at 07:15Z, so the lane stayed asleep straight through
     // the fix it was waiting for, and it would have woken at 12:52Z - 22 minutes into the day's first live window.
     // A build change clears an inherited pause once. The ladder re-pauses on its own terms if the refusal is real.
-    if(st.ysBuild!==BUILD){ st.ysBuild=BUILD; if(st.ysPause&&st.ysPause>now){ st.err.push({t:now,ch:'ys_url',e:'inherited pause cleared on build '+BUILD+', was '+Math.round((st.ysPause-now)/60000)+' min'}); st.ysPause=0; } }
+    if(st.ysBuild!==BUILD){ st.ysBuild=BUILD; if(st.ysPause&&st.ysPause>now){ st.err.push({build:BUILD,t:now,ch:'ys_url',e:'inherited pause cleared on build '+BUILD+', was '+Math.round((st.ysPause-now)/60000)+' min'}); st.ysPause=0; } }
     /* 2026-12-14 (parent 12:21 Cairo): three facts nobody could read. How much time the lane spends paused
        (paused_ms_total, accumulated here because this is the one place every check passes through), when the source
        last answered (ysLast200, set only on a 200), and how many challenges fall in each hour (chalByHour, 24 kept).
@@ -1466,7 +1466,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     st.ysPace=now+10000;
     try{
       const res=await fetch(url,{headers:{'User-Agent':UA},redirect:'follow',signal:AbortSignal.timeout(8000)});
-      if(res.status===429){ st.ysBlock=0; st.ysPause=now+600000; st.err.push({t:now,ch:'ys_url',e:'429 on '+target.id+', paused 10 min'}); return; }
+      if(res.status===429){ st.ysBlock=0; st.ysPause=now+600000; st.err.push({build:BUILD,t:now,ch:'ys_url',e:'429 on '+target.id+', paused 10 min'}); return; }
       // 2026-12-07 (parent 20:12Z): ysscores answers 403 to a request from the worker's own egress, so the page can
       // never be checked from here. That is not a verdict on the id, and nothing is cached.
       // 2026-12-12 (parent): a flat 6 h on the first 403 turned one refusal into six hours of no verification -
@@ -1519,7 +1519,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           { const __h=Math.floor(now/3600e3); const __cb=st.chalByHour||(st.chalByHour={});
             __cb[__h]=(__cb[__h]||0)+1; const __ks=Object.keys(__cb).map(Number).sort((a,b)=>b-a);
             for(const __k of __ks.slice(24)) delete __cb[__k]; }
-          st.err.push({t:now,ch:'ys_url',e:'challenge_detected #'+st.ysChalN+': Cloudflare challenge on the worker egress, ys verification paused '+Math.round(_chalWait/1000)+' s (step '+st.ysChalStep+(_chalLive?', a tracked fixture is in its live window':'')+') and retried after that | http '+res.status+' | marker '+((String(_why||'').match(/Just a moment|challenges\.cloudflare\.com|cf-mitigated/i)||[String((res.headers&&res.headers.get?res.headers.get('cf-mitigated'):'')||'-')])[0])+' | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')});
+          st.err.push({build:BUILD,t:now,ch:'ys_url',e:'challenge_detected #'+st.ysChalN+': Cloudflare challenge on the worker egress, ys verification paused '+Math.round(_chalWait/1000)+' s (step '+st.ysChalStep+(_chalLive?', a tracked fixture is in its live window':'')+') and retried after that | http '+res.status+' | marker '+((String(_why||'').match(/Just a moment|challenges\.cloudflare\.com|cf-mitigated/i)||[String((res.headers&&res.headers.get?res.headers.get('cf-mitigated'):'')||'-')])[0])+' | cf-ray '+(res.headers&&res.headers.get?String(res.headers.get('cf-ray')||'-'):'-')});
           return;
         }
         st.ysBlock=(st.ysBlock||0)+1;
@@ -1529,15 +1529,15 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         if(live&&wait>5*60e3) wait=5*60e3;
         st.ysPause=now+wait;
         st.pausedMs=(st.pausedMs||0)+wait;
-        st.err.push({t:now,ch:'ys_url',e:'http '+res.status+' from the worker egress, ys verification paused '+Math.round(wait/60000)+' min (refusal '+st.ysBlock+(live?', live window':'')+')'+(res.headers&&res.headers.get?(' | cf-ray '+String(res.headers.get('cf-ray')||'-')):'')+(_why?(' | body '+_why):'')});
+        st.err.push({build:BUILD,t:now,ch:'ys_url',e:'http '+res.status+' from the worker egress, ys verification paused '+Math.round(wait/60000)+' min (refusal '+st.ysBlock+(live?', live window':'')+')'+(res.headers&&res.headers.get?(' | cf-ray '+String(res.headers.get('cf-ray')||'-')):'')+(_why?(' | body '+_why):'')});
         return;
       }
       const html=(res.status===200)?await res.text():'';
       if(res.status===200){ st.ysBlock=0; st.ysChallenge=0; st.ysChalStep=0; st.ysLast200=now; } // a page that answers clears the ladder and the challenge latch
       const ok=res.status===200&&new RegExp('/team/'+target.home+'(?![0-9])').test(html)&&new RegExp('/team/'+target.away+'(?![0-9])').test(html);
       st.ysu[target.id]={ok,url:res.url||url,at:now,status:res.status,why:ok?'team_links':(res.status!==200?'http '+res.status:'team_links_missing'),match_key:target.key};
-      if(!ok) st.err.push({t:now,ch:'ys_url',e:target.id+' rejected: '+(res.status!==200?'http '+res.status:'team links missing')});
-    }catch(e){ st.ysPace=now+120000; st.err.push({t:now,ch:'ys_url',e:target.id+' '+String(e).slice(0,40)}); }
+      if(!ok) st.err.push({build:BUILD,t:now,ch:'ys_url',e:target.id+' rejected: '+(res.status!==200?'http '+res.status:'team links missing')});
+    }catch(e){ st.ysPace=now+120000; st.err.push({build:BUILD,t:now,ch:'ys_url',e:target.id+' '+String(e).slice(0,40)}); }
     st.ysuN=Object.keys(st.ysu).length; st.ysuOk=Object.values(st.ysu).filter(v=>v&&v.ok).length;
   }
   // v114: the digest. Every match in play right now, six fields, nothing else. An empty list when nothing is live
@@ -1818,7 +1818,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       this.st.kickGuardN=__kn;
       const __retMl=__retireUnknown(rows,now,'finished');
       this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published};
-      if(__retMl.unknown_published) this.st.err.push({t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_published+' row(s) of match_live'}); }
+      if(__retMl.unknown_published) this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_published+' row(s) of match_live'}); }
     const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
     const stale_ms=lastOk?now-lastOk:null;
     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
@@ -1862,7 +1862,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   park365(now,code){ this.detailHalt(now,'http '+code); const st=this.st; const p=st.park365||{n:0}; p.n=(p.n||0)+1; p.last=code; p.at=new Date(now).toISOString();
     const step=[60e3,300e3,900e3][Math.min(p.n-1,2)]; p.until=now+step; st.park365=p;
     this.deg('365scores',false,'http '+code+' parked '+Math.round(step/1000)+'s');
-    st.err.push({t:now,ch:'365scores',e:'http '+code+' park '+Math.round(step/1000)+'s (#'+p.n+')'}); }
+    st.err.push({build:BUILD,t:now,ch:'365scores',e:'http '+code+' park '+Math.round(step/1000)+'s (#'+p.n+')'}); }
   async tickPins(now){ return this.pinTick(now); }
   // 2026-12-12 (parent): the pin read games/current, which reaches about 2.7 h ahead, while the fixture window
   // reaches 6 h. Measured 10:03Z: 17 of the 22 rows that needed a pin had no game in the pool at all - they were
@@ -2010,7 +2010,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           dyn_has:(st.dyn&&st.dyn[__ALK]!=null)?st.dyn[__ALK]:null,
           map365:MAP365[__ALG]!=null?MAP365[__ALG]:null,
           verdict:(st.pinEv&&st.pinEv[__ALK])||null}; }
-      if(!need.length){ st.pinLog=__pinLogShape({t:new Date(now).toISOString(),need:0,games:0,pinned:0,orphan_verdicts_cleared:orphanCleared,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,team_no_id:teamNoId,team_one_loose:teamOneLoose,ev}); return; }
+      if(!need.length){ st.pinLog=__pinLogShape({build:BUILD,t:new Date(now).toISOString(),need:0,games:0,pinned:0,orphan_verdicts_cleared:orphanCleared,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,team_no_id:teamNoId,team_one_loose:teamOneLoose,ev}); return; }
       // 2026-12-12 (parent): the pin was first-come per fixture. The first row to reach a game took it and the next
       // row was pushed onto its neighbour - measured on 226 historical pins, exactly one pin had a rival fixture
       // scoring the same game higher (0.92 against our 0.70), and that is the row that published Saburtalo 0-1 for
@@ -2092,9 +2092,9 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       for(const f of (st.fx||[])){ pinNames.add(f.har); pinNames.add(f.aar); }
       for(const g of games){ pinNames.add((g.homeCompetitor||{}).name); pinNames.add((g.awayCompetitor||{}).name); }
       const foldEmpty=[...pinNames].filter(n=>n&&!ARFOLD(n).length).length;
-      st.pinLog=__pinLogShape({t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,orphan_verdicts_cleared:orphanCleared,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,fold_empty:foldEmpty,team_id_mismatch:teamRefused,team_id_unverified:teamUnverified,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,team_no_id:teamNoId,team_one_loose:teamOneLoose,ev});
+      st.pinLog=__pinLogShape({build:BUILD,t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,orphan_verdicts_cleared:orphanCleared,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,fold_empty:foldEmpty,team_id_mismatch:teamRefused,team_id_unverified:teamUnverified,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,team_no_id:teamNoId,team_one_loose:teamOneLoose,ev});
       if(pinned) st.ver++;
-    }catch(e){ st.err.push({t:now,ch:'pin',e:String(e).slice(0,60)}); }
+    }catch(e){ st.err.push({build:BUILD,t:now,ch:'pin',e:String(e).slice(0,60)}); }
   }
   async refreshMap(now){
     const st=this.st;
@@ -2119,14 +2119,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       REV=null;
       const have=new Set(Object.values(MAP365));
       const need=(st.fx||[]).filter(f=>!have.has(f.key)&&f.ko>now-4*3600e3&&f.ko<now+40*3600e3).map(f=>f.key);
-      st.mapLog=__mapLogShape({t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed}); /* 2026-12-16 (parent 13:26 Cairo): the shape is applied where the log is created, the way __pinLogShape is applied where pinLog is written. The old code shaped at the end of the cycle (2202/2203) and a run that left the cycle anywhere after ar_amb published 9 keys instead of 17 - measured 11:19Z: map_ran_n 1, map_busy false, map_log 9 keys. A field written in the same breath as the object cannot be skipped by an exit path that does not exist yet. */
+      st.mapLog=__mapLogShape({build:BUILD,t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed}); /* 2026-12-16 (parent 13:26 Cairo): the shape is applied where the log is created, the way __pinLogShape is applied where pinLog is written. The old code shaped at the end of the cycle (2202/2203) and a run that left the cycle anywhere after ar_amb published 9 keys instead of 17 - measured 11:19Z: map_ran_n 1, map_busy false, map_log 9 keys. A field written in the same breath as the object cannot be skipped by an exit path that does not exist yet. */
       if(!need.length){ st.mapSkip={at:now,reason:'nothing_to_map'}; st.mapLog=__mapLogShape(st.mapLog); return; }
       const dates=new Set(); for(const k of need){ const d=k.slice(0,10); dates.add(d); dates.add(new Date(Date.parse(d+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
       const games=[];
       for(const d of dates){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
         try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
-          if(r.status===200){ const j=await r.json(); for(const g of j.games||[]) games.push(g); } else st.err.push({t:now,ch:'map365',e:'http '+r.status}); }
-        catch(e){ st.err.push({t:now,ch:'map365',e:String(e).slice(0,60)}); } }
+          if(r.status===200){ const j=await r.json(); for(const g of j.games||[]) games.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365',e:'http '+r.status}); }
+        catch(e){ st.err.push({build:BUILD,t:now,ch:'map365',e:String(e).slice(0,60)}); } }
       const xw=await xwalk(now); st.mapLog.xw=xw?Object.keys(xw).length:0; st.mapLog.xw_err=XWErr||null;
       const lk={}; for(const f of (st.fx||[])) if(f&&f.lk&&f.lk.length) lk[f.key]=f.lk[f.lk.length-1];
       const res=mapFixtures(need,games,xw,lk); st.dyn=st.dyn||{}; let n=0; let xwRefused=0;
@@ -2148,8 +2148,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         for(const k of missing){ const dd=k.slice(0,10); ad.add(dd); ad.add(new Date(Date.parse(dd+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
         for(const d of ad){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
           try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
-            if(r.status===200){ const j=await r.json(); for(const g of j.games||[]) g27.push(g); } else st.err.push({t:now,ch:'map365ar',e:'http '+r.status}); }
-          catch(e){ st.err.push({t:now,ch:'map365ar',e:String(e).slice(0,60)}); } }
+            if(r.status===200){ const j=await r.json(); for(const g of j.games||[]) g27.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365ar',e:'http '+r.status}); }
+          catch(e){ st.err.push({build:BUILD,t:now,ch:'map365ar',e:String(e).slice(0,60)}); } }
         const names={}; for(const f of (st.fx||[])) if(f&&f.har&&f.aar) names[f.key]={h:f.har,a:f.aar};
         const ar=mapFixturesAr(missing,g27,names);
         for(const [k,id] of Object.entries(ar.hits)){ res[k]=id; arKeys.add(k);
@@ -2207,7 +2207,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       REV=null; st.mapLog.mapped=n; st.mapLog.mapped_total=Object.keys(st.dyn||{}).length; st.mapLog.games=games.length;
       st.mapLog.mapped_dropped_by=__drop; st.mapLog.xw_refused=xwRefused;
       st.mapLog=__mapLogShape(st.mapLog); if(n) st.ver++;
-    }catch(e){ st.mapLog=__mapLogShape(st.mapLog); st.err.push({t:now,ch:'map365',e:'x '+String(e).slice(0,60)}); }
+    }catch(e){ st.mapLog=__mapLogShape(st.mapLog); st.err.push({build:BUILD,t:now,ch:'map365',e:'x '+String(e).slice(0,60)}); }
     finally{ this.mapBusy=false; }
   }
   /* 2026-12-13 (parent): the cards came from 365's detail endpoint, and the worker's egress is challenged there -
@@ -2230,7 +2230,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         this.st.cardsMerged=-1;
 
       }
-    }catch(e){ this.st.err.push({t:now,ch:'cards',e:String(e).slice(0,60)}); }
+    }catch(e){ this.st.err.push({build:BUILD,t:now,ch:'cards',e:String(e).slice(0,60)}); }
   }
   mergeCards(){
     const cards=this.st.cards||{}; let merged=0;
@@ -2273,7 +2273,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       { const __mu=(__b&&__b.doc&&__b.doc.updated_at)?String(__b.doc.updated_at):null;
         if(__mu){ const __mage=Math.max(0,now-Date.parse(__mu)); const __mseen=this.st.mlSeen||null;
           if(__mage>5*60e3&&this.st.mlWarn!==__mu){ this.st.mlWarn=__mu;
-            this.st.err.push({t:now,ch:'match_live',e:'base '+Math.round(__mage/60000)+' min old - '+(__mseen?(__mu<=__mseen?'a stale copy was served (newest seen '+__mseen+')':(__mage>2*3600e3?'the lane has stopped writing (last write '+Math.round(__mage/60000)+' min ago)':'our copy is newer than the newest seen ('+__mseen+')')):'no earlier stamp to compare it with')+' | updated_at '+__mu}); }
+            this.st.err.push({build:BUILD,t:now,ch:'match_live',e:'base '+Math.round(__mage/60000)+' min old - '+(__mseen?(__mu<=__mseen?'a stale copy was served (newest seen '+__mseen+')':(__mage>2*3600e3?'the lane has stopped writing (last write '+Math.round(__mage/60000)+' min ago)':'our copy is newer than the newest seen ('+__mseen+')')):'no earlier stamp to compare it with')+' | updated_at '+__mu}); }
           if(!__mseen||__mu>__mseen) this.st.mlSeen=__mu; } }
 
         for(const r of __rows){ const k2=r&&r.match_key; if(!k2) continue; const ko2=Date.parse(r.kickoff_utc||''); if(!isFinite(ko2)) continue;
@@ -2283,28 +2283,28 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
               ysid:(r.ys_match_id?String(r.ys_match_id):null),src:'match_live'};
             out.push(row); __ix.set(k2,row); __mlOnly++; }
           else if(cur.ko!==ko2){ if(__fxConf.length<5) __fxConf.push({key:k2,centre:new Date(cur.ko).toISOString(),match_live:new Date(ko2).toISOString()}); cur.ko=ko2; }
-        } }catch(e){ this.st.err.push({t:now,ch:'fx',e:'match_live merge '+String(e).slice(0,40)}); }
+        } }catch(e){ this.st.err.push({build:BUILD,t:now,ch:'fx',e:'match_live merge '+String(e).slice(0,40)}); }
       /* 2026-12-13 (parent 03:58Z): this line read `st.fxLog` and refreshFx has no `st` - only async alarm() aliases one.
          It threw ReferenceError on every run after the 01:44Z deploy, before `this.st.fx=out` and before the union
          landed, so the 78 match_live-only fixtures were never merged and fx_log stayed null. Measured: 'fx
          ReferenceError: st is not defined' at 01:46:40Z and 01:56:25Z. `node --check` cannot see this; only the
          route can, which is why fx_log is read there and not assumed. */
-      this.st.fxLog={at:new Date(now).toISOString(),centre:rows.length,merged:out.length,ml_only:__mlOnly,conflicts:__fxConf.length,sample_conflicts:__fxConf};
+      this.st.fxLog={build:BUILD,at:new Date(now).toISOString(),centre:rows.length,merged:out.length,ml_only:__mlOnly,conflicts:__fxConf.length,sample_conflicts:__fxConf};
       this.st.fx=out;
-      if(bad) this.st.err.push({t:now,ch:'fx',e:'tolerant: '+bad+' of '+rows.length+' row(s) missing a field'+(dropped.length?' ['+dropped.join(' ; ')+']':'')}); }
-    catch(e){ this.st.err.push({t:now,ch:'fx',e:'fx '+String(e).slice(0,60)}); }
+      if(bad) this.st.err.push({build:BUILD,t:now,ch:'fx',e:'tolerant: '+bad+' of '+rows.length+' row(s) missing a field'+(dropped.length?' ['+dropped.join(' ; ')+']':'')}); }
+    catch(e){ this.st.err.push({build:BUILD,t:now,ch:'fx',e:'fx '+String(e).slice(0,60)}); }
   }
   /* Runs an optional step only while the tick is inside TICK_DEADLINE. A skipped step is counted and named, so a
      step that is skipped every cycle reads as a defect rather than as a saving. Errors are kept, not swallowed. */
   async __opt(now,name,fn){
     const st=this.st;
     if(Date.now()-now>TICK_DEADLINE){ st.skipByDl=(st.skipByDl||0)+1; st.skipLast=name; st.skipName=st.skipName||{}; st.skipName[name]=(st.skipName[name]||0)+1; return false; }
-    try{ await fn(); }catch(e){ st.err.push({t:now,ch:'tick',e:name+' '+String(e).slice(0,60)}); }
+    try{ await fn(); }catch(e){ st.err.push({build:BUILD,t:now,ch:'tick',e:name+' '+String(e).slice(0,60)}); }
     return true;
   }
   async alarm(){
     await this.load(); await this.loadDet(); const st=this.st; const now=Date.now(); try{ if(!st.running) return; this.bump('alarms'); st.lastTickAt=now;
-    try{ await this.dispatchDue(now); }catch(e){ st.err.push({t:now,ch:'dispatch',e:'wrap '+String(e).slice(0,40)}); }
+    try{ await this.dispatchDue(now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'dispatch',e:'wrap '+String(e).slice(0,40)}); }
     /* 2026-12-13 (owner 03:49Z): a tracked row kept `status: LIVE` after the source said the match was over. 309 rows
        carried LIVE beside status365 FT, two of them for five days and ten hours, and the live counter read 2 when
        nothing was being played. The source that decides a status is status365, so this pass writes that down:
@@ -2337,7 +2337,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         if(__v.why.indexOf('status365 FT')===0||__v.why.indexOf('status365 AET')===0||__v.why.indexOf('status365 PEN')===0) __ft++;
         else if(__v.why.indexOf('no read for 30 min')>0) __sil++; }
       st.statusFixFt=__ft; st.statusFixSilent=__sil;
-    }catch(e){ st.err.push({t:now,ch:'status',e:'status cleanup '+String(e).slice(0,40)}); }
+    }catch(e){ st.err.push({build:BUILD,t:now,ch:'status',e:'status cleanup '+String(e).slice(0,40)}); }
     if(!(st.fx&&st.fx.length)) await this.refreshFx(now);
     for(const k of Object.keys(st.m)) if(st.m[k].off&&now-(st.m[k].firstT||now)>3*3600e3){ delete st.m[k]; if(st.off) delete st.off[k]; st.ver++; }
     /* 2026-12-14 (parent 14:44 Cairo): a match being played keeps the worker awake. `active` used to mean "a
@@ -2356,10 +2356,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        minutes says "nothing is live" on a live match. The state count gets its own name beside it. One line, and
        the gate above is untouched. */
     st.inPlayNow=__inPlay;
-    try{ await __stuckSweep(st, now); }catch(e){ st.err.push({t:now,ch:'dispatch',e:'stuck sweep '+String(e).slice(0,40)}); }
+    try{ await __stuckSweep(st, now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'dispatch',e:'stuck sweep '+String(e).slice(0,40)}); }
     const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active; st.active=(act.length>0)||(__inPlay>0); if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }
     this.applyDyn();
-    if(now-(st.saAt||0)>600000){ st.saAt=now; const sa=await __statsAge(this.env); if(sa&&sa.stats_age_s!=null&&sa.stats_age_s>5400){ const last=st.saLogAt||0; if(now-last>1800000){ st.glog=st.glog||[]; st.glog.push({t:now,ch:'stats',e:'match_stats published '+Math.round(sa.stats_age_s/60)+' min ago - the refresh-stats lane is not landing'}); st.saLogAt=now; st.ver++; } } }
+    if(now-(st.saAt||0)>600000){ st.saAt=now; const sa=await __statsAge(this.env); if(sa&&sa.stats_age_s!=null&&sa.stats_age_s>5400){ const last=st.saLogAt||0; if(now-last>1800000){ st.glog=st.glog||[]; st.glog.push({build:BUILD,t:now,ch:'stats',e:'match_stats published '+Math.round(sa.stats_age_s/60)+' min ago - the refresh-stats lane is not landing'}); st.saLogAt=now; st.ver++; } } }
     /* 2026-12-15 (owner via main, 00:45 Cairo): the required steps run first, in dependency order and never gated -
        poll365 writes st.m and st.l365, pinTick writes MAP365 (detailCands reads it), detailTick reads both, and
        publishDerived serves what they wrote. Nothing here is skipped by TICK_DEADLINE. */
@@ -2398,11 +2398,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const res=await Promise.allSettled(due.map(async c=>{ const t0=Date.now(); st.att=st.att||{}; st.att[c.handle]=t0; const r=await fetch('https://t.me/s/'+c.handle,{headers:{'User-Agent':UA},cf:{cacheTtl:120,cacheEverything:true},signal:AbortSignal.timeout(2000)}); if(r.status!==200) throw new Error('http '+r.status); const html=await r.text(); return {c,t0,t1:Date.now(),ps:posts(html)}; }));
     for(let i=0;i<res.length;i++){
       const c=due[i], r=res[i];
-      if(r.status==='rejected'){ const em=String(r.reason).slice(0,60); this.deg(c.handle,false,em); st.err.push({t:now,ch:c.handle,e:em}); const rp=st.ramp; if(rp&&rp.on&&RAMP.includes(c.handle)){ if(/429/.test(em)){rp.n429++;} else if(/Timeout|aborted/i.test(em)){rp.tmo++;} if(rp.n429>=1||rp.tmo>=4){ rp.on=false; rp.rolledBack={t:new Date(now).toISOString(),why:rp.n429?'429':'timeouts>=4',ch:c.handle}; } } continue; }
+      if(r.status==='rejected'){ const em=String(r.reason).slice(0,60); this.deg(c.handle,false,em); st.err.push({build:BUILD,t:now,ch:c.handle,e:em}); const rp=st.ramp; if(rp&&rp.on&&RAMP.includes(c.handle)){ if(/429/.test(em)){rp.n429++;} else if(/Timeout|aborted/i.test(em)){rp.tmo++;} if(rp.n429>=1||rp.tmo>=4){ rp.on=false; rp.rolledBack={t:new Date(now).toISOString(),why:rp.n429?'429':'timeouts>=4',ch:c.handle}; } } continue; }
       if(st.ramp&&st.ramp.on&&RAMP.includes(c.handle)) st.ramp.polls++;
       const {t1,ps}=r.value; st.ok[c.handle]={at:t1,ms:t1-r.value.t0}; this.deg(c.handle,true);
       const first=st.last[c.handle]===undefined; let mx=st.last[c.handle]||0;
-      for(const p of ps){ if(p.n>mx) mx=p.n; if(!first&&p.n<=(st.last[c.handle]||0)) continue; if(t1-p.t>MAXAGE) continue; try{ this.process(c,p,t1,act); }catch(e){ st.err.push({t:now,ch:c.handle,e:'proc '+String(e).slice(0,80)}); } }
+      for(const p of ps){ if(p.n>mx) mx=p.n; if(!first&&p.n<=(st.last[c.handle]||0)) continue; if(t1-p.t>MAXAGE) continue; try{ this.process(c,p,t1,act); }catch(e){ st.err.push({build:BUILD,t:now,ch:c.handle,e:'proc '+String(e).slice(0,80)}); } }
       st.last[c.handle]=mx;
     }
     // RSS news ingest (added 2026-12-05): same store, same 12h-at-insert rule, same per-channel cap.
@@ -2417,7 +2417,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           st.news.push({k,id:it.id,channel:it.channel,channel_title:it.channel_title,post_time_utc:new Date(pt).toISOString(),first_seen_utc:new Date(now).toISOString(),text:it.text,kind:classifyNews(it.text),teams:[],link:it.link,corroborated_by:[],status:'single'});
           st.newsAt=now; st.ver++;
         }
-      }catch(e){ st.err.push({t:now,ch:'rss',e:'rss '+String(e).slice(0,80)}); } })();
+      }catch(e){ st.err.push({build:BUILD,t:now,ch:'rss',e:'rss '+String(e).slice(0,80)}); } })();
     }
     this.trackLone(now);
     await this.__opt(now,'photoTick',()=>this.photoTick());
@@ -2445,7 +2445,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          00:15:17) while /debug kept answering idle:false from a freshly loaded state. Persist it on transition only, and
          count the saves so the count is read, not assumed. */
       if(st.idle!==__idle){ st.idle=__idle; st.idleSaves=(st.idleSaves||0)+1; st.idleAt=new Date().toISOString();
-        try{ await this.save(); }catch(e){ this.st.err.push({t:Date.now(),ch:'idle',e:'save '+String(e).slice(0,40)}); } }
+        try{ await this.save(); }catch(e){ this.st.err.push({build:BUILD,t:Date.now(),ch:'idle',e:'save '+String(e).slice(0,40)}); } }
       const IDLE_HB=15*60e3;
       /* 2026-12-13 (parent 02:48Z, decision): the 1 s alarm was keyed on st.active - any fixture inside [ko-15min, ko+3h] -
          so the worker woke 3,195 times an hour for matches that are not the user's. Measured 22:16-22:18Z: 3,195 alarms/h
@@ -2471,7 +2471,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       /* 2026-12-15 (owner via main, 00:20 Cairo): a counter that is never written is not a counter. tickMsN, tickMsSum
          and tickOverGap live in the same state blob as everything else, so they go to storage with the tick that
          measured them - read back by load() on the next wake, and by /debug in between. One write per tick. */
-      try{ await this.save(); }catch(e){ this.st.err.push({t:Date.now(),ch:'tick',e:'save tick_ms '+String(e).slice(0,40)}); }
+      try{ await this.save(); }catch(e){ this.st.err.push({build:BUILD,t:Date.now(),ch:'tick',e:'save tick_ms '+String(e).slice(0,40)}); }
       await this.s.storage.setAlarm(__delay); }
   }
 
@@ -2486,7 +2486,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       if(r.status!==200) throw new Error('http '+r.status);
       const j=await r.json(); const rows=(Array.isArray(j&&j.rows)?j.rows:[]).filter(x=>x&&x.kickoff_utc&&isFinite(Date.parse(x.kickoff_utc)));
       this.ylCache={at:now,rows}; return rows;
-    }catch(e){ this.st.err.push({t:now,ch:'yslineups',e:String(e&&e.message||e).slice(0,60)});
+    }catch(e){ this.st.err.push({build:BUILD,t:now,ch:'yslineups',e:String(e&&e.message||e).slice(0,60)});
       const prev=this.ylCache?this.ylCache.rows:[]; this.ylCache={at:now-750e3,rows:prev}; return prev; }
   }
   ysLineupRows(now){
@@ -2610,7 +2610,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   }
   async publishDerived(now){
     const env=this.env; const st=this.st;
-    if(!env||!env.LIVE){ if(!st.pubErr){ st.pubErr=1; st.err.push({t:now,ch:'publish',e:'no LIVE binding in the Durable Object'}); } return; }
+    if(!env||!env.LIVE){ if(!st.pubErr){ st.pubErr=1; st.err.push({build:BUILD,t:now,ch:'publish',e:'no LIVE binding in the Durable Object'}); } return; }
     if(now-((st.pubAt)||0)<60000) return; st.pubAt=now;
     try{
       const ms=this.ticks(false,true);
@@ -2623,7 +2623,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // ysLineupsOut() and repoYl() stay in the file: restoring the name to __LV_FILES and this line is the undo.
       await put('match_alerts.json',this.alertsOut(ms,now));
       st.pubAt=Date.now();
-    }catch(e){ st.err.push({t:now,ch:'publish',e:String(e&&e.message||e).slice(0,80)}); }
+    }catch(e){ st.err.push({build:BUILD,t:now,ch:'publish',e:String(e&&e.message||e).slice(0,80)}); }
   }
 
   trackLone(now){
@@ -2699,7 +2699,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const st=this.st; st.dr=st.dr||{step:0,since:now,halted:false};
     if(st.dr.halted) return;
     st.dr.halted=true; st.dr.halt={at:new Date(now).toISOString(),code:String(code).slice(0,80),gap_back_ms:60000};
-    st.err.push({t:now,ch:'detail',e:'ramp halted on '+String(code).slice(0,40)+' - detail gap back to 60 s for this window'});
+    st.err.push({build:BUILD,t:now,ch:'detail',e:'ramp halted on '+String(code).slice(0,40)+' - detail gap back to 60 s for this window'});
   }
   async detailTick(now){
     const st=this.st, dt=this.dt; if(!dt) return; const d=day(); if(st.park365&&Date.now()<st.park365.until) return;
@@ -2742,7 +2742,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        line when it trips, and nothing retries until the hour turns. */
     const __hr=Math.floor(t/3600e3);
     if(!st.detH||st.detH.h!==__hr){ st.detH={h:__hr,n:0}; st.detCapLogged=0; }
-    if(st.detH.n>=detCap(st)){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
+    if(st.detH.n>=detCap(st)){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
     if(st.active&&(st.lateStreak||0)>=2&&!liveN){ st.dstat=Object.assign(st.dstat||{},{breaker_at:new Date(t).toISOString(),breaker_gaps:st.lateGaps||null}); return; }
     /* 2026-12-13 (parent 05:56Z, REMOVED): this read `if(st.active&&sl<1800) return;` - sl is the age of the 365 LIST
        poll, and the list is polled every 5-10 s during a match, so the condition was always true while a match was
@@ -2772,7 +2772,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   async __detOne(c,t,now){
     const st=this.st, dt=this.dt; const ds=(st.dstat=st.dstat||{n:0});
     try{ const r=await fetch(DET365+c.id,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)});
-      if(r.status===403||r.status===429){ if(!this.st.detCapHalved){ this.st.detCapHalved=1; this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - the hourly detail cap is halved for good (3600 -> 1800), measured against a source that is refusing'}); } this.detailHalt(now,'http '+r.status); this.st.err.push({t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
+      if(r.status===403||r.status===429){ if(!this.st.detCapHalved){ this.st.detCapHalved=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - the hourly detail cap is halved for good (3600 -> 1800), measured against a source that is refusing'}); } this.detailHalt(now,'http '+r.status); this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status);
       const rj=await r.json(); const p=parseDetail(rj); if(!p) throw new Error('no game');
       // v45: the 365 /games/current window drops a match ~40 min after kickoff, which froze
@@ -2825,7 +2825,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       for(const id of Object.keys(p.pl)){ const x=p.pl[id]; if(x.aid&&x.iv!=null&&dt.ph[x.aid]===undefined&&!dt.phq.includes(x.aid)&&dt.phq.length<120){ dt.phq.push(x.aid); dt.phv[x.aid]=x.iv; } }
       this.dtDirty=true; if(!prev||JSON.stringify([prev.lineup,prev.cards,prev.subs])!==JSON.stringify([p.lineup,p.cards,p.subs])) st.ver++;
       for(const k of Object.keys(dt.det)){ const dd=k.slice(0,10); if(dd<new Date(t-3*86400e3).toISOString().slice(0,10)){ delete dt.det[k]; delete dt.sc[k]; delete dt.tries[k]; } }
-    }catch(e){ st.err.push({t,ch:'365detail',e:String(e).slice(0,60)}); dt.tries[c.k]=(dt.tries[c.k]||0)+1; ds.errs=(ds.errs||0)+1; }
+    }catch(e){ st.err.push({build:BUILD,t,ch:'365detail',e:String(e).slice(0,60)}); dt.tries[c.k]=(dt.tries[c.k]||0)+1; ds.errs=(ds.errs||0)+1; }
   }
   async scorersTick(now){
     const st=this.st, dt=this.dt; if(!dt||now-(st.scAt||0)<60000) return; if(!Object.keys(st.m).length) return;
@@ -2838,7 +2838,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const j=await r.json(); let ch=false; const nsc={};
       for(const row of j.rows||[]) if(st.m[row.match_key]){ nsc[row.match_key]=compactRows(row.scorers); }
       if(JSON.stringify(nsc)!==JSON.stringify(dt.sc)){ dt.sc=nsc; this.dtDirty=true; st.ver++; }
-    }catch(e){ st.err.push({t:now,ch:'scorers',e:String(e).slice(0,60)}); }
+    }catch(e){ st.err.push({build:BUILD,t:now,ch:'scorers',e:String(e).slice(0,60)}); }
   }
   async photoTick(){
     const st=this.st, dt=this.dt; if(!dt||!dt.phq.length) return;
@@ -2967,7 +2967,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const m=st.m[it.mk]; const ev=m&&m.events.find(e=>e.seq===it.seq); const gl=goals[it.n-1];
       if(ev&&gl&&typeof gl.gameTime==='number'&&goals.length>=it.n){ ev.minute=Math.floor(gl.gameTime); if(gl.addedTime>0) ev.added=gl.addedTime; else delete ev.added; ev.minute_source='365_game_detail'; st.ver++; q.shift(); }
       else { it.tries++; if(it.tries>=4||!ev) q.shift(); }
-    }catch(e){ st.err.push({t,ch:'365detail',e:String(e).slice(0,60)}); it.tries++; if(it.tries>=4) q.shift(); }
+    }catch(e){ st.err.push({build:BUILD,t,ch:'365detail',e:String(e).slice(0,60)}); it.tries++; if(it.tries>=4) q.shift(); }
   }
   // 2026-12-07: per-source health, so the response can say a source is degraded instead of the feed quietly
   // thinning out. Three consecutive failures mark it; one success clears it. Kept in the Durable Object's own
@@ -2986,8 +2986,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     if(now-(st.lgsAt||0)<120e3) return; st.lgsAt=now;
     try{ const r=await fetch(LGS_URL,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(6000)});
       if(r.status===200){ const j=await r.json(); if(j&&j.matches){ st.lgs=j; st.lgsRead=now; } }
-      else st.err.push({t:now,ch:'lgs',e:'http '+r.status});
-    }catch(e){ st.err.push({t:now,ch:'lgs',e:String(e).slice(0,50)}); }
+      else st.err.push({build:BUILD,t:now,ch:'lgs',e:'http '+r.status});
+    }catch(e){ st.err.push({build:BUILD,t:now,ch:'lgs',e:String(e).slice(0,50)}); }
   }
   /* One table decides what gets dispatched, and every dispatch is recorded whether it worked or not. A lane that
      stops being dispatched is a message to the owner (an err entry naming it and how long), not a number in a file
@@ -3025,7 +3025,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           cur.at=now; cur.file=__f; cur.newest_run=__newest; cur.hours=(__entry?__entry.hours:null); cur.state=(__entry?__entry.state:null);
           st.rsw[p.wf]=cur;
           if(cur.runs_since_write>=RSW_LIMIT&&(!cur.err_at||(now-cur.err_at)>600e3)){ cur.err_at=now;
-            st.err.push({t:now,ch:'dispatch',e:p.wf+' has run '+(cur.runs_since_write+1)+' time(s) with no change to '+__f+' (stamp '+(__stamp||'none')+', '+((__entry&&__entry.hours!=null)?__entry.hours+'h old':'age unknown')+')'}); }
+            st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' has run '+(cur.runs_since_write+1)+' time(s) with no change to '+__f+' (stamp '+(__stamp||'none')+', '+((__entry&&__entry.hours!=null)?__entry.hours+'h old':'age unknown')+')'}); }
         } }
       if(busy.known && busy.live.length){
         const __stuck=__dspStuck(busy);
@@ -3036,7 +3036,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
              errors so one stuck lane cannot flood the list. */
           const __b=busy.live[0]||{};
           if(!rec.held_err_at||(now-rec.held_err_at)>600e3){ rec.held_err_at=now;
-            st.err.push({t:now,ch:'dispatch',e:p.wf+' held '+rec.held+' time(s): run #'+__b.n+' '+String(__b.status||'?')+' for '+(__b.age_min==null?'?':__b.age_min)+' min (limit '+DSP_STUCK_MIN+')'}); }
+            st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' held '+rec.held+' time(s): run #'+__b.n+' '+String(__b.status||'?')+' for '+(__b.age_min==null?'?':__b.age_min)+' min (limit '+DSP_STUCK_MIN+')'}); }
           __dspRecord(st,{at:now,wf:p.wf,decision:'held',busy:busy.live.length,superseded:busy.superseded||[]});
           continue;
         }
@@ -3044,14 +3044,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         rec.stuck=(rec.stuck||0)+1; rec.stuck_reason='stuck_run_older_than_timeout';
         rec.stuck_run=busy.live.map(x=>({n:x.n,age_min:x.age_min,status:x.status}));
         if(!rec.stuck_err_at||(now-rec.stuck_err_at)>600e3){ rec.stuck_err_at=now;
-          st.err.push({t:now,ch:'dispatch',e:p.wf+' dispatched past a stuck run: #'+((busy.live[0]||{}).n)+' '+String((busy.live[0]||{}).status||'?')+' for '+((busy.live[0]||{}).age_min==null?'?':(busy.live[0]||{}).age_min)+' min > '+DSP_STUCK_MIN+' (stuck_run_older_than_timeout)'}); }
+          st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' dispatched past a stuck run: #'+((busy.live[0]||{}).n)+' '+String((busy.live[0]||{}).status||'?')+' for '+((busy.live[0]||{}).age_min==null?'?':(busy.live[0]||{}).age_min)+' min > '+DSP_STUCK_MIN+' (stuck_run_older_than_timeout)'}); }
       }
       /* 2026-12-15 (parent 22:03 Cairo): a held count on its own reads as a number of failures. When the lane is
          finally sent, the record says what it was waiting behind, so six holds read as "waited behind run #3504 six
          times" and not as six broken runs. */
       if(rec.busy&&rec.busy.length){ const __h=rec.busy[0]||{};
         rec.held_behind={n:__h.n,status:__h.status,holds:(rec.held||0)};
-        st.err.push({t:now,ch:'dispatch',e:p.wf+' sent after '+(rec.held||0)+' hold(s) behind run #'+__h.n+' '+String(__h.status||'?')});
+        st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' sent after '+(rec.held||0)+' hold(s) behind run #'+__h.n+' '+String(__h.status||'?')});
         rec.busy=[]; }
       rec.n=(rec.n||0)+1;
       try{
@@ -3060,12 +3060,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         const exp=r.headers.get('github-authentication-token-expiration'); if(exp) rec.token_expires=exp;
         if(r.status===204){ rec.ok_at=now; rec.result='ok'; rec.decision='sent';
           __dspRecord(st,{at:now,wf:p.wf,decision:'sent',busy:0,superseded:(busy.superseded||[])}); }
-        else { rec.result='http '+r.status; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({t:now,ch:'dispatch',e:p.wf+' http '+r.status}); } }
-      }catch(e){ rec.result='error'; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({t:now,ch:'dispatch',e:p.wf+' '+String(e).slice(0,40)}); } }
+        else { rec.result='http '+r.status; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' http '+r.status}); } }
+      }catch(e){ rec.result='error'; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' '+String(e).slice(0,40)}); } }
     }
     for(const s of __dspStale(now,st.dsp,DSP_PLAN)){
       const k='quiet_'+s.wf;
-      if(!st.dsp[k]||(now-st.dsp[k])>600e3){ st.dsp[k]=now; st.err.push({t:now,ch:'dispatch_quiet',e:s.wf+' has had no successful dispatch for '+s.age_s+'s (3x its '+s.every_s+'s cadence)'}); }
+      if(!st.dsp[k]||(now-st.dsp[k])>600e3){ st.dsp[k]=now; st.err.push({build:BUILD,t:now,ch:'dispatch_quiet',e:s.wf+' has had no successful dispatch for '+s.age_s+'s (3x its '+s.every_s+'s cadence)'}); }
     }
   }
   async refreshLS(now){
@@ -3073,13 +3073,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     if(!this._lsIdx||now-(this._lsIdxAt||0)>1800e3){
       try{ const [a,b]=await Promise.all([fetch(TC_URL,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(6000)}),fetch(YSN_URL,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(6000)})]);
         if(a.status===200&&b.status===200){ this._lsIdx=buildIndex(await a.json(),await b.json()); this._lsIdxAt=now; }
-        else st.err.push({t:now,ch:'ls_idx',e:'http '+a.status+'/'+b.status});
-      }catch(e){ st.err.push({t:now,ch:'ls_idx',e:String(e).slice(0,50)}); }
+        else st.err.push({build:BUILD,t:now,ch:'ls_idx',e:'http '+a.status+'/'+b.status});
+      }catch(e){ st.err.push({build:BUILD,t:now,ch:'ls_idx',e:String(e).slice(0,50)}); }
     }
     if(now-(st.lsAt||0)<10000) return; st.lsAt=now;
     const d=new Date(now+2*3600e3).toISOString().slice(0,10).replace(/-/g,'');
     try{ const r=await fetch(LSDATE+d+'/0?locale=en',{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
-      if(r.status!==200){ this.deg('livescore',false,'http '+r.status); st.err.push({t:now,ch:'livescore',e:'http '+r.status}); return; }
+      if(r.status!==200){ this.deg('livescore',false,'http '+r.status); st.err.push({build:BUILD,t:now,ch:'livescore',e:'http '+r.status}); return; }
       const j=await r.json(); const ev=[]; for(const sg of j.Stages||[]) for(const e of sg.Events||[]) ev.push(e);
       st.lsEvN=ev.length; this.deg('livescore',true);
       if(this._lsIdx){ const rows=(st.fx||[]).map(f=>({key:f.key,ko:f.ko,har:f.har,aar:f.aar}));
@@ -3108,8 +3108,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
             const m2=lsResolve(rows2,ev2,this._lsIdx,now); const got={}; let g=0;
             for(const [k,v] of m2){ got[k]=v; g++; const cur=st.lsFields[k]; if(!cur||!Array.isArray((cur||{}).pen)) st.lsFields[k]=v; }
             st.lsHist[d].fields=got; st.lsHistN=g;
-          }catch(e){ st.err.push({t:now,ch:'ls_hist',e:String(e).slice(0,40)}); } } }
-    }catch(e){ this.deg('livescore',false,String(e).slice(0,40)); st.err.push({t:now,ch:'livescore',e:String(e).slice(0,50)}); }
+          }catch(e){ st.err.push({build:BUILD,t:now,ch:'ls_hist',e:String(e).slice(0,40)}); } } }
+    }catch(e){ this.deg('livescore',false,String(e).slice(0,40)); st.err.push({build:BUILD,t:now,ch:'livescore',e:String(e).slice(0,50)}); }
   }
   async poll365(now){
     const st=this.st; const d=day();
@@ -3154,7 +3154,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     if(gapPrev!==gap || !st.gapReset){
       st.gapReset=1;
       st.lateStreak=0; st.late=[]; st.lateGaps=null; st.prevGap=0;
-      st.glog=st.glog||[]; st.glog.push({t:Date.now(),ch:'gap',e:'cadence '+gapPrev+' -> '+gap+' ms: late streak and late log reset, do not compare a late count across this line'});
+      st.glog=st.glog||[]; st.glog.push({build:BUILD,t:Date.now(),ch:'gap',e:'cadence '+gapPrev+' -> '+gap+' ms: late streak and late log reset, do not compare a late count across this line'});
       st.ver++;
     }
     { const wait=gap-(now-(st.l365||0)); if(wait>0&&wait<=1200){ await new Promise(r=>setTimeout(r,wait)); now=Date.now(); } }
@@ -3176,14 +3176,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     try{ const r=await fetch(U365,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
       if(r.status===403||r.status===429){ this.park365(now,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status); j=await r.json(); }
-    catch(e){ this.deg('365scores',false,e); st.err.push({t:now,ch:'365scores',e:String(e).slice(0,60)}); return; }
+    catch(e){ this.deg('365scores',false,e); st.err.push({build:BUILD,t:now,ch:'365scores',e:String(e).slice(0,60)}); return; }
     /* 2026-12-11 (parent 14:14Z): an empty games array is a refused read, not an empty board. Measured over ~150
        requests: one returned `games: []` for about fourteen seconds. The sweep below deletes every cached game id
        that the payload does not name, so a hole of fourteen seconds emptied st.s365 - and the next poll re-seeded
        every game as new, which swallows any goal scored inside the hole and publishes the new score with no event.
        A state that means "nobody looked" must never render as "there is nothing to see". */
     if(!Array.isArray(j.games)||!j.games.length){ this.deg('365scores',false,'empty games array');
-      st.err.push({t:now,ch:'365scores',e:'empty games array (refused, cache kept)'}); return; }
+      st.err.push({build:BUILD,t:now,ch:'365scores',e:'empty games array (refused, cache kept)'}); return; }
     this.deg('365scores',true); if(st.park365&&st.park365.n) st.park365={n:0};
     const lsj=await lsP; this.deg('livescore',!!lsj,lsj?null:'no payload'); const lsm=new Map(); try{ for(const sg of (lsj&&lsj.Stages)||[]) for(const ev of sg.Events||[]){ try{ lsm.set(nk5(ev.T1[0].Nm)+'|'+nk5(ev.T2[0].Nm),[Number(ev.Tr1||0),Number(ev.Tr2||0)]); }catch(_){} } }catch(_){}
     const t1=Date.now(); st.ok['365scores']={at:t1,ms:t1-now}; const s=(st.s365=st.s365||{}); st.s365log=st.s365log||[];
@@ -3835,7 +3835,7 @@ async function __stuckSweep(st, now){
     if(now-(st.stuckErr[p.wf]||0)<STUCK_ERR_MS) continue;
     st.stuckErr[p.wf]=now;
     const run=busy.live[0]||{};
-    st.err.push({t:now,ch:'dispatch',e:p.wf+' run #'+(run.n==null?'?':run.n)+' '+String(run.status||'?')+' for '+(run.age_min==null?'?':run.age_min)+' min > '+DSP_STUCK_MIN+' (stuck_run_older_than_timeout, seen on a tick, not at the next due time)'});
+    st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' run #'+(run.n==null?'?':run.n)+' '+String(run.status||'?')+' for '+(run.age_min==null?'?':run.age_min)+' min > '+DSP_STUCK_MIN+' (stuck_run_older_than_timeout, seen on a tick, not at the next due time)'});
   }
   return {checked, found};
 }

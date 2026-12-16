@@ -2556,6 +2556,19 @@ def main():
             _why = _m.get('reason') or EMPTY_STATS_REASON.get(_m.get('state')) or (
                 'no stats for this fixture and the row records no reason beyond its state')
             _m['stats_absent'] = {'state': _m.get('state'), 'reason': _why}
+    # Parent 2026-12-16 15:18 (Cairo): the fill above is a rule with no guard, and a rule written without a guard
+    # is executed wrongly. Measured on the served match_stats.json at 12:51:09Z: 436 rows, 40 with empty stats, 0
+    # of them without a reason in stats_absent/reason/state - the fill works. What was missing is the refusal: a row
+    # that ships with empty stats and an empty stats_absent is a row telling the screen nothing and saying nothing
+    # about why. One field for counting (stats_absent), the human reason beside it in reason.
+    _absent_missing = [str(_m.get('match_key')) for _m in _shipping_rows
+                       if not _m.get('stats') and not _m.get('stats_absent')]
+    print('stats_absent_missing: %d row(s) carry no stats and say nothing about why' % len(_absent_missing))
+    if _absent_missing:
+        print('::error:: %d row(s) ship with no stats and no stats_absent: %s'
+              % (len(_absent_missing), ', '.join(_absent_missing[:5])))
+        print('refusing to write match_stats.json: %d row(s) carry no stats and no reason' % len(_absent_missing))
+        raise SystemExit(2)
     # The count is taken by a function so it can run on the list that actually ships. It has to: the merge below
     # replaces doc['matches'] with the disk's rows carried in, and that pass is what took the shipped list from 396
     # rows to 398 with one repeated key while this print, taken before it, still said 396 and no duplicates.

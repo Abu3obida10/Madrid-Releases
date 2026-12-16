@@ -140,9 +140,16 @@ def main():
         # that added M+ Vamos at 21:42:08Z moved `updated` and left `updated_at` standing at 20:30:00Z - the same
         # file naming two instants for one write, and a reader checking `updated_at` calling a current file stale.
         # save_feed moves every stamp name the file carries, together, and only when the body changed.
+        # 2026-12-16 (parent): the rows grew and the counters did not. The served file carried 371 rows with
+        # `counts.channels` 360 at 01:26Z, after this script had added eleven in two cycles - a counter describing a
+        # different file than the one it ships with is the same defect as a stamp describing a different instant.
+        # `recount` is the one rule for this block (`build_kingofsat_channels.recount`), not a second copy of it.
+        from build_kingofsat_channels import recount
+        recount(doc)
         from feed_stamp import save_feed
         save_feed(a.registry, doc)
         out['rows_after'] = len(doc['channels'])
+        out['counts_channels'] = (doc.get('counts') or {}).get('channels')
     if a.json:
         print(json.dumps(out, ensure_ascii=False))
     else:

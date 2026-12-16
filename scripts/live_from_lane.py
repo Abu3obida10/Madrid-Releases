@@ -1664,7 +1664,7 @@ RC_GUARD = 4
 UNFED_PRESEED_DROP_MIN = 30
 
 
-def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN, lane=None):
+def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN, lane=None, published_keys=None):
     """Remove a pre-seeded row that nothing has ever fed.
 
     Owner 2026-12-08 (parent 13:04Z): every row in a file named live must have a source feeding it. The five 11:00Z
@@ -1702,10 +1702,21 @@ def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN, lane=Non
         now = dt.datetime.strptime(str(now_iso)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
     except ValueError:
         return 0
-    keep, dropped = [], []
+    # Parent 2026-12-16 14:47 (Cairo): a row that was already published is not this run's to remove. The content
+    # guard refuses any build that deletes a published row, and it is right: a row with no new reading stays as it
+    # is instead of disappearing. Measured on run 49799837491 at 12:46Z: the reaper removed the two 10:00Z preseeded
+    # rows a fresh lane never fed, the guard refused the commit with missing_rows 2, and the lane could not publish
+    # at all - two rules fighting and the screen getting nothing. The reaper keeps its original job: a row this run
+    # preseeded and nothing fed is not published in the first place.
+    _published = set(published_keys or ())
+    keep, dropped, kept_published = [], [], 0
     for r in live.get('rows') or []:
         if r.get('state') != 'preseeded_from_channels':
             keep.append(r)
+            continue
+        if r.get('match_key') in _published:
+            keep.append(r)
+            kept_published += 1
             continue
         fed = (r.get('minute') not in (None, '') or r.get('score_home') is not None
                or r.get('score_away') is not None or r.get('status') in ('live', 'finished', 'HT', 'postponed'))
@@ -1718,6 +1729,9 @@ def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN, lane=Non
             keep.append(r)
         else:
             dropped.append(r.get('match_key'))
+    if kept_published:
+        print('preseed: %d published row(s) left as they are - a row already in the file is not removed for being '
+              'unfed' % kept_published)
     if dropped:
         live['rows'] = keep
         print('preseed: %d row(s) dropped, past kickoff %d min with nothing ever fed them: %s'
@@ -2031,10 +2045,11 @@ def main():
         _chrows = []
     # appends run before apply_lane so a freshly appended row takes its status, minute and score from the same tick
     # through the same mapping every existing row uses: there is no second copy of that mapping here
+    _published_before = {r.get('match_key') for r in (live.get('rows') or [])}
     append_missing(live, lane, now, _chrows)
     preseed_upcoming(live, now, _chrows)
     n = apply_lane(live, lane, now)
-    drop_unfed_preseed(live, now, lane=lane)
+    drop_unfed_preseed(live, now, lane=lane, published_keys=_published_before)
     # Owner 2026-12-13 (parent): `resolve_goal_names` above asks the 365scores game payload, and it runs on the
     # lane payload before append_missing and apply_lane put rows into the file - so a goal whose name arrives after
     # that point is never asked about again, and stays `name_state: pending` for good. Measured that night: 582 of
@@ -2042,7 +2057,7 @@ def main():
     # carried a `name_missing_reason` - which is how a reader knows the resolver never looked. The centre carries the
     # name for 337 of 373 finished matches, so the second pass asks the file the app already trusts.
     fill_goal_names_from_centre(live)
-    drop_unfed_preseed(live, now, lane=lane)
+    drop_unfed_preseed(live, now, lane=lane, published_keys=_published_before)
     # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
     # the live lane onto a card by that triple, and match_live's keys are a different string shape from
     # match_channels' (slug|slug vs hash|hash): 0 of 284 keys are shared, so a key join finds nothing at all.

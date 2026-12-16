@@ -215,6 +215,26 @@ class UnfedPreseedIsDropped(unittest.TestCase):
         self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:05:00Z', lane=self._fresh('2026-12-08T11:05:00Z')), 0)
         self.assertEqual(len(live['rows']), 1)
 
+    def test_a_row_already_published_is_not_removed_for_being_unfed(self):
+        """Parent 2026-12-16 14:47 (Cairo): a row already in the file stays as it is.
+
+        Measured on run 49799837491 at 12:46Z: the reaper removed two published 10:00Z preseeded rows a fresh lane
+        never fed, the content guard refused the commit with missing_rows 2, and the lane could not publish at all.
+        A row with no new reading is not a row that was withdrawn.
+        """
+        live = {'rows': [self._row('a', '2026-12-08T11:00:00Z')]}
+        dropped = drop_unfed_preseed(live, '2026-12-08T11:40:00Z',
+                                     lane=self._fresh('2026-12-08T11:40:00Z'), published_keys={'a'})
+        self.assertEqual(dropped, 0)
+        self.assertEqual(len(live['rows']), 1)
+
+    def test_a_row_this_run_preseeded_and_nothing_fed_is_still_not_published(self):
+        live = {'rows': [self._row('b', '2026-12-08T11:00:00Z')]}
+        dropped = drop_unfed_preseed(live, '2026-12-08T11:40:00Z',
+                                     lane=self._fresh('2026-12-08T11:40:00Z'), published_keys={'a'})
+        self.assertEqual(dropped, 1)
+        self.assertEqual(live['rows'], [])
+
     def test_no_document_at_all_is_not_a_verdict_on_feeding(self):
         """Absence of measurement is not measurement of absence: with no lane document the reaper drops nothing.
 

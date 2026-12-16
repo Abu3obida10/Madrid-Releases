@@ -11342,16 +11342,6 @@ def main(argv=None):
           % (_gaps, 'lookup_failed' if _lane_failed else 'not_announced',
              ' '.join('%s=%d' % kv for kv in sorted(label_channel_gaps.counts.items()))))
 
-    # 2026-12-13 (parent): the gap pass above walks only rows with no channel, and a row whose state said
-    # `announced` still reached the file with an empty name. The correction runs here, after every state has been
-    # settled, and the build refuses to write a row that contradicts itself.
-    _refused = refuse_an_announced_channel_with_no_name(doc['matches'], now_utc())
-    _left = announced_with_no_channel(doc['matches'])
-    print('announced with no channel: %d row(s) corrected, %d left' % (_refused, len(_left)))
-    if _left:
-        raise ValueError('rows say channel_state=announced and carry no channel_ar: %s'
-                         % ', '.join(str(k) for k in _left[:10]))
-
     _ff = apply_follow_flags.apply(doc)
     # The numbers below are counted from the rows this build is about to write, not echoed from the stamp: a log
     # line that repeats the stamp can only ever agree with itself, which is how this one kept printing numbers
@@ -11653,6 +11643,18 @@ def main(argv=None):
              and str(m.get('commentator_state') or '').strip().lower() not in ('announced', 'disputed')]
     _cstate = settle_channel_state_from_the_primary(doc.get('matches') or [])
     print('channel_state: %d row(s) took their state from channel_primary' % _cstate)
+
+    # Parent 2026-12-16 16:02 (Cairo): this correction and its refusal used to sit at 11348, three hundred lines
+    # before the last three passes that write channel_ar - carry_forward_regressions at 11520,
+    # settle_derived_fields_from_their_stamps at 11560, and settle_channel_state_from_the_primary just above. A
+    # guard that runs before the writers measures the previous cycle. It runs here now, on the rows this build is
+    # about to write.
+    _refused = refuse_an_announced_channel_with_no_name(doc['matches'], now_utc())
+    _left = announced_with_no_channel(doc['matches'])
+    print('announced with no channel: %d row(s) corrected, %d left' % (_refused, len(_left)))
+    if _left:
+        raise ValueError('rows say channel_state=announced and carry no channel_ar: %s'
+                         % ', '.join(str(k) for k in _left[:10]))
     _cstate_conf = [m for m in (doc.get('matches') or [])
                     if str(m.get('channel_state') or '').strip() == 'announced'
                     and not str(m.get('channel_primary') or '').strip()]
@@ -11672,6 +11674,23 @@ def main(argv=None):
               % len(_cname_conf))
         record_build_outcome('refused_channel_ar', rows=len(doc.get('matches') or []),
                              note='%d row(s) announce a channel and carry no channel_ar' % len(_cname_conf))
+        return 2
+    # Parent 2026-12-16 16:02 (Cairo): the same defect one state over. A row the screen draws as `not_started`
+    # that carries a real channel_primary and no channel_ar is a row that knows the channel and tells the card
+    # there is none - the card prints «غير معروف» over a channel the build had in its hand. Red, with the count,
+    # not a warning: the fill above keeps it at zero, so a non-zero here means the fill stopped working.
+    _notstarted_conf = [m for m in (doc.get('matches') or [])
+                        if str(m.get('channel_state') or '').strip() == 'not_started'
+                        and str(m.get('channel_primary') or '').strip()
+                        and not str(m.get('channel_ar') or '').strip()]
+    print('channel_ar_missing_not_started: %d row(s) not started, named in channel_primary, nameless for the card'
+          % len(_notstarted_conf))
+    if _notstarted_conf:
+        print('::error:: %d row(s) are not_started and carry no channel_ar: %s'
+              % (len(_notstarted_conf), ', '.join(str(m.get('match_key')) for m in _notstarted_conf[:5])))
+        record_build_outcome('refused_channel_ar_not_started', rows=len(doc.get('matches') or []),
+                             note='%d row(s) not_started carry a channel_primary and no channel_ar'
+                                  % len(_notstarted_conf))
         return 2
     print('channel_ar_promotions: %d row(s) took announced from channel_ar' % len(CHANNEL_AR_PROMOTIONS))
     print('channel_state_conflicts: %d row(s) say announced and carry no channel' % len(_cstate_conf))

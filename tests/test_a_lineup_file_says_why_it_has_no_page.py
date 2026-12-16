@@ -21,6 +21,38 @@ def _write(d, doc):
     return path
 
 
+class ALinkBuiltFromAnIdIsNotAPage(unittest.TestCase):
+    """Owner 2026-12-16 (parent 14:12 Cairo): a link built out of `fotmob_match_id` reads exactly like a recorded one.
+
+    Measured on the tree: 20 files carried `https://www.fotmob.com/match/<id>` with the id identical to their own
+    `fotmob_match_id`, while the sheet itself said it came from `optaSdapi` or `enetpulse` - a link naming a host that
+    did not produce the file. A recorded page can carry a slug, a query string or another host; the bare template with
+    the file's own id is the one shape that cannot be a record.
+    """
+
+    def setUp(self):
+        import shutil
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def test_the_bare_template_with_the_files_own_id_is_stripped_and_explained(self):
+        path = _write(self.d, {'fotmob_match_id': '5996782', 'lineup_source': 'optaSdapi',
+                               'source_url': 'https://www.fotmob.com/match/5996782'})
+        self.assertEqual(m.mark(path, write=True), 'built')
+        doc = json.load(open(path))
+        self.assertNotIn('source_url', doc)
+        self.assertIn('built from the fotmob match id', doc['source_url_absent'])
+        self.assertIn('optaSdapi', doc['source_url_absent'])
+
+    def test_a_recorded_page_is_left_alone(self):
+        for url in ('https://www.fotmob.com/match/5996782?tab=lineups',
+                    'https://webws.365scores.com/web/game/?gameId=4906035',
+                    'https://www.fotmob.com/match/9999999'):
+            path = _write(self.d, {'fotmob_match_id': '5996782', 'source_url': url})
+            self.assertEqual(m.mark(path, write=True), 'absent', url)
+            self.assertEqual(json.load(open(path))['source_url'], url)
+
+
 class AFileWithoutAPageSaysSo(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()

@@ -38,6 +38,22 @@ class AStateIsNotADanglingKey(unittest.TestCase):
         self.assertEqual(p.restore_states(index, old), 1)
         self.assertIsNone(index['matches']['b']['file'])
 
+    def test_the_window_recount_derives_every_number_too(self):
+        """Owner 2026-12-16 (parent 14:12 Cairo): the index lane carried four of its numbers from the block it found.
+
+        Measured on the served file of 2026-12-16T09:28Z: `standard: 474` beside 486 standard rows, `with_file: 474`
+        beside 486, `without_file: 52` beside 49, `not_covered: 10` beside 5. A counter in a published file is
+        generated from the file's content after it is complete, never carried from what was in memory.
+        """
+        import index_lineups_window as W
+        index = {'matches': {'a': {'file': 'lineups/a.json', 'lineup_type': 'standard'},
+                             'b': {'file': None, 'lineup_type': 'predicted'},
+                             'c': {'file': None, 'lineup_type': 'not_covered', 'error': 'boom'}},
+                 'counts': {'standard': 99, 'with_file': 99, 'without_file': 0, 'not_covered': 99}}
+        counts = W.recount(index)
+        self.assertEqual((counts['standard'], counts['with_file'], counts['without_file'],
+                          counts['not_covered'], counts['matches']), (1, 1, 2, 1, 3))
+
     def test_the_published_index_agrees_with_itself(self):
         with open(os.path.join(ROOT, 'lineups_index.json'), encoding='utf-8') as fh:
             doc = json.load(fh)
@@ -48,6 +64,9 @@ class AStateIsNotADanglingKey(unittest.TestCase):
             self.assertEqual(counts.get(name, 0), want,
                              'counts.%s says %r and the entries say %r' % (name, counts.get(name), want))
         self.assertEqual(counts.get('matches'), len(entries))
+        self.assertEqual(counts.get('with_file'),
+                         sum(1 for e in entries.values() if str((e or {}).get('file') or '').strip()))
+        self.assertEqual(counts.get('without_file'), len(entries) - counts.get('with_file'))
 
 
 if __name__ == '__main__':

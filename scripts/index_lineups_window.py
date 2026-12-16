@@ -197,12 +197,22 @@ def recount(index):
     corrected, and "how many rows this run added" belongs in the log line, not in a field that describes the file.
     """
     matches = index.get('matches') or {}
-    counts = index.get('counts') or {}
-    counts.update({'matches': len(matches),
-                   'lineup_standard': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'standard'),
-                   'predicted': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'predicted'),
-                   'kept_owned_by_365': sum(1 for e in matches.values() if (e or {}).get('source') in LANE_SOURCES),
-                   'errors': sum(1 for e in matches.values() if (e or {}).get('error'))})
+    # 2026-12-16 (parent 14:12 Cairo): this function computed six of the twelve numbers and carried the rest from the
+    # block it found, which is the "stored and adjusted" defect its own docstring names. Measured on the served file
+    # of 2026-12-16T09:28Z: `standard: 474` beside 486 standard rows, `with_file: 474` beside 486, `without_file: 52`
+    # beside 49, `not_covered: 10` beside 5. The rule the parent set - a counter in a published file is generated
+    # from the file's content after it is complete, never from the variables that were in memory - is why the whole
+    # block now comes from `prune_lineups_index.counts_of`, the one function in the tree that derives every number
+    # from the entries. `kept_owned_by_365` is this lane's own measure of what the 365 lane still owns, so it stays
+    # here and is computed from the same rows.
+    import prune_lineups_index as _prune
+    counts = _prune.counts_of(matches)
+    # counts_of writes a key only for the types the file carries; the printed line and the consumers read all three,
+    # and an absent key is not a zero to the reader of a dict. A missing type is 0, stated.
+    for _name in ('standard', 'predicted', 'not_covered'):
+        counts.setdefault(_name, 0)
+    counts['lineup_standard'] = counts.get('standard', 0)
+    counts['kept_owned_by_365'] = sum(1 for e in matches.values() if (e or {}).get('source') in LANE_SOURCES)
     counts.pop('indexed_from_center', None)
     index['counts'] = counts
     return counts

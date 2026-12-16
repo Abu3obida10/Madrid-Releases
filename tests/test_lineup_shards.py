@@ -115,6 +115,13 @@ class TheFileTheAppReadsCarriesTheWork(unittest.TestCase):
         self.script = os.path.join(self.d, 'scripts', 'index_lineups_window.py')
         with open(INDEX_SCRIPT, encoding='utf-8') as src, open(self.script, 'w', encoding='utf-8') as dst:
             dst.write(src.read())
+        # 2026-12-16 (parent, this lane): the index lane now derives its whole counts block from
+        # `prune_lineups_index.counts_of` instead of carrying four numbers from the block it found, so the tree this
+        # test builds carries that module too. A tree with half a script's imports is a tree that tests half of it.
+        for name in ('prune_lineups_index.py',):
+            with open(os.path.join(ROOT, 'scripts', name), encoding='utf-8') as src, \
+                    open(os.path.join(self.d, 'scripts', name), 'w', encoding='utf-8') as dst:
+                dst.write(src.read())
         json.dump({'matches': [{'match_key': '2026-12-07|17:00|ys:1|ys:2'}]},
                   open(os.path.join(self.d, 'match_center.json'), 'w'))
         json.dump({'schema': 1, 'counts': {'matches': 0}, 'matches': {}},

@@ -67,9 +67,17 @@ class AChannelIsNeverContradicted(unittest.TestCase):
         path = os.path.join(ROOT, 'match_channels.json')
         if not os.path.exists(path):
             self.skipTest('no published channels file here')
+        # Owner 2026-12-16 16:44 (parent): a guard that catches one of two states is half a guard. A row that
+        # carries a channel and says `not_checked` says the same lie as one that says `not_yet` - measured on main,
+        # 2 rows did exactly that while this test was green:
+        #   2026-12-10|14:45|ys:205687|ys:550433  channel «ثمانية 1»      state not_checked  channel_checked_utc null
+        #   2026-12-15|17:30|ys:2530|ys:101915    channel «تطبيق ثمانية» state not_checked  channel_checked_utc null
+        # The red is intended: it is the evidence that the guard works, not a break.
         bad = [r.get('match_key') for r in json.load(open(path, encoding='utf-8')).get('matches') or []
-               if str(r.get('channel') or '').strip() and str(r.get('channel_state') or '') == 'not_yet']
-        self.assertEqual(bad, [], 'a row that carries a channel cannot say nobody named one: %s' % bad[:6])
+               if str(r.get('channel') or '').strip()
+               and str(r.get('channel_state') or '') in ('not_yet', 'not_checked')]
+        self.assertEqual(bad, [], 'a row that carries a channel cannot say nobody named one or that it was not '
+                                  'checked: %s' % bad[:6])
 
 
 if __name__ == '__main__':

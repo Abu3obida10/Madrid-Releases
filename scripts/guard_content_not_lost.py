@@ -108,7 +108,25 @@ def row_finished(row):
 
 
 ROW_LISTS = ('channels', 'matches', 'rows', 'items', 'entries')
-IDENTITY = ('channel_id', 'match_key', 'id', 'key', 'name')
+IDENTITY = ('channel_id', 'match_key', 'ys_id', 'id', 'key', 'name', 'source', 'version', 'file', 'sha256')
+# 2026-12-16 (owner via main, 14:13 Cairo): the three fields after `name` were added to the ones the guard names a
+# row by, and the date is here so a reader comparing two versions of a file knows which definition each side was
+# read under:
+#   source  - live_ticks.json's `source_degraded` rows, 70 of which answered to `row#N`
+#   version - meta.json's `superseded` rows, one per retired build
+#   file    - input_freshness.json's `inputs` rows, one per input the build read
+#   sha256  - meta.json's `superseded` rows: 69 of the 70 carry no `version` at all and all 70 carry their own hash,
+#             so `version` was the wrong field to register - measured, not assumed, before this landed
+# Each is a row's own stable name: a source stays the same source, a version is never reused, and an input is a
+# path. They are added at the END so no row that was already named changes its name: `match_key` still wins over
+# `source` on a row that carries both.
+IDENTITY_ADDED = {'ys_id': '2026-12-16', 'source': '2026-12-16', 'version': '2026-12-16', 'file': '2026-12-16',
+                  'sha256': '2026-12-16'}
+# 2026-12-16 (owner via main, 14:07 Cairo): a crosswalk pair's name is its ys team id, and it carried none of the
+# fields above - so `ys_365_crosswalk.json` was compared by POSITION, and dropping one pair would have been
+# reported as `row#95`, a number that moves to a different pair as soon as any row leaves the list. A file whose
+# rows the guard cannot name is not compared at all now: it is refused, because an unnamed row list is a file no
+# one has registered here and a protection nobody can act on is not a protection.
 # 2026-12-15 (parent 21:55 Cairo): "a guard that says 'row 95' is not a guard - that is a number nobody can act
 # on." pipeline/elgoal_weekly.json carries none of IDENTITY: its rows are date, cairo_time, competition_ar, home_ar,
 # away_ar. So every loss in it was reported as `row#95`, and the run that lost 97 -> 95 could not name the fixture
@@ -144,6 +162,15 @@ def row_identity(row, index):
 
 def git(*args, **kw):
     return subprocess.run(['git'] + list(args), capture_output=True, text=True, cwd=kw.get('cwd') or os.getcwd())
+
+
+def unnamed_of(index):
+    """(how many rows carry no identity, the fields the first of them does carry) for one indexed row list."""
+    bad = [k for k in index if str(k).startswith('row#')]
+    if not bad:
+        return 0, []
+    first = index[bad[0]]
+    return len(bad), sorted(first)[:10] if isinstance(first, dict) else []
 
 
 def _index_rows(rows):
@@ -287,6 +314,9 @@ def compare(path, base_text, local_text):
             out['missing'] = sorted(still)
             out['counts'] = {'base_rows': len(brows), 'local_rows': len(lrows),
                              'missing_rows': len(still), 'rekeyed_rows': len(rekeyed)}
+            unnamed, fields = unnamed_of({**brows, **lrows})
+            if unnamed:
+                out['unnamed'] = {'key': bkey, 'count': unnamed, 'fields': fields}
             # the row as the base carries it, so the allowance can ask whether it PROVES it left
             out['base_rows'] = {k: brows[k] for k in still}
             return out
@@ -423,6 +453,7 @@ def main():
     refused = []
     allowed_here = []
     rekeyed_here = []
+    unregistered = []
     for line in names.stdout.splitlines():
         parts = line.split('\t')
         if len(parts) < 2:
@@ -438,6 +469,17 @@ def main():
         if not base_text:
             continue
         res = compare(path, base_text, local_text)
+        if res.get('unnamed') and res.get('missing'):
+            # refused only when something actually left: every published file carries some list of objects, and a
+            # rule that stops a push for naming alone would stop every lane that touches one. Measured on the
+            # 2026-12-16 sample: live_ticks.json (source_degraded), meta.json (superseded) and input_freshness.json
+            # (inputs) would each have been refused with nothing missing - including the mirror, minutes before a
+            # kickoff. The rule bites where it matters: a LOSS the guard cannot name is refused, not reported as
+            # `row#95`.
+            # refused before any allowance can speak: an unnamed row cannot prove it left, and a row reported as
+            # `row#95` is a number that names a different row as soon as one leaves the list
+            unregistered.append(res)
+            continue
         if res.get('rekeyed'):
             rekeyed_here.append({'path': path, 'rows': dict(res['rekeyed'])})
         if res['missing']:
@@ -501,6 +543,18 @@ def main():
             r = dict(res)
             r['missing'] = good
             declared_rows.append(r)
+
+    if unregistered:
+        print('content guard: REFUSED - %d file(s) hold a row list the guard cannot name, so a removal in them '
+              'cannot be reported as a row.' % len(unregistered))
+        for r in unregistered:
+            u = r['unnamed']
+            print('  %s (%s): %d of %d row(s) carry none of %s; the first one carries %s'
+                  % (r['path'], 'rows:%s' % u['key'], u['count'], r['counts'].get('local_rows'),
+                     ', '.join(IDENTITY), ', '.join(u['fields']) or 'nothing'))
+        print('  Register the field that names a row in this file in IDENTITY. A row reported as `row#95` is a '
+              'number nobody can act on, and it names a different row as soon as one leaves the list.')
+        return 1
 
     if undeclared:
         n = sum(len(r['missing']) for r in undeclared)

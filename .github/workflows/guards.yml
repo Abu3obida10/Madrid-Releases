@@ -1,5 +1,9 @@
-name: guards
+name: guards report
 
+# This lane is a REPORT, not the gate. The gate is the source shape checks in guards-tests.yml (10 classes,
+# 27 checks). A red here is a number to read and a name to act on; it does not stop a merge, and nobody should
+# read its red as "the build is blocked" or its green as "the build was checked".
+#
 # Owner 2026-12-08 (parent): nine guards in this repo were written to stop a defect that had already happened, and
 # none of them was ever called - so none of them could stop anything. This lane runs every guard, all of them, and
 # fails once at the end with the list of the ones that failed. scripts/guard_callers.py runs here too and fails

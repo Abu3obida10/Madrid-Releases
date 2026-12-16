@@ -55,6 +55,11 @@ jobs:
     # 389 s (failed) and 739 s (the longest success). A job killed at its own limit reports `cancelled`, which is what
     # 34 of the last 40 runs said. 15 minutes leaves the longest measured run 161 s of room.
     timeout-minutes: 15
+    env:
+      # Owner 2026-12-16 20:42 (parent): the script's stdout never reached the log on run 4383 - only the stderr
+      # DeprecationWarnings did - so a line that says which source answered for `source_degraded` was invisible. A
+      # print nobody can read is not a report.
+      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests

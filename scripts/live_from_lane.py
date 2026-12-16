@@ -23,7 +23,7 @@ read the lane went green. scripts/mirror_exit.py owns what each code means for t
 """
 import name_script
 import player_names_rule as names_rule  # the name map, asked before a Latin name is published
-import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
+import argparse, datetime as dt, io, json, os, re, subprocess, sys, time, urllib.request
 
 from feed_stamp import save_feed
 import team_name_unify
@@ -386,6 +386,29 @@ def read_states(matches, now=None):
     return {'at': now.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z', 'counts': counts, 'rule': READ_STATE_RULE}
 
 
+def source_degraded_from_origin(root):
+    """`source_degraded` as origin/main carries it, or [] when git cannot answer.
+
+    Owner 2026-12-16 20:41 (parent): the field is not measured on this path, and the file on disk cannot be trusted
+    to still hold it - measured on run 4383, where the disk copy was empty while origin/main carried eleven rows and
+    the content guard refused the push for removing them. The base the guard compares against is origin/main, so
+    that is the copy to carry forward.
+    """
+    try:
+        out = subprocess.run(['git', 'show', 'origin/main:live_ticks.json'], cwd=root,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if out.returncode != 0 or not out.stdout:
+        return []
+    try:
+        doc = json.loads(out.stdout.decode('utf-8'))
+    except ValueError:
+        return []
+    rows = doc.get('source_degraded') if isinstance(doc, dict) else None
+    return rows if isinstance(rows, list) else []
+
+
 def publish_lane(root, lane, now=None, state=None):
     """Write live_ticks.json with an honest header, and stay quiet when only the clock moved.
 
@@ -407,10 +430,24 @@ def publish_lane(root, lane, now=None, state=None):
     #   live_ticks.json (rows:source_degraded): {'base_rows': 11, 'local_rows': 0, 'missing_rows': 11}
     # The same fix went into live_job.py first, which is the fallback; this is the writer that runs most of the day.
     # A field this path does not measure is carried forward, never emptied.
-    if isinstance(prev, dict) and not lane.get('source_degraded') and prev.get('source_degraded'):
-        lane['source_degraded'] = prev['source_degraded']
-        print('source_degraded: preserved %d row(s) from the previous document (this path does not measure it)'
-              % len(prev['source_degraded']))
+    # Owner 2026-12-16 20:41 (parent): the disk copy was empty on run 4383 even though origin/main carried the 11
+    # rows, and the branch above did not fire - so the rows were lost with the file on disk still clean at the start
+    # of the job. Read the list from origin/main when the disk copy has none, and say the number on every run,
+    # including zero, so the next log names which source answered.
+    if not lane.get('source_degraded'):
+        _from = None
+        if isinstance(prev, dict) and prev.get('source_degraded'):
+            lane['source_degraded'] = prev['source_degraded']
+            _from = 'the previous document'
+        else:
+            _base = source_degraded_from_origin(root)
+            if _base:
+                lane['source_degraded'] = _base
+                _from = 'origin/main'
+        print('source_degraded: preserved %d row(s) from %s (this path does not measure it)'
+              % (len(lane.get('source_degraded') or []), _from or 'nowhere - both sources were empty'))
+    else:
+        print('source_degraded: preserved %d row(s) the lane measured itself' % len(lane['source_degraded']))
     # Owner 2026-12-09 (parent 05:25Z): two rules on the row, before this payload is allowed to replace the file.
     # b876363de replaced 31 rows the lane had written - 30 of them FT -> FT where only the provenance moved, and
     # one FT -> LIVE from a schedule-derived status that stayed on the screen for 176 minutes. scripts/lane_guard.py

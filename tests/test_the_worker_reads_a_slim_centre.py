@@ -55,7 +55,8 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
                                            'score_home': None, 'score_away': None,
                                            'competition_ar': None, 'channel_ar': None, 'channel_alt': None,
                                            'channel_others': None, 'commentator_ar': None,
-                                           'stadium_ar': None, 'referee_ar': None, 'round_ar': None}])
+                                           'stadium_ar': None, 'referee_ar': None, 'round_ar': None,
+                                           'goals_state': None}])
         self.assertNotIn('verified_url', json.dumps(out), 'the score keeps its numbers and its as_of, not its url')
 
     def test_the_two_names_the_app_parses_off_this_route_are_on_the_row(self):
@@ -92,8 +93,13 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
             self.skipTest('no slim file written yet')
         d = json.load(open(path, encoding='utf-8'))
         self.assertTrue(d['matches'])
+        # 2026-12-16 (parent 10:37 and 11:03 Cairo): the row carries the 21 fields the app parses and the 5 the
+        # worker already read, plus `goals_state` so a finished row with a score and no goal list says why.
         want = {'match_key', 'legacy_keys', 'status', 'kickoff_utc', 'score', 'status_as_of', 'updated_at',
-                'score_verified', 'score_note_ar', 'home_ar', 'away_ar', 'team_name_provenance'}
+                'score_verified', 'score_note_ar', 'home_ar', 'away_ar', 'team_name_provenance',
+                'minute', 'home_team_id', 'away_team_id', 'score_home', 'score_away', 'scorers',
+                'competition_ar', 'channel_ar', 'channel_alt', 'channel_others', 'commentator_ar',
+                'stadium_ar', 'referee_ar', 'round_ar', 'goals_state'}
         for m in d['matches']:
             self.assertEqual(set(m), want, m.get('match_key'))
 
@@ -135,7 +141,7 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
         without this line moving with it."""
         out = B.slim({'generated_utc': '2026-12-14T11:07:16Z', 'last_read_at': '2026-12-14T11:07:03Z',
                       'matches': [{'match_key': 'k', 'status': 'finished'}]})
-        self.assertEqual(len(out['matches'][0]), 26, sorted(out['matches'][0]))
+        self.assertEqual(len(out['matches'][0]), 27, sorted(out['matches'][0]))
         self.assertNotIn('last_read_at', out['matches'][0], 'the stamp is on the document, not on every row')
 
 

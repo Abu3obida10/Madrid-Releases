@@ -2546,8 +2546,14 @@ def main():
     for _m in _shipping_rows:
         if _m.get('stats'):
             continue
-        if not _m.get('stats_absent') and not _m.get('reason'):
-            _why = EMPTY_STATS_REASON.get(_m.get('state')) or (
+        # 2026-12-16 (parent 11:03 Cairo): a row whose state is fotmob_unreadable already carries its reason in
+        # `reason` ("http 404"), and this loop skipped it because it only wrote stats_absent when BOTH were missing.
+        # Measured on the served file: 40 empty rows, 1 with no stats_absent, and that row's reason sitting one key
+        # away - so the counter called a row with a stated reason "unrecorded". The reason the row already states is
+        # the reason stats_absent carries; a state is never promoted to a reason, and nothing is invented when both
+        # are missing.
+        if not _m.get('stats_absent'):
+            _why = _m.get('reason') or EMPTY_STATS_REASON.get(_m.get('state')) or (
                 'no stats for this fixture and the row records no reason beyond its state')
             _m['stats_absent'] = {'state': _m.get('state'), 'reason': _why}
     # The count is taken by a function so it can run on the list that actually ships. It has to: the merge below

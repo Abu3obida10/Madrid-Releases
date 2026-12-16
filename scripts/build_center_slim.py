@@ -85,6 +85,11 @@ def _row(m):
         'stadium_ar': m.get('stadium_ar'),
         'referee_ar': m.get('referee_ar'),
         'round_ar': m.get('round_ar'),
+        # 2026-12-16 (parent 11:03 Cairo): three finished rows shipped with a score above zero and no goal list, and
+        # the slim row carried no field that says why - `goals_state` was on the full row and the projection dropped
+        # it, so an empty list and a list nobody read looked the same on the screen. Copied as the centre states it;
+        # measured on the centre today: recorded 264, not_recorded 98, incomplete 36, zero_zero 24.
+        'goals_state': m.get('goals_state'),
     }
 
 

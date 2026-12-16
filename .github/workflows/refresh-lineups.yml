@@ -291,6 +291,11 @@ jobs:
           if [ -f data/expected_lineups_export.json ]; then
             python3 scripts/merge_lineups_export.py --export data/expected_lineups_export.json --write
           fi
+          # Owner 2026-12-16 (parent 18:49 Cairo): "حارس يمنع رجوعهم". The restatement above rewrites a row whose
+          # state or sentence does not match what it carries; this refuses the build if any row still disagrees, and
+          # names each one by key. Measured on the published file of 16:44:45Z: six rows, five of them saying
+          # «التشكيلة لسه ما نزلتش» while carrying eleven starters on one side.
+          python3 scripts/guard_a_row_says_what_it_carries.py --file expected_lineups.json
           # The build above is committed only when it carries at least as many XIs as the file on main in the
           # window (scripts/guard_expected_lineups.py). A refused build leaves the published file in place, so the
           # shards below read a good file and the run stays green. It is not in KEEP: this run's own accepted copy

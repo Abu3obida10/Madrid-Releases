@@ -91,11 +91,31 @@ def drop_short_sides(doc):
             f['reason_ar'] = (bel.ONE_SIDE_PARTIAL_AR % n) if (f.get('home') or f.get('away')) else (bel.PARTIAL_AR % n)
         # the state is restated only for a row this function changed. A fixture's state is the builder's word about
         # what it read, and a merge that rewrites it for every row is a second opinion nobody asked for.
-        if short and (f.get('home') or f.get('away')):
-            f['state'] = 'both' if (f.get('home') and f.get('away')) else 'one_side'
-        elif short:
-            f['state'] = 'none'
+        # restated from what the row carries, not from whether a side is truthy: a side with one starter is not a
+        # sheet, and a side with eleven is (owner 18:49: a state is generated from the row, never written beside it).
+        if short:
+            f['state'] = shape_of(f)
+            if f['state'] == 'both':
+                f['reason_ar'] = None
     return dropped
+
+
+def shape_of(row):
+    """What the row carries: 'both', 'one_side', 'none' or 'partial'. The rule both writers count by.
+
+    The builder has the same function (`sides_shape`); it is written twice on purpose, because a lane script that
+    imports a module the test trees do not carry is how the whole lane went red on 2026-12-16 (`ModuleNotFoundError:
+    No module named 'prune_lineups_index'`). tests/test_a_row_says_what_it_carries.py holds the two to one answer.
+    """
+    def full(side):
+        return len(((side or {}).get('starters')) or []) >= 11
+    h, a = full((row or {}).get('home')), full((row or {}).get('away'))
+    if h and a:
+        return 'both'
+    if h or a:
+        return 'one_side'
+    n = [len((((row or {}).get(s)) or {}).get('starters') or []) for s in ('home', 'away')]
+    return 'none' if n == [0, 0] else 'partial'
 
 
 def recount_predicted(doc):
@@ -122,9 +142,12 @@ def recount_predicted(doc):
     counts = {
         'fixtures': len(fixtures),
         'mapped_to_source': len(fixtures) - by_state.get('not_read', 0),
-        'both_sides': by_state.get('both', 0),
-        'one_side': by_state.get('one_side', 0),
-        'none': by_state.get('none', 0),
+        # Owner 2026-12-16 (parent 18:49 Cairo): a counter that counts a free-text word lies the moment the
+        # vocabulary grows - `confirmed` is a row with both sides at eleven, and counting `state == 'both'` said 98
+        # for 99 on the file of 16:44:45Z. These three count the sides the row carries; `by_state` keeps the tally.
+        'both_sides': sum(1 for f in fixtures if shape_of(f) == 'both'),
+        'one_side': sum(1 for f in fixtures if shape_of(f) == 'one_side'),
+        'none': sum(1 for f in fixtures if shape_of(f) == 'none'),
         # the state vocabulary is not three words: a lane entry says `predicted`, and a counter that leaves it out
         # is a counter that does not add up to the file it describes.
         'by_state': dict(sorted(by_state.items())),

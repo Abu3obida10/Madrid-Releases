@@ -60,6 +60,9 @@ PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 NO_LINEUP_AR = 'التشكيلة لسه ما نزلتش'
 # kept as names because the writer and its tests use them; all three are the one sentence now.
 NO_XI_AR = NO_LINEUP_AR
+# the sentence a row draws when its fixture never matched a page. Not a wait: nothing is late, the row is
+# unmatched, and the sentence is returned by `not_mapped_reason_ar` so it cannot be written beside the state.
+NOT_MAPPED_AR = 'المباراة مش متطابقة مع المصدر'
 NO_PAGE_AR = NO_LINEUP_AR
 SOURCE_NOT_COVERED_AR = NO_LINEUP_AR
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
@@ -511,7 +514,10 @@ def not_mapped_reason_ar(reason):
     screen draws one sentence for all of them - it is about the match, not about which of the seven worlds we are
     in - and the class stays in the row's own `reason`, where the lane that repairs the mapping reads it.
     """
-    return NO_LINEUP_AR
+    # Owner 2026-12-16 (parent 18:55 Cairo): an unmatched fixture is not a waiting one, so it does not borrow
+    # the wait sentence. The sentence is returned from here, which is why a row cannot carry the other one
+    # without this function changing first.
+    return NOT_MAPPED_AR
 
 
 def _bucket(rows, field='reason'):
@@ -960,6 +966,64 @@ def xi_row_state(h, aw, how_h, how_aw):
     # this row carries no XI here, and nothing more: `mark_waiting` replaces the sentence for a row whose page was
     # read (with the read time) or that has no page at all. Neither string claims anything about the source.
     return 'none', NO_XI_AR
+
+
+def side_is_full(side):
+    """True when this side carries an eleven: the only thing `both`/`one_side`/`none` were ever meant to say."""
+    return len(((side or {}).get('starters')) or []) >= 11
+
+
+def sides_shape(row):
+    """What the row CARRIES: 'both', 'one_side', 'none', or 'partial' when a side has players but not eleven."""
+    h, a = side_is_full((row or {}).get('home')), side_is_full((row or {}).get('away'))
+    if h and a:
+        return 'both'
+    if h or a:
+        return 'one_side'
+    counts = [len((((row or {}).get(s)) or {}).get('starters') or []) for s in ('home', 'away')]
+    return 'none' if counts == [0, 0] else 'partial'
+
+
+# the states that assert a shape. Everything else (read_error, not_read, not_mapped, read_zero) says why the row has
+# no XI, and is checked by the other rule instead.
+SHAPE_STATES = {'both': 'both', 'confirmed': 'both', 'one_side': 'one_side', 'none': 'none'}
+
+
+def restate_states(fixtures):
+    """Make every row's `state` and sentence describe what the row carries, not what it carried when it was written.
+
+    Owner 2026-12-16 (parent 18:49 Cairo): "state وreason_ar يتولّدوا من محتوى الصف، مش يتكتبوا جنبه... اللي بيقول
+    «التشكيلة لسه ما نزلتش» وصفه فيه ١١ لاعب - ده مش وصف ناقص، ده كلام غلط على الشاشة."
+
+    Measured on the published file of 16:44:45Z: five rows from 2026-12-15 said `none` with «التشكيلة لسه ما نزلتش»
+    and carried eleven starters on one side, and one `not_mapped` row carried that same sentence although the reason
+    it has no XI is that the fixture never matched a page. Seven rows in a file of 130, and the counter above them
+    read 98 for 99 fixtures that carry both sides.
+
+    Returns the rows it rewrote, so the run can name them instead of printing a number.
+    """
+    fixed = []
+    for f in fixtures:
+        shape = sides_shape(f)
+        state = f.get('state')
+        want = SHAPE_STATES.get(state)
+        if want is not None and want != shape and shape != 'partial':
+            f['state'] = shape
+            f['reason_ar'] = None if shape == 'both' else (ONE_SIDE_AR if shape == 'one_side' else NO_XI_AR)
+            fixed.append((f.get('match_key'), state, shape))
+            continue
+        # an unmatched fixture is not a fixture waiting for a sheet (owner 18:55): its sentence comes from the state
+        if state == 'not_mapped' and str(f.get('reason_ar') or '').startswith(NO_LINEUP_AR):
+            f['reason_ar'] = not_mapped_reason_ar(f.get('unmapped_reason') or 'unmapped')
+            fixed.append((f.get('match_key'), state, 'not_mapped_sentence'))
+            continue
+        # a row that carries an eleven must never say there is no sheet, whatever word its state uses
+        if shape in ('both', 'one_side') and state not in SHAPE_STATES:
+            f['state'] = shape
+            f['reason_ar'] = None if shape == 'both' else ONE_SIDE_AR
+            fixed.append((f.get('match_key'), state, shape))
+            continue
+    return fixed
 
 
 def carry_from_prev(base, prev_row, prev_doc, now):
@@ -1562,6 +1626,11 @@ def main():
             _f['zero_yield'] = True
         else:
             _f.pop('zero_yield', None)
+    _restated = restate_states(fixtures)
+    if _restated:
+        print('::warning::expected_lineups: %d row(s) had a state or a sentence that did not match what the row '
+              'carries; rewritten from the row: %s'
+              % (len(_restated), ', '.join('%s %s->%s' % r for r in _restated)))
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]
     benches = [len(s.get('bench') or []) for s in sides]
@@ -1581,7 +1650,9 @@ def main():
         'counts': {
             'fixtures': len(fixtures),
             'mapped_to_source': len(fixtures) - len([f for f in fixtures if f.get('state') == 'not_read']),
-            'both_sides': sum(1 for f in fixtures if f.get('state') == 'both'),
+            # counted from the sides the row carries, not from the word in `state`: on the file of 16:44:45Z this
+            # said 98 while 99 fixtures carried both sides, because one of them said `confirmed` (owner 18:49).
+            'both_sides': sum(1 for f in fixtures if sides_shape(f) == 'both'),
             'one_side': sum(1 for f in fixtures if f.get('state') == 'one_side'),
             'none': sum(1 for f in fixtures if f.get('state') == 'none'),
             'read_zero': sum(1 for f in fixtures if f.get('state') == 'read_zero'),

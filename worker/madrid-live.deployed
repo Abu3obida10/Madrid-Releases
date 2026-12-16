@@ -716,8 +716,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T11:05Z#3a576088#gh-token-in-the-fetch-and-scheduled-handlers';
-const BUILD_CODE='gh-token-in-the-fetch-and-scheduled-handlers';
+const BUILD='2026-12-16T11:30Z#d0438bb7#map-log-is-shaped-when-it-is-written';
+const BUILD_CODE='map-log-is-shaped-when-it-is-written';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2119,7 +2119,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       REV=null;
       const have=new Set(Object.values(MAP365));
       const need=(st.fx||[]).filter(f=>!have.has(f.key)&&f.ko>now-4*3600e3&&f.ko<now+40*3600e3).map(f=>f.key);
-      st.mapLog={t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed};
+      st.mapLog=__mapLogShape({t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed}); /* 2026-12-16 (parent 13:26 Cairo): the shape is applied where the log is created, the way __pinLogShape is applied where pinLog is written. The old code shaped at the end of the cycle (2202/2203) and a run that left the cycle anywhere after ar_amb published 9 keys instead of 17 - measured 11:19Z: map_ran_n 1, map_busy false, map_log 9 keys. A field written in the same breath as the object cannot be skipped by an exit path that does not exist yet. */
       if(!need.length){ st.mapSkip={at:now,reason:'nothing_to_map'}; st.mapLog=__mapLogShape(st.mapLog); return; }
       const dates=new Set(); for(const k of need){ const d=k.slice(0,10); dates.add(d); dates.add(new Date(Date.parse(d+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
       const games=[];

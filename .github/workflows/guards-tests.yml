@@ -109,23 +109,30 @@ jobs:
 
       # continue-on-error: الرقم بيتطبع من التقرير حتى لو الجارد أحمر، لأن الأحمر نفسه
       # نتيجة محتاجة تنقاس. الفشل بيظهر في نهاية الـjob من خطوة الحكم تحت.
-      - name: the guards and the two frames
+      # التلات حراس (FocusCoverageTest · PlatformFaceGuardTest · RawFontSizeGuardTest) مش في
+      # testDebugUnitTest خالص: build.gradle بيستثنيهم في `sourceShapeChecks` وبيشغلهم في تاسك
+      # `sourceShapeCheck` لوحده، لأنهم بيقروا المصدر كنص ومابيشغّلوش التطبيق. أول تشغيل هنا
+      # ناداهم على التاسك الغلط، فمطبعتوش أرقامهم (11 تست بس، كلهم فريمات).
+      - name: the guards, and the frames
         id: guards
         continue-on-error: true
         run: |
           set -o pipefail
           cd src
-          gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
+          gradle :launcher:sourceShapeCheck --no-daemon --console=plain --stacktrace \
             --tests '*FocusCoverageTest' \
             --tests '*PlatformFaceGuardTest' \
             --tests '*RawFontSizeGuardTest' \
+            -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/guards.log
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
             --tests '*DiagnosticsScreenFrameTest' \
             --tests '*PlayerRoutesFrameTest' \
             --tests '*StaleCardFrameTest*' \
+            --tests '*EveryScreenOpensTest*' \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/guards.log
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee -a /tmp/guards.log
 
       - name: the one line
         if: always()
@@ -150,7 +157,7 @@ jobs:
         with:
           name: guards-frames
           path: |
-            src/build/screenshots/**
+            src/launcher/build/screenshots/**
             src/launcher/build/test-results/**
             /tmp/guards.log
           if-no-files-found: warn

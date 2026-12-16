@@ -125,7 +125,10 @@ jobs:
           # fails on exactly that and passes when the writer declared the move (2026-12-11T05:23:07Z was declared by
           # merge_channel_fill and passes). It never fails because the file is newer than the log - nineteen writers
           # move this file and one runs the merge.
-          python3 scripts/merge_log_identity.py --check-recorded
+          # Parent 2026-12-16 14:01: this gate moved to match-channels-file.yml, the only lane that publishes
+          # match_channels.json. It sat here while this lane's last five runs were cancelled or failed and it has
+          # not run since 2026-12-09T03:16Z, so it measured nothing for seven days and the file was published by
+          # another lane the whole time. --report stays: it always exits 0 and it is the line a reader wants.
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"

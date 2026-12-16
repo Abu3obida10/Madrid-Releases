@@ -250,6 +250,14 @@ jobs:
             # outcomes are printed apart now, and the guard's own sentence is the one that survives.
             if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then
               git fetch -q origin main
+              # Parent 2026-12-16 14:01 (Cairo): this gate lived only in refresh-channels-live.yml:128, a lane whose
+              # last five runs are cancelled/failure and which has not run since 2026-12-09T03:16Z - seven days with
+              # no measurement, while this lane published the file every cycle without it. It runs here, in the lane
+              # that publishes the file, after the push: the publish is not undone and the run goes red, which is what
+              # a gate is for. Measured before the move, on origin/main bec1cf324: channel_merge_log.json carried no
+              # file_moved at all and its describes_sha256 32e0465d... was not the sha of the match_channels.json in
+              # the same commit, 42ad57d6... - a log that talks and describes other bytes.
+              python3 scripts/merge_log_identity.py --check-recorded || exit 1
               if python3 scripts/channel_merge_log_agrees.py --rev origin/main; then exit 0; fi
               echo "::warning::match-channels-file: the push went through and the file is on origin/main, but the merge-log guard refused it (its sentence is above); attempt $i of 12"
             else

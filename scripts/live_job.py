@@ -474,13 +474,24 @@ def write_ticks(rows, now, read_error=None):
            'paused': False,
            'lane_state': 'stale' if (age is None or age > LANE_STALE_S) else 'live',
            'last_read_error': None if rows else (read_error or prev.get('last_read_error')),
-           'source_degraded': [],
+           # Owner 2026-12-16 15:22Z, measured on mirror run 49831602521: this path wrote `[]` over the 11 rows
+           # origin/main carried, and the content guard refused every push for it -
+           #   live_ticks.json (rows:source_degraded): {'base_rows': 11, 'local_rows': 0, 'missing_rows': 11}
+           # with OWSR_3, SPLHD, ZTT9I, ahlinews7, arab_football, c77m2, connecttechnologyplus, infosat44,
+           # koraa_plus11, mercato077 and news_koora. This path does not measure degradation, so an empty list
+           # is not 'none degraded' - it is 'not measured here', and writing it deletes the rows that did.
+           # The previous document's list is carried forward instead.
+           'source_degraded': prev.get('source_degraded') or [],
            'matches': matches,
            'ticks_keys': keys,
            'updated': iso(now),
            'updated_at': iso(now)}
     # Owner 2026-12-13 (parent): the fallback writer publishes the same two facts the mirror does, from the same
     # one definition - a file built by this path is not allowed to be the one that hides a blocked lane.
+    # Owner 2026-12-16 15:23 (parent): say out loud what was kept, because a field this path does not write is
+    # exactly the field a reader will assume it measured.
+    print('source_degraded: preserved %d row(s) from the previous document (the mirror does not write this field)'
+          % len(doc.get('source_degraded') or []))
     dump(TICKS, doc)
     return touched
 

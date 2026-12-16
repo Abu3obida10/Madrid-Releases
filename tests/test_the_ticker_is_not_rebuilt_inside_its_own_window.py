@@ -5,6 +5,7 @@ and every one of them triggered by a completed live-lane-mirror run - the mirror
 the cron has not fired in sixteen hours. The trigger cannot go (it is the only one working), so the run has to be
 cheap when the file is fresh: the target is one real build every ten minutes, close to 6 runs an hour.
 """
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -42,7 +43,11 @@ def test_a_file_that_cannot_be_measured_is_due():
 
 def test_it_writes_the_step_output(tmp_path):
     news = tmp_path / 'news.json'
-    news.write_text(json.dumps({'updated_at': '2026-12-15T12:10:00Z'}))
+    # Owner 2026-12-16 (parent): a fixture with an absolute date that asserts "fresh" is a test that goes red
+    # on a calendar day nobody touched. It was 2026-12-15T12:10:00Z and 26 hours later the gate was right and the
+    # fixture was wrong. The date is now three minutes before now.
+    three_minutes_ago = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=3)
+    news.write_text(json.dumps({'updated_at': three_minutes_ago.strftime('%Y-%m-%dT%H:%M:%SZ')}))
     out = tmp_path / 'out.txt'
     rc = gate.main(['--file', str(news), '--min-age-minutes', '10', '--output', str(out)])
     assert rc == 0

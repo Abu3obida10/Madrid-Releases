@@ -26,7 +26,9 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIVE_STATES = ('live', 'ht', 'in_play', 'playing')
+# The lane's own vocabulary, not a guess at it: live_lane_guard.py decides in play from
+# ('LIVE', 'HT', 'live', 'ht', 'live_et', 'live_pens') and the extra time states were missing here.
+LIVE_STATES = ('live', 'ht', 'in_play', 'playing', 'live_et', 'live_pens')
 
 
 def _now():
@@ -34,6 +36,14 @@ def _now():
 
 
 def load_rows(root):
+    """Every row the lane wrote, from every file - not the first file that happens to have rows.
+
+    Owner 2026-12-16 14:00Z, measured: the mirror's guard printed "in play by status: 2026-12-16|14:30|ys:177356|...,
+    14:45|..., 15:00|..., 14:30|..." and this recorder printed "0 row(s) in play - nothing to record" in the same run.
+    The four live rows were in live_ticks.json; match_live.json has 406 rows of its own, so the first non-empty list
+    won and the ticks file was never opened. A recorder that reads one file answers a question about the other one.
+    """
+    out = []
     for name, keys in (('match_live.json', ('rows',)), ('live_ticks.json', ('matches',))):
         p = os.path.join(root, name)
         if not os.path.exists(p):
@@ -44,12 +54,12 @@ def load_rows(root):
             continue
         for k in keys:
             v = doc.get(k)
-            if isinstance(v, list) and v:
-                return v
-            if isinstance(v, dict) and v:
-                return [dict(payload or {}, match_key=payload.get('match_key') or key)
-                        for key, payload in v.items()]
-    return []
+            if isinstance(v, list):
+                out.extend(r for r in v if isinstance(r, dict))
+            elif isinstance(v, dict):
+                out.extend(dict(payload or {}, match_key=payload.get('match_key') or key)
+                           for key, payload in v.items() if isinstance(payload, dict))
+    return out
 
 
 def in_play(row):
@@ -94,7 +104,11 @@ def main(argv):
 
     ts = a.now or _now()
     rows = [r for r in load_rows(a.root) if isinstance(r, dict)]
-    live = [r for r in rows if in_play(r)]
+    live = {}
+    for r in rows:
+        if in_play(r):
+            live.setdefault(r.get('match_key'), r)
+    live = list(live.values())
     if not live:
         print('live history: 0 row(s) in play - nothing to record')
         return 0

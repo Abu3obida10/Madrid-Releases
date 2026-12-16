@@ -14,7 +14,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PAYLOAD = new URL('../worker/madrid-live.deployed', import.meta.url);
-const BOUNDARY = '--madridlive20261215deploy';
+// The boundary is a property of the upload, not a contract: read it off the payload's own first line. Pinned to
+// one literal, this test read the whole file as one part when the payload was re-framed, wrote the metadata JSON
+// out as the module, and went red with a SyntaxError instead of testing the merge. Owner 2026-12-16 20:00.
+const BOUNDARY = readFileSync(PAYLOAD, 'utf8').match(/^--\S+$/m)[0];
 
 function goalsMergePart() {
   const raw = readFileSync(PAYLOAD, 'utf8');

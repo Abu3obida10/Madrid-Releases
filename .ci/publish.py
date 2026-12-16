@@ -222,6 +222,13 @@ def main():
     print(f"  update.json on {JSON_BRANCH}: {version_code}")
 
     # 5. Re-download what the television will actually fetch, and check it against the numbers.
+    #
+    # Never delete a published file to tidy up a name: raw.githubusercontent serves update.json
+    # with `cache-control: max-age=300`, so for five minutes after the commit the television is
+    # still being handed the OLD url. Build 671 was republished under the right name and the
+    # misnamed copy was deleted in the same minute - a 404 window for the television that only
+    # closed because the old file was uploaded again. If a published name has to go, the old
+    # file stays until the served update.json no longer points at it.
     time.sleep(5)
     with urllib.request.urlopen(payload["apkUrl"], timeout=300) as r:
         blob = r.read()

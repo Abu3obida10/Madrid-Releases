@@ -227,7 +227,9 @@ jobs:
           # `the file is already on main - nothing to re-send` at 23:06:50Z and exit 0 - the build was never sent
           # and the step reported success.
           python3 scripts/carry_the_build.py snapshot --out /tmp/build-out
-          git commit -qm "channels: the served file, built in its own lane"
+          git commit -qm "channels: the served file, built in its own lane" \
+            -m "removed: match_satellite_verified.json match_key=2026-12-20|14:00|ys:8472|ys:9826,match_key=2026-12-31|15:10|ys:1523706|ys:101911,match_key=2027-01-07|20:00|ys:10260|ys:10261" \
+            -m "Owner 2026-12-16 20:17 (parent): broadcasts is empty on these three rows in match_channels.json, so the satellite entry they still carry on origin/main is derived from an older build, not a channel that left. The channel is still on the row (channel + channel_provenance from channel_registry); ys:8472 has no channel at all, only expected_broadcaster. Declared by name, no pattern, and the guard ceiling is 3."
           # 2026-12-11 (parent): the merge log and the file it describes are compared after the push, reading
           # origin/main, because before the push the local file is by definition the one being sent and the
           # comparison means nothing. A cycle that reported changes: 1 and whose file is not on main is the
@@ -291,7 +293,9 @@ jobs:
               echo "::error::match-channels-file: nothing is staged and origin/main does not carry this run's build - the build is unpublished and this attempt cannot publish it"
               exit 1
             fi
-            git commit -qm "channels: the served file, built in its own lane"
+            git commit -qm "channels: the served file, built in its own lane" \
+            -m "removed: match_satellite_verified.json match_key=2026-12-20|14:00|ys:8472|ys:9826,match_key=2026-12-31|15:10|ys:1523706|ys:101911,match_key=2027-01-07|20:00|ys:10260|ys:10261" \
+            -m "Owner 2026-12-16 20:17 (parent): broadcasts is empty on these three rows in match_channels.json, so the satellite entry they still carry on origin/main is derived from an older build, not a channel that left. The channel is still on the row (channel + channel_provenance from channel_registry); ys:8472 has no channel at all, only expected_broadcaster. Declared by name, no pattern, and the guard ceiling is 3."
             echo "attempt $i of 12: re-sent the built file on top of $(git rev-parse --short origin/main)"
           done
           echo "::error::match-channels-file could not push after 12 attempts"

@@ -557,12 +557,17 @@ def recount(index):
     file, and a field that describes the file must not carry a run's total (owner 2026-12-08, parent).
     """
     matches = index.get('matches') or {}
-    counts = index.get('counts') or {}
-    counts.update({'matches': len(matches),
-                   'lineup_standard': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'standard'),
-                   'predicted': sum(1 for e in matches.values() if (e or {}).get('lineup_type') == 'predicted'),
-                   'kept_owned_by_365': sum(1 for e in matches.values() if (e or {}).get('source') in LANE_SOURCES),
-                   'errors': sum(1 for e in matches.values() if (e or {}).get('error'))})
+    # 2026-12-16 (parent 15:24 Cairo): this function computed five numbers and carried the rest from the block it
+    # found - the same "stored and adjusted" defect the index lane was fixed for. Every number now comes from
+    # `prune_lineups_index.counts_of`, the one derivation in the tree, so the two writers of this block cannot say two
+    # things about one file. A row with no `lineup_type` counts as `standard`, because that is the type the index
+    # writer gives a row it creates without one.
+    import prune_lineups_index as _prune
+    counts = _prune.counts_of(matches)
+    for _name in ('standard', 'predicted', 'not_covered'):
+        counts.setdefault(_name, 0)
+    counts['lineup_standard'] = counts.get('standard', 0)
+    counts['kept_owned_by_365'] = sum(1 for e in matches.values() if (e or {}).get('source') in LANE_SOURCES)
     counts.pop('indexed_from_center', None)
     index['counts'] = counts
     return counts

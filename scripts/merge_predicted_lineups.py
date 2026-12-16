@@ -97,6 +97,7 @@ def merge(expected, history, write=False):
               'history_rows': len(by_key)}
     for fx in (expected.get('fixtures') or []):
         counts['fixtures_seen'] += 1
+        filled = False
         row = by_key.get(fx.get('match_key'))
         if row is None:
             counts['skipped_no_history_row'] += 1
@@ -114,8 +115,19 @@ def merge(expected, history, write=False):
                 continue
             fx[side] = block
             counts['sides_added'] += 1
+            filled = True
         if (not side_is_empty(fx.get('home'))) and (not side_is_empty(fx.get('away'))):
             counts['fixtures_with_both_sides_after'] += 1
+        # 2026-12-16 (parent 15:24 Cairo): a side this merge fills is an XI the screen can draw, and the row's own
+        # `state` and `reason_ar` were left saying it had none. Measured on the served file of 2026-12-16T09:28Z:
+        # nine fixtures carried both sides at eleven starters with `state: none` and «التشكيلة لسه ما نزلتش» - the
+        # screen would tell the owner a sheet is not out while holding it. The row is restated from what it now
+        # carries, and the sentence that says there is no XI goes with the absence it described.
+        if filled:
+            have_home, have_away = (not side_is_empty(fx.get('home'))), (not side_is_empty(fx.get('away')))
+            fx['state'] = 'both' if (have_home and have_away) else 'one_side'
+            fx['reason_ar'] = None
+            counts['rows_restated'] = counts.get('rows_restated', 0) + 1
     if write:
         with open(EXPECTED, 'w', encoding='utf-8') as fh:
             json.dump(expected, fh, ensure_ascii=False, indent=1)

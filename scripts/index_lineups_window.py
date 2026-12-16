@@ -202,13 +202,24 @@ def recount(index):
     # of 2026-12-16T09:28Z: `standard: 474` beside 486 standard rows, `with_file: 474` beside 486, `without_file: 52`
     # beside 49, `not_covered: 10` beside 5. The rule the parent set - a counter in a published file is generated
     # from the file's content after it is complete, never from the variables that were in memory - is why the whole
-    # block now comes from `prune_lineups_index.counts_of`, the one function in the tree that derives every number
-    # from the entries. `kept_owned_by_365` is this lane's own measure of what the 365 lane still owns, so it stays
-    # here and is computed from the same rows.
-    import prune_lineups_index as _prune
-    counts = _prune.counts_of(matches)
-    # counts_of writes a key only for the types the file carries; the printed line and the consumers read all three,
-    # and an absent key is not a zero to the reader of a dict. A missing type is 0, stated.
+    # block is derived from the entries here, by the same rule `prune_lineups_index.counts_of` applies.
+    #
+    # 2026-12-16 (parent 15:24 Cairo): the first version of this fix imported that function, and it took the lane red:
+    # this script is run from a tree that carries it alone (tests/test_index_lineups_window.py and
+    # tests/test_lineup_shards.py both build such a tree), so `import prune_lineups_index` raised ModuleNotFoundError
+    # and twenty tests failed - five dispatched runs died at the unit-test step while the feed stood still. A lane
+    # script stays self-contained; the two computations are held equal by a test instead of by an import.
+    by_type = {}
+    for _entry in matches.values():
+        _type = str((_entry or {}).get('lineup_type') or 'standard')
+        by_type[_type] = by_type.get(_type, 0) + 1
+    counts = {'matches': len(matches)}
+    counts.update(by_type)
+    counts['with_fotmob_id'] = sum(1 for e in matches.values() if (e or {}).get('fotmob_match_id'))
+    counts['with_file'] = sum(1 for e in matches.values() if str((e or {}).get('file') or '').strip())
+    counts['without_file'] = counts['matches'] - counts['with_file']
+    counts['errors'] = sum(1 for e in matches.values() if (e or {}).get('error'))
+    # a type the file does not carry is 0, stated: the printed line and the consumers read all three
     for _name in ('standard', 'predicted', 'not_covered'):
         counts.setdefault(_name, 0)
     counts['lineup_standard'] = counts.get('standard', 0)

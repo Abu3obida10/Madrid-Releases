@@ -222,7 +222,10 @@ class TheTwoWritersCountTheSameRows(unittest.TestCase):
         one = M.recount({'matches': dict(rows), 'counts': {}})
         two = W.recount({'matches': dict(rows), 'counts': {}})
         self.assertEqual(one, two)
-        self.assertEqual(two['lineup_standard'], 2)
+        # a row with no `lineup_type` is a `standard` row: that is the type the index writer gives a row it creates
+        # without one (index_lineups_window.py, the row it appends), so the counter and the writer agree. Rows a, c,
+        # d and e are standard, b is predicted.
+        self.assertEqual(two['lineup_standard'], 4)
         self.assertEqual(two['predicted'], 1)
         self.assertEqual(two['errors'], 1)
         self.assertEqual(two['matches'], 5)

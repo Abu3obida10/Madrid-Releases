@@ -16,9 +16,13 @@ spec.loader.exec_module(cm)
 
 
 def rows_with(value, null):
-    """One match row whose broadcasts carry `value` platforms and `null` empty ones."""
+    """One match row whose broadcasts carry `value` platforms and `null` empty ones.
+
+    2026-12-16 (parent 22:53 EET): the guard counts channels, not entries, so the fixture names a different channel on
+    each broadcast - one channel repeated is one value, which is the point of the change.
+    """
     return [{'match_key': 'k', 'broadcasts':
-             [{'platform': 'beIN'}] * value + [{'platform': None}] * null}]
+             [{'platform': 'beIN', 'channel_id': 'ch%d' % i} for i in range(value)] + [{'platform': None}] * null}]
 
 
 class TheFloorIsMeasured(unittest.TestCase):

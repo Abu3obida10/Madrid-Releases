@@ -18,7 +18,8 @@ import channel_merge as cm
 
 def rows(*platforms):
     return [{'match_key': '2026-12-07|20:00|a|b',
-             'broadcasts': [{'channel': 'ch%d' % i, 'platform': p} for i, p in enumerate(platforms)]}]
+             'broadcasts': [{'channel': 'ch%d' % i, 'channel_id': 'ch%d' % i, 'platform': p}
+                            for i, p in enumerate(platforms)]}]
 
 
 class PlatformInvariantTest(unittest.TestCase):

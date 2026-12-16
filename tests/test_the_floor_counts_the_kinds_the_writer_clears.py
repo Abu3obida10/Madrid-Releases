@@ -27,7 +27,9 @@ def row(*broadcasts):
 
 
 def bcast(channel, platform, kind):
-    return {'channel': channel, 'platform': platform, 'channel_kind': kind}
+    # 2026-12-16 (parent 22:53 EET): identity is the registry id, so a fixture broadcast carries one; the channel name
+    # alone is only an identity when the registry knows it.
+    return {'channel': channel, 'channel_id': 'id_' + channel, 'platform': platform, 'channel_kind': kind}
 
 
 class TheFloorCountsTheKindsTheWriterClears(unittest.TestCase):

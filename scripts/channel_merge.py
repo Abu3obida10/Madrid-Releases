@@ -1908,6 +1908,61 @@ def kickoff_date(match_key):
         return None
 
 
+_IDENTITY_BY_NAME = {}
+
+
+def channel_identity(name, channel_id=None):
+    """The registry's own id for a broadcast, or '' when nothing names one.
+
+    2026-12-16 (parent 22:53 EET): the guard compared spellings, and it measured the file's own normalisation instead
+    of the source. Eleven rows lost a counted entry when two spellings of one channel collapsed into one line, with
+    the row audit on the same run printing `0 lost | 0 absent | 7 respelled`. Identity is the registry id: the
+    broadcast's own when it carries one, otherwise the folded name's. A name the registry does not carry returns ''
+    and the caller refuses on it - an entry nobody can name is not a value that was kept.
+    """
+    if channel_id:
+        return str(channel_id).strip()
+    key = _rid(name or '')
+    if not key:
+        return ''
+    if not _IDENTITY_BY_NAME:
+        for c in registry_channels():
+            cid = c.get('channel_id')
+            if not cid:
+                continue
+            for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+                if s:
+                    _IDENTITY_BY_NAME.setdefault(_rid(s), cid)
+    return _IDENTITY_BY_NAME.get(key, '')
+
+
+def platform_entries(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
+    """(kept, unidentified): the (match_key, identity, platform) entries this run counts, and the ones it cannot name.
+
+    One entry per (match, identity): a row that names one channel twice has one value, not two. The platform string
+    travels with it only so the log can print what the row said.
+    """
+    kept, unidentified = {}, []
+    for r in (rows or []):
+        if since is not None:
+            _d = kickoff_date(r.get('match_key'))
+            if _d is None or _d < since:
+                continue
+        mk = r.get('match_key')
+        for b in (r.get('broadcasts') or []):
+            plat = b.get('platform')
+            if not plat or (b.get('channel_kind') or '') in kinds_without_one:
+                continue
+            if placeholder_values.not_a_placeholder(plat) is None:
+                continue
+            ident = channel_identity(b.get('channel'), b.get('channel_id'))
+            if not ident:
+                unidentified.append((mk, b.get('channel') or b.get('channel_id') or '', plat))
+                continue
+            kept.setdefault((mk, ident), plat)
+    return kept, unidentified
+
+
 def platform_entry_list(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
     """The same entries `platform_value` counts, named: (match_key, channel, platform).
 
@@ -1916,19 +1971,8 @@ def platform_entry_list(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=N
     counts broadcast entries; `platforms_not_carried` compares value sets per match. Two units, one word. This is the
     count with its entries, so the refusal can print what it counted on each side.
     """
-    out = []
-    for r in (rows or []):
-        if since is not None:
-            _d = kickoff_date(r.get('match_key'))
-            if _d is None or _d < since:
-                continue
-        for b in (r.get('broadcasts') or []):
-            if not b.get('platform') or (b.get('channel_kind') or '') in kinds_without_one:
-                continue
-            if placeholder_values.not_a_placeholder(b.get('platform')) is None:
-                continue
-            out.append((r.get('match_key'), b.get('channel') or b.get('channel_id') or '', b.get('platform')))
-    return out
+    kept, _unidentified = platform_entries(rows, kinds_without_one, since)
+    return [(mk, ident, plat) for (mk, ident), plat in sorted(kept.items())]
 
 
 def platform_value(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
@@ -1939,21 +1983,8 @@ def platform_value(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
     measured on the whole file and a count measured on the whole file are still the right pair, so the window is
     applied to both or to neither.
     """
-    value = 0
-    for r in (rows or []):
-        if since is not None:
-            _d = kickoff_date(r.get('match_key'))
-            if _d is None or _d < since:
-                continue
-        for b in (r.get('broadcasts') or []):
-            if not b.get('platform') or (b.get('channel_kind') or '') in kinds_without_one:
-                continue
-            # 2026-12-14 (parent): «unknown» is a word for an absent value. Counting it made twelve rows look
-            # valued on both sides of the guard and hid which ones were really empty.
-            if placeholder_values.not_a_placeholder(b.get('platform')) is None:
-                continue
-            value += 1
-    return value
+    kept, _unidentified = platform_entries(rows, kinds_without_one, since)
+    return len(kept)
 
 
 def platform_floor(prev_rows):
@@ -2415,7 +2446,7 @@ def record_platform_loss(shortfall, floor, comparable, lost, respelled, path=Non
     return doc
 
 
-def platform_refusal(entries, value, null, floor=None, comparable=None, ceiling=None):
+def platform_refusal(entries, value, null, floor=None, comparable=None, ceiling=None, unidentified=None):
     """Return the refusal line, or None when the file may be published.
 
     A row may be added without a platform. A value the file already carried may not disappear. `floor` is the
@@ -2426,6 +2457,13 @@ def platform_refusal(entries, value, null, floor=None, comparable=None, ceiling=
     the comparison are always made the same way: comparing a count that includes terrestrial rows against a floor
     that does not would let one kind of row decide a number about another.
     """
+    # 2026-12-16 (parent 22:53 EET): an entry that carries a platform and that nothing can name is refused, whatever
+    # the arithmetic says. The count is by identity now, so an unnamed entry is not counted at all - silence there
+    # would publish a row whose channel nobody can point at.
+    if unidentified:
+        return ('REFUSED: %d entr(y/ies) carry a platform and no identity: %s. A value is counted by the registry id '
+                'it belongs to, so an entry without one cannot be compared with the file this run replaces.'
+                % (len(unidentified), '; '.join('%s %s platform=%s' % x for x in unidentified[:8])))
     if entries != null + value:
         return ('REFUSED: the platform arithmetic does not close: %d entries, %d value, %d null. Every entry '
                 'is either valued or null, so these counts disagree with the file.' % (entries, value, null))
@@ -2893,7 +2931,13 @@ def main():
           % (_not_carried['count'],
              ' | ' + '; '.join('%s %s platform=%s (%s)' % (x['match_key'], x['identity'], x['platform'], x['how'])
                                for x in _not_carried['rows'][:25]) if _not_carried['rows'] else ' (none)'))
-    refusal = platform_refusal(entries, value, null, floor, comparable, ceiling=PLATFORM_LOST_CEILING)
+    _now_unidentified = platform_entries(file_rows, since=_window_start)[1]
+    if _now_unidentified:
+        print('platform entries with no identity: %d' % len(_now_unidentified))
+        for _mk, _ch, _pl in _now_unidentified[:20]:
+            print('  NO IDENTITY %s channel=%s platform=%s' % (_mk, _ch or '-', _pl))
+    refusal = platform_refusal(entries, value, null, floor, comparable, ceiling=PLATFORM_LOST_CEILING,
+                               unidentified=_now_unidentified)
     if refusal is None and floor is not None and comparable < floor:
         _doc = record_platform_loss(floor - comparable, floor, comparable, _lost_now, _verdicts_now.get('respelled'))
         print('platform lost within the ceiling: %d value(s) (%d -> %d, ceiling %d) recorded in health/channels_'

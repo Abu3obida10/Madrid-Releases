@@ -255,7 +255,16 @@ jobs:
           # by the commit that already exists at `$OURS` before any push, not by reusing the build.
           # Measured on the way to this: run #3497 rebuilt nothing, re-committed 95 rows against a main that carried
           # 97, and the content guard refused it three times - 671 s spent, nothing published.
+          # Owner 2026-12-16 21:20 (publisher): eight attempts outlived the job. Run 3606 hit timeout-minutes: 25 at
+          # 25 min 20 s and GitHub reported `cancelled`, which names nothing - the same no-publish outcome as the
+          # two-attempt loop, with a worse signal. The loop is bounded by the job's own clock now: it does not start
+          # an attempt it cannot finish, and it fails with the reason, so a lost race reads as a lost race.
+          LOOP_DEADLINE=$(( $(date -u +%s) + 19 * 60 ))
           for i in $(seq 1 8); do
+            if [ "$(date -u +%s)" -ge "$LOOP_DEADLINE" ]; then
+              echo "::error::centre: stopped after $((i-1)) attempt(s) - the job's 25 minute limit is too close to start another rebuild, and a run cancelled at the limit names nothing. The centre is unpublished for this cycle."
+              exit 1
+            fi
             if [ "$i" -gt 1 ]; then sleep $(( (RANDOM % 8) + 2 )); fi
             git fetch -q origin main && git reset -q --hard origin/main
             if [ "$SKIP_BUILD" = "1" ]; then

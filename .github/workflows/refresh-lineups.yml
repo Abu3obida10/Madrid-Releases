@@ -18,6 +18,16 @@ name: refresh-lineups
 on:
   schedule:
     - cron: '*/15 * * * *'
+  # Parent 2026-12-16 16:34 (Cairo): the cron is the only clock and it is not a reliable one - the
+  # sibling lane refresh-crosswalk has produced zero scheduled runs in its life. A finished centre run
+  # is the event that actually matters here: it means the fixtures and their channels were just read.
+  # It was removed on 2026-12-13 because a queued run in the same concurrency group is cancelled the
+  # moment a newer one queues; the group carries the event name now (see `concurrency:` below), so a
+  # cron fire and a centre fire no longer cancel each other, and a fire with nothing to read exits in
+  # a second from the window gate that was already there - not from a clock.
+  workflow_run:
+    workflows: [refresh-centre]
+    types: [completed]
   # 2026-12-08 (parent): GitHub fires the */15 cron about hourly (no run between 08:53Z and 09:47Z), and a lineup is
   # worth something for the 45 minutes before kickoff. refresh-centre completes about every three minutes, and a
   # workflow_run is the trigger this repo already relies on for the competition tables, so a finished centre run
@@ -68,7 +78,12 @@ on:
 # that would have published. cancel-in-progress: true cannot sit beside that gate - the cancel happens when the
 # run is queued, before any step of the new run can look at what is already running.
 concurrency:
-  group: lineups-near-kickoff
+  # Parent 2026-12-16 (Cairo): the group carries the event name. On 2026-12-13 the centre trigger was
+  # removed because `cancel-in-progress: false` does not protect a PENDING run - GitHub cancels it the
+  # moment a newer run queues in the same group (49137157520 cancelled 21 s after queueing, and the one
+  # that replaced it 2 minutes later). One group per event means the centre fire and the cron fire
+  # never cancel each other, which is the only thing the old single group was achieving.
+  group: lineups-near-kickoff-${{ github.event_name }}
   cancel-in-progress: false
 permissions:
   contents: write

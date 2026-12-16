@@ -30,10 +30,17 @@ def doc():
     ], "counts": {"channels": 2, "lines": 2}}
 
 
+# The table is passed in: `build_kingofsat_channels.MERGES` holds no entry today (the onsport1 merge was withdrawn
+# on 2026-12-16 because its two rows carry different frequencies), and this module tests the mechanism, not the one
+# production entry it used to read.
+SPEC = {"onsport1": {"into": "onsport", "aliases": ["On Sport 1"],
+                     "why": "test fixture: one channel written two ways"}}
+
+
 def merged():
     """apply_merges mutates the document it is given and returns the ids it folded."""
     d = doc()
-    bk.apply_merges(d)
+    bk.apply_merges(d, SPEC)
     return d
 
 
@@ -81,7 +88,7 @@ class AMergeLeavesOneRow(unittest.TestCase):
     def test_a_merge_whose_row_is_absent_changes_nothing(self):
         d = doc()
         d["channels"] = [c for c in d["channels"] if c["channel_id"] != "onsport1"]
-        bk.apply_merges(d)
+        bk.apply_merges(d, SPEC)
         out = d
         self.assertEqual([c.get("channel_id") for c in out["channels"]], ["onsport"])
 

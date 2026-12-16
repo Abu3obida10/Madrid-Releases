@@ -329,15 +329,15 @@ def build(directory, ours, operator=None):
 # decision: merge the duplicate into the family row, keep its name as an alias, and keep the confirmed line only.
 # Declared here rather than hand-edited into the served file: that file is rewritten every cycle, and a merge that
 # lives only in it comes back as a new row the first time the directory carries the name again.
-MERGES = {
-    'onsport1': {'into': 'onsport',
-                 'aliases': ['On Sport 1', 'أون سبورت 1'],
-                 'why': ('same transponder as onsport (Nilesat 201, 7.0W, V, 27500); one channel under two spellings, '
-                         'and onsport is the row with the confirmed line')},
-}
+# 2026-12-16 (parent 12:29 Cairo): the onsport1 merge is withdrawn. Its reason said the two rows carry
+# "the same transponder (Nilesat 201, 7.0W, V, 27500)" - and 27500 is the symbol rate, not the frequency.
+# `onsport` carries 11977 V and `onsport1` carries 11862.0 V: two transponders, so two channels. Merging them
+# would have taken a channel off the screen and left one frequency behind. No entry is left here, and a new
+# one has to name the frequency both rows carry - not the position, the polarity or the symbol rate.
+MERGES = {}
 
 
-def apply_merges(new):
+def apply_merges(new, merges=None):
     """Merge a duplicate row into the row that owns the channel, using the registry's own fold rule.
 
     Owner 2026-12-16 12:05 Cairo. The first version left the duplicate row in `channels` and copied its names onto
@@ -347,9 +347,10 @@ def apply_merges(new):
     that do not collide onto the survivor's aliases, and rebuilds `name_index` with the rule's own index. The same
     rule, one implementation.
     """
+    table = MERGES if merges is None else merges
     byid = {c.get('channel_id'): c for c in new.get('channels') or []}
     marked = []
-    for cid, spec in MERGES.items():
+    for cid, spec in table.items():
         row, target = byid.get(cid), byid.get(spec['into'])
         if row is None or target is None:
             print('merge skipped: %s -> %s (%s missing)' % (cid, spec['into'], 'row' if row is None else 'target'))
@@ -376,7 +377,7 @@ def apply_merges(new):
             counts['merged_note'] = ((counts.get('merged_note') or '') + ' ' + note).strip()
         # the row that left the list, named where a reader can find it a year from now
         new['merged_rows'] = [{'row': f['folded'], 'into': f['into'], 'aliases_added': f['aliases_added'],
-                               'why': MERGES.get(f['folded'], {}).get('why')} for f in folds]
+                               'why': table.get(f['folded'], {}).get('why')} for f in folds]
         print('merged into a single row: %s' % ', '.join(f['folded'] for f in folds))
     return [f['folded'] for f in folds]
 

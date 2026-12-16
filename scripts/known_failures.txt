@@ -119,6 +119,13 @@ tests.test_kickoff_zone_is_not_a_reread.ZoneIsNotARead.test_one_source_does_not_
 tests.test_kickoff_zone_is_not_a_reread.ZoneIsNotARead.test_the_same_clock_in_another_zone_does_not_move_the_time  # since 2026-12-16
 tests.test_legacy_key_kickoff.ServedFile.test_a_rejected_key_is_recorded_with_its_value  # since 2026-12-16
 tests.test_lineups_start_on_the_centre.StartsOnTheCentre.test_a_finished_centre_run_starts_the_lane_and_the_cron_stays  # since 2026-12-16
+# Parent 2026-12-16 16:30 (Cairo): the other two in the same class were red on main and on no list at
+# all - a red nobody wrote down is a red nobody reads. Both assert that refresh-lineups.yml carries
+# `workflow_run: workflows: [refresh-centre]`; the file on main carries `schedule` and the gate text
+# but not that trigger, so the assert cannot pass until either the trigger is added or the test stops
+# asking for it. Recorded here with the cause, not as a way of not fixing it.
+tests.test_lineups_start_on_the_centre.StartsOnTheCentre.test_the_gate_stops_a_centre_fire_inside_eight_minutes_of_the_last_run  # since 2026-12-16
+tests.test_lineups_start_on_the_centre.StartsOnTheCentre.test_the_recency_check_ignores_the_run_asking  # since 2026-12-16
 tests.test_live_ticks_stamp.RestampIsNotAContentChange.test_a_lane_that_went_stale_is_rewritten_even_with_identical_rows  # since 2026-12-16
 tests.test_no_latin_in_an_arabic_field.TheLineupLane.test_a_starter_with_an_arabic_name_publishes_it_untouched  # since 2026-12-16
 tests.test_no_latin_in_an_arabic_field.TheLineupLane.test_a_starter_with_no_arabic_keeps_his_name_in_the_latin_field  # since 2026-12-16

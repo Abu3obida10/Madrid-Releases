@@ -7246,8 +7246,13 @@ def settle_round(rec, page=None):
                     'as_listed': listed}
             rec['round_source'] = page.get('page_source') or 'live'
     if cur:
-        rec['round_ar_provenance'] = prov or {'source': 'unrecorded', 'source_label': 'match_center.json',
-                                              'witness': 'none'}
+        # 2026-12-16 (parent 11:45 Cairo): a provenance the row already carries is never replaced. This line wrote
+        # {'source': 'unrecorded', 'witness': 'none'} whenever no page was passed, so a later pass with no page threw
+        # away the witness a fill had just written; round_witnessed then read no read_at_utc and the cell removed the
+        # round in the same cycle. Measured on origin/main 68eb9033: 23 rows carry round_ar_previous and a round_note
+        # saying the page states this one, with round_ar null and round_ar_provenance absent on all 23.
+        rec['round_ar_provenance'] = prov or rec.get('round_ar_provenance') or {
+            'source': 'unrecorded', 'source_label': 'match_center.json', 'witness': 'none'}
         rec.pop('round_ar_absent', None)
         return 'named'
     rec.pop('round_ar_provenance', None)

@@ -4568,6 +4568,18 @@ def annotate_goals_state(rows, page_keys=None):
             rec['scorers'] = _kept
             sc = rec['scorers']
             has_list = False
+        # 2026-12-16 (parent, 20:11 Cairo): a list that is on the row and adds up to the score is not an absence.
+        # The mark was written on a build where no source had the goals, and it outlived that reason: `الفتح ×
+        # الخلود` published three named goals (35', 71', 89') under a 1-2 and still carried `not_recorded`, with
+        # `goals_withheld.list_total: 0` beside a list of three. Measured on the served centre at 18:11Z: one of the
+        # three fixtures that finished that day. The mark belongs to a row without a list; when the list arrives
+        # whole, the mark and the withheld record go with the reason that wrote them.
+        if has_list and _want and _got == _want:
+            absent = dict(rec.get('absent') or {})
+            for _k in [k for k in absent if str(k).startswith('goals')]:
+                absent.pop(_k, None)
+            rec['absent'] = absent
+            rec.pop('goals_withheld', None)
         marked = any(str(k).startswith('goals') for k in (rec.get('absent') or {}))
         if marked:
             state = 'not_recorded'

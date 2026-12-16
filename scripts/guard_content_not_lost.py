@@ -309,10 +309,47 @@ def _write_allowed(allowed_here, rekeyed_here=()):
         pass
 
 
-def commit_allows_removal(message):
+def removal_allowance(message):
+    """{path: [key, ...]} from the commit message's `removed:` lines - and nothing wider than that.
+
+    Owner 2026-12-16 11:47 Cairo: `removed:` used to allow EVERY removal in the commit, so a line naming one file let
+    a commit drop content anywhere - the failure this guard exists for, reachable by typing one word. A line now has
+    to name the file and the keys: `removed: match_center.json round_ar stadium`. A line with no key, or a path this
+    commit does not touch, allows nothing at all.
+
+    For a text file the "key" is the line (or a prefix of it), which is what the comparison reports.
+    """
+    out = {}
     for line in (message or '').splitlines():
-        low = line.strip().lower()
-        if low.startswith(('remove:', 'removes:', 'removed:')):
+        low = line.strip()
+        for head in ('remove:', 'removes:', 'removed:'):
+            if low.lower().startswith(head):
+                rest = low[len(head):].strip()
+                parts = rest.split()
+                if len(parts) < 2:
+                    # a bare word allows nothing: naming no file, or no key in the file, is not a declaration
+                    continue
+                path = parts[0].strip('`\"\'')
+                # a path, not a word: without a dot or a slash the line names no file and allows nothing
+                if not ('.' in path or '/' in path):
+                    continue
+                keys = [p.strip('`\"\',') for p in parts[1:] if p.strip('`\"\',')]
+                if path and keys:
+                    out.setdefault(path, []).extend(keys)
+                break
+    return out
+
+
+def allowance_covers(path, missing_key, declared):
+    """Whether a declared key names this missing key in this path."""
+    key = str(missing_key)
+    for d in declared:
+        if key == d:
+            return True
+        # a JSON key is exact; a text line is long, so a declared prefix names it
+        if len(d) >= 8 and key.startswith(d):
+            return True
+        if len(d) >= 8 and d in key:
             return True
     return False
 
@@ -342,7 +379,7 @@ def main():
     message = a.message
     if message is None:
         message = git('log', '-1', '--format=%B').stdout
-    allowed = commit_allows_removal(message)
+    allowed = removal_allowance(message)
 
     # 2026-12-15 (parent 21:26 Cairo): a row that is inside the window - the match it describes is still a match on
     # a screen - is never a row that may leave. The finished check was the only proof a row could offer, so
@@ -423,6 +460,21 @@ def main():
                 res['inside_window'] = inside
             refused.append(res)
 
+    # A declared `removed:` line covers only the keys it names, in the file it names. Anything else still refuses.
+    if allowed and refused:
+        still = []
+        for res in refused:
+            declared = allowed.get(res['path']) or []
+            keep = [k for k in res['missing'] if not allowance_covers(res['path'], k, declared)]
+            if keep:
+                res = dict(res)
+                res['missing'] = keep
+                still.append(res)
+            else:
+                print('content guard: the commit message names %d removal(s) in %s, so those are allowed'
+                      % (len(res['missing']), res['path']))
+        refused = still
+
     if allowed_here:
         print('content guard: %d row(s) left a file because the row proves the fixture is over, which is not a loss:'
               % sum(len(x['rows']) for x in allowed_here))
@@ -457,8 +509,8 @@ def main():
         if len(res['missing']) > a.max_named:
             print('    ... and %d more' % (len(res['missing']) - a.max_named))
     if allowed:
-        print('content guard: the commit message says it removes them, so the removal is allowed')
-        return 0
+        print('content guard: the commit message declares removals in %s; anything it does not name is still refused'
+              % ', '.join(sorted(allowed)))
     if total <= NOT_ALLOWED_CEILING:
         named = [{'path': r['path'], 'keys': list(r['missing'])} for r in refused]
         print('content guard: %d key(s) may not leave, inside the ceiling of %d - the file publishes and the keys are '

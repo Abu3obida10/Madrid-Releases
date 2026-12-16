@@ -4,20 +4,20 @@
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
   "channels": 371,
-  "lines": 201,
-  "with_frequency": 149,
+  "lines": 250,
+  "with_frequency": 192,
   "app_only": 8,
   "terrestrial": 3,
   "in_our_data": 16,
-  "with_two_sources": 57,
+  "with_two_sources": 122,
   "lines_note": "recounted 2026-12-07 after three transponders with no source were removed (beIN 3 12245 V, beIN 5 and beIN 7 12188 H); 100 after Dubai Sport 2's 8.0W 11096 V line was added from the broadcaster's own page, the line Dubai Sport 1 already carried. 2 line(s) removed by the 2026-12-07 patch: beinsportsxtra1 Es'hail-2 26.0E 10810.0H 27500 2/3, thmanyah1 Arabsat Badr 8 26.0E 12016V 27500 3/4. The beinsportsxtra1 line was restored the same day on the owner's instruction (see that line's note), so 99 lines are published; the thmanyah1 removal stands.",
   "verified_in_round": 0,
   "verified_in_round_rule": "true only for status confirmed/broadcaster_confirmed with two or more independent sources and no unresolved conflict",
   "counts_note": "2026-12-11: +3 channels (saudisport1/2/3) read from KingOfSat 26E on 2026-12-11, status recorded, channel_ar left null because that source carries no Arabic name. channels 77->80, lines 111->114, with_frequency 60->63; names/name_keys 178->181 counts the three added spellings. 2026-12-12: +206 discovered rows, kind=discovered and platform=unknown, from the TV guide listing; they carry no line, no source_count and no verification, so lines/with_frequency/app_only/terrestrial are unchanged by them and `discovered` is counted on its own. channels 81 -> 287. 2026-12-13: recounted against the file itself - channels 287->288, with_frequency 68->68, discovered 206->207, with_two_sources 53->72, lines 121, app_only 8, terrestrial 6. The block had drifted: one discovered row was added without the count moving, and with_two_sources was never recounted after the 2026-12-07 line work. 2026-12-15: dazn2por given its one line (Hispasat 30W-5 30.0W 12398.8 H 27500, KingOfSat pos-30W read 2026-12-15T03:01:05Z), kind discovered->tv, source_count 0->1; discovered 199->198, tv 144->145, lines 197->198, with_frequency 145->146. The line carries the owner's reservation in its sources: the directory lists `DAZN 2 HD` with no country and 30.0W serves both Portugal and Spain, so the line is the transponder and not a claim about which feed it is. 2026-12-15 (re-cut on 4ea2ca5c0 after the hourly lane reverted the first apply): +3 channels, each with the page that proves its transponder - rtldeutschland (19.2E 10832.3 H 22000 2/3, directory lists `RTL HD`), skysportnews (19.2E 12305.2 H 27500 9/10, directory lists `Sky Sport News HD Germany`) and sporttv3 (30.0W 12360.3 H 27500 3/4, directory lists `Sport TV 3 HD`). `premiersports1uk` gained the explicit alias `Premier Sports 1` with `aliases_note` saying the link is inferred from the fixtures. `Solo Calcio` (card: 13.0E 11179) is NOT added: KingOfSat lists no such channel on any position read. channels 357->360, lines 198->201, with_frequency 146->149, tv 145->148.",
   "search_names_note": "2026-12-11: search_names on 22 channel rows carries the 38 spellings the audience types (SSC, الكأس, ثمانية, beIN, MBC Action) for channels the files name differently. It is a search aid on the row, not a second id: the channel_id is still the only identity.",
-  "discovered": 209,
+  "discovered": 167,
   "both": 3,
-  "tv": 148,
+  "tv": 190,
   "satellite": 0,
   "app": 8,
   "counts_derived": "every number in this block is computed from `channels` when the file is written (build_kingofsat_channels.recount); a key that could not be computed was removed",
@@ -759,12 +759,36 @@
   {
    "channel_id": "alkassone2",
    "channel_ar": "Al Kass One",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Arabsat Badr 8",
+     "position": "26.0E",
+     "frequency": 12246.3,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Badr 8 5 12246.3 V Alkass One (directory row \"Alkass One\", read 2026-12-16T11:03:17Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-26E",
+     "read_at_utc": "2026-12-16T11:03:17Z",
+     "country": "Qatar",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Clear",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -775,7 +799,8 @@
    "language": null,
    "merged_into": "alkassone",
    "merged_at": "2026-12-15",
-   "merged_reason": "same channel as alkassone: the English label `Al Kass One` and the Arabic row name one channel, and the two rows share name_key `alkassone`. Row kept and marked, nothing deleted; its satellites stay empty and no line is written to it after the merge."
+   "merged_reason": "same channel as alkassone: the English label `Al Kass One` and the Arabic row name one channel, and the two rows share name_key `alkassone`. Row kept and marked, nothing deleted; its satellites stay empty and no line is written to it after the merge.",
+   "freq_from_directory": true
   },
   {
    "channel_id": "alkassseven",
@@ -1056,7 +1081,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -1104,12 +1129,36 @@
   {
    "channel_id": "arenapremium1srb",
    "channel_ar": "Arena Premium 1 SRB",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11366.3,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 11366.3 V Arena Premium 1 (directory row \"Arena Premium 1\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Serbia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1117,7 +1166,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenapremium1srb",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenapremium2bih",
@@ -1140,12 +1190,36 @@
   {
    "channel_id": "arenapremium2srb",
    "channel_ar": "Arena Premium 2 SRB",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11429.3,
+     "polarity": "V",
+     "symbol_rate": 28330,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 23 11429.3 V Arena Premium 2 (directory row \"Arena Premium 2\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Serbia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1153,7 +1227,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenapremium2srb",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenapremium3bih",
@@ -1176,12 +1251,36 @@
   {
    "channel_id": "arenapremium3srb",
    "channel_ar": "Arena Premium 3 SRB",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 10721.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 10721.0 H Arena Premium 3 (directory row \"Arena Premium 3\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Serbia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1189,7 +1288,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenapremium3srb",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenapremium4bih",
@@ -1212,12 +1312,36 @@
   {
    "channel_id": "arenapremium4srb",
    "channel_ar": "Arena Premium 4 SRB",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11366.3,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 11366.3 V Arena Premium 4 HD (directory row \"Arena Premium 4 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Serbia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1225,7 +1349,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenapremium4srb",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenapremium5bih",
@@ -1248,12 +1373,36 @@
   {
    "channel_id": "arenapremium5srb",
    "channel_ar": "Arena Premium 5 SRB",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11429.3,
+     "polarity": "V",
+     "symbol_rate": 28330,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 23 11429.3 V Arena Premium 5 HD (directory row \"Arena Premium 5 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Serbia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1261,17 +1410,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenapremium5srb",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport10hrv",
    "channel_ar": "Arena Sport 10 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11366.3,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 11366.3 V Arena Sport 10 HD (directory row \"Arena Sport 10 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1279,7 +1453,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport10hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport1bih",
@@ -1311,7 +1486,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -1395,12 +1570,36 @@
   {
    "channel_id": "arenasport2hrv",
    "channel_ar": "Arena Sport 2 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11429.3,
+     "polarity": "V",
+     "symbol_rate": 28330,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 23 11429.3 V Arena Sport 2 HD (directory row \"Arena Sport 2 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1408,7 +1607,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport2hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport2srb",
@@ -1431,12 +1631,36 @@
   {
    "channel_id": "arenasport3hrv",
    "channel_ar": "Arena Sport 3 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 10721.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 10721.0 H Arena Sport 3 HD (directory row \"Arena Sport 3 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1444,7 +1668,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport3hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport3srb",
@@ -1467,12 +1692,36 @@
   {
    "channel_id": "arenasport4hrv",
    "channel_ar": "Arena Sport 4 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11366.3,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 11366.3 V Arena Sport 4 HD (directory row \"Arena Sport 4 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1480,7 +1729,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport4hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport4srb",
@@ -1503,12 +1753,36 @@
   {
    "channel_id": "arenasport5hrv",
    "channel_ar": "Arena Sport 5 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11429.3,
+     "polarity": "V",
+     "symbol_rate": 28330,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 23 11429.3 V Arena Sport 5 HD (directory row \"Arena Sport 5 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1516,17 +1790,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport5hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport6hrv",
    "channel_ar": "Arena Sport 6 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 10721.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 10721.0 H Arena Sport 6 HD (directory row \"Arena Sport 6 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1534,7 +1833,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport6hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport6srb",
@@ -1557,12 +1857,36 @@
   {
    "channel_id": "arenasport7hrv",
    "channel_ar": "Arena Sport 7 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11366.3,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 27 11366.3 V Arena Sport 7 HD (directory row \"Arena Sport 7 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1570,7 +1894,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport7hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport7srb",
@@ -1593,12 +1918,36 @@
   {
    "channel_id": "arenasport8hrv",
    "channel_ar": "Arena Sport 8 HRV",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11429.3,
+     "polarity": "V",
+     "symbol_rate": 28330,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 23 11429.3 V Arena Sport 8 HD (directory row \"Arena Sport 8 HD\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Croatia",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -1606,7 +1955,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "arenasport8hrv",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "arenasport8srb",
@@ -4122,7 +4472,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4163,7 +4513,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4202,7 +4552,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4260,7 +4610,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4303,7 +4653,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4388,12 +4738,36 @@
   {
    "channel_id": "dazn1ger",
    "channel_ar": "DAZN 1 GER",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hispasat 30W-5",
+     "position": "30.0W",
+     "frequency": 12398.8,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hispasat 30W-5 55 12398.8 H DAZN 1 HD (directory row \"DAZN 1 HD\", read 2026-12-16T11:03:23Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-30.0W",
+     "read_at_utc": "2026-12-16T11:03:23Z",
+     "country": null,
+     "country_unstated": true,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4401,7 +4775,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "dazn1ger",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "dazn1ita",
@@ -4449,12 +4824,36 @@
   {
    "channel_id": "dazn1por",
    "channel_ar": "DAZN 1 POR",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hispasat 30W-5",
+     "position": "30.0W",
+     "frequency": 12398.8,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hispasat 30W-5 55 12398.8 H DAZN 1 HD (directory row \"DAZN 1 HD\", read 2026-12-16T11:03:23Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-30.0W",
+     "read_at_utc": "2026-12-16T11:03:23Z",
+     "country": null,
+     "country_unstated": true,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4462,7 +4861,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "dazn1por",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "dazn1spa",
@@ -4485,12 +4885,36 @@
   {
    "channel_id": "dazn2ger",
    "channel_ar": "DAZN 2 GER",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hispasat 30W-5",
+     "position": "30.0W",
+     "frequency": 12398.8,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hispasat 30W-5 55 12398.8 H DAZN 2 HD (directory row \"DAZN 2 HD\", read 2026-12-16T11:03:23Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-30.0W",
+     "read_at_utc": "2026-12-16T11:03:23Z",
+     "country": null,
+     "country_unstated": true,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4498,7 +4922,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "dazn2ger",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "dazn2por",
@@ -4561,12 +4986,36 @@
   {
    "channel_id": "dazn3por",
    "channel_ar": "DAZN 3 POR",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hispasat 30W-5",
+     "position": "30.0W",
+     "frequency": 12398.8,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hispasat 30W-5 55 12398.8 H DAZN 3 (directory row \"DAZN 3\", read 2026-12-16T11:03:23Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-30.0W",
+     "read_at_utc": "2026-12-16T11:03:23Z",
+     "country": null,
+     "country_unstated": true,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4574,7 +5023,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "dazn3por",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "dazn3spa",
@@ -4597,12 +5047,36 @@
   {
    "channel_id": "dazn4por",
    "channel_ar": "DAZN 4 POR",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hispasat 30W-5",
+     "position": "30.0W",
+     "frequency": 12398.8,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hispasat 30W-5 55 12398.8 H DAZN 4 (directory row \"DAZN 4\", read 2026-12-16T11:03:23Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-30.0W",
+     "read_at_utc": "2026-12-16T11:03:23Z",
+     "country": null,
+     "country_unstated": true,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -4610,7 +5084,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "dazn4por",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "daznlaliga",
@@ -4642,7 +5117,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4681,7 +5156,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -4693,19 +5168,67 @@
   {
    "channel_id": "diemasport",
    "channel_ar": "Diema Sport",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 12666.5,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 16 12666.5 V Diema Sport HD (directory row \"Diema Sport HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Bulgaria",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    },
+    {
+     "satellite": "Hellas Sat 3",
+     "position": "39.0E",
+     "frequency": 12137.3,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": false,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hellas Sat 3 48 12137.3 V Diema Sport HD (directory row \"Diema Sport HD\", read 2026-12-16T11:03:24Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-39.0E",
+     "read_at_utc": "2026-12-16T11:03:24Z",
+     "country": "Bulgaria",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-16T00:13:09Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "diemasport"
+   "name_key": "diemasport",
+   "freq_from_directory": true
   },
   {
    "channel_id": "diemasport2",
@@ -4823,7 +5346,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -4862,7 +5385,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4901,7 +5424,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -4940,7 +5463,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -5171,7 +5694,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -5212,7 +5735,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -5253,7 +5776,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -5294,7 +5817,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -5333,7 +5856,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -5646,7 +6169,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -5881,19 +6404,44 @@
   {
    "channel_id": "italia1",
    "channel_ar": "Italia 1",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11431.6,
+     "polarity": "V",
+     "symbol_rate": 29900,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 17 11431.6 V Italia 1 HD (directory row \"Italia 1 HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Italy",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-15T05:02:01Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "italia1"
+   "name_key": "italia1",
+   "freq_from_directory": true
   },
   {
    "channel_id": "itv1",
@@ -6037,19 +6585,44 @@
   {
    "channel_id": "la1uhd",
    "channel_ar": "La 1 UHD",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Astra 1P",
+     "position": "19.2E",
+     "frequency": 10729.0,
+     "polarity": "V",
+     "symbol_rate": 23500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Astra 1P 11 10729.0 V La 1 UHD (directory row \"La 1 UHD\", read 2026-12-16T11:03:21Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-19.2E",
+     "read_at_utc": "2026-12-16T11:03:21Z",
+     "country": "Spain",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-15T05:02:01Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "la1uhd"
+   "name_key": "la1uhd",
+   "freq_from_directory": true
   },
   {
    "channel_id": "laligatvbar",
@@ -6081,7 +6654,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -6158,7 +6731,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -6244,7 +6817,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -6285,7 +6858,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -6297,12 +6870,36 @@
   {
    "channel_id": "match4",
    "channel_ar": "Match 4",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Thor 6",
+     "position": "0.8W",
+     "frequency": 11958.0,
+     "polarity": "V",
+     "symbol_rate": 28000,
+     "fec": "7/8",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Thor 6 36 11958.0 V Match4 (directory row \"Match4\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-0.8W",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Hungary",
+     "country_unstated": false,
+     "system": "DVB-S",
+     "encryption": "ConaxCryptoworksIrdeto 2Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -6310,7 +6907,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "match4",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "matchfutbol1",
@@ -6434,7 +7032,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -6493,7 +7091,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -6930,7 +7528,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -7017,12 +7615,36 @@
   {
    "channel_id": "novasport2cz",
    "channel_ar": "Nova Sport 2 CZ",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Thor 6",
+     "position": "0.8W",
+     "frequency": 12379.6,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Thor 6 22 12379.6 V Nova Sport 2 HD (directory row \"Nova Sport 2 HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-0.8W",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Czech republic",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "ConaxCryptoworksIrdeto 2Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7030,7 +7652,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasport2cz",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "novasport3cz",
@@ -7089,12 +7712,36 @@
   {
    "channel_id": "novasport6cz",
    "channel_ar": "Nova Sport 6 CZ",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Thor 6",
+     "position": "0.8W",
+     "frequency": 12379.6,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Thor 6 22 12379.6 V Nova Sport 6 (directory row \"Nova Sport 6\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-0.8W",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Czech republic",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7102,7 +7749,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasport6cz",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "novasportbul",
@@ -7169,7 +7817,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -7199,12 +7847,36 @@
   {
    "channel_id": "novasports4",
    "channel_ar": "Nova Sports 4",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 12168.3,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 28 12168.3 H NovaSports 4 (directory row \"NovaSports 4\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Greece",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7212,17 +7884,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasports4",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "novasports5",
    "channel_ar": "Nova Sports 5",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11804.2,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 23 11804.2 V Novasports 5 HD (directory row \"Novasports 5 HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Greece",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7230,17 +7927,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasports5",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "novasports6",
    "channel_ar": "Nova Sports 6",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11804.2,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 23 11804.2 V Novasports 6 HD (directory row \"Novasports 6 HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Greece",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7248,17 +7970,42 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasports6",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "novasportspremierleague",
    "channel_ar": "Nova Sports Premier League",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11804.2,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 23 11804.2 V Novasports Premier League (directory row \"Novasports Premier League\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Greece",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7266,7 +8013,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasportspremierleague",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "novasportsprime",
@@ -7314,12 +8062,36 @@
   {
    "channel_id": "novasportsstart",
    "channel_ar": "Nova Sports Start",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11804.2,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 23 11804.2 V Novasports Start HD (directory row \"Novasports Start HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Greece",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -7327,7 +8099,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "novasportsstart",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "nwsport1",
@@ -7413,7 +8186,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -7759,7 +8532,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-14T03:03:13Z",
@@ -7770,36 +8543,86 @@
   {
    "channel_id": "polsatsport3",
    "channel_ar": "Polsat Sport 3",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13G",
+     "position": "13.0E",
+     "frequency": 12283.6,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13G 14 12283.6 H Polsat Sport 3 (directory row \"Polsat Sport 3\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Poland",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-16T00:13:09Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "polsatsport3"
+   "name_key": "polsatsport3",
+   "freq_from_directory": true
   },
   {
    "channel_id": "polsatsportextra1",
    "channel_ar": "Polsat Sport Extra 1",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13G",
+     "position": "13.0E",
+     "frequency": 12264.2,
+     "polarity": "V",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13G 25 12264.2 V Polsat Sport Extra 1 (directory row \"Polsat Sport Extra 1\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Poland",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-15T05:02:01Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "polsatsportextra1"
+   "name_key": "polsatsportextra1",
+   "freq_from_directory": true
   },
   {
    "channel_id": "polsatsportpremium2",
@@ -7831,7 +8654,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -7946,7 +8769,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -8005,7 +8828,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8044,7 +8867,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8083,7 +8906,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8687,7 +9510,7 @@
      ]
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8728,7 +9551,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -8767,7 +9590,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8806,7 +9629,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8845,7 +9668,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8884,7 +9707,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8923,7 +9746,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -8962,7 +9785,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -9001,7 +9824,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -9031,12 +9854,59 @@
   {
    "channel_id": "skysportmixita",
    "channel_ar": "Sky Sport Mix ITA",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Astra 1P",
+     "position": "19.2E",
+     "frequency": 11759.1,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "9/10",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Astra 1P 12 11759.1 H Sky Sport Mix HD (directory row \"Sky Sport Mix HD\", read 2026-12-16T11:03:21Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-19.2E",
+     "read_at_utc": "2026-12-16T11:03:21Z",
+     "country": "Italy",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    },
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 12072.6,
+     "polarity": "V",
+     "symbol_rate": 29900,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": false,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 15 12072.6 V Sky Sport Mix (directory row \"Sky Sport Mix\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Italy",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -9044,7 +9914,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "skysportmixita",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "skysportnews",
@@ -9111,7 +9982,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -9259,7 +10130,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -9397,12 +10268,36 @@
   {
    "channel_id": "sport2hdhun",
    "channel_ar": "Sport 2 HD HUN",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Thor 7",
+     "position": "0.8W",
+     "frequency": 12149.8,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Thor 7 24 12149.8 V Sport 2 HD (directory row \"Sport 2 HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-0.8W",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": null,
+     "country_unstated": true,
+     "system": "DVB-S2",
+     "encryption": "ConaxCryptoworksIrdeto 2Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -9410,7 +10305,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "sport2hdhun",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "sport3amos",
@@ -9468,12 +10364,36 @@
   {
    "channel_id": "sportdigitalfussball",
    "channel_ar": "Sportdigital Fussball",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Astra 1P",
+     "position": "19.2E",
+     "frequency": 11185.5,
+     "polarity": "V",
+     "symbol_rate": 22000,
+     "fec": "2/3",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Astra 1P 6 11185.5 V Sport Digital Fussball HD (directory row \"Sport Digital Fussball HD\", read 2026-12-16T11:03:21Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-19.2E",
+     "read_at_utc": "2026-12-16T11:03:21Z",
+     "country": "Germany",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2MarlinNagravision 3Viaccess 5.0VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -9481,7 +10401,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "sportdigitalfussball",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "sportitaliahd",
@@ -9617,7 +10538,54 @@
    "aliases_ar": [
     "Sport TV 1 (Å TV 1)"
    ],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hispasat 30W-5",
+     "position": "30.0W",
+     "frequency": 12360.3,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hispasat 30W-5 63 12360.3 H Sport TV 1 HD (directory row \"Sport TV 1 HD\", read 2026-12-16T11:03:23Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-30.0W",
+     "read_at_utc": "2026-12-16T11:03:23Z",
+     "country": "Portugal",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    },
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 11231.3,
+     "polarity": "V",
+     "symbol_rate": 42000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": false,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 26 11231.3 V Sport TV 1 (directory row \"Sport TV 1\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": null,
+     "country_unstated": true,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 1,
    "name_key": "sporttv1",
    "added": {
@@ -9626,7 +10594,8 @@
    },
    "line_absent": {
     "why": "الخط اللي كان على الصف ده ناقص الشكل: مصدره الليستة بتقول القمر والموقع والتردد والاستقطاب ومعدل الرمز، ومفيش فيها FEC ولا system ولا تشفير، والملف ده بينشر خط كامل بس. ومصدر الخط الكامل الوحيد — directory جوه pipeline/kingofsat_channels.json — مفيش فيه مدخل للقناة دي."
-   }
+   },
+   "freq_from_directory": true
   },
   {
    "channel_id": "sporttv1tv1",
@@ -9661,12 +10630,36 @@
   {
    "channel_id": "sporttv2",
    "channel_ar": "Sport TV 2",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hispasat 30W-5",
+     "position": "30.0W",
+     "frequency": 12360.3,
+     "polarity": "H",
+     "symbol_rate": 27500,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hispasat 30W-5 63 12360.3 H Sport TV 2 HD (directory row \"Sport TV 2 HD\", read 2026-12-16T11:03:23Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-30.0W",
+     "read_at_utc": "2026-12-16T11:03:23Z",
+     "country": "Portugal",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Nagravision 3",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -9677,7 +10670,8 @@
    "language": null,
    "line_absent": {
     "why": "الخط اللي كان على الصف ده ناقص الشكل: مصدره الليستة بتقول القمر والموقع والتردد والاستقطاب ومعدل الرمز، ومفيش فيها FEC ولا system ولا تشفير، والملف ده بينشر خط كامل بس. ومصدر الخط الكامل الوحيد — directory جوه pipeline/kingofsat_channels.json — مفيش فيه مدخل للقناة دي."
-   }
+   },
+   "freq_from_directory": true
   },
   {
    "channel_id": "sporttv2atv2",
@@ -9734,7 +10728,7 @@
      "source_count": 2
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "name_key": "sporttv3",
    "language": null
   },
@@ -9768,7 +10762,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -9807,7 +10801,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -9846,7 +10840,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -9885,7 +10879,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -10112,7 +11106,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -10124,29 +11118,101 @@
   {
    "channel_id": "supersport1",
    "channel_ar": "Super Sport 1",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hellas Sat 4",
+     "position": "39.0E",
+     "frequency": 10930.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hellas Sat 4 35 10930.0 H SuperSport HD-1 (directory row \"SuperSport HD-1\", read 2026-12-16T11:03:24Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-39.0E",
+     "read_at_utc": "2026-12-16T11:03:24Z",
+     "country": "Albania",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    },
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 10845.5,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": false,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 21 10845.5 H SuperSport HD-1 (directory row \"SuperSport HD-1\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Albania",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-16T00:13:09Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "supersport1"
+   "name_key": "supersport1",
+   "freq_from_directory": true
   },
   {
    "channel_id": "supersport2",
    "channel_ar": "Super Sport 2",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 10845.5,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 21 10845.5 H SuperSport HD-2 (directory row \"SuperSport HD-2\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Albania",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -10154,17 +11220,65 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "supersport2",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "supersport3",
    "channel_ar": "Super Sport 3",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hellas Sat 4",
+     "position": "39.0E",
+     "frequency": 10930.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hellas Sat 4 35 10930.0 H SuperSport HD-3 (directory row \"SuperSport HD-3\", read 2026-12-16T11:03:24Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-39.0E",
+     "read_at_utc": "2026-12-16T11:03:24Z",
+     "country": "Albania",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    },
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 10845.5,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": false,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 21 10845.5 H SuperSport HD-3 (directory row \"SuperSport HD-3\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Albania",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -10172,17 +11286,65 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "supersport3",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "supersport4",
    "channel_ar": "Super Sport 4",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hellas Sat 4",
+     "position": "39.0E",
+     "frequency": 10930.0,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hellas Sat 4 35 10930.0 H SuperSport HD-4 (directory row \"SuperSport HD-4\", read 2026-12-16T11:03:24Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-39.0E",
+     "read_at_utc": "2026-12-16T11:03:24Z",
+     "country": "Albania",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    },
+    {
+     "satellite": "Eutelsat 16D",
+     "position": "16.0E",
+     "frequency": 10845.5,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "3/5",
+     "status": "recorded",
+     "primary_line": false,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Eutelsat 16D 21 10845.5 H SuperSport HD-4 (directory row \"SuperSport HD-4\", read 2026-12-16T11:03:25Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-16.0E",
+     "read_at_utc": "2026-12-16T11:03:25Z",
+     "country": "Albania",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Conax",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -10190,7 +11352,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "supersport4",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "supersport5",
@@ -11094,7 +12257,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11133,7 +12296,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11172,7 +12335,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11231,7 +12394,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11270,7 +12433,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11282,19 +12445,44 @@
   {
    "channel_id": "trtspor",
    "channel_ar": "TRT Spor",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Türksat 4A",
+     "position": "42.0E",
+     "frequency": 11794.4,
+     "polarity": "V",
+     "symbol_rate": 30000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Türksat 4A 7 11794.4 V TRT Spor HD (directory row \"TRT Spor HD\", read 2026-12-16T11:03:20Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-42E",
+     "read_at_utc": "2026-12-16T11:03:20Z",
+     "country": "Turkey",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Clear",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-15T05:02:01Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "trtspor"
+   "name_key": "trtspor",
+   "freq_from_directory": true
   },
   {
    "channel_id": "truepremierfootball3",
@@ -11398,7 +12586,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11437,7 +12625,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -11467,12 +12655,36 @@
   {
    "channel_id": "tv4sportkanalen",
    "channel_ar": "TV 4 Sportkanalen",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Thor 6",
+     "position": "0.8W",
+     "frequency": 10778.3,
+     "polarity": "H",
+     "symbol_rate": 25000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Thor 6 7 10778.3 H TV4 Sportkanalen HD (directory row \"TV4 Sportkanalen HD\", read 2026-12-16T11:03:22Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-0.8W",
+     "read_at_utc": "2026-12-16T11:03:22Z",
+     "country": "Sweden",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "ConaxNagravision 3VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
@@ -11480,7 +12692,8 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "tv4sportkanalen",
-   "language": null
+   "language": null,
+   "freq_from_directory": true
   },
   {
    "channel_id": "tv5monde",
@@ -11512,7 +12725,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11586,7 +12799,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11715,7 +12928,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11772,7 +12985,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-12T14:10:43Z",
@@ -11829,7 +13042,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -11868,7 +13081,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -11907,7 +13120,7 @@
      "source_count": 1
     }
    ],
-   "source_count": 1,
+   "source_count": 2,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-13T03:35:51Z",
@@ -12392,7 +13605,7 @@
   "applied_at": "2026-12-14T11:44:55Z",
   "channels": []
  },
- "built_from_sha": "e06ad9eaf7e17f7915aba648f462dab600024973",
+ "built_from_sha": "7c1a1bc67ccddc71a75e9c28d6c2cbca6ee7dbfb",
  "rows_added": [
   {
    "channel_id": "beinsportsxtra4",
@@ -13017,7 +14230,7 @@
   "منصهشاشا": "shasha",
   "يوتيوبالاتحادالبحريني": "youtube-itihad"
  },
- "last_read_at": "2026-12-16T07:03:28Z",
+ "last_read_at": "2026-12-16T11:03:27Z",
  "counts_note": "2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 6->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it.",
  "sat_review": {
   "reviewed_at": "2026-12-13T03:35:51Z",
@@ -13093,11 +14306,11 @@
   "patch_id": "arabic_names_and_duplicate_lines_20261214",
   "entries": 127
  },
- "generated_at": "2026-12-16T07:03:30Z",
+ "generated_at": "2026-12-16T11:03:31Z",
  "card_lines": {
   "skipped": "card_stale",
-  "card_read_at": "2026-12-15T21:53:25.625Z",
-  "age_hours": 9.17,
+  "card_read_at": "2026-12-16T09:54:44.735Z",
+  "age_hours": 1.15,
   "max_age_h": 1.0
  },
  "frequency_lines_dropped_log": [
@@ -13180,10 +14393,730 @@
    "dropped_read_at_reason": null,
    "reason": "status: broadcaster_confirmed beats confirmed",
    "decided_at_utc": "2026-12-14T16:00:10Z"
+  },
+  {
+   "channel_id": "arenapremium1srb",
+   "channel_ar": "Arena Premium 1 SRB",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11366.3,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 11366.3 V Arena Premium 1 (directory row \"Arena Premium 1\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11595.5,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 24 11595.5 V Arena Premium 1 (directory row \"Arena Premium 1\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenapremium1srb",
+   "channel_ar": "Arena Premium 1 SRB",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11366.3,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 11366.3 V Arena Premium 1 (directory row \"Arena Premium 1\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11678.5,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 18 11678.5 V Arena Premium 1 (directory row \"Arena Premium 1\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenapremium2srb",
+   "channel_ar": "Arena Premium 2 SRB",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11429.3,
+    "polarity": "V",
+    "symbol_rate": 28330,
+    "fec": "3/5",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 23 11429.3 V Arena Premium 2 (directory row \"Arena Premium 2\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11595.5,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 24 11595.5 V Arena Premium 2 (directory row \"Arena Premium 2\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenapremium3srb",
+   "channel_ar": "Arena Premium 3 SRB",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 10721.0,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 10721.0 H Arena Premium 3 (directory row \"Arena Premium 3\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11231.3,
+    "polarity": "V",
+    "symbol_rate": 42000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 26 11231.3 V Arena Premium 3 (directory row \"Arena Premium 3\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenapremium4srb",
+   "channel_ar": "Arena Premium 4 SRB",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11366.3,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 11366.3 V Arena Premium 4 HD (directory row \"Arena Premium 4 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11471.0,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 22 11471.0 H Arena Premium 4 HD (directory row \"Arena Premium 4 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenapremium5srb",
+   "channel_ar": "Arena Premium 5 SRB",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11429.3,
+    "polarity": "V",
+    "symbol_rate": 28330,
+    "fec": "3/5",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 23 11429.3 V Arena Premium 5 HD (directory row \"Arena Premium 5 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11554.0,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 18 11554.0 H Arena Premium 5 HD (directory row \"Arena Premium 5 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenasport10hrv",
+   "channel_ar": "Arena Sport 10 HRV",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11366.3,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 11366.3 V Arena Sport 10 HD (directory row \"Arena Sport 10 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11637.0,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 21 11637.0 H Arena Sport 10 HD (directory row \"Arena Sport 10 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenasport2hrv",
+   "channel_ar": "Arena Sport 2 HRV",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11429.3,
+    "polarity": "V",
+    "symbol_rate": 28330,
+    "fec": "3/5",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 23 11429.3 V Arena Sport 2 HD (directory row \"Arena Sport 2 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11554.0,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 30 11554.0 V Arena Sport 2 HD (directory row \"Arena Sport 2 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenasport3hrv",
+   "channel_ar": "Arena Sport 3 HRV",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 10721.0,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 10721.0 H Arena Sport 3 HD (directory row \"Arena Sport 3 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11512.5,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 21 11512.5 H Arena Sport 3 HD (directory row \"Arena Sport 3 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenasport4hrv",
+   "channel_ar": "Arena Sport 4 HRV",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11366.3,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 11366.3 V Arena Sport 4 HD (directory row \"Arena Sport 4 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11554.0,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 30 11554.0 V Arena Sport 4 HD (directory row \"Arena Sport 4 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenasport6hrv",
+   "channel_ar": "Arena Sport 6 HRV",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 10721.0,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 27 10721.0 H Arena Sport 6 HD (directory row \"Arena Sport 6 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11554.0,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 30 11554.0 V Arena Sport 6 HD (directory row \"Arena Sport 6 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "arenasport8hrv",
+   "channel_ar": "Arena Sport 8 HRV",
+   "position": "16.0E",
+   "kept": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11429.3,
+    "polarity": "V",
+    "symbol_rate": 28330,
+    "fec": "3/5",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 23 11429.3 V Arena Sport 8 HD (directory row \"Arena Sport 8 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Eutelsat 16D",
+    "position": "16.0E",
+    "frequency": 11554.0,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Eutelsat 16D 30 11554.0 V Arena Sport 8 HD (directory row \"Arena Sport 8 HD\", read 2026-12-16T11:03:25Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:25",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "diemasport",
+   "channel_ar": "Diema Sport",
+   "position": "39.0E",
+   "kept": {
+    "satellite": "Hellas Sat 3",
+    "position": "39.0E",
+    "frequency": 12137.3,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Hellas Sat 3 48 12137.3 V Diema Sport HD (directory row \"Diema Sport HD\", read 2026-12-16T11:03:24Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Hellas Sat 3",
+    "position": "39.0E",
+    "frequency": 12156.3,
+    "polarity": "H",
+    "symbol_rate": 30000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Hellas Sat 3 27 12156.3 H Diema Sport HD (directory row \"Diema Sport HD\", read 2026-12-16T11:03:24Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:24",
+   "dropped_read_at_reason": null,
+   "reason": "same status, same weight: the first line on the position is kept",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "la1uhd",
+   "channel_ar": "La 1 UHD",
+   "position": "19.2E",
+   "kept": {
+    "satellite": "Astra 1P",
+    "position": "19.2E",
+    "frequency": 10729.0,
+    "polarity": "V",
+    "symbol_rate": 23500,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Astra 1P 11 10729.0 V La 1 UHD (directory row \"La 1 UHD\", read 2026-12-16T11:03:21Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Astra 1P",
+    "position": "19.2E",
+    "frequency": 11038.0,
+    "polarity": "V",
+    "symbol_rate": 22000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Astra 1P 14 11038.0 V La 1 (directory row \"La 1\", read 2026-12-16T11:03:21Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:21",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "match4",
+   "channel_ar": "Match 4",
+   "position": "0.8W",
+   "kept": {
+    "satellite": "Thor 6",
+    "position": "0.8W",
+    "frequency": 11958.0,
+    "polarity": "V",
+    "symbol_rate": 28000,
+    "fec": "7/8",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Thor 6 36 11958.0 V Match4 (directory row \"Match4\", read 2026-12-16T11:03:22Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Thor 5",
+    "position": "0.8W",
+    "frequency": 12130.4,
+    "polarity": "H",
+    "symbol_rate": 28000,
+    "fec": "7/8",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Thor 5 14 12130.4 H Match4 (directory row \"Match4\", read 2026-12-16T11:03:22Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:22",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "match4",
+   "channel_ar": "Match 4",
+   "position": "0.8W",
+   "kept": {
+    "satellite": "Thor 6",
+    "position": "0.8W",
+    "frequency": 11958.0,
+    "polarity": "V",
+    "symbol_rate": 28000,
+    "fec": "7/8",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Thor 6 36 11958.0 V Match4 (directory row \"Match4\", read 2026-12-16T11:03:22Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Thor 5",
+    "position": "0.8W",
+    "frequency": 12188.2,
+    "polarity": "V",
+    "symbol_rate": 28000,
+    "fec": "7/8",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Thor 5 13 12188.2 V Match4 HD (directory row \"Match4 HD\", read 2026-12-16T11:03:22Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:22",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "trtspor",
+   "channel_ar": "TRT Spor",
+   "position": "42.0E",
+   "kept": {
+    "satellite": "Türksat 4A",
+    "position": "42.0E",
+    "frequency": 11794.4,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Türksat 4A 7 11794.4 V TRT Spor HD (directory row \"TRT Spor HD\", read 2026-12-16T11:03:20Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Türksat 4A",
+    "position": "42.0E",
+    "frequency": 12092.3,
+    "polarity": "H",
+    "symbol_rate": 27500,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Türksat 4A 21 12092.3 H TRT Spor (directory row \"TRT Spor\", read 2026-12-16T11:03:20Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:20",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
+  },
+  {
+   "channel_id": "trtspor",
+   "channel_ar": "TRT Spor",
+   "position": "42.0E",
+   "kept": {
+    "satellite": "Türksat 4A",
+    "position": "42.0E",
+    "frequency": 11794.4,
+    "polarity": "V",
+    "symbol_rate": 30000,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Türksat 4A 7 11794.4 V TRT Spor HD (directory row \"TRT Spor HD\", read 2026-12-16T11:03:20Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Türksat 4A",
+    "position": "42.0E",
+    "frequency": 12226.4,
+    "polarity": "V",
+    "symbol_rate": 27500,
+    "fec": "3/4",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Türksat 4A 10 12226.4 V TRT Spor HD (directory row \"TRT Spor HD\", read 2026-12-16T11:03:20Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-16T11:03:20",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-16T11:03:28Z"
   }
  ],
- "updated": "2026-12-16T07:03:30Z",
- "updated_at": "2026-12-16T07:03:30Z",
- "content_updated_at": "2026-12-16T07:03:30Z",
- "generated_utc": "2026-12-16T07:03:30Z"
+ "updated": "2026-12-16T11:03:31Z",
+ "updated_at": "2026-12-16T11:03:31Z",
+ "content_updated_at": "2026-12-16T11:03:31Z",
+ "generated_utc": "2026-12-16T11:03:31Z"
 }

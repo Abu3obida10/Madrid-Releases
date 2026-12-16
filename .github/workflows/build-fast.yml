@@ -171,6 +171,9 @@ jobs:
         id: boot
         run: |
           cd src
+          # The frame this step draws is stamped with the tree it came from; without this the
+          # stamp read "tree unknown" while every other frame step named its tree.
+          export TREE_SHA=$(git rev-parse HEAD)
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*BootSmokeTest' \
             -PardaVersionCode=$ARDA_VERSION_CODE \

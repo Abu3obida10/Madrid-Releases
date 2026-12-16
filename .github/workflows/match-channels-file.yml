@@ -205,8 +205,23 @@ jobs:
         # honest outcome for both facts. The refusal stays fatal everywhere else it runs.
         run: |
           python3 scripts/stamp_feed_freshness.py || echo "::warning::the freshness marker did not move (see above); the file this run built is still published"
-      - name: State, commit, push
+      - name: A file whose mandatory step failed is not published
         if: steps.gate.outputs.fresh == 'yes'
+        # 2026-12-16 (parent 22:00 EET): run 49878999098 recorded `channel_merge` exit 1 at 19:27:23Z, and the push
+        # step committed the file it built anyway; `check_lane_steps.py` failed the run after the push, so the red
+        # run was a report about a file already on main. This step puts the committed bytes back before the commit,
+        # so a file a failed mandatory step built never reaches the push. Only the named file is withheld: a layer
+        # whose own step succeeded still goes out. The failure record stays in data/lane_steps and the run is still
+        # red after the push - this step does not hide the failure, it stops it from publishing.
+        run: |
+          python3 scripts/withhold_a_file_a_failed_step_built.py --file match_channels.json --steps channel_merge \
+            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      - name: State, commit, push
+        # 2026-12-16 (parent 22:20 EET): a custom `if` replaces the implicit success(), so this step used to
+        # run after a failed step as long as the gate was fresh - which is how a file built by a failed step
+        # reached the push. success() is explicit now: if the withholding step could not put the committed
+        # bytes back, nothing is pushed, and the independent outputs wait with it.
+        if: success() && steps.gate.outputs.fresh == 'yes'
         run: |
           # 2026-12-11 (parent 14:00Z): make_state.py is gone from this lane, and state.json with it. Every lane
           # rewrites state.json, so committing it here guaranteed a rebase conflict on a moving main: run

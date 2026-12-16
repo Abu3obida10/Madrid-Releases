@@ -1903,6 +1903,29 @@ def kickoff_date(match_key):
         return None
 
 
+def platform_entry_list(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
+    """The same entries `platform_value` counts, named: (match_key, channel, platform).
+
+    Owner 2026-12-16 19:20 (parent): the guard refused on `comparable 63` against `floor 75` while its own row audit
+    printed `0 lost`, and neither number could be turned into a name - a refusal nobody can act on. `platform_value`
+    counts broadcast entries; `platforms_not_carried` compares value sets per match. Two units, one word. This is the
+    count with its entries, so the refusal can print what it counted on each side.
+    """
+    out = []
+    for r in (rows or []):
+        if since is not None:
+            _d = kickoff_date(r.get('match_key'))
+            if _d is None or _d < since:
+                continue
+        for b in (r.get('broadcasts') or []):
+            if not b.get('platform') or (b.get('channel_kind') or '') in kinds_without_one:
+                continue
+            if placeholder_values.not_a_placeholder(b.get('platform')) is None:
+                continue
+            out.append((r.get('match_key'), b.get('channel') or b.get('channel_id') or '', b.get('platform')))
+    return out
+
+
 def platform_value(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
     """Broadcasts that carry a platform, over the rows that can carry one.
 
@@ -2834,6 +2857,19 @@ def main():
     doc['not_carried_this_run'] = _not_carried
     floor = None if prev_value is None else prev_value - _dropped - _left_value - _not_carried['count']
     comparable = platform_value(file_rows, since=_window_start)
+    # Owner 2026-12-16 19:20 (parent): name the entries on both sides. A refusal that cannot print what it counted
+    # leaves the reader to guess whether a value moved or vanished, and today that guess held the file 7.5 hours.
+    _prev_entries = platform_entry_list(all_rows, since=_window_start)
+    _now_entries = platform_entry_list(file_rows, since=_window_start)
+    _prev_set, _now_set = set(_prev_entries), set(_now_entries)
+    _gone = [x for x in _prev_entries if x not in _now_set]
+    _new = [x for x in _now_entries if x not in _prev_set]
+    print('platform entries: %d before, %d now, %d no longer counted, %d new'
+          % (len(_prev_entries), len(_now_entries), len(_gone), len(_new)))
+    for mk, ch, plat in _gone[:40]:
+        print('  NO LONGER COUNTED %s channel=%s platform=%s' % (mk, ch or '-', plat))
+    for mk, ch, plat in _new[:40]:
+        print('  NEW %s channel=%s platform=%s' % (mk, ch or '-', plat))
     print('platform (the guard\'s basis, measured before the write): entries %d value %d null %d '
           '(value floor %s: %s on the file this run replaces, less %d the rules dropped, %d on fixtures that '
           'left the centre and %d not carried this run; this run %d on the same basis, terrestrial rows excluded)'

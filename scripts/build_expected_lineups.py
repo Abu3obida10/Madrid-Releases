@@ -116,7 +116,11 @@ def partial_count(how):
 # one such row froze the served file for 5.9 hours. The numbers are the centre quarantine's, two rows and six hours:
 # past either the row is left as this cycle built it and the guard refuses the build, so a source that is wrong
 # everywhere still stops the lane.
-CARRY_MAX_ROWS = 2
+# Owner 2026-12-16 (parent 16:50 Cairo): the row cap was an absolute 2 on a file of 131 fixtures - 2 of 131 is
+# nothing and 2 of 3 is the whole file, so the number said nothing about what it was protecting. What it protects is
+# that a cycle where the reads mostly failed cannot republish a mostly-old file as if it were fresh, and that is a
+# SHARE of the rows that were eligible to be carried. The age cap stays the real limit on one row's staleness.
+CARRY_MAX_SHARE = 0.25
 CARRY_MAX_HOURS = 6
 CARRY_AR = 'التشكيلة من قراءة أقدم · اتشيك %s (القاهرة) · تعذرت قراءتها هذه الدورة'
 # 2026-12-12 (parent): `one_side` was the one state that carried no sentence, so a fixture the app draws with one
@@ -127,7 +131,7 @@ CARRY_AR = 'التشكيلة من قراءة أقدم · اتشيك %s (القا
 ONE_SIDE_AR = ('جهة واحدة نزلت والجهة التانية لسه: الصفحة نشرت تشكيلة فريق واحد فقط، '
                'والتانية تتقرا لما تنزل')
 # what this cycle carried, so the run can say it and the budget is counted over one build
-CARRY = {'rows': []}
+CARRY = {'rows': [], 'fixtures': 0, 'eligible': 0, 'refused_share': 0, 'refused_age': 0}
 def page_cache(gid):
     """The cached game page for one game id."""
     return os.path.join(b365.CACHE, 'game_%s.json' % gid)
@@ -977,14 +981,20 @@ def carry_from_prev(base, prev_row, prev_doc, now):
     sides = [s for s in ('home', 'away') if (prev_row.get(s) or {}).get('starters')]
     if not sides:
         return 0
+    CARRY['eligible'] += 1
     read_at = b365.parse_iso(prev_row.get('checked_at'))
     if read_at is None or (now - read_at) > dt.timedelta(hours=CARRY_MAX_HOURS):
-        print('::warning::lineups carry refused: %s was read %s, past the %d-hour budget; the row stays as built'
-              % (base.get('match_key'), prev_row.get('checked_at'), CARRY_MAX_HOURS))
+        CARRY['refused_age'] += 1
         return 0
-    if len(CARRY['rows']) >= CARRY_MAX_ROWS:
-        print('::warning::lineups carry refused: %s would be row %d, past the %d-row budget; the row stays as built'
-              % (base.get('match_key'), len(CARRY['rows']) + 1, CARRY_MAX_ROWS))
+    # Owner 2026-12-16 (parent 16:50 Cairo): "carried <= 25% من المباريات اللي عندها XI". The denominator is the
+    # fixtures this build writes, which is the smallest denominator the rule can mean, so the cap is a strict upper
+    # bound on the share the parent asked for.
+    # A build of fewer than four fixtures carries NOTHING, by design: int(0.25 * 3) is 0, and one carried row of
+    # three is the whole document wearing an older read's clothes. Written here because it is a deliberate zero and
+    # not an arithmetic accident - the summary line prints "cap 0 rows" on such a build, and a reader who sees that
+    # should find this sentence, not work it out.
+    if len(CARRY['rows']) >= int(CARRY_MAX_SHARE * CARRY['fixtures']):
+        CARRY['refused_share'] += 1
         return 0
     cause = base.get('state')
     for s in sides:
@@ -995,8 +1005,6 @@ def carry_from_prev(base, prev_row, prev_doc, now):
     base['carry_cause'] = cause
     base['reason_ar'] = CARRY_AR % read_at.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M')
     CARRY['rows'].append(base.get('match_key'))
-    print('::warning::lineups carry: %s shows the XI read at %s (%s); %d of %d rows used'
-          % (base.get('match_key'), prev_row.get('checked_at'), cause, len(CARRY['rows']), CARRY_MAX_ROWS))
     return len(sides)
 
 
@@ -1356,6 +1364,9 @@ def main():
         if -listing_ttl.BACK_HOURS * 3600 <= _d <= listing_ttl.AHEAD_HOURS * 3600:
             near_days.add(cairo_day(_r.get('kickoff_utc')))
     for row in centre.get('matches') or []:
+        # the denominator the carry share is taken over: every fixture this build writes a row for, counted as it
+        # walks them. A cap whose denominator arrives after the cap has to be applied cannot be applied at all.
+        CARRY['fixtures'] += 1
         t = b365.parse_iso(row.get('kickoff_utc'))
         action = window_action(t, now, a.past_hours, a.keep_hours, a.days)
         if action == 'skip':
@@ -1386,7 +1397,7 @@ def main():
             # published nothing at all about a match the reader can open. Measured on the file of 2026-12-10T22:33Z:
             # 2026-12-10|14:45|ys:205687|ys:550433 (Saudi, finished 3-1) had no row because it entered the centre
             # after its kickoff. It is read now, inside the same keep window that would have carried it.
-            print('::warning::lineups late row: %s kicked off %s with no published row; reading it'
+            print('::error::lineups late row: %s kicked off %s with no published row; reading it'
                   % (key, row.get('kickoff_utc')))
         day = cairo_day(row.get('kickoff_utc'))
         if day not in days:
@@ -1535,9 +1546,15 @@ def main():
     # the row structure a screen draws, from the same `line`: after attach_lines, so the two can never disagree
     _with_rows, _without_rows = attach_rows(fixtures)
     print('rows: %d sides with rows, %d sides with an eleven and none' % (_with_rows, _without_rows))
-    if CARRY['rows']:
-        print('::warning::lineups carried %d row(s) from the published file: %s (budget %d rows / %d hours)'
-              % (len(CARRY['rows']), ', '.join(CARRY['rows']), CARRY_MAX_ROWS, CARRY_MAX_HOURS))
+    # One line, not one per row: eight warnings a build is how a red run stops being read. Owner 2026-12-16
+    # (parent 16:50 Cairo): "الـ8 دول بيدرّبوا الناس على تجاهل الأحمر".
+    if CARRY['eligible'] and (CARRY['rows'] or CARRY['refused_share'] or CARRY['refused_age']):
+        print('::warning::lineups carry: carried %d of %d eligible; %d stayed as built (cap %d rows = %.0f%% of %d '
+              'fixtures, %dh age)%s'
+              % (len(CARRY['rows']), CARRY['eligible'],
+                 CARRY['refused_share'] + CARRY['refused_age'],
+                 int(CARRY_MAX_SHARE * CARRY['fixtures']), CARRY_MAX_SHARE * 100, CARRY['fixtures'], CARRY_MAX_HOURS,
+                 (': ' + ', '.join(CARRY['rows'])) if CARRY['rows'] else ''))
     waiting_counts = mark_waiting(fixtures, now, measured_competitions())
     for _f in fixtures:
         if str(_f.get('competition_ar') or '').strip() in zero_yield:

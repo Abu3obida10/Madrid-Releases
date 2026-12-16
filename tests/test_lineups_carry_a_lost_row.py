@@ -57,10 +57,13 @@ PREV_DOC = {'generated_at': '2026-12-10T04:51:00Z'}
 class CarryALostRow(unittest.TestCase):
 
     def setUp(self):
-        B.CARRY['rows'] = []
+        self._carry = dict(B.CARRY)
+        # eight fixtures in the build, so the 25% share cap allows two rows - the same two the old absolute cap did
+        B.CARRY.update({'rows': [], 'fixtures': 8, 'eligible': 0, 'refused_share': 0, 'refused_age': 0})
 
     def tearDown(self):
-        B.CARRY['rows'] = []
+        B.CARRY.clear()
+        B.CARRY.update(self._carry)
 
     def test_a_row_this_cycle_could_not_read_keeps_the_published_xi(self):
         base = built_row()
@@ -124,11 +127,49 @@ class CarryALostRow(unittest.TestCase):
         self.assertEqual(B.carry_from_prev(base, {}, PREV_DOC, NOW), 0)
 
 
-class TheBudgetIsTheCentreQuarantineS(unittest.TestCase):
+class TheBudgetIsAShareOfTheFile(unittest.TestCase):
+    """Owner 2026-12-16 (parent 16:50 Cairo): the cap is a share, not a count.
+
+    An absolute 2 on a file of 131 fixtures said nothing: 2 of 131 is nothing, 2 of 3 is the whole file. The share is
+    taken over the fixtures the build writes, and the age cap stays the real limit on one row.
+    """
+
+    def setUp(self):
+        self._carry = dict(B.CARRY)
+        B.CARRY.update({'rows': [], 'fixtures': 0, 'eligible': 0, 'refused_share': 0, 'refused_age': 0})
+
+    def tearDown(self):
+        B.CARRY.clear()
+        B.CARRY.update(self._carry)
 
     def test_the_numbers(self):
-        self.assertEqual(B.CARRY_MAX_ROWS, 2)
+        self.assertEqual(B.CARRY_MAX_SHARE, 0.25)
         self.assertEqual(B.CARRY_MAX_HOURS, 6)
+
+    def test_a_build_of_four_fixtures_carries_at_most_one_row(self):
+        # 25% of 4 is one row; 25% of 3 is zero, so a three-fixture build carries nothing and says it refused
+        B.CARRY['fixtures'] = 4
+        self.assertEqual(B.carry_from_prev(built_row(), prev_row(), PREV_DOC, NOW), 2)
+        B.CARRY['fixtures'] = 3
+        B.CARRY['rows'] = []
+        self.assertEqual(B.carry_from_prev(built_row('k2'), prev_row('k2'), PREV_DOC, NOW), 0)
+        self.assertEqual(B.CARRY['refused_share'], 1)
+
+    def test_the_cap_grows_with_the_file(self):
+        B.CARRY['fixtures'] = 40          # cap 10
+        carried = 0
+        for i in range(12):
+            if B.carry_from_prev(built_row('k%d' % i), prev_row('k%d' % i), PREV_DOC, NOW):
+                carried += 1
+        self.assertEqual(carried, 10)
+        self.assertEqual(B.CARRY['refused_share'], 2)
+
+    def test_an_old_row_is_refused_by_the_age_and_counted_once(self):
+        B.CARRY['fixtures'] = 40
+        old = prev_row()
+        old['checked_at'] = '2026-12-09T00:00:00Z'
+        self.assertEqual(B.carry_from_prev(built_row(), old, PREV_DOC, NOW), 0)
+        self.assertEqual(B.CARRY['refused_age'], 1)
 
 
 if __name__ == '__main__':

@@ -338,33 +338,47 @@ MERGES = {
 
 
 def apply_merges(new):
-    """Point a duplicate row at the row that owns the channel, and give the owner the duplicate's names."""
+    """Merge a duplicate row into the row that owns the channel, using the registry's own fold rule.
+
+    Owner 2026-12-16 12:05 Cairo. The first version left the duplicate row in `channels` and copied its names onto
+    the survivor's alias list, so one key was claimed by two rows and `tests.test_channel_names_one_key` refused every
+    write - "keys two rows claim: 1", refresh-channels-frequencies n125 step 4, exit 2. One channel is one row: the
+    duplicate gets `duplicate_of`, and fold_a_second_spelling_into_its_channel.fold takes it out, folds the spellings
+    that do not collide onto the survivor's aliases, and rebuilds `name_index` with the rule's own index. The same
+    rule, one implementation.
+    """
     byid = {c.get('channel_id'): c for c in new.get('channels') or []}
-    done = []
+    marked = []
     for cid, spec in MERGES.items():
         row, target = byid.get(cid), byid.get(spec['into'])
         if row is None or target is None:
             print('merge skipped: %s -> %s (%s missing)' % (cid, spec['into'], 'row' if row is None else 'target'))
             continue
-        row['merged_into'] = spec['into']
+        row['duplicate_of'] = spec['into']
         row['merged_reason'] = spec['why']
-        # the duplicate's own line is the same transponder; keeping it would count the channel twice
-        row['satellites'] = []
-        aliases = target.setdefault('aliases_ar', [])
-        for a in spec['aliases']:
-            if a not in aliases:
-                aliases.append(a)
-        done.append(cid)
-        # the count moves down by one line, and a reader who sees 149 -> 148 must be told why in the same block
-        note = ('2026-12-16: %s merged into %s (same transponder, one channel under two spellings). One duplicate '
-                'line was removed, so lines and with_frequency each fall by one - the channel is still covered on '
-                '%s, this is not a coverage loss.' % (cid, spec['into'], spec['into']))
+        marked.append(cid)
+    if not marked:
+        return []
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import fold_a_second_spelling_into_its_channel as foldmod  # noqa: PLC0415 - one fold rule
+    folded, folds = foldmod.fold(new)
+    # fold() mutates the document it is given and returns it, so the write-back is only for a build that changes that
+    if folded is not new:
+        new.clear()
+        new.update(folded)
+    if folds:
         counts = new.setdefault('counts', {})
-        counts['merged_note'] = ((counts.get('merged_note') or '') + ' ' + note).strip()
-        row['merged_line_counted_once'] = True
-    if done:
-        print('merged into a single row: %s' % ', '.join(done))
-    return done
+        for f in folds:
+            note = ('2026-12-16: %s merged into %s (same transponder, one channel under two spellings). Its row is '
+                    'gone and its spellings are aliases on %s, so one key is claimed once; the line it carried was '
+                    'the same transponder, so lines and with_frequency each fall by one and the channel stays '
+                    'covered on %s.' % (f['folded'], f['into'], f['into'], f['into']))
+            counts['merged_note'] = ((counts.get('merged_note') or '') + ' ' + note).strip()
+        # the row that left the list, named where a reader can find it a year from now
+        new['merged_rows'] = [{'row': f['folded'], 'into': f['into'], 'aliases_added': f['aliases_added'],
+                               'why': MERGES.get(f['folded'], {}).get('why')} for f in folds]
+        print('merged into a single row: %s' % ', '.join(f['folded'] for f in folds))
+    return [f['folded'] for f in folds]
 
 
 def carry_merged_into(ours, new):

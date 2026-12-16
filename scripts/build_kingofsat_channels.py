@@ -36,7 +36,17 @@ OUT = os.path.join(ROOT, 'pipeline', 'kingofsat_channels.json')
 FREQ = os.path.join(ROOT, 'channels_frequencies.json')
 OPERATOR = os.path.join(ROOT, 'data', 'operator_confirmations.json')
 
-POSITIONS = ('26E', '7W', '8W', '42E')
+# 2026-12-16 (parent): four positions out of the thirteen this registry tracks left 209 discovered channels with
+# no line at all, and the four we did read only ever confirmed two of them. The other nine positions were never
+# asked, so "the directory does not carry it" was a statement about our reading, not about the source. All twelve
+# positions that have a page are read now; 7.3W is not in the list because KingOfSat publishes no page for it and
+# the same physical position is already read as 7.0W (POS_ALIAS below says so). A position that fails is printed
+# and skipped - it never removes the rows the other positions returned.
+POSITIONS = ('26E', '7W', '8W', '42E', '19.2E', '13.0E', '0.8W', '30.0W', '39.0E', '16.0E', '25.5E',
+             '52.5E', '4W')
+# 4W is in the list on purpose although it answers with no channel rows: the page exists and carries Dror 1 only
+# (asked 2026-12-16T07:55:12Z, 0 rows), so the three Amos channels stay `unknown` with that read behind them.
+# Asking and finding nothing is a fact; not asking is a gap.
 URL = 'https://en.kingofsat.net/pos-%s'
 UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/120.0 Safari/537.36')
@@ -659,6 +669,22 @@ def main(argv=None):
         print('card lines: %s' % json.dumps(_card.apply(new), ensure_ascii=False))
     except Exception as _card_exc:  # noqa: BLE001 - a card that cannot be read never stops the directory write
         print('card lines skipped: %s' % _card_exc)
+    # 2026-12-16 (parent): `confirmed()` checks a line that exists and never creates one, so reading all thirteen
+    # positions changed nothing on its own - the build gained 0 lines while the directory grew from 2486 rows to 7913.
+    # A channel the directory names at a position we read, and that carries no line at all, gets its first line here,
+    # with the page and the read instant on it. A channel whose id names a country the row does not is refused and
+    # the refusal is printed; a row with no country is accepted and says `country_unstated`.
+    try:
+        import merge_directory_lines as _dirline  # noqa: PLC0415 - the one place this rule lives
+        _dir = _dirline.apply(new, side)
+        print('directory lines: %s' % json.dumps({k: _dir[k] for k in ('channels_gaining_a_line', 'refused_total')},
+                                                 ensure_ascii=False))
+        for _g in _dir['gained']:
+            print('  line from the directory: %s %s' % (_g['channel_id'], _g['lines']))
+        for _r in _dir['refused']:
+            print('  refused: %s (%s)' % (_r['channel_id'], _r['why']))
+    except Exception as _dir_exc:  # noqa: BLE001 - a merge that fails must not stop the directory write
+        print('directory lines skipped: %s' % _dir_exc)
     # 2026-12-14 (parent 17:48): one line per (channel, satellite). A second line on a DIFFERENT satellite is a
     # real fact and stays (43 channels carry those); a second line on the SAME satellite drew one channel twice on
     # the phone. The weaker line is not deleted silently - it goes to frequency_lines_dropped_log with its value,

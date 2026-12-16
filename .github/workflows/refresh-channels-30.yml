@@ -52,6 +52,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Run clock
+        # 2026-12-16 (parent): the freshness guard (`scripts/check_lane_steps.py`) measures its input from the
+        # instant this run STARTED, not from the instant it finished. Without this line the guard falls back to
+        # now and says so in its log, because it cannot then tell how old its input was when it was handed to it.
+        run: echo "RUN_STARTED_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - name: Unit tests
         # Owner 2026-12-15 11:31 Cairo (parent): `test_channel_id_registry` read `match_channels.json` from the tree
         # BEFORE this run built it, so a name carrying two disagreeing ids kept the lane red, the lane never

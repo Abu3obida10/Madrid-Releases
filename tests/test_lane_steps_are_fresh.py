@@ -127,6 +127,66 @@ class ThePublishingLaneRecordsItsOwnSteps(unittest.TestCase):
         self.assertLess(text.index('git push origin HEAD:main'), guard_at)
         self.assertIn('if: always()', text[guard_at - 400:guard_at])
 
+class TheAgeIsMeasuredFromTheStartOfTheRun(unittest.TestCase):
+    """2026-12-16 (parent): a run that spends 24 minutes reading is not late because 24 minutes passed.
+
+    Run 49709788145 started 03:24:59Z against match_channels.json stamped 02:34:32Z - 50 minutes, inside the limit -
+    and was refused at 03:49:19Z for the same file, now 1.25 hours old, that had not moved while the lane worked.
+    """
+
+    def _run(self, started, file_hours_ago, records_hours_ago=0.0, max_hours=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, records_hours_ago)
+            argv = [tmp, '--channels-file', _file(tmp, file_hours_ago)]
+            if max_hours is not None:
+                argv += ['--max-stale-hours', str(max_hours)]
+            was = os.environ.get('RUN_STARTED_UTC')
+            os.environ['RUN_STARTED_UTC'] = started
+            try:
+                return guard.main(argv)
+            finally:
+                if was is None:
+                    os.environ.pop('RUN_STARTED_UTC', None)
+                else:
+                    os.environ['RUN_STARTED_UTC'] = was
+
+    def _run_without_the_variable(self, file_hours_ago, max_hours):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, 0.0)
+            was = os.environ.pop('RUN_STARTED_UTC', None)
+            try:
+                return guard.main([tmp, '--channels-file', _file(tmp, file_hours_ago),
+                                   '--max-stale-hours', str(max_hours)])
+            finally:
+                if was is not None:
+                    os.environ['RUN_STARTED_UTC'] = was
+
+    def test_the_instant_is_the_run_start_and_not_the_run_end(self):
+        # Run 49709788145: the file was 50 minutes old when the run started, and 1.25 hours old when it finished.
+        self.assertEqual(0, self._run(_stamp(0.0), 0.83))                       # read at the start: inside 1.68 h
+        self.assertEqual(1, self._run_without_the_variable(1.25, 1.0))          # read at the end, flat hour: refused
+
+    def test_the_limit_is_the_lanes_own_shape(self):
+        expected = (guard.CYCLE_MINUTES + guard.RUN_MINUTES_MEASURED + guard.MARGIN_MINUTES) / 60.0
+        self.assertAlmostEqual(expected, guard.MAX_STALE_HOURS, places=6)
+        self.assertGreater(guard.MAX_STALE_HOURS, 1.0)
+
+    def test_a_lane_that_stops_is_still_caught(self):
+        # Two cycles with no new write is past the limit even measured from the start.
+        self.assertEqual(1, self._run(_stamp(0.0), 2.5))
+
+    def test_a_run_without_the_variable_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, 0.0)
+            was = os.environ.pop('RUN_STARTED_UTC', None)
+            try:
+                self.assertEqual(0, guard.main([tmp, '--channels-file', _file(tmp)]))
+            finally:
+                if was is not None:
+                    os.environ['RUN_STARTED_UTC'] = was
+        self.assertIsNone(guard.run_started())
+
+
 
 if __name__ == '__main__':
     unittest.main()

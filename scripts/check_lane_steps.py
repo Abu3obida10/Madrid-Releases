@@ -30,8 +30,26 @@ EXPECTED_STEPS = ('forward_walk', 'refresh_channels', 'merge_channel_fill', 'bui
 # 2026-12-11 (parent 18:07): six records read `ok: true` with a `ran_at` of 09:17-09:20Z while the lane that
 # publishes match_channels.json went on publishing all day. A guard on `ok` passes that: every one of the six said
 # fine, and every one of them was seven hours old. The number that catches it is age, not status, so it is printed
-# on every run and it fails the run when it passes an hour.
-MAX_STALE_HOURS = 1.0
+# on every run and it fails the run when it passes the limit.
+#
+# 2026-12-16 (parent): the flat hour was a guard that stopped itself. It measured the input's age at the END of the
+# run, and the run spends its own duration inside that age: the lane takes 24-26 minutes and the dispatcher enters
+# it every ~60, so a file written by the previous run was already at the limit by the time this one looked at it.
+# Run 49709788145 started 03:24:59Z against a file stamped 02:34:32Z (50 minutes old, under the limit) and was
+# refused at 03:49:19Z, 1.25 hours later, for a file that had not moved while the lane was working on it.
+# Two changes, and both are needed:
+#   1. the age is measured from the instant the run STARTED (`RUN_STARTED_UTC`), not from the instant it finished -
+#      a lane is answerable for the input it was handed, not for the clock it spent reading it;
+#   2. the limit is the lane's own shape rather than a round number: one dispatch cycle, plus one measured run,
+#      plus a margin for the queue. A round number is what broke, so the arithmetic is written down here.
+CYCLE_MINUTES = 60          # madrid-centre-dispatch enters this lane hourly (see refresh-channels-30.yml header)
+# The LONGEST completed run of the last 20, not the average - a guard built on the average falls over the first
+# slow run and lands back in the same loop. Measured 2026-12-16 from the workflow's own runs: the twenty completed
+# runs span 24.4 minutes at the median and 45.1 at the top (run 49652883311, failure); 46 is that maximum, rounded
+# up. Re-measure it when the lane's shape changes, and keep taking the top of the range.
+RUN_MINUTES_MEASURED = 46
+MARGIN_MINUTES = 15         # queue between dispatch and the runner starting the job
+MAX_STALE_HOURS = (CYCLE_MINUTES + RUN_MINUTES_MEASURED + MARGIN_MINUTES) / 60.0
 
 
 def _when(stamp):
@@ -127,6 +145,15 @@ def failures(directory=None):
     return bad, seen
 
 
+def run_started():
+    """When this run began, from the clock the workflow writes into `RUN_STARTED_UTC`.
+
+    None when the variable is absent or unreadable - and then the caller falls back to now and SAYS so, because a
+    guard that measures from the wrong instant without saying which one is the same defect one level up.
+    """
+    return _when(os.environ.get('RUN_STARTED_UTC'))
+
+
 def main(argv):
     directory, channels_file, max_hours = None, None, MAX_STALE_HOURS
     rest = list(argv)
@@ -142,9 +169,17 @@ def main(argv):
             channels_file = rest.pop(0)
         elif not arg.startswith('-') and directory is None:
             directory = arg
+    # The instant every age in this run is measured from, and where it came from.
+    started = run_started()
+    measured_from = started or datetime.datetime.now(datetime.timezone.utc)
     bad, seen = failures(directory)
-    steps = staleness(directory)
-    published = file_staleness(channels_file)
+    steps = staleness(directory, now=measured_from)
+    published = file_staleness(channels_file, now=measured_from)
+    print('lane_steps_limit_hours %.2f (%d cycle + %d run + %d margin), measured from %s (%s)'
+          % (max_hours, CYCLE_MINUTES, RUN_MINUTES_MEASURED, MARGIN_MINUTES,
+             measured_from.strftime('%Y-%m-%dT%H:%M:%SZ'),
+             'RUN_STARTED_UTC' if started else 'now: RUN_STARTED_UTC is not set, so this run cannot tell how old '
+                                              'its input was when it started'))
     where = directory or os.path.join(ROOT, 'data', 'lane_steps')
     print('lane_steps_stale_hours %s (newest record: %s at %s, %d stamped record(s)%s)'
           % ('none' if steps['hours'] is None else steps['hours'], steps['newest_step'] or 'none',

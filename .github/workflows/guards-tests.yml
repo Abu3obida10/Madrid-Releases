@@ -119,14 +119,19 @@ jobs:
       - name: the books the frames read
         run: |
           set -euo pipefail
-          mkdir -p /downloads
+          # /downloads at the filesystem root needs root to create: `mkdir -p /downloads`
+          # as the runner user is a permission error, and run 49787036713 failed here
+          # before a single book was fetched.
+          sudo mkdir -p /downloads
+          sudo chown "$(id -u):$(id -g)" /downloads
           missing=""
           for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
                    channels_frequencies.json news.json live_ticks.json; do
             if curl -sSfL --retry 3 --max-time 180 -o "/downloads/$f" \
-                 "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f"; then
+                 "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f" 2>/tmp/curl.err; then
               echo "got $f ($(stat -c%s "/downloads/$f") B)"
             else
+              echo "curl said: $(cat /tmp/curl.err 2>/dev/null || true)"
               missing="$missing $f"
             fi
           done

@@ -6715,6 +6715,37 @@ def load_venue_referee_365_pages():
     return out
 
 
+SCORE_SWEEP_READS = os.path.join(ROOT, 'data', 'score_sweep_reads.json')
+
+
+def load_score_sweep_pages():
+    """match_key -> the page a finished-score sweep read stated, with the moment it was read.
+
+    The record is written by scripts/sweep_finished_scores.py, which spends the last two slots of the cycle on
+    finished rows that carry no read stamp of their own and never edits the centre. This is the lane that owns
+    match_center.json applying it, through `name_the_page_a_lane_score_was_read_from` - the one function that writes
+    `score_read_at_utc` - and only when the page states the same score the row already publishes. A read that does not
+    agree with the row proves nothing about the row, so it writes nothing.
+    """
+    try:
+        with open(SCORE_SWEEP_READS, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for key, r in (doc.get('reads') or {}).items():
+        if not isinstance(r, dict) or not key:
+            continue
+        gid = r.get('game_365_id')
+        at = r.get('read_at_utc')
+        if not gid or not at:
+            continue
+        page = {'page_id': str(gid), 'source_url': r.get('source_url') or (GAME_365_URL % gid),
+                'read_at_utc': at, 'score_home': r.get('score_home'), 'score_away': r.get('score_away')}
+        out[str(key)] = {k: v for k, v in page.items() if v not in (None, '')}
+    return out
+
+
 def name_the_page_a_lane_score_was_read_from(rec, page):
     """score_read_url on a row whose number the 365scores game page states as well.
 
@@ -8802,11 +8833,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     vr_rows = load_venue_ref()
     ys_rows = load_ys_ref()
     v365_rows = load_venue_referee_365_pages()
+    sweep_rows = load_score_sweep_pages()
     sb_rows = load_score_backfill()
     venue_filled = [0]
     ys_ref_filled = [0]
     v365_counts = [0, 0, 0, 0]
     score_proof = [0]
+    sweep_stamped = [0]
     score_filled = [0]
     goals_absent = [0]
 
@@ -8832,6 +8865,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
             if k and k in v365_rows:
                 return v365_rows[k]
+        return None
+
+    def sweep_of(rec):
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            if k and k in sweep_rows:
+                return sweep_rows[k]
         return None
 
     def tick_for(rec):
@@ -8898,6 +8937,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             v365_counts[1] += _r365
             v365_counts[2] += _l365
             v365_counts[3] += 1
+        # the sweeper's two reads a cycle: the stamp lands on the row that was read, which is the number the owner
+        # measures. Nothing else in this file writes score_read_at_utc for a finished row.
+        _sw = sweep_of(rec)
+        if _sw and name_the_page_a_lane_score_was_read_from(rec, _sw):
+            sweep_stamped[0] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
@@ -8968,6 +9012,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             v365_counts[1] += _r365
             v365_counts[2] += _l365
             v365_counts[3] += 1
+        # the sweeper's two reads a cycle: the stamp lands on the row that was read, which is the number the owner
+        # measures. Nothing else in this file writes score_read_at_utc for a finished row.
+        _sw = sweep_of(rec)
+        if _sw and name_the_page_a_lane_score_was_read_from(rec, _sw):
+            sweep_stamped[0] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
@@ -9159,6 +9208,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     print('365scores game page: read for %d row(s) · stadium filled %d · referee filled %d · latin-only name kept on the row %d'
           ' · score proved by the same page %d' % (v365_counts[3], v365_counts[0], v365_counts[1], v365_counts[2],
                                                   score_proof[0]))
+    _sw_rows = sum(1 for rec in out if str(rec.get('status') or '').lower() == 'finished'
+                   and str(rec.get('score_read_at_utc') or '').strip())
+    print('finished score sweep: stamped %d row(s) from the sweep record · finished rows carrying a read stamp %d'
+          % (sweep_stamped[0], _sw_rows))
     # and the name the row says was built by rule comes off, after the settle above has finished reading the field
     _gen_ref = sum(drop_generated_referee(rec) for rec in out)
     if _gen_ref:

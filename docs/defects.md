@@ -326,6 +326,7 @@ because the count claims coverage that was never exercised. Not fixed - the fix 
 can build (a throwaway git repository, which both tests already construct for themselves) or the two tests moving to
 the fixture the gate does provide.
 
+
 ## A field named for "a match is live now" that can be five minutes old
 
 Recorded 2026-12-15 (parent 14:21 Cairo). `in_play` on `/debug` is computed in the worker's `tick`:
@@ -459,3 +460,39 @@ Two fixes came out of it, both in `build-launcher-apk.yml`:
 This is the fourth case of one pattern on this day: a gate that reports success about something it did not measure.
 The others are the suite step that could not fail the run, the baseline that was committed with the wrong number, and
 `names_applied_at` written only in the mode nobody calls.
+
+## A field named "read" carrying the moment the row was written
+
+Recorded 2026-12-15 (parent 14:52 Cairo). Third instance of one defect class, and the first one found by reading the
+served file rather than the code.
+
+`published_state.shape_row` built `reads.score` out of the row's own `read_at_utc` and `source_url`
+(`scripts/published_state.py:640-645`, before this entry):
+
+    reads = {}
+    url = row.get('source_url')
+    read_at = row.get('read_at_utc')
+    if url and parse_instant(read_at):
+        reads['score'] = source('unknown', url, read_at)
+
+Measured on `match_center.json` generated 2026-12-15T11:34:47Z, over the 410 finished rows: 234 carry a score and no
+`score_read_at_utc`; 233 of those 234 carry a `reads.score.read_at_utc` **equal to their own `read_at_utc` to the
+second**, reader `unknown`. 163 of them carry `2026-12-15T11:32:26Z`, which is that run's build stamp, so a reader that
+trusts the field calls a row nobody has read since 2026-12-05 fresh.
+
+The three instances are the same shape: a clock that says when something was *written or served* standing in a field
+that a reader takes to say when the data was *read*.
+
+| field | what it actually measured | where it was fixed |
+|---|---|---|
+| `served_at_utc` on `live_ticks.json` | the instant the copy was handed out, on a document rebuilt per request | the freshness gate reads `source_read_utc` (PR #10) |
+| `read_at_utc` on a centre row | the moment the build wrote the row | not a read clock: 267 of 410 finished rows share one value to the second, so nothing may be ordered or measured by it |
+| `reads.score.read_at_utc` | `read_at_utc`, copied into a field named for a read | `shape_row` fills it from `score_read_at_utc`/`score_read_url`, and a row nothing read carries `reads: {}` (PR #13) |
+
+Fixed in PR #13. The consequence for anything that counts reads: `reads{}` is now empty on every row no read has
+touched, which is the honest state and a visible one, where the old entry was a false claim that made 234 rows look
+read.
+
+The rule this leaves: a field named for a read is filled by the read, and a build clock is never allowed to fill it,
+however close the two moments happen to be.
+

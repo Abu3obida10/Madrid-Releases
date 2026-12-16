@@ -25,7 +25,17 @@ concurrency:
   # must never be cut mid-write". A sweep that gave 33 workflows `true` (bdc2c60c1c86) read the value and not the
   # decision. A lane that publishes one file atomically may cancel a superseded run; a lane cut mid-write leaves a
   # half-written file on the screen, which is worse than a queue.
-  cancel-in-progress: false
+  # Owner 2026-12-16 17:00 (parent), overriding the 2026-12-10 decision above: "a superseded run must be cut, not
+  # queued". Measured before the change: 23 runs queued across the repo, 5 of them live-lane-mirror, the oldest
+  # queued since 2026-12-07T19:27:55Z (nine days), and the worker's own dispatch_quiet says "no successful dispatch
+  # for 3632s" while it retries and is refused. A queued run holds its group and `false` makes every later run wait
+  # behind it, so one run that never starts stops the lane for as long as it sits there. `cancel-in-progress: true`
+  # cancels the pending runs in this group when a new one enters, and the group stays bound to the lane, not to the
+  # ref: a ref-bound group gives every branch its own queue and the problem comes back.
+  # The 2026-12-10 reason was "never cut mid-write". This lane writes its files at the end of a run and pushes them
+  # in one commit, so the run that is cut has published nothing; the run that replaces it builds the same state from
+  # a fresher read. A queue that never drains publishes nothing at all.
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:

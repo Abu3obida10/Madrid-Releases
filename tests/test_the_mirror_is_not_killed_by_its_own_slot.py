@@ -39,7 +39,20 @@ def test_the_job_ceiling_is_above_the_longest_run():
     )
 
 
-def test_a_running_mirror_is_never_cancelled_by_a_newer_one():
+def test_a_superseded_mirror_run_is_cut_and_the_newest_one_runs():
+    """Owner 2026-12-16 17:00 (parent), reversing the 2026-12-10 rule this file used to assert.
+
+    Measured before the change: 23 runs queued across the repo, 5 of them live-lane-mirror, the oldest queued since
+    2026-12-07T19:27:55Z - nine days - while the worker's own dispatch_quiet said "no successful dispatch for 3632s"
+    and the lane produced no run at all for 20 minutes. A queued run holds its group, and `false` makes every later
+    run wait behind it, so one run that never starts stops the lane for as long as it sits.
+
+    The old reason was "a lane cut mid-write leaves a half-written match_live.json". This lane writes its files at the
+    end of the run and pushes them in one commit, so a cut run has published nothing; the run that replaces it builds
+    the same state from a fresher read. A queue that never drains publishes nothing at all.
+    """
     text = source()
     block = text.split('\nconcurrency:', 1)[1].split('\npermissions:', 1)[0]
-    assert 'cancel-in-progress: false' in block, 'a lane cut mid-write leaves a half-written match_live.json'
+    assert 'cancel-in-progress: true' in block, (
+        'a superseded run is queued instead of cut, and a queued run holds the group for every later one')
+    assert 'group: live-mirror' in block, 'the group must stay bound to the lane, not to the ref'

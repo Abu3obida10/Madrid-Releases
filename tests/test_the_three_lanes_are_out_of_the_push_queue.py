@@ -31,7 +31,12 @@ def test_each_lane_keeps_its_own_workflow_level_group():
         text = source(name)
         head = text.split('\njobs:', 1)[0]
         assert re.search(r'^concurrency:', head, re.M), '%s lost the group that stops it overlapping itself' % name
-        assert 'cancel-in-progress: false' in head, '%s may now cancel its own run mid-write' % name
+        # Owner 2026-12-16 17:00 (parent): live-lane-mirror is cut when a newer run enters its group, because a
+        # queued run held it for 20 minutes and 5 of its runs had been queued since 2026-12-07. The other lanes keep
+        # `false`: they are not the lane that publishes a whole file from a fresh read and pushes it in one commit.
+        want = 'true' if name == 'live-lane-mirror' else 'false'
+        assert 'cancel-in-progress: %s' % want in head, (
+            '%s should carry cancel-in-progress: %s' % (name, want))
 
 
 def test_the_rest_of_the_lanes_are_still_in_the_queue():

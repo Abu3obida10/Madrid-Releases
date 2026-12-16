@@ -25,7 +25,12 @@ ROOT = os.path.dirname(HERE)
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 ELGOAL = os.path.join(ROOT, 'pipeline', 'elgoal_weekly.json')
 
-MAX_HOURS = 3.0          # the lane runs every 30 minutes; three hours is six missed cycles, not a slow run
+sys.path.insert(0, HERE)
+import lane_cadence  # noqa: E402 - the lane's cadence decides the limit; one place, one number
+
+# 2026-12-16 (parent 12:43 Cairo): this said 3.0 while assert_content_age allowed the same file 6 - two numbers
+# for one file. Both now come from the lane's cadence: 30 minutes x 2 cycles = one hour.
+MAX_HOURS = lane_cadence.limit_h('refresh-channels-30')
 ELGOAL_MAX_HOURS = 6.0   # the table is updated hourly and read every centre build
 
 

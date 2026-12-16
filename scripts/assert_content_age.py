@@ -35,6 +35,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import lane_cadence  # noqa: E402 - one place for a lane's cadence and the limit that follows from it
 
 # Every file this lane's layer reads a NUMBER or a CHANNEL from, with the clock that file is allowed to run on.
 # The feed is the tightest because it describes the next 48 hours; the registry and the centre move when a fixture
@@ -45,11 +47,15 @@ DEFAULT_MANIFEST = [
      'schema': 'channels-freq-feed/2'},
     {'file': 'match_center.json', 'key': 'updated_at', 'max_age_h': 6, 'schema': None},
     # 2026-12-16 (parent): الحارس بيقيس ساعة القراية مش ختم الكتابة — `last_read_at` = أقصى قراية في الصفوف.
-    {'file': 'match_channels.json', 'key': 'last_read_at', 'max_age_h': 6, 'schema': None},
+    # 2026-12-16 (parent 12:43 Cairo): the limit is the lane's cadence, not a number typed here. This lane runs
+    # every 30 minutes, so an hour is two missed cycles; six hours let twelve pass while the record said fresh.
+    {'file': 'match_channels.json', 'key': 'last_read_at', 'max_age_h': lane_cadence.limit_h('refresh-channels-30'),
+     'schema': None},
     # 2026-12-14 (parent 06:36 EET): the lane that writes this file is hourly, so 24 h let 24 failed cycles pass as
     # fresh. Three hours is three missed cycles - late enough not to cry over one lost push, early enough that a
     # stopped lane is a red light the same morning.
-    {'file': 'channels_frequencies.json', 'key': 'generated_at', 'max_age_h': 3, 'schema': None},
+    {'file': 'channels_frequencies.json', 'key': 'generated_at',
+     'max_age_h': lane_cadence.limit_h('refresh-channels-frequencies', 3), 'schema': None},
     # 2026-12-16 (parent 02:40 Cairo): TEMPORARY. This file's only writer is derive_match_satellite.py, and it
     # does not write `last_read_at` yet - build_match_sat_verified.py refuses to write the file at all
     # (`derive_match_satellite.py is its only writer`), so the read-clock rename left the manifest asking for a
@@ -144,7 +150,8 @@ def check(entry, now):
             label, stamp.strftime('%Y-%m-%dT%H:%M:%SZ'), now.strftime('%Y-%m-%dT%H:%M:%SZ')), {'file': path, 'decision': 'future'}
     limit = entry.get('max_age_h')
     rec = {'file': path, 'measured_on': measured_on, 'stamp': stamp.strftime('%Y-%m-%dT%H:%M:%SZ'),
-           'age_h': round(age_h, 2), 'limit_h': limit, 'input_stale': False, 'decision': 'fresh'}
+           'age_h': round(age_h, 2), 'limit_h': limit, 'input_limit_h': limit,
+           'input_stale': False, 'decision': 'fresh'}
     if limit is not None and age_h > limit:
         rec['input_stale'] = True
         rec['decision'] = 'input_stale'

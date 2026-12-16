@@ -202,16 +202,63 @@ def platform_of(channel, idx, exact=None):
     return None
 
 
+def choose_platform(stated, from_centre, inferred, carried):
+    """(value, state): the pair's own field, then the centre, then the name (marked), then the published row.
+
+    2026-12-16 (parent 23:00 EET): the order is the point. A source beats a read of the centre, a read of the centre
+    beats a guess from the name, and a guess is never allowed to look like either: `inferred_from_name` travels with
+    it. `carried` keeps the value the published file already shows for this channel.
+    """
+    if stated:
+        return stated, ''
+    if from_centre:
+        return from_centre, 'centre'
+    if inferred:
+        return inferred, 'inferred_from_name'
+    if carried:
+        return carried, 'carried'
+    return None, ''
+
+
+def centre_platforms(path=None):
+    """{(match_key, folded channel name): platform} from the centre - the source, not an inference.
+
+    2026-12-16 (parent 23:00 EET): the pair's own field is the source. When it is silent the centre is asked for the
+    same match and the same channel, because the centre states `channel_id` and `platform` together. Only when the
+    centre is silent too does the name-derived value stay, and it is written with `platform_state:
+    inferred_from_name` so a reader can tell a source from a guess.
+    """
+    path = path or os.path.join(ROOT_DIR, 'match_center.json')
+    out = {}
+    try:
+        rows = json.load(open(path, encoding='utf-8')).get('matches') or []
+    except Exception:  # noqa: BLE001 - no centre, no source: the pair and the name rule still run
+        return out
+    for r in rows:
+        mk = r.get('match_key')
+        for c in (r.get('channels') or []):
+            plat = c.get('platform')
+            if not plat:
+                continue
+            name = c.get('name') or ''
+            if name:
+                out.setdefault((mk, norm(name)), plat)
+            if c.get('channel_id'):
+                out.setdefault((mk, 'id:' + str(c['channel_id'])), plat)
+    return out
+
+
 def main():
     write = '--write' in sys.argv
     doc = json.load(open(MC))
     idx = build_platform_index(doc.get('platform_aliases'), doc.get('platform_aliases_exact'))
+    _centre = centre_platforms()
     exact_plat = doc.get('platform_aliases_exact') or {}
     ids = channel_ids()
     rows = doc['matches']
-    stats = {'rows': len(rows), 'with_broadcasts': 0, 'entries': 0, 'platform_from_alias': 0,
-             'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0, 'singles_filled': 0,
-             'merged_spellings': 0}
+    stats = {'rows': len(rows), 'with_broadcasts': 0, 'entries': 0, 'platform_from_centre': 0,
+             'platform_inferred': 0, 'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0,
+             'singles_filled': 0, 'merged_spellings': 0}
     # a platform the alias table cannot name is carried over from the published row for
     # the same channel instead of being written as null - the card prints this field.
     _prev_plat = {}
@@ -230,11 +277,23 @@ def main():
             com = p.get('commentator')
             if not ch and not com:
                 continue
-            plat = p.get('platform')
-            if not plat:
-                plat = platform_of(ch, idx, exact_plat)
-                if plat:
-                    stats['platform_from_alias'] += 1
+            _mk = r.get('match_key')
+            # the name first, then the registry id the name folds to: the centre prints its own spelling of the
+            # channel, so «MBC شاهد» and «إم بي سي شاهد رياضة» are one channel and must reach one platform.
+            _from_centre = _centre.get((_mk, norm(ch)))
+            if not _from_centre:
+                _cid = ids.get(norm(ch))
+                if _cid:
+                    _from_centre = _centre.get((_mk, 'id:' + str(_cid)))
+            plat, plat_state = choose_platform(p.get('platform'), _from_centre,
+                                               platform_of(ch, idx, exact_plat),
+                                               _prev_plat.get((_mk, norm(ch))))
+            if plat_state == 'centre':
+                stats['platform_from_centre'] += 1
+            elif plat_state == 'inferred_from_name':
+                stats['platform_inferred'] += 1
+            elif plat_state == 'carried':
+                stats['platform_carried'] = stats.get('platform_carried', 0) + 1
             key = (norm(plat), norm(ch), norm(com))
             if key in seen:
                 stats['dupes_dropped'] += 1
@@ -261,17 +320,16 @@ def main():
             if base:
                 by_id[base] = len(out)
             if not plat:
-                plat = _prev_plat.get((r.get('match_key'), norm(ch)))
-                if plat:
-                    stats['platform_carried'] = stats.get('platform_carried', 0) + 1
-            if not plat:
                 stats['platform_null'] += 1
             # the card reads these four fields, so the entry is built with all of them and
             # platform is carried over from the pair as it is, never re-derived to null.
-            out.append({'platform': plat, 'channel': ch, 'commentator_ar': com,
-                        'channel_kind': p.get('channel_kind'),
-                        'broadcast_scope': p.get('broadcast_scope'),
-                        'region': p.get('region')})
+            _entry = {'platform': plat, 'channel': ch, 'commentator_ar': com,
+                      'channel_kind': p.get('channel_kind'),
+                      'broadcast_scope': p.get('broadcast_scope'),
+                      'region': p.get('region')}
+            if plat_state:
+                _entry['platform_state'] = plat_state
+            out.append(_entry)
         r['broadcasts'] = out
         # Parent 2026-12-06 02:27Z: the single fields are the primary value the design promised, so fill them
         # from the first broadcast; leave them null only when the row has no pair at all. match_center.channel_ar

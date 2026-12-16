@@ -20,7 +20,7 @@ import guard_content_not_lost as g  # noqa: E402
 
 class TheAllowanceIsScoped(unittest.TestCase):
     def test_a_line_names_its_file_and_its_keys(self):
-        got = g.removal_allowance("removed: match_center.json round_ar stadium")
+        got = g.removal_allowance("removed: match_center.json round_ar, stadium")
         self.assertEqual(got, {"match_center.json": ["round_ar", "stadium"]})
 
     def test_a_bare_word_allows_nothing(self):

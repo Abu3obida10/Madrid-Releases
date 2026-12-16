@@ -333,7 +333,10 @@ def removal_allowance(message):
                 # a path, not a word: without a dot or a slash the line names no file and allows nothing
                 if not ('.' in path or '/' in path):
                     continue
-                keys = [p.strip('`\"\',') for p in parts[1:] if p.strip('`\"\',')]
+                # the rest of the line is one key, or several when they are comma-separated: a JSON key is a word,
+                # a text line is a whole line, and both have to be nameable in a commit message
+                rest = rest.split(' ', 1)[1] if ' ' in rest else ''
+                keys = [k.strip().strip('`\"\'') for k in rest.split(',') if k.strip().strip('`\"\'')]
                 if path and keys:
                     out.setdefault(path, []).extend(keys)
                 break
@@ -378,7 +381,9 @@ def main():
 
     message = a.message
     if message is None:
-        message = git('log', '-1', '--format=%B').stdout
+        # 2026-12-16 (parent 11:49 Cairo): the comparison is the whole range base..HEAD, so the declarations are read
+        # from every commit in it. Reading HEAD's message alone let a push of four commits be judged by the last one.
+        message = git('log', '--format=%B', '%s..HEAD' % a.base).stdout or git('log', '-1', '--format=%B').stdout
     allowed = removal_allowance(message)
 
     # 2026-12-15 (parent 21:26 Cairo): a row that is inside the window - the match it describes is still a match on
@@ -460,20 +465,40 @@ def main():
                 res['inside_window'] = inside
             refused.append(res)
 
-    # A declared `removed:` line covers only the keys it names, in the file it names. Anything else still refuses.
-    if allowed and refused:
-        still = []
-        for res in refused:
-            declared = allowed.get(res['path']) or []
-            keep = [k for k in res['missing'] if not allowance_covers(res['path'], k, declared)]
-            if keep:
-                res = dict(res)
-                res['missing'] = keep
-                still.append(res)
-            else:
-                print('content guard: the commit message names %d removal(s) in %s, so those are allowed'
-                      % (len(res['missing']), res['path']))
-        refused = still
+    # Owner 2026-12-16 11:49 Cairo, option (a): an UNDECLARED removal blocks the push with zero tolerance, and the
+    # only tolerance left is the ceiling on a declared row that cannot prove it left (a future fixture, a row whose
+    # kickoff cannot be read). A ceiling that lets an undeclared removal through is not a ceiling, it is a hole.
+    undeclared = []
+    declared_rows = []
+    for res in refused:
+        decl = allowed.get(res['path']) or []
+        bad = [k for k in res['missing'] if not allowance_covers(res['path'], k, decl)]
+        good = [k for k in res['missing'] if allowance_covers(res['path'], k, decl)]
+        if bad:
+            r = dict(res)
+            r['missing'] = bad
+            undeclared.append(r)
+        if good:
+            r = dict(res)
+            r['missing'] = good
+            declared_rows.append(r)
+
+    if undeclared:
+        n = sum(len(r['missing']) for r in undeclared)
+        print('content guard: REFUSED - %d removal(s) that no `removed:` line declares, in %d file(s). The declaration '
+              'must name the file and the key: `removed: <path> <key> [<key>]`.' % (n, len(undeclared)))
+        for r in undeclared:
+            print('  %s (%s): %s' % (r['path'], r['kind'], r['counts']))
+            for key in r['missing'][:a.max_named]:
+                print('    undeclared %s' % key)
+            if len(r['missing']) > a.max_named:
+                print('    ... and %d more' % (len(r['missing']) - a.max_named))
+        return 1
+
+    refused = declared_rows
+    if declared_rows:
+        print('content guard: %d declared removal(s) in %d file(s) - the only rows the ceiling may tolerate'
+              % (sum(len(r['missing']) for r in declared_rows), len(declared_rows)))
 
     if allowed_here:
         print('content guard: %d row(s) left a file because the row proves the fixture is over, which is not a loss:'

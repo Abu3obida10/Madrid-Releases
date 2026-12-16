@@ -701,3 +701,19 @@ Two things came out of fixing it, and both are rules now:
 - it writes only to a file the root owns. A scratch root with no copy of the feed is not the publisher, and
   re-stamping the repo's file from it made a test run modify a published file - caught by
   `tests/test_live_ticks_stamp.py`, which is the guard that exists to stop exactly that.
+
+## A field that describes bytes is generated from those bytes
+
+Owner 2026-12-16 13:39 Cairo, after seven fields in one day described something they did not match: a build
+tag naming a payload that was not serving, a commit message saying 114->74 where the bytes said 20->226, a
+meta hash that was not its own payload's, `map_log` shaped at the end of a path instead of where it is
+written, and `built_from_commit` in the launcher's `update.json` naming the build branch's commit instead of
+the APK's.
+
+**The rule:** any field that describes bytes or a version is generated from the bytes or the version at the
+moment it is written. If it cannot be generated from them, it is removed rather than typed. A field that
+describes a build is the hash of the build; a field that describes a commit is read out of the artifact
+(`META-INF/version-control-info.textproto`), not out of a workflow variable.
+
+`tests/test_a_version_field_comes_from_the_bytes.py` holds this: it recomputes the deployed worker's build
+tag from the payload's own `worker.js`, and it refuses a hand-written `built_from_commit` in this repo.

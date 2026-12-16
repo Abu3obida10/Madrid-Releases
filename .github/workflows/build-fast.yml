@@ -386,6 +386,53 @@ jobs:
           path: src/launcher/build/screenshots/iptv-accounts-*
           if-no-files-found: warn
 
+      # Parent 2026-12-16 18:55 Cairo: RadioPlayerRenderTest has been in the tree and has never run in
+      # a build. It reads assets/radios.json (the publisher's own 174 stations) and draws every radio
+      # state at 1920x1080 and at 2300x1080. The radio screen is one of the eight the owner rejected
+      # as "empty", so the picture is the first thing that has to exist.
+      - name: the radio frames
+        id: radioframes
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*RadioPlayerRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/radioframes.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/radioframes.log)
+          {
+            echo "## the radio frames"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "RadioPlayerRenderTest|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/radioframes.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::RadioPlayerRenderTest ran and drew no frame - this step would otherwise pass empty"
+            exit 1
+          fi
+          exit 0
+
+      # Every picture this run has drawn so far, not one family's: the channel health frames, the six
+      # accounts, the radio states. `boot-frame` below still carries the whole screenshots folder.
+      - name: the frames this run has drawn so far, kept
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-all
+          path: src/launcher/build/screenshots/*.png
+          if-no-files-found: warn
+
       - name: the reciter frames
         id: reciters
         # Reported, never gating, like the other two frame steps: a red run every time is a

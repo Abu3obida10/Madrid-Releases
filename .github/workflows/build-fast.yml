@@ -288,7 +288,7 @@ jobs:
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
-            --tests '*ChannelMatchTest' --tests '*WatchIndexTest' \
+            --tests '*ChannelMatchTest' --tests '*WatchIndexTest' --tests '*AbsentReasonTest' \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -315,8 +315,10 @@ jobs:
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
-          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
-            --tests '*MatchDetailBlocksFramesTest' \
+          # A task-level `exclude` in launcher/build.gradle beats `--tests`, so this class can
+          # never be picked up by testDebugUnitTest: it has its own task, and the log said
+          # "No tests found for given includes" the one time this step used --tests.
+          gradle :launcher:matchDetailFrames --no-daemon --console=plain \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \

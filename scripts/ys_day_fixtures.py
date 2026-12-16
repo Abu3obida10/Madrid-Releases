@@ -103,6 +103,51 @@ MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augus
           'October', 'November', 'December')
 
 
+HOLD_MAX_DAYS = 7
+
+
+def _at(value):
+    """The instant an ISO string names, or None."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return dt.datetime.strptime(value.replace('Z', '+0000'), '%Y-%m-%dT%H:%M:%S%z')
+    except ValueError:
+        return None
+
+
+def hold_unread_rows(rows, previous, now, max_days=HOLD_MAX_DAYS):
+    """([rows to carry], [keys released]) for the rows this file holds and this cycle did not name.
+
+    Owner 2026-12-16 (parent 03:27 Cairo): "لو مصدر ساب صف ليلة، الماتش بيختفي من شاشة مصطفى. صف زيادة في ملف أحسن
+    من ماتش ناقص." Measured on run 49688175453 at 01:22:07Z: pipeline/ys_day_layer.json grew 14 -> 32 rows and lost 14
+    fixtures dated 2026-12-18..2026-12-22, every one of them in the future, and the content guard refused the push
+    because a fixture that has not kicked off may not leave the file.
+
+    A row is carried while it is inside `max_days` of its own kickoff. Past that it leaves by the same path as any
+    other row, so a fixture that was really postponed comes back from the source with a new date and the old row does
+    not sit in the file for ever.
+    """
+    have = {r.get('match_key') for r in rows if isinstance(r, dict)}
+    now_at = _at(now) if isinstance(now, str) else now
+    held, released = [], []
+    for old in previous or []:
+        if not isinstance(old, dict):
+            continue
+        key = old.get('match_key')
+        if not key or key in have:
+            continue
+        at = _at(old.get('kickoff_utc'))
+        # total_seconds, not .days: a row 7 days and 6 hours past its kickoff has passed a 7-day hold, and .days
+        # truncates that to 7 and carries it anyway.
+        if now_at is None or at is None or (now_at - at).total_seconds() > max_days * 86400:
+            released.append(key)
+            continue
+        held.append(old)
+        have.add(key)
+    return held, released
+
+
 def now_utc():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -823,6 +868,8 @@ def main(argv=None):
                          'exist so a followed competition has its next round before the source stops publishing it, '
                          'and the file stays light because only followed rows are kept there.')
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--hold-max-days', type=int, default=HOLD_MAX_DAYS,
+                    help='carry a row the listing no longer names for this many days past its kickoff')
     ap.add_argument('--page', help='replay a saved listing instead of fetching')
     ap.add_argument('--day', help='the day a replayed listing is for, YYYY-MM-DD')
     ap.add_argument('--dry-run', action='store_true')
@@ -906,6 +953,21 @@ def main(argv=None):
                                           hours=centre_hours())
     if args.follow_only_after and fetched:
         rows, skipped = far_filter(rows, skipped, fetched[0][0], args.follow_only_after)
+    # the rows this file already carries that the listing did not name this cycle - see hold_unread_rows
+    _previous = []
+    try:
+        with open(args.out, encoding='utf-8') as f:
+            _previous = (json.load(f) or {}).get('rows') or []
+    except (OSError, ValueError):
+        _previous = []
+    held, released = hold_unread_rows(rows, _previous, now_utc(), args.hold_max_days)
+    rows = rows + held
+    if held:
+        print('held %d row(s) the listing did not name this cycle (inside %d day(s) of their kickoff): %s'
+              % (len(held), args.hold_max_days, ', '.join(str(r.get('match_key')) for r in held[:8])))
+    if released:
+        print('released %d row(s) the listing no longer names and whose kickoff is more than %d day(s) old: %s'
+              % (len(released), args.hold_max_days, ', '.join(released[:8])))
     doc = {
         'schema': 'fixture-layer/1',
         'generated_at': now_utc(),
@@ -959,6 +1021,10 @@ def main(argv=None):
                                                    'the id pair is already',
                                                    'not a fixture', 'home ', 'away ', 'duplicate key',
                                                    'beyond the near window')}},
+        # a row this file already carried and the listing did not name this cycle, and the ones that left because
+        # their kickoff is older than the hold. Named, so a held row is a number a reader can find.
+        'held': {'rows': len(held), 'max_days': args.hold_max_days,
+                 'keys': [r.get('match_key') for r in held], 'released': released},
         'rows': rows,
         'skipped': skipped,
         'needs_country': needs,

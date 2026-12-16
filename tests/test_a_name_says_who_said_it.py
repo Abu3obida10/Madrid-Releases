@@ -88,8 +88,8 @@ class ThePageAFileAlreadyHolds(unittest.TestCase):
     def test_a_page_in_a_committed_file_is_joined_not_reread(self):
         rec = row()
         B.settle_commentator_provenance(rec, {}, {rec['match_key']: [
-            (B.fold_person_name('شخص تاني'), 'https://example.test/other', '2026-12-09T01:00:00Z', 'x.json'),
-            (B.fold_person_name(NAME), PAGE['source_url'], PAGE['read_at_utc'], 'pipeline/channel_evidence.json')]})
+            (B.person_name.norm('شخص تاني'), 'https://example.test/other', '2026-12-09T01:00:00Z', 'x.json'),
+            (B.person_name.norm(NAME), PAGE['source_url'], PAGE['read_at_utc'], 'pipeline/channel_evidence.json')]})
         prov = rec['commentator_provenance']
         self.assertEqual(prov['source_url'], PAGE['source_url'])
         self.assertEqual(prov['read_at_utc'], PAGE['read_at_utc'])
@@ -98,7 +98,7 @@ class ThePageAFileAlreadyHolds(unittest.TestCase):
     def test_a_page_for_another_name_is_not_joined(self):
         rec = row()
         B.settle_commentator_provenance(rec, {}, {rec['match_key']: [
-            (B.fold_person_name('جواد بدة'), PAGE['source_url'], PAGE['read_at_utc'], 'x.json')]})
+            (B.person_name.norm('جواد بدة'), PAGE['source_url'], PAGE['read_at_utc'], 'x.json')]})
         self.assertNotIn('source_url', rec['commentator_provenance'])
 
     def test_a_page_the_row_already_carries_is_never_replaced(self):
@@ -106,7 +106,7 @@ class ThePageAFileAlreadyHolds(unittest.TestCase):
                                           'source_url': 'https://example.test/mine',
                                           'read_at_utc': '2026-12-01T00:00:00Z'})
         B.settle_commentator_provenance(rec, {}, {rec['match_key']: [
-            (B.fold_person_name(NAME), PAGE['source_url'], PAGE['read_at_utc'], 'x.json')]})
+            (B.person_name.norm(NAME), PAGE['source_url'], PAGE['read_at_utc'], 'x.json')]})
         self.assertEqual(rec['commentator_provenance']['source_url'], 'https://example.test/mine')
 
     def test_the_pairs_own_evidence_outranks_a_join(self):
@@ -116,7 +116,7 @@ class ThePageAFileAlreadyHolds(unittest.TestCase):
                                                              'url': 'https://www.btolat.com/match-score',
                                                              'read_at': '2026-12-05T10:34+02:00'}}}]}
         B.settle_commentator_provenance(rec, ch, {rec['match_key']: [
-            (B.fold_person_name(NAME), PAGE['source_url'], PAGE['read_at_utc'], 'x.json')]})
+            (B.person_name.norm(NAME), PAGE['source_url'], PAGE['read_at_utc'], 'x.json')]})
         prov = rec['commentator_provenance']
         self.assertEqual(prov['source_url'], 'https://www.btolat.com/match-score')
         self.assertEqual(prov['page_joined_from'], 'pairs[].commentator_evidence.btolat')

@@ -74,7 +74,7 @@ class TheEightStates(unittest.TestCase):
     def test_a_page_in_a_store_that_could_not_be_attached_is_not_a_missing_page(self):
         rec = row(source_url='')
         B.settle_commentator_page_state(
-            rec, {KEY: [(B.fold_person_name(NAME), 'https://x/1', WHEN, 'pipeline/channel_evidence.json',
+            rec, {KEY: [(B.person_name.norm(NAME), 'https://x/1', WHEN, 'pipeline/channel_evidence.json',
                          'source', 'commentator')]}, {})
         self.assertEqual(rec['commentator_page_state'], 'page_in_store_not_attached')
         self.assertEqual(rec['commentator_page_evidence']['read_from'], 'pipeline/channel_evidence.json')
@@ -204,7 +204,7 @@ class NoReadTimeWithoutTheStoreItCameFrom(unittest.TestCase):
             (row(), {}, {KEY: page()}),
             (row(source_url='https://www.kooora.com/?m=1'), {}, {KEY: page(error='HTTP 503')}),
             (row(source_url=''),
-             {KEY: [(B.fold_person_name(NAME), 'https://x/1', WHEN, 'pipeline/channel_evidence.json', 'source',
+             {KEY: [(B.person_name.norm(NAME), 'https://x/1', WHEN, 'pipeline/channel_evidence.json', 'source',
                      'commentator')]}, {}),
             (row(), {}, {KEY: {'source_url': '', 'read_at_utc': '', 'error': 'no_candidate_page_verified',
                                'read_from': 'data/filgoal_match_pages.json'}}),
@@ -367,7 +367,7 @@ class AChannelPageIsNotEvidenceAboutACommentator(unittest.TestCase):
     """A page fetched to answer the channel question may not answer the commentator one."""
 
     CHANNEL = ('', 'https://www.flysat.com/channel/28154', WHEN, 'data/channel_fill.json', 'source', 'channel')
-    PRINTED = (B.fold_person_name(NAME), 'https://www.filgoal.com/matches/375623', WHEN,
+    PRINTED = (B.person_name.norm(NAME), 'https://www.filgoal.com/matches/375623', WHEN,
                'data/filgoal_match_pages.json', 'source', 'commentator')
 
     def test_a_channel_page_alone_does_not_say_a_commentator_page_sits_in_the_store(self):

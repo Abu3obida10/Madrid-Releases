@@ -12,7 +12,7 @@ defects in one field:
     `match-info-item` block. The owner asked for three: `page_read_no_name`, `page_read_name_in_table`,
     `page_read_name_in_block`.
 
-The article is the third thing this file holds: «أحمد خير» and «أحمد الخير» are one man, and `person_name.person_key`
+The article is the third thing this file holds: «أحمد خير» and «أحمد الخير» are one man, and `person_name.same_name`
 already says so as a declared rule rather than an exception at a call site. The test is here so nobody re-learns it.
 """
 import os
@@ -89,12 +89,20 @@ class TheStateSaysWhereTheNameSat(unittest.TestCase):
 
 
 class TheArticleIsNotADifferentMan(unittest.TestCase):
+    """One rule decides this now: `person_name.same_name` (2026-12-15, parent: one matcher for a person's name).
+
+    The article is not stripped anywhere - the comparison form keeps the word - so the bar that joins «أحمد الخير»
+    and «أحمد خير» is the measured 0.8 similarity, not a leading `ال` coming off the front of a name.
+    """
+
     def test_the_article_is_one_name(self):
-        self.assertEqual(person_name.person_key('أحمد الخير'), person_name.person_key('أحمد خير'))
-        self.assertTrue(person_name.same_person('أحمد الخير', 'أحمد خير'))
+        # the comparison form keeps the article (`الخير` stays `الخير`), so it is the bar that joins the two
+        # spellings, not a fold that eats the word
+        self.assertEqual(person_name.norm('أحمد الخير'), 'احمد الخير')
+        self.assertTrue(person_name.same_name('أحمد الخير', 'أحمد خير'))
 
     def test_two_different_men_are_two_keys(self):
-        self.assertFalse(person_name.same_person('أحمد الخير', 'محمد الكواليني'))
+        self.assertFalse(person_name.same_name('أحمد الخير', 'محمد الكواليني'))
 
 
 if __name__ == '__main__':

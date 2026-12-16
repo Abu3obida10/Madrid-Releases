@@ -38,6 +38,7 @@ import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
 import person_name  # one matcher for a person's name, shared with the details lane
+from person_name import norm as person_norm, same_name  # the same rule under the names the call sites read
 import publish_guard  # a claim may not cite a page the owner forbids, and the row says what it held
 import strip_banned_residue  # 2026-12-13 (owner): a placeholder row does not name the host it lost
 import team_names  # one name per team id, decided once
@@ -5053,7 +5054,7 @@ def fill_commentator_from_pairs(rec):
         when = (e.get('read_at') or e.get('read_at_utc') or '').strip()
         if not (n and url and is_a_time(when)):
             continue
-        names.setdefault(fold_person_name(n), (n, url, when))
+        names.setdefault(person_norm(n), (n, url, when))
     if len(names) != 1:
         return 0
     n, url, when = list(names.values())[0]
@@ -5742,16 +5743,6 @@ def settle_commentator_spelling(rows, reviewed_at, spellings=None):
 FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
 SOURCE_PAGE_READS = os.path.join(ROOT, 'data', 'source_page_reads.json')
 
-def fold_person_name(name):
-    """The comparison form of a person's name: diacritics, the space and the article are not the man.
-
-    The rule itself lives in `person_name.person_key`, because this lane and the details lane each had their own
-    copy of it and answered differently for the same pair of names (2026-12-10). This name stays so the nine call
-    sites below read as the question they ask; the answer comes from one place.
-    """
-    return person_name.person_key(name)
-
-
 def load_filgoal_pages():
     """match_key -> what the filgoal match page itself says about a commentator: the name it printed, or nothing.
 
@@ -5907,7 +5898,7 @@ def apply_commentator_dispute(rec, fg):
             rec['commentator_state'] = rec.pop('commentator_state_before_dispute', None)
             changed += 1
         return changed
-    if fold_person_name(cur) == fold_person_name(other):
+    if same_name(cur, other):
         variant = {'kept': cur, 'other': other, 'source': fg.get('source'),
                    'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc'),
                    'rule': 'one person, two spellings; the card is the only writer of a spelling'}
@@ -5975,7 +5966,7 @@ def commentator_said_by(pair):
         entry = ev[only] if isinstance(ev[only], dict) else {}
         shown = (entry.get('name') or '').strip()
         # a source whose evidence carries a different name did not supply this one
-        if only and (not shown or fold_person_name(shown) == fold_person_name(pair.get('commentator'))):
+        if only and (not shown or same_name(shown, pair.get('commentator'))):
             return only.strip(), None
     return None, COMMENTATOR_SAID_BY_ABSENT
 
@@ -6019,7 +6010,7 @@ def load_commentator_page_index():
         if page_kind == 'channel' and name:
             page_kind = 'commentator'
         # an empty name is kept, as the record that a check happened and printed nobody - never as a page for a name
-        out.setdefault(mk, []).append((fold_person_name(name) if name else '', page, when, label, kind, page_kind,
+        out.setdefault(mk, []).append((person_norm(name) if name else '', page, when, label, kind, page_kind,
                                       note))
 
     for r in (load(EVIDENCE_FILE).get('channels') or []):
@@ -6097,10 +6088,9 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
     prov = rec.get('commentator_provenance')
     if not isinstance(prov, dict):
         prov = {}
-    want = fold_person_name(name)
     pair = None
     for p in ((ch or {}).get('pairs') or []):
-        if isinstance(p, dict) and fold_person_name(p.get('commentator')) == want:
+        if isinstance(p, dict) and same_name(p.get('commentator'), name):
             pair = p
             break
     changed = 0
@@ -6139,13 +6129,13 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
                 note = ''
                 if when and not is_a_time(when):
                     note, when = when, ''
-                if shown and url and (when or note) and fold_person_name(shown) == want:
+                if shown and url and (when or note) and same_name(shown, name):
                     page = (url, when, 'pairs[].commentator_evidence.' + str(src), note)
                     break
         if page is None:
             for cand in (page_index or {}).get(rec.get('match_key') or '', []):
                 # a page that printed the same name is a confirmation, not the page the name came from
-                if cand[0] == want and (len(cand) < 5 or cand[4] != 'confirmation'):
+                if cand[0] == person_norm(name) and (len(cand) < 5 or cand[4] != 'confirmation'):
                     page = (cand[1], cand[2], cand[3], cand[6] if len(cand) > 6 else '')
                     break
         if page:
@@ -6185,7 +6175,7 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
     # page printed it - and `page_not_recorded` stays where it is, because it asks a different question.
     if isinstance(fg, dict):
         shown = (fg.get('name_ar') or '').strip()
-        if shown and fold_person_name(shown) == want:
+        if shown and same_name(shown, name):
             block = {'source': fg.get('source'), 'source_url': fg.get('source_url'),
                      'read_at_utc': fg.get('read_at_utc'), 'name_ar': shown,
                      'read_from': fg.get('source_label')}
@@ -6478,7 +6468,6 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
         if rec.pop('commentator_page_evidence', None) is not None:
             changed += 1
         return changed
-    want = fold_person_name(name)
     page = None
     for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
         cand = (fg_pages or {}).get(k)
@@ -6497,7 +6486,7 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
     read = page if (page and (page.get('read_at_utc') or '').strip() and not page.get('error')) else None
     held = _held_commentator_page(page_index, [rec.get('match_key')] + list(rec.get('legacy_keys') or []))
     if page and page.get('name_ar'):
-        if fold_person_name(page['name_ar']) == want:
+        if same_name(page['name_ar'], name):
             state = 'page_printed_the_name'
             ev = {'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
                   'name_ar': page['name_ar'], 'read_from': page['read_from']}

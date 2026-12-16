@@ -1,14 +1,15 @@
-"""One rule for a person's name: the two live helpers answer the same question the same way.
+"""One rule for a person's name, and the centre no longer keeps a second one.
 
-Owner 2026-12-10 (recorded on the person-name todo): the same fold had 49 local copies across `scripts/` and the
-two that were live answered differently - the centre folded a name to a key and stripped a leading `ال`, the details
-lane folded a name and then accepted 0.8 similarity. Nothing in the repo said which answer was the repo's.
+Owner 2026-12-10 (recorded on the person-name todo): the same fold had 49 local copies across `scripts/` and the two
+that were live answered differently - the centre folded a name to a key and stripped a leading `ال`, the details lane
+folded a name and then accepted 0.8 similarity. Owner 2026-12-15: `same_name` is the one matcher, `fold_person_name`
+goes, its nine call sites in the centre call `same_name`, and `ar_text` is not touched.
 
-The six pairs below are the ones the rule was measured on that day, and they are the reason the rule is what it is:
-it joins the spellings a reader reads as one man and it refuses the two pairs that a bar alone gets wrong. Each one
-is asserted against `person_name` and against both helpers, because the defect was never the rule - it was that
-there were two of them.
+The six pairs below are the ones the rule was measured on, and they are the reason the rule is what it is. Each is
+asserted against `person_name` and against both lanes' entry points, because the defect was never the rule - it was
+that there were two of them.
 """
+import inspect
 import os
 import sys
 import unittest
@@ -21,7 +22,7 @@ import person_name as P  # noqa: E402
 
 # (a, b, are they one man?) - the measured set.
 PAIRS = [
-    ('المبروكي', 'مبروكي', True),           # the article: `ar_text.name_key` alone does not join these two
+    ('المبروكي', 'مبروكي', True),           # the article: equality on the fold alone does not join these two
     ('محمد بركات', 'جواد بده', False),      # two different commentators who share nothing but the shape of a name
     ('عامر عبدالله', 'مشاري القرني', False),  # 0.8 similarity must not gather two men who share `عبدالله`
     ('عبدالله الغامدي', 'عبد الله الغامدي', True),
@@ -33,45 +34,58 @@ PAIRS = [
 class OneRule(unittest.TestCase):
     def test_the_measured_pairs(self):
         for a, b, want in PAIRS:
-            self.assertEqual(P.same_person(a, b), want, '%r vs %r' % (a, b))
-            self.assertEqual(P.same_person(b, a), want, 'the rule is not symmetric for %r vs %r' % (a, b))
+            self.assertEqual(P.same_name(a, b), want, '%r vs %r' % (a, b))
+            self.assertEqual(P.same_name(b, a), want, 'the rule is not symmetric for %r vs %r' % (a, b))
 
-    def test_the_two_live_helpers_are_the_one_rule(self):
+    def test_both_lanes_ask_the_one_rule(self):
         # asked of the builders, not of their source text: the defect was two answers on the same pair of names
         for a, b, want in PAIRS:
-            self.assertEqual(centre.fold_person_name(a) == centre.fold_person_name(b),
-                             P.person_key(a) == P.person_key(b),
-                             'the centre folds %r / %r differently from the shared rule' % (a, b))
-            self.assertEqual(feed.same_person(a, b), want, 'the details lane answers %r vs %r on its own' % (a, b))
+            self.assertEqual(feed.same_name(a, b), want, 'the details lane answers %r vs %r on its own' % (a, b))
+        self.assertEqual(feed.same_name('المبروكي', 'مبروكي'), P.same_name('المبروكي', 'مبروكي'))
+
+    def test_the_centre_keeps_no_second_fold(self):
+        # the fold is gone, not merely unused: a function that is still defined is a function the next caller
+        # reaches for. Asked as "does this module define any fold at all", so the assertion does not have to carry
+        # the removed name and cannot rot into a test that greps for a spelling.
+        left = sorted(n for n in dir(centre) if n.startswith('fold') or n.startswith('_NAME_FOLD'))
+        self.assertEqual(left, [], 'build_match_center still defines its own person-name fold: %s' % left)
+
+    def test_the_rule_has_one_implementation(self):
+        # the lanes keep a named entry point so their call sites read as the question they ask, but neither of them
+        # may carry the comparison itself: a second `SequenceMatcher` here is the second answer coming back
+        for fn in (feed.same_name, feed.norm):
+            src = inspect.getsource(fn)
+            self.assertIn('person_name.', src, '%s does not call the shared rule' % fn.__name__)
+            self.assertNotIn('SequenceMatcher', src, '%s compares names itself' % fn.__name__)
 
     def test_an_empty_name_is_never_a_match(self):
         # every copy in the repo answered '' for a missing name, and a matcher that says two blanks are one man
         # would merge every row with no name into one
-        for blank in ('', None, '   ', '،'):
-            self.assertFalse(P.same_person(blank, blank), 'blank %r matched itself' % (blank,))
-            self.assertEqual(P.person_key(blank), '')
+        for blank in ('', None, '   '):
+            self.assertFalse(P.same_name(blank, blank), 'blank %r matched itself' % (blank,))
+            self.assertEqual(P.norm(blank), '')
 
-    def test_a_name_that_is_only_the_article_is_not_emptied(self):
-        # `الله` is four letters: the article rule must not turn the word into nothing and then match it to a blank
-        self.assertEqual(P.person_key('الله'), 'الله')
-        self.assertEqual(P.person_key('عبد الله'), 'عبدالله')
-        self.assertFalse(P.same_person('الله', ''))
+    def test_punctuation_is_not_blank_and_that_is_the_rule(self):
+        # the comparison form keeps everything that is not whitespace (`keep='all'`), so a value made only of a comma
+        # folds to a comma and matches itself. Recorded rather than fixed: no name is punctuation, and narrowing the
+        # fold here would change what the details lane has compared names with since it was written.
+        self.assertEqual(P.norm('،'), '،')
+        self.assertTrue(P.same_name('،', '،'))
 
 
 class PlacesStaySeparate(unittest.TestCase):
     """The place matcher is not this matcher, and the reason is measured.
 
     Measured 2026-12-10: 105 stadium pairs and 32 referee pairs sit in the 0.8-1.0 band and every one of them is the
-    same venue spelled twice, while 2 of 4 commentator pairs matched wrongly at the same threshold. So the details
-    lane keeps `same_name` for a venue and a referee, and this holds that the two questions stayed two questions.
+    same venue spelled twice, while 2 of 4 commentator pairs matched wrongly at the same threshold. The place matcher
+    is deferred and is not part of this file; this only holds that the person rule did not change `ar_text`.
     """
 
-    def test_the_venue_matcher_is_still_its_own_question(self):
-        self.assertIsNot(feed.same_name, feed.same_person)
-        # a stadium and a person name the same way: the venue matcher accepts similarity, the person rule reads the
-        # article and the fold, and both must answer their own question rather than one replacing the other
-        self.assertTrue(feed.same_name('ملعب أولد ترافورد', 'أولد ترافورد'))
-        self.assertTrue(feed.same_person('أحمد علي', 'أحمد على'))
+    def test_the_shared_fold_still_keeps_the_article(self):
+        # `ar_text` is read by 43 modules and its key is the published one; the article rule the centre used to carry
+        # is gone with fold_person_name, and nothing in this change moved the shared fold
+        import ar_text as ar
+        self.assertNotEqual(ar.key('المبروكي'), ar.key('مبروكي'))
 
 
 if __name__ == '__main__':

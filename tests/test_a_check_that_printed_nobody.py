@@ -48,13 +48,13 @@ class TheReadThatPrintedNobody(unittest.TestCase):
 
     def test_a_page_that_printed_another_name_is_not_a_check_that_printed_nobody(self):
         rec = row()
-        B.settle_commentator_provenance(rec, {}, {KEY: [(B.fold_person_name('جواد بدة'), PAGE, WHEN, 'x.json')]})
+        B.settle_commentator_provenance(rec, {}, {KEY: [(B.person_name.norm('جواد بدة'), PAGE, WHEN, 'x.json')]})
         self.assertNotIn('name_checked_no_name', rec['commentator_provenance'])
         self.assertNotIn('source_url', rec['commentator_provenance'])
 
     def test_a_joined_page_clears_the_empty_check(self):
         rec = row()
-        B.settle_commentator_provenance(rec, {}, {KEY: [(B.fold_person_name(NAME), PAGE, WHEN, 'a.json'),
+        B.settle_commentator_provenance(rec, {}, {KEY: [(B.person_name.norm(NAME), PAGE, WHEN, 'a.json'),
                                                        ('', 'https://example.test/empty', WHEN, 'b.json')]})
         prov = rec['commentator_provenance']
         self.assertEqual(prov['source_url'], PAGE)
@@ -131,7 +131,7 @@ class TheIndexSaysWhatThePagePrinted(unittest.TestCase):
 
     def test_a_page_that_printed_a_name_is_indexed_with_that_name_and_marked_confirmation(self):
         entry = self.index['printed'][0]
-        self.assertEqual(entry[0], B.fold_person_name('مشاري القرني'))
+        self.assertEqual(entry[0], B.person_name.norm('مشاري القرني'))
         self.assertEqual(entry[4], 'confirmation')
 
     def test_a_page_that_printed_nobody_is_indexed_empty(self):
@@ -166,7 +166,7 @@ class TheIndexSaysWhatThePagePrinted(unittest.TestCase):
     def test_a_source_page_still_joins_the_name(self):
         rec = row(match_key='printed')
         B.settle_commentator_provenance(
-            rec, {}, {'printed': [(B.fold_person_name(NAME), 'https://x/1', WHEN, 'data/channel_fill.json',
+            rec, {}, {'printed': [(B.person_name.norm(NAME), 'https://x/1', WHEN, 'data/channel_fill.json',
                                    'source')]})
         self.assertEqual(rec['commentator_provenance']['source_url'], 'https://x/1')
 

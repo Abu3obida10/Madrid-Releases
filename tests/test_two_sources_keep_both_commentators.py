@@ -31,21 +31,29 @@ def rec(**kw):
     return r
 
 
-class Fold(unittest.TestCase):
-    def test_one_person_two_spellings_folds_equal(self):
+class OneMatcher(unittest.TestCase):
+    """The centre no longer folds a person's name itself: `same_name` decides, and it is one rule.
+
+    2026-12-15 (parent): the centre's own fold is gone and the question is asked of `person_name.same_name`. These
+    are the same pairs the fold was asked about, asked of the matcher that replaced it.
+    """
+
+    def test_one_person_two_spellings_is_one_man(self):
         for a, b in (('جواد بدة', 'جواد بده'), ('محمد أبو كبده', 'محمد أبو كبدة'),
                      ('عبدالله الغامدي', 'عبد الله الغامدي'), ('محمد المبروكي', 'محمد مبروكي')):
-            self.assertEqual(B.fold_person_name(a), B.fold_person_name(b), (a, b))
+            self.assertTrue(B.same_name(a, b), (a, b))
 
-    def test_two_people_do_not_fold_together(self):
+    def test_two_people_are_not_one_man(self):
         for a, b in (('عامر عبدالله', 'مشاري القرني'), ('أحمد الخير', 'أحمد الحامد'),
                      ('محمد بركات', 'جواد بده')):
-            self.assertNotEqual(B.fold_person_name(a), B.fold_person_name(b), (a, b))
+            self.assertFalse(B.same_name(a, b), (a, b))
 
     def test_the_word_allah_keeps_its_article(self):
-        # stripping a leading `ال` from «الله» turned one man into two on the first run of this rule
-        self.assertEqual(B.fold_person_name('عبدالله الغامدي'), B.fold_person_name('عبد الله الغامدي'))
-        self.assertIn('الله', B.fold_person_name('عبدالله'))
+        # the centre used to strip a leading `ال` from every word, and stripping it from «الله» turned one man into
+        # two on the first run of that rule. Nothing strips the article now: the comparison form keeps the word, and
+        # the similarity bar is what joins `عبدالله` and `عبد الله`.
+        self.assertTrue(B.same_name('عبدالله الغامدي', 'عبد الله الغامدي'))
+        self.assertIn('الله', B.person_name.norm('عبدالله'))
 
 
 class Dispute(unittest.TestCase):

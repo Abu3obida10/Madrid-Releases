@@ -779,7 +779,7 @@ def fill_from_match_page(doc, page, ground_only=False, coach_if_missing=False):
             continue
         block = dict((doc.get('coaches') or {}).get(side) or {})
         old = block.get('name_latin')
-        if old and not same_person(old, name):
+        if old and not same_name(old, name):
             block['superseded'] = {'source_kind': block.get('source_kind') or ROUTE_TEAM_OVERVIEW,
                                    'name_latin': old,
                                    'provenance': (block.get('provenance') or {}).get('name_latin')}
@@ -3164,29 +3164,18 @@ def load(name, default=None):
 
 
 def norm(s):
-    return ar.fold(s, form=None, marks=ar.MARKS_WIDE, keep='all', strip_after=r'^(ال)?استاد\s+')
-
-
-def same_person(a, b):
-    """Are two spellings the same person's name? The rule lives in `person_name`, shared with the centre lane.
-
-    `same_name` below is the matcher for a venue, a referee and a club name, and it stays its own question: a place
-    is one name written many ways, so similarity gathers the right ones, while a person's name is one name
-    belonging to many people (measured 2026-12-10: 105 stadium pairs and 32 referee pairs in the 0.8-1.0 band are
-    all the same venue spelled twice, and 2 of 4 commentator pairs matched wrongly at the same bar).
-    """
-    return person_name.same_person(a, b)
+    """The comparison form of a name. The rule lives in `person_name`, which the centre lane reads too."""
+    return person_name.norm(s)
 
 
 def same_name(a, b):
-    """True when two spellings are the same name. A rule-built transliteration and a source-stated
-    Arabic name rarely match character for character, so similarity decides, not equality."""
-    na, nb = norm(a), norm(b)
-    if not na or not nb:
-        return False
-    if na == nb:
-        return True
-    return difflib.SequenceMatcher(None, na, nb).ratio() >= 0.8
+    """True when two spellings are the same name: the same comparison form, or 0.8 similarity between two.
+
+    A rule-built transliteration and a source-stated Arabic name rarely match character for character, so similarity
+    decides, not equality. The rule itself is `person_name.same_name` (2026-12-15, parent: one matcher for a name,
+    and the centre's own fold is gone). This name stays because the call sites here read as the question they ask.
+    """
+    return person_name.same_name(a, b)
 
 
 def name_contains(a, b):
@@ -10714,13 +10703,13 @@ def main():
                 doc.setdefault('coaches', {})[side] = c
                 if c.get('name_ar') and c.get('name_latin') and c.get('name_ar_alternate'):
                     alt = c['name_ar_alternate']['value']
-                    if alt and not same_person(c['name_ar'], alt) and c['name_ar_alternate'].get('name_ar_source') == 'generated':
+                    if alt and not same_name(c['name_ar'], alt) and c['name_ar_alternate'].get('name_ar_source') == 'generated':
                         doc['renderings'].append({'field': 'coaches.%s.name_ar' % side, 'values': [
                             {'value': c['name_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
                              'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')},
                             {'value': alt, 'name_ar_source': 'generated', 'source': S_FOTMOB_TEAM,
                              'source_url': (tb or {}).get('source_url'), 'read_at_utc': (tb or {}).get('read_at_utc')}]})
-                    elif alt and not same_person(c['name_ar'], alt):
+                    elif alt and not same_name(c['name_ar'], alt):
                         doc['conflicts'].append({'field': 'coaches.%s.name_ar' % side, 'values': [
                             {'value': c['name_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
                              'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')},

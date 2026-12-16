@@ -587,6 +587,46 @@ jobs:
           fi
           exit 0
 
+      # Parent 2026-12-16 19:53 Cairo: the all-matches tab, with a live match on it. The tab built its
+      # rows from match_center alone, so a fixture live in live_ticks and absent from the centre got a
+      # tick and no row - the card kept its kickoff time while the match was 2-1 in the 45th. The four
+      # frames here are the tab and its live card; `allmatches-live` is the one that answers it.
+      - name: the all matches frames
+        id: allmatches
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*AllMatchesRenderTest*' \
+            --tests '*AllMatchesDataRenderTest*' \
+            --tests '*AllMatchesLiveRenderTest*' \
+            --tests '*AllMatchesLiveRowRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/allmatches.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/allmatches.log)
+          {
+            echo "## the all matches frames"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "AllMatches|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/allmatches.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::the all matches tests ran and drew no frame - this step would otherwise pass empty"
+            exit 1
+          fi
+          exit 0
+
       - name: the reciter frames
         id: reciters
         # Reported, never gating, like the other two frame steps: a red run every time is a

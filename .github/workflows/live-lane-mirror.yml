@@ -195,7 +195,11 @@ jobs:
             # 28 workflows and the channels lane builds match_satellite_verified.json. Putting them back to the
             # committed copy leaves the tree clean for the same reason and keeps another lane's file out of this
             # commit. `scripts/` stays: a module this lane needs ships with it (2026-12-12).
-            python3 scripts/restore_what_this_lane_does_not_build.py --lane live-lane-mirror --own match_live.json --own live_ticks.json --own scripts --own health/write_attempts/match_live.json
+            # 2026-12-16 14:16Z, measured on run 49817323645: the restore put back live_history/check-2026-12-16.json,
+            # so the file this lane's own two new steps write never reached main. The check's once-a-day gate reads
+            # that file from the checkout, so every cycle re-ran the check and asked 365 for 13 days again, and the
+            # freshness guard could never see a file from an earlier run. live_history is this lane's own output.
+            python3 scripts/restore_what_this_lane_does_not_build.py --lane live-lane-mirror --own match_live.json --own live_ticks.json --own live_history --own scripts --own health/write_attempts/match_live.json
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"

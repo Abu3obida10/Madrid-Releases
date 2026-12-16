@@ -129,7 +129,11 @@ def main():
         raise SystemExit("GITHUB_TOKEN is not set")
 
     work = args.workdir or tempfile.mkdtemp(prefix="publish-")
-    apk = os.path.join(work, os.path.basename(args.apk))
+    # The build branch hands over `…-unsigned.apk`. After signing, that name is a lie: build 671
+    # went out as `arda-v0.1.445-671-56271c6-unsigned.apk` with a real signature inside it, and
+    # the television's updater reads a name that says the opposite of what the file is.
+    published_name = re.sub(r"-unsigned(?=\.apk$)", "", os.path.basename(args.apk))
+    apk = os.path.join(work, published_name)
     if os.path.abspath(args.apk) != os.path.abspath(apk):
         shutil.copy2(args.apk, apk)
 

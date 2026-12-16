@@ -96,6 +96,17 @@ jobs:
         # commit, whichever is later - and reports the file's own fields without ever using them.
         run: python3 scripts/live_lane_guard.py
 
+      # Parent 2026-12-16 15:44 (Cairo): the lane kept no history, so a wrong score could never be diagnosed after
+      # the match - match_live.json carries a final score and a read clock, live_ticks.json the current state, and
+      # neither says what the score was at 14:35. Four rows were confirmed wrong against the 365 page and the cause of
+      # each is unrecoverable without this. One line per in-play match per minute, appended, never rewritten.
+      # It runs here because this lane already runs every 900 s from the worker dispatcher: a new lane would need
+      # enabling, and refresh-crosswalk.yml sat with a cron and zero runs in its whole life.
+      - name: Record the live score of every match in play
+        if: always()
+        run: |
+          python3 scripts/record_live_history.py || echo "::warning::the live history was not written this cycle (see above); the lane continues"
+
       - name: State, check, commit, push
         # Owner 2026-12-08 (parent): this ran only on rc == 0, and the paused path exits 2, so the paused snapshot
         # the mirror now writes was left in the runner's working tree and never committed - the fix existed and did
@@ -159,6 +170,8 @@ jobs:
             # lane that needs it; the published data files stay named, so another workflow's half-written file is
             # still never committed.
             git add match_live.json live_ticks.json state.json health/write_attempts
+            # the live score history: named, so a cycle that wrote nothing does not create an empty dir
+            if [ -d live_history ]; then git add live_history; fi
             git add scripts/
             # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi

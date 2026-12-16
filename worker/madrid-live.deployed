@@ -716,8 +716,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T10:46Z#38025d68#seven-log-and-freshness-patches';
-const BUILD_CODE='seven-log-and-freshness-patches';
+const BUILD='2026-12-16T11:05Z#3a576088#gh-token-in-the-fetch-and-scheduled-handlers';
+const BUILD_CODE='gh-token-in-the-fetch-and-scheduled-handlers';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3368,7 +3368,7 @@ async function __xWireTick(env) {
   return await __xWireRound(env, X_WIRE_HANDLES);
 }
 
-export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ const url=new URL(req.url);
+export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; const url=new URL(req.url);
     // Owner 2026-12-13: live_news.json is deleted - no reader in the app, and the stored copy still has bytes, so
     // the store would keep serving it. Both /live_news.json and /v1/file/live_news.json answer 404 here, before any
     // rewrite or store read. The KV copy is left where it is: it is a record, not a published file.
@@ -5551,4 +5551,4 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d--
+--972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d

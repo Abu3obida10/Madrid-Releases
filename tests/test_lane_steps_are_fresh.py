@@ -188,5 +188,54 @@ class TheAgeIsMeasuredFromTheStartOfTheRun(unittest.TestCase):
 
 
 
+class TheAgeCannotBeNegative(unittest.TestCase):
+    """Run #501 printed lane_steps_stale_hours -0.47, because the newest record was written during the run it was
+    measured against. An age cannot be measured from an instant before the thing existed, so the question is asked
+    of the right population instead - and a record no run can explain is refused, not clamped to zero.
+    """
+
+    def test_a_record_written_during_this_run_is_not_an_age(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, hours_ago=0.5)                       # existed when the run started
+            _record(tmp, 'merge_log_last_writer', hours_ago=0.0)  # written after it started
+            started = NOW - datetime.timedelta(hours=0.25)
+            out = guard.staleness(tmp, now=started, not_after=started)
+            self.assertIsNotNone(out['hours'])
+            self.assertGreaterEqual(out['hours'], 0.0, 'an age is never negative')
+            self.assertEqual(0.25, out['hours'], 'the newest record that existed at the start')
+            self.assertEqual(['merge_log_last_writer'], [n for n, _ in out['written_during_this_run']])
+            self.assertIsNone(out['dated_after_the_wall_clock'])
+
+    def test_a_record_dated_after_the_wall_clock_is_refused_by_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, hours_ago=0.5)
+            _record(tmp, 'from_the_future', hours_ago=-2.0)  # two hours ahead of now
+            out = guard.staleness(tmp, now=NOW)
+            self.assertEqual('from_the_future', out['dated_after_the_wall_clock'][0])
+            self.assertNotEqual('from_the_future', out['newest_step'], 'a future record is not the newest record')
+
+    def test_a_file_that_moved_inside_the_run_is_an_error_not_a_negative_age(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            started = NOW - datetime.timedelta(hours=1)
+            out = guard.file_staleness(_file(tmp, hours_ago=0.0), now=started)
+            self.assertIsNone(out['hours'])
+            self.assertIn('negative', out)
+            self.assertIn('later than the instant this run measures from', out['error'])
+
+    def test_the_run_fails_on_a_file_that_moved_inside_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, hours_ago=1.5)
+            started = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            was = os.environ.get('RUN_STARTED_UTC')
+            os.environ['RUN_STARTED_UTC'] = started
+            try:
+                self.assertEqual(1, guard.main([tmp, '--channels-file', _file(tmp, hours_ago=0.0)]))
+            finally:
+                if was is None:
+                    os.environ.pop('RUN_STARTED_UTC', None)
+                else:
+                    os.environ['RUN_STARTED_UTC'] = was
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -66,7 +66,7 @@ def _when(stamp):
     return when.astimezone(datetime.timezone.utc)
 
 
-def staleness(directory=None, now=None):
+def staleness(directory=None, now=None, not_after=None):
     """How long ago the newest lane-step record was written, and which step wrote it.
 
     The newest record is the lane's own answer to "did any of this run recently", and either lane counts: the
@@ -78,6 +78,13 @@ def staleness(directory=None, now=None):
     now = now or datetime.datetime.now(datetime.timezone.utc)
     if now.tzinfo is None:
         now = now.replace(tzinfo=datetime.timezone.utc)
+    # 2026-12-16 (parent 06:50 Cairo): "an age field that comes out negative is a computation error, not zero -
+    # record it and refuse it, do not quietly clamp it". The measurement was wrong, not the record: run #501
+    # reported lane_steps_stale_hours -0.47 because the newest record (merge_log_last_writer at 04:41:21Z) was
+    # written DURING the run that started at 04:12:53Z, and an age cannot be measured from an instant before the
+    # thing existed. So the question is answered for the right population - the records that existed when the run
+    # started - and a record dated after the wall clock, which no run can explain, is refused by name.
+    during, newest_future = [], None
     newest, newest_step, stamped, unstamped = None, None, 0, []
     for path in sorted(glob.glob(os.path.join(directory, '*.json'))):
         try:
@@ -90,11 +97,21 @@ def staleness(directory=None, now=None):
             unstamped.append(doc.get('step') or os.path.basename(path))
             continue
         stamped += 1
+        if when > datetime.datetime.now(datetime.timezone.utc):
+            newest_future = (doc.get('step') or os.path.basename(path), when)
+            continue
+        if not_after is not None and when > not_after:
+            during.append((doc.get('step') or os.path.basename(path), when))
+            continue
         if newest is None or when > newest:
             newest, newest_step = when, doc.get('step') or os.path.basename(path)
     hours = None if newest is None else round((now - newest).total_seconds() / 3600.0, 2)
+    during.sort(key=lambda x: x[1], reverse=True)
     return {'hours': hours, 'newest_at': newest.strftime('%Y-%m-%dT%H:%M:%SZ') if newest else None,
-            'newest_step': newest_step, 'stamped': stamped, 'unstamped': unstamped}
+            'newest_step': newest_step, 'stamped': stamped, 'unstamped': unstamped,
+            'written_during_this_run': [(n, w.strftime('%Y-%m-%dT%H:%M:%SZ')) for n, w in during],
+            'dated_after_the_wall_clock': (None if newest_future is None else
+                                           (newest_future[0], newest_future[1].strftime('%Y-%m-%dT%H:%M:%SZ')))}
 
 
 def file_staleness(path=None, now=None):
@@ -121,7 +138,13 @@ def file_staleness(path=None, now=None):
     when = _when(stamp)
     if when is None:
         return {'hours': None, 'stamp': stamp, 'error': 'no readable stamp'}
-    return {'hours': round((now - when).total_seconds() / 3600.0, 2), 'stamp': str(stamp)}
+    age = round((now - when).total_seconds() / 3600.0, 2)
+    if age < 0:
+        return {'hours': None, 'stamp': str(stamp), 'negative': age,
+                'error': 'the stamp %s is later than the instant this run measures from (%s): the file moved inside '
+                         'this run, and an age measured from before it existed is not an age'
+                         % (stamp, now.strftime('%Y-%m-%dT%H:%M:%SZ'))}
+    return {'hours': age, 'stamp': str(stamp)}
 
 
 def failures(directory=None):
@@ -173,7 +196,7 @@ def main(argv):
     started = run_started()
     measured_from = started or datetime.datetime.now(datetime.timezone.utc)
     bad, seen = failures(directory)
-    steps = staleness(directory, now=measured_from)
+    steps = staleness(directory, now=measured_from, not_after=started)
     published = file_staleness(channels_file, now=measured_from)
     print('lane_steps_limit_hours %.2f (%d cycle + %d run + %d margin), measured from %s (%s)'
           % (max_hours, CYCLE_MINUTES, RUN_MINUTES_MEASURED, MARGIN_MINUTES,
@@ -186,6 +209,11 @@ def main(argv):
              steps['newest_at'] or 'never', steps['stamped'],
              '' if not steps['unstamped'] else
              '; %d record(s) carry no ran_at: %s' % (len(steps['unstamped']), ', '.join(steps['unstamped'][:6]))))
+    if steps.get('written_during_this_run'):
+        print('lane_steps_written_during_this_run %d (newest: %s at %s) - they did not exist when this run was '
+              'handed its input, so they are not an age and they are not counted'
+              % (len(steps['written_during_this_run']), steps['written_during_this_run'][0][0],
+                 steps['written_during_this_run'][0][1]))
     print('channels_file_stale_hours %s (stamp: %s)'
           % ('none' if published['hours'] is None else published['hours'], published.get('stamp') or 'none'))
     if not seen and not bad:
@@ -206,6 +234,12 @@ def main(argv):
     if bad:
         failed = 1
     # Age, not status. Six records said ok: true on 2026-12-11 and all six were seven hours old.
+    if steps.get('dated_after_the_wall_clock'):
+        step, when = steps['dated_after_the_wall_clock']
+        print('::error::CHANNELS LANE: the record %s is stamped %s, later than the wall clock. No run can write a '
+              'record in the future, so this is a computation or a clock error and not an age - refused rather '
+              'than clamped.' % (step, when))
+        failed = 1
     if steps['hours'] is None:
         print('::error::CHANNELS LANE: no record says when it ran - every record in %s has no usable ran_at, so '
               'nothing here can tell a lane that just ran from one that stopped.' % where)

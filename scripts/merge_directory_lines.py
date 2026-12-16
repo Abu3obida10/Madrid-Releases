@@ -149,9 +149,23 @@ def apply(freq, side):
                 'source_url': read.get('url'), 'read_at_utc': read.get('answered_at_utc'),
                 'country': row.get('country') or None,
                 'country_unstated': not bool((row.get('country') or '').strip()),
+                # 2026-12-16 (parent 10:12 Cairo): "the directory is not a verification in this round, and it is
+                # forbidden to say it is". The line carries the whole shape the schema asks for and says plainly
+                # where it came from: a listing, read once, not a read that confirmed the channel today.
+                'system': row.get('system') or None,
+                'encryption': row.get('encryption') or 'unknown',
+                'verified_in_round': False,
+                'verification': 'directory_only',
             })
         ch['satellites'] = lines
         ch['freq_from_directory'] = True
+        # 2026-12-16 (parent 10:12 Cairo): "a discovered row means a name from a directory that is not identified -
+        # the moment the directory identifies it, it is not discovered any more". A row that now carries a line is a
+        # tv row, and a tv row carries no platform: `platform: unknown` was the listing's way of saying it had no
+        # identity, and it has one now.
+        if ch.get('kind') == 'discovered':
+            ch['kind'] = 'tv'
+            ch['platform'] = None
         gained.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                        'lines': [{'position': l['position'], 'satellite': l['satellite'],
                                   'frequency': l['frequency'], 'polarity': l['polarity']} for l in lines]})

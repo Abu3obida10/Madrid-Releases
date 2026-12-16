@@ -131,7 +131,22 @@ def record_meta(meta: dict, raw: bytes, build: str, etag: str, taken_at_utc: str
     out = dict(meta)
     previous = {k: meta.get(k) for k in ('sha256', 'bytes', 'build')}
     previous['recorded_at_utc'] = meta.get('taken_at_utc')
-    superseded = [previous] + [s for s in (meta.get('superseded') or [])]
+    # Owner 2026-12-16 18:32, measured: five entries in this history carried `deployed_at_utc` and no
+    # `recorded_at_utc`, written by an older path, so `test_the_payload_is_not_one_we_already_superseded` raised
+    # KeyError instead of checking them. One shape for an entry: the time it was recorded is filled from the deploy
+    # time it does carry, and nothing is invented when it carries neither.
+    history = []
+    for s in (meta.get('superseded') or []):
+        s = dict(s)
+        if 'recorded_at_utc' not in s and s.get('deployed_at_utc'):
+            s['recorded_at_utc'] = s['deployed_at_utc']
+        history.append(s)
+    # Owner 2026-12-16 18:33, measured: running --record-meta twice on the same payload prepended the entry it had
+    # just written, so the live payload's own sha landed in its own `superseded` list and
+    # test_the_payload_is_not_one_we_already_superseded read it as "an older worker was put back". A record of what
+    # this payload replaced does not include itself.
+    own = hashlib.sha256(raw).hexdigest()
+    superseded = ([previous] if previous.get('sha256') != own else []) + [h for h in history if h.get('sha256') != own]
     out.update({
         'sha256': hashlib.sha256(raw).hexdigest(),
         'bytes': len(raw),

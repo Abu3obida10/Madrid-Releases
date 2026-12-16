@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,12 +49,19 @@ class AVersionFieldComesFromTheBytes(unittest.TestCase):
         meta = json.load(io.open(META, encoding='utf-8'))
         tag = meta.get('build') or ''
         parts = tag.split('#')
-        self.assertEqual(3, len(parts), 'the tag is <UTC>#<sha8>#<change name>: %r' % tag)
+        # Owner 2026-12-16 17:39: the tag is four segments - <UTC>#<code sha8>#<commit>#<change name> - so the
+        # commit that shipped the code is in the tag instead of being inferable only from the repo.
+        self.assertEqual(4, len(parts), 'the tag is <UTC>#<sha8>#<commit>#<change name>: %r' % tag)
+        self.assertRegex(parts[2], r'^[0-9a-f]{7,9}$', 'the third segment is the commit that shipped it: %r' % tag)
         code = worker_source()
         blank = re.sub(r"const BUILD='[^']*';", "const BUILD='BUILD_SHA';", code, count=1)
         self.assertEqual(blank.count('BUILD_SHA'), 1, 'the payload carries no BUILD line to blank')
-        self.assertEqual(hashlib.sha256(blank.encode('utf-8')).hexdigest()[:8], parts[1],
-                         'the tag names a hash that is not this payload\'s own worker.js')
+        # Owner 2026-12-16 18:21: the tag's sha is the payload's code sha - every module, not the worker module
+        # alone - so it is checked against the one function the stampers call, not a recipe kept here.
+        sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+        import worker_code_sha
+        self.assertEqual(worker_code_sha.code_sha8(io.open(PAYLOAD, encoding='utf-8', newline='').read()), parts[1],
+                         'the tag names a hash that is not this payload\'s own code')
         self.assertIn("const BUILD='%s';" % tag, code, 'the payload does not carry the tag meta.json records')
 
     def test_nothing_in_this_repo_hand_writes_the_launcher_version_field(self):

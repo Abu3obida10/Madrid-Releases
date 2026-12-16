@@ -64,8 +64,14 @@ class TheValueThatWasOnScreenIsKept(unittest.TestCase):
         self.assertIn('does not come off without a reason', rows[0]['channel_ar_held'])
 
     def test_a_state_that_moves_backwards_is_put_back(self):
-        prev = [{'match_key': 'b', 'commentator_state': 'beyond_source_horizon'}]
-        rows = [{'match_key': 'b', 'commentator_state': 'not_announced_yet'}]
+        # Owner 2026-12-16 20:32 (publisher): the hold gained a condition on 2026-12-15 06:57 (parent): it is for a
+        # fixture STILL outside the read horizon, which is what its own sentence says. A row with no kickoff cannot
+        # be shown to be outside it, so the fixture here carries one - a month out, computed from now so the test
+        # does not go stale the way the pinned-kickoff ones did.
+        import datetime as _dt
+        far = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=30)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        prev = [{'match_key': 'b', 'commentator_state': 'beyond_source_horizon', 'kickoff_utc': far}]
+        rows = [{'match_key': 'b', 'commentator_state': 'not_announced_yet', 'kickoff_utc': far}]
         held_channel, held_state = B.carry_forward_regressions(prev, rows)
         self.assertEqual(held_state, ['b'])
         self.assertEqual(rows[0]['commentator_state'], 'beyond_source_horizon')

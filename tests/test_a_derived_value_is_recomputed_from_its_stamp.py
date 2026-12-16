@@ -39,17 +39,22 @@ class TheValueIsRecomputedFromItsStamp(unittest.TestCase):
         self.assertEqual(rows[0]['channel_ar'], 'بي إن سبورت HD')
 
     def test_a_state_with_no_channel_anywhere_is_counted_and_no_word_is_invented(self):
+        # Owner 2026-12-16 20:32 (publisher): the counter this test read, `no_pair_to_ask`, was removed on purpose
+        # in ee7aaa170 (2026-12-15, parent 16:07): "it counted a contradiction and let it publish". The row is
+        # refused by refuse_an_announced_channel_with_no_name before save_feed now, so there is nothing left to
+        # count here. What the pass still owes is that it invents no word: no channel_ar, state unchanged.
         rows = [{'match_key': 'k', 'channel_state': 'announced'}]
         channels = [{'match_key': 'k', 'pairs': []}]
         counts = b.settle_derived_fields_from_their_stamps(rows, channels)
-        self.assertEqual(counts['no_pair_to_ask'], 1)
+        self.assertNotIn('no_pair_to_ask', counts)
         self.assertNotIn('channel_ar', rows[0])
         self.assertEqual(rows[0]['channel_state'], 'announced')
 
     def test_a_row_the_lane_does_not_carry_is_left_alone(self):
         rows = [{'match_key': 'other', 'channel_state': 'announced'}]
         counts = b.settle_derived_fields_from_their_stamps(rows, [{'match_key': 'k', 'pairs': []}])
-        self.assertEqual(counts, {'channel_line_restored': 0, 'credit_restored': 0, 'no_pair_to_ask': 1})
+        # `no_pair_to_ask` is gone (ee7aaa170); a row the lane does not carry restores nothing.
+        self.assertEqual(counts, {'channel_line_restored': 0, 'credit_restored': 0})
 
 
     def test_a_kind_left_over_a_replaced_url_is_recomputed_from_the_url(self):

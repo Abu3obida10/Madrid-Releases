@@ -27,6 +27,7 @@ import name_match
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import person_name  # noqa: E402  one matcher for a person's name, shared with the centre and details lanes
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MC = os.path.join(ROOT_DIR, 'match_channels.json')
@@ -245,8 +246,11 @@ def main():
             base = (norm(plat), cid) if cid else None
             if base and base in by_id:
                 cur = out[by_id[base]]
+                # 2026-12-16 (parent 09:52 Cairo): a commentator's name is a person's name, so the question "are
+                # these one man" goes to the one matcher. This compared the two spellings through this module's
+                # own fold, which is how one man became two names on one card and one on the other.
                 same = (not cur['commentator_ar'] or not com
-                        or norm(cur['commentator_ar']) == norm(com))
+                        or person_name.same_person(cur['commentator_ar'], com))
                 if same:
                     if not cur['commentator_ar'] and com:
                         cur['commentator_ar'] = com

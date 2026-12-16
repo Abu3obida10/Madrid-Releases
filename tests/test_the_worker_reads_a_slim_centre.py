@@ -42,9 +42,22 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
                                            'status': 'finished', 'kickoff_utc': '2026-12-14T06:00:00Z',
                                            'score': {'home': 1, 'away': 0, 'as_of': '2026-12-14T07:00:00Z'},
                                            'status_as_of': '2026-12-14T07:00:00Z',
-                                           'updated_at': '2026-12-14T07:00:00Z'}])
+                                           'updated_at': '2026-12-14T07:00:00Z',
+                                           'score_verified': None, 'score_note_ar': None,
+                                           'home_ar': None, 'away_ar': None,
+                                           'team_name_provenance': None}])
         self.assertNotIn('scorers', json.dumps(out))
         self.assertNotIn('verified_url', json.dumps(out), 'the score keeps its numbers and its as_of, not its url')
+
+    def test_the_two_names_the_app_parses_off_this_route_are_on_the_row(self):
+        # 2026-12-16 (parent 09:52 Cairo): the app reads its match list from the route this file serves and parses
+        # `home_ar` / `away_ar` off every row. The served file carried neither: 872 rows, 0 names, so the names on
+        # the screen came from the app's own snapshot and a name fixed in the centre never arrived.
+        out = B.slim({'matches': [{'match_key': 'k', 'home_ar': 'الأهلي المصري', 'away_ar': 'بريميرو دي اوجوستو',
+                                   'team_name_provenance': {'source': 'mixed'}}]})
+        self.assertEqual(out['matches'][0]['home_ar'], 'الأهلي المصري')
+        self.assertEqual(out['matches'][0]['away_ar'], 'بريميرو دي اوجوستو')
+        self.assertEqual(out['matches'][0]['team_name_provenance'], {'source': 'mixed'})
 
     def test_a_match_with_no_key_is_skipped_rather_than_written_without_one(self):
         out = B.slim({'matches': [{'legacy_keys': ['x']}, {'match_key': 'k'}]})
@@ -60,7 +73,9 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
             self.skipTest('no slim file written yet')
         size = os.path.getsize(path)
         self.assertLess(size, 8 * 1024 * 1024, 'the slim file must fit the worker limit')
-        self.assertLess(size, 2 * 1024 * 1024, 'measured 76,862 bytes on 2026-12-14; a megabyte means a field crept in')
+        # 2026-12-16: the two names and their provenance are on the row now - measured 582,933 bytes, 4.8% of the
+        # centre. Still far under the parse limit this file exists to stay inside.
+        self.assertLess(size, 2 * 1024 * 1024, 'measured 582,933 bytes on 2026-12-16; a megabyte means a field crept in')
 
     def test_every_row_carries_exactly_the_fields_the_worker_reads(self):
         path = os.path.join(ROOT, 'match_center.slim.json')
@@ -68,7 +83,8 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
             self.skipTest('no slim file written yet')
         d = json.load(open(path, encoding='utf-8'))
         self.assertTrue(d['matches'])
-        want = {'match_key', 'legacy_keys', 'status', 'kickoff_utc', 'score', 'status_as_of', 'updated_at'}
+        want = {'match_key', 'legacy_keys', 'status', 'kickoff_utc', 'score', 'status_as_of', 'updated_at',
+                'score_verified', 'score_note_ar', 'home_ar', 'away_ar', 'team_name_provenance'}
         for m in d['matches']:
             self.assertEqual(set(m), want, m.get('match_key'))
 
@@ -108,7 +124,7 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
         not change it: the row keeps the seven fields derivedCentre() reads, and nothing new arrives on a row."""
         out = B.slim({'generated_utc': '2026-12-14T11:07:16Z', 'last_read_at': '2026-12-14T11:07:03Z',
                       'matches': [{'match_key': 'k', 'status': 'finished'}]})
-        self.assertEqual(len(out['matches'][0]), 7, sorted(out['matches'][0]))
+        self.assertEqual(len(out['matches'][0]), 12, sorted(out['matches'][0]))
         self.assertNotIn('last_read_at', out['matches'][0], 'the stamp is on the document, not on every row')
 
 

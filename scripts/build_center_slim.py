@@ -24,10 +24,11 @@ import os
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'match_center.json')
 OUT = os.path.join(ROOT, 'match_center.slim.json')
-NOTE = ('slim centre: what the worker reads from the centre - match_key, legacy_keys, status, kickoff_utc, '
-        'score{home,away,as_of}, status_as_of, updated_at - plus the stamp. Built by scripts/build_center_slim.py; '
-        'match_center.json stays the file every other lane reads. `last_read_at` is the centre\'s own read stamp, '
-        'copied as it stands and never written when the centre carries none.')
+NOTE = ('slim centre: what the worker reads from the centre and what the app reads off the route it serves - '
+        'match_key, legacy_keys, status, kickoff_utc, score{home,away,as_of}, status_as_of, updated_at, '
+        'score_verified, score_note_ar, home_ar, away_ar, team_name_provenance - plus the stamp. Built by '
+        'scripts/build_center_slim.py; match_center.json stays the file every other lane reads. `last_read_at` is '
+        'the centre\'s own read stamp, copied as it stands and never written when the centre carries none.')
 # 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
 # __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
 # /match_center.json from it - status, kickoff_utc and score are what that route overlays ticks onto. Measured on the
@@ -53,6 +54,14 @@ def _row(m):
         # full row carries it, so 'النتيجة مش مؤكدة' never appears on a confirmed row.
         'score_verified': m.get('score_verified'),
         'score_note_ar': m.get('score_note_ar'),
+        # 2026-12-16 (parent 09:52 Cairo): the app reads its match list from THIS route and parses `home_ar` /
+        # `away_ar` off every row (LiveMatch.rowToInfo), and the slim row carried neither - measured on the served
+        # file: 872 rows, 0 with a team name. The names the app showed came from its own baked snapshot, so a name
+        # fixed in the centre never reached the screen. The two names and the record of which file states each one
+        # are copied as they stand; nothing here decides a name.
+        'home_ar': m.get('home_ar'),
+        'away_ar': m.get('away_ar'),
+        'team_name_provenance': m.get('team_name_provenance'),
     }
 
 

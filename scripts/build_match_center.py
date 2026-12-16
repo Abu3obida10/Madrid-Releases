@@ -11129,11 +11129,17 @@ def main(argv=None):
 
 
     _qualified = team_display_names.apply(doc['matches'])
-    _name_prov = mark_team_name_provenance(doc['matches'])
-    print('team_name_provenance: %d from data/team_names.json (%d qualified) | %d from match_channels.json | '
-          '%d carried with no decided name | %d unrecorded'
-          % (_name_prov['team_names'], _name_prov['qualified'], _name_prov['match_channels'],
-             _name_prov['carried'], _name_prov['unrecorded']))
+    _unnamed_names = []
+    _name_prov = mark_team_name_provenance(doc['matches'], channels=channels_rows, unnamed=_unnamed_names)
+    doc['team_names_unnamed'] = _unnamed_names
+    print('team_name_provenance: %d from data/team_names.json | %d from match_channels.json | %d mixed | '
+          '%d qualified | %d from the same id on another row | %d unrecorded | %d name(s) dropped with no source'
+          % (_name_prov['team_names'], _name_prov['match_channels'], _name_prov['mixed'],
+             _name_prov['qualified'], _name_prov['from_another_row'], _name_prov['unrecorded'],
+             _name_prov['unnamed']))
+    if _unnamed_names:
+        print('team names with no source, dropped and counted in team_names_unnamed: %d - %s'
+              % (len(_unnamed_names), ', '.join(sorted({u['match_key'] for u in _unnamed_names})[:8])))
     if _qualified['changed'] or _qualified['conflicts']:
         print('team names qualified where two ids share a name: %d written (%d ids, %d unresolved, %d still shared)'
               % (_qualified['changed'], _qualified['qualified'], len(_qualified['unresolved']),
@@ -11656,61 +11662,146 @@ def main(argv=None):
     return 0
 
 
-def mark_team_name_provenance(rows, table=None):
-    """Say, on every row, where the team names it publishes came from.
-
-    Owner 2026-12-15 (parent 19:56 Cairo): `competition_ar_provenance` answers "which page said this" on 860 of 860
-    rows and the team name answered it on none, so "where did this name come from" had no answer on any row - and a
-    club that appears under two spellings cannot be explained without it. Same shape as the competition field, not a
-    new vocabulary.
-
-    Four writers can decide a team name, and the last one that did is the one recorded:
-      * `data/team_names.json` - the decided table, one name per team id;
-      * `team_display_names` - the qualifier added where two ids share a name;
-      * `match_channels.json` - the name a channels row arrived with;
-      * the previous centre build - a row whose id the table has no decided name for, carried unchanged.
-    A row that carries a name and no team id is `unrecorded` with the reason, which is the honest answer and the one
-    the guard fails on.
-    """
-    table = team_names.load() if table is None else table
-    out = {'team_names': 0, 'qualified': 0, 'match_channels': 0, 'carried': 0, 'unrecorded': 0}
-    for rec in rows or []:
-        if not isinstance(rec, dict):
-            continue
-        if not (rec.get('home_ar') or rec.get('away_ar')):
-            continue
-        prov = {'source': 'carried', 'source_label': 'match_center.json (the previous build)'}
-        ids = []
-        for side in ('home', 'away'):
-            tid = str(rec.get(side + '_team_id') or '')
-            if not tid:
-                parts = str(rec.get('match_key') or '').split('|')
-                if len(parts) == 4:
-                    tid = parts[2] if side == 'home' else parts[3]
-            tid = tid[3:] if tid.startswith('ys:') else tid
-            if tid:
-                ids.append(tid)
-        decided = [t for t in ids if (table or {}).get(t)]
-        qualified = [side for side in ('home', 'away') if rec.get(side + '_name_qualified') or rec.get(side + '_ar_qualified')]
-        if decided:
-            prov = {'source': 'team_names', 'source_label': 'data/team_names.json', 'team_ids': decided}
-            out['team_names'] += 1
-            if qualified:
-                prov['qualified_by'] = 'team_display_names'
-                out['qualified'] += 1
-        elif rec.get('from_channels'):
-            prov = {'source': 'match_channels', 'source_label': 'match_channels.json'}
-            out['match_channels'] += 1
-        elif ids:
-            prov = {'source': 'carried', 'source_label': 'match_center.json (the previous build)',
-                    'reason': 'data/team_names.json has no decided row for this id'}
-            out['carried'] += 1
-        else:
-            prov = {'source': 'unrecorded', 'reason': 'the row carries a name and no team id, so no table can own it'}
-            out['unrecorded'] += 1
-        rec['team_name_provenance'] = prov
+def _team_ids_of(rec):
+    """{side: team id} from the row's own fields, falling back to the two ids in its match_key."""
+    out = {}
+    parts = str(rec.get('match_key') or '').split('|')
+    for side in ('home', 'away'):
+        tid = str(rec.get(side + '_team_id') or '')
+        if not tid and len(parts) == 4:
+            tid = parts[2] if side == 'home' else parts[3]
+        tid = tid[3:] if tid.startswith('ys:') else tid
+        out[side] = tid
     return out
 
+
+def _name_from_files(name, tid, decided, listed):
+    """The source record for a name that one of this build's own files states, or None.
+
+    The order is the order the build writes them: the decided table, then the channels row the fixture arrived
+    on. A name the file states with a qualifier team_display_names appended is that file's name plus the
+    qualifier, and the record says which.
+    """
+    if decided and name == decided:
+        return {'source': 'team_names', 'source_label': 'data/team_names.json',
+                'team_id': tid, 'as_decided': decided}
+    if listed and name == listed:
+        return {'source': 'match_channels', 'source_label': 'match_channels.json', 'as_listed': listed}
+    if listed and name.startswith(listed + ' '):
+        return {'source': 'match_channels', 'source_label': 'match_channels.json',
+                'as_listed': listed, 'qualified_by': 'team_display_names'}
+    if decided and name.startswith(decided + ' '):
+        return {'source': 'team_names', 'source_label': 'data/team_names.json',
+                'team_id': tid, 'as_decided': decided, 'qualified_by': 'team_display_names'}
+    return None
+
+
+def mark_team_name_provenance(rows, table=None, channels=None, unnamed=None):
+    """Say, on every row, where each team name it publishes came from.
+
+    Owner 2026-12-15 (parent 19:56 Cairo): `competition_ar_provenance` answers "which page said this" on every row
+    and the team name answered it on none, so a club that appears under two spellings could not be explained. Same
+    shape as the competition field, not a new vocabulary.
+
+    Rewritten 2026-12-16 (parent 09:52 Cairo) after measuring the first version: it asked a `from_channels` flag no
+    row carries, so 471 of 872 rows fell through to `carried` - "the previous build" is not a source, it is the
+    absence of one. The channels row that seeded the fixture is a source: it states the name in its own
+    `home_name_ar`/`away_name_ar`, and 470 of those 471 print exactly its two names. So each side is decided from
+    the file that states the name the row prints:
+
+      * `data/team_names.json` - the decided table, one name per team id;
+      * `match_channels.json`  - the name the channels row arrived with, recorded as it listed it;
+      * `team_display_names`   - the qualifier added where two ids share a name, recorded beside the name it qualified;
+      * the same team id on another row of this build - a projected fixture no channels row covers yet still prints
+        the name the id is published under elsewhere, and that row cites the file.
+
+    A side whose name none of those state is not published: an Arabic name on the wrong club is worse than no name,
+    and a name nobody decided is the same defect one step earlier. The value is dropped and written into `unnamed`
+    (the caller puts it on the document as `team_names_unnamed`), so the count says what left instead of the row
+    carrying it quietly.
+    """
+    table = team_names.load() if table is None else table
+    chan = {}
+    for ch in channels or []:
+        if not isinstance(ch, dict):
+            continue
+        for key in [ch.get('match_key')] + list(ch.get('legacy_keys') or []):
+            if key:
+                chan.setdefault(key, ch)
+    out = {'team_names': 0, 'match_channels': 0, 'mixed': 0, 'qualified': 0, 'from_another_row': 0,
+           'unrecorded': 0, 'unnamed': 0}
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+
+    # Pass 1: what the files state, side by side.
+    decided_sides = {}
+    for rec in rows:
+        ids = _team_ids_of(rec)
+        ch = chan.get(rec.get('match_key')) or {}
+        sides = {}
+        for side in ('home', 'away'):
+            name = (rec.get(side + '_ar') or '').strip()
+            if not name:
+                continue
+            tid = ids.get(side) or ''
+            decided = ((table or {}).get(tid) or {}).get('name') or ''
+            listed = (ch.get(side + '_name_ar') or '').strip()
+            rec_prov = _name_from_files(name, tid, decided, listed)
+            if rec_prov:
+                sides[side] = rec_prov
+                if tid and rec_prov['source'] == 'match_channels':
+                    decided_sides.setdefault(tid, (name, rec_prov))
+                elif tid:
+                    decided_sides.setdefault(tid, (name, rec_prov))
+        rec['_name_sides'] = sides
+
+    # Pass 2: a side no file states takes the name its own team id is published under on another row of this build.
+    for rec in rows:
+        sides = rec.pop('_name_sides', {}) or {}
+        ids = _team_ids_of(rec)
+        for side in ('home', 'away'):
+            name = (rec.get(side + '_ar') or '').strip()
+            if not name or side in sides:
+                continue
+            tid = ids.get(side) or ''
+            known = decided_sides.get(tid) if tid else None
+            if known and known[0] == name:
+                src = dict(known[1])
+                src['via'] = 'the same team id on another row of this build'
+                sides[side] = src
+                out['from_another_row'] += 1
+            else:
+                rec[side + '_ar'] = None
+                out['unnamed'] += 1
+                if unnamed is not None:
+                    unnamed.append({'match_key': rec.get('match_key'), 'side': side, 'field': side + '_ar',
+                                    'name': name,
+                                    'reason': ('no file states this name: data/team_names.json has no decided row '
+                                               'for the id and match_channels.json does not print it')
+                                              if not known else
+                                              ('the id is published as %r on another row of this build, and this '
+                                               'row prints a different name' % (known[0],))})
+        if not sides:
+            if rec.get('home_ar') or rec.get('away_ar'):
+                rec['team_name_provenance'] = {
+                    'source': 'unrecorded',
+                    'reason': 'the row publishes a name with no id and no channels row to cite'}
+                out['unrecorded'] += 1
+            continue
+        srcs = sorted({s['source'] for s in sides.values()})
+        prov = {'source': srcs[0] if len(srcs) == 1 else 'mixed'}
+        prov['source_label'] = ('data/team_names.json' if srcs == ['team_names']
+                                else 'match_channels.json' if srcs == ['match_channels']
+                                else 'data/team_names.json + match_channels.json')
+        prov['sides'] = sides
+        if any(s.get('qualified_by') for s in sides.values()):
+            prov['qualified_by'] = 'team_display_names'
+            out['qualified'] += 1
+        rec['team_name_provenance'] = prov
+        if len(srcs) == 1:
+            out[srcs[0]] += 1
+        else:
+            out['mixed'] += 1
+    return out
 
 if __name__ == '__main__':
     sys.exit(main())

@@ -49,6 +49,7 @@ import score_corrections  # noqa: E402  (local module: one corrections file for 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 import competition_display  # noqa: E402  one name per competition, one owner for the rule
+import person_name  # noqa: E402  one matcher for a person's name, shared with the centre and details lanes
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 SCORE_CORRECTIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                  'data', 'score_corrections.json')
@@ -856,13 +857,17 @@ def one_own_goal(scorers, page_goals, final=None):
     by_player = {}
     for i, e in enumerate(scorers):
         if (e.get('type') or '') == 'own' and e.get('player_name_ar'):
-            by_player.setdefault(norm(e['player_name_ar']), []).append(i)
+            # 2026-12-16 (parent 09:52 Cairo): a scorer is a person, so his name is bucketed by the one matcher.
+            # This module folded it itself, so one man spelled two ways was two buckets and an own goal recorded on
+            # both sides could be counted twice.
+            by_player.setdefault(person_name.person_key(e['player_name_ar']), []).append(i)
     drop = set()
     for name, idxs in by_player.items():
         sides = set(scorers[i].get('side') for i in idxs)
         if len(sides) < 2:
             continue
-        page_side = [g['side'] for g in (page_goals or []) if g['type'] == 'own' and norm(g['player']) == name]
+        page_side = [g['side'] for g in (page_goals or [])
+                     if g['type'] == 'own' and person_name.person_key(g['player']) == name]
         if page_side:
             keep = page_side[0]
         elif isinstance(final, list) and len(final) == 2:
@@ -968,7 +973,7 @@ def agree_from_filgoal(scorers, fg_goals):
         for i, e in enumerate(scorers):
             if i in used or e.get('side') != g.get('side') or not e.get('player_name_ar'):
                 continue
-            if norm(e['player_name_ar']) != norm(g['player']):
+            if not person_name.same_person(e['player_name_ar'], g['player']):
                 continue
             em, gm = e.get('minute'), g.get('minute')
             if em is None or gm is None or abs(em - gm) <= 1:

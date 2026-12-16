@@ -109,8 +109,13 @@ class Registry(unittest.TestCase):
         # 61774e43 corrected four lines that named it: Badr 4 sits at 34.4E (KingOfSat) / 34.5E (LyngSat) and carries
         # no channel, so each of those lines now names the spacecraft the broadcaster's own page gives. The four
         # notes that say so are still in the file; only the spelling set was stale.
-        self.assertEqual(sorted({s['satellite'] for c in CHANNELS for s in c.get('satellites') or []}),
-                         sorted(['Arabsat Badr 8', "Es'hail-1", "Es'hail-2",
+        # 2026-12-16 (parent 11:53 Cairo): ONE direction. Every spacecraft the FILE names must be in this roster, so
+        # a new spelling still fails here. The roster may be larger than the file: it names the spacecraft the
+        # thirteen-position read brought in before the lane has rebuilt the file, and a test that also demanded the
+        # file carry every roster name locked the lane - the roster could not go in until the file had them, and the
+        # file could not be rebuilt because this test ran before the rebuild. Measured on n123 (68eb9033): step 3
+        # failed on this assertion and step 4, the rebuild, was skipped.
+        roster = set(['Arabsat Badr 8', "Es'hail-1", "Es'hail-2",
                                  # 2026-12-13: `Eutelsat 8 West A` is gone from this list for the same reason
                                  # `Arabsat Badr 4` went on the same day (61774e43): no line in the data names it any
                                  # more, so it is the roster here that was stale, not the file. Every remaining name
@@ -133,7 +138,10 @@ class Registry(unittest.TestCase):
                                  # and `Thor 7 24` carries Sport 2 HD HUN. No other name appeared and no name went
                                  # missing - `in file not in roster` was exactly these two, and the roster had none
                                  # the file did not carry. One spelling each, which is the rule this test is for.
-                                 'Hellas Sat 4', 'Thor 7']))
+                                 'Hellas Sat 4', 'Thor 7'])
+        in_file = {s['satellite'] for c in CHANNELS for s in c.get('satellites') or []}
+        self.assertEqual(sorted(in_file - roster), [],
+                         'a spacecraft in the file is not in the roster: %s' % sorted(in_file - roster))
 
     def test_a_channel_has_one_name(self):
         # A null is not a name: three channels read from the 26E directory on 2026-12-11 carry no Arabic name

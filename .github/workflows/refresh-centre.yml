@@ -64,7 +64,12 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
-  actions: read
+  # 2026-12-16 (parent, 14:07 Cairo): this said `read`, and the dispatch step at the bottom asks GitHub to start
+  # refresh-lineups with POST /actions/workflows/refresh-lineups.yml/dispatches - which needs `actions: write`.
+  # Measured on health/lineups_dispatch.json: 48 attempts, `dispatched 0`, every one refused `dispatch_failed_http_403`
+  # while two fixtures sat inside the three-hour window. The script asked the right question and took the right
+  # decision; the token was the thing refused. A permission is not a design choice, so nothing else changed.
+  actions: write
 jobs:
   gate:
     # 2026-12-11 (parent): this said `event_name == 'push' || event_name == 'workflow_run'`, and both of those

@@ -115,5 +115,57 @@ class WritingTheShards(unittest.TestCase):
         self.assertEqual(json.load(open(os.path.join(self.ev, 'k.json')))['match_key'], 'k')
 
 
+class ALineupIsNotClaimedAsReadAfterTheMatchLeftTheWindow(unittest.TestCase):
+    """2026-12-16 (parent 01:47 Cairo): the keys stay and the values are the truth.
+
+    A shard rebuilt without a fixture used to lose lineups_state, lineups_checked_at and lineups_reason_ar, and
+    guard_content_not_lost.py refused every refresh-stats push over them (21 keys, 7 files, runs 840-849). Carrying
+    the published values instead would be the other defect: a file saying a lineup was read over a match nothing is
+    reading any more.
+    """
+
+    KEY = '2026-12-14|20:00|ys:8667|ys:8586'
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.ev = os.path.join(self.dir, 'match_events')
+        self.mo = os.path.join(self.dir, 'momentum')
+        os.makedirs(self.ev)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def publish(self):
+        doc = {'schema': 'match-shard/1', 'match_key': self.KEY, 'match': {}, 'events': [], 'source_url': None,
+               'lineups': {'home': {'formation': '4-2-3-1'}, 'away': None},
+               'lineups_state': 'both', 'lineups_checked_at': '2026-12-12T22:54:42+00:00',
+               'lineups_reason_ar': None, 'momentum': {'state': 'not_in_source', 'why': 'x'}}
+        with open(os.path.join(self.ev, S.key_to_name(self.KEY)), 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh)
+
+    def read(self):
+        with open(os.path.join(self.ev, S.key_to_name(self.KEY)), encoding='utf-8') as fh:
+            return json.load(fh)
+
+    def test_the_keys_stay_and_the_state_says_the_match_left_the_window(self):
+        self.publish()
+        S.write(S.build({'matches': [events_row(self.KEY)]}, {'fixtures': []}), self.ev, self.mo)
+        doc = self.read()
+        self.assertEqual(doc['lineups_state'], 'out_of_window')
+        self.assertNotEqual(doc['lineups_state'], 'both')          # the published claim is not carried
+        self.assertEqual(doc['lineups_checked_at'], '2026-12-12T22:54:42+00:00')   # the last real read
+        self.assertIsNone(doc['lineups'])                          # this build read no lineup
+        self.assertIn('نافذة', doc['lineups_reason_ar'])
+
+    def test_a_match_still_in_the_window_writes_the_lineup_it_was_given(self):
+        self.publish()
+        fx = lineup_fixture(self.KEY)
+        S.write(S.build({'matches': [events_row(self.KEY)]}, {'fixtures': [fx]}), self.ev, self.mo)
+        doc = self.read()
+        self.assertEqual(doc['lineups_state'], 'both')
+        self.assertEqual(doc['lineups_checked_at'], '2026-12-10T17:00:00Z')
+        self.assertEqual(doc['lineups']['home']['formation'], '4-2-3-1')
+
+
 if __name__ == '__main__':
     unittest.main()

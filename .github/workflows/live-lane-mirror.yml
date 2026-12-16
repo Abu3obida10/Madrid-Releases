@@ -107,6 +107,20 @@ jobs:
         run: |
           python3 scripts/record_live_history.py || echo "::warning::the live history was not written this cycle (see above); the lane continues"
 
+      # Parent 2026-12-16 16:00 (Cairo): no new lane - this one already runs every 900 s, and a new lane with a cron
+      # is a lane with zero runs in its life (refresh-crosswalk.yml sat that way for its whole existence). The gate is
+      # the day's own file, so the source is asked once a day, and a day left uncovered by a throttled run continues
+      # on the next cycle. The step does not fail the lane: what it measured is recorded in live_history/check-*.json
+      # and the guard below is what goes red, on the file's age, not on the file's existence.
+      - name: Check today's live scores against the source, once a day
+        if: always()
+        run: |
+          python3 scripts/check_live_scores_against_the_source.py || echo "::warning::the live score check did not finish (see above); the lane continues"
+
+      - name: A score check older than 24 h is red
+        if: always()
+        run: python3 scripts/guard_score_check_is_fresh.py
+
       - name: State, check, commit, push
         # Owner 2026-12-08 (parent): this ran only on rc == 0, and the paused path exits 2, so the paused snapshot
         # the mirror now writes was left in the runner's working tree and never committed - the fix existed and did

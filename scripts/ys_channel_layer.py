@@ -1228,8 +1228,12 @@ def apply_layer(args):
     # (2026-12-07: ys-backfill and backfill-channel-layer patch a file a previous run wrote).
     pub['updated'] = stamp()
     pub['updated_at'] = pub['updated']
-    # match_channels.json مش بيقرا صفحات بنفسه: ساعة قرايته هي ساعة الليّر اللي جاب القنوات.
-    feed_stamp.stamp_from_rows(pub, fallback=layer.get('last_read_at'))
+    # 2026-12-16 (parent 23:53 EET): no fallback. Measured on origin/main: this file's header read
+    # `last_read_at 2026-12-16T19:54:30Z` while the newest read stamp in its own rows was `2026-12-16T05:41:57Z` -
+    # 14 hours apart - and 802 of 1254 rows carry no read stamp at all. The fallback was another file's clock
+    # standing in for a read, so the header said "fresh" about a file nobody had read. A field that says "last read"
+    # is the newest read in the rows, or null: a stamp carried from another file is not a stamp.
+    feed_stamp.stamp_from_rows(pub)
     pub['broadcast_scope_rule'] = ('broadcast_scope: arabic = a pan-Arab or Arabic-language channel the user '
                                    'in Egypt can watch; local = the broadcaster of the country the match is '
                                    'played in (region = ISO country); unknown = neither table names it, so '

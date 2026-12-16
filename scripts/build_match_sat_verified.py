@@ -304,9 +304,10 @@ def build():
                  'coverage': {'matches_total': len(mc['matches']), 'matches_with_verified_satellite': len(matches),
                               'broadcast_rows': sum(len(x['broadcasts']) for x in matches)},
                  'matches': matches}
-    # ملف مش بيقرا صفحات: ختم قرايته هو ختم match_channels.json اللي جاي منه، مش ساعته.
-    feed_stamp.stamp_from_rows(alias_doc, rows_key='aliases', fallback=mc.get('last_read_at'))
-    feed_stamp.stamp_from_rows(match_doc, rows_key='matches', fallback=mc.get('last_read_at'))
+    # 2026-12-16 (parent 23:53 EET): no fallback, for the same reason as ys_channel_layer - a stamp carried from
+    # another file is not a stamp. `last_read_at` is the newest read in this document's own rows, or null.
+    feed_stamp.stamp_from_rows(alias_doc, rows_key='aliases')
+    feed_stamp.stamp_from_rows(match_doc, rows_key='matches')
     return alias_doc, match_doc
 
 

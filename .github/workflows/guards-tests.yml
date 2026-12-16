@@ -62,9 +62,9 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platforms;android-35
-            build-tools;35.0.0
+          # سطر واحد بمسافة: الأكشن بيقسّم على المسافات، والبلوك متعدد السطور وصله
+          # كاسم باكدج واحد ('platforms;android-35\nbuild-tools;35.0.0') وفشل.
+          packages: 'platforms;android-35 build-tools;35.0.0'
 
       - name: the two Robolectric jars this build needs
         run: |
@@ -132,11 +132,11 @@ jobs:
         run: |
           set -euo pipefail
           LOG=/tmp/guards.log
-          base() { grep -h "^total" "src/src/test/resources/$1" 2>/dev/null | awk '{print $2}' | head -1; }
+          base() { grep -h "^total" "src/launcher/src/test/resources/$1" 2>/dev/null | awk '{print $2}' | head -1 || true; }
           focus=$(grep -h "HARNESS focus clickables:" "$LOG" | tail -1 | sed 's/.*clickables: //' || true)
           face=$(grep -h "HARNESS platform-face text sites:" "$LOG" | tail -1 | sed 's/.*sites: //; s/ in .*//' || true)
           raw=$(grep -h "HARNESS raw font sizes:" "$LOG" | tail -1 | sed 's/.*sizes: //; s/ .*//' || true)
-          facebase=$(base platform-face.baseline); rawbase=$(base raw-font-sizes.baseline)
+          facebase=$(base platform-face.baseline || true); rawbase=$(base raw-font-sizes.baseline || true)
           [ -n "$focus" ] || focus="?/?"
           [ -n "$face" ] || face="?"
           [ -n "$raw" ] || raw="?"

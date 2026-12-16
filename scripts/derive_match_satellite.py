@@ -719,6 +719,11 @@ def main():
         return app_index.get(nkey(nm))
 
     out_matches = []
+    # 2026-12-16 (parent 11:21 Cairo): a match this build leaves out for having no broadcast row was dropped with no
+    # record of it anywhere, while the scope filter below names every row it keeps out. Same rule for both: a match
+    # this file does not carry is named with its key and the reason it is not here. Behaviour is unchanged - these
+    # rows still do not publish - only the silence is fixed.
+    dropped_empty = []
     satellite_rows = 0
     app_rows = 0
     unknown_rows = 0
@@ -1014,6 +1019,17 @@ def main():
                 satellite_rows += 1
                 sat_here += 1
         if not rows and args.drop_empty_matches:
+            dropped_empty.append({
+                "match_key": m.get("match_key"),
+                "date": m.get("date"),
+                "competition_ar": m.get("competition"),
+                "home": m.get("home"),
+                "away": m.get("away"),
+                "reason": ("no broadcasts" if not (m.get("broadcasts") or [])
+                           else "unresolved channels"),
+                "broadcast_rows_in": len(m.get("broadcasts") or []),
+                "in_feed": None,
+            })
             continue
         if sat_here:
             matches_with_satellite += 1
@@ -1031,6 +1047,7 @@ def main():
 
     # the channels pass, for the fixtures it covers
     feed_applied = {"matches": 0, "broadcasts": 0, "not_found": 0}
+    feed_keys = set()
     if args.feed:
         try:
             feed = load(args.feed)
@@ -1038,6 +1055,7 @@ def main():
             print("channels feed not read (%s); every match keeps what this build derived" % e)
             feed = {}
         by_key = {m.get("match_key"): m for m in feed.get("matches") or [] if m.get("match_key")}
+        feed_keys = set(by_key)
         if by_key:
             keep = []
             seen = set()
@@ -1082,6 +1100,31 @@ def main():
                 feed_applied["not_found"] += 1
         print("channels feed: %d match(es) took the pass's channels (%d rows), %d recorded not_found"
               % (feed_applied["matches"], feed_applied["broadcasts"], feed_applied["not_found"]))
+
+    # A row left out above is not the same as a row the feed could not find: the feed pass runs after the loop, so a
+    # match dropped for having no broadcast row never reaches it. `in_feed` says whether the feed the lane passes
+    # named that match at all, so the reason a row is missing can be read instead of guessed.
+    for _d in dropped_empty:
+        _d["in_feed"] = (str(_d.get("match_key")) in feed_keys) if feed_keys else None
+    # The feed pass can put a match back as an explicit not_found row: it publishes with an empty broadcast list and
+    # says why it is empty. A match that ends up in `matches` is not dropped, so it is not named here either - one
+    # match, one place in the file.
+    _published_keys = {om.get("match_key") for om in out_matches}
+    dropped_empty = [d for d in dropped_empty if d.get("match_key") not in _published_keys]
+    dropped_empty_block = {
+        "count": len(dropped_empty),
+        "rule": ("a match that produces no broadcast row is left out of `matches` and named here with the reason, "
+                 "never dropped in silence; it is not a refusal, and it is not the same as a match outside the "
+                 "followed list, which the out_of_scope block names"),
+        "reason_values": ["no broadcasts", "unresolved channels"],
+        "reason_note": ("measured 2026-12-16: every dropped row carried broadcast_rows_in 0, so `no broadcasts` is "
+                        "the only reason this build has produced; `unresolved channels` is the fallback for a "
+                        "broadcast list that resolves to no row, which is not reachable today because an "
+                        "unresolved name still publishes an access:unknown row"),
+        "in_feed_rule": ("true when the channels feed this build was given names the match; the feed pass runs after "
+                         "the drop, so a dropped row never takes the feed's channels"),
+        "matches": dropped_empty,
+    }
 
     # One club, one name. The centre is the only source of a club name, so a row that spells it another way takes the
     # centre's spelling - but only when the two are the same words written twice: a name that adds or drops a word is
@@ -1266,6 +1309,7 @@ def main():
         "access_evidence_unconverted_why": unconverted_why,
         "coverage": coverage,
         "out_of_scope": out_of_scope,
+        "dropped_empty": dropped_empty_block,
         "channels_published": len(published_channels),
         "channels_published_as_app": sorted(app_only_published),
         "channels_published_as_unknown": sorted(x for x in unknown_published if x),

@@ -177,7 +177,12 @@ jobs:
           # one match at a time. One file per match, under 40 KB, with the momentum moved out when a match would go
           # over. Written here, in the same run that builds the timeline, so a shard is never older than its source.
           python3 scripts/publish_match_shards.py --write
-          python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \
+          # 2026-12-16 (parent 11:21 Cairo): `--matches` was match_satellite_verified.json, this script's own output,
+          # so a match that entered the file once re-derived itself from the previous copy for ever: the row
+          # 2027-01-07|20:00|ys:10260|ys:10261 lived 15 hours that way and held three lanes. The match source is
+          # match_channels.json, the same input make_state.py:288-297 uses, so both lanes derive from the same rows.
+          # `--previous` stays the published file: that is the file the delete guard measures, not the input.
+          python3 scripts/derive_match_satellite.py --matches match_channels.json \
             --frequencies channels_frequencies.json --out /tmp/msv.json \
             --previous match_satellite_verified.json \
             --feed pipeline/channels_freq_feed.json

@@ -248,7 +248,12 @@ jobs:
             # guard that refused was channel_merge_log_agrees.py, and the line printed was git's "Everything
             # up-to-date" from a later attempt - a message that sends the fix to a push that never failed. The two
             # outcomes are printed apart now, and the guard's own sentence is the one that survives.
-            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then
+            set +e
+            PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels' bash scripts/push.sh > /tmp/push.out 2>&1
+            __push_rc=$?
+            set -e
+            cat /tmp/push.out
+            if [ "$__push_rc" -eq 0 ]; then
               git fetch -q origin main
               # Parent 2026-12-16 14:01 (Cairo): this gate lived only in refresh-channels-live.yml:128, a lane whose
               # last five runs are cancelled/failure and which has not run since 2026-12-09T03:16Z - seven days with
@@ -261,6 +266,14 @@ jobs:
               if python3 scripts/channel_merge_log_agrees.py --rev origin/main; then exit 0; fi
               echo "::warning::match-channels-file: the push went through and the file is on origin/main, but the merge-log guard refused it (its sentence is above); attempt $i of 12"
             else
+              # Owner 2026-12-16 19:19 (parent): a content refusal is a verdict, not a collision. Measured on run
+              # 49853072706: the content guard refused the same three removals on attempt 1 and on attempt 12, and
+              # the run spent eleven minutes and eleven pushes on an answer that could not change - and the log read
+              # like a network problem. A `non-fast-forward` is the only reason to try again.
+              if grep -qE "content guard: REFUSED|refusing to push:|REFUSED: platform" /tmp/push.out 2>/dev/null; then
+                echo "::error::match-channels-file: this build is refused on its content, not on a race - retrying cannot change the answer, so the lane stops here and names the refusal above"
+                exit 1
+              fi
               echo "::warning::match-channels-file: push attempt $i of 12 failed: $(tail -2 /tmp/push.err | tr '\n' ' ')"
             fi
             # a fixed short wait lines the next attempt up with the same collision, so the wait grows with the

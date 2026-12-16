@@ -158,6 +158,15 @@ def main(argv=None):
         print('rows whose alias list changed: %d | aliases removed: %d | keys two rows claim: %d'
               % (report['rows_with_an_alias_removed'], len(report['aliases_removed']),
                  len(report['name_conflicts'])))
+        # 2026-12-16 (parent 12:05 Cairo): the count alone left three runs unable to act - refresh-channels-frequencies
+        # n125 and n126 both stopped on `keys two rows claim` with no key named, and the only way to find it was to
+        # rebuild the file. The conflict already carries the key and the rows; print it.
+        if report['name_conflicts']:
+            print('the keys two rows claim, named:')
+            _c = report['name_conflicts']
+            _pairs = list(_c.items()) if isinstance(_c, dict) else [(str(x), '') for x in _c]
+            for _k, _rows in _pairs[:20]:
+                print('  %s: %s' % (_k, ', '.join(_rows) if isinstance(_rows, list) else _rows))
     return 0 if not report['name_conflicts'] else 2
 
 

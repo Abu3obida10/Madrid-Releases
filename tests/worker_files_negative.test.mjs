@@ -9,6 +9,11 @@
 // carrying a single file answered `ok:true` with `lineups:0`. A reader counting from that gets a number for a listing
 // that never happened - the same defect as a build clock in a field named for a read.
 //
+// Owner 2026-12-16 21:34, on the first version of the fix: do not refuse a correct index because a stored count has
+// aged, and do not add a KV write per request. So the check is a pure function of the index itself - no blob at all,
+// or no registered `match_details/index.json` - and the cases below prove the other direction too: a directory that
+// ended its data, a stale KV index, and a healthy index with only a few files all answer what they should.
+//
 // Each case imports a fresh copy of the module (`?s=N`), because the audit is cached in module state and a success
 // would otherwise answer the next case.
 import assert from 'node:assert/strict';
@@ -63,11 +68,14 @@ function env(kv) {
 }
 
 // the manifest lists the repo's root files; the tree call is the one that answers 403 when the budget is gone
-function ghStub({ manifest = LV_FILES } = {}) {
+function ghStub({ manifest = LV_FILES, tree = null } = {}) {
   return async (url) => {
     const u = String(url);
     if (u.includes('manifest.json')) {
       return new Response(JSON.stringify(manifest), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (tree) {
+      return new Response(JSON.stringify(tree), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     return new Response('{"message":"API rate limit exceeded"}', {
       status: 403,
@@ -86,12 +94,8 @@ async function call(n, kv, fetchStub) {
 }
 
 const blob = (path) => ({ type: 'blob', path, size: 10 });
-const tree = (paths) => ({ ts: Date.now(), truncated: false, tree: paths.map(blob) });
-
-// a good index: the registered index file plus one file in each served directory
-const GOOD = ['match_details/index.json', 'match_details/a.json', 'lineups/b.json', 'player_stats/c.json',
-  'match_events/d.json', 'momentum/e.json'];
-const counts = { match_details: 2, lineups: 1, player_stats: 1, match_events: 1, momentum: 1 };
+const tree = (paths, ageMs = 0) => ({ ts: Date.now() - ageMs, truncated: false, tree: paths.map(blob) });
+const dirCounts = (body) => Object.fromEntries((body.dirs || []).map((d) => [d.dir, d.json_files]));
 let n = 0;
 
 // 1. no index at all, and GitHub refuses the tree call
@@ -133,28 +137,49 @@ let n = 0;
   assert.equal(body.nested_count, undefined);
 }
 
-// 5. an index that lost a directory the last good one had
+// 5. a complete index in which one served directory has ended its data and holds nothing
+//    Owner 2026-12-16 21:34: a directory that empties is published as zero, not refused.
 {
-  const lost = ['match_details/index.json', 'player_stats/c.json'];
-  const kv = { 'audit:tree': JSON.stringify(tree(lost)), 'audit:tree:counts': JSON.stringify(counts) };
-  const { status, body } = await call(++n, kv, ghStub());
-  assert.equal(body.ok, false, 'a served directory that emptied is a shortage, not a zero');
-  assert.equal(status, 503);
-  assert.match(String(body.error), /^index_shrank_/, 'the reason names the shortage');
-  assert.ok(/lineups/.test(String(body.error)), 'and names which directory');
+  const ended = ['match_details/index.json', 'match_details/a.json', 'lineups/b.json', 'player_stats/c.json'];
+  const { status, body } = await call(++n, { 'audit:tree': JSON.stringify(tree(ended)) }, ghStub());
+  assert.equal(body.ok, true, 'a directory that ended its data must not refuse a correct index');
+  assert.equal(status, 200);
+  assert.equal(body.nested_count, ended.length);
+  const d = dirCounts(body);
+  assert.equal(d.momentum, 0, 'the empty directory is published as the zero the index states');
+  assert.equal(d.match_events, 0);
+  assert.equal(d.match_details, 2);
 }
 
-// 6. a good index still answers ok, with the real counts - the fix must not turn a healthy listing red
+// 6. a stale index in KV: it is not fresh, the worker asks GitHub, GitHub refuses
+//    A stale tree must not be served as a complete listing.
 {
-  const { status, body } = await call(++n, { 'audit:tree': JSON.stringify(tree(GOOD)) }, ghStub());
-  assert.equal(body.ok, true, 'a good index is still a complete listing');
+  const stale = tree(['match_details/index.json', 'lineups/b.json'], 2 * 3600 * 1000);
+  const { status, body } = await call(++n, { 'audit:tree': JSON.stringify(stale) }, ghStub());
+  assert.equal(body.ok, false, 'a two-hour-old index that could not be refreshed is not a complete listing');
+  assert.equal(status, 503);
+  assert.equal(body.error, 'github_rate_limited_403', 'the reason is the failed refresh, not a missing file');
+  assert.ok(body.tree_age_s === null || body.tree_age_s >= 3600, 'and the age it counted from says it is old');
+}
+
+// 7. a stale index in KV, and GitHub answers with a good tree: the listing is fresh again
+{
+  const stale = tree(['match_details/index.json'], 2 * 3600 * 1000);
+  const fresh = { truncated: false, tree: ['match_details/index.json', 'match_details/a.json', 'lineups/b.json'].map(blob) };
+  const { status, body } = await call(++n, { 'audit:tree': JSON.stringify(stale) }, ghStub({ tree: fresh }));
+  assert.equal(body.ok, true, 'a stale index is replaced by a good read, not refused for being stale');
   assert.equal(status, 200);
-  assert.equal(body.nested_count, GOOD.length, 'every nested file is counted, index.json included');
-  assert.equal(body.nested_measured, true);
+  assert.equal(body.nested_count, 3);
+}
+
+// 8. a healthy index with only a few files
+{
+  const few = ['match_details/index.json', 'match_details/a.json'];
+  const { status, body } = await call(++n, { 'audit:tree': JSON.stringify(tree(few)) }, ghStub());
+  assert.equal(body.ok, true, 'a small index is not a short one');
+  assert.equal(status, 200);
+  assert.equal(body.nested_count, 2);
   assert.equal(body.index_short, false);
-  const dirs = Object.fromEntries((body.dirs || []).map((d) => [d.dir, d.json_files]));
-  assert.equal(dirs.match_details, 2, 'the directory counts are the index’s own');
-  assert.equal(dirs.lineups, 1);
 }
 
 rmSync(dir, { recursive: true, force: true });

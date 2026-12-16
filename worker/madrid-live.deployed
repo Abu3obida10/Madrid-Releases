@@ -4561,10 +4561,6 @@ async function liveRoutes(req, env, u) {
         const tr = await rt.json();
         __td = { ts: Date.now(), truncated: tr.truncated === true, tree: Array.isArray(tr.tree) ? tr.tree : [] };
         try { await env.LIVE.put(__TREE_KEY, JSON.stringify(__td), { expirationTtl: 7200 }); } catch (e) {}
-        /* 2026-12-16: the counts of the last good index, so a short one has something to be short against. */
-        try { const __tt = Array.isArray(__td.tree) ? __td.tree : []; const __cc = {};
-          for (const d of __DIRS) __cc[d] = __tt.filter((x) => x.type === "blob" && x.path.indexOf(d + "/") === 0 && x.path.indexOf("/", d.length + 1) === -1 && /\.json$/.test(x.path)).length;
-          await env.LIVE.put("audit:tree:counts", JSON.stringify(__cc), { expirationTtl: 604800 }); } catch (e) {}
       }
       }
       if (__td) {
@@ -4581,32 +4577,27 @@ async function liveRoutes(req, env, u) {
         /* 2026-12-16 (parent 21:24 Cairo): the negative state this route could not see. Measured on the shipped
            payload with the index stubbed and no network: an `audit:tree` that is present, NOT flagged truncated and
            EMPTY answered ok:true complete:true nested_count 0 nested_measured true with every served directory at 0,
-           and one carrying a single file answered ok:true with lineups:0 - a truncated index published as a complete
+           and one carrying a single file answered ok:true with lineups:0 - a short index published as a complete
            listing, which is the defect this route exists to stop. Absence and a flagged truncation were already red
-           (no index + GitHub 403 -> github_rate_limited_403; truncated:true -> tree_truncated). A short index carries
-           no flag, so it is caught three ways, each of which names itself:
+           (no index + GitHub 403 -> github_rate_limited_403; truncated:true -> tree_truncated).
+
+           Two conditions, and both are facts about THIS index rather than about the last one:
              * no blob at all -> index_empty;
-             * the tree has no match_details/index.json -> index_no_match_details_index. That path is in __REPO_FRESH,
+             * no match_details/index.json in the tree -> index_no_match_details_index. That path is in __REPO_FRESH,
                so this worker fetches it per request: an index that does not carry it is not a description of this
-               repository, and a reader of the listing would count a directory the worker is serving from a tree that
-               says it does not exist;
-             * a served directory that the last good index had files in now has none -> index_shrank_<dir>.
-           In all three the count is withheld instead of printed as a zero nobody can tell from a measured zero. */
+               repository.
+
+           Deliberately NOT a rule: a served directory that had files in the last good index and has none now. Owner
+           2026-12-16 21:34: a directory can end its data and stay empty, and a counter that has aged must never be the
+           reason a correct index is refused - so the listing does not compare itself to a stored count, and it writes
+           none (a KV write on every tree refresh is a cost with no measurement behind it). A directory that empties is
+           published as zero, which is what the index says. */
         if (!treeTruncated) {
           const __blobs = tree.filter((x) => x.type === "blob").length;
           const __mdIndex = tree.some((x) => x.type === "blob" && x.path === "match_details/index.json");
-          let __prevCounts = null;
-          try { const __pc = await env.LIVE.get("audit:tree:counts"); if (__pc) __prevCounts = JSON.parse(__pc); } catch (e) {}
           let __reason = null;
           if (!__blobs) __reason = "index_empty";
           else if (!__mdIndex) __reason = "index_no_match_details_index";
-          else if (__prevCounts) {
-            const __gone = __DIRS.filter((d) => {
-              const __now = dirs.find((x) => x.dir === d);
-              return Number((__prevCounts || {})[d] || 0) > 0 && __now && __now.json_files === 0;
-            });
-            if (__gone.length) __reason = "index_shrank_" + __gone.join("_");
-          }
           if (__reason) {
             __indexShort = true;
             __treeErr = __reason;

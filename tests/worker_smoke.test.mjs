@@ -14,13 +14,26 @@ import { pathToFileURL } from 'node:url';
    against /tmp and the run died with ERR_MODULE_NOT_FOUND before a single assertion - a guard that fails at import
    guards nothing, and the delayed-row rule it owns went unchecked. The payload is a multipart form of seven modules,
    so every part is written to one directory and the entry module is imported from there: the same bytes the worker
-   runs, with the modules it actually asks for beside it. */
+   runs, with the modules it actually asks for beside it.
+
+   2026-12-16: the first version of this loader matched `name="x.js"` followed by a blank line, and the payload gained
+   `; filename="x.js"` and a Content-Type line per part, so the pattern matched nothing and the run died on its own
+   assertion - the same shape as the defect it was written to catch. The parts are parsed as a form now: headers until
+   the blank line, body after it, and the closing boundary (`--<hex>--`) removed from the last body. */
 const payload = readFileSync(new URL('../worker/madrid-live.deployed', import.meta.url), 'utf8');
 const dir = mkdtempSync(join(tmpdir(), 'worker-smoke-' + process.pid + '-'));
-const parts = [...payload.matchAll(/name="([\w.\-]+\.js)"\r?\n\r?\n([\s\S]*?)(?=\r?\n--)/g)];
+const parts = [];
+for (const chunk of payload.split(/^--[0-9a-f]{20,}\r?\n/m)) {
+  if (!chunk.trim()) continue;
+  const i = chunk.indexOf('\n\n');
+  if (i < 0) continue;
+  const m = chunk.slice(0, i).match(/name="([^"]+)"/);
+  if (!m || !m[1].endsWith('.js')) continue;
+  parts.push([m[1], chunk.slice(i + 2).replace(/\n--[0-9a-f]{20,}--[\s\S]*$/, '')]);
+}
 assert.ok(parts.length > 1, 'the payload is a multipart bundle of the worker modules');
-for (const [, name, body] of parts) writeFileSync(join(dir, name), body);
-assert.ok(parts.some(([, n]) => n === 'worker.js'), 'the bundle carries the entry module');
+for (const [name, body] of parts) writeFileSync(join(dir, name), body);
+assert.ok(parts.some(([n]) => n === 'worker.js'), 'the bundle carries the entry module');
 
 const { Hub } = await import(pathToFileURL(join(dir, 'worker.js')).href);
 rmSync(dir, { recursive: true, force: true });

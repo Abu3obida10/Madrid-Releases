@@ -639,6 +639,19 @@ SKIP_CODES = {
 }
 
 
+def _iso(k):
+    """The kickoff this row was skipped on, written on the row.
+
+    Owner 2026-12-16 20:25 (parent): a skipped row left `skipped_rows` when its kickoff passed, and the content
+    guard refused the push because the row could not prove it left - `live_window.kickoff_age_min` reads
+    `kickoff_utc`, and the row did not carry it. A row that says when its own match starts can prove it left.
+    """
+    if k is None:
+        return None
+    return k.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if hasattr(k, 'astimezone') \
+        else str(k)
+
+
 def select(rows, now):
     """(candidates, skipped). A candidate is a fixture that has kicked off, carries no score, and is not a
     void fixture. Everything else is skipped with the sentence it was skipped for and a code that counts it."""
@@ -651,16 +664,16 @@ def select(rows, now):
             continue
         if k > now:
             skipped.append({'match_key': r.get('match_key'), 'reason': 'kickoff is in the future',
-                            'reason_code': 'not_yet_played'})
+                            'reason_code': 'not_yet_played', 'kickoff_utc': _iso(k)})
             continue
         if has_score(r):
             skipped.append({'match_key': r.get('match_key'), 'reason': 'already has a score',
-                            'reason_code': 'already_has_a_score'})
+                            'reason_code': 'already_has_a_score', 'kickoff_utc': _iso(k)})
             continue
         st = str(r.get('status') or '').strip().lower()
         if st in VOID_STATUSES:
             skipped.append({'match_key': r.get('match_key'), 'reason': 'status is %s' % st,
-                            'reason_code': 'void'})
+                            'reason_code': 'void', 'kickoff_utc': _iso(k)})
             continue
         cands.append(r)
     return cands, skipped

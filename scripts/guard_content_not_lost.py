@@ -60,7 +60,7 @@ ROW_LEFT_ALLOWANCE = {
 # off between 12:20Z and 20:00Z, and the guard refused the publish on all 12 attempts, so match_channels.json
 # stayed at 12:39:33Z. Same rule as the others: a key may leave when its own kickoff has passed.
 WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channel_ys_layer.json',
-                 'channel_listing_layer.json')
+                 'channel_listing_layer.json', 'score_backfill.json')
 
 # 2026-12-16 (parent 00:22 Cairo): a third kind. A log is not content a reader is shown - it is a record of what a
 # run did - so a key leaving it is allowed. It is not allowed SILENTLY: the key is named in the guard's own output and
@@ -364,6 +364,27 @@ def _write_allowed(allowed_here, rekeyed_here=()):
         pass
 
 
+def window_scoped_left(missing, base_rows, now_iso):
+    """(gone, still) for a window-scoped file: which lost keys prove their own fixture has started.
+
+    Owner 2026-12-16 20:25 (parent). A row may leave when its own base copy proves it is over. For a match-keyed
+    list that proof is the row's own `kickoff_utc`: the fixture has kicked off, so it left the window rather than
+    being dropped. A row with no readable kickoff cannot prove anything and stays in `still`, which is what makes
+    the guard refuse it. `score_backfill.json` is in WINDOW_SCOPED and its writer now stamps `kickoff_utc` on every
+    row it skips; before that, one row leaving `skipped_rows` at kickoff stopped the centre lane for an hour.
+    """
+    import live_window as _lw  # the same import main() uses; the window is read from the worker that owns it
+    gone, still = [], []
+    for k in (missing or []):
+        row = (base_rows or {}).get(k)
+        age = _lw.kickoff_age_min(row, now_iso)
+        if row_finished(row) or (age is not None and age >= 0):
+            gone.append(k)
+        else:
+            still.append(k)
+    return gone, still
+
+
 def removal_allowance(message):
     """{path: [key, ...]} from the commit message's `removed:` lines - and nothing wider than that.
 
@@ -504,10 +525,7 @@ def main():
                 continue
             if os.path.basename(path) in WINDOW_SCOPED and res['counts'].get('local_rows') != 0:
                 base_rows = res.get('base_rows') or {}
-                gone = [k for k in res['missing']
-                        if row_finished(base_rows.get(k)) or _lw.kickoff_age_min(base_rows.get(k), now_iso) is not None
-                        and _lw.kickoff_age_min(base_rows.get(k), now_iso) >= 0]
-                still = [k for k in res['missing'] if k not in gone]
+                gone, still = window_scoped_left(res['missing'], base_rows, now_iso)
                 if not still:
                     allowed_here.append({'path': path, 'rows': gone, 'ceiling': None,
                                          'measured': 'window-scoped: the fixture has started',

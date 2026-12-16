@@ -193,16 +193,52 @@ class TheBuildTheWorkerServesIsTheBuildCommittedHere(unittest.TestCase):
         with urllib.request.urlopen(req, timeout=20) as fh:
             return json.loads(fh.read().decode('utf-8')).get('build')
 
+    def test_the_committed_file_is_the_bytes_that_were_uploaded(self):
+        """The hard comparison, and the one that stops a deploy from a stale file.
+
+        Owner 2026-12-16 19:07 (parent): the file is the source of every deploy, so it has to be the bytes the PUT
+        actually sent. meta.json records sha256 and bytes at deploy time from that payload, so this needs no network
+        and no comparison against the API's rendering - which is a suffix of the upload and would always look equal.
+        """
+        import hashlib
+        meta = json.load(open(META, encoding='utf-8'))
+        payload = open(WORKER, 'rb').read()
+        self.assertEqual(meta.get('bytes'), len(payload),
+                         'worker/madrid-live.deployed is %d bytes and the record says the upload was %s: the file here '
+                         'is not the payload that was deployed' % (len(payload), meta.get('bytes')))
+        self.assertEqual(meta.get('sha256'), hashlib.sha256(payload).hexdigest(),
+                         'the committed payload is not the bytes that were uploaded')
+
     def test_the_served_build_is_the_committed_build(self):
+        """The served build, with the lag the isolate makes: a warning for 30 minutes after a deploy, then a failure.
+
+        Owner 2026-12-16 19:07 (parent): `build` on /debug describes the isolate that answered, not the deploy - a
+        warm isolate kept serving the previous version for 11 minutes today, twice. A guard that goes red for that
+        every time is red noise on a working path, and people learn to skip it. Past 30 minutes it is not lag.
+        """
+        import datetime as _dt
         try:
             served = self.served_build()
         except Exception as e:  # a box with no network is not a green run
             self.skipTest('the worker could not be read: %s' % str(e)[:80])
         self.assertTrue(served, 'the worker reports a build')
         committed = self.committed_build()
+        if served == committed:
+            return
+        meta = json.load(open(META, encoding='utf-8'))
+        taken = meta.get('taken_at_utc') or ''
+        try:
+            age_min = (_dt.datetime.now(_dt.timezone.utc)
+                       - _dt.datetime.strptime(taken, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=_dt.timezone.utc)
+                       ).total_seconds() / 60.0
+        except ValueError:
+            age_min = None
+        if age_min is not None and age_min < 30:
+            self.skipTest('the deploy is %.1f minutes old and the edge still answers with the previous isolate: '
+                          'served=%s committed=%s' % (age_min, served, committed))
         self.assertEqual(served, committed,
-                         'the worker is serving a different build from the payload committed here: '
-                         'served=%s committed=%s' % (served, committed))
+                         'the worker has been serving a different build for %s minutes after the deploy: '
+                         'served=%s committed=%s' % (age_min, served, committed))
 
 
 class APendingPatchMayOnlyAdd(unittest.TestCase):

@@ -240,12 +240,13 @@ jobs:
             # stops and names it instead of burning the retries.
             if grep -qE 'content guard|refusing to push' /tmp/push.out 2>/dev/null; then
               echo "::error::the content guard refused this build - retrying the same build cannot fix it"
-              # Owner 2026-12-16 16:34 (parent): the guard names the file and every undeclared key, and this line filtered
-    # them out - it kept the summary and dropped the two lines that say what to fix. Run 49820494435 said
-    # "11 removal(s) ... in 1 file(s)" and the file was never printed. The whole refusal is printed now, with
-    # both shas, because a guard that blocks a push and does not say what it found is a guard that stops work.
-    echo "pushing $(git rev-parse --short HEAD) onto origin/main $(git rev-parse --short origin/main)"
-    tail -40 /tmp/push.out
+              # Owner 2026-12-16 16:34 (parent): the guard names the file and every undeclared key, and this line
+              # filtered them out - it kept the summary and dropped the two lines that say what to fix. Run
+              # 49820494435 said "11 removal(s) ... in 1 file(s)" and the file was never printed. The whole refusal is
+              # printed now, with both shas, because a guard that blocks a push and does not say what it found is a
+              # guard that stops work.
+              echo "pushing $(git rev-parse --short HEAD) onto origin/main $(git rev-parse --short origin/main)"
+              tail -40 /tmp/push.out
               exit 1
             fi
             echo "push raced; keeping this build and retrying it on the new base"

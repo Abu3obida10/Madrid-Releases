@@ -312,8 +312,14 @@ def compare(path, base_text, local_text):
                     still.append(k)
             out['rekeyed'] = rekeyed
             out['missing'] = sorted(still)
+            # Parent 2026-12-16 15:09 (Cairo): a refusal that says "2" and not which two cannot be acted on. The
+            # keys were already in out['missing']; the line a reader sees printed the counts only, so run
+            # 49802577292 named missing_rows 2 and left the two rows unknown. The names travel with the count now -
+            # five of them, and the rest counted - so the next refusal can be answered instead of re-run.
             out['counts'] = {'base_rows': len(brows), 'local_rows': len(lrows),
-                             'missing_rows': len(still), 'rekeyed_rows': len(rekeyed)}
+                             'missing_rows': len(still), 'rekeyed_rows': len(rekeyed),
+                             'missing_keys': sorted(still)[:5],
+                             'rekeyed_keys': {k: rekeyed[k] for k in sorted(rekeyed)[:5]}}
             unnamed, fields = unnamed_of({**brows, **lrows})
             if unnamed:
                 out['unnamed'] = {'key': bkey, 'count': unnamed, 'fields': fields}

@@ -414,10 +414,23 @@ jobs:
             # lane stages a list rather than everything, and the list is how data/team_results_365.json
             # was written, read in the same job and never committed.
             python3 scripts/assert_nothing_written_is_left_unstaged.py
-            git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
+            # Parent 2026-12-16 18:06 (Cairo): a fixture that ages out of the 24-hour keep window leaves
+            # the file, and the content guard refuses a removal that no `removed:` line declares - which is
+            # the guard doing its job, not standing in the way. The removal is the clock, so the line names
+            # the rows and nothing wider: `removed:` is per file and per key, so a row that left for any
+            # other reason - the source stopped covering it, it never mapped - still stops the push. The
+            # alternative, teaching the guard to accept removals by age, widens an exception inside the
+            # guard, and an exception that widens once widens again.
+            REMOVED=$(python3 scripts/aged_out_lineups.py --base-ref origin/main --hours 24 || true)
+            MSG="lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
+            if [ -n "$REMOVED" ]; then
+              MSG="$MSG"$'\n\n'"removed: expected_lineups.json $REMOVED"
+              echo "aged out of the keep window, declared: $REMOVED"
+            fi
+            git commit -qm "$MSG"
             # the attempt's own output is kept: "lost five races" was printed for a run whose real failure was a
             # test, and a message that names the wrong cause sends the next person to the wrong file
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id tests.test_a_predicted_xi_never_reads_its_own_match' bash scripts/push.sh 2>&1 | tee /tmp/push_attempt_$i.log; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id tests.test_a_predicted_xi_never_reads_its_own_match tests.test_aged_out_lineups' bash scripts/push.sh 2>&1 | tee /tmp/push_attempt_$i.log; then
               python3 scripts/push_verify.py --files lineups_index.json state.json
               if [ "${GUARD_REFUSED:-0}" = "1" ]; then
                 echo "::error::expected_lineups.json build REFUSED, the served file is frozen: $(python3 -c 'import json; r = json.load(open("/tmp/guard_record.json")); print("kept %s of %s, lost %s since %s" % (r["kept"], r["expected"], len(r["lost"]), r["at"]))')"

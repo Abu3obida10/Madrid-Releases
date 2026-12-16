@@ -611,8 +611,113 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-15T21:12Z#ba86f9a6#runs-since-write-and-stuck-sweep';
-const BUILD_CODE='ba86f9a6';
+/* 2026-12-16 (parent 11:46 Cairo): a log that carries a different key set on every tick cannot be compared
+   tick to tick, and the reader cannot tell "not measured" from "measured zero" or from "the tick died before it
+   got here". Measured on 2026-12-16: the 09:14 tick published {need, mapped, map_fixed, xw, xw_err, ar, ar_log,
+   ar_amb, ar_games, fz, fz_ev, fz_games}, and the 09:44 tick published {need, mapped, map_fixed, xw, xw_err, ar,
+   ar_log, ar_amb} and nothing else - the block threw between the Arabic pass and the folded-name pass, the catch
+   wrote one line into st.err, and /debug publishes only the last 15 of st.err, so the line that explained the
+   truncated log had already scrolled out of the window. map_log now always carries the same twelve keys; a value
+   the tick did not measure is null, and null is the only way this file says "not measured". */
+/* 2026-12-16 (parent 12:19 Cairo): pinLog had two shapes in the same function - the early return published
+   dyn_refused and stale_pin, the path that runs on almost every tick published min, margin and fold_empty and
+   dropped those two. map_log had the same defect an hour earlier, which is the point: the problem is not one log,
+   it is that any log can grow a second shape and nothing stops it. The union of both key sets is the key set.
+   team_no_id and team_one_loose were declared, incremented, and published nowhere at all. */
+/* 2026-12-16 (parent 12:32 Cairo): input_freshness.json said input_stale_n 0 while the feed it measures had not
+   been rebuilt for ninety minutes, and the file had been carrying record_stale: true the whole time - a field
+   nobody published. The number was not wrong; it was written at 09:00:47Z and read at 10:31Z, and the age of the
+   record was nowhere. Both ages are now read together, from the two files themselves, and published beside every
+   other age this response carries: an age is only readable next to the age of the thing it describes. Two reads,
+   cached for two minutes, on /debug only - never on the tick. */
+let __FRESH_CACHE = null, __FRESH_T = 0;
+async function __feedFreshness() {
+  const now = Date.now();
+  if (__FRESH_CACHE && now - __FRESH_T < 120000) return Object.assign({}, __FRESH_CACHE, { cached: true });
+  const out = { at: new Date(now).toISOString(), feed_stamp: null, feed_built_utc: null, feed_age_s: null,
+    feed_source: null, freshness_record_stamp: null, freshness_record_age_s: null, freshness_record_stale: null,
+    input_stale_n: null, refused_n: null, freshness_rule: null, inputs: null, cached: false, error: null };
+  try {
+    const t = Math.floor(now / 60000);
+    const base = 'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/';
+    const [rf, ri] = await Promise.all([
+      fetch(base + 'pipeline/channels_freq_feed.json?t=' + t, { headers: __ghHeaders() }),
+      fetch(base + 'pipeline/input_freshness.json?t=' + t, { headers: __ghHeaders() })]);
+    if (rf && rf.ok) {
+      const d = await rf.json();
+      out.feed_stamp = d.generated_at_utc || null; out.feed_built_utc = d.feed_built_utc || null; out.feed_source = 'repo';
+      const ts = out.feed_stamp ? Date.parse(out.feed_stamp) : NaN;
+      out.feed_age_s = isFinite(ts) ? Math.round((now - ts) / 1000) : null;
+    } else out.error = 'feed_http_' + (rf ? rf.status : 'no_response');
+    if (ri && ri.ok) {
+      const d = await ri.json();
+      out.freshness_record_stamp = d.generated_at || null;
+      const ts = out.freshness_record_stamp ? Date.parse(out.freshness_record_stamp) : NaN;
+      out.freshness_record_age_s = isFinite(ts) ? Math.round((now - ts) / 1000) : null;
+      out.freshness_record_stale = (d.record_stale === true);
+      out.input_stale_n = (d.input_stale_n === undefined ? null : d.input_stale_n);
+      out.refused_n = (d.refused_n === undefined ? null : d.refused_n);
+      out.freshness_rule = d.rule || null;
+      /* 2026-12-16 (parent 12:43 Cairo): input_stale_n is honest against its own limits, and the limit is the thing a
+         reader cannot see - a count of zero against a six hour limit and a count of zero against thirty minutes are
+         not the same answer. Every input's own limit rides beside its own age. */
+      out.inputs = Array.isArray(d.inputs) ? d.inputs.map(function (x) {
+        return { file: (x && x.file) || null, measured_on: (x && x.measured_on) || null, stamp: (x && x.stamp) || null,
+          age_h: (x && x.age_h !== undefined ? x.age_h : null), input_limit_h: (x && x.limit_h !== undefined ? x.limit_h : null),
+          input_stale: (x && x.input_stale !== undefined ? x.input_stale : null), decision: (x && x.decision) || null };
+      }) : null;
+    } else out.error = (out.error ? out.error + '; ' : '') + 'freshness_http_' + (ri ? ri.status : 'no_response');
+  } catch (e) { out.error = String((e && e.message) || e).slice(0, 120); }
+  __FRESH_CACHE = out; __FRESH_T = now; return out;
+}
+const __PIN_LOG_KEYS = ['need','games','pinned','orphan_verdicts_cleared','team_id_mismatch','team_id_unverified',
+  'static_checked','static_refused','static_unverified','dyn_refused','stale_pin','min','margin','fold_empty',
+  'team_no_id','team_one_loose','ev'];
+function __pinLogShape(m) {
+  const o = { t: (m && m.t) || null };
+  for (const k of __PIN_LOG_KEYS) o[k] = (m && m[k] !== undefined) ? m[k] : null;
+  return o;
+}
+/* 2026-12-16 (parent 12:19 Cairo): idle_inputs was written out twice, and the two copies had already drifted:
+   the /debug copy never carried `idle`, the other one did. One function, called from both places. */
+function __idleInputs(st){ return (()=>{try{const __m=st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}}); }
+const __MAP_LOG_KEYS = ['need','mapped','map_fixed','xw','xw_err','ar','ar_amb','ar_games','fz','fz_ev',
+  'mapped_total','games','ar_log','ar_amb_sample','fz_games','mapped_dropped_by','xw_refused'];
+function __mapLogShape(m) {
+  const o = { t: (m && m.t) || null };
+  for (const k of __MAP_LOG_KEYS) o[k] = (m && m[k] !== undefined) ? m[k] : null;
+  return o;
+}
+/* 2026-12-16 (parent 11:48 Cairo): one global slice is not an error log. /debug published the last fifteen
+   lines of st.err whatever channel they came from, so a busy channel pushed a quiet channel's only line out of
+   the window - measured that morning: the map cycle threw every tick, the line that said so was written with
+   ch 'map365', and fifteen other lines from the poll and the score gate had already displaced it. The same
+   window also cannot answer "how often" at all. This counts every channel separately, keeps the last five lines
+   of each, and publishes the total beside what is shown. An entry pushed without a channel is counted under
+   'no_channel' instead of vanishing: it is a line nobody can filter on, and it is named here rather than fixed
+   quietly at fifteen call sites. The shape is fixed: every key is present on every tick, and a channel with no
+   errors is simply absent from the map, which is a fact and not a missing measurement. */
+const __ERR_PER_CH = 5;
+function __errSummary(err) {
+  const list = Array.isArray(err) ? err : [];
+  const channels = {};
+  let total = 0, no_channel = 0;
+  for (const e of list) {
+    if (!e || typeof e !== 'object') continue;
+    total++;
+    const ch = (typeof e.ch === 'string' && e.ch) ? e.ch : 'no_channel';
+    if (ch === 'no_channel') no_channel++;
+    const b = channels[ch] || (channels[ch] = { n: 0, last_at: null, last: [] });
+    b.n++;
+    b.last_at = e.t ? new Date(e.t).toISOString() : null;
+    b.last.push({ at: e.t ? new Date(e.t).toISOString() : null, e: String(e.e == null ? '' : e.e).slice(0, 120) });
+    if (b.last.length > __ERR_PER_CH) b.last.shift();
+  }
+  return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
+    rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
+}
+const BUILD='2026-12-16T10:46Z#38025d68#seven-log-and-freshness-patches';
+const BUILD_CODE='seven-log-and-freshness-patches';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -912,7 +1017,7 @@ export class Hub{
       }catch(e){
         const __m=String((e&&e.stack)||(e&&e.message)||e).slice(0,300);
         this.st.err.push({t:Date.now(),ch:'live_ticks',e:__m.slice(0,60)});
-        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
+        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,idle_inputs:__idleInputs(this.st)(),ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
       }
     }
     /* Owner 2026-12-14 (parent 16:56 Cairo): the app reads the score every 1.5 s and the events every 300 s,
@@ -942,13 +1047,31 @@ export class Hub{
     }
     if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,build_code:BUILD_CODE,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,/* 2026-12-14 (parent 15:59 Cairo): mc_served_age_s is the age of the centre's generated_utc at the moment this
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); const __ff=await __feedFreshness(); return new Response(JSON.stringify({build:BUILD,build_code:BUILD_CODE,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,/* 2026-12-14 (parent 15:59 Cairo): mc_served_age_s is the age of the centre's generated_utc at the moment this
    body was assembled, not the age of the serve - so on a cached /debug the two do not add up. debug_built_at
    closes the arithmetic: generated_utc + mc_served_age_s == debug_built_at, and any gap to the time the response
    reached the reader is cache age, which is now visible instead of being mistaken for a wrong clock. */
       debug_built_at:new Date().toISOString(),
       status_contradicts_kickoff:(this.st&&this.st.contraKick)||0,
-      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,mc_fetch_attempts:MCATTEMPTS,mc_fetch_note:MCLASTERR,idle_inputs:(()=>{try{const __m=this.st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(this.st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:this.st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,/* 2026-12-15 (parent 20:29 Cairo): ONE reference - live_rows - and everything else derived from it. The served
+      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,mc_fetch_attempts:MCATTEMPTS,mc_fetch_note:MCLASTERR,idle_inputs:__idleInputs(this.st)(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,feed_freshness:__ff,
+      pin_age_s:(()=>{const t=this.st.pinLog&&this.st.pinLog.t?Date.parse(this.st.pinLog.t):NaN;return isFinite(t)?Math.round((Date.now()-t)/1000):null;})(),
+      pin_ran_n:this.st.pinRanN||0,
+      pin_skip_reason:(()=>{const k=this.st.pinSkip; if(!k||!k.at) return 'not_called';
+        const t=this.st.pinLog&&this.st.pinLog.t?Date.parse(this.st.pinLog.t):0;
+        return (k.at>=(isFinite(t)?t:0))?k.reason:'not_called';})(),
+      pin_skip_at:(this.st.pinSkip&&this.st.pinSkip.at)?new Date(this.st.pinSkip.at).toISOString():null,
+      pin_skip_rule:'too_soon = the 5 minute interval has not elapsed; no_games = it ran and the feed returned no games; not_called = nothing has skipped since the last run and the log is older than the interval.',
+      map_age_s:(()=>{const t=this.st.mapLog&&this.st.mapLog.t?Date.parse(this.st.mapLog.t):NaN;return isFinite(t)?Math.round((Date.now()-t)/1000):null;})(),
+      map_ran_n:this.st.mapRanN||0,
+      map_busy:!!this.mapBusy,
+      /* not_called is derived, not written: it is the answer only when nothing has skipped since the last run and
+         the log is older than the interval - which is exactly the state that was invisible for two and a half hours. */
+      map_skip_reason:(()=>{const k=this.st.mapSkip; if(!k||!k.at) return 'not_called';
+        const t=this.st.mapLog&&this.st.mapLog.t?Date.parse(this.st.mapLog.t):0;
+        return (k.at>=(isFinite(t)?t:0))?k.reason:'not_called';})(),
+      map_skip_at:(this.st.mapSkip&&this.st.mapSkip.at)?new Date(this.st.mapSkip.at).toISOString():null,
+      map_skip_rule:'too_soon = the 30 minute interval has not elapsed; busy = a previous run is still in flight; nothing_to_map = it ran and found no fixture it could not already map; not_called = nothing has skipped since the last run and the log is older than the interval, so the function is not being reached at all.',
+      late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,/* 2026-12-15 (parent 20:29 Cairo): ONE reference - live_rows - and everything else derived from it. The served
    census is the reference because the served document is what the screen is drawn from; the state census is
    published beside it under its own key because the detail pace needs a number before any request is served. The
    three old field names stay, computed from the reference, so a reader that already used them cannot be broken by
@@ -979,7 +1102,7 @@ export class Hub{
         return {used:n,cap,rate_per_min:rate,mins_left_in_hour:Math.round(60-elMin),
           will_hit_at_utc:(n>=cap)?new Date(nowMs).toISOString():((rate>0&&eta<=__leftMin)?new Date(nowMs+eta*1000).toISOString():null)};})(),
       enq:(()=>{const q=this.st.enq||[];const o=q[0]&&q[0].q;return {length:q.length,oldest_age_s:o?Math.round((Date.now()-o)/1000):null};})(),
-      max_read_age_s:(()=>{let mx=null;const nw=Date.now();for(const r of (this.st.servedLive||[])){const t=r.read_at?Date.parse(r.read_at):NaN;if(!isFinite(t))continue;const age=Math.round((nw-t)/1000);if(mx===null||age>mx)mx=age;}return mx;})(),live_reads:(()=>{const nw=Date.now();return (this.st.servedLive||[]).map(r=>{const m=(this.st.m||{})[r.key]||{};const t=r.read_at?Date.parse(r.read_at):NaN;return {key:r.key,age_s:isFinite(t)?Math.round((nw-t)/1000):null,reads:(m.reads||[]).slice(-20)};});})(),in_play_state:this.st.inPlayState||0,in_play_served_at:this.st.inPlayServedAt?new Date(this.st.inPlayServedAt).toISOString():null,live_rows_stale_demoted:this.st.liveDemoted||0,fav_why:this.st.favWhy||null,fx_n:(this.st.fx||[]).length,fx_list:(this.st.fx||[]).slice(0,60).map(f=>({key:f.key,ko:f.ko?new Date(f.ko).toISOString():null,home:f.har||null,away:f.aar||null,comp:f.comp||null,dl:!!f.dl})),pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,skipped_by_deadline:{n:(this.st.skipByDl||0),last:(this.st.skipLast||null),by_step:(this.st.skipName||{})},tick_ms:{last:(this.st.tickTookMs==null?null:this.st.tickTookMs),avg:(this.st.tickMsN?Math.round(this.st.tickMsSum/this.st.tickMsN):null),n:(this.st.tickMsN||0)},tick_over_gap:(this.st.tickOverGap||0),req:this.st.req,budget:this.st.budget||null,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{disabled_reason:'egress_challenged',n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(this.st),guard_blocks:await __guardBlocks(),
+      max_read_age_s:(()=>{let mx=null;const nw=Date.now();for(const r of (this.st.servedLive||[])){const t=r.read_at?Date.parse(r.read_at):NaN;if(!isFinite(t))continue;const age=Math.round((nw-t)/1000);if(mx===null||age>mx)mx=age;}return mx;})(),live_reads:(()=>{const nw=Date.now();return (this.st.servedLive||[]).map(r=>{const m=(this.st.m||{})[r.key]||{};const t=r.read_at?Date.parse(r.read_at):NaN;return {key:r.key,age_s:isFinite(t)?Math.round((nw-t)/1000):null,reads:(m.reads||[]).slice(-20)};});})(),in_play_state:this.st.inPlayState||0,in_play_served_at:this.st.inPlayServedAt?new Date(this.st.inPlayServedAt).toISOString():null,live_rows_stale_demoted:this.st.liveDemoted||0,fav_why:this.st.favWhy||null,fx_n:(this.st.fx||[]).length,fx_list:(this.st.fx||[]).slice(0,60).map(f=>({key:f.key,ko:f.ko?new Date(f.ko).toISOString():null,home:f.har||null,away:f.aar||null,comp:f.comp||null,dl:!!f.dl})),pin_gate:{rows_dropped:this.st.pinGateN||0,at:this.st.pinGateAt||null,rule:'a row whose pin_evidence.ok is not verified publishes no score; score_state says pin_unverified'},tickGuard:this.st.tickGuard||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,skipped_by_deadline:{n:(this.st.skipByDl||0),last:(this.st.skipLast||null),by_step:(this.st.skipName||{})},tick_ms:{last:(this.st.tickTookMs==null?null:this.st.tickTookMs),avg:(this.st.tickMsN?Math.round(this.st.tickMsSum/this.st.tickMsN):null),n:(this.st.tickMsN||0)},tick_over_gap:(this.st.tickOverGap||0),req:this.st.req,budget:this.st.budget||null,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),err_n_total:(this.st.err||[]).length,err_by_ch:__errSummary(this.st.err),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{disabled_reason:'egress_challenged',n:this.st.ysuN||0,ok:this.st.ysuOk||0,block:(this.st.ysBlock||0),challenge:(this.st.ysChallenge||0),det_hour:(this.st.detH||null),challenges:(this.st.ysChalN||0),last_200_utc:this.st.ysLast200?new Date(this.st.ysLast200).toISOString():null,paused_ms_total:(this.st.pausedMs||0),challenges_by_hour:(()=>{const o={};for(const [h,n] of Object.entries(this.st.chalByHour||{})) o[new Date(Number(h)*3600e3).toISOString().slice(0,13)+':00Z']=n;return o;})(),ml_base:{seen:this.st.mlSeen||null,warned:this.st.mlWarn||null},cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0),pace_at:(this.st.ysPace?new Date(this.st.ysPace).toISOString():null),pause_at:(this.st.ysPause?new Date(this.st.ysPause).toISOString():null)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,lane_ages:await __laneAges(this.st),guard_blocks:await __guardBlocks(),
 dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missing),plan:DSP_PLAN,state:(this.st.dsp||{}),counts:(this.st.dspCounts||{sent:0,held:0,superseded:0,unknown:0}),log:(this.st.dspLog||[]).slice(-20)},lgs_read_utc:(this.st.lgsRead?new Date(this.st.lgsRead).toISOString():null),lgs_age_s:(this.st.lgsRead?Math.round((Date.now()-this.st.lgsRead)/1000):null),lgs_matches:(this.st.lgs&&this.st.lgs.matches)?Object.keys(this.st.lgs.matches).length:0,live_freshness:(()=>{try{
       // 2026-12-14 (parent 14:18 Cairo): one number for «how old is the freshest fact when the screen gets it». A goal
       // is stated by the source, the poll that first carries it stamps `first_seen_utc` on the event, and the route is
@@ -1762,10 +1885,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     return [...seen.values()];
   }
   async pinTick(now){
-    const st=this.st; if(now-(st.pinAt||0)<300e3) return; st.pinAt=now;
+    const st=this.st;
+    /* 2026-12-16 (parent 12:19 Cairo): same rule as refreshMap - a guard that returns early says which condition
+       turned it back, and a run is counted only when the work starts. */
+    if(now-(st.pinAt||0)<300e3){ st.pinSkip={at:now,reason:'too_soon'}; return; }
+    st.pinAt=now; st.pinRanN=(st.pinRanN||0)+1; st.pinSkip=null;
     try{
       const games=await this.pinGames(now);
-      if(!games.length) return;
+      if(!games.length){ st.pinSkip={at:now,reason:'no_games'}; return; }
       // 2026-12-13 (parent): the pin matched on a kickoff tolerance and a similarity between Arabic names, and that
       // pair could not tell two fixtures in the same competition at the same minute apart - it read 365scores
       // 4828867 (Saportalo v Red Star) for Trabzonspor v Yablonec and published 0-1 on a match that ended 2-0.
@@ -1883,7 +2010,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           dyn_has:(st.dyn&&st.dyn[__ALK]!=null)?st.dyn[__ALK]:null,
           map365:MAP365[__ALG]!=null?MAP365[__ALG]:null,
           verdict:(st.pinEv&&st.pinEv[__ALK])||null}; }
-      if(!need.length){ st.pinLog={t:new Date(now).toISOString(),need:0,games:0,pinned:0,orphan_verdicts_cleared:orphanCleared,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,ev}; return; }
+      if(!need.length){ st.pinLog=__pinLogShape({t:new Date(now).toISOString(),need:0,games:0,pinned:0,orphan_verdicts_cleared:orphanCleared,team_id_mismatch:0,team_id_unverified:0,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,team_no_id:teamNoId,team_one_loose:teamOneLoose,ev}); return; }
       // 2026-12-12 (parent): the pin was first-come per fixture. The first row to reach a game took it and the next
       // row was pushed onto its neighbour - measured on 226 historical pins, exactly one pin had a rival fixture
       // scoring the same game higher (0.92 against our 0.70), and that is the row that published Saburtalo 0-1 for
@@ -1965,12 +2092,20 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       for(const f of (st.fx||[])){ pinNames.add(f.har); pinNames.add(f.aar); }
       for(const g of games){ pinNames.add((g.homeCompetitor||{}).name); pinNames.add((g.awayCompetitor||{}).name); }
       const foldEmpty=[...pinNames].filter(n=>n&&!ARFOLD(n).length).length;
-      st.pinLog={t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,orphan_verdicts_cleared:orphanCleared,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,fold_empty:foldEmpty,team_id_mismatch:teamRefused,team_id_unverified:teamUnverified,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,ev};
+      st.pinLog=__pinLogShape({t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,orphan_verdicts_cleared:orphanCleared,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,fold_empty:foldEmpty,team_id_mismatch:teamRefused,team_id_unverified:teamUnverified,static_checked:staticChecked,static_refused:staticRefused,static_unverified:staticUnverified,dyn_refused:dynRefused,stale_pin:stalePins,team_no_id:teamNoId,team_one_loose:teamOneLoose,ev});
       if(pinned) st.ver++;
     }catch(e){ st.err.push({t:now,ch:'pin',e:String(e).slice(0,60)}); }
   }
   async refreshMap(now){
-    const st=this.st; if(now-(st.mapAt||0)<1800e3||this.mapBusy) return; this.mapBusy=true; st.mapAt=now;
+    const st=this.st;
+    /* 2026-12-16 (parent 12:14 Cairo): a guard that returns early and says nothing is indistinguishable from a
+       guard that never ran. On 2026-12-16 map_log stopped moving for two and a half hours while the interval is
+       thirty minutes, and the only thing on /debug was a stale log that looked complete - "it did not try" read
+       exactly like "it tried and found nothing". Each early return now names its condition, a run is counted
+       only when the work actually starts, and /debug publishes the name beside the count. */
+    if(now-(st.mapAt||0)<1800e3){ st.mapSkip={at:now,reason:'too_soon'}; return; }
+    if(this.mapBusy){ st.mapSkip={at:now,reason:'busy'}; return; }
+    this.mapBusy=true; st.mapAt=now; st.mapRanN=(st.mapRanN||0)+1; st.mapSkip=null;
     try{
       // v8.33 (parent 08:03Z): a static MAP365 entry can point at a key that no longer exists - the channels
       // merge removed 2026-12-05|15:00|ys:10260|ys:8669. The mapper skips an id whose key it already knows, so a
@@ -1985,7 +2120,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const have=new Set(Object.values(MAP365));
       const need=(st.fx||[]).filter(f=>!have.has(f.key)&&f.ko>now-4*3600e3&&f.ko<now+40*3600e3).map(f=>f.key);
       st.mapLog={t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed};
-      if(!need.length) return;
+      if(!need.length){ st.mapSkip={at:now,reason:'nothing_to_map'}; st.mapLog=__mapLogShape(st.mapLog); return; }
       const dates=new Set(); for(const k of need){ const d=k.slice(0,10); dates.add(d); dates.add(new Date(Date.parse(d+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
       const games=[];
       for(const d of dates){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
@@ -1994,7 +2129,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         catch(e){ st.err.push({t:now,ch:'map365',e:String(e).slice(0,60)}); } }
       const xw=await xwalk(now); st.mapLog.xw=xw?Object.keys(xw).length:0; st.mapLog.xw_err=XWErr||null;
       const lk={}; for(const f of (st.fx||[])) if(f&&f.lk&&f.lk.length) lk[f.key]=f.lk[f.lk.length-1];
-      const res=mapFixtures(need,games,xw,lk); st.dyn=st.dyn||{}; let n=0; let xwRefused=0;;
+      const res=mapFixtures(need,games,xw,lk); st.dyn=st.dyn||{}; let n=0; let xwRefused=0;
+      /* 2026-12-16 (parent 12:16 Cairo): the write loop below has four ways out and only one of them writes.
+         Measured on the 10:14 tick: the Arabic pass agreed on 2 fixtures, the folded-name pass on 7, and the log
+         said mapped 0 with mapped_total 25 - nine agreed matches, nothing stored, and the same fifteen fixtures
+         offered again half an hour later. The loop was not broken; it was refusing and not saying which condition
+         refused. xwRefused has been declared and incremented here since 2026-12-13 and never published, so the
+         refusals were counted into a number nobody could read. Every way out now has a name. */
+      const __drop={already_mapped:0,no_team_id:0,team_id_mismatch:0,one_team_id_kickoff_mismatch:0,written:0};
       // v8.31 (parent 07:25Z): Arabic fallback, only for what the id and English paths both missed.
       // 2026-12-07 (Main 21:30Z, after v112 broke the cycle): g27 is hoisted to this scope. It was declared inside
       // the exact-name block below, so the folded-skeleton pass in the next block referenced an out-of-scope name,
@@ -2044,7 +2186,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // and no pinEv entry - which is why 2026-12-10|17:45|ys:9752|ys:7758 carries another match's 0-1 and
       // pin_confidence has nothing to label. The rule is written out here rather than called: the pin's helpers live
       // in another function's scope, and the verdicts are the same.
-      for(const [k,id] of Object.entries(res)){ if(MAP365[id]) continue;
+      for(const [k,id] of Object.entries(res)){ if(MAP365[id]){ __drop.already_mapped++; continue; }
         const fz=(st.fx||[]).find(x=>x.key===k); const gg=(games||[]).find(x=>String(x.id)===String(id));
         if(fz&&gg&&xw){
           const ids=String(k||'').split('|').filter(x=>/^ys:\d+$/.test(x)).map(x=>x.slice(3));
@@ -2054,15 +2196,18 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           if(!h365&&!a365) verdict='no_team_id';
           else if(!h365||!a365||gh==null||ga==null) verdict='one_team_id';
           else if(String(gh)!==String(h365)||String(ga)!==String(a365)) verdict='team_id_mismatch';
-          if(verdict==='no_team_id'||verdict==='team_id_mismatch'){ xwRefused++; continue; }
-          if(verdict==='one_team_id'&&Math.abs((fz.ko||0)-Date.parse(gg.startTime||''))!==0){ xwRefused++; continue; }
+          if(verdict==='no_team_id'){ xwRefused++; __drop.no_team_id++; continue; }
+          if(verdict==='team_id_mismatch'){ xwRefused++; __drop.team_id_mismatch++; continue; }
+          if(verdict==='one_team_id'&&Math.abs((fz.ko||0)-Date.parse(gg.startTime||''))!==0){ xwRefused++; __drop.one_team_id_kickoff_mismatch++; continue; }
           st.pinEv=st.pinEv||{};
           st.pinEv[k]={game:+id,ok:(verdict==='both'?'verified':'unverified'),why:(verdict==='both'?undefined:'one_team_id'),source:'xw',conf:(verdict==='both'?'both':'one'),feed_has_game:true,pool:(games||[]).length,verdict_at:new Date(now).toISOString()};
         }
-        st.dyn[k]=id; MAP365[id]=k; n++; }
+        st.dyn[k]=id; MAP365[id]=k; n++; __drop.written++; }
       for(const k of Object.keys(st.dyn)) if(Date.parse(k.slice(0,10)+'T00:00:00Z')<now-3*86400e3){ delete MAP365[st.dyn[k]]; delete st.dyn[k]; }
-      REV=null; st.mapLog.mapped=n; st.mapLog.mapped_total=Object.keys(st.dyn||{}).length; st.mapLog.games=games.length; if(n) st.ver++;
-    }catch(e){ st.err.push({t:now,ch:'map365',e:'x '+String(e).slice(0,60)}); }
+      REV=null; st.mapLog.mapped=n; st.mapLog.mapped_total=Object.keys(st.dyn||{}).length; st.mapLog.games=games.length;
+      st.mapLog.mapped_dropped_by=__drop; st.mapLog.xw_refused=xwRefused;
+      st.mapLog=__mapLogShape(st.mapLog); if(n) st.ver++;
+    }catch(e){ st.mapLog=__mapLogShape(st.mapLog); st.err.push({t:now,ch:'map365',e:'x '+String(e).slice(0,60)}); }
     finally{ this.mapBusy=false; }
   }
   /* 2026-12-13 (parent): the cards came from 365's detail endpoint, and the worker's egress is challenged there -
@@ -2147,7 +2292,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       this.st.fxLog={at:new Date(now).toISOString(),centre:rows.length,merged:out.length,ml_only:__mlOnly,conflicts:__fxConf.length,sample_conflicts:__fxConf};
       this.st.fx=out;
       if(bad) this.st.err.push({t:now,ch:'fx',e:'tolerant: '+bad+' of '+rows.length+' row(s) missing a field'+(dropped.length?' ['+dropped.join(' ; ')+']':'')}); }
-    catch(e){ this.st.err.push({t:now,e:'fx '+String(e).slice(0,60)}); }
+    catch(e){ this.st.err.push({t:now,ch:'fx',e:'fx '+String(e).slice(0,60)}); }
   }
   /* Runs an optional step only while the tick is inside TICK_DEADLINE. A skipped step is counted and named, so a
      step that is skipped every cycle reads as a defect rather than as a saving. Errors are kept, not swallowed. */

@@ -635,6 +635,15 @@ def main(argv=None):
     if drift is not None:
         rows.append(drift)
     if not rows:
+        # Parent 2026-12-16 14:13 (Cairo): no row and no target is not a pass. "every served path compared matches
+        # the committed file (0 compared)" is vacuously true and reads as green: a route table that produced nothing
+        # to compare says the run measured nothing, which is the same verdict as a manifest it could not read.
+        # Measured today: a guard that cannot measure and passes is what let six differing modules stay invisible.
+        if not targets:
+            print('nothing to compare this run: the route table produced no path - nothing was measured, '
+                  'so this is not a pass', flush=True)
+            return V.could_not_read('check_served_matches_committed', '%s/v1/files' % WORKER,
+                                    'the route table produced no comparable path')
         print('every served path compared matches the committed file (%d compared)' % len(targets))
         return 0
     failing = [r for r in rows if r[1] in FAILING]

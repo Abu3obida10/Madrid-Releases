@@ -452,6 +452,29 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
 
+      # Parent 2026-12-16 16:39 (Cairo): a versionCode that is already published is not a build, it is
+      # a second app the update check cannot tell apart from the one on the television. It happened
+      # twice today - 672 was built twice (the first failed on size) and 673 came out stamped 672
+      # because the floor was not moved. One line: the number this run would publish, against the
+      # number the served update.json already carries.
+      - name: the versionCode is not the one already published
+        id: versioncheck
+        if: always() && steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("versionCode"))')
+          echo "served versionCode: $served | this run: $ARDA_VERSION_CODE"
+          if [ "$served" = "$ARDA_VERSION_CODE" ]; then
+            echo "::error::versionCode $ARDA_VERSION_CODE is already published - the update check cannot tell the two apart"
+            exit 1
+          fi
+          if [ "$ARDA_VERSION_CODE" -lt "$served" ]; then
+            echo "::error::versionCode $ARDA_VERSION_CODE is below the served $served - it would never install"
+            exit 1
+          fi
+
       - name: publish the unsigned apk on out-fast
         id: publish
         if: always() && steps.build.outcome == 'success'

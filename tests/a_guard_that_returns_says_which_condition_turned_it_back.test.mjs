@@ -54,7 +54,11 @@ function run(now, st, busy) {
   assert.equal(fn.call(self, 3600e3), 'ran');
   assert.equal(self.mapBusy, true, 'it takes the flag');
   assert.equal(st.mapAt, 3600e3, 'and stamps the run');
-  assert.equal(st.mapRanN, 1, 'a run is counted when it starts');
+  // 2026-12-16 (owner via main, 14:49 Cairo): this used to assert `mapRanN === 1` here, and that assertion pinned
+  // the defect the 12:46:02Z run exposed - a run the platform killed halfway counted as a run. The start is
+  // counted as a start now, and a finish is counted where every way out passes (the finally).
+  assert.equal(st.mapStartedN, 1, 'a run is counted when it starts');
+  assert.equal(st.mapRanN, undefined, 'and starting is not finishing');
   assert.equal(st.mapSkip, null, 'and the previous skip is cleared, so a stale reason cannot outlive the run');
 }
 

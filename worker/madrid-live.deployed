@@ -1062,7 +1062,7 @@ export class Hub{
       pin_skip_at:(this.st.pinSkip&&this.st.pinSkip.at)?new Date(this.st.pinSkip.at).toISOString():null,
       pin_skip_rule:'too_soon = the 5 minute interval has not elapsed; no_games = it ran and the feed returned no games; not_called = nothing has skipped since the last run and the log is older than the interval.',
       map_age_s:(()=>{const t=this.st.mapLog&&this.st.mapLog.t?Date.parse(this.st.mapLog.t):NaN;return isFinite(t)?Math.round((Date.now()-t)/1000):null;})(),
-      map_ran_n:this.st.mapRanN||0,
+      map_ran_n:this.st.mapDoneN||0,map_started_n:this.st.mapStartedN||0,map_done_n:this.st.mapDoneN||0,map_died_n:Math.max(0,(this.st.mapStartedN||0)-(this.st.mapDoneN||0)),
       map_busy:!!this.mapBusy,
       /* not_called is derived, not written: it is the answer only when nothing has skipped since the last run and
          the log is older than the interval - which is exactly the state that was invisible for two and a half hours. */
@@ -2105,7 +2105,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        only when the work actually starts, and /debug publishes the name beside the count. */
     if(now-(st.mapAt||0)<1800e3){ st.mapSkip={at:now,reason:'too_soon'}; return; }
     if(this.mapBusy){ st.mapSkip={at:now,reason:'busy'}; return; }
-    this.mapBusy=true; st.mapAt=now; st.mapRanN=(st.mapRanN||0)+1; st.mapSkip=null;
+    this.mapBusy=true; st.mapAt=now; st.mapStartedN=(st.mapStartedN||0)+1; st.mapSkip=null;
     try{
       // v8.33 (parent 08:03Z): a static MAP365 entry can point at a key that no longer exists - the channels
       // merge removed 2026-12-05|15:00|ys:10260|ys:8669. The mapper skips an id whose key it already knows, so a
@@ -2208,7 +2208,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       st.mapLog.mapped_dropped_by=__drop; st.mapLog.xw_refused=xwRefused;
       st.mapLog=__mapLogShape(st.mapLog); if(n) st.ver++;
     }catch(e){ st.mapLog=__mapLogShape(st.mapLog); st.err.push({build:BUILD,t:now,ch:'map365',e:'x '+String(e).slice(0,60)}); }
-    finally{ this.mapBusy=false; }
+    finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1; }
   }
   /* 2026-12-13 (parent): the cards came from 365's detail endpoint, and the worker's egress is challenged there -
      the detail reader took 403, parked 365, and the served live_ticks.json carried zero cards on 226 fixtures the

@@ -1,7 +1,7 @@
 {
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
- "taken_from": "the payload this repository already held at commit 6b6a4ca1 (worker/madrid-live.deployed), which is the live payload with its real modules, plus the one-line fix that removed an out-of-scope `second` reference from the pin lane. NOT a GET /workers/scripts pull: that endpoint returns sources.js and parse.js as zero bytes, drops the import block, `const UA` and the 34-line constant block that carries MAP365, and every module comes back shorter than it is. Deploying a body rebuilt from that pull is what put the worker on 1101 for three minutes on 2026-12-16.",
+ "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
  "taken_at_utc": "2026-12-16T09:09:00Z",
  "note": "2026-12-16T09:09Z: the committed payload is the real one again. It stood here as the output of a GET /workers/scripts pull - 459,500 bytes, sources.js and parse.js at 0 bytes, worker.js missing its imports, `const UA` and the constant block that defines MAP365 - and that record was not loadable: tests/worker_smoke.test.mjs threw `ReferenceError: MAP365 is not defined` on it, before and after PR #11 merged. The file is now the 6b6a4ca1 payload (the live worker with its real modules) carrying the one-line fix that removed `second` from a log line in the pin lane where it was out of scope; that fix is deployed as version 405 (7abee495-9d48-4e62-8b27-05060f64fabd) at 08:47:08Z. Per-module sha256 below is of the part body with the closing delimiter and its trailing CRLF removed. Acceptance: `node tests/worker_smoke.test.mjs` reports \"worker smoke: 11 cases pass\" on this file. Superseded entry kept below for the record: sha256 8747ebf2f616230499334704f1d6947c57b5c47bebb81a4ee2420d93ee01c9fa, 459500 bytes, version 389.",
  "sha256": "26862d21573636baff59b6a8109baa45e39211b44bac1fdd16298a2680e51a1b",
@@ -21,7 +21,7 @@
   },
   {
    "name": "goals_merge.js",
-   "sha256": "1086007fcfab2b99e851279362560721dfc042d5af1feda46103fe614dc141a0"
+   "sha256": "b72cfdaca522aa722350c091b5a1eca2a92bd8b7128f46297aff403872bff4d2"
   },
   {
    "name": "livescore.js",
@@ -71,7 +71,8 @@
      "name": "detail.js",
      "sha256": "250de06d0845264fc3592039cb9706a7d9ab37cfa9c2a988c72073a3b7e83d82"
     }
-   ]
+   ],
+   "recorded_at_utc": "2026-12-16T09:09:00Z"
   },
   {
    "sha256": "1ff9971d1e84484ccbd460ca2ce92be01901b881ceb6582b4361e56974a6e7f0",

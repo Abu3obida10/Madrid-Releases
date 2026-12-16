@@ -255,8 +255,8 @@ jobs:
           # by the commit that already exists at `$OURS` before any push, not by reusing the build.
           # Measured on the way to this: run #3497 rebuilt nothing, re-committed 95 rows against a main that carried
           # 97, and the content guard refused it three times - 671 s spent, nothing published.
-          for i in 1 2; do
-            if [ "$i" -gt 1 ]; then sleep 5; fi
+          for i in $(seq 1 8); do
+            if [ "$i" -gt 1 ]; then sleep $(( (RANDOM % 8) + 2 )); fi
             git fetch -q origin main && git reset -q --hard origin/main
             if [ "$SKIP_BUILD" = "1" ]; then
               set +e
@@ -511,7 +511,7 @@ jobs:
               echo "push published nothing; rebuilding from the new tip instead of re-committing the old build"
               OURS=$(git rev-parse HEAD)
               SKIP_BUILD=0
-              sleep 5
+              sleep $(( (RANDOM % 8) + 2 ))
               continue
             fi
             # 2026-12-15 (parent 21:55 Cairo): REBUILD after the rebase, do not re-commit. The next attempt resets to
@@ -520,7 +520,7 @@ jobs:
             echo "   the remote said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
             OURS=$(git rev-parse HEAD)
             SKIP_BUILD=0
-            sleep 5
+            sleep $(( (RANDOM % 8) + 2 ))
           done
           echo "::error::centre could not push after 2 attempts, each rebuilt on the new tip (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           exit 1
@@ -546,7 +546,7 @@ jobs:
             git add -- health/lineups_dispatch.json
             git -c user.name="madrid-live-bot" -c user.email="madrid-live-bot@users.noreply.github.com" \
               commit -qm "lineups: what the centre asked for, and what it skipped" || true
-            for i in 1 2 3; do
+            for i in $(seq 1 8); do
               if git fetch -q origin main && git reset -q --hard origin/main && \
                  cp /tmp/lineups_dispatch.json health/lineups_dispatch.json && \
                  git add -- health/lineups_dispatch.json && \
@@ -573,6 +573,11 @@ jobs:
           python3 scripts/guard_lineups_dispatch_result.py --record health/lineups_dispatch.json --expected expected_lineups.json
 
       - name: A build that stopped on a new derived field commits the record, so the next run publishes
+        # Owner 2026-12-16 20:47 (parent): the centre must not wait for this record. match_center*.json is
+        # pushed by the step above in its own commit; this one only writes data/derived_stale_rows.json and
+        # cannot undo a publish that already landed. A red here marked the whole lane red and read as the
+        # centre not publishing on run 3604.
+        continue-on-error: true
         # Owner 2026-12-15 (parent 18:19 Cairo): the record is written before the stop, but a stopped build commits
         # nothing - and the guard's memory lives in that file. Without this step the same rows stop every run, which
         # is what happened from 15:27Z: six red runs, the record frozen at 15:25:20Z. Only the record is committed;
@@ -593,14 +598,14 @@ jobs:
           fi
           git add -- data/derived_stale_rows.json
           git commit -q -m "derived_fields: the record learns the field this build stopped on"
-          for i in 1 2 3; do
+          for i in $(seq 1 8); do
             if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
               echo "derived_fields: the record is on main"
               exit 0
             fi
-            sleep 5
+            sleep $(( (RANDOM % 8) + 2 ))
           done
-          echo "::error::derived_fields: could not commit the record after 3 attempts"
+          echo "::warning::derived_fields: could not commit the record after 8 attempts - the centre is published, this record is not"
           exit 1
 
       - name: The lane that was late has to have published, or this run says so

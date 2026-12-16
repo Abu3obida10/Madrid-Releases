@@ -337,6 +337,13 @@ jobs:
           # commit there is no previous revision to compare against.
           fetch-depth: 2
 
+      # Owner 2026-12-16 19:27 (parent): a debt named once and never printed again is a buried debt. The runner
+      # reports `known: N` as a count and nine tests parse its output, so the names are printed here instead - one
+      # step, one file, in every run of this lane, and nothing that reads the runner's output has to change.
+      - name: What is on the known-failure list
+        if: always()
+        run: cat scripts/known_failures.txt
+
       - name: Run every guard, collect the failures, fail once at the end
         shell: bash
         run: |

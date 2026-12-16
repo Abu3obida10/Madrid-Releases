@@ -463,3 +463,10 @@ jobs:
       - name: Every recorded reader step must have succeeded
         if: always()
         run: python3 scripts/check_lane_steps.py
+      - name: The build stamp must not outlive a failed run
+        # 2026-12-16 (parent): run #500 finished `failure` at 03:49:20Z and the published feed still carried
+        # `feed_built_utc 03:48:56Z`. The feed is built and committed early, and the steps that verify the push run
+        # after it, so a late failure published a build the lane says did not succeed. This runs whatever the run's
+        # status is, and refuses when the stamp moved inside a run that did not finish.
+        if: always()
+        run: python3 scripts/feed_stamp_matches_the_run.py --status "${{ job.status }}"

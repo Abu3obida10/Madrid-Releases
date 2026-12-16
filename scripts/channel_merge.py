@@ -1892,7 +1892,12 @@ def merge_match(recs_by_source, ids):
 # value to a floor and it must not be able to hold one above what the file can carry. The floor counts the rows
 # that should carry a platform; the count it is compared against is made the same way, so the two numbers mean
 # one thing. platform_counts() is untouched: the numbers the log publishes are the whole file's.
-FLOOR_KINDS_WITHOUT_ONE = ('terrestrial',)
+# Owner 2026-12-16 20:09 (parent): the floor must exclude exactly the kinds the writer treats as carrying no
+# platform. It excluded `terrestrial` only, while PLATFORM_KINDS_WITHOUT_ONE (below) clears `platform` on `tv` rows
+# too, so 13 tv values were counted on the previous file and gone from the output by rule: floor 76 against 63,
+# refused every cycle since 09:39Z. The two lists are one list now; a value that really disappears on a row that
+# may carry one still reaches `blocking` and still refuses.
+FLOOR_KINDS_WITHOUT_ONE = ('tv', 'terrestrial')
 
 
 def kickoff_date(match_key):
@@ -2581,6 +2586,10 @@ def main():
     print('platform floor window: kickoff from %s | %d of %d row(s) are in it; the rest are history and are not '
           'asked of this run' % (_window_start.isoformat(), _in_window, len(all_rows)))
     prev_value = platform_value(all_rows, since=_window_start)
+    # Owner 2026-12-16 20:09 (parent): measured HERE, before the merge touches these rows. `all_rows` is one list of
+    # the same row objects the merge writes into, so an entry list read after it measured the post-merge rows on both
+    # sides and printed `0 no longer counted` while thirteen values were gone.
+    prev_entries = platform_entry_list(all_rows, since=_window_start)
     doc['matches'] = rows
     ids = channel_ids()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2859,7 +2868,7 @@ def main():
     comparable = platform_value(file_rows, since=_window_start)
     # Owner 2026-12-16 19:20 (parent): name the entries on both sides. A refusal that cannot print what it counted
     # leaves the reader to guess whether a value moved or vanished, and today that guess held the file 7.5 hours.
-    _prev_entries = platform_entry_list(all_rows, since=_window_start)
+    _prev_entries = prev_entries
     _now_entries = platform_entry_list(file_rows, since=_window_start)
     _prev_set, _now_set = set(_prev_entries), set(_now_entries)
     _gone = [x for x in _prev_entries if x not in _now_set]

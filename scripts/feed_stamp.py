@@ -78,6 +78,12 @@ def stamp_from_rows(doc, rows_key='matches', at=None, fallback=None):
         return doc
     doc[WRITE_STAMPS[0]] = at or now_z()
     doc[READ_CLOCK_FIELD] = newest_read(doc.get(rows_key)) or fallback
+    # 2026-12-16 (parent): the two clocks move apart on purpose, and a reader who finds them apart must not read that
+    # as a stalled file. The note travels with the file so the next reader does not have to find this module.
+    doc['last_read_at_note'] = (
+        'last_read_at is when the newest page behind these rows was READ; updated is when this file was WRITTEN. '
+        'They move apart by design: a rewrite that read nothing new moves updated and leaves last_read_at where the '
+        'last read left it. A file is stale when last_read_at is old, not when updated is new.')
     return doc
 
 

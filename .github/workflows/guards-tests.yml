@@ -113,6 +113,28 @@ jobs:
       # testDebugUnitTest خالص: build.gradle بيستثنيهم في `sourceShapeChecks` وبيشغلهم في تاسك
       # `sourceShapeCheck` لوحده، لأنهم بيقروا المصدر كنص ومابيشغّلوش التطبيق. أول تشغيل هنا
       # ناداهم على التاسك الغلط، فمطبعتوش أرقامهم (11 تست بس، كلهم فريمات).
+      # الفريمات بتقرا سبع كتب من /downloads. الرانر /downloads بتاعه فاضي، فكل تست
+      # فريم كان بيسقط بـFileNotFoundException من جوه الكود وكأن الكود بايظ. الرن
+      # 49784630497 سقط كده: ست تستات في EveryScreenOpensTest. الناقص يتقال باسمه.
+      - name: the books the frames read
+        run: |
+          set -euo pipefail
+          mkdir -p /downloads
+          missing=""
+          for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
+                   channels_frequencies.json news.json live_ticks.json; do
+            if curl -sSfL --retry 3 --max-time 180 -o "/downloads/$f" \
+                 "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f"; then
+              echo "got $f ($(stat -c%s "/downloads/$f") B)"
+            else
+              missing="$missing $f"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::missing input:$missing - the frame tests read these from /downloads and cannot run without them"
+            exit 1
+          fi
+
       - name: the guards, and the frames
         id: guards
         continue-on-error: true
@@ -136,6 +158,9 @@ jobs:
             --tests '*PlayerRoutesFrameTest' \
             --tests '*StaleCardFrameTest*' \
             --tests '*EveryScreenOpensTest*' \
+            --tests '*SettingsSectionsRenderTest*' \
+            --tests '*SettingsUpdatePaneFrameTest*' \
+            --tests '*TablesPagesRenderTest*' \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \

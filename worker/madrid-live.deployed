@@ -4516,7 +4516,7 @@ async function liveRoutes(req, env, u) {
     let treeTruncated = false;
     /* declared here, outside the try: the response body reads both after the block, and a let inside the try is out of
        scope there (the same shape of mistake that took /live_ticks.json to zero rows on 13:22Z). */
-    let __td = null, treeAgeS = null, __treeErr = null, __treeErrDetail = null;
+    let __td = null, treeAgeS = null, __treeErr = null, __treeErrDetail = null; let __indexShort = false;
     if (__audFresh) { for (const __x of __AUD.nested) nested.push(__x); for (const __x of __AUD.dirs) dirs.push(__x); dirErr = __AUD.dirErr; treeTruncated = !!__AUD.treeTruncated; treeAgeS = __AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null; }
     else try {
       /* 2026-12-13 (parent 15:42 Cairo): the tree was read from api.github.com on every cold isolate, and that budget
@@ -4561,6 +4561,10 @@ async function liveRoutes(req, env, u) {
         const tr = await rt.json();
         __td = { ts: Date.now(), truncated: tr.truncated === true, tree: Array.isArray(tr.tree) ? tr.tree : [] };
         try { await env.LIVE.put(__TREE_KEY, JSON.stringify(__td), { expirationTtl: 7200 }); } catch (e) {}
+        /* 2026-12-16: the counts of the last good index, so a short one has something to be short against. */
+        try { const __tt = Array.isArray(__td.tree) ? __td.tree : []; const __cc = {};
+          for (const d of __DIRS) __cc[d] = __tt.filter((x) => x.type === "blob" && x.path.indexOf(d + "/") === 0 && x.path.indexOf("/", d.length + 1) === -1 && /\.json$/.test(x.path)).length;
+          await env.LIVE.put("audit:tree:counts", JSON.stringify(__cc), { expirationTtl: 604800 }); } catch (e) {}
       }
       }
       if (__td) {
@@ -4574,13 +4578,50 @@ async function liveRoutes(req, env, u) {
         }
         repoDirs = tree.filter((x) => x.type === "tree" && x.path.indexOf("/") === -1).map((x) => x.path);
         for (const d of (repoDirs || [])) if (!__DIRS.includes(d)) dirs.push({ dir: d, json_files: null, served: false });
+        /* 2026-12-16 (parent 21:24 Cairo): the negative state this route could not see. Measured on the shipped
+           payload with the index stubbed and no network: an `audit:tree` that is present, NOT flagged truncated and
+           EMPTY answered ok:true complete:true nested_count 0 nested_measured true with every served directory at 0,
+           and one carrying a single file answered ok:true with lineups:0 - a truncated index published as a complete
+           listing, which is the defect this route exists to stop. Absence and a flagged truncation were already red
+           (no index + GitHub 403 -> github_rate_limited_403; truncated:true -> tree_truncated). A short index carries
+           no flag, so it is caught three ways, each of which names itself:
+             * no blob at all -> index_empty;
+             * the tree has no match_details/index.json -> index_no_match_details_index. That path is in __REPO_FRESH,
+               so this worker fetches it per request: an index that does not carry it is not a description of this
+               repository, and a reader of the listing would count a directory the worker is serving from a tree that
+               says it does not exist;
+             * a served directory that the last good index had files in now has none -> index_shrank_<dir>.
+           In all three the count is withheld instead of printed as a zero nobody can tell from a measured zero. */
+        if (!treeTruncated) {
+          const __blobs = tree.filter((x) => x.type === "blob").length;
+          const __mdIndex = tree.some((x) => x.type === "blob" && x.path === "match_details/index.json");
+          let __prevCounts = null;
+          try { const __pc = await env.LIVE.get("audit:tree:counts"); if (__pc) __prevCounts = JSON.parse(__pc); } catch (e) {}
+          let __reason = null;
+          if (!__blobs) __reason = "index_empty";
+          else if (!__mdIndex) __reason = "index_no_match_details_index";
+          else if (__prevCounts) {
+            const __gone = __DIRS.filter((d) => {
+              const __now = dirs.find((x) => x.dir === d);
+              return Number((__prevCounts || {})[d] || 0) > 0 && __now && __now.json_files === 0;
+            });
+            if (__gone.length) __reason = "index_shrank_" + __gone.join("_");
+          }
+          if (__reason) {
+            __indexShort = true;
+            __treeErr = __reason;
+            dirErr = __reason;
+            nested.length = 0;
+            for (const __d of dirs) if (__d.served) __d.json_files = null;
+          }
+        }
       }
     } catch (e) { dirErr = String(e && e.message || e).slice(0, 80); }
     /* stored only when the audit succeeded - see the __audFresh note above */
     const __auditErr = repoErr || dirErr || (treeTruncated ? "tree_truncated" : null) || ((repoMissing && repoMissing.length) ? "repo_missing" : null);
     const __auditOk = __audStale ? false : !__auditErr; if (!__audFresh && !__audStale) { if (__auditOk) { __AUD = { repoFiles, repoDirs, repoMissing, repoExtra, repoErr, nested, dirs, dirErr, treeTruncated }; __AUD_T = Date.now(); __AUD_OK = true; __AUD_FAIL = null; } else { __AUD_FAIL = { t: Date.now(), err: (__auditErr || 'repo_missing') }; } }
     /* a tree we could not fetch at all is unmeasured; a stale tree we did read is measured and says its age */
-    const __nestedMeasured = !(treeTruncated || (!__td && !__audFresh));
+    const __nestedMeasured = !(treeTruncated || __indexShort || (!__td && !__audFresh));
     // 2026-12-13 (parent): a file written from a source read must carry the stamp of that read. Nine of the
     // thirteen published files do, two carry none, one carries a field with "read" in its name that is not a
     // stamp. Four spellings for one fact, so the check accepts all of them. Files built from other files are
@@ -4612,7 +4653,7 @@ async function liveRoutes(req, env, u) {
       }
       __readAtChecked = __ra.checked; __readAtMissing = __ra.missing;
     } catch (e) { __readAtErr = String(e && e.message || e); }
-    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), error_detail: (__treeErrDetail || null), served_from_cache: (!!(__td && !__audFresh)), cache_age_s: (treeAgeS == null ? null : treeAgeS), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, github_api: __ghApiReport(), kv_error: __KV_ERR, files_published_without_read_at: (__readAtMissing && __readAtChecked > 0 ? __readAtMissing.length : null), files_published_without_read_at_list: __readAtMissing, files_published_without_read_at_checked: __readAtChecked, files_published_without_read_at_error: __readAtErr, read_at_derived_from_files: __READAT_DERIVED, read_at_generated_per_request: __READAT_GENERATED, files: out };
+    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), error_detail: (__treeErrDetail || null), served_from_cache: (!!(__td && !__audFresh)), cache_age_s: (treeAgeS == null ? null : treeAgeS), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, index_short: __indexShort, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, github_api: __ghApiReport(), kv_error: __KV_ERR, files_published_without_read_at: (__readAtMissing && __readAtChecked > 0 ? __readAtMissing.length : null), files_published_without_read_at_list: __readAtMissing, files_published_without_read_at_checked: __readAtChecked, files_published_without_read_at_error: __readAtErr, read_at_derived_from_files: __READAT_DERIVED, read_at_generated_per_request: __READAT_GENERATED, files: out };
     /* 2026-12-13 (parent 15:42 Cairo): an unmeasured count is not sent at all. `nested_count: null` read as zero is how
        "we could not count" became "742 files are missing": the field was present, so every caller treated it as a number.
        A field that is absent gets asked about; a field that says null gets read as zero and moved past. */

@@ -200,6 +200,12 @@ jobs:
       # The test guards the output, never the past: build, then test, then commit.
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane
+      # 2026-12-16 (parent 21:24 Cairo): the listing's negative state, measured on the shipped payload with no network
+      # and no KV. Absence and a flagged truncation already answered ok:false; an index that is present, not flagged
+      # and empty answered ok:true complete:true nested_count 0, and one carrying a single file answered ok:true with
+      # lineups:0. The test builds the index in a stub, so it reads nothing live and cannot spend the GitHub budget.
+      - name: The listing says "I do not know" when its index is missing or short
+        run: node tests/worker_files_negative.test.mjs
       # Owner 2026-12-15 (parent 15:18 Cairo): the measurement already existed and nothing failed on it. `/debug`
       # carried `lane_ages` with `match_center.json` at `LATE` (1.7 h against a 1 h ceiling) for the whole hour the
       # lane's own runs were being refused, and the run page said nothing about it. The guard reads the worker's own

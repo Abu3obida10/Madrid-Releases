@@ -250,7 +250,7 @@ def main():
                 # these one man" goes to the one matcher. This compared the two spellings through this module's
                 # own fold, which is how one man became two names on one card and one on the other.
                 same = (not cur['commentator_ar'] or not com
-                        or person_name.same_person(cur['commentator_ar'], com))
+                        or person_name.same_name(cur['commentator_ar'], com))
                 if same:
                     if not cur['commentator_ar'] and com:
                         cur['commentator_ar'] = com

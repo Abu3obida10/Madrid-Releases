@@ -860,14 +860,14 @@ def one_own_goal(scorers, page_goals, final=None):
             # 2026-12-16 (parent 09:52 Cairo): a scorer is a person, so his name is bucketed by the one matcher.
             # This module folded it itself, so one man spelled two ways was two buckets and an own goal recorded on
             # both sides could be counted twice.
-            by_player.setdefault(person_name.person_key(e['player_name_ar']), []).append(i)
+            by_player.setdefault(person_name.norm(e['player_name_ar']), []).append(i)
     drop = set()
     for name, idxs in by_player.items():
         sides = set(scorers[i].get('side') for i in idxs)
         if len(sides) < 2:
             continue
         page_side = [g['side'] for g in (page_goals or [])
-                     if g['type'] == 'own' and person_name.person_key(g['player']) == name]
+                     if g['type'] == 'own' and person_name.norm(g['player']) == name]
         if page_side:
             keep = page_side[0]
         elif isinstance(final, list) and len(final) == 2:
@@ -973,7 +973,7 @@ def agree_from_filgoal(scorers, fg_goals):
         for i, e in enumerate(scorers):
             if i in used or e.get('side') != g.get('side') or not e.get('player_name_ar'):
                 continue
-            if not person_name.same_person(e['player_name_ar'], g['player']):
+            if not person_name.same_name(e['player_name_ar'], g['player']):
                 continue
             em, gm = e.get('minute'), g.get('minute')
             if em is None or gm is None or abs(em - gm) <= 1:

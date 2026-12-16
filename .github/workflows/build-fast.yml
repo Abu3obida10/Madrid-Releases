@@ -964,7 +964,20 @@ jobs:
             grep -E "MatchDetailBlocksFramesTest|HARNESS screenshot|FAILED|AssertionError" /tmp/matchframes.log | head -20 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          # The count is the output, not the log: `matchDetailFrames` does not echo a test's
+          # stdout (its testLogging lists started/failed/skipped only), so a green log said
+          # nothing about whether a file was written. Three files or the step is red.
+          shots=$(ls launcher/build/screenshots/match-blocks-*.png 2>/dev/null | wc -l)
+          echo "match-blocks frames on disk: $shots"
+          {
+            echo ""
+            echo "match-blocks frames on disk: $shots (3 expected)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 3 ]; then
+            echo "::error::the match detail frames wrote $shots of 3 files - the step counts the files, not the log"
+            exit 1
+          fi
+          exit "$code"
 
       - name: the frame this build drew
         if: always()

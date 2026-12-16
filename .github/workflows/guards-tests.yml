@@ -119,11 +119,17 @@ jobs:
         run: |
           set -o pipefail
           cd src
+          # `|| echo` here was the bug: it swallowed the exit code, so a run that died in
+          # compileDebugUnitTestKotlin reported success and printed FOCUS=?/? as if it were
+          # a measurement. Run 49782912170 did exactly that. The two codes are kept and
+          # returned at the end, so the step is red when either task is red.
+          guards_rc=0
+          frames_rc=0
           gradle :launcher:sourceShapeCheck --no-daemon --console=plain --stacktrace \
             --tests '*FocusCoverageTest' \
             --tests '*PlatformFaceGuardTest' \
             --tests '*RawFontSizeGuardTest' \
-            -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/guards.log || echo "sourceShapeCheck red"
+            -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/guards.log || guards_rc=$?
           # الفريمات بتترسم حتى لو الحراس حمر: الرقم والفريم حاجتين، واللي بيسأل محتاج الاتنين.
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
             --tests '*DiagnosticsScreenFrameTest' \
@@ -133,7 +139,11 @@ jobs:
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee -a /tmp/guards.log || echo "frames red"
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee -a /tmp/guards.log || frames_rc=$?
+          echo "guards_rc=$guards_rc frames_rc=$frames_rc"
+          echo "guards_rc=$guards_rc" >> "$GITHUB_ENV"
+          echo "frames_rc=$frames_rc" >> "$GITHUB_ENV"
+          if [ "$guards_rc" -ne 0 ] || [ "$frames_rc" -ne 0 ]; then exit 1; fi
 
       - name: the one line
         if: always()
@@ -170,7 +180,26 @@ jobs:
         run: |
           set -euo pipefail
           cat "$RUNNER_TEMP/one-line.txt" || true
+          line=$(cat "$RUNNER_TEMP/one-line.txt" 2>/dev/null || echo '')
+          failed=0
           if [ "${{ steps.guards.outcome }}" != "success" ]; then
             echo "::error::a guard or a frame test failed - the numbers above are what it measured"
-            exit 1
+            failed=1
           fi
+          # A question mark is not a measurement. Run 49782912170 printed
+          # FOCUS=?/? PLATFORM_FACE=?/40 RAW_FONT=?/697 and still reported success; that
+          # line told nobody the tree had failed to compile. Missing numbers are a red run.
+          case "$line" in
+            *'?'*)
+              echo "::error::the one line carries '?': no number was measured - the tree did not build its tests"
+              failed=1
+              ;;
+          esac
+          xmlcount=$(ls src/launcher/build/test-results/sourceShapeCheck/*.xml 2>/dev/null | wc -l)
+          if [ "$xmlcount" -eq 0 ]; then
+            echo "::error::no sourceShapeCheck XML at all - the guards never ran"
+            failed=1
+          fi
+          echo "xml files: $xmlcount"
+          if [ "$failed" -ne 0 ]; then exit 1; fi
+          echo "green: every number above was measured, and every guard and frame passed"

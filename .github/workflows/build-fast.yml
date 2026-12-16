@@ -341,6 +341,51 @@ jobs:
           path: src/launcher/build/screenshots/channel-health-*
           if-no-files-found: error
 
+      # Owner 2026-12-16 18:38 Cairo: a frame of the six IPTV accounts, from a real run, 1920x1080.
+      # IptvBuiltinAccountsFramesTest reads the asset out of the apk (BuiltinAccounts.accounts), not a
+      # fixture, asserts six before it draws, and saves `iptv-accounts-six`. It has been in the tree
+      # since 673 and no step ran it, so the screen the owner saw with one account was never drawn.
+      - name: the six accounts frame
+        id: sixaccounts
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*IptvBuiltinAccountsFramesTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/sixaccounts.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/sixaccounts.log)
+          {
+            echo "## the six accounts frame"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "IptvBuiltinAccountsFramesTest|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/sixaccounts.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::IptvBuiltinAccountsFramesTest ran and drew no frame - this step would otherwise pass empty"
+            exit 1
+          fi
+          exit 0
+
+      - name: the six accounts frame, kept
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iptv-accounts-frame
+          path: src/launcher/build/screenshots/iptv-accounts-*
+          if-no-files-found: warn
+
       - name: the reciter frames
         id: reciters
         # Reported, never gating, like the other two frame steps: a red run every time is a

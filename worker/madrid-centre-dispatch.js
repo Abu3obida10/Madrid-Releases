@@ -54,6 +54,11 @@ const T3 = ['live-lane-mirror.yml', 'refresh-centre.yml'];
 const T5 = ['refresh-news-ticker.yml'];
 const T10 = ['kickoff-map.yml'];
 const T30 = ['refresh-channels-30.yml']; // 2026-12-12 (parent): the tick is hourly, not every 30 min - see dueAt()
+// 2026-12-16 (parent 06:21 Cairo): refresh-channels-frequencies.yml was in no plan at all, and its own
+// cron produced one run in 6.5 hours (run 115 at 21:50:01Z) while every earlier run came from a manual
+// dispatch. A lane that only runs when a person remembers is a lane whose data ages: channels_frequencies.json
+// read KingOfSat last at 2026-12-15T21:51:48Z. It is dispatched here on its own hourly cadence.
+const T60 = ['refresh-channels-frequencies.yml'];
 const LIVE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/match_live.json';
 const STALE_MIN = 12;
 const CH_STALE_MIN = 90;
@@ -150,6 +155,7 @@ const DUE = [
   ['refresh-news-ticker.yml', 5],
   ['kickoff-map.yml', 10], // measured 200 s
   ['refresh-channels-30.yml', 78], // measured 2164 s (26 min) x 3
+  ['refresh-channels-frequencies.yml', 60], // the lane's own cron is hourly; runInFlight above still guards it
 ];
 function dueAt(epochMin) {
   return DUE.filter(([, every]) => epochMin % every === 0).map(([wf]) => wf);
@@ -388,6 +394,7 @@ export default {
       every_5_min: T5,
       every_10_min: T10,
       every_60_min: T30,
+      every_60_min_frequencies: T60,
       watchdog: { watches: ['match_center.json', 'match_channels.json'], file_ages: WATCH_FILES.map((w) => w.file + ' >' + Math.round(w.staleMin / 60) + 'h'), stale_after_min: { 'match_center.json': STALE_MIN, 'match_channels.json': CH_STALE_MIN }, only_while: 'match_center.json only while the route has a live fixture', redispatch_cap: 'minute % 5', fire_log: 'GET /watch returns fires.today and fires.recent; fires.storage false means this script has no KV binding, so only the in-memory ring and the Workers Logs line exist', last_check: lastCheck },
       manual: 'GET/POST /dispatch?workflow=<file|name> with x-dispatch-key; GET /watch for a watchdog check',
       repo: OWNER + '/' + REPO,

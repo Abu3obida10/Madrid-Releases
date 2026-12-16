@@ -101,7 +101,7 @@ ALIASES = {
     'Bein Sport 2': 'beinsports2',
     'Starzplay Sport 1': 'starzplay-admn',
     'Thmanyah منصة ثمانية': 'thmanyahapp',
-    'Sport TV 2 ( Å TV 2 )': 'sporttv2',
+    'Sport TV 2 ( Å TV 2 )': 'sporttv2atv2',
 }
 
 
@@ -112,6 +112,11 @@ def apply_aliases(doc, aliases=None):
     for spelling, cid in (aliases if aliases is not None else ALIASES).items():
         ch = ids.get(cid)
         if ch is None:
+            continue
+        # 2026-12-16: the app matches the card's spelling against `channel_ar` + `aliases_ar` as raw strings, so a
+        # spelling the row already prints as its display name is already there. Writing it again published one name
+        # twice on the row (`sporttv2atv2` after the label was put on the row created for it).
+        if str(ch.get('channel_ar') or '').strip() == spelling.strip():
             continue
         have = list(ch.get('aliases_ar') or [])
         if spelling not in have:

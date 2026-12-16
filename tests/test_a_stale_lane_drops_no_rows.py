@@ -65,3 +65,26 @@ if __name__ == '__main__':
             fn()
             print('ok  %s' % name)
     sys.exit(0)
+
+def test_every_call_site_says_which_rows_were_already_published():
+    """A rule enforced at two of three call sites is enforced at none.
+
+    Measured on run 49806361735 at 13:20:50Z: the paused path called drop_unfed_preseed without published_keys and
+    removed the two 10:00Z rows, while the main path printed "no row dropped". The paused path is the one that runs
+    most of the day.
+    """
+    import io as _io
+    src = _io.open(os.path.join(ROOT, 'scripts', 'live_from_lane.py'), encoding='utf-8').read()
+    calls = [ln.strip() for ln in src.splitlines()
+             if 'drop_unfed_preseed(' in ln and 'def drop_unfed_preseed' not in ln]
+    assert calls, 'no call site found'
+    missing = [c for c in calls if 'published_keys=' not in c]
+    assert not missing, 'a call site does not say which rows were already published: %r' % (missing,)
+
+
+if __name__ == '__main__':
+    for name, fn in sorted(globals().items()):
+        if name.startswith('test_') and callable(fn):
+            fn()
+            print('ok  %s' % name)
+    sys.exit(0)

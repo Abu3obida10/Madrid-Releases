@@ -1983,8 +1983,14 @@ def main():
                 _chp = os.path.join(_repo_root(), 'match_channels.json')
             _ch = list(json.load(open(_chp, encoding='utf8')).get('matches') or [])
             _now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            # Parent 2026-12-16 15:27 (Cairo): this call is the paused path, and it was the one still removing
+            # published rows. Measured on run 49806361735 at 13:20:50Z: "preseed: 2 row(s) dropped ... 2026-12-16
+            # 10:00 ys:6582 ys:8699, 2026-12-16 10:00 ys:4397 ys:194011" came from here while the main path below
+            # printed "could not measure feeding ... no row dropped". The night is mostly paused hours, so the one
+            # path that runs most of the day was the one still deleting.
+            _published_before = {r.get('match_key') for r in (_live.get('rows') or [])}
             _added = preseed_upcoming(_live, _now, _ch)
-            _dropped = drop_unfed_preseed(_live, _now, lane=lane)
+            _dropped = drop_unfed_preseed(_live, _now, lane=lane, published_keys=_published_before)
             _reshaped = normalise_goal_shape(_live)
             # Owner 2026-12-14 (parent 12:34 Cairo): this branch returned before stamp_availability ever ran, so on a
             # day with nothing in play match_live.json was never re-stamped - data_as_of absent, no availability on a

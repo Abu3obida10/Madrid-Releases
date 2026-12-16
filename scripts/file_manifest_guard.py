@@ -14,9 +14,12 @@ it were skipped. Two verdicts, and they are not the same verdict:
   manifest_mismatch   a repo data file the worker does not serve. This fails the step. It is the thing
                       this guard exists to catch.
   worker_unreachable  the worker would not answer at all (429 / 1027 / 5xx / no answer / a body that is
-                      not its list). Nothing was compared, so nothing is claimed: this records the
-                      response and lets the lane run. A worker that is down cannot publish the file
-                      this guard is protecting, so failing here protects nothing and costs a build.
+                      not its list). Nothing was compared, so nothing is claimed - and that is exit
+                      UNMEASURED (2), not a pass. Owner 2026-12-16 13:14 Cairo reversed the 2026-12-08
+                      reading: a guard that cannot look must not print a green line, because the green
+                      line is what let four defects through today. The exit code is
+                      guard_verdict.UNMEASURED, the state guard_verdict.py already defines and
+                      check_served_matches_committed.py:604 already returns.
 
 The repo side is read from the checkout this guard runs in, which is the tree about to be committed and
 is exactly what manifest.json is written from at commit time. No call, no rate limit, and no lag. The
@@ -32,6 +35,7 @@ import sys
 import urllib.error
 import urllib.request
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import guard_verdict  # the one three-state answer: OK 0, FAILED 1, UNMEASURED 2
 from archived_files import ARCHIVED, split as split_archived, state as archived_state  # files kept with no writer that runs
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
@@ -132,9 +136,8 @@ def main():
     served, why = read_served(a.base)
     if served is None:
         print('file_manifest_guard: %s' % why)
-        print('  verdict: %s - no repo file was compared with the worker\'s list. A worker that will not answer'
-              ' is not a data defect, so this step passes and the lane keeps building.' % VERDICT_UNREACHABLE)
-        return 0
+        print('  verdict: %s - no repo file was compared with the worker\'s list.' % VERDICT_UNREACHABLE)
+        return guard_verdict.could_not_read('file_manifest_guard', a.base + '/v1/files', str(why)[:200])
 
     repo_files, source = repo_file_list(a.repo, a.ref, a.repo_dir)
     if repo_files is None:

@@ -122,25 +122,32 @@ class ManifestGuard(unittest.TestCase):
         self.assertIn('repo list from the checkout', out)
         self.assertEqual([c for c in calls if 'manifest.json' in c or 'api.github.com' in c], [])
 
-    # --- no list: the verdict is about the worker, and it does not stop the lane ---
+    # --- no list: the verdict is about the worker, and it is NOT a pass ---
+    # Owner 2026-12-16 13:14 Cairo reversed the 2026-12-08 reading. These three used to assert rc == 0
+    # ("a worker that is down cannot publish the file this guard is protecting, so failing here protects
+    # nothing"); they assert guard_verdict.UNMEASURED and the NOT A PASS line now, because a green line over
+    # a comparison that never happened is how a served-vs-committed check ends up with no opinion.
 
-    def test_the_quota_answer_is_not_a_build_failure(self):
+    def test_the_quota_answer_is_not_a_pass(self):
         # the live response on 2026-12-08: HTTP 429 and Cloudflare's "error code: 1027"
         rc, out, _ = self.run_guard([], worker_raises=http_error(429, 'error code: 1027'))
-        self.assertEqual(rc, 0, out)
+        self.assertEqual(rc, 2, out)
+        self.assertIn('NOT A PASS', out)
         self.assertIn('HTTP 429', out)
         self.assertIn('error code: 1027', out)
         self.assertIn('verdict: worker_unreachable', out)
         self.assertNotIn('manifest_mismatch', out)
 
-    def test_a_server_error_is_not_a_build_failure_either(self):
+    def test_a_server_error_is_not_a_pass_either(self):
         rc, out, _ = self.run_guard([], worker_raises=http_error(503, 'upstream down'))
-        self.assertEqual(rc, 0, out)
+        self.assertEqual(rc, 2, out)
+        self.assertIn('NOT A PASS', out)
         self.assertIn('verdict: worker_unreachable', out)
 
-    def test_no_answer_at_all_is_not_a_build_failure(self):
+    def test_no_answer_at_all_is_not_a_pass(self):
         rc, out, _ = self.run_guard([], worker_raises=urllib.error.URLError('timed out'))
-        self.assertEqual(rc, 0, out)
+        self.assertEqual(rc, 2, out)
+        self.assertIn('NOT A PASS', out)
         self.assertIn('verdict: worker_unreachable', out)
 
     # --- the fallback repo side, when there is no checkout ---

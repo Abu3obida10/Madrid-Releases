@@ -50,7 +50,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_match_team_numbers
+      # Parent 2026-12-16 13:14 (Cairo): the guard stays red and the lane keeps building. It used to sit here as a
+      # plain step, so a red guard stopped the rebuild below and a file the worker does not serve cost the dataset
+      # its publish - two facts, one stop. The outcome is kept and the job fails on it at the end, which is the same
+      # red with the data still going out. A guard that cannot measure is red too: it exits UNMEASURED (2).
       - name: Every repo data file is served by the worker
+        id: manifest_guard
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/file_manifest_guard.py
@@ -85,3 +91,14 @@ jobs:
           done
           echo "::error::refresh-team-numbers lost four races on main; the file was built but not published"
           exit 1
+
+      # The red is reported here, after the publish, instead of at the guard step where it stopped the lane.
+      - name: The manifest guard's verdict
+        if: always()
+        run: |
+          outcome="${{ steps.manifest_guard.outcome }}"
+          echo "file_manifest_guard: $outcome"
+          if [ "$outcome" != "success" ]; then
+            echo "::error::file_manifest_guard did not pass ($outcome) - the publish above went ahead and this run is red"
+            exit 1
+          fi

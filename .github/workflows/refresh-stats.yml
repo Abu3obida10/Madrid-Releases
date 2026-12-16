@@ -98,7 +98,12 @@ jobs:
         run: python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once tests.test_page_cache tests.test_match_events_budget_cursor
       # 2026-12-06 (parent 05:37Z): crests_by_id.json sat in the repo and 404'd on the worker for as long as
       # nobody looked. This fails the cycle when the repo carries a data file the worker does not serve.
+      # Parent 2026-12-16 13:14 (Cairo): the guard stays red and the steps after it keep running. A plain failing
+      # step stopped every check below it, so one unserved file silenced the rest of the lane. The outcome is kept
+      # and the job fails on it at the end - the same red, without the silence.
       - name: Every repo data file is served by the worker
+        id: manifest_guard
+        continue-on-error: true
         # The token is what keeps this check honest: unauthenticated, api.github.com answers 403 rate limit from a
         # shared runner address and the step fails for a reason that has nothing to do with the files.
         env:
@@ -254,3 +259,14 @@ jobs:
         # before it failed - a guard skipped in the case it was built for is not a guard.
         if: always()
         run: python3 scripts/check_match_events_cycle.py match_events.json
+
+      # The red is reported here, after the rest of the lane, instead of at the guard step where it stopped it.
+      - name: The manifest guard's verdict
+        if: always()
+        run: |
+          outcome="${{ steps.manifest_guard.outcome }}"
+          echo "file_manifest_guard: $outcome"
+          if [ "$outcome" != "success" ]; then
+            echo "::error::file_manifest_guard did not pass ($outcome) - the steps above ran and this run is red"
+            exit 1
+          fi

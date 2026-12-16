@@ -61,7 +61,11 @@ jobs:
                   headers={'User-Agent': 'MadridTV-personal-app'})
               ml = json.loads(urllib.request.urlopen(req, timeout=15).read()).get('map_log') or {}
           except Exception as e:
-              print('worker /debug unreadable, the worker's two numbers are unknown: %s' % e)
+              # 2026-12-16 (parent 15:41 Cairo): the apostrophe in "worker's" closed this string, so the lane died
+              # on its first Python line with "SyntaxError: unterminated string literal (detected at line 11)" and
+              # had never completed a run - 0 runs before the dispatch, then run 49809900273 failed on this line.
+              # A lane that cannot start is not a lane that is slow.
+              print('worker /debug unreadable, the two numbers are unknown: %s' % e)
           dropped = (ml.get('mapped_dropped_by') or {}).get('no_team_id')
           print('crosswalk: pairs %s | carried %s | carried_dropped %s | worker xw %s | worker no_team_id %s'
                 % (stats.get('pairs'), stats.get('carried'), stats.get('carried_dropped'), ml.get('xw'), dropped))

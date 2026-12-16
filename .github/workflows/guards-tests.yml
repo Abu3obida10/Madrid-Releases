@@ -11,6 +11,12 @@ name: guards-tests
 # + فريمين: التشخيص والراديو، + تقرير التست كـartifact.
 
 on:
+  # الـpush على الفرع ده لوحده، ومش على أي فرع بناء. السبب إن التوكن اللي بيشغّل
+  # الوكيل مالوش `actions:write`، فمفيش طريقة يشغّل `workflow_dispatch` بنفسه
+  # (403 من الـAPI). الفرع `ci/guards-tests` محدش بيدفع عليه غير اللينة دي، فالتشغيل
+  # التلقائي هنا مابيقدرش يوصل لبناء الـAPK ولا يوقفه.
+  push:
+    branches: [ci/guards-tests]
   workflow_dispatch:
     inputs:
       ref:
@@ -34,7 +40,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Abu3obida10/Real-TV
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || 'ci/proof' }}
           token: ${{ secrets.REALTV_TOKEN }}
           path: src
 

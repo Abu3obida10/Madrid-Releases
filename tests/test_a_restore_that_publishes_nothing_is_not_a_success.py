@@ -20,7 +20,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -41,8 +40,14 @@ def _commit(repo, msg, centre_updated_at, extra=''):
     return _git(repo, 'rev-parse', 'HEAD').strip()
 
 
-@pytest.fixture()
-def repo(tmp_path):
+def _repo(tmp_path):
+    """The repo the two tests below work in, built here instead of by a pytest fixture.
+
+    Owner 2026-12-16 20:50 (parent): this file was collected by scripts/run_tests.py, whose pytest stand-in supports
+    pytest.raises only - so @pytest.fixture() raised AttributeError: pytest.fixture is not available at import and
+    took the whole job down with it, which is why every "55 failures" number came from a dead job. A helper needs
+    nothing from pytest.
+    """
     _git(tmp_path, 'init', '-q', '-b', 'main')
     _git(tmp_path, 'config', 'user.name', 't')
     _git(tmp_path, 'config', 'user.email', 't@example.invalid')
@@ -58,7 +63,8 @@ def _restore(repo, frm):
                           cwd=str(repo), capture_output=True, text=True)
 
 
-def test_the_restored_build_becomes_a_commit_that_carries_it(repo):
+def test_the_restored_build_becomes_a_commit_that_carries_it(tmp_path):
+    repo = _repo(tmp_path)
     path, tip, ours = repo
     r = _restore(path, ours)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -71,7 +77,8 @@ def test_the_restored_build_becomes_a_commit_that_carries_it(repo):
     assert carried['updated_at'] == '2026-12-14T16:42:28Z'
 
 
-def test_a_restore_of_the_tip_onto_itself_stages_nothing_and_fails_the_attempt(repo):
+def test_a_restore_of_the_tip_onto_itself_stages_nothing_and_fails_the_attempt(tmp_path):
+    repo = _repo(tmp_path)
     path, tip, _ = repo
     r = _restore(path, tip)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -81,11 +88,18 @@ def test_a_restore_of_the_tip_onto_itself_stages_nothing_and_fails_the_attempt(r
 
 
 def test_the_lane_refuses_a_push_that_published_nothing():
+    # Owner 2026-12-16 20:51 (publisher): the phrase check this test pinned was replaced on 2026-12-15 by a content
+    # check, on purpose and with its reason in the workflow: "Everything up-to-date" after a push that landed means
+    # another lane published exactly these bytes, so failing on the phrase failed a published build. The rule the
+    # test exists for is unchanged - a push that carried nothing must fail - so the assertion moves to the check
+    # that now carries it: origin/main must hold the bytes this build wrote, and the refusal must still be there.
     text = WF.read_text()
-    assert "grep -qi 'Everything up-to-date' /tmp/push.out" in text
-    # and the refusal comes before the step is allowed to exit 0
-    guard = text.index("grep -qi 'Everything up-to-date'")
-    assert guard < text.index('python3 scripts/push_verify.py --files match_center.json')
+    assert 'python3 scripts/push_verify.py --commit origin/main --files match_center.json' in text
+    assert 'origin/main does not carry the bytes this build wrote' in text
+    assert "grep -qi 'Everything up-to-date'" not in text
+    # and the content check comes before the step is allowed to exit 0
+    guard = text.index('python3 scripts/push_verify.py --commit origin/main')
+    assert guard < text.index('echo "CENTRE LANE: origin/main carries the bytes this build wrote"')
     # and the restore path commits what it restored
     assert 'git commit -qm "centre: rebuilt from match_channels' in text
     assert text.index('python3 scripts/restore_built_centre.py --from "$OURS"') < \

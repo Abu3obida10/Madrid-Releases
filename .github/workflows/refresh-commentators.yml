@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_commentator_job tests.test_one_lane_publishes_match_channels
+        run: python3 scripts/run_tests.py tests.test_commentator_job tests.test_one_lane_publishes_match_channels tests.test_the_commentator_lane_stages_only_its_own_files
       # Owner 2026-12-09 (parent): the page each fixture may be read from is resolved BEFORE its window opens, so
       # the window is spent on the one read that matters. Without this step the candidate file only exists on the
       # machine that ran prep, the queue's candidate_url is always empty, and every fixture the live file does not
@@ -59,7 +59,19 @@ jobs:
           for i in 1 2 3; do
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add -A -- . ':(exclude)match_channels.json'
+            # 2026-12-16 (parent 23:07 EET): this lane staged the whole tree with `-A` and excluded one path by
+            # name, so every file another lane had just built rode into a commit built on an older base, and the
+            # rebase then conflicted on channel_merge_log.json, data/scope_dropped_channels.json, match_live.json
+            # and state.json (runs 165, 166, 167). A lane stages the files it builds, by name; the helper puts
+            # back anything else and prints what it took out, and it fails the step if a foreign path is still
+            # staged after the restore.
+            git add -- match_center.json match_live.json state.json \
+                       pipeline/commentator_fill.json pipeline/commentator_backfill.json \
+                       pipeline/commentator_urls.json
+            python3 scripts/restore_what_this_lane_does_not_build.py --lane refresh-commentators \
+              --own match_center.json --own match_live.json --own state.json \
+              --own pipeline/commentator_fill.json --own pipeline/commentator_backfill.json \
+              --own pipeline/commentator_urls.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "live: commentator_ar refresh"
             if PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_commentator_job tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then

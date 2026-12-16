@@ -1,9 +1,16 @@
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
-Content-Disposition: form-data; name="sources.js"
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="metadata"
+Content-Type: application/json
+
+{"main_module": "worker.js", "compatibility_date": "2025-01-01", "compatibility_flags": [], "bindings": [{"type": "durable_object_namespace", "name": "HUB", "class_name": "Hub", "namespace_id": "c95d9d8a64dc4c2caae1dc7d0b524727"}, {"type": "kv_namespace", "name": "LIVE", "namespace_id": "040c4b4098394f60b60b56fba944bacb"}]}
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="sources.js"; filename="sources.js"
+Content-Type: application/javascript+module
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
-Content-Disposition: form-data; name="worker.js"
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="worker.js"; filename="worker.js"
+Content-Type: application/javascript+module
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
 import { rssIngest } from './rss.js';
@@ -716,8 +723,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T11:52Z#36bf3498#every-stored-log-names-the-build-that-wrote-it';
-const BUILD_CODE='map-log-is-shaped-when-it-is-written';
+const BUILD='2026-12-16T15:40Z#f39077ca#f0d0eb207#the-guard-reads-the-read-clock-and-the-read-records-itself';
+const BUILD_CODE='f39077ca';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -807,6 +814,12 @@ let __TK=null;
    reads as fresh. A 7.7 MB pull with a 4 s abort is the likely cause and is not proven. Two numbers now: the
    stamp of the document actually being served, and how many fetches failed since this isolate started. */
 let MCFETCH_OK_AT=null, MCFETCH_FAIL=0, MCFETCH_FAIL_AT=null, MCFETCH_ERR=null;
+/* 2026-12-16 (parent 17:10 Cairo): these two stamps had one writer, mcBase(), and __keyBridges() fills MCB/MCBAt
+   directly at its read, so mcBase's 120 s memo always returns before its fetch and neither stamp was ever written:
+   /debug showed mc_fetch_last_ok_at and mc_fetch_last_fail_at null while mc_served_at moved every cycle. The read
+   that happens is recorded here, by the code that performs it. */
+function __mcNoteRead(now, ok, err){ if(ok){ MCFETCH_OK_AT=new Date(now).toISOString(); return; }
+  MCFETCH_FAIL++; MCFETCH_FAIL_AT=new Date(now).toISOString(); MCFETCH_ERR=String(err||'').slice(0,80); }
 async function mcBase(now){
   if(MCB&&now-MCBAt<120e3) return MCB;
   try{ const j=await __jget(MC,now,0); if(j&&Array.isArray(j.matches)){ MCB=j; MCBAt=now; MCFETCH_OK_AT=new Date(now).toISOString(); } }
@@ -2274,7 +2287,18 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         if(__mu){ const __mage=Math.max(0,now-Date.parse(__mu)); const __mseen=this.st.mlSeen||null;
           if(__mage>5*60e3&&this.st.mlWarn!==__mu){ this.st.mlWarn=__mu;
             this.st.err.push({build:BUILD,t:now,ch:'match_live',e:'base '+Math.round(__mage/60000)+' min old - '+(__mseen?(__mu<=__mseen?'a stale copy was served (newest seen '+__mseen+')':(__mage>2*3600e3?'the lane has stopped writing (last write '+Math.round(__mage/60000)+' min ago)':'our copy is newer than the newest seen ('+__mseen+')')):'no earlier stamp to compare it with')+' | updated_at '+__mu}); }
-          if(!__mseen||__mu>__mseen) this.st.mlSeen=__mu; } }
+          if(!__mseen||__mu>__mseen) this.st.mlSeen=__mu; }
+        /* 2026-12-16 (parent 16:58 Cairo): the write clock above cannot name a stopped lane. match_live.json is
+           rewritten every cycle - measured 14:52Z: updated_at = generated_utc = content_updated_at =
+           2026-12-16T14:16:08Z and data_age_s 0 - while last_read_utc stayed 2026-12-16T08:21:09Z and rows_live 0.
+           __mage therefore never reaches the 2h branch, so "the lane has stopped writing" is unreachable and the
+           line says "our copy is newer than the newest seen", which reads healthy. updated_at measures "we wrote";
+           last_read_utc measures "we read". This branch is on the read clock and prints both numbers. */
+        { const __lr=(__b&&__b.doc&&__b.doc.last_read_utc)?String(__b.doc.last_read_utc):null;
+          const __lrage=__lr?Math.max(0,now-Date.parse(__lr)):null;
+          const __wr=__mu?Math.max(0,now-Date.parse(__mu)):null;
+          if(__lr&&isFinite(__lrage)&&__lrage>30*60e3&&this.st.mlReadWarn!==__lr){ this.st.mlReadWarn=__lr;
+            this.st.err.push({build:BUILD,t:now,ch:'match_live',e:'no read for '+Math.round(__lrage/60000)+' min (last_read_utc '+__lr+', '+Math.round(__lrage/1000)+'s) while updated_at is '+(__mu||'absent')+(__wr!=null?' ('+Math.round(__wr/60000)+' min old)':'')}); } } }
 
         for(const r of __rows){ const k2=r&&r.match_key; if(!k2) continue; const ko2=Date.parse(r.kickoff_utc||''); if(!isFinite(ko2)) continue;
           const cur=__ix.get(k2);
@@ -3065,7 +3089,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     }
     for(const s of __dspStale(now,st.dsp,DSP_PLAN)){
       const k='quiet_'+s.wf;
-      if(!st.dsp[k]||(now-st.dsp[k])>600e3){ st.dsp[k]=now; st.err.push({build:BUILD,t:now,ch:'dispatch_quiet',e:s.wf+' has had no successful dispatch for '+s.age_s+'s (3x its '+s.every_s+'s cadence)'}); }
+      if(!st.dsp[k]||(now-st.dsp[k])>600e3){ st.dsp[k]=now; st.err.push({build:BUILD,t:now,ch:'dispatch_quiet',e:s.wf+(s.never?' has never had a successful dispatch (limit 3x its '+s.every_s+'s cadence)':' has had no successful dispatch for '+s.age_s+'s (3x its '+s.every_s+'s cadence)')}); }
     }
   }
   async refreshLS(now){
@@ -3636,7 +3660,7 @@ const DSP_LANE_FILE={'refresh-centre':'match_center.json','refresh-stats':'match
 const RSW_LIMIT=3;
 const DSP_REPO='Abu3obida10/Madrid-Releases';
 function __dspDue(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; if(!s||!s.at||(now-s.at)>=p.every*1000) o.push(p); } return o; }
-function __dspStale(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every) o.push({wf:p.wf,age_s:Math.round(age),every_s:p.every}); } return o; }
+function __dspStale(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every) o.push({wf:p.wf,never:!okAt,age_s:okAt?Math.round(age):null,every_s:p.every}); } return o; }
 let __GHT='';
 function __ghHeaders(extra){ const h=Object.assign({'user-agent':'madrid-live',accept:'application/vnd.github+json'},extra||{}); if(__GHT) h.authorization='Bearer '+__GHT; return h; }
 async function __ghSha() {
@@ -4096,7 +4120,9 @@ const MC_MAX_BYTES=16*1024*1024;
    the worker served 242,977 bytes stamped 15:25:29Z for over an hour, because these three fetches carried no cache
    directive; and the only counter on the path (mc_fetch_failures) belonged to mcBase(), which nothing calls - so the
    diagnosis read 0 and said "no failures" about a path that never ran. A fetch that fails twice now leaves its reason
-   in MCLASTERR, and the served stamp is reported next to the age it implies. */
+   in MCLASTERR, and the served stamp is reported next to the age it implies.
+   Fixed 2026-12-16 17:10 Cairo: mc_fetch_failures and both stamps are written by __mcNoteRead() from the read
+   __keyBridges() performs. This note stays as the record of the defect, not as a description of the code. */
 let MCATTEMPTS=[], MCLASTERR=null;
 async function __centreFetch(url,ms,now){
   const name=String(url).split('/').pop();
@@ -4150,7 +4176,8 @@ async function __keyBridges(){
         try{ ch=JSON.parse(__txt); __csrc='match_center.json'; }catch(e){ __skip='match_center.json did not parse: '+String((e&&e.message)||e).slice(0,60); }
       }
     }}
-    if(ch&&Array.isArray(ch.matches)&&!(MCB&&MCBAt>now-120e3)){ MCB=ch; MCBAt=now; }
+    if(!ch) __mcNoteRead(now,false,__skip);
+    if(ch&&Array.isArray(ch.matches)&&!(MCB&&MCBAt>now-120e3)){ MCB=ch; MCBAt=now; __mcNoteRead(now,true); }
     const map=(st&&st.key_map&&typeof st.key_map==='object')?st.key_map:{};
     const legacy={};
     for(const c of ((ch&&ch.matches)||[])){ if(!c||!c.match_key) continue; for(const lk of (c.legacy_keys||[])) if(lk&&lk!==c.match_key) legacy[lk]=c.match_key; }
@@ -4726,8 +4753,9 @@ function __lvLineupKey(n) {
   return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
 }
 Hub.__lvLineupKey = __lvLineupKey;
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
-Content-Disposition: form-data; name="detail.js"
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="detail.js"; filename="detail.js"
+Content-Type: application/javascript+module
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
 // No network, no state. worker.js owns scheduling and storage.
@@ -4830,8 +4858,9 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
-Content-Disposition: form-data; name="goals_merge.js"
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="goals_merge.js"; filename="goals_merge.js"
+Content-Type: application/javascript+module
 
 // goals_merge.js - one goal list assembled from every source that names a goal.
 //
@@ -5275,8 +5304,9 @@ export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now()
   return out;
 }
 
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
-Content-Disposition: form-data; name="livescore.js"
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="livescore.js"; filename="livescore.js"
+Content-Type: application/javascript+module
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
 // Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
@@ -5397,8 +5427,9 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
-Content-Disposition: form-data; name="parse.js"
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="parse.js"; filename="parse.js"
+Content-Type: application/javascript+module
 
 export function norm(s){
   s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
@@ -5480,8 +5511,9 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
-Content-Disposition: form-data; name="rss.js"
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+Content-Disposition: form-data; name="rss.js"; filename="rss.js"
+Content-Type: application/javascript+module
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
 // Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
@@ -5551,4 +5583,4 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---972391e1772a4463bf3819309c420e3cb56d5ff925ea0d7d
+--a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190--

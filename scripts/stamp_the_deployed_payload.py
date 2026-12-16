@@ -24,8 +24,21 @@ import json
 import re
 import sys
 
+import worker_code_sha
+
 CODE_PLACEHOLDER = b'@BUILD_CODE@'
 BUILD_PLACEHOLDER = b'@BUILD@'
+
+# Owner 2026-12-16 18:21 (parent): written into the meta record from here, so the record states the rule the code
+# actually applies. The previous text described a worker-module-only sha, which is what made three functions and two
+# tests disagree about one payload.
+BUILD_TAG_RULE = (
+    "the tag is <UTC>#<code sha8>#<commit>#<change name>, and code sha8 is the first eight hex digits of "
+    "sha256 over every module body in the payload, in shipping order, with the BUILD and BUILD_CODE lines "
+    "normalised out and CRLF folded to LF. It is the code alone: the BUILD line and the metadata part are not in "
+    "it, so re-stamping the same code keeps the number and a changed byte of code moves it. "
+    "scripts/worker_code_sha.py is the one definition; both stampers call it."
+)
 
 
 def split_parts(raw: bytes):
@@ -75,11 +88,16 @@ def join_parts(boundary: bytes, parts) -> bytes:
     return bytes(out)
 
 
-def build_code(worker_body: bytes) -> str:
-    """The payload's own fingerprint: the worker module with both stamp lines blanked, so the code cannot depend on itself."""
-    blanked = re.sub(rb"const BUILD='[^']*';", b"const BUILD='" + BUILD_PLACEHOLDER + b"';", worker_body)
-    blanked = re.sub(rb"const BUILD_CODE='[^']*';", b"const BUILD_CODE='" + CODE_PLACEHOLDER + b"';", blanked)
-    return hashlib.sha256(blanked).hexdigest()[:8]
+def build_code(payload: bytes) -> str:
+    """The payload's own fingerprint: every module body, with both stamp lines blanked.
+
+    Owner 2026-12-16 18:21 (parent): BUILD_CODE describes the CODE, and the code is the modules - not the BUILD line
+    and not the metadata. This used to hash the worker module alone, so it and stamp_worker_build.code_sha named two
+    different numbers for one payload and the two tests that read them could not both pass. It calls the one
+    definition in scripts/worker_code_sha.py now: measured on the payload deployed at 15:40Z, the module-only sha is
+    `f39077ca`, which is exactly the BUILD_CODE that payload carries.
+    """
+    return worker_code_sha.code_sha(payload.decode('utf-8', 'surrogateescape'))[:8]
 
 
 def stamp(raw: bytes, build_ts: str, slug: str):
@@ -89,7 +107,7 @@ def stamp(raw: bytes, build_ts: str, slug: str):
     worker = parts[index][1]
     if worker.count(b'BUILD_CODE=') != 1:
         raise SystemExit('the worker module must carry exactly one BUILD_CODE line, found %d' % worker.count(b'BUILD_CODE='))
-    code = build_code(worker)
+    code = build_code(raw)
     build = '%s#%s#%s' % (build_ts, code, slug)
     worker = re.sub(rb"const BUILD='[^']*';", b"const BUILD='" + build.encode() + b"';", worker, count=1)
     worker = re.sub(rb"const BUILD_CODE='[^']*';", b"const BUILD_CODE='" + code.encode() + b"';", worker, count=1)
@@ -123,6 +141,8 @@ def record_meta(meta: dict, raw: bytes, build: str, etag: str, taken_at_utc: str
         'deployed_at_utc': taken_at_utc,
         'modules': module_hashes(parts),
         'superseded': superseded,
+        'build_tag_rule': BUILD_TAG_RULE,
+        'code_sha_rule': 'modules only, see BUILD_TAG_RULE',
     })
     return out
 
@@ -138,6 +158,9 @@ def main(argv=None):
     ap.add_argument('--meta')
     ap.add_argument('--etag')
     ap.add_argument('--taken-at-utc')
+    ap.add_argument('--version-number', type=int)
+    ap.add_argument('--version-id')
+    ap.add_argument('--deployment-id')
     a = ap.parse_args(argv)
     raw = open(a.payload, 'rb').read()
 
@@ -166,6 +189,14 @@ def main(argv=None):
         build = m.group(1).decode()
         meta = json.load(open(a.meta))
         new = record_meta(meta, raw, build, a.etag, a.taken_at_utc)
+        # Owner 2026-12-16 18:21: what the API called the version it took is part of "what is live", and it was being
+        # typed into this file by hand and left stale at 405 while 415 was serving. Recorded from the API's answer.
+        if a.version_number is not None:
+            new['version'] = a.version_number
+        if a.version_id:
+            new['version_id'] = a.version_id
+        if a.deployment_id:
+            new['deployment_id'] = a.deployment_id
         open(a.meta, 'w').write(json.dumps(new, indent=2, ensure_ascii=False) + '\n')
         print('meta: build %s | sha256 %s | bytes %d | superseded %d' % (build, new['sha256'][:12], new['bytes'], len(new['superseded'])))
         return 0

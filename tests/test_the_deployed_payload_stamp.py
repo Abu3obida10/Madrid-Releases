@@ -77,6 +77,22 @@ def test_the_meta_record_names_the_bytes_and_keeps_what_it_replaced():
     assert new['superseded'][0] == {'sha256': 'a' * 64, 'bytes': 1, 'build': 'old', 'recorded_at_utc': '2026-12-14T00:17:44Z'}
 
 
+def test_the_meta_record_states_the_rule_the_code_applies():
+    """Owner 2026-12-16 18:21: the record described a worker-module-only sha while the code hashed the modules.
+
+    The rule in the file is what a later reader trusts, so it is written from the same constant the stamping uses,
+    and BUILD_CODE is checked against the one function both stampers call.
+    """
+    stamped, build, code = S.stamp(body(WORKER), '2026-12-15T14:35Z', 'slug')
+    old = {'sha256': 'a' * 64, 'bytes': 1, 'build': 'old', 'superseded': []}
+    new = S.record_meta(old, stamped, build, 'etag-123', '2026-12-15T14:36:00Z')
+    assert new['build_tag_rule'] == S.BUILD_TAG_RULE
+    assert 'every module body' in new['build_tag_rule'], 'the rule has to say what it hashes'
+    assert 'metadata part are not in it' in new['build_tag_rule'], 'the rule has to say what it leaves out'
+    assert new['code_sha_rule'] == 'modules only, see BUILD_TAG_RULE'
+    assert code == S.build_code(stamped), 'BUILD_CODE %s is not the module fingerprint %s' % (code, S.build_code(stamped))
+
+
 def test_the_committed_payload_carries_a_code_that_matches_its_build():
     """The artifact on disk, not a fixture: whatever is committed must not name a build it is not."""
     path = os.path.join(ROOT, 'worker', 'madrid-live.deployed')
@@ -88,7 +104,7 @@ def test_the_committed_payload_carries_a_code_that_matches_its_build():
     code = S.re.findall(rb"const BUILD_CODE='([^']*)';", worker)[0].decode()
     parts = build.split('#')
     assert code == parts[1], 'BUILD %s names code %s but BUILD_CODE is %s' % (build, parts[1], code)
-    assert code == S.build_code(worker), 'BUILD_CODE %s is not the fingerprint of the module it is stamped on' % code
+    assert code == S.build_code(raw), 'BUILD_CODE %s is not the fingerprint of the modules it is stamped on' % code
 
 
 def test_a_module_that_ends_with_a_blank_line_hashes_like_the_payload_test_hashes_it():

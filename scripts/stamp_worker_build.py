@@ -31,39 +31,28 @@ import re
 import subprocess
 import sys
 
+import worker_code_sha
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAYLOAD = os.path.join(ROOT, 'worker', 'madrid-live.deployed')
-BUILD_RE = re.compile(r"^const BUILD='[^']*';$", re.M)
-BUILD_CODE_RE = re.compile(r"^const BUILD_CODE='[^']*';$", re.M)
+BUILD_RE = worker_code_sha.BUILD_RE
+BUILD_CODE_RE = worker_code_sha.BUILD_CODE_RE
 TAG_RE = re.compile(r"^const BUILD_TAG='[^']*';$", re.M)
 
 
 def modules(payload):
-    """[(name, body)] for every module in the multipart payload, in the order it ships."""
-    out = []
-    for part in payload.split('\n--'):
-        m = re.search(r'name="([^"]+)"', part)
-        if not m:
-            continue
-        body = part.split('\n\n', 1)[1] if '\n\n' in part else ''
-        out.append((m.group(1), body))
-    return out
+    """[(name, body)] for every module in the multipart payload, in the order it ships.
+
+    One definition lives in scripts/worker_code_sha.py - owner 2026-12-16 18:21: this file and
+    stamp_the_deployed_payload.py each had their own, they gave different numbers for one payload, and the two tests
+    that read them could not both pass. Both call that one now.
+    """
+    return worker_code_sha.modules(payload)
 
 
 def code_sha(payload):
-    """The hash of the shipped code, with the BUILD line taken out so the stamp is not part of what it hashes."""
-    # a file read in text mode and the same file read with newline='' are two different byte strings when the payload
-    # carries a CRLF anywhere, and the sha has to be one number whichever way the caller opened it (measured
-    # 2026-12-14: 419e9b12 and 0bf260c7 for one file, because one call translated line endings and the other did not).
-    payload = payload.replace('\r\n', '\n').replace('\r', '\n')
-    normalised = BUILD_RE.sub("const BUILD='<stamped>';", payload)
-    # the code line this script writes is normalised too, or the second stamp hashes the first stamp's output and
-    # every stamp invents a new sha for the same code (measured 2026-12-14: aa3539df then 8b19167a, same bytes).
-    normalised = BUILD_CODE_RE.sub("const BUILD_CODE='<sha>';", normalised)
-    h = hashlib.sha256()
-    for name, body in modules(normalised):
-        h.update(name.encode('utf-8') + b'\0' + body.encode('utf-8') + b'\0')
-    return h.hexdigest()
+    """The sha256 of the module bodies alone. See scripts/worker_code_sha.py for the rule."""
+    return worker_code_sha.code_sha(payload)
 
 
 def commit():

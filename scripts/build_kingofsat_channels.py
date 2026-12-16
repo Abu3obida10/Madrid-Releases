@@ -324,6 +324,49 @@ def build(directory, ours, operator=None):
     return side
 
 
+# 2026-12-16 (parent 11:13): two rows for one channel. `onsport1` ("On Sport 1") and `onsport` ("أون سبورت") both
+# carry Nilesat 201 7.0W V 27500, and the second is confirmed by two witnesses while the first has one. The parent's
+# decision: merge the duplicate into the family row, keep its name as an alias, and keep the confirmed line only.
+# Declared here rather than hand-edited into the served file: that file is rewritten every cycle, and a merge that
+# lives only in it comes back as a new row the first time the directory carries the name again.
+MERGES = {
+    'onsport1': {'into': 'onsport',
+                 'aliases': ['On Sport 1', 'أون سبورت 1'],
+                 'why': ('same transponder as onsport (Nilesat 201, 7.0W, V, 27500); one channel under two spellings, '
+                         'and onsport is the row with the confirmed line')},
+}
+
+
+def apply_merges(new):
+    """Point a duplicate row at the row that owns the channel, and give the owner the duplicate's names."""
+    byid = {c.get('channel_id'): c for c in new.get('channels') or []}
+    done = []
+    for cid, spec in MERGES.items():
+        row, target = byid.get(cid), byid.get(spec['into'])
+        if row is None or target is None:
+            print('merge skipped: %s -> %s (%s missing)' % (cid, spec['into'], 'row' if row is None else 'target'))
+            continue
+        row['merged_into'] = spec['into']
+        row['merged_reason'] = spec['why']
+        # the duplicate's own line is the same transponder; keeping it would count the channel twice
+        row['satellites'] = []
+        aliases = target.setdefault('aliases_ar', [])
+        for a in spec['aliases']:
+            if a not in aliases:
+                aliases.append(a)
+        done.append(cid)
+        # the count moves down by one line, and a reader who sees 149 -> 148 must be told why in the same block
+        note = ('2026-12-16: %s merged into %s (same transponder, one channel under two spellings). One duplicate '
+                'line was removed, so lines and with_frequency each fall by one - the channel is still covered on '
+                '%s, this is not a coverage loss.' % (cid, spec['into'], spec['into']))
+        counts = new.setdefault('counts', {})
+        counts['merged_note'] = ((counts.get('merged_note') or '') + ' ' + note).strip()
+        row['merged_line_counted_once'] = True
+    if done:
+        print('merged into a single row: %s' % ', '.join(done))
+    return done
+
+
 def carry_merged_into(ours, new):
     """A `merged_into` decision survives a rebuild, and a pointer at a channel that is gone is dropped with its why.
 
@@ -644,6 +687,7 @@ def main(argv=None):
     from feed_stamp import save_feed, now_z  # noqa: PLC0415 - one writer for every feed's marker
 
     new = annotate(ours, side)
+    apply_merges(new)
     carry_merged_into(ours, new)
     # owner 2026-12-07: both files go through save_feed, so the marker moves exactly when the content does. This
     # builder used to write channels_frequencies.json raw and stamp the sidecar off its own clock, which left the

@@ -73,6 +73,25 @@ def _country_in_id(channel_id, name_key):
 PLATFORM_POSITIONS = {'amos': {'4W'}}
 
 
+# The directory names a spacecraft with its transponder ordinal ("Astra 1P 11", "Thor 6 36"). The card groups by
+# spacecraft, so two spellings of one satellite would become two sections: the name is the spacecraft, not the row.
+SATELLITE_SPELLING = {'badr 8': 'Arabsat Badr 8', 'turksat 4a': 'Türksat 4A'}
+
+
+def satellite_name(raw):
+    name = re.sub(r'\s+\d+$', '', (raw or '').strip())
+    return SATELLITE_SPELLING.get(name.lower(), name)
+
+
+def system_of(row):
+    """What the row says it is transmitted as. A line with no system is a number nobody can tune, so it is skipped."""
+    system = (row.get('system') or '').strip()
+    if system:
+        return system
+    parts = [(row.get('standard') or '').strip(), (row.get('modulation') or '').strip()]
+    return ' '.join(p for p in parts if p)
+
+
 def _norm_pos(p):
     p = (p or '').replace('&deg;', '').replace('°', '').strip().upper()
     m = re.match(r'^([0-9.]+)([EW])$', p)
@@ -137,8 +156,12 @@ def apply(freq, side):
                 continue
             seen.add(sig)
             read = reads.get(pos) or {}
+            system = system_of(row)
+            if not system:
+                dropped.append((row, 'no_system'))
+                continue
             lines.append({
-                'satellite': row.get('satellite'), 'position': row.get('position'),
+                'satellite': satellite_name(row.get('satellite')), 'position': row.get('position'),
                 'frequency': row.get('frequency_mhz'), 'polarity': row.get('polarity'),
                 'symbol_rate': row.get('symbol_rate_ksps'), 'fec': row.get('fec'),
                 'status': 'recorded', 'primary_line': len(lines) == 0, 'freq_source': 'directory',
@@ -152,7 +175,7 @@ def apply(freq, side):
                 # 2026-12-16 (parent 10:12 Cairo): "the directory is not a verification in this round, and it is
                 # forbidden to say it is". The line carries the whole shape the schema asks for and says plainly
                 # where it came from: a listing, read once, not a read that confirmed the channel today.
-                'system': row.get('system') or None,
+                'system': system,
                 'encryption': row.get('encryption') or 'unknown',
                 'verified_in_round': False,
                 'verification': 'directory_only',

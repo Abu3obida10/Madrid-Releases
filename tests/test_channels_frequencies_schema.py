@@ -127,7 +127,13 @@ class Registry(unittest.TestCase):
                                  'Thor 6', 'Astra 1P', 'Hellas Sat 3', 'Al Yah 1', 'Hot Bird 13G', 'Türksat 4A',
                                  # 2026-12-15: these two were already in the file and missing from this roster, which
                                  # is what this test was failing on before this round touched anything.
-                                 'Eutelsat 16D', 'Hispasat 30W-5']))
+                                 'Eutelsat 16D', 'Hispasat 30W-5',
+                                 # 2026-12-16 (parent): the thirteen-position read brought two more spacecraft, each
+                                 # with the line that names it: `Hellas Sat 4 35` carries SuperSport 3 and SuperSport 4,
+                                 # and `Thor 7 24` carries Sport 2 HD HUN. No other name appeared and no name went
+                                 # missing - `in file not in roster` was exactly these two, and the roster had none
+                                 # the file did not carry. One spelling each, which is the rule this test is for.
+                                 'Hellas Sat 4', 'Thor 7']))
 
     def test_a_channel_has_one_name(self):
         # A null is not a name: three channels read from the 26E directory on 2026-12-11 carry no Arabic name

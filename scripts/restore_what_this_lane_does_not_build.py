@@ -15,6 +15,14 @@ how that stayed invisible.
 The restore failing is not a warning: a lane that could not put a foreign path back must not push it, so the step
 fails and says which path is still staged.
 
+2026-12-16 (parent 23:19 EET): staged paths were only half of it. The commentator lane learned to stage its own files
+and run 168 still could not push - `refusing to push: the working tree has uncommitted changes`, naming
+`channel_merge_log.json`, `data/scope_dropped_channels.json`, `match_satellite_verified.json`,
+`health/write_attempts/match_satellite_verified.json` and `pipeline/channel_evidence.json`. Those are written by a
+step in the same job (`merge_channel_fill.py --write`) and left unstaged, so nothing was staged to put back and the
+tree stayed dirty. A file this lane does not build comes back from HEAD whether or not it was staged, so the dirty
+tracked paths are read too (`git status --porcelain --untracked-files=no`, the same list `push.sh` refuses on).
+
 Usage:
     python3 scripts/restore_what_this_lane_does_not_build.py --lane refresh-stats \\
         --own match_stats.json --own 'match_events/*' --own 'health/write_attempts/match_stats.json'
@@ -41,6 +49,29 @@ def staged_paths(runner=None):
     if rc != 0:
         return None
     return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def dirty_paths(runner=None):
+    """Every tracked path the working tree has changed, staged or not.
+
+    The same list `push.sh` refuses on (`git status --porcelain --untracked-files=no`), because a foreign file this
+    lane wrote and never staged blocks the push exactly like a staged one - run 168 died on five of them.
+    """
+    runner = runner or run_git
+    rc, out = runner(['status', '--porcelain', '--untracked-files=no'])
+    if rc != 0:
+        return None
+    paths = []
+    for line in out.splitlines():
+        if len(line) < 4:
+            continue
+        rest = line[3:]
+        if ' -> ' in rest:  # a rename states both sides; the new path is the one on disk
+            rest = rest.split(' -> ', 1)[1]
+        rest = rest.strip().strip('"')
+        if rest:
+            paths.append(rest)
+    return paths
 
 
 def is_owned(path, patterns):
@@ -84,13 +115,19 @@ def main(argv=None, runner=None):
         print('::error::%s: git diff --cached failed, so the staged list is unknown and nothing was put back'
               % args.lane)
         return 1
-    if not staged:
-        print('restore %s: nothing staged' % args.lane)
+    dirty = dirty_paths(runner)
+    if dirty is None:
+        print('::error::%s: git status failed, so the dirty list is unknown and nothing was put back' % args.lane)
+        return 1
+    seen = set(staged)
+    candidates = list(staged) + [p for p in dirty if p not in seen]
+    if not candidates:
+        print('restore %s: nothing staged and nothing dirty' % args.lane)
         return 0
 
-    keep, put_back = partition(staged, args.own)
-    print('restore %s: %d staged path(s), %d this lane builds, %d it does not'
-          % (args.lane, len(staged), len(keep), len(put_back)))
+    keep, put_back = partition(candidates, args.own)
+    print('restore %s: %d path(s) staged or dirty, %d this lane builds, %d it does not'
+          % (args.lane, len(candidates), len(keep), len(put_back)))
     if not put_back:
         return 0
 
@@ -105,7 +142,7 @@ def main(argv=None, runner=None):
               % (args.lane, rc, ', '.join(put_back[:25])))
         return 1
 
-    still = staged_paths(runner) or []
+    still = set(staged_paths(runner) or []) | set(dirty_paths(runner) or [])
     left = [p for p in put_back if p in still]
     if left:
         print('::error::%s: git restore returned 0 but these paths are still staged: %s'

@@ -14,10 +14,11 @@ import restore_what_this_lane_does_not_build as guard  # noqa: E402
 
 
 class FakeGit:
-    """Stands in for git: holds the staged list, records every restore, and can fail or lie."""
+    """Stands in for git: holds the staged and dirty lists, records every restore, and can fail or lie."""
 
-    def __init__(self, staged, restore_rc=0, restore_does_nothing=False):
+    def __init__(self, staged, restore_rc=0, restore_does_nothing=False, dirty=()):
         self.staged = list(staged)
+        self.dirty = list(dirty)
         self.restore_rc = restore_rc
         self.restore_does_nothing = restore_does_nothing
         self.calls = []
@@ -26,10 +27,13 @@ class FakeGit:
         self.calls.append(list(args))
         if args[:2] == ['diff', '--cached']:
             return 0, '\n'.join(self.staged) + ('\n' if self.staged else '')
+        if args[:2] == ['status', '--porcelain']:
+            return 0, ''.join(' M %s\n' % p for p in self.dirty)
         if args[0] == 'restore':
             if self.restore_rc == 0 and not self.restore_does_nothing:
                 paths = args[args.index('--') + 1:]
                 self.staged = [p for p in self.staged if p not in paths]
+                self.dirty = [p for p in self.dirty if p not in paths]
             return self.restore_rc, ''
         return 0, ''
 
@@ -108,3 +112,64 @@ def test_no_own_path_is_a_warning_not_silence(capsys):
     assert rc == 0
     assert '::warning::refresh-stats: no --own path given' in out
     assert fake.restored == []
+
+
+def test_a_dirty_file_the_lane_does_not_build_is_put_back_too(capsys):
+    """Run 168: nothing was staged that belonged to another lane, and the push was refused for a dirty tree.
+
+    `merge_channel_fill.py --write` writes channel_merge_log.json, data/scope_dropped_channels.json,
+    match_satellite_verified.json, health/write_attempts/match_satellite_verified.json and
+    pipeline/channel_evidence.json in the same job. They were never staged, so a staged-only restore found nothing
+    to put back and `push.sh` refused: "the working tree has uncommitted changes".
+    """
+    fake = FakeGit(['match_live.json'], dirty=['channel_merge_log.json', 'match_satellite_verified.json'])
+    rc, out = _run(capsys, fake, ['match_live.json'])
+    assert rc == 0
+    assert sorted(fake.restored) == ['channel_merge_log.json', 'match_satellite_verified.json']
+    assert fake.staged == ['match_live.json']
+    assert 'put back 2' in out
+
+
+def test_a_dirty_file_the_lane_builds_is_left_alone(capsys):
+    fake = FakeGit([], dirty=['match_live.json'])
+    rc, out = _run(capsys, fake, ['match_live.json'])
+    assert rc == 0
+    assert fake.restored == []
+    assert fake.dirty == ['match_live.json']
+
+
+def test_a_dirty_path_is_restored_from_head_in_the_worktree(capsys):
+    """The restore has to touch the worktree, or the file stays modified and the push is refused again."""
+    fake = FakeGit([], dirty=['state.json'])
+    rc, _ = _run(capsys, fake, ['match_live.json'])
+    assert rc == 0
+    restore = [c for c in fake.calls if c[0] == 'restore'][0]
+    assert '--worktree' in restore and '--staged' in restore
+    assert '--source=HEAD' in restore
+
+
+def test_a_dirty_file_that_cannot_be_put_back_stops_the_run(capsys):
+    fake = FakeGit([], dirty=['channel_merge_log.json'], restore_rc=1)
+    rc, out = _run(capsys, fake, ['match_live.json'])
+    assert rc == 1
+    assert 'channel_merge_log.json' in out
+
+
+def test_a_rename_is_read_as_the_new_path(capsys):
+    class Renaming(FakeGit):
+        def __init__(self):
+            FakeGit.__init__(self, [])
+            self.said = False
+
+        def __call__(self, args):
+            if args[:2] == ['status', '--porcelain']:
+                self.calls.append(list(args))
+                if not self.said:  # git states the rename once; after the restore the path is clean
+                    self.said = True
+                    return 0, 'R  old.json -> channel_merge_log.json\n'
+                return 0, ''
+            return FakeGit.__call__(self, args)
+    fake = Renaming()
+    rc, _ = _run(capsys, fake, ['match_live.json'])
+    assert rc == 0
+    assert fake.restored == ['channel_merge_log.json']

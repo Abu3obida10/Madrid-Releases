@@ -1664,7 +1664,7 @@ RC_GUARD = 4
 UNFED_PRESEED_DROP_MIN = 30
 
 
-def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN):
+def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN, lane=None):
     """Remove a pre-seeded row that nothing has ever fed.
 
     Owner 2026-12-08 (parent 13:04Z): every row in a file named live must have a source feeding it. The five 11:00Z
@@ -1674,6 +1674,30 @@ def drop_unfed_preseed(live, now_iso, after_min=UNFED_PRESEED_DROP_MIN):
     and still carries no minute and no score is not being fed, and it is removed rather than left looking live. A row
     with any tick evidence stays, whatever its state: this drops silence, never data.
     """
+    # Parent 2026-12-16 14:05 (Cairo): a reaper that cannot measure feeding must not report zero feeding.
+    # Measured on origin/main: 2026-12-16|10:00|ys:4397|ys:194011 and 2026-12-16|10:00|ys:6582|ys:8699 were
+    # preseeded_from_channels rows at 10:00Z with no minute and no score. A run at 12:04Z that read a lane
+    # document from 08:19:59Z - 13,273 s old, and the run printed that it was stale - found no feeding in it and
+    # dropped both at 124 minutes past kickoff against UNFED_PRESEED_DROP_MIN 30. The silence was in the document,
+    # not in the rows: absence of measurement is not measurement of absence. A stale document may leave a row as
+    # it is and may add one; it may not remove one.
+    # The age is computed from generated_utc and never read from the document's own age_s: a published lane
+    # document carries age_s and stale_ms from the moment it was written (the repo copy measured 71,000 ms while
+    # the document was 13,000 s old), so reading them back is a stamp describing a moment that has passed.
+    _age = None
+    if lane is not None:
+        _built = parse_utc(lane.get('generated_utc'))
+        if _built is not None:
+            try:
+                _now_p = dt.datetime.strptime(str(now_iso)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+                _age = int((_now_p - _built).total_seconds())
+            except (ValueError, TypeError):
+                _age = None
+    if _age is None or _age > LANE_STALE_S:
+        print('unfed preseed: could not measure feeding - the lane document is %s, so silence in it is not '
+              'evidence that a row went unfed; no row dropped'
+              % ('of unknown age' if _age is None else '%d s old' % _age))
+        return 0
     try:
         now = dt.datetime.strptime(str(now_iso)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
     except ValueError:
@@ -1946,7 +1970,7 @@ def main():
             _ch = list(json.load(open(_chp, encoding='utf8')).get('matches') or [])
             _now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             _added = preseed_upcoming(_live, _now, _ch)
-            _dropped = drop_unfed_preseed(_live, _now)
+            _dropped = drop_unfed_preseed(_live, _now, lane=lane)
             _reshaped = normalise_goal_shape(_live)
             # Owner 2026-12-14 (parent 12:34 Cairo): this branch returned before stamp_availability ever ran, so on a
             # day with nothing in play match_live.json was never re-stamped - data_as_of absent, no availability on a
@@ -2010,7 +2034,7 @@ def main():
     append_missing(live, lane, now, _chrows)
     preseed_upcoming(live, now, _chrows)
     n = apply_lane(live, lane, now)
-    drop_unfed_preseed(live, now)
+    drop_unfed_preseed(live, now, lane=lane)
     # Owner 2026-12-13 (parent): `resolve_goal_names` above asks the 365scores game payload, and it runs on the
     # lane payload before append_missing and apply_lane put rows into the file - so a goal whose name arrives after
     # that point is never asked about again, and stays `name_state: pending` for good. Measured that night: 582 of
@@ -2018,7 +2042,7 @@ def main():
     # carried a `name_missing_reason` - which is how a reader knows the resolver never looked. The centre carries the
     # name for 337 of 373 finished matches, so the second pass asks the file the app already trusts.
     fill_goal_names_from_centre(live)
-    drop_unfed_preseed(live, now)
+    drop_unfed_preseed(live, now, lane=lane)
     # 2026-12-06 (parent 04:10Z): a row's identity is (date, home_id, away_id), not match_key. The app joins
     # the live lane onto a card by that triple, and match_live's keys are a different string shape from
     # match_channels' (slug|slug vs hash|hash): 0 of 284 keys are shared, so a key join finds nothing at all.

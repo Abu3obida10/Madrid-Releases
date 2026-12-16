@@ -1,0 +1,159 @@
+name: guards-tests
+
+# الأرقام والفريمات اللي بتتقاس لوحدها، بعيد عن بناء الـAPK.
+#
+# workflow_dispatch بس - مش على push. وركفلو جديد بيتكسر بسهولة، ومش عايزينه يوقف
+# تسليم الـAPK اللي مصطفى مستنيه. البناء ليه وركفلو لوحده (build-fast.yml) ومابيشوفش
+# الملف ده، ومفيش أي وركفلو موجود اتلمس عشانه.
+#
+# اللي بيطلّعه: سطر واحد بالشكل
+#   FOCUS=<مغطّى>/<إجمالي> PLATFORM_FACE=<عدد>/<الـbaseline> RAW_FONT=<عدد>/<الـbaseline>
+# + فريمين: التشخيص والراديو، + تقرير التست كـartifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch in Abu3obida10/Real-TV to test'
+        required: false
+        default: 'ci/proof'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guards-tests
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: the tree to test
+        uses: actions/checkout@v4
+        with:
+          repository: Abu3obida10/Real-TV
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.REALTV_TOKEN }}
+          path: src
+
+      - name: which commit is this
+        run: |
+          cd src
+          echo "src commit: $(git rev-parse HEAD)"
+          git log -1 --format='%s'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No wrapper in the tree; AGP 8.6.1 needs Gradle 8.7 or newer.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+
+      - name: the two Robolectric jars this build needs
+        run: |
+          set -u
+          FLAT="$RUNNER_TEMP/robolectric-deps"
+          mkdir -p "$FLAT"
+          get() {
+            dest="$FLAT/$2"
+            if [ -s "$dest" ]; then echo "already there: $2"; return 0; fi
+            for round in 1 2 3; do
+              for host in maven-central.storage-download.googleapis.com/maven2 repo1.maven.org/maven2 repo.maven.apache.org/maven2; do
+                code=$(curl -sSL --connect-timeout 20 --max-time 600 -w '%{http_code}' -o "$dest.part" "https://$host/$1" || echo 000)
+                if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
+                  mv "$dest.part" "$dest"
+                  echo "warmed $2 ($(stat -c%s "$dest") B) from $host"
+                  return 0
+                fi
+                echo "round $round: $host -> HTTP $code"
+                rm -f "$dest.part"
+              done
+              sleep $((round * 15))
+            done
+            echo "::error::$1 could not be fetched from three hosts over three rounds; the startup test would fail on a download, not on the app"
+            return 1
+          }
+          get "org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
+              "android-all-instrumented-11-robolectric-6757853-i7.jar"
+          get "org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
+              "nativeruntime-dist-compat-1.0.16.jar"
+          # BootSmokeTest says @Config(sdk = [30]), and Robolectric still asked for the targetSdk's
+          # jar during setup: run 49600353231 died with
+          #   Path is not a file: .../robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar
+          # before one assertion ran. The 15 jar is warmed for that reason; the 13 jar because
+          # three tests in this tree say @Config(sdk = [33]) and the full build paid for that
+          # omission once already.
+          get "org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
+              "android-all-instrumented-15-robolectric-12650502-i7.jar"
+          get "org/robolectric/android-all-instrumented/13-robolectric-9030017-i7/android-all-instrumented-13-robolectric-9030017-i7.jar" \
+              "android-all-instrumented-13-robolectric-9030017-i7.jar"
+          ls -l "$FLAT"
+          echo "ROBOLECTRIC_DEPS=$FLAT" >> "$GITHUB_ENV"
+
+      # continue-on-error: الرقم بيتطبع من التقرير حتى لو الجارد أحمر، لأن الأحمر نفسه
+      # نتيجة محتاجة تنقاس. الفشل بيظهر في نهاية الـjob من خطوة الحكم تحت.
+      - name: the guards and the two frames
+        id: guards
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
+            --tests '*FocusCoverageTest' \
+            --tests '*PlatformFaceGuardTest' \
+            --tests '*RawFontSizeGuardTest' \
+            --tests '*DiagnosticsScreenFrameTest' \
+            --tests '*PlayerRoutesFrameTest' \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/guards.log
+
+      - name: the one line
+        if: always()
+        run: |
+          set -euo pipefail
+          LOG=/tmp/guards.log
+          base() { grep -h "^total" "src/src/test/resources/$1" 2>/dev/null | awk '{print $2}' | head -1; }
+          focus=$(grep -h "HARNESS focus clickables:" "$LOG" | tail -1 | sed 's/.*clickables: //' || true)
+          face=$(grep -h "HARNESS platform-face text sites:" "$LOG" | tail -1 | sed 's/.*sites: //; s/ in .*//' || true)
+          raw=$(grep -h "HARNESS raw font sizes:" "$LOG" | tail -1 | sed 's/.*sizes: //; s/ .*//' || true)
+          facebase=$(base platform-face.baseline); rawbase=$(base raw-font-sizes.baseline)
+          [ -n "$focus" ] || focus="?/?"
+          [ -n "$face" ] || face="?"
+          [ -n "$raw" ] || raw="?"
+          [ -n "$facebase" ] || facebase="?"
+          [ -n "$rawbase" ] || rawbase="?"
+          echo "FOCUS=$focus PLATFORM_FACE=$face/$facebase RAW_FONT=$raw/$rawbase" | tee "$RUNNER_TEMP/one-line.txt"
+
+      - name: the frames and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guards-frames
+          path: |
+            src/build/screenshots/**
+            src/launcher/build/test-results/**
+            /tmp/guards.log
+          if-no-files-found: warn
+
+      - name: the guards must be green
+        if: always()
+        run: |
+          set -euo pipefail
+          cat "$RUNNER_TEMP/one-line.txt" || true
+          if [ "${{ steps.guards.outcome }}" != "success" ]; then
+            echo "::error::a guard or a frame test failed - the numbers above are what it measured"
+            exit 1
+          fi

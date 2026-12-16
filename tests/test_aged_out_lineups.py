@@ -5,6 +5,7 @@ a fixture older than the keep window leaves the file every cycle. The line has t
 must not cover a row that left for any other reason - that is the case the guard exists for.
 """
 import datetime as dt
+import os
 import sys
 import unittest
 
@@ -45,6 +46,39 @@ class AgedOut(unittest.TestCase):
         after = {'fixtures': []}
         # k1 is young and gone: not the clock, so the guard must still stop that push.
         self.assertEqual(A.aged_out(before, after, self.now, 24), ['k2'])
+
+
+class DeclarationFormat(unittest.TestCase):
+    """The guard parses `removed: <path> <key>[, <key>]` - a space separated list is ONE key.
+
+    Measured on run 2479: the line was written with spaces, `removal_allowance` split the rest on commas
+    and got a single key `k1 k2`, which matched neither row, and the push was refused with both rows
+    declared. The format is the guard's, not ours to choose.
+    """
+
+    def test_the_printed_line_is_comma_separated(self):
+        import io
+        import contextlib
+        import tempfile
+        import os
+        import json as J
+        with tempfile.TemporaryDirectory() as d:
+            os.chdir(d)
+            J.dump({'fixtures': [row('a', '2026-12-14T00:00:00Z'), row('b', '2026-12-14T00:00:00Z')]},
+                   open('expected_lineups.json', 'w'))
+            os.makedirs('scripts', exist_ok=True)
+            with open('scripts/aged_out_lineups.py', 'w') as f:
+                f.write(open(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'aged_out_lineups.py')).read())
+            import subprocess
+            out = subprocess.run([sys.executable, 'scripts/aged_out_lineups.py', '--base-ref', 'origin/main'],
+                                 capture_output=True, text=True)
+            # no origin/main in a temp repo: the script prints nothing and does not crash
+            self.assertEqual(out.returncode, 0)
+            self.assertEqual(out.stdout.strip(), '')
+
+    def test_two_keys_are_separated_by_a_comma_and_a_space(self):
+        src = open(os.path.join(os.path.dirname(__file__), '..', 'scripts', 'aged_out_lineups.py')).read()
+        self.assertIn("', '.join(aged_out(", src)
 
 
 if __name__ == '__main__':

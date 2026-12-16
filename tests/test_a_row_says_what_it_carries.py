@@ -29,7 +29,7 @@ NO_XI = B.NO_XI_AR
 def side(n, status='predicted'):
     # no coordinates, and the flag says so: the helper is honest about what it builds, so a test that cares about the
     # positions flag sets it itself instead of tripping over the restatement
-    return {'status': status, 'has_field_positions': False, 'players_with_positions': 0,
+    return {'status': status, 'has_field_positions': False, 'field_positions_n': 0,
             'starters': [{'name_ar': 'لاعب %d' % i} for i in range(n)]} if n else None
 
 
@@ -158,7 +158,7 @@ class TheFieldPositionsFlagIsCounted(unittest.TestCase):
                 p['y'] = None
         fixed = B.restate_states([f])
         self.assertEqual(f['home']['has_field_positions'], False)
-        self.assertEqual(f['home']['players_with_positions'], 0)
+        self.assertEqual(f['home']['field_positions_n'], 0)
         self.assertEqual(len([x for x in fixed if 'field positions' in x[1]]), 2)
         self.assertEqual(G.check({'fixtures': [f]}), [])
 
@@ -171,8 +171,45 @@ class TheFieldPositionsFlagIsCounted(unittest.TestCase):
                 p['y'] = i
         fixed = B.restate_states([f])
         self.assertEqual(f['home']['has_field_positions'], True)
-        self.assertEqual(f['home']['players_with_positions'], 11)
+        self.assertEqual(f['home']['field_positions_n'], 11)
         self.assertEqual([x for x in fixed if 'field positions' in x[1]], [])
+
+    def test_nine_of_eleven_is_not_field_positions(self):
+        # owner 20:52 Cairo: 9 of 11 is a side a screen cannot draw as a pitch, and `true` told it to try.
+        f = row('2026-12-23|18:00|ys:205189|ys:517894', 'both', 11, 11, reason=None)
+        f['away']['has_field_positions'] = True
+        for i, p in enumerate(f['away']['starters']):
+            p['x'] = 50 if i < 9 else None
+            p['y'] = i if i < 9 else None
+        M.restate_positions({'fixtures': [f]})
+        self.assertFalse(f['away']['has_field_positions'])
+        self.assertEqual(f['away']['field_positions_n'], 9)
+
+    def test_eleven_of_eleven_keeps_the_flag(self):
+        f = row('k', 'both', 11, 11, reason=None)
+        for i, p in enumerate(f['home']['starters']):
+            p['x'], p['y'] = 50, i
+        M.restate_positions({'fixtures': [f]})
+        self.assertTrue(f['home']['has_field_positions'])
+        self.assertEqual(f['home']['field_positions_n'], 11)
+
+    def test_none_of_eleven_is_false_with_zero(self):
+        f = row('k', 'both', 11, 11, reason=None)
+        f['home']['has_field_positions'] = True
+        M.restate_positions({'fixtures': [f]})
+        self.assertFalse(f['home']['has_field_positions'])
+        self.assertEqual(f['home']['field_positions_n'], 0)
+
+    def test_a_side_the_merge_copies_carries_its_own_count(self):
+        # the merge_predicted path: the flag comes from the players it just built, not from the row it came from
+        import merge_predicted_lineups as P
+        src = {'predicted_from_history': True, 'formation': '4-4-2', 'team_name_ar': 'فريق', 'team_id': 1,
+               'has_field_positions': True,
+               'starters': [{'name_ar': 'لاعب %d' % i, 'x': (50 if i < 9 else None), 'y': (i if i < 9 else None)}
+                            for i in range(11)]}
+        block = P.predicted_side(src, 'home')
+        self.assertFalse(block['has_field_positions'])
+        self.assertEqual(block['field_positions_n'], 9)
 
     def test_the_guard_refuses_a_side_that_claims_positions_it_does_not_carry(self):
         f = row('2026-12-20|19:00|ys:101628|ys:102106', 'both', 11, 11, reason=None)

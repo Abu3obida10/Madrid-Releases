@@ -1023,7 +1023,7 @@ def restate_states(fixtures):
                 continue
             n_pos = sum(1 for p in starters if player_has_position(p))
             want_flag = n_pos == len(starters)
-            # only a flag that MOVES is a fix worth naming: `players_with_positions` is new, so counting a side
+            # only a flag that MOVES is a fix worth naming: `field_positions_n` is new, so counting a side
             # that gains the field and keeps `true` would name 220 sides and bury the 25 that were wrong.
             if side.get('has_field_positions') != want_flag:
                 fixed.append((f.get('match_key'), '%s field positions' % side_name,
@@ -1031,7 +1031,7 @@ def restate_states(fixtures):
                               % (str(side.get('has_field_positions')).lower(), str(want_flag).lower(),
                                  n_pos, len(starters))))
             side['has_field_positions'] = want_flag
-            side['players_with_positions'] = n_pos
+            side['field_positions_n'] = n_pos
         shape = sides_shape(f)
         state = f.get('state')
         want = SHAPE_STATES.get(state)

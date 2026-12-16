@@ -538,7 +538,7 @@ def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups,
         # their eleven - five fixtures had both sides that way, and the match screen draws a side without coordinates
         # as nothing at all, so those pitches came out empty. The flag is counted from the players now, here, where
         # the coordinates are in hand; a side whose eleven came out of the history has none.
-        'players_with_positions': field_positions(xi)[0],
+        'field_positions_n': field_positions(xi)[0],
         'has_field_positions': field_positions(xi)[1],
         'single_source': True,
         'sources_seen': ['own_history'],

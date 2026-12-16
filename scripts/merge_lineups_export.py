@@ -118,6 +118,35 @@ def shape_of(row):
     return 'none' if n == [0, 0] else 'partial'
 
 
+def restate_positions(doc):
+    """Every side's positions flag and count, taken from the coordinates that side carries.
+
+    Owner 2026-12-16 (parent 20:52 Cairo): the 18:00Z run refused on two sides that said `has_field_positions: true`
+    with 9 of 11 players carrying x/y. This is the last writer of `expected_lineups.json`, so the rule is applied
+    here too: a writer that copies a side forward cannot leave a flag that describes a different side. The screen
+    reads `field_positions_n` to choose a list of names over a pitch it cannot draw.
+
+    Returns [(match_key, side, was, n, of)] for the sides it corrected.
+    """
+    def ok(p):
+        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
+                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+    fixed = []
+    for f in (doc or {}).get('fixtures') or []:
+        for name in ('home', 'away'):
+            side = f.get(name) or {}
+            starters = side.get('starters') or []
+            if not starters:
+                continue
+            n = sum(1 for p in starters if ok(p))
+            want = n == len(starters)
+            if side.get('has_field_positions') != want or side.get('field_positions_n') != n:
+                fixed.append((f.get('match_key'), name, side.get('has_field_positions'), n, len(starters)))
+            side['has_field_positions'] = want
+            side['field_positions_n'] = n
+    return fixed
+
+
 def recount_predicted(doc):
     """Every counter in the document is computed from the document, in the same write.
 
@@ -125,6 +154,8 @@ def recount_predicted(doc):
     builder's numbers and the merge never recomputed them. A counter describing a file it is no longer is the same
     defect as a stamp that lies. `oldest_checked_at` is not a count and is left exactly as it stands.
     """
+    restate_positions(doc)   # the flag describes this side, never the one it was copied from
+
     carried = {k: v for k, v in (doc.get('counts') or {}).items() if k in CARRY_COUNTERS}
     dropped = drop_short_sides(doc)
     if dropped:

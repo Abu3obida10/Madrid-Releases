@@ -46,6 +46,14 @@ def side_is_empty(block):
     return True
 
 
+def _positions_n(players):
+    """How many of these players carry a real x and y. A boolean is not a coordinate."""
+    def ok(p):
+        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
+                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+    return sum(1 for p in (players or []) if ok(p))
+
+
 def predicted_side(src, side):
     """One side block in the shape `expected_lineups.json` carries, from the history row.
 
@@ -69,7 +77,11 @@ def predicted_side(src, side):
         'status_source_ar': 'من آخر %d تشكيل مؤكد' % len(src.get('lineups_used') or []),
         'status_downgraded': None,
         'formation': formation,
-        'has_field_positions': bool(src.get('has_field_positions')),
+        # Owner 2026-12-16 (parent 20:52 Cairo): the flag is the number of players that carry x and y, not a word
+        # copied from the row this side came from. The 18:00Z run refused on two sides that said `true` with 9 of
+        # 11 coordinates - a side a screen cannot draw as a pitch, and `true` told it to try.
+        'field_positions_n': _positions_n(players),
+        'has_field_positions': _positions_n(players) == 11,
         'source': 'predicted_lineups_history',
         'source_url': None,
         'source_page_url': None,

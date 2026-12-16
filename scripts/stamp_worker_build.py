@@ -88,14 +88,24 @@ def tag(payload):
     # a stamped build is `<stamp>#<sha>#<commit>#<tag>`: the tag is everything after the commit, so re-stamping
     # cannot grow the string by keeping the previous stamp as if it were the tag.
     parts = tail.split('#')
-    return '#'.join(parts[2:]) if len(parts) >= 3 else tail
+    if len(parts) >= 3:
+        return '#'.join(parts[2:])
+    if len(parts) == 2:
+        # Owner 2026-12-16 15:40Z, measured: a three-segment tag `<stamp>#<sha>#<tag>` - the shape a hand stamp
+        # left on the route - arrives here as `<sha>#<tag>`, and returning it whole put the previous sha into the
+        # new tag: 2026-12-16T15:38Z#f39077ca#f0d0eb207#36bf3498#every-stored-log-names-the-build-that-wrote-it.
+        # One build naming itself after two. The sha is not part of the tag.
+        return parts[1]
+    return tail
 
 
-def build_string(payload, now=None):
+def build_string(payload, now=None, slug=None):
     sha = code_sha(payload)[:8]
     com = commit()
     stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime('%Y-%m-%dT%H:%MZ')
-    tail = tag(payload)
+    # Owner 2026-12-16 15:40 (parent): the tag names the change that was made, so the slug is given, not inherited
+    # from whatever the payload carried. A build that keeps the previous slug names the wrong change.
+    tail = slug if slug is not None else tag(payload)
     return '%s#%s#%s%s' % (stamp, sha, com, ('#' + tail) if tail else ''), sha, com
 
 
@@ -103,9 +113,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--payload', default=PAYLOAD)
+    ap.add_argument('--slug', default=None, help='the change this build is; omit to keep the payload\'s own')
     args = ap.parse_args()
     payload = open(args.payload, encoding='utf-8', newline='').read()
-    built, sha, com = build_string(payload)
+    built, sha, com = build_string(payload, slug=args.slug)
     print('code sha %s | commit %s | build %s' % (sha, com, built))
     if not args.write:
         return 0

@@ -77,5 +77,51 @@ class ContentAgeReadsTheNewestRead(unittest.TestCase):
         self.assertEqual(6, found[0]['max_age_h'])
 
 
+class TheSatelliteFileMeasuresTheStampItCarries(unittest.TestCase):
+    """`match_satellite_verified.json` is measured on `generated_at` until its writer writes the read clock.
+
+    Owner 2026-12-16 (parent 02:40 Cairo): the read-clock rename pointed this entry at `last_read_at`, and the file's
+    only writer (`derive_match_satellite.py`) does not write that key - `build_match_sat_verified.py` refuses to write
+    the file at all. So the gate refused every run with `NO STAMP`, step 9 never pushed, and the file could never
+    gain the key. Measured on run 49681124324 at 00:38:54Z. The exception is temporary and named in the manifest.
+
+    A file with NEITHER stamp still refuses: the exception moves which key is read, not whether a stamp is required.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def entry(self):
+        found = [e for e in guard.DEFAULT_MANIFEST if e['file'] == 'match_satellite_verified.json']
+        self.assertEqual(1, len(found), 'the file must stay in the manifest')
+        return dict(found[0], file=os.path.join(self.tmp, 'match_satellite_verified.json'))
+
+    def write(self, doc):
+        path = self.entry()['file']
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(doc, f)
+        return path
+
+    def test_the_stamp_the_file_carries_is_the_one_measured(self):
+        self.assertEqual('generated_at', self.entry()['key'],
+                         'the temporary exception moved without a reason')
+        self.write({'generated_at': stamp(1.5)})
+        ok, line, record = guard.check(self.entry(), NOW)
+        self.assertTrue(ok, line)
+        self.assertIn('1.5 h old', line)
+        self.assertIn('generated_at', line)
+        self.write({'generated_at': stamp(9.0)})
+        ok, line, _ = guard.check(self.entry(), NOW)
+        self.assertFalse(ok, line)
+        self.assertIn('STALE', line)
+
+    def test_a_file_with_no_stamp_at_all_still_refuses(self):
+        self.write({'schema': 1, 'counts': {}})
+        ok, line, record = guard.check(self.entry(), NOW)
+        self.assertFalse(ok, line)
+        self.assertIn('NO STAMP', line)
+
+
 if __name__ == '__main__':
     unittest.main()

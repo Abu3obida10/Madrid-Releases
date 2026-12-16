@@ -50,7 +50,14 @@ DEFAULT_MANIFEST = [
     # fresh. Three hours is three missed cycles - late enough not to cry over one lost push, early enough that a
     # stopped lane is a red light the same morning.
     {'file': 'channels_frequencies.json', 'key': 'generated_at', 'max_age_h': 3, 'schema': None},
-    {'file': 'match_satellite_verified.json', 'key': 'last_read_at', 'max_age_h': 6, 'schema': None},
+    # 2026-12-16 (parent 02:40 Cairo): TEMPORARY. This file's only writer is derive_match_satellite.py, and it
+    # does not write `last_read_at` yet - build_match_sat_verified.py refuses to write the file at all
+    # (`derive_match_satellite.py is its only writer`), so the read-clock rename left the manifest asking for a
+    # key nothing writes. The gate then refused every run on `NO STAMP`, step 9 never pushed, and the file could
+    # never gain the key. `generated_at` is the stamp the file really carries and moves every cycle.
+    # REMOVE THIS EXCEPTION the first time derive_match_satellite.py writes `last_read_at`: put `last_read_at`
+    # back here and delete this comment.
+    {'file': 'match_satellite_verified.json', 'key': 'generated_at', 'max_age_h': 6, 'schema': None},
     # 2026-12-15 (parent): the layer every channel on a row is read from was not in this manifest at all, and its
     # `updated` stamp moves without a read - at 22:54Z the file said it was fresh while the newest page behind it
     # had been read at 08:03Z. It is measured on the newest `fetched_at` its rows hold, because that is the only

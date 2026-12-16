@@ -433,6 +433,160 @@ jobs:
           path: src/launcher/build/screenshots/*.png
           if-no-files-found: warn
 
+      # Parent 2026-12-16 19:01 Cairo: the subtitle resume test has never run in CI. Its four tests
+      # passed on one agent's machine with a JUnit stub, and ResumableFile.kt is in this tree, so the
+      # only thing missing was a step. `--tests` filters the run, not the compile: the whole test
+      # source set still compiles, so a broken harness turns this step red while the apk keeps going.
+      - name: the subtitle resume test
+        id: resume
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain --stacktrace \
+            --max-workers=1 \
+            --tests '*ResumableFileTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/resume.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the subtitle resume test"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "OK \\([0-9]+ tests?\\)|RESUME afterKill|FAILED|AssertionError|No tests found|error:" /tmp/resume.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      # Parent 2026-12-16 19:16 Cairo: the pitch names list, when a side has eleven names and no
+      # coordinates, drawn as a frame named `pitch-names-unplaced`. The test is not in this tree yet
+      # (the screens agent's pitch-names-list patch has not landed), so the step looks for the class
+      # first and says so in the summary instead of failing on "No tests found". The day the class
+      # lands, the same step draws the frame with no edit here.
+      - name: the pitch names frame
+        id: pitchnames
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          if ! ls launcher/src/test/java/com/uobidah/madridlauncher/harness/PitchNamesListTest.kt >/dev/null 2>&1; then
+            {
+              echo "## the pitch names frame"
+              echo ""
+              echo "PitchNamesListTest is not in this tree, so no frame was drawn. Nothing failed."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*PitchNamesListTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/pitchnames.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/pitchnames.log)
+          {
+            echo "## the pitch names frame"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "PitchNamesListTest|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/pitchnames.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::PitchNamesListTest ran and drew no frame - this step would otherwise pass empty"
+            exit 1
+          fi
+          exit 0
+
+      # Parent 2026-12-16 19:25 Cairo: the banner was "closed from yesterday and nobody would have
+      # known" - the condition, the decision and the assertEquals guard were all in the tree and in
+      # the published 674, and nothing ran the guard. These two classes are the guard: the four
+      # counts (t+0 must be 1, t+6/t+16/t+60 must be 0) and the two frames that show the banner is
+      # not sitting on top of the match cards.
+      - name: the banner counts and its frames
+        id: bannerframes
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*PrayerBannerOnceTest*' \
+            --tests '*ReminderNotificationOnceTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/bannerframes.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/bannerframes.log)
+          {
+            echo "## the banner counts and its frames"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "COUNT t\+[0-9]+|OK \\([0-9]+ tests?\\)|PrayerBannerOnceTest|ReminderNotificationOnceTest|FAILED|AssertionError|No tests found" /tmp/bannerframes.log | head -30 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::the banner test ran and drew no frame - this step would otherwise pass empty"
+            exit 1
+          fi
+          exit 0
+
+      # Parent 2026-12-16 19:30 Cairo: eight buttons on the IPTV account home, in two rows, and the
+      # page does not scroll (`IptvAccounts.kt:439` is fillMaxSize with no verticalScroll). Eight on
+      # paper can be four on his screen, and only the picture says which. `iptv-b1/b2/b3` are the
+      # account home in its three styles, `iptv-a1/a2/a3` the accounts list.
+      - name: the iptv account frames
+        id: iptvaccounts
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*IptvAccountsRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/iptvaccounts.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/iptvaccounts.log)
+          {
+            echo "## the iptv account frames"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "IptvAccountsRenderTest|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/iptvaccounts.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::IptvAccountsRenderTest ran and drew no frame - this step would otherwise pass empty"
+            exit 1
+          fi
+          exit 0
+
       - name: the reciter frames
         id: reciters
         # Reported, never gating, like the other two frame steps: a red run every time is a

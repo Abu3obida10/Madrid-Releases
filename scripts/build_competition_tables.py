@@ -1757,6 +1757,34 @@ def _table_key(t):
     return json.dumps({k: t.get(k) for k in ('name_ar', 'group_num', 'rows')}, sort_keys=True, ensure_ascii=False)
 
 
+_STANDINGS_CID = None
+
+
+def standings_cid(key):
+    """The 365 competition id `competition_standings_dedup.json` records for this exact name, or None.
+
+    Owner 2026-12-16 11:21 Cairo: seven keys of `competition_scorers.json` carried no `canonical_id`, and six of them
+    are competitions the standings file already links to a 365 id. The dedup file is the record of which 365
+    competition a name is, so it is read here rather than the id being typed into the served file: that file is
+    rebuilt every cycle and a hand-added field comes back as missing on the next run.
+
+    The seventh, `المباريات الودية للأندية`, carries `competition_id: null` in that file, so it gets no id and stays
+    without one - an id is never invented to fill the column.
+    """
+    global _STANDINGS_CID
+    if _STANDINGS_CID is None:
+        _STANDINGS_CID = {}
+        try:
+            d = json.load(open(os.path.join(ROOT, 'competition_standings_dedup.json'), encoding='utf-8'))
+            for name, rec in (d.get('competitions') or {}).items():
+                cid = rec.get('competition_id') if isinstance(rec, dict) else None
+                if name and cid not in (None, ''):
+                    _STANDINGS_CID[name] = 'c365:%s' % cid
+        except (IOError, OSError, ValueError):
+            pass
+    return _STANDINGS_CID.get(key)
+
+
 def _norm_key(s):
     return norm(s or '')
 
@@ -2066,6 +2094,18 @@ def apply_list_keys(doc):
         rec['keys'] = [key] + [a for a in al if a != key]
     for old_key, new_key in list(merged.items()):
         merged[old_key] = moved.get(new_key, new_key)
+    # An entry with no row of any kind is a panel a screen would draw empty. It is not removed - a key that leaves a
+    # published file is content this file lost, and the guard that stops that is right to stop it - so it says so on
+    # the row and a screen can skip it. Measured 2026-12-16: three keys carry no row (المباريات الودية للأندية,
+    # مباراة ودية, الدوري السوداني الممتاز).
+    for key, rec in comps.items():
+        if _row_counter(rec):
+            rec.pop('empty', None)
+            rec.pop('empty_reason', None)
+        else:
+            rec['empty'] = True
+            rec['empty_reason'] = ('no row of any kind in this build: the sources carried no table for this '
+                                   'competition, so a screen must not draw an empty panel for it')
     doc['key_renames'] = renames
     doc['merged_duplicates'] = merged
     doc['unmerged_duplicates'] = kept_apart
@@ -2105,7 +2145,7 @@ def annotate(docs, fill_missing=False, prefer=None):
         comps = doc.get('competitions') or {}
         by_cid = {}
         for key in comps:
-            cid = cid_of.get(key) or map_cid(key)
+            cid = cid_of.get(key) or map_cid(key) or standings_cid(key)
             if cid:
                 by_cid.setdefault(cid, []).append(key)
         survivors = {}
@@ -2116,7 +2156,7 @@ def annotate(docs, fill_missing=False, prefer=None):
             chosen = prefer.get(cid)
             survivors[cid] = chosen if chosen in keys else one_published(cid, keys, comps, canon_name)
         for key, rec in comps.items():
-            cid = cid_of.get(key) or map_cid(key)
+            cid = cid_of.get(key) or map_cid(key) or standings_cid(key)
             hn = his_name_for(key)
             # the order is a name the feed and the centre both print, then his
             # list's own spelling, then the correction table - and the table applies to whichever of the two won,

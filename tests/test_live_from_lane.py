@@ -179,6 +179,17 @@ class UnfedPreseedIsDropped(unittest.TestCase):
     """
 
     @staticmethod
+    def _fresh(now_iso):
+        """A lane document written at the moment of the run: age 0, so the reaper is allowed to judge feeding.
+
+        Parent 2026-12-16 14:36 (Cairo): drop_unfed_preseed refuses to delete a row on a stale or unknown document,
+        because silence in a document nobody could read is not evidence that a row went unfed. These tests are about
+        the reaper's own rules, so they hand it a document written at the run's own moment. Two of them used to pass
+        with no lane at all - and after that change they passed for the wrong reason, which is worse than failing.
+        """
+        return {'generated_utc': now_iso}
+
+    @staticmethod
     def _row(key, kickoff, **kw):
         r = {'match_key': key, 'kickoff_utc': kickoff, 'state': 'preseeded_from_channels',
              'status': 'not_started', 'minute': None, 'score_home': None, 'score_away': None}
@@ -187,26 +198,37 @@ class UnfedPreseedIsDropped(unittest.TestCase):
 
     def test_a_row_past_kickoff_that_was_never_fed_is_removed(self):
         live = {'rows': [self._row('a', '2026-12-08T11:00:00Z')]}
-        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 1)
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z', lane=self._fresh('2026-12-08T11:40:00Z')), 1)
         self.assertEqual(live['rows'], [])
 
     def test_a_row_that_has_a_minute_stays(self):
         live = {'rows': [self._row('a', '2026-12-08T11:00:00Z', minute="37'")]}
-        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 0)
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z', lane=self._fresh('2026-12-08T11:40:00Z')), 0)
         self.assertEqual(len(live['rows']), 1)
 
     def test_a_row_that_has_a_score_stays(self):
         live = {'rows': [self._row('a', '2026-12-08T11:00:00Z', score_home=1, score_away=0)]}
-        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 0)
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z', lane=self._fresh('2026-12-08T11:40:00Z')), 0)
 
     def test_a_row_still_inside_the_grace_window_stays(self):
         live = {'rows': [self._row('a', '2026-12-08T11:00:00Z')]}
-        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:05:00Z'), 0)
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:05:00Z', lane=self._fresh('2026-12-08T11:05:00Z')), 0)
+        self.assertEqual(len(live['rows']), 1)
+
+    def test_no_document_at_all_is_not_a_verdict_on_feeding(self):
+        """Absence of measurement is not measurement of absence: with no lane document the reaper drops nothing.
+
+        Parent 2026-12-16 14:05 (Cairo). Measured on origin/main: two preseeded rows at 10:00Z were removed at 124
+        minutes past kickoff by a run whose lane document was 13,564 s old, because silence in that document was read
+        as silence in the rows.
+        """
+        live = {'rows': [self._row('a', '2026-12-08T11:00:00Z')]}
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 0)
         self.assertEqual(len(live['rows']), 1)
 
     def test_a_row_of_another_state_is_never_dropped_here(self):
         live = {'rows': [self._row('a', '2026-12-08T11:00:00Z', state='single_source_filgoal_only')]}
-        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z'), 0)
+        self.assertEqual(drop_unfed_preseed(live, '2026-12-08T11:40:00Z', lane=self._fresh('2026-12-08T11:40:00Z')), 0)
 
 
 if __name__ == '__main__': unittest.main()

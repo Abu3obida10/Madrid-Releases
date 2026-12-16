@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 
 MARK = 'attribute2'
+MARK_WINDOW = 'retryParkedGoals(st.fx.filter'
 
 IMPORT_BEFORE = "import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';"
 IMPORT_AFTER = "import {parse2,key,attribute,attribute2,norm,sim,classifyNews} from './parse.js';"
@@ -110,25 +111,35 @@ RETRY = PARKFN + r'''
   }'''
 
 ACT_BEFORE = "    const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active;"
+# 2026-12-16 (parent 23:29 EET): the first retry used `act` - the fixtures around kickoff - and attributed nothing,
+# because the goals that matter most (Al-Fayha x Al-Nassr, 17:30Z) are hours past that window by the time the
+# resolver can read them. A parked post is retried against every fixture of the last six hours instead, which is
+# the span a night's parked goals can come from; `attribute2` still answers only for exactly one match.
 ACT_AFTER = """    const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active;
     /* 2026-12-16 (parent 23:18 EET): a goal post parked as not-attributed is retried with the resolver above, so an
-       event that arrived before the names could be matched is not lost to the hour it arrived in. */
-    try{ this.retryParkedGoals(act, now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'goals',e:'parked goal retry '+String(e).slice(0,40)}); }"""
+       event that arrived before the names could be matched is not lost to the hour it arrived in. The list is the
+       last six hours of fixtures, not just the ones around kickoff: the goals worth recovering are the ones from
+       earlier in the evening, and `act` no longer holds them. */
+    try{ this.retryParkedGoals(st.fx.filter(f=>f.ko>=now-6*3600e3&&f.ko<=now+POST), now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'goals',e:'parked goal retry '+String(e).slice(0,40)}); }"""
 
 
 def apply(text: str) -> str:
-    if MARK in text:
-        return text
-    for anchor in (IMPORT_BEFORE, ATTR_HEAD, CALL_BEFORE, PARK_BEFORE, PARKFN, ACT_BEFORE):
-        if text.count(anchor) != 1:
+    """Both halves are applied on their own, so a payload that already carries one still gets the other."""
+    if MARK not in text:
+        for anchor in (IMPORT_BEFORE, ATTR_HEAD, CALL_BEFORE, PARK_BEFORE, PARKFN):
+            if text.count(anchor) != 1:
+                raise SystemExit('the payload does not carry exactly one of the anchors this patch needs: %r'
+                                 % anchor[:70])
+        text = text.replace(IMPORT_BEFORE, IMPORT_AFTER, 1)
+        text = text.replace(ATTR_HEAD, ATTR2 + ATTR_HEAD, 1)
+        text = text.replace(CALL_BEFORE, CALL_AFTER, 1)
+        text = text.replace(PARK_BEFORE, PARK_AFTER, 1)
+        text = text.replace(PARKFN, RETRY, 1)
+    if MARK_WINDOW not in text:
+        if text.count(ACT_BEFORE) != 1:
             raise SystemExit('the payload does not carry exactly one of the anchors this patch needs: %r'
-                             % anchor[:70])
-    text = text.replace(IMPORT_BEFORE, IMPORT_AFTER, 1)
-    text = text.replace(ATTR_HEAD, ATTR2 + ATTR_HEAD, 1)
-    text = text.replace(CALL_BEFORE, CALL_AFTER, 1)
-    text = text.replace(PARK_BEFORE, PARK_AFTER, 1)
-    text = text.replace(PARKFN, RETRY, 1)
-    text = text.replace(ACT_BEFORE, ACT_AFTER, 1)
+                             % ACT_BEFORE[:70])
+        text = text.replace(ACT_BEFORE, ACT_AFTER, 1)
     return text
 
 

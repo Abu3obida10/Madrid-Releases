@@ -725,8 +725,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T21:20Z#70701e08#bf330b8b7#a-goal-binds-by-containment';
-const BUILD_CODE='70701e08';
+const BUILD='2026-12-16T21:27Z#720df3ea#db887fcae#a-parked-goal-is-retried-across-six-hours';
+const BUILD_CODE='720df3ea';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2387,6 +2387,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     st.inPlayNow=__inPlay;
     try{ await __stuckSweep(st, now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'dispatch',e:'stuck sweep '+String(e).slice(0,40)}); }
     const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active;
+    /* 2026-12-16 (parent 23:18 EET): a goal post parked as not-attributed is retried with the resolver above, so an
+       event that arrived before the names could be matched is not lost to the hour it arrived in. The list is the
+       last six hours of fixtures, not just the ones around kickoff: the goals worth recovering are the ones from
+       earlier in the evening, and `act` no longer holds them. */
+    try{ this.retryParkedGoals(st.fx.filter(f=>f.ko>=now-6*3600e3&&f.ko<=now+POST), now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'goals',e:'parked goal retry '+String(e).slice(0,40)}); }
     /* 2026-12-16 (parent 23:18 EET): a goal post parked as not-attributed is retried with the resolver above, so an
        event that arrived before the names could be matched is not lost to the hour it arrived in. */
     try{ this.retryParkedGoals(act, now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'goals',e:'parked goal retry '+String(e).slice(0,40)}); } st.active=(act.length>0)||(__inPlay>0); if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }

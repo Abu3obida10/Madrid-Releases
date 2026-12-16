@@ -281,7 +281,8 @@ jobs:
                   echo "::error::CENTRE LANE: the restore from $OURS staged no change, so this attempt cannot publish"
                   exit 1
                 fi
-                git commit -qm "centre: rebuilt from match_channels + the worker's live route (re-committed from $OURS)"
+                git commit -qm "centre: rebuilt from match_channels + the worker's live route (re-committed from $OURS)" \
+                -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918"
               fi
             fi
             if [ "$SKIP_BUILD" = "0" ]; then
@@ -475,7 +476,8 @@ jobs:
             # written and unpublished. A file this step writes is named here.
             if [ -e pipeline/commentator_fill.json ]; then git add pipeline/commentator_fill.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            git commit -qm "centre: rebuilt from match_channels + the worker's live route"
+            git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
+                -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918"
             fi   # end of the build block: a re-commit skips every line above and goes straight to the push
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and

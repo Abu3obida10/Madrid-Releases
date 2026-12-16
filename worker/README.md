@@ -16,6 +16,38 @@ removed. The boundary string is random in every response, so a hash that include
 pull of unchanged code - which is how `worker.js`, the one module a deploy replaces, was recorded under a hash no
 fresh pull could match.
 
+## Three things that cost a night (2026-12-16)
+
+1. **The deploy source is the repo file, never the body the API returns.** A `GET /workers/scripts/<name>`
+   body is not a full module: on 2026-12-16 the pulled copy of `madrid-centre-dispatch` was missing every
+   `const` at the top and the worker answered `error code: 1101` on every route that read one. The repo file
+   is the source; the API pull is what you compare against afterwards.
+2. **The upload metadata part must carry `main_module` and `compatibility_date`, plus every non-secret
+   binding.** Omitting `compatibility_date` silently resets the field; omitting a binding detaches it - on
+   `madrid-live` that dropped `HUB` (Durable Object) and `LIVE` (KV) and every DO-backed route answered
+   `1101` while the KV-served files stayed 200, which reads like a partial outage and is not one.
+3. **The CPU budget is 10 ms per invocation on Workers Free**, not the wall time `tick_ms` reports (that is
+   mostly network wait). Anything added to the request path is measured in CPU: one `JSON.parse` of a
+   served document on the serve path took the whole worker down - the tick died, and with it every route
+   that reads the Durable Object, while the one file too large to parse still answered 200.
+
+## Before a deploy, two commands
+
+```sh
+node tests/worker_harness.mjs --payload worker/madrid-live.deployed   # smoke: every route answers, nothing throws
+python3 scripts/guard_no_new_parse_on_the_serve_path.py               # ratchet: no new JSON.parse in the serve layer
+```
+
+The harness is a **smoke test, not a gate**: it runs the real `Hub` against a storage shim and stubs the
+network, so it catches a route that throws or answers a generic stub, and it cannot catch a CPU budget
+breach (node has no 10 ms ceiling; measured on production-sized bodies the good payload burns 11-26 ms
+of node CPU on two routes). Do not tune its thresholds until it separates a good payload from a bad one.
+
+The ratchet **is** a gate. `JSON.parse` inside the served-file layer is charged to every read, and one
+added site took the worker down on 2026-12-16. The sites that exist are recorded in the script with the
+reason each is safe; a new one fails with its function and its line, and the fix is to parse where the
+document is already being parsed, not to add the site to the list.
+
 ## Deploy rule
 
 1. Start from this file, never from a local copy someone happens to have.

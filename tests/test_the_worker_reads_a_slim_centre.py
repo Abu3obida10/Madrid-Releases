@@ -38,6 +38,10 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
         out = B.slim(doc)
         self.assertEqual(out['generated_utc'], '2026-12-14T07:43:19Z')
         self.assertEqual(out['updated_at'], '2026-12-14T07:40:00Z')
+        # 2026-12-16 (parent 10:37 Cairo): the row now carries the 21 fields the app parses, not the 12 the worker
+        # reads. `scorers` is one of them, so it is COPIED here now - the line that used to assert it was absent
+        # stated the old decision, not a rule about this file. The score still keeps its numbers and its as_of and
+        # not its url: the projection copies a field, it never reshapes the value.
         self.assertEqual(out['matches'], [{'match_key': 'a|b|ys:1|ys:2', 'legacy_keys': ['old-1', 'old-2'],
                                            'status': 'finished', 'kickoff_utc': '2026-12-14T06:00:00Z',
                                            'score': {'home': 1, 'away': 0, 'as_of': '2026-12-14T07:00:00Z'},
@@ -45,8 +49,13 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
                                            'updated_at': '2026-12-14T07:00:00Z',
                                            'score_verified': None, 'score_note_ar': None,
                                            'home_ar': None, 'away_ar': None,
-                                           'team_name_provenance': None}])
-        self.assertNotIn('scorers', json.dumps(out))
+                                           'team_name_provenance': None,
+                                           'scorers': {'home': [{'player': 'x'}]},
+                                           'minute': None, 'home_team_id': None, 'away_team_id': None,
+                                           'score_home': None, 'score_away': None,
+                                           'competition_ar': None, 'channel_ar': None, 'channel_alt': None,
+                                           'channel_others': None, 'commentator_ar': None,
+                                           'stadium_ar': None, 'referee_ar': None, 'round_ar': None}])
         self.assertNotIn('verified_url', json.dumps(out), 'the score keeps its numbers and its as_of, not its url')
 
     def test_the_two_names_the_app_parses_off_this_route_are_on_the_row(self):
@@ -121,10 +130,12 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
 
     def test_the_stamp_is_a_document_key_and_the_row_shape_does_not_move(self):
         """The worker reports `x-centre-shape-keys` as the key count of a ROW. Adding a document-level stamp must
-        not change it: the row keeps the seven fields derivedCentre() reads, and nothing new arrives on a row."""
+        not change it. 2026-12-16 (parent 10:37 Cairo): the row carries 26 fields - the 12 derivedCentre() reads plus
+        the 14 the app parses and the projection used to drop. The count is pinned so a field cannot arrive or leave
+        without this line moving with it."""
         out = B.slim({'generated_utc': '2026-12-14T11:07:16Z', 'last_read_at': '2026-12-14T11:07:03Z',
                       'matches': [{'match_key': 'k', 'status': 'finished'}]})
-        self.assertEqual(len(out['matches'][0]), 12, sorted(out['matches'][0]))
+        self.assertEqual(len(out['matches'][0]), 26, sorted(out['matches'][0]))
         self.assertNotIn('last_read_at', out['matches'][0], 'the stamp is on the document, not on every row')
 
 

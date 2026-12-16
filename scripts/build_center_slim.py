@@ -25,10 +25,12 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 SRC = os.path.join(ROOT, 'match_center.json')
 OUT = os.path.join(ROOT, 'match_center.slim.json')
 NOTE = ('slim centre: what the worker reads from the centre and what the app reads off the route it serves - '
-        'match_key, legacy_keys, status, kickoff_utc, score{home,away,as_of}, status_as_of, updated_at, '
-        'score_verified, score_note_ar, home_ar, away_ar, team_name_provenance - plus the stamp. Built by '
-        'scripts/build_center_slim.py; match_center.json stays the file every other lane reads. `last_read_at` is '
-        'the centre\'s own read stamp, copied as it stands and never written when the centre carries none.')
+        'match_key, legacy_keys, kickoff_utc, status, minute, home_ar, away_ar, home_team_id, away_team_id, '
+        'score_home, score_away, score, status_as_of, updated_at, score_verified, score_note_ar, scorers, '
+        'competition_ar, channel_ar, channel_alt, channel_others, commentator_ar, stadium_ar, referee_ar, round_ar, '
+        'team_name_provenance - plus the stamp. Built by scripts/build_center_slim.py; match_center.json stays the '
+        'file every other lane reads. `last_read_at` is the centre\'s own read stamp, copied as it stands and never '
+        'written when the centre carries none.')
 # 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
 # __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
 # /match_center.json from it - status, kickoff_utc and score are what that route overlays ticks onto. Measured on the
@@ -62,6 +64,27 @@ def _row(m):
         'home_ar': m.get('home_ar'),
         'away_ar': m.get('away_ar'),
         'team_name_provenance': m.get('team_name_provenance'),
+        # 2026-12-16 (parent 10:37 Cairo): the app parses 21 fields off every row of the route this file feeds, and
+        # the row carried 12. The rest - the scorer list, the channel, the commentator, the stadium, the referee, the
+        # round, the competition and the two team ids - were dropped here, so the cards lost them the moment the
+        # tick's centre read was newer than the published file. Each one is copied exactly as the full row states it,
+        # including where it is null: a field this file omits and a field the centre states as null are two different
+        # facts, and the second is the centre saying it has none. `minute` is copied for the same reason; measured on
+        # the centre today it is null on every row, so it is not a value this build invents.
+        'minute': m.get('minute'),
+        'home_team_id': m.get('home_team_id'),
+        'away_team_id': m.get('away_team_id'),
+        'score_home': m.get('score_home'),
+        'score_away': m.get('score_away'),
+        'scorers': m.get('scorers'),
+        'competition_ar': m.get('competition_ar'),
+        'channel_ar': m.get('channel_ar'),
+        'channel_alt': m.get('channel_alt'),
+        'channel_others': m.get('channel_others'),
+        'commentator_ar': m.get('commentator_ar'),
+        'stadium_ar': m.get('stadium_ar'),
+        'referee_ar': m.get('referee_ar'),
+        'round_ar': m.get('round_ar'),
     }
 
 

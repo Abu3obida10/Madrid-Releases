@@ -116,6 +116,10 @@ jobs:
         # 2026-12-13 (parent 03:55Z): the card matches by id and the ticker by name, so a row with names and no ids
         # shows in the strip and not on the card. A gap is allowed; a gap with no refusal record on the row is not.
         scripts/check_team_ids.py --enforce
+        # 2026-12-15 (parent 19:56 Cairo): `competition_ar_provenance` answers "which page said this" on 860 of 860
+        # rows and the team name answered it on none, so a club under two spellings could not be explained. Every
+        # row that publishes a team name now carries `team_name_provenance`, and this fails by row when it does not.
+        python3 scripts/check_team_name_provenance.py
         # 2026-12-13 (parent 16:24Z): four published files are written from a source read and carry no stamp of
         # that read, so nobody knows when they were last read. A ratchet, not a red: the four are recorded with a
         # signature in scripts/read_at_baseline.json, the line fails on a name that is not there, and it passes when

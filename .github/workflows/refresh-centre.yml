@@ -73,7 +73,9 @@ jobs:
     # nor stop anything. A gate that states its verdict and nobody hears it is worse than no gate: it reads as
     # protection. It now runs on every event, and the job it guards no longer overrides it.
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # 2026-12-16 (parent 09:43 Cairo): 12 sat under the rebuild it guards, so the gate would have failed a run the
+    # rebuild was still working through. A ceiling that guards another ceiling has to be above it, not below.
+    timeout-minutes: 20
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:
@@ -214,9 +216,15 @@ jobs:
         # 2026-12-14: six minutes was below the build's own duration, so a build that SUCCEEDED was killed before it
         # could push - run 3015 wrote match_center.json at 15:41:25Z (857 rows) and the step timed out at 15:36:56Z+6m
         # with the file still uncommitted, which is how main sat 42 minutes stale with a green build behind it. The
-        # timeout stays below the job's 15 so a dead runner still fails and releases the group; it now sits above the
-        # work it wraps instead of inside it.
-        timeout-minutes: 13
+        # timeout stays below the job's ceiling so a dead runner still fails and releases the group; it now sits above
+        # the work it wraps instead of inside it.
+        #
+        # 2026-12-16 (parent 09:43 Cairo): 13 was inside the work again. Run #3558 was killed at 13 minutes after
+        # rebuilding, and match_center.json sat 23 minutes old with a green build behind it - the same shape as the
+        # 6 minute ceiling on 12-14, one ceiling higher. The last eight runs measured 12.7, 12.1, 7.2, 8.3, 5.9,
+        # 9.1, 8.8 and 14.8 minutes, so the ceiling is 25 to match the job: above the longest run measured, with
+        # margin. A ceiling at the average kills a working lane and then reports it as a failure.
+        timeout-minutes: 25
         env:
           REBUILD_KEYS: ${{ inputs.rebuild_keys }}
         run: |

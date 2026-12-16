@@ -4119,6 +4119,15 @@ def settle_channel_state_from_the_primary(rows):
                 rec['channel_state'] = 'announced'
                 rec['channel_state_from'] = 'channel_primary'
                 changed += 1
+            # Parent 2026-12-16 14:53 (Cairo): the state was settled from channel_primary and the name the card
+            # reads was not. Measured on origin/main:match_center.json at 12:46:11Z, 872 rows - 12 carried
+            # channel_state 'announced' with a real channel_primary and an empty channel_ar, so the card said "no
+            # channel" while the row knew the channel. One of them was 2026-12-16|14:30|ys:177356|ys:1523706.
+            # channel_state itself is not among the card's keys, so the state was never what reached the screen.
+            if not str(rec.get('channel_ar') or '').strip():
+                rec['channel_ar'] = primary
+                rec['channel_ar_from'] = 'channel_primary'
+                changed += 1
             continue
         if state == 'announced':
             # a name is what `announced` means, and this row has none. The lane's own word for the row is the
@@ -11647,6 +11656,23 @@ def main(argv=None):
     _cstate_conf = [m for m in (doc.get('matches') or [])
                     if str(m.get('channel_state') or '').strip() == 'announced'
                     and not str(m.get('channel_primary') or '').strip()]
+    # the mirror image, and the one nobody measured until 2026-12-16: the row announces a channel and names it in
+    # channel_primary, while channel_ar - the field the card actually reads - is empty. That is a row that knows the
+    # channel telling the screen there is none. It is red, not a warning: the fill above is what keeps it at zero, so
+    # a non-zero here means the fill stopped working.
+    _cname_conf = [m for m in (doc.get('matches') or [])
+                   if str(m.get('channel_state') or '').strip() == 'announced'
+                   and str(m.get('channel_primary') or '').strip()
+                   and not str(m.get('channel_ar') or '').strip()]
+    print('channel_ar_missing: %d row(s) announce a channel and carry no name for the card' % len(_cname_conf))
+    if _cname_conf:
+        print('::error:: %d row(s) announce a channel and carry no channel_ar: %s'
+              % (len(_cname_conf), ', '.join(str(m.get('match_key')) for m in _cname_conf[:5])))
+        print('refusing to write match_center.json: %d row(s) know the channel and tell the card there is none'
+              % len(_cname_conf))
+        record_build_outcome('refused_channel_ar', rows=len(doc.get('matches') or []),
+                             note='%d row(s) announce a channel and carry no channel_ar' % len(_cname_conf))
+        return 2
     print('channel_ar_promotions: %d row(s) took announced from channel_ar' % len(CHANNEL_AR_PROMOTIONS))
     print('channel_state_conflicts: %d row(s) say announced and carry no channel' % len(_cstate_conf))
     if _cstate_conf:

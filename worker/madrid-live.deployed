@@ -12,7 +12,7 @@ export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "t
 Content-Disposition: form-data; name="worker.js"; filename="worker.js"
 Content-Type: application/javascript+module
 
-import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
+import {parse2,key,attribute,attribute2,norm,sim,classifyNews} from './parse.js';
 import { rssIngest } from './rss.js';
 import CFG from './sources.js';
 import {parseDetail,resolveGoals,compactRows,isMajor,photoUrl} from './detail.js';
@@ -725,8 +725,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T17:02Z#4bacf01a#467ff012c#the-census-lets-status365-decide-and-live-n-all-is-published';
-const BUILD_CODE='4bacf01a';
+const BUILD='2026-12-16T21:20Z#70701e08#bf330b8b7#a-goal-binds-by-containment';
+const BUILD_CODE='70701e08';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2386,7 +2386,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        the gate above is untouched. */
     st.inPlayNow=__inPlay;
     try{ await __stuckSweep(st, now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'dispatch',e:'stuck sweep '+String(e).slice(0,40)}); }
-    const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active; st.active=(act.length>0)||(__inPlay>0); if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }
+    const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active;
+    /* 2026-12-16 (parent 23:18 EET): a goal post parked as not-attributed is retried with the resolver above, so an
+       event that arrived before the names could be matched is not lost to the hour it arrived in. */
+    try{ this.retryParkedGoals(act, now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'goals',e:'parked goal retry '+String(e).slice(0,40)}); } st.active=(act.length>0)||(__inPlay>0); if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }
     this.applyDyn();
     if(now-(st.saAt||0)>600000){ st.saAt=now; const sa=await __statsAge(this.env); if(sa&&sa.stats_age_s!=null&&sa.stats_age_s>5400){ const last=st.saLogAt||0; if(now-last>1800000){ st.glog=st.glog||[]; st.glog.push({build:BUILD,t:now,ch:'stats',e:'match_stats published '+Math.round(sa.stats_age_s/60)+' min ago - the refresh-stats lane is not landing'}); st.saLogAt=now; st.ver++; } } }
     /* 2026-12-15 (owner via main, 00:45 Cairo): the required steps run first, in dependency order and never gated -
@@ -3276,9 +3279,17 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     if(!TG_PROVEN.has(c.handle)) return; // only channels with proven goal posts feed goals; others are news
     if(!r.team||!r.opp){ const _t=String(p.text||''); st.tgnt=st.tgnt||{n:0,goal_word:0,score:0}; st.tgnt.n++; if(/هدف|أهداف|goal/i.test(_t)) st.tgnt.goal_word++; if(/\d\s*[-–]\s*\d/.test(_t)) st.tgnt.score++; return this.park(c,p,'no-team-names'); }
     const fx=act.length?act.map(f=>({key:f.key,home:f.home,away:f.away,f})):[]; 
-    const a=attribute(r.team,r.opp,fx);
+    const A2=attribute2(r.team,r.opp,fx); const a=A2.match;
+    if(a&&a.via==='containment'){
+      (st.glog||(st.glog=[])).push({ch:c.handle,id:p.id,kind:'attribution',via:'containment',
+        event_names:[r.team,r.opp],matched:{home:a.f.home,away:a.f.away},match_key:a.f.key,
+        post_time_utc:new Date(p.t).toISOString(),first_seen_utc:new Date(t1).toISOString()});
+      st.ver++;
+    }
     if(a&&!isFav(a.f)){ st.tgnf=st.tgnf||{nonfav_applied:0}; st.tgnf.nonfav_applied++; } // 2026-12-12 (parent): favourites-only gate removed; counter measures non-fav goals that now apply
-    if(!a) return this.park(c,p,'not-attributed');
+    if(!a){ (st.err||(st.err=[])).push({build:BUILD,t:Date.now(),ch:c.handle,
+      e:'goal not attributed ('+A2.why+'): "'+String(r.team)+'" v "'+String(r.opp)+'" matched '+A2.cands+' fixture(s) in the centre'});
+      return this.park(c,p,'not-attributed:'+A2.why); }
     this.apply(c,p,t1,r,a);
   }
   offList(c,p,t1,r,kt,ko){
@@ -3290,6 +3301,32 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const m=st.m[a.f.key||a.f.f.key]; if(m){ m.off=true; m.firstT=m.firstT||st.off[a.f.key||a.f.f.key].firstT; }
   }
   park(c,p,why){ this.st.parked.push({t:new Date().toISOString(),ch:c.handle,id:p.id,why,text:p.text.slice(0,300)}); }
+  /* 2026-12-16 (parent 23:18 EET): a goal parked before the resolver could read it is not lost. It is retried once
+     per tick against the fixtures around kickoff, and the retry cannot apply the same post twice: apply() records
+     the post id in the row's `seen`, and a post already there is skipped. A post that still does not attribute stays
+     parked with its reason. */
+  retryParkedGoals(act, now){
+    const st=this.st; if(!st.parked||!st.parked.length||!act.length) return;
+    const fx=act.map(f=>({key:f.key,home:f.home,away:f.away,f}));
+    const keep=[];
+    for(const e of st.parked){
+      if(!/^not-attributed/.test(String(e.why||''))){ keep.push(e); continue; }
+      let r=null; try{ r=parse2(e.text); }catch(_){ r=null; }
+      if(!r||!r.goal||r.kind!=='goal_scored'||!r.team||!r.opp){ keep.push(e); continue; }
+      const A2=attribute2(r.team,r.opp,fx);
+      if(!A2.match){ keep.push(e); continue; }
+      const f=A2.match.f.f; const m=st.m[f.key];
+      if(m&&(m.seen||[]).some(s=>s.post===e.id)){ continue; }
+      const c={handle:e.ch,role:'goals'}; const pt=Date.parse(e.t);
+      const p={id:e.id,text:e.text,t:isFinite(pt)?pt:now};
+      this.apply(c,p,now,r,A2.match);
+      (st.glog||(st.glog=[])).push({build:BUILD,t:now,ch:e.ch,id:e.id,kind:'attribution',
+        via:A2.why==='containment'?'containment-retry':'strict-retry',event_names:[r.team,r.opp],
+        match_key:f.key,first_seen_utc:new Date(now).toISOString()});
+      st.ver++;
+    }
+    st.parked=keep.slice(-60);
+  }
   apply(c,p,t1,r,a){
     const st=this.st, f=a.f.f; let m=st.m[f.key];
     if(!m){ const known=f.h0!=null&&f.a0!=null&&f.st0==='live'; m=st.m[f.key]={status:'LIVE',h:known?f.h0:0,a:known?f.a0:0,baseline:known?'match_center':'unknown',seq:0,events:[],seen:[],pending:[],home:f.home,away:f.away}; }
@@ -5499,6 +5536,34 @@ export function sim(a,b){
   return 1-lev(a,b)/Math.max(a.length,b.length);
 }
 // fx: [{key, home, away}] already key()'d
+/* 2026-12-16 (parent 23:18 EET): the centre names a club in full ("النصر السعودي") and a post names it short
+   ("النصر"). sim() of the two keys is 0.333 against a threshold of 0.85, so fourteen goal posts on Al-Fayha x
+   Al-Nassr were parked as `not-attributed` and the match still serves `unknown`. The threshold stays; what is added
+   is a second pass that matches by token containment and answers only when exactly one fixture matches on both
+   sides. Zero and more than one come back with their reason, so the caller names the defect instead of dropping it. */
+export function attribute2(team, opp, fx, thr=0.85) {
+  const strict = attribute(team, opp, fx, thr);
+  if (strict) return { match: strict, why: 'strict', names: [team, opp], cands: 1 };
+  const tok = s => key(s).split(' ').filter(Boolean);
+  const covers = (a, b) => {
+    const A = tok(a), B = tok(b);
+    if (!A.length || !B.length) return false;
+    const [sh, lo] = A.length <= B.length ? [A, B] : [B, A];
+    return sh.every(t => lo.includes(t));
+  };
+  const hits = [];
+  for (const f of fx) {
+    const s1 = covers(team, f.home) && covers(opp, f.away);
+    const s2 = covers(team, f.away) && covers(opp, f.home);
+    if (s1 || s2) hits.push({ f: f, side: s1 ? 'home' : 'away' });
+  }
+  if (hits.length === 1) {
+    return { match: { s: 0, f: hits[0].f, side: hits[0].side, via: 'containment' }, why: 'containment',
+             names: [team, opp], cands: 1 };
+  }
+  return { match: null, why: hits.length ? 'ambiguous' : 'no-candidate', names: [team, opp], cands: hits.length };
+}
+
 export function attribute(team,opp,fx,thr=0.85){
   const kt=key(team),ko=key(opp); let best=null,cands=0;
   for(const f of fx){

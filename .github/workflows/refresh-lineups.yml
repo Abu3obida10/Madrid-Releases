@@ -330,7 +330,11 @@ jobs:
           # builder read only match_h2h.json and every page-read h2h block was lost on every cycle. It is a
           # build input read from the tree, not a file the app fetches, so it is kept and committed here and
           # never published to the worker.
-          KEEP="lineups team_blocks data/match_venue_ref.json data/fotmob_page_h2h.json"
+          # 2026-12-16 (parent 17:21 Cairo): `data/match_venue_ref.json` is the venue/referee lane's file. This lane
+          # rebuilds it through build_match_details and used to carry and commit it, which is how a push from here
+          # removed two keys the venue lane had already published (`counts`, `referee_settled_at_utc`). It is not in
+          # KEEP and it is not staged: the lane that owns it rebuilds it on its own base.
+          KEEP="lineups team_blocks data/fotmob_page_h2h.json"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp --parents -r $KEEP /tmp/keep/
           # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken before the commit here, which is the right
@@ -384,7 +388,15 @@ jobs:
             # match_satellite_verified.json into the checkout. This list never staged it, so push.sh refused every
             # attempt on a dirty tree - "uncommitted: match_satellite_verified.json" - and expected_lineups.json
             # has not published since 23:23:22Z.
-            git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json data/lineups_files_manifest.json
+            # 2026-12-16 (parent 17:21 Cairo): "اللينة تبطّل تلمسهم". `data/crosswalk_gaps.json` belongs to the
+            # crosswalk lane and `data/match_venue_ref.json` to the venue/referee lane; both are written here as a
+            # side effect of builders this lane runs, and both used to be staged and pushed from here. Measured on
+            # run 2472: the push was refused with 30 removals in 3 files, 26 of them rows of crosswalk_gaps and 2
+            # keys of match_venue_ref - content another lane had published, deleted by this one. A `removed:` line
+            # would have made the guard green and the deletion permanent, so the files are restored to the base
+            # copy instead and left to their owners.
+            git checkout -- data/crosswalk_gaps.json data/match_venue_ref.json 2>/dev/null || true
+            git add lineups lineups_index.json team_blocks team_blocks_index.json data/fotmob_page_h2h.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json data/lineups_files_manifest.json
             # the gate record is restored before staging: the reset above wiped it, and `git add` on a path that
             # does not exist fails the whole run (exit 128), which is what kept this lane red
             if [ -f /tmp/refresh_lineups_gate.json ]; then

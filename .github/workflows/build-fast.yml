@@ -27,7 +27,7 @@ concurrency:
 jobs:
   fast:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 90
     steps:
       - name: which ref of Real-TV
         uses: actions/checkout@v4
@@ -190,6 +190,27 @@ jobs:
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      # Assembled right after the app opens, before the frames: 678 drew every frame and was then
+      # killed by the job limit two minutes into this step, with nothing built. The APK is the
+      # slowest single step and the only one that cannot be re-drawn from a frame; the frames are
+      # reported, never gating, so they can follow it. Publishing still happens last and still
+      # needs this step to have succeeded.
+      - name: assembleRelease, unsigned
+        id: build
+        if: always() && steps.compile.outcome == 'success' && steps.boot.outcome == 'success'
+        run: |
+          set -o pipefail
+          cd src
+          # The same number the compile and the harness were given: one value for the run, so
+          # the apk's manifest, BuildConfig and the update check cannot disagree.
+          code="$ARDA_VERSION_CODE"
+          echo "versionCode for this build: $code"
+          gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
+            -PardaVersionCode=$code \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
 
       # The player screen is the one screen the owner sees that no test opened: EveryScreenOpensTest
       # renders twelve and none of them is TvPlayerScreen. This runs the test that composes it and
@@ -721,22 +742,6 @@ jobs:
           name: boot-frame
           path: src/launcher/build/screenshots/**
           if-no-files-found: warn
-
-      - name: assembleRelease, unsigned
-        id: build
-        if: always() && steps.compile.outcome == 'success' && steps.boot.outcome == 'success'
-        run: |
-          set -o pipefail
-          cd src
-          # The same number the compile and the harness were given: one value for the run, so
-          # the apk's manifest, BuildConfig and the update check cannot disagree.
-          code="$ARDA_VERSION_CODE"
-          echo "versionCode for this build: $code"
-          gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace \
-            -PardaVersionCode=$code \
-            -Dorg.gradle.internal.repository.max.retries=5 \
-            -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -PnoSigning -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
 
       # Parent 2026-12-16 16:39 (Cairo): a versionCode that is already published is not a build, it is
       # a second app the update check cannot tell apart from the one on the television. It happened

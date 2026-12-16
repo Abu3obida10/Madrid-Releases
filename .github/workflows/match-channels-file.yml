@@ -69,7 +69,10 @@ jobs:
       group: push-main-channels
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # Owner 2026-12-16 (parent 02:32 Cairo): 12 minutes against a retry loop of 12 attempts. Measured on run
+    # 49677561973: build plus one attempt is ~1 min, so a run that needs every attempt is ~11 min and the job is
+    # killed mid-push at 12. A timeout that fires on a working lane is worse than none.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Is there anything newer than the served file?

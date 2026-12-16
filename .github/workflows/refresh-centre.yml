@@ -171,7 +171,9 @@ jobs:
     # nobody judged. The debounce output still skips a run that would land inside the 8 minutes of one that passed.
     if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Owner 2026-12-16 (parent 02:32 Cairo): the longest successful run of this job is 14.8 minutes, so a 15-minute
+    # ceiling kills a run that is working. 25 leaves the margin the measurement asks for.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       # 2026-12-08 (parent 06:36Z): tests.test_center_status_vocabulary MOVED out of this step; it is not dropped.

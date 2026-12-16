@@ -267,6 +267,20 @@ jobs:
             fi
             if [ "$i" -gt 1 ]; then sleep $(( (RANDOM % 8) + 2 )); fi
             git fetch -q origin main && git reset -q --hard origin/main
+            # 2026-12-16 (parent 21:43): a rebuild costs ~3 minutes and run 3607 spent five of them on tips that
+            # carried nothing this build reads, then the job hit its limit. When the tip moved only over paths the
+            # centre provably does not read (scripts/centre_push_fastpath.py, counted against
+            # build_match_center.py), the bytes this build wrote are still the bytes the tip needs, so the built
+            # commit goes on instead of being built again. Anything else - one input, one unknown path, a base we
+            # cannot read, a rebase that conflicts - keeps the rebuild the 2026-12-15 rule asks for.
+            if [ "$SKIP_BUILD" = "0" ] && [ -n "$OURS" ]; then
+              _BASE=$(git merge-base "$OURS" origin/main 2>/dev/null || true)
+              _PATHS=$(git diff --name-only "$_BASE" origin/main 2>/dev/null || true)
+              if [ -n "$_BASE" ] && [ -n "$_PATHS" ] && printf '%s\n' "$_PATHS" | python3 scripts/centre_push_fastpath.py --paths-stdin; then
+                echo "CENTRE LANE: the new tip carries only paths this build does not read; restoring the built centre instead of rebuilding"
+                SKIP_BUILD=1
+              fi
+            fi
             if [ "$SKIP_BUILD" = "1" ]; then
               set +e
               python3 scripts/restore_built_centre.py --from "$OURS"

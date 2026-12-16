@@ -47,30 +47,27 @@ jobs:
           assert age_min < 15, 'the card this run wrote is %.1f minutes old' % age_min
           assert carriers > 0, 'the card carries no transponder'
           PY
-      - name: Commit the card only if it changed
+      # 2026-12-16 (parent 22:02 Cairo): no snapshot of this card goes to a public repository - not whole, not with a
+      # field removed. The page says `use=reference` in robots.txt, and the card carries the transponder line of every
+      # channel it lists. The producer still reads the card and prints its numbers, so the source stays measurable, and
+      # it publishes nothing. The channels builder is not starved by that: build_kingofsat_channels.py prints
+      # `card_lines: {"card_lines_skipped": "card_stale"}` and writes the directory it owns. Publishing this card
+      # again needs the private route (the worker serving it behind a key), which is a separate decision.
+      - name: Read the card and publish nothing
         run: |
           set -euo pipefail
-          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
-          git config user.name "madrid-live-bot"
-          git config user.email "bot@madrid.local"
-          # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
-          # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
-          # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
-          # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
-          # becomes a new file, stage first and compare `git diff --cached --quiet`.
-          if git diff --quiet -- pipeline/channels_lane/state/livefeed.json; then
-            echo "the card is byte-identical to the committed one; nothing to commit"
-            exit 0
-          fi
-          git add pipeline/channels_lane/state/livefeed.json
-          python3 scripts/assert_nothing_written_is_left_unstaged.py
-          # `read_at` moves on every successful read and `payload_sha256` only when the card's content does, so this
-          # message says which of the two happened instead of calling every commit a change.
-          CHANGED=$(python3 -c "import json;d=json.load(open('pipeline/channels_lane/state/livefeed.json'))['structured'];print('content' if d.get('content_changed_at')==d.get('read_at') else 'read-only')")
-          git commit -q -m "livefeed card: $CHANGED read at $(date -u +%Y-%m-%dT%H:%MZ)" || true
-          if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
-            echo "pushed the card"
-            exit 0
-          fi
-          echo "push rejected; the next hour reads again" >&2
-          exit 1
+          python3 - <<'PY'
+          import datetime as dt, json
+          doc = json.load(open('pipeline/channels_lane/state/livefeed.json', encoding='utf-8'))
+          s = doc.get('structured') or {}
+          read_at = s.get('read_at')
+          t = dt.datetime.fromisoformat(str(read_at).replace('Z', '+00:00'))
+          age_min = (dt.datetime.now(dt.timezone.utc) - t).total_seconds() / 60
+          matches = s.get('matches') or []
+          carriers = sum(1 for m in matches for c in m.get('channels') or [] if c.get('tp'))
+          print('read_at %s (%.1f min ago) | matches %d | carriers with tp %d' %
+                (read_at, age_min, len(matches), carriers))
+          print('::warning::refresh-livefeed-card published nothing: this card is not committed to a public '
+                'repository (parent decision 2026-12-16 22:02 Cairo). The channels builder reports card_stale and '
+                'uses its own directory.')
+          PY

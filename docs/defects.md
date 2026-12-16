@@ -496,3 +496,26 @@ read.
 The rule this leaves: a field named for a read is filled by the read, and a build clock is never allowed to fill it,
 however close the two moments happen to be.
 
+
+## The content guard's ceiling is a constant while the thing it measures is not
+
+`scripts/guard_content_not_lost.py:81` — `NOT_ALLOWED_CEILING`, raised 2 -> 3 on 2026-12-16 (parent 11:28 Cairo).
+
+The ceiling counts the keys a commit would drop that have no allowance: a row that cannot prove it left (a future
+fixture, a row whose kickoff cannot be read). It is a fixed number, and the number of such rows in the published file
+is not fixed. It was 1 when the ceiling was written (measured across every run on 2026-12-15: the most was one, the
+future fixture `2027-01-07|20:00|ys:10260|ys:10261`). Moving the channels feed before the drop in
+`derive_match_satellite.py` took it to 3, because three matches the channels pass has channels for now publish:
+
+    2026-12-20|14:00|ys:8472|ys:9826        beIN Sports 3, Es'hail-2 10810 H / Eutelsat 8 West B 11013 H
+    2026-12-31|15:10|ys:1523706|ys:101911   Thmanyah 2, Arabsat Badr 8 11919 H
+    2027-01-07|20:00|ys:10260|ys:10261      beIN Sports 2, Es'hail-2 10810 H / Eutelsat 8 West B 11013 H / Eutelsat 7 West A 12245 V
+
+With the ceiling at 2 every build that carries those three is refused, and the refusal says nothing about a defect:
+it is the guard's own constant that is out of date. Raising it to 3 clears today and leaves the same fault one
+legitimate row away.
+
+The fix is not a bigger constant. The ceiling should be generated from the file the commit is built on: the number of
+rows of this kind that the base carries, so that a build carrying them again passes, and a build that drops them
+stops and names each one. Until that is built, every legitimate row of this kind needs this constant raised by hand,
+and each raise hides the next block behind the same silence.

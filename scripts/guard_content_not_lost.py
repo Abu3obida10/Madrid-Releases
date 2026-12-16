@@ -78,7 +78,17 @@ LOG_FILES = ('channel_merge_log.json',)
 # The number is measured, not chosen: across every run tonight the most keys a build carried that may not leave was
 # ONE (that future fixture). Two is twice the measured maximum, the same rule the per-file ceilings above use - an
 # ordinary run publishes, and a build that drops a block still stops and names every key.
-NOT_ALLOWED_CEILING = 2
+#
+# 2026-12-16 (parent 11:28 Cairo): raised to 3, because the file now carries three rows of that kind and not one. The
+# feed pass was moved before the drop in derive_match_satellite.py and three matches the channels pass has channels
+# for now publish: 2026-12-20|14:00|ys:8472|ys:9826, 2026-12-31|15:10|ys:1523706|ys:101911 and
+# 2027-01-07|20:00|ys:10260|ys:10261. A ceiling of 2 would refuse every future build that legitimately carries them.
+#
+# DEFECT, recorded with the raise (parent 11:28): this ceiling is a fixed number while the thing it measures is not.
+# The right value is generated from the file itself - the number of rows of this kind the current commit carries - so
+# a legitimate addition never freezes the push and a build that drops a block still stops. Until that is built, every
+# legitimate row of this kind needs this constant raised again.
+NOT_ALLOWED_CEILING = 3
 UNALLOWED_LOG = os.path.join('health', 'content_guard_unallowed.json')
 
 ALLOWED_LOG = os.path.join('health', 'content_guard_allowed.json')

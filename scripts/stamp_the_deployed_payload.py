@@ -35,7 +35,11 @@ def split_parts(raw: bytes):
         raise SystemExit('not a multipart body: first line is not a delimiter')
     parts = []
     for chunk in raw.split(boundary)[1:]:
-        if chunk.startswith(b'--'):
+        # Owner 2026-12-16 15:34Z, measured: the committed artifact ends with the closing delimiter followed by a
+        # bare newline, so the last chunk is a single newline - not `--` - and this loop fell into it and raised
+        # "part with no header separator" on worker/madrid-live.deployed itself. The tool could not read the file it
+        # exists to stamp. A chunk that carries no header separator and no content is the closing delimiter's tail.
+        if chunk.startswith(b'--') or not chunk.strip():
             continue
         if chunk[:2] == b'\r\n':
             chunk = chunk[2:]

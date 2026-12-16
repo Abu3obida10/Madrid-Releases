@@ -131,6 +131,7 @@ sys.path.insert(0, os.path.join(HERE))
 import score_corrections  # noqa: E402  (local module, same directory)
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 from placeholder_values import not_a_placeholder, is_a_time  # noqa: E402
+import channel_slot_guard
 # every path this build writes. The lane that commits the result checks this list: a file a build writes and
 # the lane does not commit is a file nobody will ever see, and the commit still succeeds.
 WRITES = (CENTER,)
@@ -10572,6 +10573,65 @@ def sync_kickoff_gmt(rows):
     return fixed
 
 
+def fill_channel_ar_from_a_named_tv_channel(rows):
+    """`channel_ar` gets the TV channel the row already knows, when the slot is empty.
+
+    Owner 2026-12-16 19:49 Cairo (parent): seven of the twelve announced rows that carried no `channel_ar` name a
+    TV channel in `channels[]` - with a confirmed satellite line on three of them - and the slot stayed empty. On
+    three of those seven the app had taken `channel_primary`, so the real channel was never written anywhere a
+    reader looks. That is the derived-value defect this file keeps meeting: a fact is held on the row and never
+    reaches the field that shows it.
+
+    Filled only from a `kind: tv` entry with a name, and only when `channel_ar` is empty - never over a value a
+    source put there. The name is the channel's own, so nothing is invented.
+    """
+    n = 0
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        if str(rec.get('channel_ar') or '').strip():
+            continue
+        for c in (rec.get('channels') or []):
+            if not isinstance(c, dict):
+                continue
+            name = str(c.get('name') or '').strip()
+            if str(c.get('kind') or '') == 'tv' and name:
+                rec['channel_ar'] = name
+                rec.setdefault('channel_ar_from', 'channels[] kind=tv')
+                n += 1
+                break
+    return n
+
+
+def derive_channel_app(rows):
+    """`channel_app`: the app a reader has to open when the row names no TV channel at all.
+
+    Owner 2026-12-16 19:49 Cairo (parent): «ثمانية» stood in the channel slot on seven rows and the owner
+    complained about a platform name in a channel field. A platform is not a channel, so it stops being written
+    into `channel_ar` - and a row whose only way to watch is an app needs somewhere to say so, or the card goes
+    back to telling a reader nothing.
+
+    Written only when the row carries NO TV channel and no `channel_ar`. The name comes off `channels[].kind`,
+    which is the only place this file records what a channel is.
+    """
+    n = 0
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        chans = [c for c in (rec.get('channels') or []) if isinstance(c, dict)]
+        apps = [str(c.get('name')).strip() for c in chans
+                if str(c.get('kind') or '') == 'app' and str(c.get('name') or '').strip()]
+        tv = [c for c in chans if str(c.get('kind') or '') == 'tv' and str(c.get('name') or '').strip()]
+        want = apps[0] if apps and not tv and not str(rec.get('channel_ar') or '').strip() else None
+        if want:
+            if rec.get('channel_app') != want:
+                rec['channel_app'] = want
+                n += 1
+        elif 'channel_app' in rec:
+            rec.pop('channel_app', None)
+    return n
+
+
 def attach_value_ages(rows, now=None):
     """`values{}` on every row: the read date, its age, the state and the source, for each value the card prints.
 
@@ -11421,6 +11481,20 @@ def main(argv=None):
     _sv_fixed = settle_score_verified(doc['matches'])
     print('score_verified settled: %d row(s) corrected' % _sv_fixed)
     print('kickoff_gmt from kickoff_utc: %d row(s) corrected' % _gmt_fixed)
+    # 2026-12-16 19:49 Cairo (parent), both halves of the channel slot. A TV channel the row already names goes
+    # into the slot; an app-only row says which app, and never enters the slot. Then the regression check: a row
+    # that carried a channel in the centre we just read and carries none now stops the build, so push.sh is never
+    # reached. Refusing here is the only place that runs before the publish without touching the publish step.
+    _car = fill_channel_ar_from_a_named_tv_channel(doc['matches'])
+    _app = derive_channel_app(doc['matches'])
+    print('channel_ar filled from a named TV channel on the row: %d row(s) | channel_app set: %d row(s)'
+          % (_car, _app))
+    _lost = channel_slot_guard.lost_channels(doc['matches'], prev_doc.get('matches'))
+    if _lost:
+        for _e in _lost[:20]:
+            print('::error::CHANNEL SLOT LOST: %s (%s x %s) carried %r and carries none now'
+                  % (_e['match_key'], _e['home'], _e['away'], _e['was']))
+        raise SystemExit('refusing to publish: %d row(s) lost the channel they had' % len(_lost))
     _vc = attach_value_ages(doc['matches'], _stamp_now)
     for _f in ('commentator', 'referee', 'stadium'):
         print('value age %-11s fresh %-3d stale %-3d stored %-3d missing %d'

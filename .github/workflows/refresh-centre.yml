@@ -607,3 +607,13 @@ jobs:
         # The verdict lives in $RUNNER_TEMP because the rebuild step resets the tree (`git reset --hard origin/main`)
         # and would delete a file written inside it.
         run: python3 scripts/centre_lane_recovered.py --verdict "$RUNNER_TEMP/centre_lane_verdict.json" --file match_center.json
+
+      # 2026-12-16 Cairo (parent): the second half of the channel-slot check, and it only reports. A row that has
+      # no channel, or whose only way to watch is an app, is a fact about a fixture and not a fault in the build,
+      # so it is printed after the publish and the run carries on. The half that refuses lives in the build:
+      # `build_match_center.py` calls `channel_slot_guard.lost_channels()` on the rows it is about to write and
+      # stops, so a channel that was there and is gone never reaches push.sh. `if: always()` on purpose - a
+      # publish that happened has to be described even when an earlier step failed.
+      - name: A channel that was there and is gone is refused before the publish; the rest is only reported
+        if: always()
+        run: python3 scripts/channel_slot_guard.py

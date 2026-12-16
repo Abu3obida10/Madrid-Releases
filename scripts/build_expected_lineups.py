@@ -989,6 +989,12 @@ def sides_shape(row):
 SHAPE_STATES = {'both': 'both', 'confirmed': 'both', 'one_side': 'one_side', 'none': 'none'}
 
 
+def player_has_position(p):
+    """True when this player carries a real x and y. A boolean is not a coordinate."""
+    return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
+            and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+
+
 def restate_states(fixtures):
     """Make every row's `state` and sentence describe what the row carries, not what it carried when it was written.
 
@@ -1000,10 +1006,32 @@ def restate_states(fixtures):
     it has no XI is that the fixture never matched a page. Seven rows in a file of 130, and the counter above them
     read 98 for 99 fixtures that carry both sides.
 
+    Owner 2026-12-16 (parent 19:45 Cairo): "باتشك صلّح الكاتب، ومصلحش البيانات المكتوبة قبل كده... الـrestate يبقى
+    للعلم زي ما هو للحالة." A carried side is copied out of the published file whole, so a `has_field_positions:
+    true` written by the old code travelled with it: the 17:24 run refused on 17 such rows and the published file
+    stood still. The flag is now recomputed from the row's own coordinates on every row, carried or read.
+
     Returns the rows it rewrote, so the run can name them instead of printing a number.
     """
     fixed = []
     for f in fixtures:
+        # the flag first, before the state branches below can `continue` past it
+        for side_name in ('home', 'away'):
+            side = f.get(side_name) or {}
+            starters = side.get('starters') or []
+            if not starters:
+                continue
+            n_pos = sum(1 for p in starters if player_has_position(p))
+            want_flag = n_pos == len(starters)
+            # only a flag that MOVES is a fix worth naming: `players_with_positions` is new, so counting a side
+            # that gains the field and keeps `true` would name 220 sides and bury the 25 that were wrong.
+            if side.get('has_field_positions') != want_flag:
+                fixed.append((f.get('match_key'), '%s field positions' % side_name,
+                              '%s->%s (%d of %d carry x/y)'
+                              % (str(side.get('has_field_positions')).lower(), str(want_flag).lower(),
+                                 n_pos, len(starters))))
+            side['has_field_positions'] = want_flag
+            side['players_with_positions'] = n_pos
         shape = sides_shape(f)
         state = f.get('state')
         want = SHAPE_STATES.get(state)
@@ -1628,8 +1656,8 @@ def main():
             _f.pop('zero_yield', None)
     _restated = restate_states(fixtures)
     if _restated:
-        print('::warning::expected_lineups: %d row(s) had a state or a sentence that did not match what the row '
-              'carries; rewritten from the row: %s'
+        print('::warning::expected_lineups: %d row(s) had a state, a sentence or a positions flag that did not match '
+              'what the row carries; rewritten from the row: %s'
               % (len(_restated), ', '.join('%s %s->%s' % r for r in _restated)))
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]

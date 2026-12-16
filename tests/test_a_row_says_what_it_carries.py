@@ -27,7 +27,10 @@ NO_XI = B.NO_XI_AR
 
 
 def side(n, status='predicted'):
-    return {'status': status, 'starters': [{'name_ar': 'لاعب %d' % i} for i in range(n)]} if n else None
+    # no coordinates, and the flag says so: the helper is honest about what it builds, so a test that cares about the
+    # positions flag sets it itself instead of tripping over the restatement
+    return {'status': status, 'has_field_positions': False, 'players_with_positions': 0,
+            'starters': [{'name_ar': 'لاعب %d' % i} for i in range(n)]} if n else None
 
 
 def row(key, state, home=0, away=0, reason=NO_XI, status='predicted'):
@@ -143,6 +146,33 @@ class TheFieldPositionsFlagIsCounted(unittest.TestCase):
     def test_a_boolean_is_not_a_coordinate(self):
         xi = [{'x': True, 'y': True} for _ in range(11)]
         self.assertEqual(H.field_positions(xi), (0, False))
+
+    def test_a_carried_row_keeps_no_false_flag(self):
+        # owner 19:45 Cairo: a carried side is copied out of the published file whole, so a flag written by the old
+        # code travels with it. The 17:24 run refused on 17 such rows and the published file stood still.
+        f = row('k', 'both', 11, 11, reason=None)
+        for sd in ('home', 'away'):
+            f[sd]['has_field_positions'] = True
+            for p in f[sd]['starters']:
+                p['x'] = None
+                p['y'] = None
+        fixed = B.restate_states([f])
+        self.assertEqual(f['home']['has_field_positions'], False)
+        self.assertEqual(f['home']['players_with_positions'], 0)
+        self.assertEqual(len([x for x in fixed if 'field positions' in x[1]]), 2)
+        self.assertEqual(G.check({'fixtures': [f]}), [])
+
+    def test_a_side_that_really_carries_positions_keeps_its_flag_and_is_not_named(self):
+        f = row('k', 'both', 11, 11, reason=None)
+        for sd in ('home', 'away'):
+            f[sd]['has_field_positions'] = True
+            for i, p in enumerate(f[sd]['starters']):
+                p['x'] = 50
+                p['y'] = i
+        fixed = B.restate_states([f])
+        self.assertEqual(f['home']['has_field_positions'], True)
+        self.assertEqual(f['home']['players_with_positions'], 11)
+        self.assertEqual([x for x in fixed if 'field positions' in x[1]], [])
 
     def test_the_guard_refuses_a_side_that_claims_positions_it_does_not_carry(self):
         f = row('2026-12-20|19:00|ys:101628|ys:102106', 'both', 11, 11, reason=None)

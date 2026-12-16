@@ -119,7 +119,6 @@ jobs:
           # Two changes: the build is kept across the reset and retried as it is, and a re-read that is still needed
           # reads the repo copy on raw.githubusercontent, which does not answer 429.
           KEEP=/tmp/live-build
-          RAW_LANE=https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/live_ticks.json
           mkdir -p "$KEEP"
           for i in 1 2 3 4 5 6; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
@@ -139,7 +138,15 @@ jobs:
                 # spot, and the reset above had just thrown away the stale header the failed read publishes, so the
                 # served file stayed frozen with an old header that still called itself live. The code is kept and
                 # the step still ends on it, but only after the honest header has been committed.
-                python3 scripts/live_from_lane.py --url "$RAW_LANE" || rc=$?
+                # Parent 2026-12-16 13:57: one document, one source. This retry read the repo copy on
+                # raw.githubusercontent while the first attempt read the served lane, so the same document
+                # was read from two places and the second was three and a half hours older: at 12:0x the
+                # repo copy still carried the 08:21 read, and the two 10:00 fixtures it never named fell out
+                # of the scope filter (read_keys empty for them, window passed) and the content guard
+                # refused the commit with missing_rows 2. A retry now reads the document the first attempt
+                # read; the 429 that the repo copy was chosen for is answered by the backoff above and by
+                # the KEEP path, which re-publishes a build made from a read that worked instead of reading.
+                python3 scripts/live_from_lane.py || rc=$?
                 if [ "${rc:-0}" -eq 3 ]; then LANE_RC=3; elif [ "${rc:-0}" -ne 0 ] && [ "${rc:-0}" -ne 2 ]; then exit "$rc"; fi
               fi
             fi

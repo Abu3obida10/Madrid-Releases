@@ -1,0 +1,78 @@
+name: kickoff-queue
+
+# Publishes data/kickoff_reread_queue.json on its own, without passing through the channels gates.
+#
+# Owner 2026-12-15 (parent): the queue is rebuilt in the channels lane and thrown away there. Measured 12:48Z today:
+# data/kickoff_reread_queue.json was 13.3 h old (generated_at 2026-12-14T23:30:04Z, 208 rows) while match_channels.json,
+# the file it is derived from, was 0.2 h old (generated_utc 12:39:33Z, 1,208 matches). The rebuild runs in
+# refresh-channels-30.yml inside step 4 "Channels" - which succeeds - but the queue is only committed in step 8
+# "State, check, commit, push", and that step is SKIPPED because step 7 "Channel id gate" fails (run 49524695831).
+# So every run builds a correct list and drops it. A list that is rebuilt and never published is not a list.
+#
+# This lane owns one file. It reads the committed match_channels.json, rebuilds the queue from it, and commits only
+# data/kickoff_reread_queue.json - so a red gate upstream cannot freeze the list, and this lane cannot touch the feed.
+# The queue records the feed it was built from (`built_from.generated_utc`), so a list built on an old feed says so
+# instead of looking fresh.
+
+on:
+  schedule:
+    # hourly, at :09 - the channels lane enters its group at :00 and :30, and this lane is in its own group
+    - cron: '9 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kickoff-queue
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: The queue's own tests
+        env:
+          PYTHONPATH: scripts
+        run: python3 -m unittest tests.test_kickoff_reread_queue
+
+      - name: Rebuild the queue from the committed feed
+        env:
+          PYTHONPATH: scripts
+        run: python3 scripts/kickoff_reread_queue.py --write
+
+      - name: Commit and push the queue alone
+        run: |
+          set -u
+          if git diff --quiet -- data/kickoff_reread_queue.json; then
+            echo "QUEUE LANE: unchanged since the last run"
+            exit 0
+          fi
+          git config user.name "kickoff-queue"
+          git config user.email "kickoff-queue@users.noreply.github.com"
+          git add -- data/kickoff_reread_queue.json
+          git commit -q -m "kickoff queue: rebuilt from match_channels.json at $(date -u +%H:%M:%SZ)"
+          for i in 1 2 3; do
+            if git push; then
+              echo "QUEUE LANE: published at $(date -u +%H:%M:%SZ)"
+              exit 0
+            fi
+            # a lost push race: rebuild against the branch that won, then try again. The queue is derived, so
+            # regenerating it is cheaper and safer than merging two lists.
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 scripts/kickoff_reread_queue.py --write
+            git add -- data/kickoff_reread_queue.json
+            git commit -q -m "kickoff queue: rebuilt from match_channels.json at $(date -u +%H:%M:%SZ)" || true
+          done
+          echo "::error::QUEUE LANE: could not publish the queue after 3 attempts"
+          exit 1

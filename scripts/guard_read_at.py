@@ -239,10 +239,10 @@ def main(argv=None):
         print(json.dumps(result, indent=1, ensure_ascii=False))
     else:
         if result["count"] is None:
-            print("read_at guard: nothing measured (%d absent, %d derived, %d generated)"
+            print("UNMEASURED read_at guard: nothing measured (%d absent, %d derived, %d generated)"
                   % (len(result["absent"]), len(result["derived_from_files"]), len(result["generated_per_request"])))
         else:
-            print("read_at guard: %d of %d published files carry no read stamp"
+            print("FAIL     read_at guard: %d of %d published files carry no read stamp"
                   % (result["count"], result["checked"]))
             for name in result["missing_read_at"]:
                 print("  no read stamp: %s" % name)

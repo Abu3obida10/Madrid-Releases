@@ -151,11 +151,11 @@ def main(argv=None):
             grew.append((name, was, n))
     fixed = [n for n in accepted if n not in result["counts"]]
     if grew:
-        print("duplicate-name guard: %d name(s) gained a repeat and are not in the baseline:" % len(grew))
+        print("GREW     duplicate-name guard: %d name(s) gained a repeat and are not in the baseline:" % len(grew))
         for name, was, now in grew:
             print("  %s: %d -> %d" % (name, was, now))
         return 1
-    print("duplicate-name guard: ratchet holds - %d accepted, %d new, %d fixed, %d place(s) total"
+    print("OK       duplicate-name guard: ratchet holds - %d accepted, %d new, %d fixed, %d place(s) total"
           % (len(accepted), len(grew), len(fixed), result["total"]))
     for name in fixed:
         print("  fixed, remove it from the baseline: %s" % name)

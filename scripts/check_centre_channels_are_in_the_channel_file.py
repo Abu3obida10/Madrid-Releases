@@ -117,9 +117,9 @@ def main(argv=None):
               % (row.get('match_key'), row.get('competition_ar'), row.get('home_ar'), row.get('away_ar'),
                  ', '.join(names)))
     if bad:
-        print('%d row(s): a channel is published on a row the channel file says has none' % len(bad))
+        print('FAIL     check_centre_channels_are_in_the_channel_file: %d row(s): a channel is published on a row the channel file says has none' % len(bad))
         return 1
-    print('every published channel is in the channel file')
+    print('OK       check_centre_channels_are_in_the_channel_file: every published channel is in the channel file')
     return 0
 
 

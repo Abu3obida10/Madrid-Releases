@@ -197,6 +197,8 @@ def main(argv=None):
     for r in dead:
         print('  dead %s: %s is declared and never read - a leftover flag, not a switch'
               % (r['script'], r['flag']))
+    print(('FAIL     guards_gated_behind_a_flag: %d flag(s) off or dead' % len(off)) if off
+          else 'OK       guards_gated_behind_a_flag: every declared flag is read, and every report mode has an expiry')
     return 1 if off else 0
 
 

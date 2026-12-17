@@ -31,6 +31,9 @@ def main():
         if line == '_note':
             continue
         rc, verdict = gate.run(line, timeout=180)
+        if rc == 0:
+            print('DROPPED | green now | %s' % line)
+            continue
         out[line] = {'rc': rc, 'verdict_message': verdict, 'measured': bool(verdict)}
         was = entry.get('first_message') or '(nothing)'
         flag = 'same' if was == verdict else 'CHANGED'

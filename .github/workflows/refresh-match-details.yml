@@ -83,6 +83,13 @@ jobs:
           : > "$RUNNER_TEMP/job.log"
           echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
+      # Owner 2026-12-17 22:11 EET (parent): this workflow took whatever python ubuntu-latest ships - 3.12 - and never
+      # said so. The same build command completed to the end on a clean clone on 3.10 and wrote match_h2h.json (462
+      # matches) while this lane failed on 3.12, so the version is pinned to the one the build was proved on rather
+      # than left to the image.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
       - uses: actions/cache@v4
         with:
           path: .fg_cache
@@ -152,7 +159,7 @@ jobs:
           # Owner 2026-12-07 (parent): the first attempt built on the checkout from job start, which can be many
           # minutes old by the time this step runs, and every retry then reset to FETCH_HEAD. Start from origin's head
           # so what this run publishes is built on the base it is actually pushing onto.
-          git fetch -q origin main
+          timeout 180 git fetch -q origin main
           git reset -q --hard FETCH_HEAD
           # Owner 2026-12-08 (parent): resolve_365_fixtures.py was written, proved against 153 fixtures, and then
           # run by nothing at all - data/fixture_365_ids.json had not moved since 2026-12-07T15:26Z while 24
@@ -160,7 +167,7 @@ jobs:
           # its output away) and before the build, so the build reads the ids this run just resolved. Its own
           # failure does not take the details build down with it - a source having a bad night is not a reason to
           # publish nothing - but the freshness guard at the end of this run is what makes a silent no-op fail.
-          python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
+          timeout 480 python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --seconds 360 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
           read_phase python3 scripts/fetch_filgoal_pages.py
           # 2026-12-13 (parent): the Egyptian FA's appointment for a match day, the only official pre-match referee
           # for the Egyptian league. It records its own http status - efa.com.eg answers 403 to a plain request from
@@ -231,7 +238,7 @@ jobs:
           # result, so the ERR trap never sees it and the rest of the run continues.
           # `if ! cmd; then rc=$?` would record 0: the `!` inverts the status the `$?` reads. The else branch is
           # where the command's own status survives.
-          if python3 scripts/build_team_results_365.py --out data/team_results_365.json > /tmp/team_results_365.log 2>&1; then
+          if timeout 600 python3 scripts/build_team_results_365.py --out data/team_results_365.json > /tmp/team_results_365.log 2>&1; then
             TEAM_RESULTS_RC=0
           else
             TEAM_RESULTS_RC=$?
@@ -268,7 +275,7 @@ jobs:
             echo "details quarantine: $(find pipeline/orphan_details -type f | wc -l) file(s), not committed:"
             find pipeline/orphan_details -type f -printf '  %f\n' | head -20
           fi
-          python3 scripts/build_match_details_feed.py --write
+          timeout 900 python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-17 (parent): the resolver above runs BEFORE this build, and the build is what creates the
           # pair - a corrected kickoff mints a new key while the document under the old one stays. Resolved once
           # before and once after, a pair the build creates is gone in the same cycle instead of standing until the
@@ -338,7 +345,7 @@ jobs:
             echo "push attempt $i of 5"
             if [ "$i" -gt 1 ]; then
               sleep $((i*3))
-              git fetch -q origin main
+              timeout 180 git fetch -q origin main
               git reset -q --hard FETCH_HEAD
               cp -r /tmp/keep/. .
               # the index and the shards are not kept: they are rebuilt here on this base, so the publisher's
@@ -393,7 +400,7 @@ jobs:
             # stopped only on `state.json` was refused outright, because this lane did not set PUSH_NO_REBASE and
             # that is the branch of push.sh where a state.json-only conflict is finished on the copy this build
             # wrote. Any other conflicted path still sends this loop back to rebuild on the new tip (exit 4).
-            if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_a_match_that_has_not_started_has_no_goals tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason tests.test_team_results_365' bash scripts/push.sh > "$last" 2>&1; then
+            if timeout 900 env PUSH_NO_REBASE=1 PUSH_CMD='timeout 180 git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_a_match_that_has_not_started_has_no_goals tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason tests.test_team_results_365' bash scripts/push.sh > "$last" 2>&1; then
               cat "$last"
               python3 scripts/push_verify.py --files data/filgoal_match_pages.json match_details/index.json state.json
               # Owner 2026-12-08 (parent): publish first, then prove the run did what it exists to do - the run is

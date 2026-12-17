@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T07:49Z#46c23ede#93c80d8f0#a-map-death-names-itself';
-const BUILD_CODE='46c23ede';
+const BUILD='2026-12-17T08:09Z#6465cf8b#e45e4dc05#the-five-minute-cron-does-not-start-the-cycle';
+const BUILD_CODE='6465cf8b';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2276,7 +2276,19 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       __mapFail(st,(st.mapStep&&st.mapStep.n)||'unknown','run',e,null);
       if(st.mapRun) st.mapRun.end='error'; }
     finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1;
-      if(st.mapRun){ if(st.mapRun.end==null) st.mapRun.end='done'; st.mapEnd={state:st.mapRun.end,at:Date.now(),step:st.mapRun.step||null,n:st.mapRun.n,reason:st.mapRun.reason||null}; }
+      /* 2026-12-17 (parent 09:56 Cairo): map_end is the record of where the run ENDED, so it is built before the
+         end_save marker goes up. end_save is bookkeeping for the final write and belongs in map_cut, not here - the
+         old order let it overwrite the step, so map_end said 'end_save' instead of the step the run was really on.
+         The order matters and each line depends on the one above it:
+           1. build mapEnd with the real last step (mapRun.step, else mapLastStep);
+           2. raise end_save, so a death inside the final write is named by map_cut;
+           3. clear the marker, THEN write - the write that persists mapEnd is the same one that persists the cleared
+              marker. Clearing after the write left the marker sitting in storage (measured on the 08:05 run: the run
+              ended done, and /debug still read map_step {n: 'end_save'}), so the next run would have called __mapCut
+              on a run that finished and counted a death that never happened.
+         A death before line 1 leaves no map_end at all, and the next run counts it in map_no_end_n. */
+      if(st.mapRun){ if(st.mapRun.end==null) st.mapRun.end='done'; st.mapEnd={state:st.mapRun.end,at:Date.now(),step:(st.mapRun.step||st.mapLastStep||null),n:st.mapRun.n,reason:st.mapRun.reason||null}; }
+      await __mapStep(this,st,'end_save',Date.now());
       st.mapStep=null;
       try{ await this.save(); }catch(e){} }
   }
@@ -3505,7 +3517,11 @@ async function __xWireTick(env) {
   return await __xWireRound(env, X_WIRE_HANDLES);
 }
 
-export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; const url=new URL(req.url);
+export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; /* 2026-12-17 (parent 10:06 Cairo): the five-minute trigger rides the x wire and may not start the cycle. The
+   scheduled handler started the cycle first and ticked second, so that trigger doubled the cadence for a news
+   wire. The wire tick stays outside this check - it is what the five-minute trigger is for. */
+  const _c=String(ev.cron||'').trim(); const _five=('*'+'/5 * * * *');
+  try{ if(_c!==_five){ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); } }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; const url=new URL(req.url);
     // Owner 2026-12-13: live_news.json is deleted - no reader in the app, and the stored copy still has bytes, so
     // the store would keep serving it. Both /live_news.json and /v1/file/live_news.json answer 404 here, before any
     // rewrite or store read. The KV copy is left where it is: it is a record, not a published file.

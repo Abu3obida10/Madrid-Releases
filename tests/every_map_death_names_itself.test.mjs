@@ -73,12 +73,15 @@ const mapFail = new Function('return ' + block(workerSrc, 'function __mapFail(st
 // 2 + 3. the finally writes the end record and saves it
 const finallyBody = block(workerSrc, 'finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1;')
   .replace(/^finally\{/, '').replace(/\}$/, '');
-const runFinally = new AsyncFunction('st', finallyBody);
+/* the finally now raises the end_save marker through __mapStep before its own write. This stub keeps that marker
+   behaviour (so the ordering is exercised for real) without its storage write, which is not what this case counts. */
+const mapStepStub = async (ctx, st, n, at) => { st.mapStep = { n, at }; st.mapLastStep = n; if (st.mapRun) st.mapRun.step = n; };
+const runFinally = new AsyncFunction('st', '__mapStep', finallyBody);
 
 async function endState(mapRun) {
   const st = { mapRun, mapDoneN: 0, mapStep: { n: 'xwalk', at: 1 } };
-  const fake = { mapBusy: true, saves: 0, async save() { this.saves++; } };
-  await runFinally.call(fake, st);
+  const fake = { mapBusy: true, saves: 0, seen: [], async save() { this.saves++; this.seen.push(st.mapStep ? st.mapStep.n : null); } };
+  await runFinally.call(fake, st, mapStepStub);
   return { st, fake };
 }
 {
@@ -117,7 +120,18 @@ async function endState(mapRun) {
   assert.equal(st.mapNoEndN, 2, 'the open run from before is now the one with no end');
 }
 
-// 5. /debug publishes the end state, the last step and the no-end count
+// 5. the write that persists the end record also persists the cleared marker
+//    measured on the 08:05 run: it ended done, and /debug still read map_step {n: 'end_save'}, because the marker was
+//    cleared after the write instead of before it. The next run would have called __mapCut on a finished run and
+//    counted a death that never happened.
+{
+  const { fake } = await endState({ n: 10, at: 400, end: null, step: 'ar_json 18/12/2026', reason: null });
+  assert.ok(fake.seen.length >= 1, 'the finally writes at least once');
+  assert.equal(fake.seen[fake.seen.length - 1], null,
+    'the last write carries the cleared marker, so storage does not keep end_save and the next run does not read it as a cut; last write saw ' + JSON.stringify(fake.seen));
+}
+
+// 6. /debug publishes the end state, the last step and the no-end count
 {
   assert.match(workerSrc, /map_last_end_state:\(this\.st\.mapEnd&&this\.st\.mapEnd\.state\)\|\|null/, 'the end state is published');
   assert.match(workerSrc, /map_last_step:this\.st\.mapLastStep\|\|null/, 'the last step is published');
@@ -125,4 +139,4 @@ async function endState(mapRun) {
   assert.match(workerSrc, /st\.mapLastStep=n;/, 'the last step survives the marker being cleared');
 }
 
-console.log('every map death names itself: %d cases pass', 5);
+console.log('every map death names itself: %d cases pass', 6);

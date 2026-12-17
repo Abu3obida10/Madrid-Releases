@@ -65,7 +65,17 @@ MAIN = {
     # channels cycle at 04:35Z before it was registered, the third root file to stall the publish that way
     # the combined table and its family-only rows (one run, one pair) were root files MAIN did not know, so
     # make_state put them in the fallback group and wrote no rows for them while a stale shas entry survived
-    "family_only_rows.json": "rows",  # the family-only rows the same run writes; registered with it so they cannot drift
+    "family_only_rows.json": "rows",
+    # 2026-12-17 (parent 10:12 Cairo): the root files this table never knew about, registered by what they carry.
+    # A file with rows names its own biggest list; a file that is a state or a key map names a real key and why,
+    # because registered-with-a-collection and never-registered are a decision and a forgetting.
+    "manifest.json": "state",  # a root list: the list is its own collection, handled in entry()
+    "match_center.slim.json": "matches",  # 880 matches, the slim projection
+    "match_goals.json": "goals",  # 629 goals, keyed by fixture
+    # 2026-12-17 (parent 10:10 Cairo): match_cards.json was published with no row collection registered, so every
+    # branch run of this check exited "no row collection known for match_cards.json" and PR #16 could not go green for
+    # a reason that had nothing to do with its diff. Its cards are the rows.
+    "match_cards.json": "cards",  # the family-only rows the same run writes; registered with it so they cannot drift
 }
 # Files the app does not read and no lane writes: kept in the repo, out of the state manifest
 # (parent 2026-12-06 00:56Z: "امسحها من state.json بس متحذفش الملفات"). They are the old generation's
@@ -176,6 +186,17 @@ def entry(name, prev):
     raw = open(p, "rb").read()
     d = json.loads(raw)
     key = MAIN.get(name)
+    if isinstance(d, list):
+        # 2026-12-17 (parent 10:14 Cairo): a root file that IS a list carries its rows at the top level, so the list
+        # is its own collection and its length is the row count. This is a case declared in the code, not an exception
+        # in the table: a file handled here is understood, and a file nobody registered is forgotten.
+        old = prev.get(name, {})
+        sha = content_sha(raw, d)
+        stamp = old.get("updated_at") if old.get("sha256") == sha else None
+        if stamp is None:
+            import datetime
+            stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"sha256": sha, "updated_at": stamp, "rows": len(d), "group": "main", "lane": lane_of(name)}
     if key == "cycle_at":
         # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
         return {"sha256": content_sha(raw, d), "updated_at": d.get("cycle_at"), "rows": 1,

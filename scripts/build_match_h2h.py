@@ -624,6 +624,16 @@ def main():
     # the file's own counts block.
     meetings_before = sum(1 for v in old.get('fixtures') or [] if v.get('matches'))
     kept = {v['match_key']: v for v in old.get('fixtures') or [] if v.get('match_key')}
+    # 2026-12-17 (parent 10:22 Cairo): a marker written when the owner had banned a host is not carried forward. The
+    # rows above are the previous document's, and re-writing them re-published 226 bans the owner retired on
+    # 2026-12-11 - measured: a one-shot unblock at 08:24Z was overwritten by the 08:32Z rebuild. The rule lives in one
+    # function, shared with the pass that cleans a file in place, so the two cannot disagree about what a retired ban
+    # is.
+    import unblock_the_values_a_retired_policy_marked as _unblock
+    _n, _hosts = _unblock.unblock({'fixtures': list(kept.values())})
+    if _n:
+        print('retired ban: %d carried row(s) unblocked (%s)'
+              % (_n, ', '.join('%s %d' % (h, c) for h, c in sorted(_hosts.items()))))
     # 2026-12-08 (parent 07:16 EET): the file was keyed two ways - 169 of 212 fixtures by team name, while the
     # centre and match_stats use date|HH:MM|ys:<home>|ys:<away>. 1,546 meetings sat behind keys no consumer builds.
     # Every join below is on an id; nothing here matches names.

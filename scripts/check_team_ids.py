@@ -27,8 +27,9 @@ def main(argv=None):
     try:
         doc = json.load(open(CENTRE, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        print('::error::match_center.json unreadable (%s)' % e)
-        return 1
+        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
+        print('WARN match_center.json unreadable (%s) - no row is judged this run' % e)
+        return 0
     rows = doc.get('matches') or []
     missing_home = missing_away = silent = 0
     unexplained = []

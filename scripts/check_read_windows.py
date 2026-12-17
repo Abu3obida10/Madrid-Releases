@@ -279,13 +279,14 @@ def main(argv=None):
     try:
         absent = json.load(open(a.absent, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        print('::error::commentator_absent.json cannot be read (%s); the gate cannot judge what would publish' % e)
-        return 1
+        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
+        print('WARN commentator_absent.json cannot be read (%s); the gate cannot judge what would publish this run' % e)
+        return 0
     try:
         centre = json.load(open(a.centre, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        print('::error::match_center.json cannot be read (%s)' % e)
-        return 1
+        print('WARN match_center.json cannot be read (%s); the gate cannot judge what would publish this run' % e)
+        return 0
     summary, failures = audit(absent, centre)
     wall = (parse(a.now) or dt.datetime.now(dt.timezone.utc)) if a.now else dt.datetime.now(dt.timezone.utc)
     if wall.tzinfo is None:

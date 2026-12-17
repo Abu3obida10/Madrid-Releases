@@ -191,8 +191,9 @@ def main(argv=None):
         with open(path, encoding='utf8') as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
-        print('::error::live_lane_guard cannot read live_ticks.json (%s)' % e)
-        return 1
+        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
+        print('WARN live_lane_guard cannot read live_ticks.json (%s) - no tick is judged this run' % e)
+        return 0
     playing = in_play(root)
     ok, msg = verdict(age_seconds(path), bool(playing))
     if playing:

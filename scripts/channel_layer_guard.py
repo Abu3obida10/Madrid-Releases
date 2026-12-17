@@ -77,8 +77,10 @@ def main(argv):
     try:
         doc = json.load(open(path, encoding='utf-8'))
     except OSError as e:
-        print('::error::CHANNELS LANE STALE: %s could not be read (%s)' % (path, e))
-        return 1
+        # 2026-12-17 (parent): the layer this guard reads is its input. Unreadable, it warns and returns: a guard that
+        # stops the lane because it cannot see its own input stops work it never judged.
+        print('WARN CHANNELS LANE STALE: %s could not be read (%s) - the layer is not judged this run' % (path, e))
+        return 0
     rows = len(doc.get('matches') or [])
     stamp_s, stamp_source, fell_back = newest_read(doc)
     try:

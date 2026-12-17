@@ -29,8 +29,13 @@ FULL_SWEEP = os.path.join(WORKFLOWS, 'served-vs-committed-full.yml')
 
 # A run of the worker lane, and a day of it (48 runs at */30). The lane cost ~270 requests every three minutes on the
 # push lane; these are what it may grow back to without anyone noticing.
-RUN_CEILING = 130
-DAY_CEILING = 6500
+# 2026-12-17 (parent): three guards that name the worker were running on every push with no budget line, so the
+# number below was measured without them. Declared (11 + 2 + 1 requests), one run is 141 and a day of 48 is 6,768 -
+# over both ceilings as they stood. The ceilings move to 145 and 7,000 because the guards were ALREADY spending those
+# requests, on a lane that runs ~279 times a day instead of 48: 14 requests x 279 is ~3,900 a day in the push lane
+# against 14 x 48 = 672 here. The raise is written down with its measurement rather than absorbed silently.
+RUN_CEILING = 145
+DAY_CEILING = 7000
 
 # Top-level paths that are code: a change here is what the push lane is for.
 CODE_TOP = {'.github', 'scripts', 'tests', 'worker', 'tools'}
@@ -76,6 +81,14 @@ def worker_budget():
                                  'and cost the worker nothing'),
         'feed_freshness_guard.py': (1, 'one /v1/file/match_details/index.json read at the default --target; '
                                        '--target all would be two, and the lanes run the default'),
+        # 2026-12-17 (parent): three guards named the worker and ran on every push without a budget line, so the lane
+        # that spends the budget could not price them. Counted from the code, not estimated.
+        'guard_read_at.py': (11, 'one request per name in PUBLISHED: 13 names, minus match_satellite_verified.json '
+                                 '(built from other files, never fetched) and live_ticks.json (generated per request, '
+                                 'no file on disk)'),
+        'check_a_live_row_shows_the_tick.py': (2, '/match_center.json and /live_ticks.json'),
+        'check_a_live_row_is_read_within_120s.py': (1, 'one /live_ticks.json read at the default target; --ticks '
+                                                       'reads a local file and costs nothing'),
     }
 
 

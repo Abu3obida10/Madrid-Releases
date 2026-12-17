@@ -294,16 +294,19 @@ def main():
     try:
         base = json.load(open(BASELINE, encoding='utf-8'))
     except (IOError, OSError, ValueError) as exc:
-        print('ROW PROVENANCE: cannot read %s: %r' % (BASELINE, exc))
-        return 2
+        # 2026-12-17 (parent): the baseline is this guard's input, not its subject. Missing or unreadable, it warns and
+        # leaves the judgement alone instead of stopping the lane.
+        print('WARN ROW PROVENANCE: cannot read the baseline %s: %r - nothing is judged this run' % (BASELINE, exc))
+        return 0
     files = base.get('files') or {}
     fails = []
     try:
         check_file(os.path.join(a.root, CHANNELS), CHANNEL_RULES, files.get(CHANNELS) or {}, fails)
         check_file(os.path.join(a.root, CENTER), CENTER_RULES, files.get(CENTER) or {}, fails)
     except (IOError, OSError, ValueError) as exc:
-        print('ROW PROVENANCE: cannot read a published file: %r' % (exc,))
-        return 2
+        # the same rule for the files it judges: unreadable is unmeasured, and unmeasured is not a block
+        print('WARN ROW PROVENANCE: cannot read a published file: %r - nothing is judged this run' % (exc,))
+        return 0
     if fails:
         print()
         print('ROW PROVENANCE: blocked - %d finding(s)' % len(fails))

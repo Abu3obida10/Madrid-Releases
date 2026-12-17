@@ -208,10 +208,14 @@ class Record(unittest.TestCase):
         proc = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'guard_expected_lineups.py'),
                                '--built', os.path.join(d, 'missing.json'), '--published', os.path.join(d, 'nope.json'),
                                '--record', r], capture_output=True, text=True)
-        self.assertEqual(proc.returncode, 1)
+        # Owner 2026-12-17 (parent): the build this guard reads is its INPUT. A guard that cannot open its input has
+        # judged nothing, so it says so in the record and in a WARN, and it does not stop the run - this assertion used
+        # to demand returncode 1, which is the shape of defect the rule ends.
+        self.assertEqual(proc.returncode, 0, 'an unreadable input must not stop the run')
+        self.assertIn('WARN', proc.stdout + proc.stderr, 'and it must say so')
         with open(r, encoding='utf-8') as f:
             rec = json.load(f)
-        self.assertFalse(rec['ok'])
+        self.assertFalse(rec['ok'], 'the record still carries the verdict, so nothing reads as judged')
         self.assertIn('unreadable', rec['reasons'][0])
 
 

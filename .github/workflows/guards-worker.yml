@@ -47,6 +47,11 @@ jobs:
         scripts/check_served.py
         scripts/publish_integrity.py --no-write
         scripts/check_served_matches_committed.py
+        # 2026-12-17 (parent): these three named the worker and ran on every push, which is the lane that spends
+        # the budget it protects. They moved here, and each declares its cost in tests/test_worker_request_budget.py.
+        scripts/guard_read_at.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
+        scripts/check_a_live_row_shows_the_tick.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
+        scripts/check_a_live_row_is_read_within_120s.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
         # Reads the repo checkout only: no worker request, so it needs no budget line above. See the note at the top
         # of this file for why it sits in this lane and not in the push lane.
         scripts/identity_guard.py

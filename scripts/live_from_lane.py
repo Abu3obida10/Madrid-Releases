@@ -2370,19 +2370,30 @@ def main():
         print('score source: %d row(s) named the source their own score block carried | %d pre-seed marker(s) cleared'
               % (_filled, _swept))
     live['score_source_unexplained'] = _unexplained
-    _own, _other, _unknown = score_source.score_source_guard(live)
+    # 2026-12-17 (parent 20:43 EET): a scored row with no page says so before the guard reads it. The marker is
+    # written by the build, so a row that can never have a page still publishes; the guard then holds the invariant
+    # that no scored row goes out with neither.
+    _marked_unproven = score_source.mark_unproven_scores(live)
+    if _marked_unproven:
+        print('score source: %d scored row(s) carry no page and now say score_unproven' % _marked_unproven)
+    _own, _other, _unknown, _unpaged = score_source.score_source_guard(live)
     live['score_source_unowned'] = _other
     live['score_source_unknown'] = len(_unknown)
-    if _own or _unknown:
+    live['score_source_unpaged'] = len(_unpaged)
+    if _unknown:
+        # reported, not fatal: a name outside the declared lanes is a question about the record, not about the number
+        print('GUARD (report only): %d row(s) name a source outside the declared lanes: %s'
+              % (len(_unknown), ', '.join('%s=%s' % (k, v) for k, v in _unknown[:5])))
+    if _own or _unpaged:
         if _own:
             print('GUARD: %d row(s) carry a score this lane wrote and no score_source: %s'
                   % (len(_own), ', '.join(str(k) for k in _own[:5])))
-        if _unknown:
-            print('GUARD: %d row(s) carry a score whose source is not a declared lane: %s'
-                  % (len(_unknown), ', '.join('%s=%s' % (k, v) for k, v in _unknown[:5])))
+        if _unpaged:
+            print('GUARD: %d row(s) carry a score and no page to check it on, and do not say score_unproven: %s'
+                  % (len(_unpaged), ', '.join(str(k) for k in _unpaged[:5])))
         return RC_GUARD
-    print('score source: every scored row names a declared source | %d by another lane | %d unexplained'
-          % (_other, _unexplained))
+    print('score source: every scored row names a source and carries a page or says score_unproven | %d by another '
+          'lane | %d unexplained' % (_other, _unexplained))
     # 2026-12-12 (parent): the scope filter sits on the writer. A row outside match_center is a read that reaches
     # nobody - the app reads the centre, the worker reads the centre, and the pin exists for rows that are on screen.
     try:

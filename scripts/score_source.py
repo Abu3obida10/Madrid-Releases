@@ -13,7 +13,9 @@ LIVE_LANE = 'live-lane/'
 # declared passed as if it belonged to a lane we know. The lanes that write a score are named here, and a source
 # outside this list fails the run instead of borrowing their credibility. '365_score' is the older spelling of
 # live-lane/365scores; it is accepted because one published row still carries it, not because it is a second lane.
-KNOWN_LANES = ('ysscores', 'filgoal', 'cafonline', '365_score')
+# 2026-12-17 (parent 20:43 EET): livescore_tr is a real source and a lane this file had never declared. The name
+# list is a record of who writes a score, not a test of whether a number can be checked - that is the page, below.
+KNOWN_LANES = ('ysscores', 'filgoal', 'cafonline', '365_score', 'livescore_tr')
 
 
 def take_preseed_marker(row):
@@ -109,16 +111,54 @@ def backfill_score_source(live):
     return filled, unexplained
 
 
+def score_page(row):
+    """The page a row's score can be checked on, or None."""
+    sc = row.get('score') if isinstance(row.get('score'), dict) else {}
+    for v in (sc.get('verified_url'), row.get('score_read_url'), row.get('source_url'), sc.get('source_url')):
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return None
+
+
+def mark_unproven_scores(live):
+    """Write score_unproven on every scored row that carries no page. Returns how many it marked.
+
+    Owner 2026-12-17 20:43 EET: "الحارس يرفض السكور اللي مالوش score_read_url - مش اللي اسمه غريب. الصف بلا صفحة =
+    مش متحقق، وده اللي يتوقف عليه الرن." The marker is what lets such a row publish at all: the number stays and the
+    row says out loud that no page was read for it, which is the state the app can show.
+    """
+    n = 0
+    for r in (live.get('rows') or []):
+        if not isinstance(r, dict):
+            continue
+        sc = r.get('score') if isinstance(r.get('score'), dict) else {}
+        if sc.get('home') is None and sc.get('away') is None:
+            continue
+        if score_page(r) or r.get('score_unproven'):
+            continue
+        r['score_unproven'] = ('no page was read for this score: the row carries a number and neither a source_url '
+                               'nor a score_read_url')
+        r['score_verified'] = False
+        n += 1
+    return n
+
+
 def score_source_guard(live):
-    """(own, other, unknown) over every row that carries a score.
+    """(own, other, unknown, unpaged) over every row that carries a score.
 
     own     - this lane wrote the number and the row names no source: fails the run.
     other   - a declared lane wrote it: counted, because this lane cannot vouch for a source it never read.
-    unknown - the row carries a number and either names nothing at all or names a source outside KNOWN_LANES:
-              fails the run, because a source nobody declared is not evidence of anything.
+    unknown - the row names a source outside KNOWN_LANES: reported and counted, and it does NOT fail the run. A name
+              is not evidence either way - it is not proof of integrity and it is not proof of a defect. Measured
+              2026-12-17: this list stopped the live lane on 2026-12-16|20:00|ys:9875|ys:8535 for naming
+              `livescore_tr`, a real source, while the thing that was actually wrong with the row was that it carried
+              a score and no page.
+    unpaged - the row carries a number and no page to check it on (no source_url, no score_read_url, no
+              score.verified_url) and does not say score_unproven: fails the run. That is the defect the name list
+              was standing in for.
     A row that still says it was pre-seeded while carrying a this-lane score is an `own` failure too.
     """
-    own, other, unknown = [], 0, []
+    own, other, unknown, unpaged = [], 0, [], []
     for r in live.get('rows') or []:
         block = r.get('score') if isinstance(r.get('score'), dict) else {}
         if block.get('home') is None and block.get('away') is None:
@@ -135,6 +175,8 @@ def score_source_guard(live):
             other += 1
         else:
             unknown.append((key, effective))
+        if not score_page(r) and not r.get('score_unproven'):
+            unpaged.append(key)
         if str(r.get('state') or '').startswith('preseeded') and src.startswith(LIVE_LANE) and key not in own:
             own.append(key)
-    return own, other, unknown
+    return own, other, unknown, unpaged

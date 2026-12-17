@@ -23,6 +23,7 @@ usage:
   guard_a_lane_health_is_not_older_than_twice_its_cron.py --now 2026-12-15T01:45:00Z   # freeze the clock
   guard_a_lane_health_is_not_older_than_twice_its_cron.py --root . --json
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import datetime as dt
 import glob
@@ -152,6 +153,9 @@ def audit(now, root=None, workflows=None):
         try:
             doc = json.load(open(path, encoding='utf-8'))
         except (OSError, ValueError) as e:
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN lane_health_age_guard: an input could not be read; nothing measured here, and the run continues")
             row['why'] = 'the health file cannot be read: %s' % e
             failures.append(row)
             rows.append(row)

@@ -27,6 +27,7 @@ Exit 1 when anything is DEFECT - two spellings of one id and no decision written
 it. UNAPPLIED is printed and counted but does not fail the run: it is a decision that exists and a builder that has
 not applied it, which is work someone owns, not a reason to stop a build. Read-only.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import json
 import os
 import sys
@@ -43,6 +44,9 @@ def _load(name, root=None):
         with open(path, encoding='utf-8') as fh:
             return json.load(fh)
     except (OSError, ValueError):
+        if path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(path)
+            print("WARN name_spelling_guard: an input could not be read; nothing measured here, and the run continues")
         return None
 
 

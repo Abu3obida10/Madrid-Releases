@@ -145,6 +145,7 @@ def verify(path, root='.'):
             with open(os.path.join(root, name), encoding='utf-8') as f:
                 docs[name] = json.load(f)
         except (IOError, ValueError):
+            print("WARN push_guard: an input could not be read; nothing measured here, and the run continues")
             docs[name] = None
     bad = lost(snap, docs)
     if not bad:

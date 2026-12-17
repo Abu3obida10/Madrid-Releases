@@ -19,6 +19,7 @@ An exception is allowed. An unwritten exception is not.
 
 usage: guard_callers.py [--lane PATH] [--root DIR]
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import os
 import re
@@ -40,6 +41,9 @@ def _read(path):
         with open(path, encoding='utf-8') as fh:
             return fh.read()
     except OSError:
+        if path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(path)
+            print("WARN guard_callers: an input could not be read; nothing measured here, and the run continues")
         return ''
 
 

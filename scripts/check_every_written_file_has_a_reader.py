@@ -23,6 +23,7 @@ Usage:
   check_every_written_file_has_a_reader.py --json       one JSON object
   check_every_written_file_has_a_reader.py --enforce    exit 1 when a published file has no reader anywhere
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import ast
 import json
@@ -73,6 +74,9 @@ def scan(path):
         with open(path, encoding='utf-8') as fh:
             tree = ast.parse(fh.read())
     except (OSError, SyntaxError):
+        if path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(path)
+            print("WARN check_every_written_file_has_a_reader: an input could not be read; nothing measured here, and the run continues")
         return set(), set()
     # a path built once and used later: `p = os.path.join(ROOT, 'x.json')` then `save_feed(p)`
     bound = {}
@@ -198,6 +202,7 @@ def app_readers():
         with open(APP_READERS, encoding='utf-8') as fh:
             return json.load(fh) or {}
     except (OSError, ValueError):
+        print("WARN check_every_written_file_has_a_reader: an input could not be read; nothing measured here, and the run continues")
         return {}
 
 
@@ -217,6 +222,7 @@ def workflow_mentions():
             with open(os.path.join(wf, name), encoding='utf-8') as fh:
                 text = fh.read()
         except OSError:
+            print("WARN check_every_written_file_has_a_reader: an input could not be read; nothing measured here, and the run continues")
             continue
         for base in set(__import__('re').findall(r'([a-z0-9_]+(?:/[a-z0-9_]+)?\.json)', text)):
             out.setdefault(os.path.basename(base), set()).add(name)

@@ -57,6 +57,7 @@ def main(argv=None):
         try:
             doc = json.load(open(p, encoding='utf-8'))
         except (OSError, ValueError) as e:
+            print("WARN check_generated_utc: an input could not be read; nothing measured here, and the run continues")
             bad_shape.append('%s (%s)' % (name, e))
             continue
         value = doc.get('generated_utc') if isinstance(doc, dict) else None

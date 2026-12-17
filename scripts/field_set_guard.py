@@ -198,6 +198,7 @@ def main(argv=None):
             with open(a.previous_report, encoding='utf-8') as fh:
                 standing = set(json.load(fh).get('emptier') or [])
         except (OSError, ValueError):
+            print("WARN field_set_guard: an input could not be read; nothing measured here, and the run continues")
             standing = set()
     lost = compare(prev, cur, strict=a.strict, standing=standing)
     if a.report:

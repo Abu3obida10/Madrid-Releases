@@ -16,6 +16,7 @@ a name in it that no longer exists in the code fails too.
 about a stopped MATCH. That is why the rule is "called", not "raises": a name that reads like a refusal and is
 called is fine, and the registry is where the ones that really stop the build are written down.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import os
 import re
@@ -41,6 +42,9 @@ def _lines(path):
         with open(path, encoding='utf-8') as f:
             return f.read().splitlines()
     except OSError:
+        if path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(path)
+            print("WARN check_a_refusal_is_called: an input could not be read; nothing measured here, and the run continues")
         return []
 
 

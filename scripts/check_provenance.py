@@ -269,6 +269,7 @@ def main():
     try:
         prov = json.load(open(path))
     except Exception as exc:
+        print("WARN check_provenance: an input could not be read; nothing measured here, and the run continues")
         return fail("provenance.json will not parse: %r" % (exc,))
 
     def pick(*names):

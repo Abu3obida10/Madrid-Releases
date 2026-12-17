@@ -18,6 +18,7 @@ Both phases run after the screens are done, because cutting the network and
 restarting the app ends the run's ability to open screens the normal way.
 """
 
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import glob
 import json
 import os
@@ -160,6 +161,9 @@ def minute_phase(M, lines):
                 walk(json.load(open(fp)), fp)
                 files += 1
             except Exception:
+                if fp not in _WARNED_MISSING_INPUT:
+                    _WARNED_MISSING_INPUT.add(fp)
+                    print("WARN extra_checks: an input could not be read; nothing measured here, and the run continues")
                 continue
 
     lines.append("## هدف من غير دقيقة")

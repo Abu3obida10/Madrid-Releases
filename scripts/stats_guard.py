@@ -60,6 +60,7 @@ def main(argv):
     try:
         centre = json.load(open(os.path.join(root, 'match_center.json'), encoding='utf-8'))
     except Exception:
+        print("WARN stats_guard: an input could not be read; nothing measured here, and the run continues")
         centre = None
 
     problems = []
@@ -160,6 +161,7 @@ def main(argv):
             dropped = json.load(open(os.path.join(root, 'data', 'scope_dropped.json'), encoding='utf-8'))
             fenced_keys = {r.get('match_key') for r in (dropped.get('rows') or []) if r.get('match_key')}
         except Exception:
+            print("WARN stats_guard: an input could not be read; nothing measured here, and the run continues")
             fenced_keys = set()
         for k in no_centre:
             (fenced if k in fenced_keys else unexplained).append(k)

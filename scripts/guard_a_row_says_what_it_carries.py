@@ -108,6 +108,7 @@ def main(argv=None):
         with open(args.file, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as e:
+        print("WARN guard_a_row_says_what_it_carries: an input could not be read; nothing measured here, and the run continues")
         print('::warning::row_says_what_it_carries: cannot read %s (%s)' % (args.file, e))
         return 0
     bad = check(doc)

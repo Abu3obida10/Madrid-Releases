@@ -56,6 +56,7 @@ def references(path):
         with open(path, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError):
+        print("WARN served_refs_guard: an input could not be read; nothing measured here, and the run continues")
         return set()
     found = set()
 

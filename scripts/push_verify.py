@@ -29,6 +29,7 @@ def tree_sha(path):
         with open(path, "rb") as fh:
             return hashlib.sha256(fh.read()).hexdigest()
     except OSError:
+        print("WARN push_verify: an input could not be read; nothing measured here, and the run continues")
         return None
 
 

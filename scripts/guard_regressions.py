@@ -162,6 +162,7 @@ def main():
             with open(p, encoding="utf-8") as f:
                 loc = json.load(f)
         except Exception:
+            print("WARN guard_regressions: an input could not be read; nothing measured here, and the run continues")
             continue
         ref = live_json(p)
         if not isinstance(loc, dict) or not isinstance(ref, dict):

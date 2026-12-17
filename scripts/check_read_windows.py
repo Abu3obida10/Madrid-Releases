@@ -204,6 +204,7 @@ def load_record(path):
     try:
         return json.load(open(path, encoding='utf-8'))
     except (OSError, ValueError):
+        print("WARN check_read_windows: an input could not be read; nothing measured here, and the run continues")
         return {}
 
 
@@ -231,6 +232,7 @@ def record_run(path, summary, now):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
     except OSError as e:
+        print("WARN check_read_windows: an input could not be read; nothing measured here, and the run continues")
         print('::warning::could not write %s (%s); the count is printed but not recorded' % (path, e))
     return doc
 
@@ -252,6 +254,7 @@ def record_health(path, summary, reference, now):
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
     except OSError as e:
+        print("WARN check_read_windows: an input could not be read; nothing measured here, and the run continues")
         print('::warning::could not write %s (%s)' % (path, e))
 
 
@@ -328,6 +331,7 @@ def main(argv=None):
                 with open(a.reads_record, 'w', encoding='utf-8') as f:
                     json.dump(doc, f, ensure_ascii=False, indent=1)
             except OSError as e:
+                print("WARN check_read_windows: an input could not be read; nothing measured here, and the run continues")
                 print('::warning::could not record the drop in %s (%s)' % (a.reads_record, e))
         return 0
     if a.warn_over is not None and (failures or cur > a.warn_over):

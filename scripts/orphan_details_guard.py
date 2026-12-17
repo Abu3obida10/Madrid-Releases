@@ -40,6 +40,7 @@ def index_rows_without_file(root):
         with open(os.path.join(root, R.INDEX), encoding='utf-8') as fh:
             idx = json.load(fh)
     except (OSError, ValueError):
+        print("WARN orphan_details_guard: an input could not be read; nothing measured here, and the run continues")
         return None
     reasons = ((idx.get('not_indexed') or {}).get('reasons') or {})
     return len(reasons.get('row_without_file') or [])

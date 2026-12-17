@@ -10,6 +10,7 @@ and does not judge a step that has no record. Measured that day: `data/lane_step
 on an empty list, because `glob` over a missing directory is empty and the loop never ran. Nothing recorded is the
 defect this file exists to catch, so it now fails loudly and names the directory.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import datetime
 import glob
 import json
@@ -91,6 +92,9 @@ def staleness(directory=None, now=None, not_after=None):
             with open(path, encoding='utf-8') as fh:
                 doc = json.load(fh)
         except (OSError, ValueError):
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN check_lane_steps: an input could not be read; nothing measured here, and the run continues")
             continue
         when = _when(doc.get('ran_at') or doc.get('last_run_at'))
         if when is None:
@@ -129,6 +133,7 @@ def file_staleness(path=None, now=None):
         with open(path, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as e:
+        print("WARN check_lane_steps: an input could not be read; nothing measured here, and the run continues")
         return {'hours': None, 'stamp': None, 'error': str(e)}
     stamp = None
     for key in ('updated_at', 'updated', 'generated_at', 'built_at'):
@@ -155,6 +160,9 @@ def failures(directory=None):
             with open(path, encoding='utf-8') as fh:
                 doc = json.load(fh)
         except (OSError, ValueError) as e:
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN check_lane_steps: an input could not be read; nothing measured here, and the run continues")
             bad.append((os.path.basename(path), 'unreadable (%s)' % e, []))
             continue
         # A JSON file in this directory that is not a step record is not a step that passed: it is something else

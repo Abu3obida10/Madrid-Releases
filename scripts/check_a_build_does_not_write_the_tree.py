@@ -22,6 +22,7 @@ Usage:
   check_a_build_does_not_write_the_tree.py --enforce    exit 1 on any finding
   check_a_build_does_not_write_the_tree.py --json       the same findings as one JSON object on stdout
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import ast
 import json
@@ -97,6 +98,9 @@ def chain():
                 source = fh.read()
             tree = ast.parse(source)
         except (OSError, SyntaxError):
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN check_a_build_does_not_write_the_tree: an input could not be read; nothing measured here, and the run continues")
             continue
         for ref in referenced_scripts(source):
             if os.path.exists(os.path.join(SCRIPTS, ref)):
@@ -173,6 +177,9 @@ def findings(names):
             with open(path, encoding='utf-8') as fh:
                 source = fh.read()
         except OSError:
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN check_a_build_does_not_write_the_tree: an input could not be read; nothing measured here, and the run continues")
             continue
         for method, target in writes(source):
             if outside_tree(target):

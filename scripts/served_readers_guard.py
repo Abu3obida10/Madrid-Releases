@@ -23,6 +23,7 @@ Verdicts:
 
 usage: served_readers_guard.py [--repo-dir DIR] [--evidence PATH] [--manifest PATH]
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import json
 import os
@@ -43,6 +44,9 @@ def workflow_text(repo_dir, rel):
         with open(path, encoding='utf-8') as f:
             return f.read()
     except OSError:
+        if path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(path)
+            print("WARN served_readers_guard: an input could not be read; nothing measured here, and the run continues")
         return None
 
 

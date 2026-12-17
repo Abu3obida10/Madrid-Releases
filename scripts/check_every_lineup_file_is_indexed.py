@@ -20,6 +20,7 @@ Usage:
   check_every_lineup_file_is_indexed.py --json      one JSON object
   check_every_lineup_file_is_indexed.py --enforce   exit 1 when a shard has no entry
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import json
 import os
@@ -47,6 +48,9 @@ def measure():
         with open(index_path, encoding='utf-8') as fh:
             idx = json.load(fh) or {}
     except (OSError, ValueError):
+        if index_path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(index_path)
+            print("WARN check_every_lineup_file_is_indexed: an input could not be read; nothing measured here, and the run continues")
         idx = {}
     entries = idx.get('matches') or {}
     try:
@@ -68,6 +72,9 @@ def measure():
             with open(os.path.join(ROOT, rel), encoding='utf-8') as fh:
                 doc = json.load(fh)
         except (OSError, ValueError):
+            if os.path.join(ROOT, rel) not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(os.path.join(ROOT, rel))
+                print("WARN check_every_lineup_file_is_indexed: an input could not be read; nothing measured here, and the run continues")
             continue
         if str(doc.get('match_key')) == str(key):
             verified += 1
@@ -82,6 +89,9 @@ def measure():
         with open(os.path.join(ROOT, 'data', 'lineup_shards_out_of_scope.json'), encoding='utf-8') as fh:
             _skip = {str(e.get('file')) for e in (json.load(fh).get('shards') or []) if isinstance(e, dict)}
     except (OSError, ValueError):
+        if os.path.join(ROOT, 'data', 'lineup_shards_out_of_scope.json') not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(os.path.join(ROOT, 'data', 'lineup_shards_out_of_scope.json'))
+            print("WARN check_every_lineup_file_is_indexed: an input could not be read; nothing measured here, and the run continues")
         _skip = set()
     # Owner 2026-12-13 (parent): a shard the pipeline itself replaced is an explained absence, not an unread file.
     # Measured that night: 257 shards on disk were named by no entry, and every one of them was a second copy of a
@@ -99,6 +109,9 @@ def measure():
             with open(os.path.join(ROOT, rel), encoding='utf-8') as fh:
                 _doc = json.load(fh) or {}
         except (OSError, ValueError):
+            if os.path.join(ROOT, rel) not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(os.path.join(ROOT, rel))
+                print("WARN check_every_lineup_file_is_indexed: an input could not be read; nothing measured here, and the run continues")
             _doc = {}
         (superseded if _doc.get('superseded_by') else unexplained).append(rel)
     return {

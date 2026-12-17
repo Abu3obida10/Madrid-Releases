@@ -15,6 +15,7 @@ lane, never by the check itself: a guard that writes is a build step with a verd
 A guard this machine cannot measure (no GITHUB_TOKEN, so no run history) is recorded as measured=false and is
 reported as UNMEASURED. It never counts as a new red and never counts as green.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import json
 import os
@@ -32,6 +33,7 @@ def guards_from_lane(path):
     try:
         text = open(path, encoding='utf-8').read()
     except OSError:
+        print("WARN guard_set_gate: an input could not be read; nothing measured here, and the run continues")
         return []
     m = re.search(r'GUARDS: \|\n(.*?)(?:\n\s*SKIP:|\Z)', text, re.S)
     if not m:
@@ -68,6 +70,9 @@ def load(path):
         with open(path, encoding='utf-8') as f:
             return json.load(f)
     except (OSError, ValueError):
+        if path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(path)
+            print("WARN guard_set_gate: an input could not be read; nothing measured here, and the run continues")
         return {}
 
 

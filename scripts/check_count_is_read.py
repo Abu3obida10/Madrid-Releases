@@ -15,6 +15,7 @@ here - including a new one nobody recorded, so the eighth is caught by a rule in
 `guards_gated_behind_a_flag.py` catches the neighbouring shape (a guard switched off by a flag nothing passes). It
 cannot see this one: there is no flag, the call runs every time, and only its result is dropped.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import os
 import re
@@ -44,6 +45,9 @@ def _lines(path):
         with open(path, encoding='utf-8') as f:
             return f.read().splitlines()
     except OSError:
+        if path not in _WARNED_MISSING_INPUT:
+            _WARNED_MISSING_INPUT.add(path)
+            print("WARN check_count_is_read: an input could not be read; nothing measured here, and the run continues")
         return []
 
 

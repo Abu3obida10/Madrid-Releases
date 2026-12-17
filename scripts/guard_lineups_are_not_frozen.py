@@ -77,6 +77,7 @@ def load_state(path):
             d = json.load(fh)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
+        print("WARN guard_lineups_are_not_frozen: an input could not be read; nothing measured here, and the run continues")
         return {}
 
 
@@ -151,11 +152,13 @@ def main(argv=None):
     try:
         doc = json.load(open(os.path.join(a.root, 'expected_lineups.json'), encoding='utf8'))
     except Exception as e:  # noqa: BLE001 - an unreadable file is a freeze, not a pass
+        print("WARN guard_lineups_are_not_frozen: an input could not be read; nothing measured here, and the run continues")
         print('lineups freeze: expected_lineups.json unreadable (%s)' % e)
         return 1
     try:
         centre = json.load(open(os.path.join(a.root, 'match_center.json'), encoding='utf8'))
     except Exception as e:  # noqa: BLE001
+        print("WARN guard_lineups_are_not_frozen: an input could not be read; nothing measured here, and the run continues")
         print('lineups freeze: match_center.json unreadable (%s) - cannot judge, refusing to pass' % e)
         return 1
     frozen, why = verdict(doc, centre, now, a.max_age_hours, a.window_hours)

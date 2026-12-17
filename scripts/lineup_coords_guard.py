@@ -15,6 +15,7 @@ draws from `position`. That rule needs two facts to hold on every side, and on t
 Usage: lineup_coords_guard.py [--dir lineups] [--json]
 Exit 0 when every side can be drawn from its formation and its coordinates; exit 1 naming each side that cannot.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import glob
 import json
@@ -142,6 +143,9 @@ def collect(paths):
         try:
             doc = json.load(open(path, encoding='utf-8'))
         except (OSError, ValueError):
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN lineup_coords_guard: an input could not be read; nothing measured here, and the run continues")
             continue
         if isinstance(doc, dict) and isinstance(doc.get('matches'), dict):
             docs = [(k, d) for k, d in doc['matches'].items() if isinstance(d, dict)]

@@ -165,6 +165,7 @@ def main():
             prev_coverage = json.load(fh) or {}
         prev_at = prev_coverage.get("at")
     except (OSError, ValueError):
+        print("WARN check_match_satellite: an input could not be read; nothing measured here, and the run continues")
         prev_coverage = {}
 
     index = {}

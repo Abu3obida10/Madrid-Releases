@@ -17,6 +17,7 @@ repo keeps paying for.
 The comparison is the shared name form, and a name fits when it is the registered name or carries it: the
 registry keeps the short form («الأهلي») and the published row the long one («الأهلي المصري»).
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import json
 import os
 import re
@@ -56,6 +57,9 @@ def load_registry(root='.'):
             with open(path, encoding='utf-8') as f:
                 doc = json.load(f)
         except Exception:
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN team_key_check: an input could not be read; nothing measured here, and the run continues")
             continue
         if rel == 'team_crests.json':
             for t in doc.get('teams') or []:

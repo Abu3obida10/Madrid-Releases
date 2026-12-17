@@ -30,6 +30,7 @@ def main(root=ROOT, now=None):
             doc = json.load(open(p, encoding='utf8'))
             at = dt.datetime.strptime(str(doc.get('checked_utc'))[:19], '%Y-%m-%dT%H:%M:%S')
         except (ValueError, OSError):
+            print("WARN guard_score_check_is_fresh: an input could not be read; nothing measured here, and the run continues")
             continue
         if newest is None or at > newest[0]:
             newest = (at, p, doc)

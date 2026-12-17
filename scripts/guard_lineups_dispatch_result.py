@@ -108,6 +108,7 @@ def main(argv=None):
             with open(path, encoding='utf-8') as f:
                 target.update(json.load(f) or {})
         except (OSError, ValueError) as e:
+            print("WARN guard_lineups_dispatch_result: an input could not be read; nothing measured here, and the run continues")
             print('::warning::lineups dispatch result: cannot read %s (%s)' % (path, e))
     ok, code, message = judge(rec, expected, now)
     if ok:

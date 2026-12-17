@@ -100,6 +100,7 @@ def cancels_in_progress(lane, root=None):
     try:
         text = open(path, encoding='utf-8').read()
     except OSError:
+        print("WARN lane_failure_guard: an input could not be read; nothing measured here, and the run continues")
         return False
     return re.search(r'cancel-in-progress:\s*true', text) is not None
 
@@ -185,6 +186,7 @@ def main(argv=None):
             try:
                 doc = json.load(open(full, encoding='utf-8'))
             except (OSError, ValueError):
+                print("WARN lane_failure_guard: an input could not be read; nothing measured here, and the run continues")
                 continue
             field, at = stamp_of(doc)
             if at:

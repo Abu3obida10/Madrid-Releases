@@ -135,6 +135,7 @@ def in_play(root, now=None):
             with open(os.path.join(root, name), encoding='utf8') as f:
                 doc = json.load(f)
         except (OSError, ValueError):
+            print("WARN live_lane_guard: an input could not be read; nothing measured here, and the run continues")
             continue
         rows = doc.get('matches') or doc.get('rows') or {}
         items = [(r.get('match_key'), r) for r in rows] if isinstance(rows, list) else list(rows.items())

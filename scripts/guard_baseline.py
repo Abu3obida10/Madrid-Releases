@@ -46,6 +46,7 @@ def read(path):
                 except ValueError:
                     continue
     except OSError:
+        print("WARN guard_baseline: an input could not be read; nothing measured here, and the run continues")
         return {}
     return out
 

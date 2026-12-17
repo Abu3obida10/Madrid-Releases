@@ -41,6 +41,7 @@ def check(evidence_path=EVIDENCE, published_path=PUBLISHED, max_age_days=MAX_AGE
         with open(evidence_path, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
+        print("WARN lineup_alias_evidence_guard: an input could not be read; nothing measured here, and the run continues")
         return ['the evidence file cannot be read: %s' % e], {}
     pairs = doc.get('pairs') or []
     problems, dates = [], []

@@ -15,6 +15,7 @@ the file.
 Usage: no_generated_name_guard.py [--root DIR]
 Exit 0 when no document carries the field, 1 when one does.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import glob
 import json
@@ -52,6 +53,9 @@ def scan(root, dirs=DIRS):
                 with open(path, encoding='utf-8') as f:
                     doc = json.load(f)
             except (OSError, ValueError):
+                if path not in _WARNED_MISSING_INPUT:
+                    _WARNED_MISSING_INPUT.add(path)
+                    print("WARN no_generated_name_guard: an input could not be read; nothing measured here, and the run continues")
                 continue
             scanned += 1
             if 'name_ar_source' in json.dumps(doc) and '"generated"' in json.dumps(doc):

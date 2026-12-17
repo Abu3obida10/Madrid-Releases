@@ -49,6 +49,7 @@ def check(centre_path, baseline_path, write_baseline=False):
         with open(baseline_path, encoding='utf-8') as f:
             base = json.load(f)
     except (OSError, ValueError):
+        print("WARN guard_commentator_attempts: an input could not be read; nothing measured here, and the run continues")
         base = {}
     held = base.get(NEVER)
     if held is None or write_baseline or got[NEVER] < held:

@@ -82,6 +82,7 @@ def check(path, key, now, max_hours, label, argv=None):
         with open(path, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
+        print("WARN channels_age_guard: an input could not be read; nothing measured here, and the run continues")
         return True, '%s: could not be read (%s: %s) - the file a lane publishes is missing or broken' % (
             label, type(e).__name__, e)
     stamp = stamp_of(doc) if key is None else (doc.get(key) or '')

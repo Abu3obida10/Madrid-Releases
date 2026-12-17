@@ -63,6 +63,7 @@ def check(layer_path, limits_path, now=None):
         with open(layer_path, encoding='utf-8') as fh:
             doc = json.load(fh) or {}
     except Exception as e:  # noqa: BLE001 - an unreadable layer is not fresh, it is unknown
+        print("WARN check_layer_freshness: an input could not be read; nothing measured here, and the run continues")
         return False, '%s: unreadable (%s)' % (key, e)
     # Owner 2026-12-14 (parent 12:29 Cairo): this layer is judged on its rows, not on its root. A quiet night has no
     # live window at all, and `data_as_of` on a quiet night is correctly hours old - a gate that stays red every quiet

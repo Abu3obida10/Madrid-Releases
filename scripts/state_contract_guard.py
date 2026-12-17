@@ -200,6 +200,7 @@ def main(argv):
             with open(path, encoding='utf-8') as fh:
                 doc = json.load(fh)
         except (OSError, ValueError) as e:
+            print("WARN state_contract_guard: an input could not be read; nothing measured here, and the run continues")
             report['files'][name] = {'unreadable': str(e)}
             continue
         if not isinstance(doc, dict):
@@ -217,6 +218,7 @@ def main(argv):
         with open(baseline_path, encoding='utf-8') as fh:
             previous = (json.load(fh) or {}).get('files') or {}
     except (OSError, ValueError):
+        print("WARN state_contract_guard: an input could not be read; nothing measured here, and the run continues")
         previous = {}
     for name, counts in report['files'].items():
         if not isinstance(counts, dict):

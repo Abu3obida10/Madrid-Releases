@@ -104,6 +104,7 @@ def load_state(path, today):
         try:
             return json.load(open(path, encoding='utf8'))
         except ValueError:
+            print("WARN check_live_scores_against_the_source: an input could not be read; nothing measured here, and the run continues")
             pass
     return {'date': today, 'days_covered': [], 'checked': 0, 'same': 0, 'differ': [], 'unmatched': 0,
             'complete': False}

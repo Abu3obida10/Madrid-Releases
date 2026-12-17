@@ -19,6 +19,7 @@ data file, where a reader can see it - not by not switching the guard on.
 This exits 1 when any gate is never switched on. The number is `guards_gated_behind_an_unset_flag`, and it is the
 whole point: a report mode that is only ever a report mode is a guard nobody is running.
 """
+_WARNED_MISSING_INPUT = set()  # one line per file that could not be read
 import argparse
 import datetime
 import json
@@ -49,6 +50,9 @@ def _texts():
                 with open(path, encoding='utf-8', errors='replace') as fh:
                     out[os.path.relpath(path, ROOT)] = fh.read()
             except OSError:
+                if path not in _WARNED_MISSING_INPUT:
+                    _WARNED_MISSING_INPUT.add(path)
+                    print("WARN guards_gated_behind_a_flag: an input could not be read; nothing measured here, and the run continues")
                 continue
     return out
 
@@ -79,6 +83,9 @@ def gated(scripts_dir=None, texts=None):
             with open(path, encoding='utf-8', errors='replace') as fh:
                 src = fh.read()
         except OSError:
+            if path not in _WARNED_MISSING_INPUT:
+                _WARNED_MISSING_INPUT.add(path)
+                print("WARN guards_gated_behind_a_flag: an input could not be read; nothing measured here, and the run continues")
             continue
         # the docstring of this very script quotes the pattern it looks for, and a guard that counts itself is a
         # guard nobody believes: the search runs on the code with the docstrings taken out.
@@ -113,6 +120,7 @@ def report_modes(path=None):
         with open(path, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError):
+        print("WARN guards_gated_behind_a_flag: an input could not be read; nothing measured here, and the run continues")
         return {}
     out = {}
     for row in doc.get('report_modes') or []:

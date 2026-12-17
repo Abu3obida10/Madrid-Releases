@@ -85,6 +85,7 @@ def main(argv=None):
         try:
             doc = json.load(open(f, encoding='utf-8'))
         except Exception as e:
+            print("WARN check_team_info_names_a_permitted_source: an input could not be read; nothing measured here, and the run continues")
             print('could not read %s: %r' % (f, e))
             continue
         scanned += 1

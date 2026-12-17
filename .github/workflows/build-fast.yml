@@ -107,6 +107,29 @@ jobs:
       # the run died before the compiler ever saw the tree - a download failing is not the tree
       # failing. So: three hosts, the Google mirror first (different infrastructure, and it is
       # not the host that rate-limits), two attempts each, and a long wait between rounds.
+      # 2026-12-17 (parent, decision A): the font-size ratchet is green on the tree it guards (271 raw
+      # `fontSize = N.sp` in app source, baseline 271, selftest 10/10), so it is wired here and it gates. A raw
+      # size may be removed, never added: a file that raises its number, or a file the baseline does not carry
+      # that carries one, fails this step before the compiler is asked to build it. Converting a file lowers its
+      # entry and `total` in scripts/fontsize_baseline.json in the same commit - the script prints the number the
+      # total can drop to, so the new baseline is that line, not a recount.
+      - name: the font-size ratchet
+        id: fontratchet
+        run: |
+          cd src
+          bash scripts/fontsize_ratchet.sh . 2>&1 | tee /tmp/fontratchet.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the font-size ratchet"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            cat /tmp/fontratchet.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
       - name: the two Robolectric jars this build needs
         run: |
           set -u

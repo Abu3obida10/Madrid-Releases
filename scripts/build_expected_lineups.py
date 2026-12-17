@@ -602,7 +602,35 @@ def lines_from_y(side):
         if bands[0] != 1 or len(bands) > 6 or any(n > 5 for n in bands[1:]):
             return None
         want = bands[1:]
-    return lines_by_formation(ys, want)
+    exact = lines_by_formation(ys, want)
+    if exact is not None:
+        return exact
+    # the bands do not sit on exact values: a predicted side's coordinates are averages of measured ones, and the
+    # same row can average to 66.0 and 67.8. Owner 2026-12-17 (measured on the 17:42:41Z file,
+    # 2026-12-24|15:00|ys:101766|ys:585662 home: a 4-2-3-1 whose rows average to 10, 29.2, 48.5, 66.0, 67.8): the
+    # rows are still ordered back to front, so the shape is read from that order - the deepest player is the keeper,
+    # then the formation's own sizes in order - and nothing is invented but the cut points. A side whose depth order
+    # cannot carry the formation is still None.
+    if len(ys) != 1 + sum(want):
+        return None
+    order = sorted(range(len(ys)), key=lambda i: (ys[i], i))
+    keeper, rest = order[0], order[1:]
+    lines = [None] * len(ys)
+    lines[keeper] = 0
+    cut = 0
+    rows = []
+    for row_index, size in enumerate(want, start=1):
+        row = rest[cut:cut + size]
+        for i in row:
+            lines[i] = row_index
+        rows.append(row)
+        cut += size
+    # a row is a row only if the players in it stand at the same depth: the tolerance covers a rounding difference,
+    # not a shape. Six players spread over 25 and 50 are two rows, and calling them one row is the lie this function
+    # was written to refuse (`test_bands_that_do_not_match_the_formation_get_no_line`).
+    if any(max(ys[i] for i in row) - min(ys[i] for i in row) > 5 for row in rows if row):
+        return None
+    return lines
 
 
 def place_overlay_sides(fixtures):

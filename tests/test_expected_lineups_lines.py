@@ -171,3 +171,29 @@ class ThePositionComesFromTheLineThePitchIsDrawnFrom(unittest.TestCase):
         B.attach_lines([{'home': side, 'away': None}])
         self.assertEqual(side['starters'][0]['position'], 'GK')
         self.assertNotIn('position_source', side['starters'][0])
+
+
+class RowsThatAverageToNearlyTheSameDepth(unittest.TestCase):
+    """A predicted side's coordinates are averages, so one row can average to 66.0 and 67.8 and still be one row.
+
+    Owner 2026-12-17 (measured on the published file of 17:42:41Z): `2026-12-24|15:00|ys:101766|ys:585662` home is a
+    4-2-3-1 whose rows average to 10, 29.2, 48.5, 66.0, 67.8. Exact bands rejected it, so eleven players carried
+    positions and not one carried a line - the pitch drew and the list under it was empty. The rows are still ordered
+    back to front, so the shape is read from that order.
+    """
+
+    def test_a_row_that_averages_a_little_deeper_still_gets_its_line(self):
+        ys = [10.0, 29.2, 29.2, 29.2, 29.2, 48.5, 48.5, 67.8, 66.0, 66.0, 67.8]
+        side = {'formation': '4-2-3-1', 'has_field_positions': True,
+                'starters': [{'name_ar': 'p%d' % i, 'x': 50.0, 'y': y} for i, y in enumerate(ys)]}
+        lines = B.lines_from_y(side)
+        self.assertIsNotNone(lines)
+        self.assertEqual(1, lines.count(0))
+        self.assertEqual(sorted(set(lines)), list(range(max(lines) + 1)))
+        self.assertEqual([4, 2, 3, 1], [lines.count(i) for i in range(1, 5)])
+
+    def test_a_row_whose_players_stand_on_two_depths_is_not_one_row(self):
+        ys = [0, 25, 25, 25, 25, 25, 50, 50, 75, 75, 100]
+        side = {'formation': '4-2-3-1', 'has_field_positions': True,
+                'starters': [{'name_ar': 'p%d' % i, 'x': 50.0, 'y': y} for i, y in enumerate(ys)]}
+        self.assertIsNone(B.lines_from_y(side))

@@ -182,6 +182,17 @@ jobs:
     # ceiling kills a run that is working. 25 leaves the margin the measurement asks for.
     timeout-minutes: 25
     steps:
+      # Owner 2026-12-17 (parent 22:05 Cairo): the run log needs a token with actions:read, and this lane's token has
+      # neither that nor actions:write - so a failed run could only be guessed at from step durations. Every step now
+      # tees its own output into one file, and the failure step below publishes the tail of it into the repo. `set -x`
+      # is deliberately NOT on: this log is published, and the step that pushes carries a token that -x would print.
+      - name: Every step's output is kept where a failed run can publish it
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' >> "$BASH_ENV"
+          : > "$RUNNER_TEMP/job.log"
+          echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
       # 2026-12-08 (parent 06:36Z): tests.test_center_status_vocabulary MOVED out of this step; it is not dropped.
       # It asserts over the served match_center.json row by row, so one bad row already in the committed file
@@ -613,6 +624,48 @@ jobs:
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/guard_no_new_refused_derived_values.py
+
+      - name: A failed run says why in the repo, not only in a log nobody here can read
+        # Owner 2026-12-17 (parent 22:05 Cairo): the closing number is "first failing run, read the reason from a file
+        # in the repo, not from the log". This writes the tail of the job's own output - every step tees into it - with
+        # the run id, the sha and the step that failed, commits it and pushes it with retries. It cannot undo a
+        # publish: one file under health/.
+        if: failure()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          OUT=health/last_build_failure.txt
+          {
+            echo "run: $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+            echo "sha: $GITHUB_SHA"
+            echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB"
+            echo "written: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- last 200 line(s) of this run own output (every step tees into it) ---"
+            tail -n 200 "$RUNNER_TEMP/job.log" 2>/dev/null || echo "(no job log was captured)"
+          } > "$OUT"
+          echo "::error::the failure is written to $OUT"
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -- "$OUT"
+          git commit -q -m "health: why run $GITHUB_RUN_ID failed, from its own output" || exit 0
+          for i in $(seq 1 6); do
+            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
+              echo "the failure record is on main at $OUT"
+              exit 0
+            fi
+            sleep $(( (RANDOM % 6) + 2 ))
+          done
+          echo "::warning::could not push $OUT after 6 attempts; the artifact below still carries the log"
+      - name: Upload this run own log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: centre-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/job.log
+            health/last_build_failure.txt
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: A build that stopped on a new derived field commits the record, so the next run publishes
         # Owner 2026-12-16 20:47 (parent): the centre must not wait for this record. match_center*.json is

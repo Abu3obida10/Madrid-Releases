@@ -26,6 +26,12 @@ def _tail(path, lines=8):
     return [ln[:400] for ln in got[-lines:]]
 
 
+def _run_identity():
+    """(run id, attempt) as GitHub hands them to every job. Empty strings when this is not a run."""
+    return ((os.environ.get('GITHUB_RUN_ID') or '').strip(),
+            (os.environ.get('GITHUB_RUN_ATTEMPT') or '').strip())
+
+
 def record(step, code, log, now=None, out_dir=None, extra=None):
     if not re.match(r'^[a-z0-9_]+$', step):
         raise ValueError('step name must be [a-z0-9_]+: %r' % step)
@@ -37,8 +43,18 @@ def record(step, code, log, now=None, out_dir=None, extra=None):
     # 2026-12-13 (parent 21:10Z): a lane that decides not to build has to say what it decided and on what numbers.
     # The log tail says what the step printed; `extra` is for the numbers a reader will want to compare across runs
     # without parsing prose - the window it judged, the count it found, the run it was.
-    if extra:
-        doc['extra'] = extra
+    # 2026-12-17 (parent 12:00 Cairo): the withhold rule asks a record to prove it belongs to THIS run, and it could
+    # not - `data/lane_steps/channel_merge.json` carried ok:true and no run id, so `withhold_a_file_a_failed_step_built`
+    # reported `None / None` and withheld match_channels.json every cycle, for ever. A field that names the run is
+    # written from the run, never typed: GitHub hands every job GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT.
+    doc_extra = dict(extra or {})
+    run_id, attempt = _run_identity()
+    if run_id:
+        doc_extra.setdefault('run_id', run_id)
+        if attempt:
+            doc_extra.setdefault('attempt', attempt)
+    if doc_extra:
+        doc['extra'] = doc_extra
     path = os.path.join(out_dir, step + '.json')
     # Owner 2026-12-13 (parent 03:43Z, the channels lane failing on "unreadable" step records): two runs of the lane
     # overlapped - one at 01:38Z, one at 01:40Z - and each wrote the same step file. A reader that opened it between

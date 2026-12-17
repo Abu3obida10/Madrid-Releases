@@ -79,6 +79,11 @@ class ARowThatLeavesTheFillStaysNamed(unittest.TestCase):
         _doc, first = run({'rows': [], 'cleared': [old_entry(LEFT_A)]})
         _doc, second = run(first, now=LATER)
         self.assertEqual(second['cleared'][0]['released_at'], NOW)
+        # the age of the oldest kept row is a measurement of the later run, so it is compared by what it says, not by
+        # the bytes: it moves with the clock on purpose (owner, 23:39 Cairo, asked for it to be written at all).
+        for state in (first, second):
+            state.pop('cleared_max_age_min', None)
+            state.pop('cleared_max_age_key', None)
         self.assertEqual(json.dumps(first, sort_keys=True), json.dumps(second, sort_keys=True))
 
     def test_the_content_guard_finds_nothing_missing_so_the_lane_pushes(self):

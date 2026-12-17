@@ -170,9 +170,15 @@ class TheRulesAreDataNotText(unittest.TestCase):
         # has to be made rather than a stray key slipping in. `cleared_this_run` / `released` say what the run did
         # before pruning, and `window_min` / `window_source` say which window the file was cleaned against - the
         # owner asked for that number to be in the report, and the file is committed before the guard prints its own.
-        self.assertEqual(set(st), {'schema', 'max_rows', 'max_hours', 'held_back', 'held_for_a_field', 'cleared',
-                                   'not_published', 'over_budget', 'rows_over_hours', 'rows',
-                                   'cleared_this_run', 'released', 'window_min', 'window_source'})
+        required = {'schema', 'max_rows', 'max_hours', 'held_back', 'held_for_a_field', 'cleared',
+                    'not_published', 'over_budget', 'rows_over_hours', 'rows',
+                    'cleared_this_run', 'released', 'window_min', 'window_source'}
+        # Owner 2026-12-17 (parent 23:39 Cairo): these two are written by the quarantine step itself, so the copy on
+        # main can be one run older than this code and still be a clean shape. They are exercised by
+        # tests/test_a_released_row_leaves_only_past_the_window.py; here the rule is "no key that is not on the list".
+        measured = {'cleared_max_age_min', 'cleared_max_age_key'}
+        self.assertEqual(set(st) - measured, required)
+        self.assertTrue(set(st) <= required | measured, 'a key this file does not document is not allowed in')
         self.assertEqual((st['max_rows'], st['max_hours']), (Q.MAX_ROWS, Q.MAX_HOURS))
 
 

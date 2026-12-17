@@ -249,9 +249,18 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now, window_min=N
     over = [r['match_key'] for r in rows
             if (now - _parse(r['first_seen'])).total_seconds() > MAX_HOURS * 3600]
     field_only = [r['match_key'] for r in rows if set(r['tests']).issubset(FIELD_ONLY | {checks.EMPTY_CHANNEL})]
+    # 2026-12-17 (parent 23:39 Cairo): "ضيف cleared_max_age_min و cleared_max_age_key وقت الكتابة ... عشان بعد ساعة
+    # كل رقم بيتغيّر من غير ما حد يعمل حاجة." The age of the oldest row still in `cleared`, measured with the same
+    # clock and the same window the prune used, so the number a reader sees is the number this build produced and it
+    # does not move while the file sits there.
+    _ages = [(c.get('match_key'), _age_min(c.get('match_key'), now)) for c in cleared]
+    _ages = [(k, a) for k, a in _ages if a is not None]
+    _oldest = max(_ages, key=lambda x: x[1]) if _ages else (None, None)
     state = {'schema': 1, 'max_rows': MAX_ROWS, 'max_hours': MAX_HOURS, 'cleared': cleared,
              'cleared_this_run': clear_counts['cleared_this_run'],
              'released': clear_counts['released'],
+             'cleared_max_age_min': None if _oldest[1] is None else int(_oldest[1]),
+             'cleared_max_age_key': _oldest[0],
              'window_min': window_min, 'window_source': window_source, 'pruned': pruned,
              'held_for_a_field': field_only,
              'held_back': len(rows), 'not_published': sum(1 for r in rows if r['held'] == HELD_UNPUBLISHED),
@@ -330,6 +339,11 @@ def main():
                                 window_min=window_min, window_source=window_source, window_reason=window_reason)
     pruned = state.pop('pruned', [])
     write_state(state)
+    print('centre quarantine: cleared %d row(s), oldest %s min (%s), window %d min from %s%s'
+          % (len(state.get('cleared') or []),
+             'none' if state.get('cleared_max_age_min') is None else state['cleared_max_age_min'],
+             state.get('cleared_max_age_key') or 'no row',
+             window_min, window_source, '' if not window_reason else ' - ' + window_reason))
     if pruned:
         added = write_history(pruned)
         print('centre quarantine: %d row(s) left the file, past the %d min window, recorded in '

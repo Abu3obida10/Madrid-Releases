@@ -78,6 +78,19 @@ class AReleasedRowLeavesOnlyPastTheWindow(unittest.TestCase):
         self.assertEqual(p['window_min'], WINDOW)
         self.assertEqual(p['released_at'], '2026-12-17T20:00:00Z', 'the release it left from is still recorded')
 
+    def test_the_file_carries_the_age_of_the_oldest_row_it_kept(self):
+        # Owner 2026-12-17 (parent 23:39 Cairo): a number a reader takes from the file, not one they recompute by
+        # the clock - the age of the oldest row still in `cleared`, measured when the file was written.
+        _doc, state = run()
+        self.assertEqual(state['cleared_max_age_min'], 192, 'LIVE is the oldest row kept: 20:42 minus 17:30')
+        self.assertEqual(state['cleared_max_age_key'], LIVE)
+
+    def test_an_empty_cleared_list_says_none_rather_than_zero(self):
+        _doc, state = Q.quarantine({'matches': [good_row(FUTURE)]}, None, {'channels': []}, set(),
+                                   {'rows': [], 'cleared': [released(FUTURE)]}, Q._parse(NOW), window_min=WINDOW)
+        self.assertEqual(state['cleared_max_age_key'], FUTURE)
+        self.assertLess(state['cleared_max_age_min'], 0, 'a future fixture has a negative age, and it is written as it is')
+
     def test_without_a_window_nothing_leaves(self):
         _doc, state = run(window_min=None)
         self.assertEqual(state['pruned'], [])

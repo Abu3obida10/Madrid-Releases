@@ -1394,32 +1394,6 @@ def report_partial_sheets(doc):
     return
 
 
-def carry_rows_outside_the_window(fixtures, path):
-    """Rows dated before this build's own earliest date come back from the published file unchanged.
-
-    Owner 2026-12-17 (parent 06:58 EET). This build covers today and tomorrow; the published file also carries
-    earlier days. Measured on run #2545: `base_rows 130, local_rows 122, missing_rows 10`, every one of the ten a
-    2026-12-15 fixture, so the content guard refused the push (ceiling 3) and this lane has never published once.
-    A row outside the window is not this build's to delete. Returns how many rows were carried.
-    """
-    try:
-        with open(path, encoding='utf-8') as f:
-            published = json.load(f).get('fixtures') or []
-    except (OSError, ValueError):
-        return 0
-    dates = [str(x.get('date') or (x.get('match_key') or '')[:10]) for x in fixtures]
-    dates = [d for d in dates if d]
-    if not published or not dates:
-        return 0
-    floor = min(dates)
-    have = {x.get('match_key') for x in fixtures}
-    back = [x for x in published
-            if str(x.get('date') or (x.get('match_key') or '')[:10]) < floor
-            and x.get('match_key') not in have]
-    fixtures.extend(back)
-    return len(back)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
@@ -1763,9 +1737,6 @@ def main():
     import lineup_order
     _seen, _reordered, _nophoto = lineup_order.normalise(doc['fixtures'])
     print('display order: %d sides, %d reordered; players without a photo: %d' % (_seen, _reordered, _nophoto))
-    _carried = carry_rows_outside_the_window(doc['fixtures'], a.out)
-    doc['counts']['carried_out_of_window'] = _carried
-    print('carried %d row(s) dated before this build window, from the published file' % _carried)
     report_partial_sheets(doc)
     with open(a.out, 'w', encoding='utf-8') as f:
         feed_stamp.stamp_generated(doc)

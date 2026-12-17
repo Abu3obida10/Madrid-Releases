@@ -54,7 +54,13 @@ class Sandbox(object):
                           ('EARLY_READS', 'channel_early_reads.json'), ('CENTRE', 'match_center.json'),
                           ('ELGOAL', 'elgoal_weekly.json'), ('SCOPE_TABLE', 'competition_alias_table.json'),
                           ('FAVORITES', 'favorites_fixtures.json'),
-                          ('SCOPE_DROPPED', 'scope_dropped_channels.json')):
+                          ('SCOPE_DROPPED', 'scope_dropped_channels.json'),
+                          # parent 2026-12-17: this one was missing, so `cm.main()` wrote the REAL
+                          # data/channel_input_stale.json from the sandbox's single row. Measured on the branch
+                          # build: the published file said `rows: 1` where the lane's own run said 1285, and a
+                          # `git add -A` carried it into a commit. A sandbox that redirects eleven paths and
+                          # misses the twelfth is a sandbox that writes the repo.
+                          ('STALE_RECORD', 'data/channel_input_stale.json')):
             self.keep[name] = getattr(cm, name)
             setattr(cm, name, self.mc if name == 'MC' else os.path.join(self.dir, rel))
         json.dump({'matches': []}, open(cm.CENTRE, 'w', encoding='utf-8'))
@@ -183,3 +189,25 @@ class TheCollapseKeepsTheArabicName(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheSandboxWritesNoRepoFile(unittest.TestCase):
+    """A build run inside the sandbox leaves the repo's own published files exactly as they were.
+
+    parent instructed, 2026-12-17: the branch build published `data/channel_input_stale.json` with `rows: 1` where
+    the lane's own run said 1285. The sandbox redirected eleven module paths and missed `STALE_RECORD`, so
+    `cm.main()` wrote the real file from the sandbox's single row, and the next `git add -A` carried it. This test
+    asks the question the redirect list cannot: after a build, is the repo's file still the repo's file?
+    """
+
+    def test_the_published_stale_record_is_not_written_by_a_sandbox_build(self):
+        target = os.path.join(ROOT, 'data', 'channel_input_stale.json')
+        before = open(target, 'rb').read() if os.path.exists(target) else None
+        box = Sandbox()
+        try:
+            box.run()
+        finally:
+            box.close()
+        after = open(target, 'rb').read() if os.path.exists(target) else None
+        self.assertEqual(before, after,
+                         'the sandbox build wrote the repo\'s own data/channel_input_stale.json')

@@ -43,6 +43,7 @@ import argparse
 import team_name_unify
 import hashlib
 import json
+import re
 import os
 import sys
 
@@ -1113,6 +1114,36 @@ def main():
                     if om.get("match_key") in _empty_keys
                     and not (om.get("broadcasts") or [])
                     and str(om.get("channels_state") or "") != "not_found"}
+
+    # 2026-12-17 19:24 Cairo (parent, decision 1): a fixture that has not kicked off keeps its row, even when this
+    # build found no broadcast for it. Measured on match-channels-file runs 50097657505 and 50110055856: the same
+    # three future fixtures - 2026-12-20|14:00|ys:8472|ys:9826, 2026-12-31|15:10|ys:1523706|ys:101911 and
+    # 2027-01-07|20:00|ys:10260|ys:10261 - left this file on every cycle because their channel is empty, and
+    # guard_content_not_lost.py then refused the publish for ever: a fixture that has not started can never prove it
+    # is over, so no run of this lane could ever satisfy the window rule. match_channels.json sat at 04:48:39Z for
+    # twelve hours behind it. An empty channel is not a reason to delete a row that says what will be verified when
+    # the fixture does start: the row stays, keeps whatever it carries, and the reason it has no broadcast this
+    # cycle is already reported in dropped_empty and in the counts above.
+    #
+    # The rule reads the kickoff from the key, which is where this file keeps it: measured 0 of 414 rows carry
+    # kickoff_utc, and every key starts with `<date>|<HH:MM>|`. A key with no readable time is not kept by this
+    # branch - a row that cannot say when it is cannot claim to be ahead.
+    def _kickoff_from_key(key):
+        m = re.match(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|', str(key or ""))
+        if not m:
+            return None
+        try:
+            return datetime.strptime(m.group(1) + " " + m.group(2), "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+
+    _now_utc = datetime.now(timezone.utc)
+    _ahead = {k for k in _still_empty
+              if (_kickoff_from_key(k) is not None and _kickoff_from_key(k) > _now_utc)}
+    if _ahead:
+        print("kept %d row(s) whose fixture has not kicked off, though this build found no broadcast for them: %s"
+              % (len(_ahead), ", ".join(sorted(_ahead)[:6])))
+        _still_empty = _still_empty - _ahead
     if _still_empty:
         out_matches = [om for om in out_matches if om.get("match_key") not in _still_empty]
 

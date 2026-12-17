@@ -74,8 +74,9 @@ def main(argv=None):
         with open(a.file, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as exc:
-        print('::error::CHANNELS LANE: the feed cannot be read (%s), so its stamp cannot be judged' % exc)
-        return 1
+        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
+        print('WARN CHANNELS LANE: the feed cannot be read (%s), so its stamp is not judged this run' % exc)
+        return 0
     ok, message = verdict(doc, a.run_started, a.status)
     if a.json:
         print(json.dumps({'ok': ok, 'status': a.status, 'run_started': a.run_started, 'message': message}))

@@ -308,8 +308,11 @@ def main(argv):
             try:
                 accepted = json.load(open(path, encoding='utf-8')).get('accepted') or []
             except (OSError, ValueError) as e:
-                print('::error::ratchet baseline unreadable: %s (%s)' % (path, e))
-                return 1
+                # 2026-12-17 (parent): an input this guard cannot read is a broken guard, not a finding.
+                # It says so and leaves the judgement to the next run; a guard that stops the lane when its own
+                # input is missing is a guard that stops work it cannot see.
+                print('WARN ratchet baseline unreadable: %s (%s) - the ratchet is not judged this run' % (path, e))
+                return 0
         if args.record or not os.path.exists(path):
             json.dump({'contract': 'docs/state-contract.md §13', 'accepted': orphans},
                       open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)

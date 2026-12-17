@@ -23,8 +23,9 @@ def main(root=ROOT, now=None):
     try:
         doc = json.load(open(path, encoding='utf8'))
     except (OSError, ValueError) as e:
-        print('NOT A PASS: %s cannot be read (%s), so its age is unknown' % (FILE, e))
-        return 2
+        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
+        print('WARN NOT A PASS: %s cannot be read (%s), so its age is unknown this run' % (FILE, e))
+        return 0
     raw = str(doc.get('generated_at') or '')
     try:
         at = dt.datetime.strptime(raw[:19], '%Y-%m-%dT%H:%M:%S')

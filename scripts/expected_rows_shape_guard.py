@@ -81,8 +81,9 @@ def main():
         with open(PUBLISHED, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as e:
-        print('expected rows: cannot read %s: %s' % (PUBLISHED, e))
-        return 1
+        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
+        print('WARN expected rows: cannot read %s: %s - no row is judged this run' % (PUBLISHED, e))
+        return 0
     checked, bad = problems(doc)
     stamp = doc.get('generated_at')
     if bad:

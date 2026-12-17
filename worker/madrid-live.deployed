@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T05:39Z#16de81c9#85e83637a#a-parked-goal-is-retried-across-six-hours';
-const BUILD_CODE='16de81c9';
+const BUILD='2026-12-17T07:37Z#b7c4b2e5#e63ac93d2#an-unmeasured-lane-is-unknown';
+const BUILD_CODE='b7c4b2e5';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3965,6 +3965,28 @@ const __LANE_MAX_H = {"match_center.json": 1, "match_stats.json": 1, "match_live
   "mirror:live_ticks.json": 0.5};
 const __LANE_FILES = Object.keys(__LANE_MAX_H);
 let __LA_CACHE = null, __LA_T = 0;
+/* 2026-12-17 (parent 09:34 Cairo): "cannot measure" and "late" were the same word on this route, and that is the
+   whole reason the number lied. `lane_ages["match_live.json"]` read {stamp: null, hours: null, state: "LATE",
+   error: "no_stamp"} while the served /match_live.json carried 424 rows with 423 read_at_utc stamps, newest
+   2026-12-16T23:01:11Z - and at 8.5 hours against a 12 hour limit that lane is ok, not late. Two fixes:
+   1. an unmeasured lane is UNKNOWN, never LATE. A lane with no stamp, an http error, or a thrown probe has not
+      been measured; calling that late invents a fact.
+   2. the rows come from the file, not from st.servedLive. servedLive only ever holds LIVE/HT rows, so under
+      idle: true it is empty by design and the lane reported "no stamp" for a file full of them. The file's rows
+      are the clock; the newest read_at_utc in them wins, and the file's own last_read_utc is the fallback. */
+function __newestRowRead(doc){
+  let mx=0, best=null;
+  for(const r of ((doc&&doc.rows)||[])){ const v=(r&&r.read_at_utc)||null; const t=v?Date.parse(v):NaN; if(isFinite(t)&&t>mx){ mx=t; best=v; } }
+  return best || ((doc&&doc.last_read_utc)||null);
+}
+function __laneState(stamp,max_h,now){
+  const at = stamp ? Date.parse(stamp) : NaN;
+  if(!isFinite(at)) return { hours:null, state:'UNKNOWN', error:'no_stamp' };
+  /* 2026-12-15 (parent 21:29 Cairo): a lane exactly at its limit was called ok - `h > max_h`, not `>=`. At the
+     limit is late. Kept here so the rule lives in one place instead of inside the object literal. */
+  const h = Math.round((now-at)/36e5*10)/10;
+  return { hours:h, state:(h>=max_h)?'LATE':'ok', error:null };
+}
 async function __laneAges(st) {
   const now = Date.now();
   if (__LA_CACHE && now - __LA_T < 120000) return Object.assign({}, __LA_CACHE, { cached: true });
@@ -3980,12 +4002,6 @@ async function __laneAges(st) {
      A field that records a write is not a generation clock; where a file has both, the generation one is read first. */
   let servedTicks = null;
   try { servedTicks = mlSourceRead(st || {}).utc; } catch (e) { servedTicks = null; }
-  let newestRow = null;
-  try {
-    let mx = 0;
-    for (const r of ((st || {}).servedLive || [])) { const t = (r && r.read_at) ? Date.parse(r.read_at) : NaN; if (isFinite(t) && t > mx) mx = t; }
-    newestRow = mx ? new Date(mx).toISOString() : null;
-  } catch (e) { newestRow = null; }
   const repoFile = async (name) => {
     const r = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/" + name + "?t=" + Math.floor(now / 60000), { headers: __ghHeaders() });
     if (!r.ok) return { error: "http_" + r.status };
@@ -3998,7 +4014,11 @@ async function __laneAges(st) {
       if (name === "live_ticks.json") {
         stamp = servedTicks; field = "served generated_utc"; source = "served";
       } else if (name === "match_live.json") {
-        stamp = newestRow; field = "newest served row read_at"; source = "served";
+        /* 2026-12-17 (parent 09:34 Cairo): read the file, not st.servedLive. servedLive is filtered to LIVE/HT, so
+           an idle night empties it and this lane reported no stamp for a file with 423 stamped rows in it. */
+        const f = await repoFile(name);
+        if (f.error) { err = f.error; }
+        else { stamp = __newestRowRead(f.doc); field = "rows[].read_at_utc newest, else last_read_utc"; source = "repo"; }
       } else if (name === "news.json") {
         const h = await repoFile("health/news_status.json");
         if (h.error) { err = h.error; } else { stamp = (h.doc && h.doc.last_success_utc) || null; }
@@ -4041,21 +4061,15 @@ async function __laneAges(st) {
         }
       } else {
         const f = await repoFile(name.indexOf("mirror:") === 0 ? name.slice(7) : name);
-        if (f.error) { out[name] = { stamp_field: null, source: source, max_h: max_h, state: "LATE", error: f.error }; continue; }
+        if (f.error) { out[name] = { stamp_field: null, source: source, max_h: max_h, state: "UNKNOWN", error: f.error }; continue; }
         const d = f.doc;
         stamp = (d && (d.generated_utc || d.generated_at || d.updated_at)) || null;
         field = stamp && d && d.generated_utc === stamp ? "generated_utc" : (stamp && d && d.generated_at === stamp ? "generated_at" : "updated_at");
       }
-      const at = stamp ? Date.parse(stamp) : NaN;
-      out[name] = isNaN(at)
-        ? { stamp: stamp || null, stamp_field: field, source: source, hours: null, max_h: max_h, state: "LATE", error: err || "no_stamp" }
-        /* 2026-12-15 (parent 21:29 Cairo): a lane exactly at its limit was called ok - `h > max_h`, not `>=`.
-           Measured 19:28:31Z: match_center.json read `hours: 1, max_h: 1, state: "ok"` while the centre had not been
-           written for 3,594 seconds and was one minute from the alert. A guard that says "fine" at the exact moment
-           the limit is reached is saying it in the minute the problem starts. At the limit is late. */
-        : (() => { const h = Math.round((now - at) / 36e5 * 10) / 10;
-            return { stamp: stamp, stamp_field: field, source: source, hours: h, max_h: max_h, state: (h >= max_h) ? "LATE" : "ok" }; })();
-    } catch (e) { out[name] = { stamp_field: null, source: null, max_h: max_h, state: "LATE", error: String((e && e.message) || e).slice(0, 60) }; }
+      const __st = __laneState(stamp, max_h, now);
+      out[name] = { stamp: stamp || null, stamp_field: field, source: source, hours: __st.hours, max_h: max_h, state: __st.state };
+      if (__st.error) out[name].error = err || __st.error;
+    } catch (e) { out[name] = { stamp_field: null, source: null, max_h: max_h, state: "UNKNOWN", error: String((e && e.message) || e).slice(0, 60) }; }
   }
   __LA_CACHE = { at: new Date(now).toISOString(), lanes: out };
   __LA_T = now;

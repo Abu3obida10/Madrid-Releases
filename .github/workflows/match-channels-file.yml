@@ -193,7 +193,6 @@ jobs:
           # earlier, so the guard that compares the log against origin/main after the push could only pass on the
           # cycles where those writers changed nothing. Measured on run 220 at 23:27Z: the guard never ran because
           # check_lane_steps refused the run first - it expects this step and this lane never recorded it.
-          python3 scripts/lane_run_step.py --step merge_log_last_writer -- python3 scripts/merge_log_describes_the_last_writer.py --write --after "channel_merge,channels_side_order,apply_kickoff_contract,one_spelling_last"
       - name: Say when the file was last looked at
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-11 (parent 11:50Z): this step killed the publish, twice, and the file it protects was already
@@ -205,6 +204,11 @@ jobs:
         # honest outcome for both facts. The refusal stays fatal everywhere else it runs.
         run: |
           python3 scripts/stamp_feed_freshness.py || echo "::warning::the freshness marker did not move (see above); the file this run built is still published"
+          # 2026-12-17 (parent 11:24 Cairo): the log was pointed at the file before this step moved the file's own
+          # freshness marker, so describes_sha256 described the bytes that existed one step earlier. Measured on
+          # main: log 834ae122... against the file's aa9c3999.... The restamp is the last writer of that field and
+          # it now runs after every step that writes match_channels.json, so it describes the committed bytes.
+          python3 scripts/lane_run_step.py --step merge_log_last_writer -- python3 scripts/merge_log_describes_the_last_writer.py --write --after "channel_merge,channels_side_order,apply_kickoff_contract,one_spelling_last,stamp_feed_freshness"
       - name: A file whose mandatory step failed is not published
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-16 (parent 22:00 EET): run 49878999098 recorded `channel_merge` exit 1 at 19:27:23Z, and the push
@@ -255,6 +259,11 @@ jobs:
           for f in $SHARED; do [ -e "$f" ] && git checkout -- "$f"; done
           git add -- match_channels.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          # 2026-12-17 (parent 11:26 Cairo): the guard that says a merge log may not ship without the file it
+          # describes runs here, in the lane that publishes both. Step one of the two the owner set: report on a
+          # real run first, then flip it to a stop once the number is green. Measured before this step existed:
+          # log describes_sha256 834ae122... against sha256(match_channels.json) aa9c3999....
+          python3 scripts/log_and_file_ship_together.py --warn-only
           # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken HERE, before the commit, and written outside
           # the tree. It used to be taken from `git diff --cached --name-only` AFTER `git commit`, and the index
           # matches HEAD at that moment, so it was empty on every run: measured on run 49670005072 at 23:06:37Z,

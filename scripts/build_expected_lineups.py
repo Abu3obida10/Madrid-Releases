@@ -1350,6 +1350,24 @@ def window_action(t, now, past_hours, keep_hours, days):
 
 
 
+def newest_check(doc):
+    """The newest `checked_at` across the fixtures, or None when no row carries one.
+
+    Owner 2026-12-17 (parent 10:27 Cairo): this file is built from pages it reads, and it published no read stamp at
+    all - so `scripts/guard_read_at.py` answered "no read" for a file built by reading, and no freshness guard could
+    ever watch it. `checked_at` is when each row's page was read; the newest of them is when this document last read
+    its source. Nothing is invented: a document whose rows carry no check writes no stamp and the guard stays red.
+    """
+    newest = None
+    for row in doc.get('fixtures') or []:
+        if not isinstance(row, dict):
+            continue
+        at = row.get('checked_at')
+        if isinstance(at, str) and at and (newest is None or at > newest):
+            newest = at
+    return newest
+
+
 def report_partial_sheets(doc):
     """Say every short side out loud, and fail only when the source itself has gone short.
 
@@ -1753,6 +1771,10 @@ def main():
     _seen, _reordered, _nophoto = lineup_order.normalise(doc['fixtures'])
     print('display order: %d sides, %d reordered; players without a photo: %d' % (_seen, _reordered, _nophoto))
     report_partial_sheets(doc)
+    # the read this document is built on, so a freshness guard can measure it (owner 2026-12-17)
+    _read = newest_check(doc)
+    if _read:
+        doc['last_read_utc'] = _read
     with open(a.out, 'w', encoding='utf-8') as f:
         feed_stamp.stamp_generated(doc)
         json.dump(doc, f, ensure_ascii=False, indent=1)

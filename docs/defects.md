@@ -541,3 +541,80 @@ The explicit state, for whoever reads this next: **the lane gate has been off si
 guard has replaced it.** A field that says `disabled` is better than a field that is absent - it is what makes this
 findable at all - but it is not a guard. Either a replacement gate is written (one that does not depend on the
 challenged egress) or the field is removed and the absence is the statement. Not decided; recorded.
+## A rule nobody declared is a rule somebody guesses
+
+`scripts/guard_read_at.py` — `READ_RULE`, added 2026-12-17 (parent 10:25 Cairo).
+
+`match_channels.json` writes `state_as_of` on all 1,285 of its rows and carries no read stamp at the root. The guard
+looked for a read key at the root and nothing else, so it answered `missing_read_at` for a file that had just been
+read. The obvious repair - search the document for a key with one of the read names - is the defect the guard was
+written against: a search finds the name in a sentence, and a file that mentions `read_at_utc` in a note passes as
+read.
+
+So the rule is declared, one line per published file: `root` or `rows[].<key>`. The guard reads that path and nothing
+else, and a published file with no rule in the table is red ("no read rule is known for it") rather than passing as
+unread. The substring test that pins "a mention is not the key" is untouched and still passes, because nothing
+searches any more.
+
+The pattern generalises: where a check has to decide which field of a file carries a fact, write the field down per
+file and let the unlisted ones show. A table with a decision in it can be argued with; a search that guesses cannot.
+The same shape is in `scripts/make_state.py` (`MAIN`: every root file names its row collection, and an unregistered
+file is an error on a branch, not a warning), and it was written there for the same reason.
+
+## A stamp is measured from the data, and its absence shows
+
+`scripts/build_expected_lineups.py` — `newest_check`, added 2026-12-17 (parent 10:27 Cairo).
+
+`expected_lineups.json` is built from pages it reads, and it published no read stamp at all: no freshness guard could
+watch it, and `guard_read_at.py` answered "no read" for a file made of reads. The tempting repair is to stamp the
+build clock, which says when the file was written and nothing about what it read - the same defect as
+`match_live.json`'s `generated_utc`, where a build that inherited a frozen source stamp looked fresh for eight days
+in a log somebody read as evidence.
+
+`last_read_utc` is the newest `checked_at` across the fixtures: the newest moment a row's page was read, taken from
+the rows. When no row carries one, nothing is written and the file stays red. A stamp that cannot be measured is
+absent, and absence is visible; a stamp that is invented is a claim, and a claim is what the next reader trusts.
+
+Two rules follow, and both have been paid for today:
+  * a field that says when something was read is derived from the rows at write time, never typed and never carried
+    from the previous document;
+  * "built at" and "read at" are two facts and need two fields. A file that carries only one of them will eventually
+    claim the other.
+
+## Eleven files published without a reader, or without a clock
+
+`scripts/check_generated_utc.py --enforce` · `scripts/check_every_written_file_has_a_reader.py --ratchet` —
+recorded 2026-12-17 (parent 10:45 Cairo), measured at `0226f4b06`.
+
+Two guards named them. `check_every_written_file_has_a_reader.py --ratchet` reported 33 orphans there: 28 already
+accepted, 9 new. `check_generated_utc.py --enforce` reported 2 of 17 app files with no stamp. Eleven findings, and the
+first report of this named eight of them; the three it missed are the last three rows, and they are still undecided.
+The date against each file is the day it entered the repo, read from `git log --diff-filter=A origin/main`.
+
+| file | in the repo since | what the guard said | decided 2026-12-17 |
+|------|------------------|---------------------|--------------------|
+| `match_h2h.json` | 2026-12-15 (`b23d5a739`) | read by the app and carries no `generated_utc`, so the screen cannot measure its age | the builder writes it: `scripts/build_match_h2h.py` stamps `generated_utc` on every build (`721c08253`) |
+| `match_goals.json` | 2026-12-15 (`b23d5a739`) | published, nothing in the worker reads it, not in the recorded baseline | accepted with a reason: the launcher reads it on the device (`f0397d6c5`) |
+| `match_cards.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `waaz.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `match_center.slim.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `health/lineups_freeze.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `health/lane_staleness.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `health/lineups_dispatch.json` | 2026-12-16 (`e7170a780`) | same | same |
+| `player_names_ar.json` | 2026-12-15 (`b23d5a739`) | read by the app and carries no `generated_utc`; `scripts/build_player_names_ar.py` writes no clock at all | undecided. It is on the app list in `data/app_readers.json`, written by hand, and no Kotlin in the tree names the file; the entry needs checking before either a stamp or a removal |
+| `health/centre_build_outcome.json` | 2026-12-15 (`a66f70652`) | published, nothing reads it, not in the baseline | undecided. Written by `scripts/the_centre_says_what_it_did.py` in `refresh-centre.yml` |
+| `health/channels_platform_lost.json` | 2026-12-16 (`7d6202fda`) | same | undecided. Written by `scripts/channel_merge.py` |
+
+"No reader" here means no worker route, and that is not the same sentence as "nobody reads it". Removing these four
+app files from publishing would empty screens on the device with no cause to find, so the baseline line says which
+reader is missing rather than treating the file as dead.
+
+The count is the part worth keeping. Eleven file findings came out of two guard commands; the lane had eighteen
+failing commands at the same commit, twelve already red in its own baseline, five red and not recorded there at all,
+and one it could not measure. A count of failing guards, a count of findings, and a count of findings already forgiven
+are three different numbers. Reporting one as another is how a report gets read as better than the state it describes.
+Report all three, and name which guard produced which line.
+
+The two clocks are one rule now, and it was paid for twice in the same day: every published file carries a write stamp
+and a read stamp, under different names, never the same field. `match_h2h.json` had neither the field nor a builder
+writing one, so 446 fixtures on the screen had an age nobody could measure.

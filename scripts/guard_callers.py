@@ -139,6 +139,26 @@ def scan(root, lane=None):
     return rows, findings
 
 
+def stray_tests(root):
+    """Findings for test files in a directory nothing runs.
+
+    2026-12-17 (parent 11:08 Cairo): twelve test modules had been moved out of `scripts/tests/` into `tests/`, and the
+    directory was gone - which is the fix, and not a rule. A directory that is absent does not stop the next person
+    from recreating it, and the first one who does gets a test that passes and runs nowhere, which is worse than no
+    test: `scripts/tests_for_paths.py` reads `tests/` and nothing else, so a module left under `scripts/tests/` is
+    never collected by the runner or the gate.
+    """
+    findings = []
+    stray = os.path.join(root, 'scripts', 'tests')
+    if os.path.isdir(stray):
+        found = sorted(f for f in os.listdir(stray) if f.endswith('.py'))
+        if found:
+            findings.append('scripts/tests/ holds %d .py file(s) (%s): the tests live in tests/ and '
+                            'scripts/tests_for_paths.py reads nothing else, so a test here runs nowhere'
+                            % (len(found), ', '.join(found[:3]) + (' ...' if len(found) > 3 else '')))
+    return findings
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lane', action='append',
@@ -146,6 +166,7 @@ def main():
     ap.add_argument('--root', default=ROOT)
     a = ap.parse_args()
     rows, findings = scan(a.root, a.lane)
+    findings += stray_tests(a.root)
     run = sum(1 for r in rows if r[1] == 'RUNS')
     skip = sum(1 for r in rows if r[1] == 'SKIPPED')
     print('guard_callers: %d guard(s) in scripts/, %d run by the lane, %d skipped with a reason, %d finding(s)'

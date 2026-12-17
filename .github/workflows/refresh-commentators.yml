@@ -73,7 +73,14 @@ jobs:
               --own pipeline/commentator_fill.json --own pipeline/commentator_backfill.json \
               --own pipeline/commentator_urls.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            git commit -qm "live: commentator_ar refresh"
+            # 2026-12-17 (parent 11:11 Cairo): this lane refused its own push on every run - the fill file is a
+            # working set, and 92 rows for fixtures already played left it against a base of 222. The content guard
+            # is right to refuse an undeclared removal; the declaration was the missing half, and the lineups lane
+            # writes one for the same reason. The keys are the guard's own identities, printed by that helper.
+            DECLARED=$(python3 scripts/declare_the_rows_this_commit_removes.py pipeline/commentator_fill.json || true)
+            MSG="live: commentator_ar refresh"
+            if [ -n "$DECLARED" ]; then MSG=$(printf '%s\n%s' "$MSG" "$DECLARED"); fi
+            git commit -qm "$MSG"
             if PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_commentator_job tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files state.json
               exit 0

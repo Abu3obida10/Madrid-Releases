@@ -8567,6 +8567,29 @@ def refuse_an_announced_channel_with_no_name(rows, now=None):
     return fixed
 
 
+def fill_the_display_name_from_the_primary(rows):
+    """A row that names its channel in `channel_primary` and has no display name gets that name, marked.
+
+    Owner 2026-12-17 (parent 11:23 Cairo): nine rows on the published centre carried `channel_primary` and an empty
+    `channel_ar`, which is the field the card draws - real channels (تطبيق ثمانية x6, ثمانية 1 x2, ثمانية 2 x1) that
+    showed as nothing at all. `channel_ar` is the display name and `channel_primary` is the channel; when the first
+    is empty and the second is there, the name is copied and `channel_ar_source` says `primary_fallback`. The mark is
+    what separates a name a registry confirmed from the nearest name the row holds, and it is what the next build
+    looks at when a real Arabic name arrives.
+    """
+    filled = 0
+    for rec in rows or []:
+        if str(rec.get('channel_ar') or '').strip():
+            continue
+        primary = str(rec.get('channel_primary') or '').strip()
+        if not primary:
+            continue
+        rec['channel_ar'] = primary
+        rec['channel_ar_source'] = 'primary_fallback'
+        filled += 1
+    return filled
+
+
 def announced_with_no_channel(rows):
     """The guard's number: the match keys of rows that still say announced and name no channel."""
     return [r.get('match_key') for r in (rows or [])
@@ -11796,6 +11819,14 @@ def main(argv=None):
              and str(m.get('commentator_state') or '').strip().lower() not in ('announced', 'disputed')]
     _cstate = settle_channel_state_from_the_primary(doc.get('matches') or [])
     print('channel_state: %d row(s) took their state from channel_primary' % _cstate)
+    # Owner 2026-12-17 (parent 11:23 Cairo): nine rows on the published centre named their channel in
+    # `channel_primary` (تطبيق ثمانية x6, ثمانية 1 x2, ثمانية 2 x1) and carried an empty `channel_ar`, which is the
+    # field the card draws. A name the row already holds is never published as null: it is copied into `channel_ar`
+    # and marked, so the screen shows the channel a person can watch instead of nothing. The mark is the whole point -
+    # `primary_fallback` says this is the nearest name the row holds, not a name a registry confirmed, and the next
+    # build replaces it the moment a real Arabic name arrives.
+    _filled = fill_the_display_name_from_the_primary(doc.get('matches') or [])
+    print('channel_ar: %d row(s) took the name channel_primary already carried' % _filled)
 
     # Parent 2026-12-16 16:02 (Cairo): this correction and its refusal used to sit at 11348, three hundred lines
     # before the last three passes that write channel_ar - carry_forward_regressions at 11520,

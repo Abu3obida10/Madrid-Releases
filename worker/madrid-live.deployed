@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T07:49Z#46c23ede#93c80d8f0#a-map-death-names-itself';
-const BUILD_CODE='46c23ede';
+const BUILD='2026-12-17T08:47Z#248287d4#8ac9a35dc#a-short-file-index-is-a-stated-shortage';
+const BUILD_CODE='248287d4';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2276,7 +2276,19 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       __mapFail(st,(st.mapStep&&st.mapStep.n)||'unknown','run',e,null);
       if(st.mapRun) st.mapRun.end='error'; }
     finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1;
-      if(st.mapRun){ if(st.mapRun.end==null) st.mapRun.end='done'; st.mapEnd={state:st.mapRun.end,at:Date.now(),step:st.mapRun.step||null,n:st.mapRun.n,reason:st.mapRun.reason||null}; }
+      /* 2026-12-17 (parent 09:56 Cairo): map_end is the record of where the run ENDED, so it is built before the
+         end_save marker goes up. end_save is bookkeeping for the final write and belongs in map_cut, not here - the
+         old order let it overwrite the step, so map_end said 'end_save' instead of the step the run was really on.
+         The order matters and each line depends on the one above it:
+           1. build mapEnd with the real last step (mapRun.step, else mapLastStep);
+           2. raise end_save, so a death inside the final write is named by map_cut;
+           3. clear the marker, THEN write - the write that persists mapEnd is the same one that persists the cleared
+              marker. Clearing after the write left the marker sitting in storage (measured on the 08:05 run: the run
+              ended done, and /debug still read map_step {n: 'end_save'}), so the next run would have called __mapCut
+              on a run that finished and counted a death that never happened.
+         A death before line 1 leaves no map_end at all, and the next run counts it in map_no_end_n. */
+      if(st.mapRun){ if(st.mapRun.end==null) st.mapRun.end='done'; st.mapEnd={state:st.mapRun.end,at:Date.now(),step:(st.mapRun.step||st.mapLastStep||null),n:st.mapRun.n,reason:st.mapRun.reason||null}; }
+      await __mapStep(this,st,'end_save',Date.now());
       st.mapStep=null;
       try{ await this.save(); }catch(e){} }
   }
@@ -3505,7 +3517,11 @@ async function __xWireTick(env) {
   return await __xWireRound(env, X_WIRE_HANDLES);
 }
 
-export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; const url=new URL(req.url);
+export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; /* 2026-12-17 (parent 10:06 Cairo): the five-minute trigger rides the x wire and may not start the cycle. The
+   scheduled handler started the cycle first and ticked second, so that trigger doubled the cadence for a news
+   wire. The wire tick stays outside this check - it is what the five-minute trigger is for. */
+  const _c=String(ev.cron||'').trim(); const _five=('*'+'/5 * * * *');
+  try{ if(_c!==_five){ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); } }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; const url=new URL(req.url);
     // Owner 2026-12-13: live_news.json is deleted - no reader in the app, and the stored copy still has bytes, so
     // the store would keep serving it. Both /live_news.json and /v1/file/live_news.json answer 404 here, before any
     // rewrite or store read. The KV copy is left where it is: it is a record, not a published file.
@@ -4635,7 +4651,7 @@ async function liveRoutes(req, env, u) {
     let treeTruncated = false;
     /* declared here, outside the try: the response body reads both after the block, and a let inside the try is out of
        scope there (the same shape of mistake that took /live_ticks.json to zero rows on 13:22Z). */
-    let __td = null, treeAgeS = null, __treeErr = null, __treeErrDetail = null;
+    let __td = null, treeAgeS = null, __treeErr = null, __treeErrDetail = null; let __indexShort = false;
     if (__audFresh) { for (const __x of __AUD.nested) nested.push(__x); for (const __x of __AUD.dirs) dirs.push(__x); dirErr = __AUD.dirErr; treeTruncated = !!__AUD.treeTruncated; treeAgeS = __AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null; }
     else try {
       /* 2026-12-13 (parent 15:42 Cairo): the tree was read from api.github.com on every cold isolate, and that budget
@@ -4693,13 +4709,45 @@ async function liveRoutes(req, env, u) {
         }
         repoDirs = tree.filter((x) => x.type === "tree" && x.path.indexOf("/") === -1).map((x) => x.path);
         for (const d of (repoDirs || [])) if (!__DIRS.includes(d)) dirs.push({ dir: d, json_files: null, served: false });
+        /* 2026-12-16 (parent 21:24 Cairo): the negative state this route could not see. Measured on the shipped
+           payload with the index stubbed and no network: an `audit:tree` that is present, NOT flagged truncated and
+           EMPTY answered ok:true complete:true nested_count 0 nested_measured true with every served directory at 0,
+           and one carrying a single file answered ok:true with lineups:0 - a short index published as a complete
+           listing, which is the defect this route exists to stop. Absence and a flagged truncation were already red
+           (no index + GitHub 403 -> github_rate_limited_403; truncated:true -> tree_truncated).
+
+           Two conditions, and both are facts about THIS index rather than about the last one:
+             * no blob at all -> index_empty;
+             * no match_details/index.json in the tree -> index_no_match_details_index. That path is in __REPO_FRESH,
+               so this worker fetches it per request: an index that does not carry it is not a description of this
+               repository.
+
+           Deliberately NOT a rule: a served directory that had files in the last good index and has none now. Owner
+           2026-12-16 21:34: a directory can end its data and stay empty, and a counter that has aged must never be the
+           reason a correct index is refused - so the listing does not compare itself to a stored count, and it writes
+           none (a KV write on every tree refresh is a cost with no measurement behind it). A directory that empties is
+           published as zero, which is what the index says. */
+        if (!treeTruncated) {
+          const __blobs = tree.filter((x) => x.type === "blob").length;
+          const __mdIndex = tree.some((x) => x.type === "blob" && x.path === "match_details/index.json");
+          let __reason = null;
+          if (!__blobs) __reason = "index_empty";
+          else if (!__mdIndex) __reason = "index_no_match_details_index";
+          if (__reason) {
+            __indexShort = true;
+            __treeErr = __reason;
+            dirErr = __reason;
+            nested.length = 0;
+            for (const __d of dirs) if (__d.served) __d.json_files = null;
+          }
+        }
       }
     } catch (e) { dirErr = String(e && e.message || e).slice(0, 80); }
     /* stored only when the audit succeeded - see the __audFresh note above */
     const __auditErr = repoErr || dirErr || (treeTruncated ? "tree_truncated" : null) || ((repoMissing && repoMissing.length) ? "repo_missing" : null);
     const __auditOk = __audStale ? false : !__auditErr; if (!__audFresh && !__audStale) { if (__auditOk) { __AUD = { repoFiles, repoDirs, repoMissing, repoExtra, repoErr, nested, dirs, dirErr, treeTruncated }; __AUD_T = Date.now(); __AUD_OK = true; __AUD_FAIL = null; } else { __AUD_FAIL = { t: Date.now(), err: (__auditErr || 'repo_missing') }; } }
     /* a tree we could not fetch at all is unmeasured; a stale tree we did read is measured and says its age */
-    const __nestedMeasured = !(treeTruncated || (!__td && !__audFresh));
+    const __nestedMeasured = !(treeTruncated || __indexShort || (!__td && !__audFresh));
     // 2026-12-13 (parent): a file written from a source read must carry the stamp of that read. Nine of the
     // thirteen published files do, two carry none, one carries a field with "read" in its name that is not a
     // stamp. Four spellings for one fact, so the check accepts all of them. Files built from other files are
@@ -4731,7 +4779,7 @@ async function liveRoutes(req, env, u) {
       }
       __readAtChecked = __ra.checked; __readAtMissing = __ra.missing;
     } catch (e) { __readAtErr = String(e && e.message || e); }
-    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), error_detail: (__treeErrDetail || null), served_from_cache: (!!(__td && !__audFresh)), cache_age_s: (treeAgeS == null ? null : treeAgeS), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, github_api: __ghApiReport(), kv_error: __KV_ERR, files_published_without_read_at: (__readAtMissing && __readAtChecked > 0 ? __readAtMissing.length : null), files_published_without_read_at_list: __readAtMissing, files_published_without_read_at_checked: __readAtChecked, files_published_without_read_at_error: __readAtErr, read_at_derived_from_files: __READAT_DERIVED, read_at_generated_per_request: __READAT_GENERATED, files: out };
+    const __BODYOBJ = { ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), error_detail: (__treeErrDetail || null), served_from_cache: (!!(__td && !__audFresh)), cache_age_s: (treeAgeS == null ? null : treeAgeS), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_measured: __nestedMeasured, tree_age_s: treeAgeS, tree_truncated: treeTruncated, index_short: __indexShort, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, github_api: __ghApiReport(), kv_error: __KV_ERR, files_published_without_read_at: (__readAtMissing && __readAtChecked > 0 ? __readAtMissing.length : null), files_published_without_read_at_list: __readAtMissing, files_published_without_read_at_checked: __readAtChecked, files_published_without_read_at_error: __readAtErr, read_at_derived_from_files: __READAT_DERIVED, read_at_generated_per_request: __READAT_GENERATED, files: out };
     /* 2026-12-13 (parent 15:42 Cairo): an unmeasured count is not sent at all. `nested_count: null` read as zero is how
        "we could not count" became "742 files are missing": the field was present, so every caller treated it as a number.
        A field that is absent gets asked about; a field that says null gets read as zero and moved past. */

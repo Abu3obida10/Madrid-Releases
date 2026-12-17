@@ -59,16 +59,20 @@ def judge(rec, expected, now):
                 'the record has no result field: it counts what the centre asked for and cannot say what came back')
     result = rec.get('last_dispatch_result')
     run = rec.get('last_run_number')
+    # Owner 2026-12-17 (parent 06:58 EET): the window is asked FIRST. Measured on refresh-centre #3640-#3643: four
+    # consecutive runs went red on `last_run_failed` while the record said `0 kickoff(s) inside 3.0 h` - a guard red
+    # every cycle in a period with no work turns red into wallpaper, and the failure it pointed at is a different
+    # question. No work in the window is a logged skip, not a verdict.
+    window = rec.get('kickoffs_in_window') or 0
+    if window <= 0:
+        return (True, 'no_kickoff_in_window',
+                'no fixture kicks off inside %.1f h, so the lane has nothing to publish for' % (rec.get('window_hours') or 0))
     if result == 'failure':
         return (False, 'last_run_failed',
                 'the last lineups run failed (run %s, %s); the dispatch counters do not move when it does'
                 % (run, rec.get('last_run_conclusion')))
     if result == 'in_progress':
         return (True, 'a_run_is_answering', 'run %s is queued or in progress' % run)
-    window = rec.get('kickoffs_in_window') or 0
-    if window <= 0:
-        return (True, 'no_kickoff_in_window',
-                'no fixture kicks off inside %.1f h, so the lane has nothing to publish for' % (rec.get('window_hours') or 0))
     age = hours_since(rec.get('last_success_at_utc'), now)
     if age is None:
         return (False, 'no_success_recorded',

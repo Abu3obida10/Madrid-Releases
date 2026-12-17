@@ -249,6 +249,34 @@ def to_int(v):
     return int(v) if v not in (None, '') else None
 
 
+# Owner 2026-12-17 (parent 19:39 Cairo): a fixture's page states its own kickoff, and this lane already reads it -
+# `start` below is `p['start_utc']` - but nothing ever compared it with the row's `kickoff_utc`. So a fixture whose
+# source moved it stayed keyed on the old time for ever: measured on Qamishli x Tishreen
+# (2026-12-17|13:00|ys:81532653|ys:102073), which the source moved to 24 December 13:00Z while the row went on
+# saying 17 December - and because the candidate window is computed from the scheduled kickoff, the row left the
+# window at 15:45Z and was never read again. A row that says `scheduled` for a match that moved a week is worse than
+# one that says it does not know.
+KICKOFF_MOVED_MIN = 30      # minutes: below this a source's clock drift is not a reschedule
+POSTPONED_SHIFT_H = 6       # hours: a kickoff moved this far is a postponement, not a correction
+
+
+def kickoff_moved(row, page_start, now=None):
+    """(from_utc, to_utc, hours) when the page's own kickoff disagrees with the row's, else None.
+
+    The page is the source that played the match; the row's kickoff came from a listing that may be days old. A
+    difference under KICKOFF_MOVED_MIN is left alone: two clocks reading the same kickoff minutes apart is not news,
+    and re-keying on it would rewrite the row's identity every cycle.
+    """
+    old = parse_iso((row or {}).get('kickoff_utc'))
+    new = parse_iso(page_start)
+    if not old or not new:
+        return None
+    hours = (new - old).total_seconds() / 3600.0
+    if abs(hours) * 60.0 < KICKOFF_MOVED_MIN:
+        return None
+    return (str(row.get('kickoff_utc')), iso(new), hours)
+
+
 def row_from_feed(m):
     pair = (m.get('pairs') or [{}])[0]
     # owner 2026-12-07: the app joins on (date, home_id, away_id); this rebuild is the other writer of
@@ -669,6 +697,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 p = parse(h, match_id_of(url, mid))
                 start = parse_iso(p.get('start_utc')) or parse_iso(m.get('kickoff_utc'))
                 r = rows[mid]
+                # the page's own kickoff against the row's, before the status is read off it: a fixture the source
+                # moved is re-keyed here, and a move of POSTPONED_SHIFT_H hours or more is published as a
+                # postponement with the old time kept beside it (see kickoff_moved above).
+                _moved = kickoff_moved(r, p.get('start_utc'), now)
                 st = status_of(p, start, now)
                 # Owner 2026-12-08 (parent): `minute` is a number field and the app reads it as one; the printed
                 # text goes beside it in minute_text, the same rule live_ticks follows. A live row used to publish
@@ -681,6 +713,25 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 # the page url is the proof of the id: /match/<id>/ IS the match id. The feed's number is kept
                 # only when it is not one of this fixture's own team ids, and the field stays empty when neither
                 # the feed nor the url carries an id (live_match_id).
+                if _moved:
+                    _from, _to, _hours = _moved
+                    r['kickoff_moved_from'] = _from
+                    r['kickoff_moved_at_utc'] = iso(dt.datetime.now(dt.timezone.utc))
+                    r['kickoff_source'] = url
+                    r['kickoff_utc'] = _to
+                    r['date'] = _to[:10]
+                    _k, _shape = row_key(_to[:10], _to, r.get('home_id'), r.get('away_id'), r.get('match_key'))
+                    r['match_key'] = _k
+                    r['match_key_shape'] = _shape
+                    r['canon'] = row_canon({'kickoff_utc': _to}, r.get('home_id'), r.get('away_id'))
+                    if abs(_hours) >= POSTPONED_SHIFT_H:
+                        # the clock says the old time has passed and the source says the fixture has not: that is a
+                        # postponement, and it is written as one instead of leaving the row `scheduled` for ever.
+                        r['status'] = 'postponed'
+                        r['minute'] = None
+                        r['minute_text'] = None
+                        r['status_note'] = ('the source moved this kickoff from %s to %s (%+.1f h): the fixture was '
+                                            'not played at the announced time' % (_from, _to, _hours))
                 r['ys_match_id'] = live_match_id(r.get('ys_match_id'), r.get('match_key'), url)
                 name_the_s365_id.stamp([r], default_source='live_match_id')
         except Stop as e:

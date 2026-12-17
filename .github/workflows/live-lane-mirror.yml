@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_live_from_lane
+        run: python3 scripts/run_tests.py tests.test_live_from_lane tests.test_a_kickoff_the_source_moved_is_rewritten
       - name: Mirror
         id: m
         run: |
@@ -238,7 +238,7 @@ jobs:
             # guard refuses inside push.sh before PUSH_CMD ever runs, so /tmp/push.out was never created and the line
             # below printed an empty reason six times: the log said "could not push after 6 attempts:" and named
             # nothing. Everything push.sh says now lands in the file, including the guard's refusal.
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_live_from_lane' bash scripts/push.sh > /tmp/push.out 2>&1; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_live_from_lane tests.test_a_kickoff_the_source_moved_is_rewritten' bash scripts/push.sh > /tmp/push.out 2>&1; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_live.json live_ticks.json state.json
               exit "${LANE_RC:-0}"

@@ -121,8 +121,12 @@ class AStaleLaneDocumentFailsTheRun(unittest.TestCase):
         self.assertEqual(_run(L.RC_STALE_LANE)[0], L.RC_STALE_LANE,
                          'a stale lane must fail the run, not pass like a paused one')
 
-    def test_the_ceiling_is_the_one_the_header_uses(self):
+    def test_the_fail_line_is_three_missed_polls_and_not_the_header_line(self):
+        # the header's live/stale line is shared with the worker and is a claim about the document; the line that
+        # fails the run is a schedule, and one missed poll is not an outage.
         self.assertEqual(L.LANE_STALE_S, 300)
+        self.assertEqual(L.LANE_STALE_FAIL_S, 3 * L.LANE_POLL_CADENCE_S)
+        self.assertEqual(L.LANE_STALE_FAIL_S, 900)
 
     def test_the_age_the_ceiling_measures_is_the_poll_clock(self):
         """A gate on `generated_utc` fails a correct file and passes a frozen one, depending on which one is lying."""

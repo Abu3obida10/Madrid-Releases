@@ -58,6 +58,13 @@ CANCELLED_WORDS = ('cancelled', 'canceled', 'abandoned', 'ملغاة', 'ملغي
 # serve-time stamper uses 300 s as the line between live and stale; this writer uses the same number so the two
 # cannot disagree about the same document.
 LANE_STALE_S = 300
+# Owner 2026-12-17 (parent): the line that FAILS THE RUN is not the line the document calls itself live by.
+# `LANE_STALE_S` is shared with the worker's serve-time stamper, and moving it would change what the served file says
+# about itself on the screen - a claim, not a schedule. What fails the run is three missed polls: an ordinary delay
+# passes, a lane that has actually stopped shows. One missed poll is not an outage, and a guard that fails a healthy
+# run teaches people to walk past red - the disease this whole day is about.
+LANE_POLL_CADENCE_S = 300   # the mirror's own cron, every five minutes
+LANE_STALE_FAIL_S = 3 * LANE_POLL_CADENCE_S
 # A live file whose rows did not change is still rewritten now and then, because a header left untouched for hours
 # is the same lie in slower motion. Thirty minutes bounds it without turning an idle lane into a commit every run.
 HEADER_MAX_DRIFT_S = 1800
@@ -2267,10 +2274,11 @@ def main():
     # truth. Then the run fails: a lane that reads an eight-day-old document and says so in a log line is the state
     # this code shipped for a day and a half without anyone noticing.
     _age = lane.get('source_age_s')
-    if lane.get('lane_state') == 'stale' or (_age is not None and _age > LANE_STALE_S):
-        print('::error::the lane document was last polled %s s ago (last_poll_utc %s, ceiling %d s): published with '
-              'that header, and this run fails - publishing as stale and continuing is how a green lane served an '
-              'eight-day-old document for 33 hours' % (_age, lane.get('last_poll_utc'), LANE_STALE_S))
+    if _age is not None and _age > LANE_STALE_FAIL_S:
+        print('::error::the lane document was last polled %s s ago (last_poll_utc %s, ceiling %d s = %d missed '
+              'polls): published with that header, and this run fails - publishing as stale and continuing is how a '
+              'green lane served an eight-day-old document for 33 hours'
+              % (_age, lane.get('last_poll_utc'), LANE_STALE_FAIL_S, LANE_STALE_FAIL_S // LANE_POLL_CADENCE_S))
         return RC_STALE_LANE
     if lane.get('carried_without_reason'):
         print('::error::%d carried row(s) name no source or no reason: a carried row nobody can explain is a row '

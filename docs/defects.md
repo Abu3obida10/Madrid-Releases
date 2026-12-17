@@ -618,3 +618,39 @@ Report all three, and name which guard produced which line.
 The two clocks are one rule now, and it was paid for twice in the same day: every published file carries a write stamp
 and a read stamp, under different names, never the same field. `match_h2h.json` had neither the field nor a builder
 writing one, so 446 fixtures on the screen had an age nobody could measure.
+
+## The red the guards lane already carries, named
+
+`scripts/guards_baseline.json` - recorded 2026-12-17 (parent 11:24 Cairo). The lane printed
+`47 guard line(s) | 12 recorded red | 5 new red | 0 lowered | 1 unmeasured` at `0226f4b06`. A recorded red is
+debt with a name, and a name is not a decision: the table below is what the file holds, and the last column is
+the message the guard itself printed the first time it was recorded, not a reason anybody wrote.
+
+| guard line | rc | measured | first message the guard printed |
+|---|---|---|---|
+| `scripts/centre_guard.py` | 1 | yes | GREW     centre_guard: two_names 1, recorded 0 in /tmp/mr18/scripts/centre_guard.baseline |
+| `scripts/check_centre_channels_are_in_the_channel_file.py` | 1 | yes | 7 row(s): a channel is published on a row the channel file says has none |
+| `scripts/check_every_written_file_has_a_reader.py --ratchet` | 1 | yes | ::error::match_cards.json is published and nothing reads it, and it is not in the recorded baseline |
+| `scripts/check_generated_utc.py --enforce` | 1 | yes | ::error::expected_lineups.json is read by the app and carries no generated_utc, so the screen cannot measure its age |
+| `scripts/check_layer_freshness.py --all` | 1 | yes | ::error::pipeline/ys_day_layer.json: its source was last read 2026-12-11T09:19:06Z, 55.7 hours ago, over the 3.0 hour limit - the lane is not reading  |
+| `scripts/check_provenance.py` | 1 | yes | ::error::provenance says versionCode 294, the file says 340 |
+| `scripts/check_row_provenance.py` | 1 | yes | ::error::row provenance: match_center.json: 3 row(s) fail record_value with no line in the baseline; match_center.json: the baseline still accepts 3 r |
+| `scripts/check_update_manifest.py` | 1 | yes | update manifest: OK - 1 expected difference(s) held by decision, 0 failure(s) |
+| `scripts/guard_duplicate_name.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet` | 1 | yes | علي محمد علي: 33 -> 38 |
+| `scripts/guard_read_at.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet` | 1 | yes | new: team_crests.json |
+| `scripts/guards_gated_behind_a_flag.py` | 1 | yes | dead check_every_lineup_file_is_indexed.py: --enforce is declared and never read - a leftover flag, not a switch |
+| `scripts/lineup_coords_guard.py` | 1 | yes | position: 2859 of the players on those sides carry more than one role and 2238 carry none - never a drawing field |
+| `scripts/orphan_details_guard.py` | 1 | yes | ok       orphan_details_guard: placeable 0 (recorded in /tmp/mr18/scripts/orphan_details_guard.baseline) |
+| `scripts/workflow_lane_guard.py` | 2 | **no** | workflow_lane_guard: no token in $GITHUB_TOKEN (or $GH_TOKEN); the run history cannot be read, so no lane can be judged. |
+Two rows are not failures at all, and they are the worst two in the table: `scripts/orphan_details_guard.py`
+prints `ok ... placeable 0` and `scripts/check_update_manifest.py` prints `OK - 1 expected difference(s) held by
+decision, 0 failure(s)`, and both are recorded with `rc: 1`. A guard whose sentence says OK and whose exit code
+says failure is a guard nobody can act on, and the baseline records the exit code, so the sentence is lost.
+
+`scripts/workflow_lane_guard.py` is recorded `measured: false` with `rc: 2`: it could not read the run history
+at all. A guard that could not measure is not a red to be forgiven - it is a red that says nothing was checked,
+and the lane counted it as one of the twelve.
+
+The count is the other half of the lesson. Twelve recorded red is the number of guards already forgiven; it is
+not the number of defects, it is not the number of findings, and it is not a pass. A lane that reports only
+`new red` reads as healthier than it is, because the twelve never appear in the line.

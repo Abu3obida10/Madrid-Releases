@@ -34,6 +34,9 @@ jobs:
       - name: Check the card it just wrote is the card it just read
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
           python3 - <<'PY'
           import datetime as dt, json
           doc = json.load(open('pipeline/channels_lane/state/livefeed.json', encoding='utf-8'))
@@ -56,6 +59,9 @@ jobs:
       - name: Read the card and publish nothing
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
           python3 - <<'PY'
           import datetime as dt, json
           doc = json.load(open('pipeline/channels_lane/state/livefeed.json', encoding='utf-8'))

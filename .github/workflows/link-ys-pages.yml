@@ -41,6 +41,9 @@ jobs:
       - name: Link the pages the centre can prove
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
           FLAGS="--delay 2.5"
           if [ "${{ inputs.write }}" = "true" ]; then FLAGS="$FLAGS --write"; else FLAGS="$FLAGS --dry-run"; fi
           if [ "${{ inputs.limit }}" != "0" ] && [ -n "${{ inputs.limit }}" ]; then

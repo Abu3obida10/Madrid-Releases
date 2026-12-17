@@ -75,6 +75,9 @@ jobs:
       - name: Commit and push
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # only this lane's file: everything else in the tree belongs to a lane that is writing it

@@ -31,5 +31,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
           gh api "repos/${{ github.repository }}/actions/workflows/refresh-centre.yml/runs?status=in_progress&per_page=100" > /tmp/running.json
           python3 scripts/cancel_a_run_that_is_not_working.py /tmp/running.json --repo "${{ github.repository }}" --apply --stale-min 15

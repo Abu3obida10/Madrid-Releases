@@ -129,8 +129,8 @@ def restate_positions(doc):
     Returns [(match_key, side, was, n, of)] for the sides it corrected.
     """
     def ok(p):
-        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
-                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool) and 0 <= p.get('x') <= 100
+                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool) and 0 <= p.get('y') <= 100)
     fixed = []
     for f in (doc or {}).get('fixtures') or []:
         for name in ('home', 'away'):
@@ -139,7 +139,8 @@ def restate_positions(doc):
             if not starters:
                 continue
             n = sum(1 for p in starters if ok(p))
-            want = n == len(starters)
+            spread = any((float(p.get('x')), float(p.get('y'))) != (0.0, 0.0) for p in starters if ok(p))
+            want = (n == len(starters)) and spread
             if side.get('has_field_positions') != want or side.get('field_positions_n') != n:
                 fixed.append((f.get('match_key'), name, side.get('has_field_positions'), n, len(starters)))
             side['has_field_positions'] = want

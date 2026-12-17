@@ -990,9 +990,9 @@ SHAPE_STATES = {'both': 'both', 'confirmed': 'both', 'one_side': 'one_side', 'no
 
 
 def player_has_position(p):
-    """True when this player carries a real x and y. A boolean is not a coordinate."""
-    return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
-            and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+    """True when this player carries a real x and y inside the pitch the app draws (0-100)."""
+    return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool) and 0 <= p.get('x') <= 100
+            and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool) and 0 <= p.get('y') <= 100)
 
 
 def restate_states(fixtures):
@@ -1021,8 +1021,23 @@ def restate_states(fixtures):
             starters = side.get('starters') or []
             if not starters:
                 continue
+            # a coordinate outside 0-100 is not a place on the app's pitch, and this builder does not rescale a
+            # number it cannot prove the scale of (owner 2026-12-16 22:41). It is cleared; the player keeps his name.
+            _cleared = 0
+            for p in starters:
+                if (p.get('x') is not None or p.get('y') is not None) and not player_has_position(p):
+                    p['x'] = None
+                    p['y'] = None
+                    _cleared += 1
+            if _cleared:
+                fixed.append((f.get('match_key'), '%s coordinates' % side_name,
+                              '%d player(s) outside 0-100 cleared, name kept' % _cleared))
             n_pos = sum(1 for p in starters if player_has_position(p))
-            want_flag = n_pos == len(starters)
+            # owner 2026-12-17 11:47: "has_field_positions = any(coord not in (0, 0))" - a side standing on one
+            # corner has coordinates and no pitch, and the flag must say it cannot be drawn.
+            _spread = any((float(p.get('x')), float(p.get('y'))) != (0.0, 0.0)
+                          for p in starters if player_has_position(p))
+            want_flag = (n_pos == len(starters)) and _spread
             # only a flag that MOVES is a fix worth naming: `field_positions_n` is new, so counting a side
             # that gains the field and keeps `true` would name 220 sides and bury the 25 that were wrong.
             if side.get('has_field_positions') != want_flag:

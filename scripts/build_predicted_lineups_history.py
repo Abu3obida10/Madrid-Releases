@@ -60,6 +60,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feed_stamp  # noqa: E402
+import pitch_coords  # noqa: E402
 
 SCHEMA = 'predicted-lineups-history/1'
 POSITION_GROUP = {
@@ -311,6 +312,8 @@ def collect_history(repo_dir, from_index=False, keep_teams=None):
                 'when': when,
                 'when_basis': basis,
                 'file': rel,
+                # the shard's own source, so the side built out of these rows is converted by its contract
+                'lineup_source': doc.get('lineup_source'),
                 'formation': block.get('formation'),
                 'team_name': block.get('team_name_latin'),
                 'starters': starters,
@@ -321,14 +324,24 @@ def collect_history(repo_dir, from_index=False, keep_teams=None):
     return where, hist, skipped, pos_map
 
 
-def field_xy(starter):
-    """The shard draws x as depth from the team's own goal and y as the lateral axis; the app's pitch
-    wants x lateral and y depth (both 0-100). Measured in this tree: every side with a keeper on
-    position_id 11 has that keeper at x=0.1, home and away, so one conversion holds for both sides."""
-    x, y = starter.get('x'), starter.get('y')
-    if x is None or y is None:
+# the writers whose coordinate contract is written down in `pitch_coords.py`'s own docstring. A source outside this
+# list has no proven scale, and its players keep their names and no place.
+PROVEN_SOURCES = ('365scores', 'enetpulse', 'optaSdapi')
+
+
+def field_xy(starter, source=None):
+    """(x, y) in the card's contract, from the one written contract this repo has: `pitch_coords.normalise`.
+
+    Owner 2026-12-16 (parent 22:44 Cairo): "source_unknown ما يدلش على مقياس، حتى لو العينة كلها كسور؛ خليه بلا موضع
+    لو مفيش علامة أو إصدار من الكاتب يثبت المقياس." So nothing here is inferred from the numbers in a side.
+    `scripts/pitch_coords.py` is the writer's own declaration of the contract - x is the width, y is the depth from
+    the side's own goal line, both on 0..100 - and it is the same function `write_confirmed_lineups.py` converts every
+    shard with. Its docstring names the three writers it covers; a source outside that list keeps no position, and a
+    pair it cannot place comes back (None, None): the player keeps his name and no place.
+    """
+    if str(source or '') not in PROVEN_SOURCES:
         return None, None
-    return round(float(y) * 100.0, 1), round(float(x) * 100.0, 1)
+    return pitch_coords.normalise(starter.get('x'), starter.get('y'))
 
 
 def formation_counts(used):
@@ -414,7 +427,7 @@ def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups,
                  or group_from_depth(st.get('x')))
             if g:
                 group_votes[key][g] += 1
-            fx, fy = field_xy(st)
+            fx, fy = field_xy(st, rec.get('lineup_source'))
             if fx is not None:
                 xy[key].append((fx, fy))
 
@@ -556,10 +569,13 @@ def field_positions(xi):
     coordinates at all; saying it does is the defect this function exists to prevent.
     """
     def ok(p):
-        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
-                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+        # a place on the app's pitch: a number, inside 0-100. A coordinate outside it is not a place, and a value
+        # this builder cannot prove the scale of is not converted (owner 2026-12-16 22:41).
+        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool) and 0 <= p.get('x') <= 100
+                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool) and 0 <= p.get('y') <= 100)
     n = sum(1 for p in (xi or []) if ok(p))
-    return n, bool(xi) and n == len(xi)
+    spread = any((float(p.get('x')), float(p.get('y'))) != (0.0, 0.0) for p in (xi or []) if ok(p))
+    return n, bool(xi) and n == len(xi) and spread
 
 
 def centre_team_ids(repo_dir):

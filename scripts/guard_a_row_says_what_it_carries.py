@@ -19,6 +19,7 @@ usage:
 exit 0 when every row agrees with itself, exit 1 naming each row that does not.
 """
 import argparse
+import collections
 import json
 import os
 import sys
@@ -65,8 +66,9 @@ def problems(row):
 
 
 def has_real_position(p):
-    return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
-            and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+    """A place on the app's pitch: a number, inside 0-100. Anything else is not a place the screen can draw."""
+    return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool) and 0 <= p.get('x') <= 100
+            and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool) and 0 <= p.get('y') <= 100)
 
 
 def position_problems(row):
@@ -85,8 +87,46 @@ def position_problems(row):
             continue
         with_pos = sum(1 for p in starters if has_real_position(p))
         if with_pos < 11:
-            out.append('%s claims field positions but %d of %d starter(s) carry x/y'
+            out.append('%s claims field positions but %d of %d starter(s) carry an x/y inside 0-100'
                        % (side_name, with_pos, len(starters)))
+    return out
+
+
+def duplicate_problems(row):
+    """Two starters on one side carrying the SAME documented player id.
+
+    Owner 2026-12-16 (parent 22:43 Cairo): "للتكرار اقبل نفس المعرّف الموثق داخل نفس المصدر والمباراة، لا تدمج لاعبين
+    مختلفين لتطابق اسم عربي ولاتيني." So the identity is the source's own `player_id` and nothing else: two players who
+    share a name are two players, and a row that arrived once with an id and once without is not a duplicate this
+    guard can prove - it is named below as `unproven` instead, so the case is visible without merging anyone.
+    """
+    out = []
+    for side_name in ('home', 'away'):
+        side = row.get(side_name) or {}
+        starters = side.get('starters') or []
+        ids = [p.get('player_id') for p in starters if p.get('player_id')]
+        repeated = sorted({i for i in ids if ids.count(i) > 1})
+        if repeated:
+            out.append('%s carries the same player id twice: %s'
+                       % (side_name, ', '.join(str(i) for i in repeated)))
+    return out
+
+
+def unproven_duplicates(row):
+    """Sides where two starters look like one player but no documented id proves it. Named, never merged."""
+    out = []
+    for side_name in ('home', 'away'):
+        side = row.get(side_name) or {}
+        starters = side.get('starters') or []
+        names = collections.Counter()
+        for p in starters:
+            for n in {str(p.get('name_ar') or '').strip(), str(p.get('name_latin') or '').strip().lower()}:
+                if n:
+                    names[n] += 1
+        repeated = [n for n, c in names.items() if c > 1]
+        if repeated:
+            out.append('%s carries a repeated name (%s) with no shared player_id - not merged, not refused'
+                       % (side_name, ', '.join(repeated)))
     return out
 
 
@@ -110,6 +150,12 @@ def main(argv=None):
     except (OSError, ValueError) as e:
         print('::warning::row_says_what_it_carries: cannot read %s (%s)' % (args.file, e))
         return 0
+    # a duplicated player is named and does not stop the publish: the row still says what it carries, and eleven
+    # names with one of them twice is ten men on a pitch the screen can still draw. A field that LIES stops the
+    # push; a pool that picked the same man twice is a defect to fix, not a reason to freeze every other fixture.
+    for f in (doc or {}).get('fixtures') or []:
+        for why in duplicate_problems(f) + unproven_duplicates(f):
+            print('::warning::row_says_what_it_carries: %s: %s' % (f.get('match_key'), why))
     bad = check(doc)
     if not bad:
         print('row_says_what_it_carries: %d row(s) agree with what they carry'

@@ -49,8 +49,8 @@ def side_is_empty(block):
 def _positions_n(players):
     """How many of these players carry a real x and y. A boolean is not a coordinate."""
     def ok(p):
-        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
-                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool))
+        return (isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool) and 0 <= p.get('x') <= 100
+                and isinstance(p.get('y'), (int, float)) and not isinstance(p.get('y'), bool) and 0 <= p.get('y') <= 100)
     return sum(1 for p in (players or []) if ok(p))
 
 

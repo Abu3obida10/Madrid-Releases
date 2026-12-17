@@ -139,12 +139,17 @@ jobs:
             # the build below reads the cache and the run still publishes. Any other non-zero is the reader failing,
             # and it fails the step - a source having a bad night is not a reason to swallow the failure.
             left=$(( MR_READ_DEADLINE - $(date +%s) ))
+            # Owner 2026-12-17 22:34 EET (parent): the step is killed from outside, not failed - run #672 carried 37
+            # annotations and not one "exited" line. A killed process says nothing, so the memory it was holding is
+            # measured around every read stage instead of guessed at afterwards.
+            echo "memory before $1: $(free -m | sed -n '2p')"
             if [ "$left" -le 5 ]; then
               echo "::warning::read phase budget spent (${MR_READ_BUDGET_S}s): not starting $* - the build reads the cache"
               return 0
             fi
             rc=0
             timeout "$left" "$@" || rc=$?
+            echo "memory after $1: $(free -m | sed -n '2p') (exit $rc)"
             if [ "$rc" -eq 124 ]; then
               echo "::warning::read phase budget spent after ${left}s: $* was stopped, the build reads the cache and this run publishes what it has"
               # 2026-12-17 (parent): the build writes not_read_this_cycle on the rows this run never reached, and it
@@ -449,6 +454,10 @@ jobs:
             echo "--- error lines in this run (filtered: the tail alone was 200 lines of ordinary progress) ---"
             grep -nE '::error::|Traceback|REFUSED|refusing|FAILED|Error:|exited [1-9]' "$RUNNER_TEMP/job.log" \
               | tail -n 40 || echo "(no error line matched)"
+            if [ -f "$RUNNER_TEMP/job.log" ] && ! grep -q 'exited' "$RUNNER_TEMP/job.log"; then
+              echo "--- killed: no line in this run says a command exited, so the step was ended from outside ---"
+              echo "--- (the runner kills an out-of-memory process without a line; 137 is its OOM kill) ---"
+            fi
             echo "--- last 200 line(s) of this run own output (every step tees into it) ---"
             tail -n 200 "$RUNNER_TEMP/job.log" 2>/dev/null || echo "(no job log was captured)"
           } > "$OUT"

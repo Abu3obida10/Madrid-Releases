@@ -42,6 +42,15 @@ DELAY = 0.5
 # reading all of them every run is about 17k page reads a day.
 RECHECK_HOURS = 168
 RECHECK_MAX_AGE_HOURS = 6
+
+# Owner 2026-12-17 22:34 EET (parent): the details lane's step never fails - it is killed from outside. Measured on
+# run #672: 37 annotations, all from the unit tests, and not one line saying "exited" while the step carries an ERR
+# trap that names its line - so no command failed, and the durations (899, 1206, 1380, 1505, 2163 s) are not one
+# command's shape either. The reader below is the one that loads a page per fixture and kept every job in flight at
+# once, so this file now processes a declared number of fixtures at a time and writes each batch to disk before the
+# next one starts: at most JOB_BATCH jobs x CANDIDATES_PER_JOB page bodies can be in memory at any moment.
+JOB_BATCH = 12
+CANDIDATES_PER_JOB = 8
 # 2026-12-13 (parent): filgoal prints the referee on a match page only on match day. Measured on the Egyptian
 # fixtures: `RefereeName` is null 40 hours before kickoff (375959, 14/12 15:00Z read 12/12 22:40Z) and stated
 # 8-11 hours before it (375957 read 06:49Z for a 15:00Z kickoff; the 10/12 rows in match_details were read
@@ -354,6 +363,18 @@ def verify_page(fid, home_ar, away_ar, kickoff, refresh=False):
     return facts, None
 
 
+def vm_hwm_mb():
+    """This process's peak resident set, in MB, from /proc/self/status. None where /proc is not there."""
+    try:
+        with open('/proc/self/status', encoding='utf-8') as fh:
+            for line in fh:
+                if line.startswith('VmHWM:'):
+                    return round(int(line.split()[1]) / 1024.0, 1)
+    except OSError:
+        pass
+    return None
+
+
 def main():
     limit = None
     refresh = '--refresh' in sys.argv
@@ -560,32 +581,50 @@ def main():
         return mk, dict({'error': 'no_candidate_page_verified', 'tried': cands,
                          'tried_why': tried_why, 'slug_both': slug_both}, **attempt_stamps())
 
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        for mk, facts in ex.map(one, jobs):
-            out['matches'][mk] = facts
-            fetched += 1
-            if facts.get('error'):
-                unmatched += 1
+    def counts_now():
+        have = [v for v in out['matches'].values() if not v.get('error')]
+        return {
+            'fixtures': len(rows),
+            'pages': len(have),
+            'with_referee': sum(1 for v in have if (v.get('aux') or {}).get('referee')),
+            'with_commentator': sum(1 for v in have if v.get('commentator_ar')),
+            'with_venue': sum(1 for v in have if v.get('venue_ar')),
+            'with_round': sum(1 for v in have if v.get('competition_round_ar')),
+            'with_both_coaches': sum(1 for v in have if len(v.get('coaches') or []) == 2),
+            'unmatched_fixtures': unmatched,
+            'rechecked': len(rechecked),
+            'recheck_deferred': recheck_deferred,
+            'recheck_hours': RECHECK_HOURS,
+            'recheck_max_age_hours': RECHECK_MAX_AGE_HOURS,
+            'job_batch': JOB_BATCH,
+            'vm_hwm_mb': vm_hwm_mb(),
+        }
 
-    out['generated_at'] = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
-    have = [v for v in out['matches'].values() if not v.get('error')]
-    out['counts'] = {
-        'fixtures': len(rows),
-        'pages': len(have),
-        'with_referee': sum(1 for v in have if (v.get('aux') or {}).get('referee')),
-        'with_commentator': sum(1 for v in have if v.get('commentator_ar')),
-        'with_venue': sum(1 for v in have if v.get('venue_ar')),
-        'with_round': sum(1 for v in have if v.get('competition_round_ar')),
-        'with_both_coaches': sum(1 for v in have if len(v.get('coaches') or []) == 2),
-        'unmatched_fixtures': unmatched,
-        'rechecked': len(rechecked),
-        'recheck_deferred': recheck_deferred,
-        'recheck_hours': RECHECK_HOURS,
-        'recheck_max_age_hours': RECHECK_MAX_AGE_HOURS,
-    }
-    os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
-    with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
+    def flush():
+        out['generated_at'] = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+        out['counts'] = counts_now()
+        os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
+        with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+
+    # Owner 2026-12-17 22:34 EET (parent): a batch at a time, written to disk before the next one starts. A killed
+    # process keeps every batch it finished instead of losing the whole cycle, and the peak resident set is printed
+    # with each batch so the next run carries the number rather than the theory.
+    print('memory: VmHWM %s MB before the page reads (batch %d fixtures, %d candidates each)'
+          % (vm_hwm_mb(), JOB_BATCH, CANDIDATES_PER_JOB))
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        total = len(jobs)
+        for start in range(0, total, JOB_BATCH):
+            chunk = jobs[start:start + JOB_BATCH]
+            for mk, facts in ex.map(one, chunk):
+                out['matches'][mk] = facts
+                fetched += 1
+                if facts.get('error'):
+                    unmatched += 1
+            flush()
+            print('batch %d-%d of %d: %d page(s) in the file, VmHWM %s MB'
+                  % (start + 1, min(start + JOB_BATCH, total), total, len(out['matches']), vm_hwm_mb()))
+    flush()
     print(json.dumps(out['counts'], ensure_ascii=False))
 
 

@@ -4,8 +4,8 @@
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
  "taken_at_utc": "2026-12-16T17:02:32Z",
  "note": "2026-12-16T11:04Z: __GHT is filled from env in the fetch and scheduled handlers as well as in the DO constructor. The audit's tree call runs in the fetch handler; an isolate whose DO had not been constructed yet sent no Authorization, hit GitHub's unauthenticated limit (60/h per egress IP) and answered /v1/files 503 github_rate_limited while the listing under it was complete. Measured before: 12:49 503; after: 200 with audit_ok true. Nothing else in the worker changed.",
- "sha256": "4df839be5c41af6de439ccae7816ed37932d37d3f25987658e77e4f30d0e63fb",
- "bytes": 502550,
+ "sha256": "d667849b3a9cb16a336fb818781e786ce54b4311df9a8f6fa45aafc97611c924",
+ "bytes": 503839,
  "modules": [
   {
    "name": "sources.js",
@@ -13,7 +13,7 @@
   },
   {
    "name": "worker.js",
-   "sha256": "f927e823356d4d133699d360e6d42aa991f40dc6c5a809d5930e4b8ca11e3feb"
+   "sha256": "2f86ba0217149950d3c2b773234cf952d73c52778bdadfde5adc0ca5e9aefbc3"
   },
   {
    "name": "detail.js",
@@ -37,6 +37,13 @@
   }
  ],
  "superseded": [
+  {
+   "sha256": "4df839be5c41af6de439ccae7816ed37932d37d3f25987658e77e4f30d0e63fb",
+   "bytes": 502550,
+   "recorded_at_utc": "2026-12-16T17:02:32Z",
+   "build": "2026-12-16T21:27Z#720df3ea#db887fcae#a-parked-goal-is-retried-across-six-hours",
+   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+  },
   {
    "sha256": "aca2e3909d173c74dc26dccb90e112ec1bac97fa69820a3db68a25c68fd4fcf3",
    "bytes": 500671,
@@ -569,7 +576,7 @@
  ],
  "deployment_source": "api",
  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-16T21:27Z#720df3ea#db887fcae#a-parked-goal-is-retried-across-six-hours",
+ "build": "2026-12-17T05:17Z#04004979#3998d1908#a-parked-goal-is-retried-across-six-hours",
  "deployed_at_utc": "2026-12-16T17:02:32Z",
  "etag": "559caca3421b8b1b0fdd3034a1c6f6ef1929f0ec9eb2fe3c72fcb0050be2b7d8",
  "version_id": "b9e97e69-ba2c-45b1-a3f6-9f2e3c259143",

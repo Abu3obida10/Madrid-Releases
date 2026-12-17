@@ -690,8 +690,23 @@ function __pinLogShape(m) {
 /* 2026-12-16 (parent 12:19 Cairo): idle_inputs was written out twice, and the two copies had already drifted:
    the /debug copy never carried `idle`, the other one did. One function, called from both places. */
 function __idleInputs(st){ return (()=>{try{const __m=st.m||{};const __now=Date.now();const __lv=Object.values(__m).filter(x=>x&&['LIVE','HT'].includes(String(x.status365||x.status||'').toUpperCase()));const __fresh=__lv.filter(x=>{const at=x.lastSeenAt||x.minute_at||0;return (__now-at)<=60*60e3;});const __ko=(st.fx||[]).filter(f=>f&&f.ko&&f.ko>__now).map(f=>f.ko).sort((a,b)=>a-b)[0]||null;return {rows_marked_live:__lv.length,rows_marked_live_read_within_60m:__fresh.length,ko_next:__ko?new Date(__ko).toISOString():null,ko_next_in_min:__ko?Math.round((__ko-__now)/60000):null,idle:st.idle===true,rule:'idle = no live row read within 60 min AND no kickoff within 30 min'};}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}}); }
+/* 2026-12-17 (parent 07:15 Cairo): the date list is the work, not the fixtures' neighbourhood. `ad` used to add
+   the day after every pending fixture, so a fixture on 18/12 pulled in 19/12 - 460 games and 1,061,124 bytes
+   for a day no pending fixture kicks off on. Measured at the 05:03Z tick: the run died inside `ar_json
+   19/12/2026`, the largest single parse, after ~2.1 MB had already been parsed in the same run.
+   The next day is still added, but only for a fixture whose kickoff falls in the last three hours of its UTC
+   day, because the feed buckets by timezoneName=Africa/Cairo and Cairo is UTC+2 in December (UTC+3 under DST):
+   a 22:00 UTC kickoff is already 00:00 the next local day, so its game is in the next day's response and in no
+   other. Measured on the live feed 2026-12-17: every startTime in the 18/12 response is
+   2026-12-18T03:00..22:15+02:00, every one in the 19/12 response is 2026-12-19T04:00..23:00+02:00, and no game
+   crosses its own bucket's local date. So the extra day is bought only where a fixture can actually land in it,
+   and `dates` and `ad` both come from here instead of each rebuilding the rule. */
+function __mapDaySet(keys){ const out=new Set();
+  for(const k of keys){ const d=k.slice(0,10); out.add(d);
+    if(Number(k.slice(11,13))>=21) out.add(new Date(Date.parse(d+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
+  return out; }
 const __MAP_LOG_KEYS = ['build','need','mapped','map_fixed','xw','xw_err','ar','ar_amb','ar_games','fz','fz_ev',
-  'mapped_total','games','ar_log','ar_amb_sample','fz_games','mapped_dropped_by','xw_refused'];
+  'mapped_total','games','ar_log','ar_amb_sample','fz_games','mapped_dropped_by','xw_refused','dates','ar_dates','json_n'];
 function __mapLogShape(m) {
   const o = { t: (m && m.t) || null };
   for (const k of __MAP_LOG_KEYS) o[k] = (m && m[k] !== undefined) ? m[k] : null;
@@ -725,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-16T21:27Z#720df3ea#db887fcae#a-parked-goal-is-retried-across-six-hours';
-const BUILD_CODE='720df3ea';
+const BUILD='2026-12-17T05:17Z#04004979#3998d1908#a-parked-goal-is-retried-across-six-hours';
+const BUILD_CODE='04004979';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2154,12 +2169,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const need=(st.fx||[]).filter(f=>!have.has(f.key)&&f.ko>now-4*3600e3&&f.ko<now+40*3600e3).map(f=>f.key);
       st.mapLog=__mapLogShape({build:BUILD,t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed}); /* 2026-12-16 (parent 13:26 Cairo): the shape is applied where the log is created, the way __pinLogShape is applied where pinLog is written. The old code shaped at the end of the cycle (2202/2203) and a run that left the cycle anywhere after ar_amb published 9 keys instead of 17 - measured 11:19Z: map_ran_n 1, map_busy false, map_log 9 keys. A field written in the same breath as the object cannot be skipped by an exit path that does not exist yet. */
       if(!need.length){ st.mapSkip={at:now,reason:'nothing_to_map'}; st.mapLog=__mapLogShape(st.mapLog); return; }
-      const dates=new Set(); for(const k of need){ const d=k.slice(0,10); dates.add(d); dates.add(new Date(Date.parse(d+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
+      const dates=__mapDaySet(need); st.mapLog.dates=[...dates];
       const games=[];
       for(const d of dates){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
         await __mapStep(this,st,'scores_fetch '+ds,Date.now());
         try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
-          if(r.status===200){ await __mapStep(this,st,'scores_json '+ds,Date.now()); const j=await r.json(); for(const g of j.games||[]) games.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365',e:'http '+r.status}); }
+          if(r.status===200){ await __mapStep(this,st,'scores_json '+ds,Date.now()); const j=await r.json(); st.mapLog.json_n=(st.mapLog.json_n||0)+1; for(const g of j.games||[]) games.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365',e:'http '+r.status}); }
         catch(e){ st.err.push({build:BUILD,t:now,ch:'map365',e:String(e).slice(0,60)}); } }
       await __mapStep(this,st,'xwalk',Date.now());
       const xw=await xwalk(now); st.mapLog.xw=xw?Object.keys(xw).length:0; st.mapLog.xw_err=XWErr||null;
@@ -2179,12 +2194,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const missing=need.filter(k=>!res[k]); const arKeys=new Set(), fzKeys=new Set(); const g27=[];
       st.mapLog.ar=0; st.mapLog.ar_log=[]; st.mapLog.ar_amb=0;
       if(missing.length){
-        const ad=new Set();
-        for(const k of missing){ const dd=k.slice(0,10); ad.add(dd); ad.add(new Date(Date.parse(dd+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
+        const ad=__mapDaySet(missing); st.mapLog.ar_dates=[...ad];
         for(const d of ad){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
           await __mapStep(this,st,'ar_fetch '+ds,Date.now());
           try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
-            if(r.status===200){ await __mapStep(this,st,'ar_json '+ds,Date.now()); const j=await r.json(); for(const g of j.games||[]) g27.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365ar',e:'http '+r.status}); }
+            if(r.status===200){ await __mapStep(this,st,'ar_json '+ds,Date.now()); const j=await r.json(); st.mapLog.json_n=(st.mapLog.json_n||0)+1; for(const g of j.games||[]) g27.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365ar',e:'http '+r.status}); }
           catch(e){ st.err.push({build:BUILD,t:now,ch:'map365ar',e:String(e).slice(0,60)}); } }
         const names={}; for(const f of (st.fx||[])) if(f&&f.har&&f.aar) names[f.key]={h:f.har,a:f.aar};
         const ar=mapFixturesAr(missing,g27,names);

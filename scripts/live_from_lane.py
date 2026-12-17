@@ -154,19 +154,28 @@ def stamp_served(lane, now=None, state=None):
     lane['served_at_utc'] = now.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     lane['age_s'] = age
     lane['stale_ms'] = None if age is None else age * 1000
+    # Owner 2026-12-17 (parent): the ceiling is measured on the POLL clock, not on `generated_utc`. Measured that
+    # day: the served match_live.json carried generated_utc == last_read_utc == 23:01:13Z (correct), while the lane
+    # document behind it carried generated_utc 2026-12-09T00:05:00Z - a build stamp nobody moved. A gate on the build
+    # stamp would fail a correct file and pass a frozen one, depending on which of the two was lying that day. The
+    # poll is the thing that has to happen every five minutes, so the poll is what the ceiling measures.
+    _polled = parse_utc(lane.get('last_poll_utc'))
+    lane['source_age_s'] = None if _polled is None else max(0, int(round((now - _polled).total_seconds())))
+    _source_age = lane['source_age_s'] if lane['source_age_s'] is not None else age
     if state:
         # only the failed-read path passes this: the file must say it is old even when the age it can measure
         # looks young, because nothing was read this run.
         lane['lane_state'] = state
-    elif age is None:
+    elif _source_age is None:
         lane['lane_state'] = 'unknown'
-    elif age > LANE_STALE_S:
+    elif _source_age > LANE_STALE_S:
         lane['lane_state'] = 'stale'
     else:
         lane['lane_state'] = 'live'
-    if age is None or age > LANE_STALE_S:
-        print('lane document: %s old (generated_utc %s) - published as %s, not live'
-              % ('unknown age' if age is None else '%d s' % age, lane.get('generated_utc'), lane['lane_state']))
+    if _source_age is None or _source_age > LANE_STALE_S:
+        print('lane document: %s old (last poll %s, built %s) - published as %s, and this run fails'
+              % ('unknown age' if _source_age is None else '%d s' % _source_age, lane.get('last_poll_utc'),
+                 lane.get('generated_utc'), lane['lane_state']))
     # Owner 2026-12-13 (parent): the header above answers "how old are these bytes", which is not the question the
     # screen asks. Measured 17:10Z-17:40Z: a challenge every five minutes and the first attempt after every pause
     # challenged again, four of twelve in-play rows 6 to 27 minutes old, and the file said `lane_state: live` with
@@ -434,8 +443,8 @@ def publish_lane(root, lane, now=None, state=None):
     # rows, and the branch above did not fire - so the rows were lost with the file on disk still clean at the start
     # of the job. Read the list from origin/main when the disk copy has none, and say the number on every run,
     # including zero, so the next log names which source answered.
+    _from = None
     if not lane.get('source_degraded'):
-        _from = None
         if isinstance(prev, dict) and prev.get('source_degraded'):
             lane['source_degraded'] = prev['source_degraded']
             _from = 'the previous document'
@@ -447,7 +456,25 @@ def publish_lane(root, lane, now=None, state=None):
         print('source_degraded: preserved %d row(s) from %s (this path does not measure it)'
               % (len(lane.get('source_degraded') or []), _from or 'nowhere - both sources were empty'))
     else:
+        _from = 'the lane itself'
         print('source_degraded: preserved %d row(s) the lane measured itself' % len(lane['source_degraded']))
+    # Owner 2026-12-17 (parent): "صف محمول من غير مصدر مكتوب = صف مجهول المنشأ". The line above says in its own words
+    # that this path does not measure the state - so the row has to say who measured it and why it is still here.
+    # The count travels in the document; a row with no reason is a row nobody can explain, and the run is red for it.
+    _carried = [r for r in (lane.get('source_degraded') or []) if isinstance(r, dict)]
+    _no_reason = 0
+    for _row in _carried:
+        if not _row.get('carried_from'):
+            _row['carried_from'] = _from or 'unknown: neither the previous document nor origin/main carried it'
+        if not str(_row.get('carried_reason') or '').strip():
+            _row['carried_reason'] = ('this writer reads the worker document, which does not carry source_degraded, '
+                                      'so the row is republished as it was last measured')
+        if not _row.get('carried_from') or not str(_row.get('carried_reason') or '').strip():
+            _no_reason += 1
+    lane['carried_rows'] = len(_carried)
+    lane['carried_without_reason'] = _no_reason
+    print('source_degraded: carried %d row(s) | %d without a written reason'
+          % (lane['carried_rows'], _no_reason))
     # Owner 2026-12-09 (parent 05:25Z): two rules on the row, before this payload is allowed to replace the file.
     # b876363de replaced 31 rows the lane had written - 30 of them FT -> FT where only the provenance moved, and
     # one FT -> LIVE from a schedule-derived status that stayed on the screen for 176 minutes. scripts/lane_guard.py
@@ -1706,6 +1733,13 @@ RC_UNREADABLE = 3
 # 2026-12-12 (parent): a row that carries a score and cannot name where the number came from is the same disease as
 # a row that calls itself live on a week-old read. score_source.score_source_guard fails the run on this lane's rows.
 RC_GUARD = 4
+# Owner 2026-12-17 (parent): a lane document older than the ceiling used to be published with `lane_state: stale` and
+# the run went green - "published as stale, not live" is a decision the code took alone, and nobody reviews a decision
+# the code takes alone until the run is red. Measured 2026-12-17: `live-lane-mirror` ran every five minutes, passed
+# #4531-#4535, and read a document with `generated_utc 2026-12-09T00:05:00Z` - eight days old. The file is still
+# published with the truth in its header (a reader gets a measured age either way); the RUN fails, so the state has a
+# name on a page somebody looks at.
+RC_STALE_LANE = 5
 
 
 UNFED_PRESEED_DROP_MIN = 30
@@ -2229,6 +2263,19 @@ def main():
     ch2, stamp2 = publish_lane(a.root, lane)
     print('live_ticks changed:', ch2, '| marker', stamp2)
     print('rows changed:', n, 'lane generated', lane.get('generated_utc'))
+    # the document is written first, with its measured age in the header, so the failure never costs the file its
+    # truth. Then the run fails: a lane that reads an eight-day-old document and says so in a log line is the state
+    # this code shipped for a day and a half without anyone noticing.
+    _age = lane.get('source_age_s')
+    if lane.get('lane_state') == 'stale' or (_age is not None and _age > LANE_STALE_S):
+        print('::error::the lane document was last polled %s s ago (last_poll_utc %s, ceiling %d s): published with '
+              'that header, and this run fails - publishing as stale and continuing is how a green lane served an '
+              'eight-day-old document for 33 hours' % (_age, lane.get('last_poll_utc'), LANE_STALE_S))
+        return RC_STALE_LANE
+    if lane.get('carried_without_reason'):
+        print('::error::%d carried row(s) name no source or no reason: a carried row nobody can explain is a row '
+              'from nowhere' % lane['carried_without_reason'])
+        return RC_GUARD
     return 0
 
 

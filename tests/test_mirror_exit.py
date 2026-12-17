@@ -5,6 +5,7 @@ Owner 2026-12-08 (parent): the rule lived as two `if` lines in live-lane-mirror.
 run with that same code. These tests hold the numbers, and two of them run live_from_lane.py for real so a change
 to the codes underneath is caught at the source, not only in the wrapper.
 """
+import datetime as dt
 import io
 import json
 import os
@@ -105,3 +106,36 @@ class TheWorkflowCallsTheFunctionInsteadOfSpellingTheRule(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class AStaleLaneDocumentFailsTheRun(unittest.TestCase):
+    """Owner 2026-12-17 (parent): `published as stale, not live` was a decision the code took alone.
+
+    Measured that day: live-lane-mirror ran every five minutes, passed #4531-#4535, and read a document whose build
+    stamp said 2026-12-09T00:05:00Z - eight days old - while the served match_live.json carried 407 rows kept
+    unread. The header still tells the truth about the age; the run is what has to be red, because a green lane is
+    the only thing anybody watches.
+    """
+
+    def test_the_code_is_not_one_the_wrapper_accepts(self):
+        self.assertEqual(L.RC_STALE_LANE, 5)
+        self.assertEqual(_run(L.RC_STALE_LANE)[0], L.RC_STALE_LANE,
+                         'a stale lane must fail the run, not pass like a paused one')
+
+    def test_the_ceiling_is_the_one_the_header_uses(self):
+        self.assertEqual(L.LANE_STALE_S, 300)
+
+    def test_the_age_the_ceiling_measures_is_the_poll_clock(self):
+        """A gate on `generated_utc` fails a correct file and passes a frozen one, depending on which one is lying."""
+        now = dt.datetime(2026, 12, 17, 8, 0, 0, tzinfo=dt.timezone.utc)
+        lane = {'generated_utc': '2026-12-09T00:05:00Z', 'last_poll_utc': '2026-12-17T07:58:00Z', 'matches': {}}
+        L.stamp_served(lane, now)
+        self.assertEqual(lane['source_age_s'], 120)
+        self.assertEqual(lane['lane_state'], 'live')
+
+    def test_a_frozen_poll_clock_is_stale_even_when_the_build_stamp_is_fresh(self):
+        now = dt.datetime(2026, 12, 17, 8, 0, 0, tzinfo=dt.timezone.utc)
+        lane = {'generated_utc': '2026-12-17T07:59:00Z', 'last_poll_utc': '2026-12-09T00:05:00Z', 'matches': {}}
+        L.stamp_served(lane, now)
+        self.assertGreater(lane['source_age_s'], L.LANE_STALE_S)
+        self.assertEqual(lane['lane_state'], 'stale')
+

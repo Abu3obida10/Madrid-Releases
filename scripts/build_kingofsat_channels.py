@@ -382,6 +382,29 @@ def apply_merges(new, merges=None):
     return [f['folded'] for f in folds]
 
 
+def tuning_of(row):
+    """The transponders a row records, as a set of (position, frequency, polarity, symbol rate). Empty means unknown."""
+    out = set()
+    for line in (row or {}).get('satellites') or []:
+        if not isinstance(line, dict):
+            continue
+        out.add((str(line.get('position') or '').strip(), line.get('frequency'),
+                 str(line.get('polarity') or '').strip(), line.get('symbol_rate')))
+    return set(x for x in out if x[1] not in (None, ''))
+
+
+def merge_refused_why(mine, theirs):
+    """Why a merge does not stand, in the file's own terms. Tuning decides, and absence is not a match."""
+    if not mine:
+        return ('the merged row records no transponder, and a line nobody recorded is not evidence that two channels '
+                'carry one stream')
+    if not theirs:
+        return ('the row it was merged into records no transponder, and a line nobody recorded is not evidence that '
+                'two channels carry one stream')
+    return 'the two rows record different transponders: %s against %s' % (
+        sorted(mine), sorted(theirs))
+
+
 def carry_merged_into(ours, new):
     """A `merged_into` decision survives a rebuild, and a pointer at a channel that is gone is dropped with its why.
 
@@ -389,11 +412,19 @@ def carry_merged_into(ours, new):
     pass that re-adds a channel the directory dropped builds the row again, and `sporttv1tv1` came back with
     `merged_into: None`. The id test then refused every push for a merge that was still correct. Carried by
     channel_id, once, so a second rebuild answers the same question.
+
+    parent instructed, 2026-12-17: a merge says "these two reach the same stream", and the transponder is what proves
+    it - the name only says the intention. Measured on the published registry, all three pointers carried a row whose
+    tuning was unknown (`sporttv1tv1`, `abudhabisports1`: no line at all) or plainly different (`alkassone2`:
+    26.0E 12246.3 V against `alkassone`'s 26.0E 10770 V), and the merged row then published nothing under its own
+    name. So a pointer is carried only when both rows record a transponder and the two are the same one; otherwise it
+    is dropped with the measured difference in `merged_into_dropped.why`, which leaves the row standing under its own
+    name instead of disappearing into another one.
     """
     ids = {str(c.get('channel_id') or '') for c in new.get('channels') or []}
     before = {str(c.get('channel_id') or ''): str(c.get('merged_into') or '').strip()
               for c in ours.get('channels') or [] if str(c.get('merged_into') or '').strip()}
-    carried = dangling = 0
+    carried = dangling = refused = 0
     for ch in new.get('channels') or []:
         cid = str(ch.get('channel_id') or '')
         want = before.get(cid) or ''
@@ -405,10 +436,19 @@ def carry_merged_into(ours, new):
                                          'why': 'the registry no longer carries the channel this row was merged into'}
             dangling += 1
             continue
+        by_id = {str(c.get('channel_id') or ''): c for c in new.get('channels') or []}
+        mine, theirs = tuning_of(by_id.get(cid) or ch), tuning_of(by_id.get(want) or {})
+        if not mine or not theirs or mine != theirs:
+            ch.pop('merged_into', None)
+            ch['merged_into_dropped'] = {'to': want, 'why': merge_refused_why(mine, theirs),
+                                         'tuning_here': sorted(mine), 'tuning_there': sorted(theirs)}
+            refused += 1
+            continue
         if str(ch.get('merged_into') or '').strip() != want:
             ch['merged_into'] = want
             carried += 1
-    print('merged_into: %d pointer(s) carried, %d dropped as dangling' % (carried, dangling))
+    print('merged_into: %d pointer(s) carried, %d dropped as dangling, %d refused for a transponder that does not '
+          'prove the merge' % (carried, dangling, refused))
     return carried, dangling
 
 

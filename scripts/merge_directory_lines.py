@@ -189,6 +189,12 @@ def apply(freq, side):
         if ch.get('kind') == 'discovered':
             ch['kind'] = 'tv'
             ch['platform'] = None
+        # owner 2026-12-17 (parent): a row that now carries a line must not keep the sentence that said it had none.
+        # Measured on the published registry: sporttv1 and sporttv2 carried both - two lines each and a
+        # `line_absent.why` saying no source states a transponder for them. A field describing a state the row has
+        # left behind is the same defect as a stale stamp: the reader cannot tell which of the two is true.
+        ch.pop('line_absent', None)
+        ch.pop('line_not_recorded', None)
         gained.append({'channel_id': ch.get('channel_id'), 'channel_ar': ch.get('channel_ar'),
                        'lines': [{'position': l['position'], 'satellite': l['satellite'],
                                   'frequency': l['frequency'], 'polarity': l['polarity']} for l in lines]})

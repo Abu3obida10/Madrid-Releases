@@ -349,6 +349,7 @@ def fill_from_the_feeds(doc, channel_id, root=None):
         return report
     report = record_line_absent(doc, channel_id, detail)
     report['source'] = None
+    report['source_absent'] = detail  # the report is what the row says: no source states a whole line here
     report['matched'] = detail
     return report
 

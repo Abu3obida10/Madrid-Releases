@@ -35,6 +35,22 @@ def row_of(doc, channel_id):
     return next(c for c in doc['channels'] if c.get('channel_id') == channel_id)
 
 
+def centre_names():
+    """Every channel name the served centre states, from both the pair and the broadcast side of a match."""
+    with open(CHANNELS, encoding="utf-8") as f:
+        mc = json.load(f)
+    out = []
+    for m in mc.get('matches', []):
+        out += [p.get('channel') for p in (m.get('pairs') or [])]
+        out += [b.get('channel') for b in (m.get('broadcasts') or [])]
+    return [str(n).strip() for n in out if str(n or '').strip()]
+
+
+def resolves(name):
+    by_key, _ = nk.index(published()['channels'])
+    return by_key.get(nk.key(name))
+
+
 class TheSplit(unittest.TestCase):
     def test_the_clean_name_resolves_to_the_portuguese_row(self):
         by_key, _ = nk.index(published()['channels'])
@@ -53,29 +69,50 @@ class TheSplit(unittest.TestCase):
                         if key in [nk.key(c.get('channel_ar'))] + [nk.key(a) for a in (c.get('aliases_ar') or [])]]
             self.assertEqual(len(carriers), 1, '%s is carried by %r' % (key, carriers))
 
-    def test_each_row_publishes_no_partial_line_and_says_why(self):
+    def test_each_row_publishes_a_line_only_where_a_source_states_one(self):
+        """Owner 2026-12-17 (parent): the transponder decides which channel a row is, and a row that has one names
+        where it was read. Measured on the published registry: `sporttv1` carries two whole lines, both read from
+        the directory, and `sporttv1tv1` carries none and says why. The assertion this replaces expected `[]` for
+        both rows, which was true only while neither had been read.
+        """
         d = published()
-        for cid in ('sporttv1', 'sporttv1tv1'):
-            row = row_of(d, cid)
-            self.assertEqual(row['satellites'], [], cid)
-            self.assertTrue(str((row.get('line_absent') or {}).get('why') or '').strip(), cid)
+        pt = row_of(d, 'sporttv1')
+        self.assertEqual(len(pt['satellites']), 2)
+        for line in pt['satellites']:
+            self.assertTrue(feed.line_names_its_source(line), line.get('position'))
+        si = row_of(d, 'sporttv1tv1')
+        self.assertEqual(si['satellites'], [])
+        self.assertTrue(str((si.get('line_absent') or {}).get('why') or '').strip())
 
-    def test_the_published_block_says_the_registry_carries_no_line(self):
-        for name in ('Sport TV 1', 'Å TV 1'):
+    def test_the_published_block_names_the_source_it_read_the_transponder_from(self):
+        """Owner 2026-12-17 (parent): a row publishes a tuning value only when the line says where it was read.
+
+        `sporttv1` carries the Hispasat line with the directory as its source, so the block publishes it and names
+        that source; the Slovenian row carries no line, so its block is null and says which state that is.
+        """
+        block, why = feed.tuning_from_the_registry('Sport TV 1')
+        self.assertEqual(why, 'ok')
+        self.assertEqual(block['frequency'], 12360.3)
+        self.assertEqual(block['polarity'], 'H')
+        self.assertEqual(block['source'], 'directory')
+        for name in ('Sport TV 1 (Å TV 1)', 'Å TV 1'):
             block, why = feed.tuning_from_the_registry(name)
             self.assertIsNone(block, name)
             self.assertEqual(why, 'in_the_registry_with_no_line', name)
 
-    def test_the_feed_carrying_the_clean_name_lands_on_the_portuguese_row(self):
-        with open(CHANNELS, encoding="utf-8") as f:
-            mc = json.load(f)
-        places = [(i, 'pairs') for i, m in enumerate(mc.get('matches', []))
-                  for p in (m.get('pairs') or []) if p.get('channel') == 'Sport TV 1']
-        places += [(i, 'broadcasts') for i, m in enumerate(mc.get('matches', []))
-                   for b in (m.get('broadcasts') or []) if b.get('channel') == 'Sport TV 1']
-        self.assertEqual(len({i for i, _ in places}), 1)
-        by_key, _ = nk.index(published()['channels'])
-        self.assertEqual(by_key.get(nk.key('Sport TV 1')), 'sporttv1')
+    def test_the_centre_names_each_row_and_neither_name_lands_on_the_other(self):
+        """A count of fixtures is a sample of the centre and grows with it; the rule is which row a name lands on.
+
+        Owner 2026-12-17 (parent): the number here was `1` and the centre grew past it. What must hold on every row
+        the centre carries is the direction: the clean name lands on the Portuguese row, the parenthetical one on the
+        Slovenian row, and never the other way round.
+        """
+        named = [n for n in centre_names()
+                 if nk.key(n) in (nk.key('Sport TV 1'), nk.key('Sport TV 1 (Å TV 1)'), nk.key('Å TV 1'))]
+        self.assertTrue(named, 'the centre names the channel on no row at all')
+        for name in named:
+            want = 'sporttv1' if nk.key(name) == nk.key('Sport TV 1') else 'sporttv1tv1'
+            self.assertEqual(resolves(name), want, name)
 
 
 class TheSecondLabel(unittest.TestCase):
@@ -98,20 +135,31 @@ class TheSecondLabel(unittest.TestCase):
         self.assertNotIn('name_conflicts', d)
 
     def test_neither_row_publishes_a_partial_line(self):
+        """Measured 2026-12-17: `sporttv2` carries one whole sourced line; the Slovenian row carries none and says
+        why. What must never happen is a line that states some of the shape - satellite, position and a number with
+        no FEC, no system and no source - because that reads on a card as a finished line.
+        """
         d = published()
-        for cid in ('sporttv2', 'sporttv2atv2'):
-            row = row_of(d, cid)
-            self.assertEqual(row['satellites'], [], cid)
-            self.assertTrue(str((row.get('line_absent') or {}).get('why') or '').strip(), cid)
+        pt = row_of(d, 'sporttv2')
+        self.assertEqual(len(pt['satellites']), 1)
+        line = pt['satellites'][0]
+        for field in ('satellite', 'position', 'frequency', 'polarity', 'symbol_rate', 'fec', 'system'):
+            self.assertTrue(line.get(field) not in (None, ''), '%s is missing on the line' % field)
+        self.assertTrue(feed.line_names_its_source(line))
+        si = row_of(d, 'sporttv2atv2')
+        self.assertEqual(si['satellites'], [])
+        self.assertTrue(str((si.get('line_absent') or {}).get('why') or '').strip())
 
     def test_the_feeds_carrying_the_clean_name_land_on_the_portuguese_row(self):
-        with open(CHANNELS, encoding="utf-8") as f:
-            mc = json.load(f)
-        places = [i for i, m in enumerate(mc.get('matches', []))
-                  for p in (m.get('pairs') or []) if p.get('channel') == 'Sport TV 2']
-        self.assertEqual(len(places), 4)
-        by_key, _ = nk.index(published()['channels'])
-        self.assertEqual({by_key.get(nk.key('Sport TV 2'))}, {'sporttv2'})
+        """The rule, not the count: every row the centre names this way lands on the Portuguese row, and the
+        parenthetical spelling never does. The number 4 this replaces was a sample of one afternoon's centre.
+        """
+        named = [n for n in centre_names()
+                 if nk.key(n) in (nk.key('Sport TV 2'), nk.key('Sport TV 2 ( Å TV 2 )'), nk.key('Å TV 2'))]
+        self.assertTrue(named, 'the centre names the channel on no row at all')
+        for name in named:
+            want = 'sporttv2' if nk.key(name) == nk.key('Sport TV 2') else 'sporttv2atv2'
+            self.assertEqual(resolves(name), want, name)
 
 
 class TheScript(unittest.TestCase):

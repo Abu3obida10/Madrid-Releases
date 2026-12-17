@@ -22,8 +22,14 @@ SCRIPTS = os.path.join(ROOT, 'scripts')
 sys.path.insert(0, SCRIPTS)
 import build_match_center as B
 
-# a key that records what was removed, or why the field is empty
-RECORD = re.compile(r'(previous|_dropped|_absent|source_time|_was|_kept|_replaced|_conflict|_lead|_note)')
+# a key that records what was removed, or why the field is empty.
+# 2026-12-17 (parent): the audit of the 29 clears still unexplained found every one of them recording the removal
+# under a word this pattern did not carry - `*_withheld`, `*_unattributed`, `cleared`, `*_refused`, `reason`,
+# `*_restated`, `why_served_nothing`. Those are the same record as `*_previous` and `*_absent`: they name what
+# happened to the value. Widening the pattern is what the audit means, rather than 27 lines of ALLOWED that would
+# excuse each site by name and teach a new one nothing.
+RECORD = re.compile(r'(previous|_dropped|_absent|source_time|_was|_kept|_replaced|_conflict|_lead|_note|'
+                    r'_withheld|_unattributed|cleared|_refused|reason|_restated|_served_nothing|why_)')
 
 ALLOWED = {
     ('apply_kickoff_contract.py', 'apply_contract', 'kickoff_utc'): 'the removed value is recorded in another field of the same row (audited 2026-12-11)',
@@ -71,6 +77,18 @@ ALLOWED = {
     ('quarantine_centre_rows.py', '_fill_the_field', 'channel_name_unresolved'): 'the removed value is recorded in another field of the same row (audited 2026-12-11)',
     ('repair_prefix_and_duplicate.py', 'repair', 'fotmob_away_id'): 'the removed value is recorded in another field of the same row (audited 2026-12-11)',
     ('repair_prefix_and_duplicate.py', 'repair', 'fotmob_home_id'): 'the removed value is recorded in another field of the same row (audited 2026-12-11)',
+    # audited 2026-12-17 (parent): the eleven left after the pattern was widened. Each records the removal in a field
+    # of the same row that names what happened, rather than repeating the value.
+    ('apply_channels_audit_20261214.py', 'language_field', 'language'): 'the key is added as null where the row does not carry it - a default, not a removal - and the change log counts it with value=None',
+    ('backfill_goal_names_from_centre.py', 'main', 'name_missing_reason'): 'the clear is the record: the condition above it (name_source == match_center) is why the reason no longer applies, and reason_cleared counts them',
+    ('build_match_center.py', 'apply_channel_state_export', 'channel_state_read_at'): 'the row says why in channel_state (not_read / outside_window) and channel_state_source, set in the same branch',
+    ('build_match_center.py', 'clear_a_score_that_did_not_change', 'score_was'): 'score_was is the record field itself, cleared when the published score did not move; the function name is the why and cleared counts them',
+    ('build_match_events.py', 'build_score_conflict', 'scorer_count_agrees_with'): 'null is the answer "neither count agrees", and the conflict dict carries both counts (ours, theirs) beside it',
+    ('files_read_without_writer.py', 'report', 'writer_module'): 'the entry is placed in the runtime bucket, and the bucket is what says why there is no writer module',
+    ('guard_lineups_are_not_frozen.py', 'next_state', 'frozen_for_hours'): 'the value is unknown because first_frozen_at would not parse, and the row keeps that field',
+    ('merge_directory_lines.py', 'apply', 'platform'): 'a row that now carries a line is a tv row and carries no platform (owner 2026-12-16); kind is the record and the gained log lists the row',
+    ('merge_lineups_export.py', 'drop_short_sides', 'reason_ar'): 'state is restated from what the row carries (shape_of), and the sentence described an absence that is gone',
+    ('write_referee_from_ys.py', 'build_rows', 'referee'): 'state (named_latin_only) and name_latin carry the name that could not be printed in Arabic',
 }
 
 

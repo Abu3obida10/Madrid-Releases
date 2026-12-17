@@ -14,11 +14,17 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import build_kingofsat_channels as b  # noqa: E402
 
 
+SHARED_LINE = {'satellite': 'Hispasat 30W-5', 'position': '30.0W', 'frequency': 12360.3, 'polarity': 'H',
+               'symbol_rate': 27500, 'freq_source': 'directory', 'sources': ['directory']}
+
+
 def ours():
+    # owner 2026-12-17 (parent): a merge stands on one transponder both rows record, so the two rows meant to stay
+    # merged carry the same one. `orphan1` points at a channel that is gone and needs no line.
     return {'channels': [
-        {'channel_id': 'live1', 'channel_ar': 'Live 1', 'kind': 'tv', 'satellites': []},
-        {'channel_id': 'dead1', 'channel_ar': 'Dead 1', 'kind': 'discovered', 'merged_into': 'live1',
-         'satellites': []},
+        {'channel_id': 'live1', 'channel_ar': 'Live 1', 'kind': 'tv', 'satellites': [dict(SHARED_LINE)]},
+        {'channel_id': 'dead1', 'channel_ar': 'Dead 1', 'kind': 'tv', 'merged_into': 'live1',
+         'satellites': [dict(SHARED_LINE)]},
         {'channel_id': 'orphan1', 'channel_ar': 'Orphan 1', 'kind': 'discovered', 'merged_into': 'gone9',
          'satellites': []},
     ]}

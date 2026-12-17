@@ -26,7 +26,7 @@ def registry(rows):
 
 REGISTRY = registry([
     {'channel_id': 'beinsports3', 'channel_ar': 'بي إن سبورت 3', 'ledger_name': None, 'aliases_ar': [],
-     'satellites': [{'satellite': 'Eutelsat 8 West B', 'position': '8.0W', 'frequency': 11013,
+     'satellites': [{'satellite': 'Eutelsat 8 West B', 'position': '8.0W', 'frequency': 11013, 'freq_source': 'directory',
                      'polarity': 'H', 'primary_line': True}]},
     {'channel_id': 'tod', 'channel_ar': 'تود', 'ledger_name': None, 'aliases_ar': [], 'satellites': []},
 ])

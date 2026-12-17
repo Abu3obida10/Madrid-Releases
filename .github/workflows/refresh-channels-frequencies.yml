@@ -60,6 +60,14 @@ jobs:
             # so the next hourly write cannot undo it. It refuses (exit 2) rather than merging two channels into
             # one key, and prints what it changed - a lane that silently reshapes names is the thing this is for.
             python3 scripts/normalize_channel_names.py --write
+            # 2026-12-17 (parent): "a name that exists in any field is not published as null". Measured on the
+            # published registry: saudisport1/2/3 carried `channel_ar: null` while `ledger_name` beside them carried
+            # Saudi Sport 1/2/3 and each row carried a whole sourced transponder on Badr 8 26.0E 12150.4 H - three
+            # real channels the guide could not name. This step gives such a row the ledger's name and marks it
+            # `channel_ar_source: ledger_fallback`, so an English name standing in for an Arabic one says so.
+            # It runs after the normaliser because it rebuilds the index itself, and it is idempotent: a row that
+            # already carries a name is left alone, so the second run of this lane changes nothing.
+            python3 scripts/give_a_row_the_name_its_ledger_states.py --write
             # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
             # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
             # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.

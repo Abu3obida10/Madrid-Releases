@@ -27,8 +27,12 @@ def chan(cid, ar, sats, aliases=None, ledger=None):
     return {'channel_id': cid, 'channel_ar': ar, 'ledger_name': ledger, 'aliases_ar': aliases, 'satellites': sats}
 
 
-def line(sat, pos, freq, pol, primary=True):
-    return {'satellite': sat, 'position': pos, 'frequency': freq, 'polarity': pol, 'primary_line': primary}
+def line(sat, pos, freq, pol, primary=True, source='directory'):
+    """A line as the registry records it: the transponder and where it was read from (owner 2026-12-17)."""
+    out = {'satellite': sat, 'position': pos, 'frequency': freq, 'polarity': pol, 'primary_line': primary}
+    if source:
+        out['freq_source'] = source
+    return out
 
 
 TWO_LINES = [chan('beinsports3', 'بي إن سبورت 3',
@@ -53,6 +57,20 @@ class TheLine(unittest.TestCase):
         self.assertEqual(why, 'ok')
         self.assertEqual(got['frequency'], 11919)
         self.assertEqual(got['line_source'], 'only_line')
+
+    def test_a_line_that_names_no_source_publishes_no_number(self):
+        """Owner 2026-12-17 (parent): a transponder nobody sourced is not published.
+
+        The satellite and the position stay - they say which channel this is - and the numbers a receiver would
+        tune to are null, because a frequency with no source reads on a card exactly like one that was checked.
+        """
+        rows = [chan('anon', 'قناة بلا مصدر', [line('Nilesat 201', '7.0W', 11919, 'H', True, source=None)])]
+        got, why = feed.tuning_from_the_registry('قناة بلا مصدر', registry=registry(rows))
+        self.assertEqual(why, 'the_line_names_no_source')
+        self.assertIsNone(got['frequency'])
+        self.assertIsNone(got['polarity'])
+        self.assertIsNone(got['source'])
+        self.assertEqual(got['satellite'], 'Nilesat 201')
 
     def test_two_lines_with_no_primary_is_null_and_not_a_pick(self):
         rows = [chan('two', 'قناة سطرين', [line('A', '26.0E', 1, 'H', None), line('B', '7.0W', 2, 'V', None)])]

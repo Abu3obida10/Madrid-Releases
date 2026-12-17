@@ -5042,6 +5042,24 @@ def one_line(sats):
     return None, None
 
 
+def line_names_its_source(line):
+    """The source a transponder was read from, or '' when the line names none.
+
+    parent instructed, 2026-12-17: a row publishes a tuning value only when the line says where it was read from.
+    A frequency with no source is a number nobody can check, and it looks exactly like a number that was checked.
+    The registry states it in three fields - `freq_source` for how the line was found, `source_url` for where, and
+    `sources` for the sentence the reader can follow - and a line with none of them has nothing to publish.
+    """
+    for field in ('freq_source', 'source_url'):
+        value = str((line or {}).get(field) or '').strip()
+        if value:
+            return value
+    for cited in (line or {}).get('sources') or []:
+        if str(cited or '').strip():
+            return str(cited).strip()
+    return ''
+
+
 def tuning_from_the_registry(name, registry=None):
     """(line, why): {satellite, position, frequency, polarity, via, line_source} or None, and the reason.
 
@@ -5074,12 +5092,25 @@ def tuning_from_the_registry(name, registry=None):
         freq = line.get('frequency_mhz')
     if freq is None:
         return None, 'the_line_carries_no_frequency'
+    named = line_names_its_source(line)
+    if not named:
+        # parent instructed, 2026-12-17: a transponder nobody sourced is not published. The satellite and the
+        # position stay - they say which channel this is - and the numbers a receiver would tune to are null,
+        # because a frequency with no source reads on a card exactly like one that was checked.
+        return ({'satellite': line.get('satellite'),
+                 'position': line.get('position'),
+                 'frequency': None,
+                 'polarity': None,
+                 'via': 'name',
+                 'line_source': line_source,
+                 'source': None}, 'the_line_names_no_source')
     return ({'satellite': line.get('satellite'),
              'position': line.get('position'),
              'frequency': freq,
              'polarity': line.get('polarity'),
              'via': 'name',
-             'line_source': line_source}, 'ok')
+             'line_source': line_source,
+             'source': named}, 'ok')
 
 
 def channel_block(rec, centre_updated_at=None):

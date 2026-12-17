@@ -39,6 +39,7 @@ in build_match_h2h_ar.py. Usage: build_match_h2h.py [--write] [--days N] [--limi
 """
 import json
 import feed_stamp
+import publish_guard  # a scrubbed reference keeps the marker that names its host
 import name_the_s365_id  # one place names the 365 match number, so the writers cannot disagree
 import os
 import re
@@ -706,14 +707,17 @@ def main():
         if key in page_h2h:
             rows, dropped = rows_of({'matches': [_page_row(r) for r in page_h2h[key].get('last5') or []]},
                                     ar_names, comps)
-            built[key] = {'match_key': key, 'ys_match_id': None,
+            # 2026-12-17 (parent 11:53 Cairo): this site copied `source_url` alone, so a page file that had already
+            # been scrubbed arrived here as `not_permitted_source` with nothing naming the host - 226 served rows.
+            # The marker is copied beside the value, never one without the other.
+            built[key] = publish_guard.carry_banned_marker({'match_key': key, 'ys_match_id': None,
                           'state': 'ok' if rows else 'no_rows',
                           'finished_matches': len(page_h2h[key].get('last5') or []),
                           'kept': len(rows), 'dropped': len(dropped), 'dropped_detail': dropped[:10],
                           'matches': rows, 'matches_total': len(rows),
                           'split': split_of(rows, str(rec.get('home_team_id') or '')) if rows else None,
                           'source': S, 'source_url': page_h2h[key].get('source_url'),
-                          'read_at_utc': page_h2h[key].get('read_at_utc'), 'read': 'page_file'}
+                          'read_at_utc': page_h2h[key].get('read_at_utc'), 'read': 'page_file'}, page_h2h[key])
             counts['ok' if rows else 'no_rows'] += 1
             counts['rows'] += len(rows)
             counts['page_file'] = counts.get('page_file', 0) + 1

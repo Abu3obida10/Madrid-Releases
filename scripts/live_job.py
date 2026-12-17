@@ -1,6 +1,17 @@
 #!/usr/bin/env python3
 """Hourly refresh of match_live.json for matches near kickoff.
 
+Two ways to read a row that the window will never offer again (owner 2026-12-17, after 22 rows sat scheduled long
+after their kickoff):
+
+  --frozen        the rows whose kickoff is long past and whose state is still scheduled/not_started. One listing
+                  per DAY that has such a row (never every day), then one page per row from the URLs that listing
+                  prints. A day's listing is one GET however many frozen rows sit on it.
+  --match KEY --url PAGE
+                  one row from one named page, when no listing prints it. This is the path for a single frozen row
+                  whose page the owner can name, and it bypasses every window.
+
+
 Politeness (fixed by the data owners): honest UA, ONE GET per page, 62 s between GETs, static HTML only, no ysscores
 live endpoints, stop at once on 403/429. At most MAX_PAGES GETs per run (the run is hourly, so the ceiling is ~55/h).
 Nothing is guessed: a field that the page does not print stays null. Parsing follows the schedule owner's ys_extract.py.
@@ -591,6 +602,64 @@ UNSETTLED_WINDOW_HOURS = 6   # the same outer bound the live worker uses for a s
 DELAYED_MAX_MINUTES = 180
 
 
+# Owner 2026-12-17 (parent 20:01 Cairo): a row that left the read window with no final state is never read again -
+# not by the window (it is outside it), not by the listing (today's fixtures do not print a match from last week).
+# Measured that evening: 22 rows in match_live.json were `scheduled`/`not_started` long after their kickoff, 18 of
+# them carrying `status_note: delayed`, and 21 of the 22 had no page URL recorded anywhere. `--frozen` is the read
+# path for them: one listing per DAY that has a frozen row (never every day), then one page per row from the URLs
+# that listing prints.
+DATE_LISTING_URL = 'https://www.ysscores.com/ar/match_date_to?%s'   # 'December 13,2026'
+FROZEN_AFTER_KO_MIN = 165
+
+
+def frozen_rows(published, now):
+    """Published rows whose kickoff is long past and whose state is still scheduled/not_started."""
+    out = []
+    for r in published or []:
+        if not isinstance(r, dict):
+            continue
+        st = str(r.get('status') or '').strip().lower()
+        ko = parse_iso(r.get('kickoff_utc'))
+        if not ko or st not in ('scheduled', 'not_started'):
+            continue
+        if now > ko + dt.timedelta(minutes=FROZEN_AFTER_KO_MIN):
+            out.append(r)
+    return out
+
+
+def frozen_dates(rows):
+    """The days a frozen row sits on, each once. A day with no frozen row is never read."""
+    return sorted({str(r.get('kickoff_utc'))[:10] for r in rows or [] if r.get('kickoff_utc')})
+
+
+def date_listing(fetch, dates, urls, pair_urls):
+    """One GET per date, and every URL it prints goes into the maps the read loop already uses.
+
+    Returns [(date, urls found or the failure), ...] so the run says which day it read and how much came back. The
+    listing prints the whole day at once, so a day with forty frozen rows is still one GET for the listing.
+    """
+    read = []
+    for d in dates or []:
+        try:
+            day = dt.datetime.strptime(d, '%Y-%m-%d')
+        except (TypeError, ValueError):
+            read.append((d, 'not a date'))
+            continue
+        query = '%s %d,%d' % (day.strftime('%B'), day.day, day.year)
+        try:
+            page = fetch(DATE_LISTING_URL % query)
+        except Exception as e:  # noqa: BLE001 - a day that cannot be read is reported, not fatal
+            read.append((d, 'failed: %r' % (e,)))
+            continue
+        got, pairs = list_page(page), list_page_pairs(page)
+        for k, v in got.items():
+            urls.setdefault(k, v)
+        for k, v in pairs.items():
+            pair_urls.setdefault(k, v)
+        read.append((d, len(got) + len(pairs)))
+    return read
+
+
 def in_window(m, prev, now, only=None, mid=None):
     """Whether this fixture is a candidate for a read on this run.
 
@@ -621,7 +690,7 @@ def in_window(m, prev, now, only=None, mid=None):
 
 
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
-        allow_shrink=False, merge_published=False, read_error=None, only=None, only_url=None):
+        allow_shrink=False, merge_published=False, read_error=None, only=None, only_url=None, frozen=False):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
     lp = os.path.join(ROOT, 'match_live.json')
     _published = (load(lp).get('rows') or []) if os.path.exists(lp) else []
@@ -630,6 +699,12 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     # match_key is the fallback key: it is the fixture's identity in both files and it does not change here.
     old = {str(r.get('ys_match_id') or ''): r for r in _published if r.get('ys_match_id')}
     old_by_key = {r.get('match_key'): r for r in _published if r.get('match_key')}
+    # --frozen: the rows that fell out of the window, and one listing per day they sit on
+    _frozen = frozen_rows(_published, now) if frozen else []
+    _frozen_keys = {r.get('match_key') for r in _frozen}
+    if frozen:
+        print('frozen rows: %d across %d day(s): %s'
+              % (len(_frozen), len(frozen_dates(_frozen)), ', '.join(frozen_dates(_frozen)) or 'none'))
     win = []
     for m in feed:
         ko = parse_iso(m.get('kickoff_utc'))
@@ -642,7 +717,9 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
             mid = next((p[3:] for p in str(m.get('match_key') or '').split('|') if p.startswith('ys:')), None)
             if mid:
                 m = dict(m, ys_match_id=mid)
-        if mid and in_window(m, old.get(str(mid)) or old_by_key.get(m.get('match_key')), now, only=only, mid=mid):
+        _frozen_here = frozen and m.get('match_key') in _frozen_keys
+        if mid and (_frozen_here or in_window(m, old.get(str(mid)) or old_by_key.get(m.get('match_key')), now,
+                                              only=only, mid=mid)):
             win.append(m)
     rows = {}
     # a row the source moved is published under its new key, so the key it used to carry must not be carried in
@@ -673,6 +750,9 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         # published urls first; the fixtures page (today's list) is read once, only when a target has no url yet
         # a row read from a page the caller names needs no listing: the listing is what a frozen row has fallen out
         # of, and asking it again is what made "read the frozen row" impossible (2026-12-17).
+        if frozen and _frozen:
+            for _d, _n in date_listing(fetch, frozen_dates(_frozen), urls, pair_urls):
+                print('frozen %s: %s url(s) from that day\'s own listing' % (_d, _n))
         need_list = any(str(m['ys_match_id']) not in urls for m in targets) and not (only and only_url)
         dates = ['fixtures'] if need_list else []
         try:
@@ -879,6 +959,10 @@ if __name__ == '__main__':
     ap.add_argument('--skip-match-live', action='store_true')
     ap.add_argument('--merge-published', action='store_true',
                     help='carry the published rows this run did not read into the file (a window-only run)')
+    ap.add_argument('--frozen', action='store_true',
+                    help='read the published rows that left the read window with no final state: one listing per '
+                         'day they sit on, then one page per row (the path for a row that would otherwise never be '
+                         'read again)')
     ap.add_argument('--url', default=None, metavar='URL',
                     help='the page to read for --match, when the listing does not print it (a frozen row)')
     ap.add_argument('--match', default=None, metavar='KEY',
@@ -889,6 +973,9 @@ if __name__ == '__main__':
     a = ap.parse_args()
     now = parse_iso(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
     _merge = a.merge_published
+    if a.frozen:
+        # a frozen read touches a handful of rows and must not be published as a rebuild of the file
+        _merge = True
     if a.match and not _merge:
         # one row is not a rebuild: without the carry, the run would publish one row over the published 280 and the
         # shrink guard would refuse it - correctly. The carry is what makes this an update instead of a replacement.
@@ -896,7 +983,7 @@ if __name__ == '__main__':
         _merge = True
     res = run(now, a.max_pages, a.pause, a.offline, skip_match_live=a.skip_match_live, allow_shrink=a.allow_shrink,
                 read_error=a.read_error,
-              merge_published=_merge, only=a.match, only_url=a.url)
+              merge_published=_merge, only=a.match, only_url=a.url, frozen=a.frozen)
     print(json.dumps(res, ensure_ascii=False))
     if res.get('refused'):
         print('::error::' + res['refused'], file=sys.stderr)

@@ -187,6 +187,18 @@ for i in $(seq 1 $ATTEMPTS); do
   # would have made the guard green and the deletion permanent, so the files are restored to the base
   # copy instead and left to their owners.
   git checkout -- data/crosswalk_gaps.json data/match_venue_ref.json 2>/dev/null || true
+  # 2026-12-17 (parent 11:28 Cairo): this lane does not own state.json or the satellite files, and it staged them
+  # every cycle anyway. The push was then rebased onto a main where another lane had just written them, the rebase
+  # conflicted on all three, and the shards never landed: run #2607 at 09:24:16Z, "refusing to push: rebasing this
+  # commit onto origin/main failed", with conflicts in health/write_attempts/match_satellite_verified.json,
+  # match_satellite_verified.json and state.json - the 16 hours the lineups index stood still.
+  #
+  # They are put back to origin/main's copy rather than unstaged: an unstaged edit stays in the tree, and the next
+  # `git add -A` from anyone picks it up again. Restoring to the base copy leaves the tree clean by construction.
+  # The debt this names: state.json needs one owner that refreshes it, and that owner is not this lane.
+  for f in state.json match_satellite_verified.json health/write_attempts/match_satellite_verified.json; do
+    git checkout origin/main -- "$f" 2>/dev/null || true
+  done
   git add lineups lineups_index.json team_blocks team_blocks_index.json data/fotmob_page_h2h.json expected_lineups.json predicted_lineups_history.json state.json data/lineups_no_sheet.json data/lineups_files_manifest.json
   # the gate record is restored before staging: the reset above wiped it, and `git add` on a path that
   # does not exist fails the whole run (exit 128), which is what kept this lane red

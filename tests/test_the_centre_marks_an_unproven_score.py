@@ -25,12 +25,23 @@ class UnprovenScore(unittest.TestCase):
         self.assertEqual(r['score_unproven']['state'], 'unverified')
         self.assertIn('names no page', r['score_unproven']['reason'])
 
-    def test_a_sourced_score_says_it_is_verified(self):
+    def test_a_sourced_score_with_a_page_says_it_is_verified(self):
+        # Owner 2026-12-17 (parent 20:30 Cairo): "الصف اللي score_verified: true و score_read_url: None بيدّعي تحقق
+        # مش موجود". A source NAME is not a page: this test used to pass a row with `source: filgoal` and no url and
+        # call it verified, which is exactly the claim the owner ruled out. The page is what makes it verifiable.
         rows = [{'match_key': 'k', 'score_source_state': 'sourced', 'score_home': 2, 'score_away': 0,
-                 'score': {'home': 2, 'away': 0, 'source': 'filgoal'}}]
+                 'score': {'home': 2, 'away': 0, 'source': 'filgoal'},
+                 'score_read_url': 'https://www.filgoal.com/matches/1'}]
         self.assertEqual(b.mark_an_unverified_score_in_the_centre(rows), 0)
         self.assertEqual(rows[0]['score_home'], 2)
         self.assertIs(rows[0]['score_verified'], True)
+
+    def test_a_sourced_score_with_no_page_is_unproven(self):
+        rows = [{'match_key': 'k', 'score_source_state': 'sourced', 'score_home': 2, 'score_away': 0,
+                 'score': {'home': 2, 'away': 0, 'source': 'filgoal'}}]
+        self.assertEqual(b.mark_an_unverified_score_in_the_centre(rows), 1)
+        self.assertIs(rows[0]['score_verified'], False)
+        self.assertEqual(rows[0]['score_unproven']['state'], 'sourced_without_a_page')
 
     def test_a_row_with_no_score_gains_no_marker(self):
         rows = [{'match_key': 'k', 'score_home': None, 'score_away': None}]

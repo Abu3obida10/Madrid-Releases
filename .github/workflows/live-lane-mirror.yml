@@ -87,7 +87,7 @@ jobs:
             # own window alone (29 rows over 272 published) and the shrink guard refused it - correctly. The flag
             # carries the published rows the run did not read, and a 62-second pace made one round half an hour;
             # the parent set 2 seconds, one request at a time, stop on the first 429/403/401.
-            python3 scripts/live_job.py --max-pages 40 --pause 2 --merge-published --read-error "worker lane unreadable" || echo "::error::the fallback live_job also failed"
+            python3 scripts/live_job.py --frozen --max-pages 40 --pause 2 --merge-published --read-error "worker lane unreadable" || echo "::error::the fallback live_job also failed"
           elif python3 scripts/lane_gap.py; then
             # Owner 2026-12-13 (parent): the lane answered and still left four in-play rows 6 to 27 minutes old while
             # the file said `live`. "The lane answered" was being read as "the lane is keeping up", so the second
@@ -95,7 +95,7 @@ jobs:
             # (lane_blocked.GATE_S), and the decision is a function under test (scripts/lane_gap.py), not a shell
             # condition: a threshold written in YAML is a threshold nothing tests.
             echo "::warning::in-play rows past the gate - reading them on this egress instead"
-            python3 scripts/live_job.py --max-pages 40 --pause 2 --merge-published --read-error "in-play rows past the gate" || echo "::error::the fallback live_job also failed"
+            python3 scripts/live_job.py --frozen --max-pages 40 --pause 2 --merge-published --read-error "in-play rows past the gate" || echo "::error::the fallback live_job also failed"
           fi
           python3 scripts/mirror_exit.py "$rc"
       - name: A stale live_ticks.json fails the run, live match or not
@@ -131,6 +131,10 @@ jobs:
         if: always()
         run: |
           python3 scripts/check_live_scores_against_the_source.py || echo "::warning::the live score check did not finish (see above); the lane continues"
+          # Owner 2026-12-17 (parent 20:30 Cairo): a check that finds four rows differing and has nowhere to put them
+          # is a decoration. Every differing row that no correction covers lands in data/score_corrections_pending.json
+          # in the same run, so the finding leaves the check and waits where a page can be added to it.
+          python3 scripts/score_check_became_corrections.py || echo "::warning::the score check could not be turned into a corrections queue"
 
       - name: A score check older than 24 h is red
         if: always()

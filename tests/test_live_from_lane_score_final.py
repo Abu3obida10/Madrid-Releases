@@ -24,6 +24,13 @@ def lane_for(k, status, h, a, **kw):
     return {'generated_utc': '2026-12-07T21:00:00Z', 'matches': {k: m}}
 
 
+CORRECTION = {'match_key': 'a', 'home': 1, 'away': 0, 'source': '365scores',
+              'source_url': 'https://www.ysscores.com/ar/match/1/x-vs-y',
+              'read_at_utc': '2026-12-17T20:00:00Z',
+              'superseded': {'home': 0, 'away': 1, 'source': 'live-lane/365scores',
+                             'as_of': '2026-12-17T17:34:54Z'}}
+
+
 class WritesOnce(unittest.TestCase):
     def test_a_first_final_read_is_recorded(self):
         live = {'rows': [row('a')]}
@@ -69,3 +76,51 @@ class WritesOnce(unittest.TestCase):
         live = {'rows': [row('a')]}
         apply_lane(live, lane_for('a', 'AET', 1, 1), 'N')
         self.assertNotIn('score_final', live['rows'][0])
+
+
+class ADocumentedCorrectionIsTheOnlyThingThatMovesAFinal(unittest.TestCase):
+    """2026-12-17 (parent 20:28 EET): the lock stays, and the record that is allowed through it is the correction.
+
+    The centre, the scorers and the events builder already read data/score_corrections.json. This lane did not, so a
+    correction applied on the centre came back wrong on the next cycle when the lane wrote the number it had refused.
+    """
+
+    def test_a_correction_replaces_a_locked_final_and_keeps_what_it_replaced(self):
+        live = {'rows': [row('a', score_home=0, score_away=1,
+                             score_final={'home': 0, 'away': 1, 'source': '365scores', 'at': 'T0'})]}
+        apply_lane(live, lane_for('a', 'FT', 0, 1), 'N', corrections={'a': CORRECTION})
+        r = live['rows'][0]
+        self.assertEqual((r['score_final']['home'], r['score_final']['away']), (1, 0),
+                         'the documented correction is the final')
+        self.assertEqual((r['score_home'], r['score_away']), (1, 0), 'and the row carries it as its score')
+        self.assertEqual(r['score_superseded']['home'], 0, 'what it replaced stays on the row')
+        self.assertEqual(r['score_superseded']['away'], 1)
+        self.assertEqual(r['score_final']['corrected_from'], CORRECTION['source_url'])
+
+    def test_a_read_that_disagrees_with_the_correction_is_recorded_and_loses(self):
+        live = {'rows': [row('a', score_final={'home': 1, 'away': 0, 'source': '365scores', 'at': 'T0'})]}
+        apply_lane(live, lane_for('a', 'FT', 0, 1), 'N', corrections={'a': CORRECTION})
+        r = live['rows'][0]
+        self.assertEqual((r['score_home'], r['score_away']), (1, 0),
+                         'the read does not replace the corrected score')
+        self.assertEqual((r['score_final_refused']['home'], r['score_final_refused']['away']), (0, 1))
+        self.assertIn('score_corrections.json', r['score_final_refused']['note'])
+
+    def test_a_correction_writes_the_final_it_names_when_the_row_holds_none(self):
+        live = {'rows': [row('a')]}
+        apply_lane(live, lane_for('a', 'FT', 0, 1), 'N', corrections={'a': CORRECTION})
+        r = live['rows'][0]
+        self.assertEqual((r['score_final']['home'], r['score_final']['away']), (1, 0))
+        self.assertEqual(r['score_final']['at'], CORRECTION['read_at_utc'],
+                         'the final carries the read the corrected value came from')
+        self.assertEqual(r['score']['verified_url'], CORRECTION['source_url'],
+                         'and the score block names the page it can be checked on')
+
+    def test_a_match_with_no_correction_is_locked_exactly_as_before(self):
+        live = {'rows': [row('a', score_home=2, score_away=1,
+                             score_final={'home': 2, 'away': 1, 'source': '365scores', 'at': 'T0'})]}
+        apply_lane(live, lane_for('a', 'FT', 3, 1), 'N', corrections={})
+        r = live['rows'][0]
+        self.assertEqual((r['score_home'], r['score_away']), (2, 1))
+        self.assertNotIn('score_superseded', r)
+        self.assertEqual(r['score_final_refused']['home'], 3)

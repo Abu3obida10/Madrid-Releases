@@ -31,6 +31,7 @@ import lane_guard
 import goal_name_sources  # second naming source: the centre row already in the tree
 import row_change  # value change vs shape change, two different stamps
 import score_source  # a score names its source, and a pre-seed marker goes when the row is fed
+import score_corrections  # a documented correction is the only thing that may move a locked score
 import live_scope  # match_live publishes the matches the app shows, and nothing else
 import name_the_s365_id  # one place names the 365 match number, so the eight writers cannot disagree
 import live_window  # the number that says a started fixture is over, read from the worker that owns it
@@ -1243,10 +1244,27 @@ def touch_read(row, now_iso):
         row['score_as_of_utc'] = now_iso
 
 
-def apply_lane(live, lane, now_iso):
+_SCORE_CORRECTIONS = {}
+
+
+def score_corrections_by_key(refresh=False):
+    """({match_key: record}) from data/score_corrections.json, through the shared reader.
+
+    Loaded once per process: the lane runs as a fresh process every cycle, so the cache is one file read per run. The
+    records are the same ones the centre, the scorers and the events builder apply, because a builder that carried its
+    own copy of the rule is how two files end up publishing two results for one match.
+    """
+    global _SCORE_CORRECTIONS
+    if refresh or not _SCORE_CORRECTIONS:
+        _SCORE_CORRECTIONS = score_corrections.load()
+    return _SCORE_CORRECTIONS
+
+
+def apply_lane(live, lane, now_iso, corrections=None):
     rows = live.get('rows', [])
     changed = 0
     lm = lane.get('matches', {})
+    _corr_all = score_corrections_by_key() if corrections is None else corrections
     for row in rows:
         # a row moved to its channel key is still found by the key the lane knows it under
         t = lm.get(row.get('match_key')) or lm.get(row.get('rekeyed_from'))
@@ -1338,7 +1356,35 @@ def apply_lane(live, lane, now_iso):
         # no longer matched ('confidence': conf vs conf or 'none'). Same semantics, tests below prove both halves.
         _final_now = str(t.get('status') or '').upper() in ('FT', 'AET', 'AP', 'PEN', 'ENDED', 'WO', 'AWD')
         _held = row.get('score_final') if isinstance(row.get('score_final'), dict) else None
-        if _held and h is not None and a is not None and (_held.get('home'), _held.get('away')) != (h, a):
+        # 2026-12-17 (parent 20:28 EET): a documented correction is the only thing that may move a locked score. The
+        # lock below is what stops a later read replacing a final; it also stopped the one record that is allowed to,
+        # so a correction applied on the centre came back wrong on the next cycle when this lane wrote the number it
+        # had refused. The centre (build_match_center.py:3294 and :9300), the scorers and the events builder all read
+        # data/score_corrections.json through scripts/score_corrections.py; this lane did not, and it is the lane whose
+        # number those builders start from. The correction wins over the tick and over a held final, and what it
+        # replaced stays on the row under score_superseded, exactly as the centre keeps it. With no correction for
+        # this match, nothing here changes: the lock refuses a later read the way it always did.
+        _corr = _corr_all.get(str(row.get('match_key') or '')) if _corr_all else None
+        if _corr:
+            _corr_ha = (_corr['home'], _corr['away'])
+            if _held and (_held.get('home'), _held.get('away')) != _corr_ha:
+                row['score_superseded'] = {'home': _held.get('home'), 'away': _held.get('away'),
+                                           'source': _held.get('source'), 'at': _held.get('at'),
+                                           'note': 'replaced by a documented correction in '
+                                                   'data/score_corrections.json'}
+                row['score_final'] = {'home': _corr_ha[0], 'away': _corr_ha[1],
+                                      'source': _corr.get('source') or _held.get('source'),
+                                      'at': _corr.get('read_at_utc'),
+                                      'corrected_from': _corr.get('source_url')}
+                _held = row['score_final']
+            if h is not None and a is not None and (h, a) != _corr_ha:
+                row['score_final_refused'] = {'home': h, 'away': a, 'source': t.get('status_source'),
+                                              'at': lane.get('generated_utc'),
+                                              'note': 'the final score is recorded as %s-%s from %s and a read does '
+                                                      'not replace it; data/score_corrections.json decides it'
+                                                      % (_corr_ha[0], _corr_ha[1], _corr.get('source_url'))}
+            h, a = _corr_ha
+        elif _held and h is not None and a is not None and (_held.get('home'), _held.get('away')) != (h, a):
             row['score_final_refused'] = {'home': h, 'away': a, 'source': t.get('status_source'),
                                           'at': lane.get('generated_utc'),
                                           'note': 'the final score is recorded as %s-%s and is never replaced'
@@ -1372,9 +1418,19 @@ def apply_lane(live, lane, now_iso):
             row['score_source'] = row['score']['source']
             row['score_as_of_utc'] = lane.get('generated_utc')
             row['score_is_current'] = not t.get('stale', False)
+            if _corr:
+                # the row's score names the page the corrected value was read from, not the file that carried the
+                # decision: a block whose source and source_url name different sites is a block a reader cannot check
+                row['score'].update({'source': _corr.get('source') or row['score']['source'],
+                                     'verified_url': _corr.get('source_url'),
+                                     'verified_at': _corr.get('read_at_utc')})
             if _final_now and not _held:
                 row['score_final'] = {'home': h, 'away': a, 'source': t.get('status_source'),
                                       'at': lane.get('generated_utc')}
+                if _corr:
+                    row['score_final'].update({'source': _corr.get('source') or t.get('status_source'),
+                                               'at': _corr.get('read_at_utc'),
+                                               'corrected_from': _corr.get('source_url')})
         elif row.get('score_home') is not None:
             row['score_is_current'] = False
         if shot:

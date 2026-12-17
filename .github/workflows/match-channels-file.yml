@@ -255,9 +255,22 @@ jobs:
             data/lane_steps/one_spelling_last.json data/lane_steps/refresh_channels.json
             data/scope_dropped_channels.json health/write_attempts/match_satellite_verified.json
             pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/lineup_candidates.json
+            data/lane_steps/backfill_pair_pages.json data/lane_steps/channel_listing_apply.json
+            data/lane_steps/channel_listing_fetch.json data/lane_steps/register_discovered_channels.json
+            pipeline/channels_notes.json
             state.json'
+          # 2026-12-17 (parent 15:04 Cairo): the push was refused on 59 runs in a row with
+          #   refusing to push: the working tree has uncommitted changes, so no sha describes what would be pushed
+          # and five of the six files it named were written by this lane's own steps and never listed here:
+          # record_lane_step.py writes the four data/lane_steps/*.json (workflow lines 164/169/170/176) and
+          # build_broadcasts.py writes pipeline/channels_notes.json (line 390). They are put back above now, and
+          # the four lane_steps files stay on disk because check_lane_steps.py reads them from data/lane_steps/.
           for f in $SHARED; do [ -e "$f" ] && git checkout -- "$f"; done
-          git add -- match_channels.json
+          # The sixth is not a stray write: this lane derives match_satellite_verified.json
+          # (derive_match_satellite.py:1398, called from refresh_channels.py:920, workflow line 165) and the app
+          # reads it (archived_files.py:91). Checking it out threw away this lane's own output every cycle - the
+          # same shape as the scorers lane that was broken by it. It ships with the file it describes.
+          git add -- match_channels.json match_satellite_verified.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # 2026-12-17 (parent 11:26 Cairo): the guard that says a merge log may not ship without the file it
           # describes runs here, in the lane that publishes both. Step one of the two the owner set: report on a
@@ -288,6 +301,15 @@ jobs:
           # commit onto a main that other lanes move several times a minute conflicts on any file they also touched
           # and then exits - which is the failure the comments above describe from runs 157 and 338. The built files
           # are copied out before the loop, main is reset hard, and the copies are put back and re-committed.
+          # 2026-12-17 (parent 15:04 Cairo): the condition this fix is judged by, written where the push happens.
+          # A dirty tree is not a race: push.sh refuses it by name and no retry can clear it. The lane stops here
+          # and prints the paths, instead of spending twelve attempts on an answer that cannot change.
+          __dirty=$(git status --porcelain)
+          if [ -n "$__dirty" ]; then
+            echo "::error::match-channels-file: the tree is dirty before the push and push.sh refuses a dirty tree - uncommitted: $__dirty"
+            exit 1
+          fi
+
           for i in $(seq 1 12); do
             # 2026-12-15 (parent 15:03 Cairo): the message below said "push attempt N rejected" and printed the first
             # line of /tmp/push.err. Measured on run 49541584815: push.sh returned 0 and the commit was on main, the

@@ -98,6 +98,11 @@ jobs:
         # `updated_at` alone, so the file the app draws first had no clock it knew how to read. A file the app reads
         # without that stamp is red here; the writer now sets it on the same write that moves the body.
         scripts/check_generated_utc.py --enforce
+        # 2026-12-17 (parent 11:04 Cairo): GitHub refuses a workflow file when a `run:` block that holds an
+        # expression passes 21,000 characters, and the annotation names the `run:` line and says "expression", so
+        # the length is the last thing anyone suspects. refresh-lineups.yml was 23,620 characters in one step and
+        # every push produced a job-less run for six hours. The block is measured as written, indentation included.
+        scripts/guard_a_run_block_fits_githubs_limit.py
         # 2026-12-13 (parent 03:54Z): a counter that matches a word answers a different question from one that matches
         # a value - "Badr 4 = 0" and 63 rows containing "Badr" were both true, and the 63 were all `Arabsat Badr 8`.
         scripts/check_no_badr4_rows.py --enforce

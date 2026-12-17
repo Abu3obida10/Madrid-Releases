@@ -30,7 +30,7 @@ class PausedLane(unittest.TestCase):
     def _root(self, minutes):
         k = _iso(self.now + dt.timedelta(minutes=minutes))
         key = '%s|%s|ys:1|ys:2' % (k[:10], k[11:16])
-        json.dump({'schema': 1, 'updated_at': '2026-12-07T23:13:54Z', 'rows': []},
+        json.dump({'schema': 1, 'updated_at': _iso(self.now), 'rows': []},
                   open(os.path.join(self.tmp, 'match_live.json'), 'w'))
         json.dump({'matches': [{'match_key': key, 'date': k[:10], 'kickoff_utc': k, 'home_name_ar': 'أ',
                                 'away_name_ar': 'ب', 'competition': 'دوري', 'canon': 'ys:1|ys:2'}]},

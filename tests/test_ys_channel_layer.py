@@ -45,7 +45,7 @@ def row(key, legacy, home, away, comp='الدوري الهولندي', kick=KICK
 def rec(key, home, away, comp='الدوري الهولندي', kick=KICK, channel='دبي الرياضية 1'):
     return {'match_key': key, 'home': home, 'away': away, 'competition': comp,
             'kickoff_utc': kick, 'channel': channel, 'commentator': None,
-            'channel_state': 'listed', 'ys_match_id': 'x1', 'fetched_at': '2026-12-06T01:00:00Z'}
+            'channel_state': 'listed', 'ys_match_id': 'x1', 'fetched_at': KICK}
 
 
 class Join(unittest.TestCase):

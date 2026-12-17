@@ -111,3 +111,33 @@ def test_a_ratchet_with_no_baseline_cannot_judge(tmp_path):
     (tmp_path / "match_live.json").write_text('{"read_at_utc": "x"}')
     rc = g.main(["--dir", str(tmp_path), "--ratchet", "--baseline", str(tmp_path / "missing.json")])
     assert rc == 2
+
+
+def test_a_declared_row_rule_is_read_from_the_rows():
+    # 2026-12-17 (parent 10:25 Cairo): match_channels.json writes state_as_of on every row and nothing at the root.
+    # Its rule says so, and the guard reads that path.
+    g = _guard()
+    payload = {"matches": [{"match_key": "a", "state_as_of": "2026-12-17T04:41:38Z"},
+                           {"match_key": "b", "state_as_of": "2026-12-17T04:42:14Z"}]}
+    result = g.check(loader_from({"match_channels.json": payload}), names=("match_channels.json",))
+    assert result["count"] == 0
+    assert result["row_stamped"] == [{"file": "match_channels.json", "rule": "rows[].state_as_of",
+                                      "key": "state_as_of", "newest": "2026-12-17T04:42:14Z"}]
+
+
+def test_a_root_rule_does_not_look_into_the_rows():
+    # the same shape under a file whose rule is the root: the row stamp is not the file's read, and nothing searches
+    g = _guard()
+    payload = {"matches": [{"match_key": "a", "state_as_of": "2026-12-17T04:41:38Z"}]}
+    result = g.check(loader_from({"match_center.json": payload}), names=("match_center.json",))
+    assert result["count"] == 1
+    assert result["missing_read_at"] == ["match_center.json"]
+
+
+def test_a_published_file_with_no_declared_rule_is_red():
+    # an undeclared file is not "unread": the guard says it has no rule to read it by
+    g = _guard()
+    result = g.check(loader_from({"nobody_declared_this.json": {"generated_utc": "x"}}),
+                     names=("nobody_declared_this.json",))
+    assert result["undeclared"] == ["nobody_declared_this.json"]
+    assert result["count"] == 1, "an undeclared file is a failure, not an absence"

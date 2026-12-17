@@ -73,6 +73,18 @@ PUBLISHED = (
     "live_digest.json",
 )
 
+# Where each published file's read stamp lives. Declared, never searched.
+#
+# Owner 2026-12-17 (parent 10:25 Cairo): a file says where its read is and the guard reads that path. Searching for a
+# key - at the root or inside the rows - is the text grep this guard was written against: it finds the name in a
+# sentence and calls it a read. `match_channels.json` writes `state_as_of` on all 1,285 of its rows and carries no
+# root stamp at all, so its rule is `rows[].state_as_of`; every other file writes its read at the root.
+#
+# A published file with no rule here is red ("no read rule is known for it"), not "no read": the difference between a
+# file nobody declared and a file that was never read is the whole reason the rules are written down.
+READ_RULE = dict((name, "root") for name in PUBLISHED)
+READ_RULE["match_channels.json"] = "rows[].state_as_of"
+
 
 def http_loader(base_url, timeout=30):
     """Load a published file the way a reader does: over HTTP, from the served response."""
@@ -92,9 +104,39 @@ def http_loader(base_url, timeout=30):
     return load
 
 
+
+def read_at_the_declared_path(payload, rule):
+    """(stamp, key) for a declared rule, or (None, None). No searching: the path is the rule.
+
+    "root" answers the first READ_KEY at the top level. "rows[].<key>" answers the newest value of that one key across
+    the document's row collections, and only that key - a file whose rows carry a different stamp does not pass on the
+    strength of it.
+    """
+    if rule == "root":
+        for k in READ_KEYS:
+            v = payload.get(k)
+            if isinstance(v, str) and v:
+                return v, k
+        return None, None
+    if not str(rule).startswith("rows[]."):
+        return None, None
+    key = str(rule)[len("rows[]."):]
+    newest = None
+    for value in payload.values():
+        rows = value if isinstance(value, list) else (list(value.values()) if isinstance(value, dict) else [])
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            v = row.get(key)
+            if isinstance(v, str) and v and (newest is None or v > newest):
+                newest = v
+    return newest, key
+
+
 def check(load, names=PUBLISHED):
     """Return what the guard saw. `count` is None when nothing was measured, never 0."""
     stamped, missing, absent, derived, generated = [], [], [], [], []
+    row_stamped, undeclared = [], []
     for name in names:
         if name in DERIVED_FROM_FILES:
             derived.append(name)
@@ -110,19 +152,30 @@ def check(load, names=PUBLISHED):
         if not isinstance(payload, dict):
             absent.append(name)
             continue
-        if any(k in payload and payload[k] is not None for k in READ_KEYS):
+        rule = READ_RULE.get(name)
+        if rule is None:
+            undeclared.append(name)
+            continue
+        stamp, key = read_at_the_declared_path(payload, rule)
+        if stamp:
             stamped.append(name)
+            if rule != "root":
+                row_stamped.append({'file': name, 'rule': rule, 'key': key, 'newest': stamp})
             continue
         missing.append(name)
-    checked = len(stamped) + len(missing)
+    # an undeclared file counts as a failure, not as an absence: the guard cannot read it, and "no rule" is a fact
+    # about this table rather than about the file
+    checked = len(stamped) + len(missing) + len(undeclared)
     return {
         "checked": checked,
-        "count": len(missing) if checked else None,
+        "count": (len(missing) + len(undeclared)) if checked else None,
         "stamped": stamped,
         "missing_read_at": missing,
         "absent": absent,
         "derived_from_files": derived,
         "generated_per_request": generated,
+        "row_stamped": row_stamped,
+        "undeclared": undeclared,
     }
 
 
@@ -193,6 +246,8 @@ def main(argv=None):
                   % (result["count"], result["checked"]))
             for name in result["missing_read_at"]:
                 print("  no read stamp: %s" % name)
+            for name in result.get("undeclared") or []:
+                print("  no read rule is known for it: %s" % name)
         for name in result["absent"]:
             print("  not served at all: %s" % name)
     return 1 if result["count"] else 0

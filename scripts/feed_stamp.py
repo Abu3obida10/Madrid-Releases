@@ -393,15 +393,23 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
             _disk_read = json.load(_f).get(READ_CLOCK_FIELD)
     except (OSError, ValueError):
         _disk_read = None
-    # Owner 2026-12-17 (parent 06:51 EET): compare to the second. A stamp written with milliseconds and one
-    # written without name the same instant; the guard exists to stop a stamp going back HOURS (05:41:57Z over
-    # 04:36:48Z), not to refuse a write inside the same second.
+    # Owner 2026-12-17 (parent 06:52 EET, decision on record): refuse only when the new stamp is older than the
+    # one on disk by TWO FULL SECONDS or more; anything less is the same read written at two moments and passes.
+    # This guard exists for the measured defect - a run cut at 112s wrote last_read_at 2026-12-16T05:41:57Z over
+    # the 2026-12-17T04:36:48Z a completed run had just written, hours backwards. A one- or two-second gap is not
+    # that, and a lane that reads and writes inside the same moment has to be able to publish.
     def _to_the_second(value):
         text = str(value or '').strip().split('#', 1)[0]
         m = re.match(r'^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', text)
-        return m.group(1) if m else text
-    if (isinstance(_new_read, str) and isinstance(_disk_read, str)
-            and _to_the_second(_new_read) < _to_the_second(_disk_read)):
+        if not m:
+            return None
+        try:
+            return dt.datetime.strptime(m.group(1), '%Y-%m-%dT%H:%M:%S')
+        except ValueError:
+            return None
+    _new_t, _disk_t = _to_the_second(_new_read), _to_the_second(_disk_read)
+    if (_new_t is not None and _disk_t is not None
+            and (_disk_t - _new_t) >= dt.timedelta(seconds=2)):
         _refusal = ('refused: new last_read_at %s is older than on-disk %s'
                     % (_new_read, _disk_read))
         print(_refusal)

@@ -79,15 +79,29 @@ def test_two_stamps_in_the_same_second_both_write():
     assert 'refused' not in out.getvalue(), out.getvalue()
 
 
-def test_a_whole_second_older_is_still_refused():
+def test_less_than_two_seconds_older_passes():
+    """1.9s older is the same read written at two moments; the owner's tolerance is two full seconds."""
     out = io.StringIO()
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, 'match_channels.json')
-        _write(path, {'matches': [{'match_key': 'a'}], 'last_read_at': '2026-12-17T04:32:22Z'})
-        doc = {'matches': [{'match_key': 'b'}], 'last_read_at': '2026-12-17T04:32:21.283Z'}
+        _write(path, {'matches': [{'match_key': 'a'}], 'last_read_at': '2026-12-17T04:32:22.900Z'})
+        doc = {'matches': [{'match_key': 'b'}], 'last_read_at': '2026-12-17T04:32:21.000Z'}
+        with contextlib.redirect_stdout(out):
+            feed_stamp.save_feed(path, doc, read_at='2026-12-17T04:32:21.000Z',
+                                 scope={'merged': False, 'by': 'test'})
+        assert _read(path)['matches'] == [{'match_key': 'b'}], 'a 1.9s gap was refused'
+    assert 'refused' not in out.getvalue(), out.getvalue()
+
+
+def test_two_full_seconds_older_is_refused():
+    out = io.StringIO()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'match_channels.json')
+        _write(path, {'matches': [{'match_key': 'a'}], 'last_read_at': '2026-12-17T04:32:23.100Z'})
+        doc = {'matches': [{'match_key': 'b'}], 'last_read_at': '2026-12-17T04:32:21.000Z'}
         with contextlib.redirect_stdout(out):
             try:
-                feed_stamp.save_feed(path, doc, read_at='2026-12-17T04:32:21.283Z',
+                feed_stamp.save_feed(path, doc, read_at='2026-12-17T04:32:21.000Z',
                                      scope={'merged': False, 'by': 'test'})
             except ValueError as e:
                 refused = str(e)

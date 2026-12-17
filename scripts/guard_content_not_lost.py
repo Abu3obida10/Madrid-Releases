@@ -112,7 +112,11 @@ def row_finished(row):
 
 
 ROW_LISTS = ('channels', 'matches', 'rows', 'items', 'entries')
-IDENTITY = ('channel_id', 'match_key', 'ys_id', 'id', 'key', 'name', 'source', 'version', 'file', 'sha256')
+# Owner 2026-12-17 (parent 08:19 EET): `id_365` is the field that names a team row in data/team_results_365.json -
+# measured on refresh-match-details #637: `284 of 239 row(s) carry none of ...` for that file, so every removal in it
+# was refused as unnameable and the lane could not push for 30 hours. match_h2h, the venue, the referee and the coach
+# all come out of that lane.
+IDENTITY = ('channel_id', 'match_key', 'ys_id', 'id', 'id_365', 'key', 'name', 'source', 'version', 'file', 'sha256')
 # 2026-12-16 (owner via main, 14:13 Cairo): the three fields after `name` were added to the ones the guard names a
 # row by, and the date is here so a reader comparing two versions of a file knows which definition each side was
 # read under:
@@ -125,7 +129,7 @@ IDENTITY = ('channel_id', 'match_key', 'ys_id', 'id', 'key', 'name', 'source', '
 # path. They are added at the END so no row that was already named changes its name: `match_key` still wins over
 # `source` on a row that carries both.
 IDENTITY_ADDED = {'ys_id': '2026-12-16', 'source': '2026-12-16', 'version': '2026-12-16', 'file': '2026-12-16',
-                  'sha256': '2026-12-16'}
+                  'sha256': '2026-12-16', 'id_365': '2026-12-17'}
 # 2026-12-16 (owner via main, 14:07 Cairo): a crosswalk pair's name is its ys team id, and it carried none of the
 # fields above - so `ys_365_crosswalk.json` was compared by POSITION, and dropping one pair would have been
 # reported as `row#95`, a number that moves to a different pair as soon as any row leaves the list. A file whose
@@ -324,7 +328,10 @@ def compare(path, base_text, local_text):
                              'missing_rows': len(still), 'rekeyed_rows': len(rekeyed),
                              'missing_keys': sorted(still)[:5],
                              'rekeyed_keys': {k: rekeyed[k] for k in sorted(rekeyed)[:5]}}
-            unnamed, fields = unnamed_of({**brows, **lrows})
+            # Owner 2026-12-17 (parent 08:19 EET): counted on the LOCAL list only. The union of base and local keys
+            # made the line read `284 of 239 row(s)` - a number larger than the list it describes, a counter claiming
+            # something impossible. The question is how many rows of THIS build cannot be named.
+            unnamed, fields = unnamed_of(lrows)
             if unnamed:
                 out['unnamed'] = {'key': bkey, 'count': unnamed, 'fields': fields}
             # the row as the base carries it, so the allowance can ask whether it PROVES it left

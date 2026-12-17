@@ -10992,8 +10992,71 @@ def channel_display_for(rec):
                and str(c.get('kind') or '') == 'tv' and str(c.get('name') or '').strip()), None)
     if tv:
         return (registry_channel_name(tv['name']) or str(tv['name']).strip()), False
+    # Parent 2026-12-18 00:07 Cairo: a carrier that is not an app is a channel the card can print. A row whose
+    # list carries a discovered channel (M+ LaLiga 4) and the app that also shows it was printing the app, and
+    # `channel_primary` - the same question asked by the other field - printed the channel: the two fields have to
+    # answer the same way, so a non-app carrier comes before the app here too.
+    other = next((c for c in (rec.get('channels') or []) if isinstance(c, dict)
+                  and str(c.get('kind') or '') not in ('', 'app')
+                  and str(c.get('name') or '').strip()), None)
+    if other:
+        return (registry_channel_name(other['name']) or str(other['name']).strip()), False
     nm = str(rec.get('channel_app') or rec.get('channel_ar_platform_removed') or '').strip()
     return ((app_display(nm) if nm else ''), True)
+
+
+def choose_channel_primary_from_the_row_channels(rows, platforms=None):
+    """`channel_primary` names a television channel before a platform, and never contradicts `channel_ar`.
+
+    Parent 2026-12-18 00:07 Cairo: the slot was the source's first broadcast, and the source lists the app first,
+    so both live rows carried «MBC شاهد» in `channel_primary` while `channels[]` carried Eleven Sports 1 /
+    Eleven Sports 2. The rule is the row's own `kind: tv` entry first, then any other carrier, and the app last.
+    A row whose list holds no television channel at all carries the app's name with the same « · تطبيق» suffix
+    `channel_ar` uses, so the two fields never say different things.
+
+    Returns (rows_whose_primary_changed, rows_left_on_an_app_only).
+    """
+    changed, app_only = 0, 0
+    plats = platforms if platforms is not None else registry_platform_names()
+    for rec in rows:
+        chans = [c for c in (rec.get('channels') or [])
+                 if isinstance(c, dict) and str(c.get('name') or '').strip()]
+        ar = str(rec.get('channel_ar') or '').strip()
+        if not chans:
+            # a row with no `channels[]` array still prints a carrier, and the other field said nothing: it says the
+            # same thing now (9 rows on the 21:48:38Z centre had a name and an empty `channel_primary`).
+            if ar and str(rec.get('channel_primary') or '').strip() != ar:
+                rec['channel_primary'] = ar
+                changed += 1
+            continue
+        tv = [c for c in chans if str(c.get('kind') or '').strip() == 'tv']
+        app = [c for c in chans if str(c.get('kind') or '').strip() == 'app']
+        other = [c for c in chans if c not in tv and c not in app]
+        cur = str(rec.get('channel_primary') or '').strip()
+        if ar:
+            # the row already prints a carrier in the field the card reads: the other field says the same thing.
+            # A television channel wins there already, and a row with no television channel prints the app with
+            # its « · تطبيق» suffix, so mirroring `channel_ar` is the priority order applied once, not twice.
+            want = ar
+        elif tv:
+            want = str(tv[0]['name']).strip()
+        elif other:
+            want = str(other[0]['name']).strip()
+        elif app:
+            want = app_display(str(app[0]['name']).strip())
+        else:
+            continue
+        if want.endswith(APP_SUFFIX):
+            app_only += 1
+        if cur != want:
+            rec['channel_primary'] = want
+            changed += 1
+            if cur:
+                rec['channel_primary_was'] = cur
+                _cur_base = cur[:-len(APP_SUFFIX)].strip() if cur.endswith(APP_SUFFIX) else cur
+                if platform_key(_cur_base) in PLATFORM_AR or _cur_base in plats:
+                    rec['channel_primary_was_platform'] = True
+    return changed, app_only
 
 
 def clear_a_platform_name_from_the_channel_slot(rows, platforms=None):
@@ -12051,7 +12114,9 @@ def main(argv=None):
         # television channel at all.
         _chans = [c for c in (_rec.get('channels') or [])
                   if isinstance(c, dict) and (c.get('name') or '').strip()]
-        _first = next((c for c in _chans if str(c.get('kind') or '') == 'tv'), None) or next(iter(_chans), None)
+        _first = (next((c for c in _chans if str(c.get('kind') or '') == 'tv'), None)
+                  or next((c for c in _chans if str(c.get('kind') or '') not in ('', 'app')), None)
+                  or next(iter(_chans), None))
         if not _first:
             continue
         _name = registry_channel_name(_first['name']) or _first['name'].strip()
@@ -12081,6 +12146,15 @@ def main(argv=None):
           'named in channels[]%s'
           % (_late_filled, len(doc.get('matches') or []), len(_late_silent),
              (' (' + ', '.join(_late_silent[:5]) + ')') if _late_silent else ''))
+    # 2026-12-18 00:07 Cairo (parent): `channel_primary` is the same question as `channel_ar` and was answered by
+    # the source's own order, which puts the app first - the two live rows shipped «MBC شاهد» there beside
+    # Eleven Sports 1 / 2 in `channels[]`. This pass runs after the slot is settled, so the two fields agree.
+    _prim_changed, _prim_app = choose_channel_primary_from_the_row_channels(doc.get('matches') or [])
+    print('channel_primary: %d row(s) rewritten from the row\'s own channels[] (%d of them had a platform name), '
+          '%d row(s) left on an app with the « · تطبيق» suffix'
+          % (_prim_changed,
+             sum(1 for _r in (doc.get('matches') or []) if _r.get('channel_primary_was_platform')),
+             _prim_app))
     # 2026-12-12 (parent): a build that takes a value away every cycle is worse than a build that never had it,
     # because somebody may already have seen it. Two regressions, counted on every build against the previous
     # published rows, each printed with its keys:

@@ -128,3 +128,27 @@ class TheTuning(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheAbsenceNote(unittest.TestCase):
+    """A row that publishes a line does not carry the sentence that said it had none."""
+
+    def test_no_row_publishes_a_line_and_an_absence_note_at_once(self):
+        both = [c.get("channel_id") for c in published()["channels"]
+                if (c.get("satellites") or []) and (c.get("line_absent") or c.get("line_not_recorded"))]
+        self.assertEqual([], both)
+
+    def test_a_row_that_gains_a_line_loses_the_note(self):
+        import merge_directory_lines as filler
+        freq = {"channels": [{"channel_id": "x", "channel_ar": "Some Channel", "kind": "discovered",
+                              "satellites": [],
+                              "line_absent": {"why": "no source states a transponder for this name"}}]}
+        side = {"directory": [{"position": "30.0W", "satellite": "Hispasat 30W-5", "frequency_mhz": 12360.3,
+                               "polarity": "H", "symbol_rate_ksps": 27500, "fec": "3/4", "standard": "DVB-S2",
+                               "channel": "Some Channel"}],
+                "reads": [{"position": "30.0W", "answered_at_utc": "2026-12-17T00:00:00Z",
+                           "url": "https://en.kingofsat.net/pos-30.0W"}]}
+        filler.apply(freq, side)
+        row = freq["channels"][0]
+        self.assertTrue(row.get("satellites"), "the row gained no line, so this test proves nothing")
+        self.assertNotIn("line_absent", row)

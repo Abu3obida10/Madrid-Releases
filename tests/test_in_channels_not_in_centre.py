@@ -89,5 +89,32 @@ class TheGapIsNamedWithItsReason(unittest.TestCase):
         self.assertEqual([r['match_key'] for r in rows], ['a', 'b'])
 
 
+class TheGapIsNotOneNumber(unittest.TestCase):
+    """2026-12-17 (parent 17:07 Cairo): one number for the gap made 405 rows of his own fence read as a shortfall.
+    `in_scope_gap` is the defect and must be 0; `out_of_scope` is the decision working."""
+
+    def _split(self, rows):
+        in_scope = [r for r in rows if r['why'] in ('not_built', 'not_in_the_table')]
+        return len(in_scope), len([r for r in rows if r['why'] == 'out_of_scope_34']), \
+            len([r for r in rows if r['why'] == 'no_kickoff'])
+
+    def test_a_hidden_competition_is_out_of_scope_and_never_a_defect(self):
+        rows = B.channels_rows_not_in_the_centre(
+            [ch('a', 'دوري الدرجة الثانية المصري'), ch('b', 'الدوري الليبي')], [],
+            hidden={'دوري الدرجة الثانية المصري', 'الدوري الليبي'}, in_scope={'الدوري الإسباني'})
+        self.assertEqual(self._split(rows), (0, 2, 0))
+
+    def test_a_fixture_of_his_with_no_row_is_the_defect(self):
+        rows = B.channels_rows_not_in_the_centre(
+            [ch('a', 'الدوري الإسباني')], [], hidden=set(), in_scope={'الدوري الإسباني'})
+        self.assertEqual(self._split(rows), (1, 0, 0))
+
+    def test_a_matchday_with_no_time_is_the_channels_files_state(self):
+        rows = B.channels_rows_not_in_the_centre(
+            [ch('a', 'دوري الدرجة الثانية المصري', ko=None)], [],
+            hidden={'دوري الدرجة الثانية المصري'}, in_scope=set())
+        self.assertEqual(self._split(rows), (0, 0, 1))
+
+
 if __name__ == '__main__':
     unittest.main()

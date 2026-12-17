@@ -44,23 +44,35 @@ def guards_from_lane(path):
     return out
 
 
+VERDICT_PREFIXES = ('GREW', 'GONE', 'SHRANK', 'FAIL', 'FAILED', 'BLOCKING', 'REFUSED', 'UNMEASURED',
+                    'NOT A PASS', 'ERROR')
+
+
 def run(line, timeout=900):
-    """(rc, first message) for one guard line."""
+    """(rc, verdict message) for one guard line - the line that justifies the exit code, or ''.
+
+    2026-12-17 (parent 11:32 Cairo): this used to fall back to the LAST line the guard printed, so
+    `orphan_details_guard.py` - which prints `GREW duplicate_of_served 1, recorded 0` and then two `ok` counters -
+    was recorded as `ok ... placeable 0`. The baseline then read as a guard saying OK while exiting 1, and a decision
+    was taken to remove two working guards on the strength of it. A recorded red names the line the guard itself
+    pointed at: `::error::` first, then a line that opens with a verdict word. When the guard prints neither, nothing
+    is recorded as the reason - the caller writes `measured: false`, because a reason nobody printed is not a reason.
+    """
     try:
         p = subprocess.run(['python3'] + shlex.split(line), capture_output=True, text=True,
                            timeout=timeout, stdin=subprocess.DEVNULL, cwd=os.path.dirname(HERE))
     except subprocess.TimeoutExpired:
         return 124, 'timed out after %ds' % timeout
     out = (p.stdout or '') + (p.stderr or '')
-    first = ''
-    for l in out.splitlines():
+    lines = [l.strip() for l in out.splitlines() if l.strip()]
+    for l in lines:
         if '::error::' in l:
-            first = l.strip()
-            break
-    if not first:
-        tail = [l.strip() for l in out.splitlines() if l.strip()]
-        first = tail[-1] if tail else ''
-    return p.returncode, first[:200]
+            return p.returncode, l[:200]
+    for l in lines:
+        head = l.split()[0].rstrip(':') if l.split() else ''
+        if head in VERDICT_PREFIXES:
+            return p.returncode, l[:200]
+    return p.returncode, ''
 
 
 def load(path):
@@ -136,7 +148,7 @@ def main(argv=None):
             if rc == 0:
                 continue
             blocked = 'no token' in first.lower()
-            out[line] = {'rc': rc, 'first_message': first, 'measured': not blocked}
+            out[line] = {'rc': rc, 'verdict_message': first, 'measured': bool(first) and not blocked}
         with open(a.baseline, 'w', encoding='utf-8') as f:
             json.dump(out, f, indent=1, ensure_ascii=False, sort_keys=True)
             f.write('\n')

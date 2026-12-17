@@ -1048,7 +1048,10 @@ def load_state(path):
         with open(path, encoding='utf-8') as fh:
             d = json.load(fh)
         return d if isinstance(d, dict) else {}
-    except (IOError, OSError, ValueError):
+    except (IOError, OSError, ValueError) as e:
+        # Owner 2026-12-17 (parent): a writer keeps refusing, but the log says which file and why - a silent {} reads
+        # as "there was no cursor", which is a different fact from "the cursor could not be read".
+        print('WARN match events: cannot read the state %s (%s) - starting from an empty cursor' % (path, e))
         return {}
 
 

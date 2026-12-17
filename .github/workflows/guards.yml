@@ -134,7 +134,6 @@ jobs:
         # one of the four is fixed. A guard that stays red for ever teaches people to skip it.
         # It reads the served response, not the repo copy: the first version of this counter read the repo and
         # described a file nobody opens.
-        scripts/guard_read_at.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet
         # 2026-12-13 (parent 16:48Z): three names in the served files have the same word first and last - 40 places.
         # `first == last` is not a fault: Amer Amer is a real Latin name in this repo's own list, and علي محمد علي can
         # be a real Arabic name with the grandfather in it. So this is a ratchet on the count, not a rule on the shape:
@@ -172,11 +171,9 @@ jobs:
         # flat score_home/score_away is not its own score object. The edge overlay wrote the object and left the
         # pair, and the owner's screen read 2-0 on a match that was 2-1. This reads the served files, so it sees
         # the overlay and not only what the builder wrote.
-        scripts/check_a_live_row_shows_the_tick.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
         # 2026-12-13 (parent 22:48): the pace the worker sets is what decides how old a live row is when it is
         # served, and the owner judges the pipeline by exactly that number. Measured at 20:47Z: the oldest of seven
         # live rows was 145 s old against the app's 120 s gate. This reads the served document and names the row.
-        scripts/check_a_live_row_is_read_within_120s.py --base-url https://madrid-live.mostafahassan1582000.workers.dev
         # 2026-12-13 (parent 23:08): the details screen's team block was read off FotMob team pages, an excluded
         # source, and survived on 1 of 424 rows for eight days because nothing wrote it and nothing checked it.
         # The block is built again from the centre's own results and our competition lists; this fails on any

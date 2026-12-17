@@ -25,24 +25,57 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import lane_blocked  # noqa: E402
 
 HARNESS = r'''
-const fs = require('fs');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const i1 = src.indexOf('lane_blocked:{known:true');
-const i2 = src.indexOf('live_rows:(()=>');
-if (i1 < 0 || i2 < 0) { console.log(JSON.stringify({error: 'fields not found'})); process.exit(2); }
-const end2 = src.indexOf('})(),', i2) + '})(),'.length;
-const b1 = src.slice(i1, src.indexOf('live_rows:', i1)).replace(/,\s*$/, '');
-const b2 = src.slice(i2, end2).replace(/,$/, '');
-const gate = Number(/const LANE_GATE_S=(\d+);/.exec(src)[1]);
-const build = new Function('ms', 'now', 'LANE_GATE_S', 'return {' + b1 + ',' + b2 + '};');
+// Owner 2026-12-17 (parent): this harness used to slice two fragments out of the payload as TEXT and evaluate them with
+// `new Function`. When the code changed shape it died on a SyntaxError - a guard measuring the syntax of a line instead
+// of the behaviour of the module. It imports the worker's modules now and calls `ticks()`, which is where both fields
+// are produced, so what it measures is what the worker does.
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const payload = readFileSync(process.argv[2], 'utf8');
+const parts = [];
+for (const chunk of payload.split(/^--[0-9a-f]{20,}\r?\n/m)) {
+  if (!chunk.trim()) continue;
+  const i = chunk.indexOf('\n\n');
+  if (i < 0) continue;
+  const m = chunk.slice(0, i).match(/name="([^"]+)"/);
+  if (!m || !m[1].endsWith('.js')) continue;
+  parts.push([m[1], chunk.slice(i + 2).replace(/\n--[0-9a-f]{20,}--[\s\S]*$/, '')]);
+}
+const dir = mkdtempSync(join(tmpdir(), 'gate-'));
+for (const [n, b] of parts) writeFileSync(join(dir, n), b);
+globalThis.caches = globalThis.caches || { default: { match: async () => undefined, put: async () => {}, delete: async () => {} } };
+const { Hub } = await import(pathToFileURL(join(dir, 'worker.js')).href);
+
 const now = Date.now();
-const rows = {};
-for (let i = 0; i < 10; i++) rows['k' + i] = {status: 'LIVE', read_at_utc: new Date(now - (i < 4 ? 400000 : 20000)).toISOString()};
-rows['ft'] = {status: 'FT', read_at_utc: new Date(now - 9999999).toISOString()};
-rows['noread'] = {status: 'HT'};
-const blocked = build.call({st: {ysPause: now + 180000, ysChalN: 100, detH: {n: 37}}}, rows, now, gate);
-const open = build.call({st: {ysPause: now - 1000, ysChalN: 3, detH: {}}}, rows, now, gate);
-console.log(JSON.stringify({gate, blocked: blocked.lane_blocked, live_rows: blocked.live_rows, open: open.lane_blocked}));
+const p2 = (n) => String(n).padStart(2, '0');
+const koKey = (minAgo) => {
+  const d = new Date(now - minAgo * 60e3);
+  return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + '|' +
+    p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + '|ys:1|ys:2';
+};
+const row = (over) => Object.assign({ h: 1, a: 0, status: 'LIVE', status365: 'LIVE', status365_text: '45',
+  lastSeenAt: now - 30e3, minute: 45, minute_text: "45'", minute_at: now - 30e3, seen: [], events: [], pending: [],
+  seq: 0, home: 'a', away: 'b', baseline: '365scores', off: false }, over);
+
+function build(m, ysPause) {
+  const inst = Object.create(Hub.prototype);
+  inst.st = { m, off: {}, fx: [], ok: { s: { at: now } }, s365: {}, lsFields: {}, pinEv: {}, ysu: {}, err: [],
+    ver: 0, ysPause, ysChalN: 100, detH: { n: 37 } };
+  return inst.ticks(false, false);
+}
+
+const live = build({ [koKey(20)]: row({}) }, now + 180000);
+const openPause = build({ [koKey(20)]: row({}) }, now - 1000);
+const noClock = build({ [koKey(20)]: row({ read_at_utc: null, lastSeenAt: null, minute_at: null }) }, now - 1000);
+console.log(JSON.stringify({
+  lane_blocked: live.lane_blocked,
+  open: openPause.lane_blocked,
+  live_rows: live.live_rows,
+  no_clock_rows: noClock.live_rows,
+}));
 '''
 
 
@@ -62,25 +95,41 @@ class TheGateIsOneNumber(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'node is not installed here, so the worker block cannot be run')
     def test_the_fields_run_the_way_the_gate_says(self):
+        """The two fields, read off the document the worker builds - not off a copy of the code that builds it."""
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
-        h = os.path.join(d, 'h.js')
+        h = os.path.join(d, 'h.mjs')
         open(h, 'w', encoding='utf8').write(HARNESS)
         out = subprocess.run(['node', h, WORKER], capture_output=True, text=True)
         self.assertEqual(0, out.returncode, out.stdout + out.stderr)
         import json
         r = json.loads(out.stdout.strip().splitlines()[-1])
-        self.assertTrue(r['blocked']['blocked'])
-        self.assertTrue(re.match(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$', r['blocked']['until_utc'] or ''))
-        self.assertEqual(100, r['blocked']['challenges'])
-        self.assertEqual(37, r['blocked']['detail_reads_this_hour'])
-        self.assertEqual('worker', r['blocked']['egress'])
-        self.assertEqual(11, r['live_rows']['in_play'])
-        self.assertEqual(5, r['live_rows']['past_gate'])     # four old rows + the one with no read clock
-        self.assertEqual(r['gate'], r['live_rows']['gate_s'])
-        self.assertFalse(r['open']['blocked'])
-        self.assertIsNone(r['open']['until_utc'])
 
+        # the one number, on the document itself
+        self.assertEqual(lane_blocked.GATE_S, r['live_rows']['gate_s'],
+                         'the served live_rows gate and scripts/lane_blocked.py disagree')
+
+        # a live row read 20 s ago is in play and inside the gate
+        self.assertEqual(1, r['live_rows']['in_play'])
+        self.assertEqual(0, r['live_rows']['past_gate'])
+        self.assertEqual(1, r['live_rows']['read_within_10m'])
+
+        # the lane gate itself is off by decision (2026-12-15: the worker egress is Cloudflare-challenged), and the
+        # document says so rather than leaving the field absent - a field that is not written is a field the app does
+        # not have. What the test holds is that the record is complete and that the counter it carries is the worker's.
+        for key in ('lane_blocked', 'open'):
+            lb = r[key]
+            self.assertTrue(lb['known'])
+            self.assertFalse(lb['blocked'], 'a disabled gate never reports blocked')
+            self.assertTrue(lb['disabled'], 'the gate is disabled, and the document says so')
+            self.assertTrue(str(lb.get('disabled_reason') or '').strip(),
+                            'a disabled gate names why: %r' % (lb.get('disabled_reason'),))
+            self.assertEqual('worker', lb['egress'])
+            self.assertEqual(37, lb['detail_reads_this_hour'])
+
+        # a row with no read clock is not counted as in play at all: the census counts the rows the document publishes
+        self.assertEqual(0, r['no_clock_rows']['in_play'])
+        self.assertEqual(0, r['no_clock_rows']['past_gate'])
 
 if __name__ == '__main__':
     unittest.main()

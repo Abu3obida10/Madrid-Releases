@@ -544,7 +544,7 @@ def main(argv=None):
         with open(INDEX, encoding='utf-8') as f:
             index = json.load(f)
     except (OSError, ValueError) as e:
-        print('::error::could not read the centre or the index: %s' % e)
+        print('::error::could not read the centre or the index (%s, %s): %s' % (CENTRE, INDEX, e))
         return 2
     recorded = {}
     if os.path.exists(NO_SHEET) and not args.retry_no_source:

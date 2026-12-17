@@ -90,7 +90,10 @@ def already_seen(path, match_key, minute):
                     continue
                 if rec.get('match_key') == match_key and rec.get('minute') == minute:
                     return True
-    except OSError:
+    except OSError as e:
+        # Owner 2026-12-17 (parent): a writer keeps its behaviour, but the log says which file and why. A silent False
+        # reads as "not seen before", which is how a row gets written twice.
+        print('WARN live history: cannot read %s (%s) - this row is treated as not seen' % (path, e))
         return False
     return False
 

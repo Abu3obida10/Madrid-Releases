@@ -27,6 +27,20 @@ PUBLISHER = 'match-channels-file.yml'
 EXCLUDE = ":(exclude)" + SERVED
 
 
+def stages_path(command, path):
+    """Whether this `git add` command would put `path` into the index.
+
+    Owner 2026-12-17 (parent 08:26 EET): the test below used to require a `git add -A` line, so the channels lane
+    could not move to an explicit list without going red - a test measuring the shape of the command instead of what
+    it does. This answers the question the test means: is the file inside what this command stages?
+    """
+    if re.search(r'git add\s+(-A|--all)\b', command):
+        return path not in command
+    if not re.match(r'\s*git add\b', command):
+        return False
+    return re.search(r'(^|[\s])%s([\s]|$)' % re.escape(path), command) is not None
+
+
 def staged_commands(text):
     """Every `git add` command in a workflow, with its backslash continuations joined.
 
@@ -134,8 +148,7 @@ class OneLanePublishesTheServedChannelsFile(unittest.TestCase):
         """
         with open(os.path.join(WORKFLOWS, PUBLISHER), encoding='utf-8') as f:
             commands = staged_commands(f.read())
-        stages = [c for _, c in commands
-                  if re.search(r'git add\s+(-A|--all)\b', c) and EXCLUDE not in c]
+        stages = [c for _, c in commands if stages_path(c, SERVED)]
         self.assertTrue(stages, '%s no longer stages %s, so nothing publishes it' % (PUBLISHER, SERVED))
 
     def test_the_publisher_is_the_one_that_builds_it(self):

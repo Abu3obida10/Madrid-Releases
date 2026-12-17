@@ -12,6 +12,7 @@ one of them said `confirmed`.
 Two things are pinned here: the guard names those rows, and the counters both writers publish are counted from the
 sides the row carries - `confirmed` is a row with both sides at eleven, whatever word it uses.
 """
+import json
 import os
 import sys
 import unittest
@@ -121,6 +122,108 @@ class TheCountersCountTheSides(unittest.TestCase):
         for f in (row('a', 'both', 11, 11, reason=None), row('b', 'one_side', 11, 0),
                   row('c', 'none', 0, 0), row('d', 'confirmed', 11, 11, reason=''), row('e', 'none', 3, 0)):
             self.assertEqual(B.sides_shape(f), M.shape_of(f), f['match_key'])
+
+
+class TheConversionIsTheWrittenContract(unittest.TestCase):
+    """Owner 2026-12-16 (parent 22:44 Cairo): the conversion comes from the writer's own declared contract, and a
+    source with no such contract keeps no position - "source_unknown ما يدلش على مقياس، حتى لو العينة كلها كسور".
+
+    The contract is `scripts/pitch_coords.py`, whose docstring names the three writers it covers: 365scores already on
+    the card's axes, enetpulse and optaSdapi on a unit square with the depth in x. `normalise()` is the one function
+    that converts, and it is what the shard writer uses too.
+    """
+
+    def test_365scores_is_already_on_the_cards_contract(self):
+        # a real shard sample: lineups/2026_12_03_15_00_ys_139526_ys_101757.json, keeper at x=50, y=0
+        self.assertEqual(H.field_xy({'x': 50, 'y': 0}, '365scores'), (50, 0))
+
+    def test_a_unit_square_source_is_swapped_and_scaled(self):
+        # a real unit-square sample: x is depth, y is width, both 0-1
+        self.assertEqual(H.field_xy({'x': 0.87, 'y': 0.5}, 'enetpulse'), (50.0, 87.0))
+        self.assertEqual(H.field_xy({'x': 0.87, 'y': 0.5}, 'optaSdapi'), (50.0, 87.0))
+
+    def test_a_source_with_no_written_contract_keeps_no_position(self):
+        for source in ('source_unknown', 'espn', 'some_new_writer', None, ''):
+            self.assertEqual(H.field_xy({'x': 0.5, 'y': 0.5}, source), (None, None), source)
+            self.assertEqual(H.field_xy({'x': 50, 'y': 0}, source), (None, None), source)
+
+    def test_a_pair_the_contract_cannot_place_keeps_no_position(self):
+        self.assertEqual(H.field_xy({'x': 2500.0, 'y': 7500.0}, '365scores'), (None, None))
+        self.assertEqual(H.field_xy({'x': -1, 'y': 50}, '365scores'), (None, None))
+        self.assertEqual(H.field_xy({'x': None, 'y': 50}, '365scores'), (None, None))
+
+    def test_one_real_shard_per_written_contract(self):
+        # a shard from the tree for each source the contract names, converted through the same function the writer
+        # uses: every side that carries coordinates must land inside the card's pitch, and nothing is rescaled by a
+        # number read off the side.
+        import glob
+        import os as _os
+        seen = {}
+        for path in sorted(glob.glob(_os.path.join(ROOT, 'lineups', '*.json')))[:400]:
+            try:
+                with open(path, encoding='utf-8') as fh:
+                    doc = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            source = doc.get('lineup_source')
+            if source not in H.PROVEN_SOURCES or source in seen:
+                continue
+            for side in ('home', 'away'):
+                starters = ((doc.get(side) or {}).get('starters')) or []
+                placed = [H.field_xy(p, source) for p in starters]
+                placed = [(x, y) for x, y in placed if x is not None]
+                if not placed:
+                    continue
+                seen[source] = path
+                for x, y in placed:
+                    self.assertTrue(0 <= x <= 100 and 0 <= y <= 100,
+                                    '%s: %s placed a player outside the pitch' % (path, source))
+        self.assertTrue(seen, 'no shard in the tree carries a proven source with coordinates')
+
+    def test_a_side_standing_on_one_corner_has_no_pitch(self):
+        # owner 2026-12-17 11:47: "has_field_positions = any(coord not in (0, 0))"
+        self.assertEqual(H.field_positions([{'x': 0, 'y': 0} for _ in range(11)]), (11, False))
+        self.assertEqual(H.field_positions([{'x': 0, 'y': 0}] * 10 + [{'x': 0, 'y': 40}]), (11, True))
+
+    def test_the_flag_counts_only_places_inside_the_pitch(self):
+        self.assertEqual(H.field_positions([{'x': 5000.0, 'y': 5000.0} for _ in range(11)]), (0, False))
+        self.assertEqual(H.field_positions([{'x': 50, 'y': 50} for _ in range(11)]), (11, True))
+
+    def test_an_out_of_range_coordinate_is_cleared_and_the_name_stays(self):
+        f = row('2026-12-22|15:00|ys:139526|ys:101754', 'both', 11, 11, reason=None)
+        for i, p in enumerate(f['home']['starters']):
+            p['x'] = 0.0
+            p['y'] = float(i * 900)
+        f['home']['has_field_positions'] = True
+        fixed = B.restate_states([f])
+        self.assertTrue(any('coordinates' in x[1] for x in fixed))
+        self.assertFalse(f['home']['has_field_positions'])
+        self.assertEqual(f['home']['field_positions_n'], 1)
+        self.assertTrue(all(p.get('x') is None and p.get('y') is None for p in f['home']['starters'][1:]))
+        self.assertTrue(all(p.get('name_ar') for p in f['home']['starters']), 'the name stays with the player')
+
+
+class ADuplicateIsProvenByIdNotByName(unittest.TestCase):
+    """Owner 22:43 Cairo: "اقبل نفس المعرّف الموثق داخل نفس المصدر والمباراة، لا تدمج لاعبين مختلفين لتطابق اسم"."""
+
+    def side_with(self, players):
+        return {'match_key': 'k', 'state': 'both', 'home': {'starters': players}, 'away': None}
+
+    def test_the_same_documented_id_twice_is_a_duplicate(self):
+        f = self.side_with([{'player_id': 7, 'name_ar': 'أ'}, {'player_id': 7, 'name_ar': 'ب'}])
+        self.assertEqual(len(G.duplicate_problems(f)), 1)
+
+    def test_two_players_who_share_a_name_are_not_a_duplicate(self):
+        f = self.side_with([{'player_id': 7, 'name_ar': 'محمد'}, {'player_id': 8, 'name_ar': 'محمد'}])
+        self.assertEqual(G.duplicate_problems(f), [])
+        self.assertEqual(len(G.unproven_duplicates(f)), 1, 'named, and not merged')
+
+    def test_a_row_that_arrived_once_with_an_id_and_once_without_is_named_not_merged(self):
+        # the Ollie Watkins case on 2026-12-21|14:45|ys:582739|ys:2529: player_id 3130410 and player_id None
+        f = self.side_with([{'player_id': 3130410, 'name_ar': 'أولي واتكينز', 'name_latin': 'Ollie Watkins'},
+                            {'player_id': None, 'name_ar': 'أولي واتكينز', 'name_latin': 'Ollie Watkins'}])
+        self.assertEqual(G.duplicate_problems(f), [], 'no shared id, so nothing is proven')
+        self.assertEqual(len(G.unproven_duplicates(f)), 1)
 
 
 class TheFieldPositionsFlagIsCounted(unittest.TestCase):

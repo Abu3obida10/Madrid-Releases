@@ -4797,12 +4797,24 @@ def apply_score_backfill(rec, sb):
     if not sb:
         return 0
     old = rec.get('score') if isinstance(rec.get('score'), dict) else {}
-    if isinstance(old.get('home'), int) and isinstance(old.get('away'), int):
+    # Owner 2026-12-17 (parent 19:39 Cairo): a score the live lane wrote mid-match and no page proved is not a
+    # result, and it was final for ever - `live-lane/unstated` 0-0 at 20:53Z stood on USA x Jamaica while the source
+    # carried 4-0. That score may be replaced by a page read; a score a page proved is never touched here.
+    _provisional = (isinstance(old.get('home'), int) and isinstance(old.get('away'), int)
+                    and not old.get('verified_url')
+                    and str(old.get('source') or '').startswith('live-lane/'))
+    if isinstance(old.get('home'), int) and isinstance(old.get('away'), int) and not _provisional:
         return 0
-    if isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int):
+    if isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int) and not _provisional:
         return 0
     if str(rec.get('status') or '').strip().lower() in ('postponed', 'cancelled', 'canceled', 'abandoned'):
         return 0
+    if _provisional:
+        rec['score_replaced'] = {
+            'home': old.get('home'), 'away': old.get('away'), 'source': old.get('source'),
+            'as_of': old.get('as_of'),
+            'why': ('the live lane wrote this score while the match was being played and no page proved it; the page '
+                    'read at %s says %s-%s' % (sb.get('read_at_utc'), sb.get('home'), sb.get('away')))}
     rec['score_home'] = sb['home']
     rec['score_away'] = sb['away']
     score = dict(old)

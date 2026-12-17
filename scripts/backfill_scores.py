@@ -617,6 +617,26 @@ def has_score(row):
         not isinstance(s.get('home'), bool) and not isinstance(s.get('away'), bool)
 
 
+def is_provisional_score(row):
+    """A score the live lane wrote while the match was still being played, with no page behind it.
+
+    Owner 2026-12-17 (parent 19:39 Cairo): USA x Jamaica was published `finished 0-0` and the source carries 4-0.
+    The row's score was written by the live lane at 20:53:41Z - twenty-three minutes after the kickoff - and it
+    named no source (`live-lane/unstated`). Nothing ever read it again: this module skips a row that already carries
+    a score, and the builder never overwrites one, so a number read mid-match was final for ever.
+
+    Provisional means: the live lane wrote it and no page proves it (`score.source` starts with `live-lane/` and
+    there is no `verified_url`). A score a page proved is never provisional, whatever its source, and is never
+    re-read by this lane.
+    """
+    s = row.get('score') if isinstance(row.get('score'), dict) else {}
+    if not has_score(row):
+        return False
+    if s.get('verified_url'):
+        return False
+    return str(s.get('source') or '').startswith('live-lane/')
+
+
 # One counter over four different facts is a number about the tool, not about the work: a fixture skipped because
 # it already carries a score is finished, one skipped because its kickoff is in the future is not due, and one with
 # no kickoff cannot be read at all. They are counted apart, and each skipped row keeps its own sentence and code.
@@ -666,7 +686,7 @@ def select(rows, now):
             skipped.append({'match_key': r.get('match_key'), 'reason': 'kickoff is in the future',
                             'reason_code': 'not_yet_played', 'kickoff_utc': _iso(k)})
             continue
-        if has_score(r):
+        if has_score(r) and not is_provisional_score(r):
             skipped.append({'match_key': r.get('match_key'), 'reason': 'already has a score',
                             'reason_code': 'already_has_a_score', 'kickoff_utc': _iso(k)})
             continue

@@ -3937,12 +3937,29 @@ def mark_an_unverified_score_in_the_centre(rows):
         # 2026-12-13 on the deployed document: 57 finished rows carried `score_absent` beside a score, two of them
         # with `score_verified: true` - the file told the app both things about the same value.
         rec.pop('score_absent', None)
-        if state == 'sourced':
+        # Owner 2026-12-17 (parent 20:30 Cairo): "الصف اللي score_verified: true و score_read_url: None بيدّعي تحقق
+        # مش موجود". `sourced` only says the score block named a source; it does not say anybody can go and read that
+        # number. A row claims verification only when it also carries the page the number can be checked on -
+        # score_read_url, the correction's verified_url, or the row's own source_url - and a row without one is
+        # published as unproven with the reason, not as verified.
+        _page = (rec.get('score_read_url') or rec.get('verified_url') or rec.get('source_url')
+                 or (_s.get('verified_url') if isinstance(_s, dict) else None)
+                 or (_s.get('source_url') if isinstance(_s, dict) else None))
+        if state == 'sourced' and _page:
             rec['score_verified'] = True
             # a marker from an earlier build is not this build's finding: the row that now names its page must not
             # carry yesterday's "unproven" beside it
             rec.pop('score_unproven', None)
             rec.pop('score_note_ar', None)
+        elif state == 'sourced':
+            rec['score_verified'] = False
+            rec['score_unproven'] = {
+                'state': 'sourced_without_a_page',
+                'reason': ('the score names a source but no page a reader can check it on, so it is published as '
+                           'unproven'),
+            }
+            rec['score_note_ar'] = 'النتيجة مش مؤكدة'
+            marked += 1
         else:
             # 'unverified' and the missing annotation are the same fact about the row: nothing names the page the
             # number was read from. The 52 rows this rule was written for carried no annotation at all, so a test

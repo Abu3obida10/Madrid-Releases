@@ -131,6 +131,10 @@ jobs:
         if: always()
         run: |
           python3 scripts/check_live_scores_against_the_source.py || echo "::warning::the live score check did not finish (see above); the lane continues"
+          # Owner 2026-12-17 (parent 20:30 Cairo): a check that finds four rows differing and has nowhere to put them
+          # is a decoration. Every differing row that no correction covers lands in data/score_corrections_pending.json
+          # in the same run, so the finding leaves the check and waits where a page can be added to it.
+          python3 scripts/score_check_became_corrections.py || echo "::warning::the score check could not be turned into a corrections queue"
 
       - name: A score check older than 24 h is red
         if: always()

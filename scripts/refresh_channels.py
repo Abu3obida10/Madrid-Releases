@@ -565,20 +565,92 @@ def fill_channel_kinds(feed):
     return filled, corrected
 
 
+# Owner 2026-12-17 21:34 Cairo: «التوقيت مش هوية الماتش — الفريقين هوية الماتش». A table's time comes from a zone and
+# the row's from UTC, so an exact-equality test dropped a fixture whose two teams matched exactly: the Al-Hilal x
+# Abha row carried 17:30Z and live-feed listed 19:00 Riyadh (= 16:00Z), 90 minutes apart. Two hours is the cap: two
+# fixtures between the same two teams are days apart, not minutes.
+KICKOFF_TOLERANCE_MINUTES = 120
+
+# A gap wider than this is not two sources disagreeing about one kickoff: it is the same two teams on another day,
+# which the `day + 1` pass reaches on purpose. Marking those would fill the file with 1440-minute "disagreements"
+# that are not disagreements at all. Measured 2026-12-17: 13 rows were marked before this band was added.
+KICKOFF_FAR_RECORD_MINUTES = 720
+
+# Owner 2026-12-17 21:35 Cairo: a table's short name is the same team as the row's longer name («الهلال» inside
+# «الهلال السعودي»), but only while the answer is unique: «الأهلي» sits inside both «الأهلي المصري» and «الأهلي
+# السعودي», and two candidates mean no pairing and a reason on the row. The article is not a word, and neither is
+# the word «club».
+NAME_NOT_A_WORD = {'ال', 'فريق', 'نادي', 'club', 'fc', 'sc'}
+
+
+def name_tokens(s):
+    """The words of a team name, folded the way the file folds a name, article dropped."""
+    folded = ar.fold(str(s or ''), marks=ar.MARKS_FULL, keep='all')
+    out = set()
+    for w in re.split(r'[^0-9a-z\u0600-\u06ff]+', folded):
+        if not w or w in NAME_NOT_A_WORD:
+            continue
+        if w.startswith('ال') and len(w) > 3:
+            w = w[2:]
+        if w not in NAME_NOT_A_WORD:
+            out.add(w)
+    return out
+
+
+def name_is_a_subset(target, names):
+    """Every word of the table's name sits inside one of the row's names."""
+    t = name_tokens(target)
+    if not t:
+        return False
+    return any(t <= name_tokens(n) for n in names if n)
+
+
+def _side_agrees(names, target, min_sim):
+    """One side of a fixture: the same team by score, or by the words of its name sitting inside the row's."""
+    return team_score(names, target) >= min_sim or name_is_a_subset(target, names)
+
+
 def match_row(tr, day, matches, min_sim=0.7):
-    """Best file row for table row tr, same kickoff (day or day+1 for after-midnight), or None."""
-    best, best_s = None, 0
+    """Best file row for table row tr: same two teams, kickoff inside KICKOFF_TOLERANCE_MINUTES, and unique.
+
+    A fixture whose teams match but whose time is further apart than the cap is not paired: the row it almost
+    matched is marked `kickoff_too_far` with the gap in minutes. A fixture that matches more than one row inside the
+    window is not paired either: each candidate is marked `ambiguous_name` with the number of candidates, because a
+    short name that fits two fixtures is not an answer.
+    """
+    cands = {}
     for add in (0, 1):
         k = dt.datetime.combine(day + dt.timedelta(days=add), dt.time(*tr['time_sa'])) - dt.timedelta(hours=SA_OFFSET)
         for m in matches:
-            if kickoff(m) != k:
+            mk = kickoff(m)
+            if not mk:
                 continue
-            hs = team_score([m.get('home'), m.get('home_name_ar')] + (m.get('home_aliases') or []), tr['home'])
-            as_ = team_score([m.get('away'), m.get('away_name_ar')] + (m.get('away_aliases') or []), tr['away'])
-            s = min(hs, as_)
-            if s >= min_sim and s > best_s:
-                best, best_s = m, s
-    return best, best_s
+            home_names = [m.get('home'), m.get('home_name_ar')] + (m.get('home_aliases') or [])
+            away_names = [m.get('away'), m.get('away_name_ar')] + (m.get('away_aliases') or [])
+            if not (_side_agrees(home_names, tr['home'], min_sim) and _side_agrees(away_names, tr['away'], min_sim)):
+                continue
+            gap = int(abs((mk - k).total_seconds()) // 60)
+            if gap > KICKOFF_TOLERANCE_MINUTES:
+                # the teams say it is this fixture and the clock says it is not: neither answer is thrown away -
+                # but only inside the band where a disagreement is possible (see KICKOFF_FAR_RECORD_MINUTES)
+                if gap <= KICKOFF_FAR_RECORD_MINUTES and not str(m.get('kickoff_too_far') or '').strip():
+                    m['kickoff_too_far'] = gap
+                continue
+            s = min(team_score(home_names, tr['home']), team_score(away_names, tr['away']))
+            key = str(m.get('match_key') or '') or str(id(m))
+            if key not in cands or gap < cands[key][1]:
+                cands[key] = (m, gap, s)
+    if not cands:
+        return None, 0
+    if len(cands) > 1:
+        n = len(cands)
+        for m, _gap, _s in cands.values():
+            m['ambiguous_name'] = n
+        return None, 0
+    m, gap, s = next(iter(cands.values()))
+    if gap:
+        m['kickoff_disagrees_minutes'] = int(gap)
+    return m, s
 
 
 def apply(feed, table, day, label, now):

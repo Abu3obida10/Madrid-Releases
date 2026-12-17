@@ -22,10 +22,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, 'scripts')
 
-PENDING = {
-    ('centre_guard.py', 275): 'type 1, WARN reverted mid-run; the edit is still owed',
-    ('guard_content_not_lost.py', 383): 'type 1, WARN reverted mid-run; the edit is still owed',
-}
+# Empty since 2026-12-17: both handlers that were owed an edit now warn. Kept as a list because the next one that
+# cannot be edited in the same pass belongs here rather than in JUDGES, which means something else.
+PENDING = {}
 
 JUDGES = {
     ('centre_row_checks.py', 54): 'reads the family table it is judging',

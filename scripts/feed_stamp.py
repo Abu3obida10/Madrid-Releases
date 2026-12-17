@@ -381,6 +381,22 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     if read_at is not None:
         doc[READ_CLOCK_FIELD] = (read_at if isinstance(read_at, str)
                                  else (read_at or now).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    # Owner 2026-12-17 (parent 06:43 EET): the stamp moves forward or the bytes do not change. Measured: a run I
+    # killed at 112s wrote last_read_at 2026-12-16T05:41:57Z over the 2026-12-17T04:36:48Z a completed run had just
+    # written - one cut run moved freshness BACKWARDS, and every reader after it (the guard included) then reports
+    # "stale" and is right about the file it was handed. A refusal prints one line and raises, so the run is red and
+    # the file keeps the newer stamp.
+    _new_read = doc.get(READ_CLOCK_FIELD)
+    try:
+        with io.open(path, encoding='utf8') as _f:
+            _disk_read = json.load(_f).get(READ_CLOCK_FIELD)
+    except (OSError, ValueError):
+        _disk_read = None
+    if (isinstance(_new_read, str) and isinstance(_disk_read, str) and _new_read < _disk_read):
+        _refusal = ('refused: new last_read_at %s is older than on-disk %s'
+                    % (_new_read, _disk_read))
+        print(_refusal)
+        raise ValueError(_refusal)
     stamp_fields = tuple(fields or STAMP_FIELDS)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     sha = code_sha(os.path.dirname(os.path.abspath(path)))

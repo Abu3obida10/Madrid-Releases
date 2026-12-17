@@ -80,6 +80,14 @@ def _tick_keys(root):
         return set(str(k) for k in m)
     return set()
 
+def _first(row, *names):
+    """The first of `names` the row actually carries a value under. A key present but None is not a value."""
+    for n in names:
+        v = row.get(n)
+        if v is not None:
+            return v
+    return None
+
 
 def in_play(row):
     return str(row.get('status') or '').strip().lower() in LIVE_STATES
@@ -93,9 +101,18 @@ def line_for(row, ts):
             'minute': row.get('minute'),
             'status': row.get('status'),
             'status_text': row.get('status_text'),
-            'score_home': row.get('score_home'),
-            'score_away': row.get('score_away'),
-            'score_source': row.get('score_source')}
+            # Owner 2026-12-18 00:27 EET (parent): this read `score_home`/`score_away` and the lane's own tick
+            # carries `home_goals`/`away_goals`, so every line written from a tick had a null score while the tick
+            # beside it carried the number - measured on one commit (8603ad9): the 21:08:18Z history snapshot had
+            # 10/10 LIVE rows with no score, and live_ticks.generated_utc 21:08:17Z in the same commit had 10/10
+            # numeric scores on the same keys. 306 of the day's 788 lines were null for that reason alone.
+            'score_home': _first(row, 'score_home', 'home_goals'),
+            'score_away': _first(row, 'score_away', 'away_goals'),
+            'score_source': _first(row, 'score_source', 'score_state'),
+            # a line with no score says why instead of carrying a silent null: a reader can tell "the lane said
+            # nothing" from "the lane said zero", and the second one is a fact about the match.
+            'score_absent': (None if _first(row, 'score_home', 'home_goals', 'score_away', 'away_goals') is not None
+                             else 'no score in the row: looked for score_home/home_goals and score_away/away_goals')}
 
 
 def already_seen(path, match_key, minute, status=None):

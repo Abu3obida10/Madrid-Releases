@@ -17,7 +17,7 @@ import { rssIngest } from './rss.js';
 import CFG from './sources.js';
 import {parseDetail,resolveGoals,compactRows,isMajor,photoUrl} from './detail.js';
 import {buildIndex,resolve as lsResolve} from './livescore.js';
-import { mergeGoals, nameLinks } from './goals_merge.js';
+import { mergeGoals, nameLinks, isRejectedGoal } from './goals_merge.js';
 const MAP365={4772987:'2026-12-03|12:30|pharco-fc|ismaily-sc',4805307:'2026-12-03|15:00|petrol-asyut|el-mokawloon-sc',4805308:'2026-12-03|18:00|talaea-el-gaish|ittihad-alexandria-sc',4789419:'2026-12-03|17:30|al-hilal-sfc|al-diriyah-fc',4741972:'2026-12-03|20:00|tottenham-hotspur|fulham-fc',4732610:'2026-12-04|19:45|bologna-fc-1909|as-roma',4734501:'2026-12-04|19:00|sc-telstar|fc-groningen',4735183:'2026-12-04|19:45|fc-toulouse|paris-saint-germain',4745996:'2026-12-04|20:00|sheffield-united|west-ham-united',4747914:'2026-12-04|18:30|scr-altach|red-bull-salzburg',4750771:'2026-12-04|20:00|deportivo-alavés|rcd-espanyol-barcelona',4755326:'2026-12-04|19:30|fc-bayern-munich|sc-paderborn-07',4763725:'2026-12-04|17:00|galatasaray|caykur-rizespor',4772979:'2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club',4772980:'2026-12-04|12:30|tersana-fc|entag-el-harby',4772981:'2026-12-04|12:30|baladiyat-el-mahalla|dayrout-sc',4772982:'2026-12-04|12:30|el-dakhlia-sc|tanta-sc',4772983:'2026-12-04|12:30|proxy-fc|la-viena-fc',4772984:'2026-12-04|12:30|masar|mega-sport',4789411:'2026-12-04|12:40|neom-sc|al-kholood-club',4789415:'2026-12-04|17:30|al-nassr-fc|al-qadsiah-fc',4789416:'2026-12-04|12:55|al-khaleej-fc|al-ittihad-club',4789418:'2026-12-04|15:15|al-ahli-sfc|al-faisaly-fc',4886683:'2026-12-04|19:00|mc-algiers|zamalek-sc',4886725:'2026-12-04|16:00|durban-city-football-club|azam-fc',4903985:'2026-12-04|15:00|serbia-u17|france-u17',4903986:'2026-12-04|13:00|mali-u17|venezuela-u17',4904022:'2026-12-04|16:00|japan-u17|colombia-u17',4905471:'2026-12-04|19:30|wimborne-town-fc|bradford-city',4905473:'2026-12-04|19:45|wycombe-wanderers|milton-keynes-dons',4741965:'2026-12-05|15:00|manchester-united|coventry-city',4741968:'2026-12-05|12:30|chelsea-fc|liverpool-fc',4741971:'2026-12-05|15:00|afc-bournemouth|hull-city',4741970:'2026-12-05|15:00|aston-villa|crystal-palace',4741966:'2026-12-05|15:00|leeds-united|ipswich-town',4741963:'2026-12-05|17:30|nottingham-forest|brighton-hove-albion',4741969:'2026-12-05|20:00|brentford-fc|manchester-city',4750765:'2026-12-05|13:00|racing-santander|deportivo-a-coruña',4750764:'2026-12-05|15:15|rayo-vallecano|levante-ud',4750762:'2026-12-05|17:30|villarreal-cf|real-sociedad',4750768:'2026-12-05|20:00|fc-barcelona|celta-de-vigo',4732604:'2026-12-05|14:00|ac-monza|como-1907',4732608:'2026-12-05|17:00|frosinone-calcio|inter-milan',4732602:'2026-12-05|19:45|ssc-napoli|us-lecce',4755321:'2026-12-05|14:30|fc-augsburg|1.fc-köln',4755324:'2026-12-05|14:30|bayer-04-leverkusen|borussia-mönchengladbach',4755323:'2026-12-05|14:30|sc-freiburg|tsg-1899-hoffenheim',4755325:'2026-12-05|14:30|rb-leipzig|1.fsv-mainz-05',4755320:'2026-12-05|14:30|1.fc-union-berlin|hamburger-sv',4755322:'2026-12-05|17:30|eintracht-frankfurt|sv-werder-bremen',4735189:'2026-12-05|16:15|losc-lille|aj-auxerre',4735190:'2026-12-05|19:45|rc-lens|le-havre-ac',4735187:'2026-12-05|19:45|as-monaco|angers-sco',4735186:'2026-12-05|19:45|paris-fc|le-mans-fc',4735184:'2026-12-05|19:45|rc-strasbourg-alsace|fc-lorient',4789414:'2026-12-05|14:40|al-riyadh-sc|al-hazem-sc',4886681:'2026-12-05|13:00|orlando-pirates|renaissance-de-berkane',4886682:'2026-12-05|16:00|club-africain|young-africans-sc',4886678:'2026-12-05|19:00|mas-fès|al-hilal-club',4886724:'2026-12-05|13:00|red-arrows-fc|as-maniema-union',4904318:'2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad',4886726:'2026-12-05|19:00|al-ahli-sc-libya|as-far-rabat',4905475:'2026-12-05|15:00|chesterfield-fc|cheltenham-town',4905476:'2026-12-05|15:00|wigan-athletic|barnsley-fc',4905477:'2026-12-05|15:00|exeter-city|stevenage-fc',4905478:'2026-12-05|15:00|york-city|carlisle-united',4905479:'2026-12-05|15:00|colchester-united|mansfield-town',4905480:'2026-12-05|15:00|rochdale-afc|newport-county',4905481:'2026-12-05|15:00|port-vale-fc|leyton-orient',4905482:'2026-12-05|15:00|shrewsbury-town|burton-albion',4905472:'2026-12-05|15:00|rotherham-united|bristol-rovers',4905474:'2026-12-05|15:00|reading-fc|stockport-county',4905485:'2026-12-05|17:15|dover-athletic|leicester-city',4905484:'2026-12-05|20:00|barrow-afc|kidderminster-harriers',4763728:'2026-12-05|16:00|basaksehir-fk|fenerbahce',4757219:'2026-12-05|15:30|cd-nacional|sl-benfica',4757221:'2026-12-05|18:00|cd-santa-clara|fc-porto',4746004:'2026-12-05|12:30|bolton-wanderers|blackburn-rovers',4746003:'2026-12-05|12:30|bristol-city|swansea-city',4745998:'2026-12-05|12:30|middlesbrough-fc|derby-county',4745994:'2026-12-05|12:30|watford-fc|millwall-fc',4746001:'2026-12-05|15:00|cardiff-city|lincoln-city',4746000:'2026-12-05|15:00|charlton-athletic|birmingham-city',4745999:'2026-12-05|15:00|norwich-city|wrexham-afc',4745997:'2026-12-05|15:00|portsmouth-fc|west-bromwich-albion',4745995:'2026-12-05|15:00|stoke-city|queens-park-rangers',4734500:'2026-12-05|15:30|willem-ii-tilburg|feyenoord-rotterdam',4734502:'2026-12-05|17:45|sparta-rotterdam|nec-nijmegen',4734507:'2026-12-05|19:00|az-alkmaar|psv-eindhoven',4734506:'2026-12-05|20:00|fortuna-sittard|pec-zwolle',4741593:'2026-12-05|15:00|celtic-fc|st.-johnstone-fc',4776045:'2026-12-05|18:00|olympiacos-piraeus|aek-athens',4747917:'2026-12-05|16:00|tsv-hartberg|grazer-ak-1902',4747918:'2026-12-05|18:30|rapid-vienna|lask',4789417:'2026-12-05|12:15|al-fayha-fc|al-fateh-sc',4905483:'2026-12-05|15:00|grimsby-town|oldham-athletic',4745993:'2026-12-05|15:00|wolverhampton-wanderers|southampton-fc',4638379:'2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt',4905517:'2026-12-07|16:00|ys:6585|ys:78789',4818346:'2026-12-07|16:00|ys:102111|ys:8577',4818347:'2026-12-07|16:00|ys:101919|ys:101904'};
 const ULS='https://prod-public-api.livescore.com/v1/api/app/live/soccer/0?locale=en';
 // LiveScore as an independent field source (spec 2026-12-07). Its own floor is max-age=10, so the date feed is
@@ -37,7 +37,7 @@ function telegramMergeRows(events,isDisallowed){
   const out=[];
   for(const e of (events||[])){
     if(!e||e.type!=='goal') continue;
-    if(e.state==='cancelled') continue;
+    if(isRejectedGoal(e)) continue;
     if(isDisallowed&&isDisallowed(e)) continue;
     const ch=(e.sources||[]).map(x=>String(x)).filter(x=>!NOT.has(x.toLowerCase()));
     if(!ch.length) continue;
@@ -846,7 +846,7 @@ async function mcBase(now){
 function __h32(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
 const RAMP=['Koortk_Goals','MEDIAYSMSPORTS1','magicoo3','OffsideOffside1'];
 const CANCEL_KEEP_MS=12*3600e3;
-function lastLive(m){ for(let i=m.events.length-1;i>=0;i--) if(m.events[i].state!=='cancelled') return m.events[i]; return undefined; }
+function lastLive(m){ for(let i=m.events.length-1;i>=0;i--) if(!isRejectedGoal(m.events[i])) return m.events[i]; return undefined; }
 // 2026-12-07 (parent 19:05Z): 'none' said no source had reported a score. A match whose number comes from the 365 score
 // field with no logged goal event has exactly one source that did report it, and scripts/live_from_lane.py writes a
 // score only when the confidence is 'confirmed' or 'single', so 'none' silently dropped every such score from the
@@ -1176,7 +1176,7 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
       for(const k of Object.keys(this.st.m||{})){ const m=this.st.m[k]; if(!m||m.off) continue;
         const __raw=(m.lastSeenAt!=null?m.lastSeenAt:m.minute_at); const r=(typeof __raw==='number')?__raw:Date.parse(__raw||0); if(isFinite(r)&&r>__newRead) __newRead=r;
         for(const e of (m.events||[])){ const t=Date.parse(e.first_seen_utc||0); if(!isFinite(t)) continue;
-          if(String(e.type||'')==='goal'){ __goals++; if(t>__newGoal) __newGoal=t; } } }
+          if(String(e.type||'')==='goal'&&!isRejectedGoal(e)){ __goals++; if(t>__newGoal) __newGoal=t; } } }
       return {rows_live:__live,goals_seen:__goals,
         newest_read_age_s:__newRead?Math.round((__now-__newRead)/1000):null,
         newest_goal_age_s:__newGoal?Math.round((__now-__newGoal)/1000):null,
@@ -1193,19 +1193,17 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
   }
   ticks(inclOff,wantDetail){
     const now=Date.now(); const ms={}, off={};
-    for(const [k,m] of Object.entries(this.st.m)){ if(m.off){ const chs=new Set(m.seen.map(x=>x.source)); if(inclOff&&chs.size>=2&&m.events.length){ const o=this.st.off[k]||{}; off[k]={scope:'off_list',home_name:o.home_ar||null,away_name:o.away_ar||null,home_goals:m.h,away_goals:m.a,events:m.events,confidence:{score:m.disputed?'disputed':'confirmed',baseline:m.baseline},seen_by:m.seen,expires_utc:new Date((o.firstT||now)+3*3600e3).toISOString()}; } continue; } if(m.status365==='FT'&&!m.penFix){ m.penFix=1; const late=m.events.filter(e=>e.type==='goal'&&e.minute!=null&&e.minute>120&&e.minute<=126); if(late.length>=2&&(m.h+m.a)>m.events.filter(e=>e.type==='goal'&&!(e.minute>120&&e.minute<=126)).length){ for(const e of late) e.type='pen_shootout'; } } const held=[]; // 2026-12-12: the 4 s corroboration hold is gone, so nothing is withheld any more; kept as an empty list because the row builder counts from it
+    for(const [k,m] of Object.entries(this.st.m)){ if(m.off){ const chs=new Set(m.seen.map(x=>x.source)); if(inclOff&&chs.size>=2&&m.events.length){ const o=this.st.off[k]||{}; off[k]={scope:'off_list',home_name:o.home_ar||null,away_name:o.away_ar||null,home_goals:m.h,away_goals:m.a,events:m.events,confidence:{score:m.disputed?'disputed':'confirmed',baseline:m.baseline},seen_by:m.seen,expires_utc:new Date((o.firstT||now)+3*3600e3).toISOString()}; } continue; } if(m.status365==='FT'&&!m.penFix){ m.penFix=1; const late=m.events.filter(e=>e.type==='goal'&&!isRejectedGoal(e)&&e.minute!=null&&e.minute>120&&e.minute<=126); if(late.length>=2&&(m.h+m.a)>m.events.filter(e=>e.type==='goal'&&!isRejectedGoal(e)&&!(e.minute>120&&e.minute<=126)).length){ for(const e of late) e.type='pen_shootout'; } } const held=[]; // 2026-12-12: the 4 s corroboration hold is gone, so nothing is withheld any more; kept as an empty list because the row builder counts from it
         /* Owner 2026-12-14 (parent 21:40 Cairo): a name's own timestamp. The goal event exists before it has a
        name - 365 carried the 71' goal with player null - so the name appears later, from another source. Stamped
        once, on the stored event, the first tick a name is there, and never moved: it is what ranks the names. */
     for(const __e of m.events){ if(__e.type==='goal'&&(__e.player||__e.player_name)&&!__e.name_seen_utc) __e.name_seen_utc=new Date(now).toISOString(); }
-    const vis0=m.events.filter(e=>!(e.state==='cancelled'&&now-Date.parse(e.cancelled_at)>CANCEL_KEEP_MS)); const vis=vis0.map(e=>{ const o={...e}; delete o.state_ar; delete o.confidence; if(e.state==='cancelled') o.state='cancelled'; else delete o.state; return o; }); const __lf0=(this.st.lsFields||{})[k]; const ph0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='home').length, pa0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='away').length; const ph=(m.h>=ph0)?ph0:0, pa=(m.a>=pa0)?pa0:0;
+    const vis0=m.events.filter(e=>!(e.state==='cancelled'&&now-Date.parse(e.cancelled_at)>CANCEL_KEEP_MS)); const vis=vis0.map(e=>{ const o={...e}; delete o.state_ar; delete o.confidence; if(e.type==='goal'&&isRejectedGoal(e)){ if(e.state!=='cancelled') o.rejection_state=e.state; o.state='cancelled'; } else if(!isRejectedGoal(e)) delete o.state; return o; }); const __lf0=(this.st.lsFields||{})[k]; const ph0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='home'&&!isRejectedGoal(e)).length, pa0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='away'&&!isRejectedGoal(e)).length; const ph=(m.h>=ph0)?ph0:0, pa=(m.a>=pa0)?pa0:0;
       // 2026-12-07 (parent 19:18Z, rules): the match score never comes from the folded 365 score minus kicks. While a
       // shootout is being played the folded field is the only 365 field carrying kicks, so subtracting our own count
       // mixes two sources and two errors: Italy U17 v Brazil U17 was published 1-0 from 3-2 folded minus 2-2 counted,
       // on a match that was 0-0. The score is LiveScore's Tr (it excludes kicks) when that row joins, otherwise a count
       // of goal events that are not kicks, otherwise null. Never a subtraction, in either direction.
-      const __cleanG=m.events.filter(e=>e.type==='goal'&&!(e.minute!=null&&e.minute>120)&&e.state!=='cancelled');
-      const evH=__cleanG.filter(e=>e.team==='home').length, evA=__cleanG.filter(e=>e.team==='away').length;
       const __kicks=(ph||pa||(__lf0&&(__lf0.status==='penalties'||Array.isArray(__lf0.pen)||/AP|Pen/i.test(String(__lf0.status_word||'')))));
       let hg, ag, scoreSource, scoreState=null;
       // 2026-12-07 (parent 20:05Z): in a shootout the only number that may be published as the score is LiveScore's Tr,
@@ -1231,20 +1229,27 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
       /* Owner 2026-12-14 (parent 23:03 Cairo): a LIVE row carries its goal list whether or not it has a score yet.
          Measured: Benfica x Braga at 48' had two goal events (one disallowed at 27') and no goals[] at all, because the
          gate below was a live SOURCE rather than a live ROW. Life is the condition, not a number. */
-      const __dis=vis.filter(e=>e.type==='goal_disallowed');
-      const __notCancelled=(arr)=>(arr||[]).filter(g=>!__dis.some(d=>String(d.team)===String(g.side||g.team)&&Math.abs(Number(d.minute)-Number(g.minute))<=2));
+      // A rejection can outlive the visible timeline. Detail VAR rows are appended by decorate after this merge.
+      const __reject=m.events.filter(e=>['goal','goal_disallowed','disallowed','cancelled'].includes(e.type)&&isRejectedGoal(e));
+      const __dt=((this.dt||{}).det||{})[k];
+      for(const v of ((__dt&&__dt.vars)||[])) __reject.push({type:'goal_disallowed',team:v.team,minute:v.minute});
+      const __dis=__reject.filter(e=>['goal_disallowed','disallowed'].includes(e.type));
+      const __explicit=e=>e.minute!=null&&__dis.some(d=>d.minute!=null&&d.team===e.team&&Number(d.minute)===Number(e.minute));
+      const __primary=ms[k];
+      const __cap=__primary.score_source&&[__primary.home_goals,__primary.away_goals].every(n=>Number.isInteger(n)&&n>=0)
+        ? {home:__primary.home_goals,away:__primary.away_goals} : null;
       { const __lgs=(this.st.lgs&&this.st.lgs.matches&&this.st.lgs.matches[k])||null;
         const __rowLive=['LIVE','HT','1H','2H','ET','P'].includes(String(ms[k].status||'').toUpperCase());
         if(!__lgs && !__rowLive){ delete ms[k].goals; }
         /* Owner 2026-12-14 (parent 21:49 Cairo): the row carries the LIST at `goals`, because the app filters
            goals[] with the same line it uses on events[], and an object there is a list the app cannot read. The
            counts beside it are what a reader needs to judge the list without re-counting it. */
-        const __mg=mergeGoals({spine:vis.filter(e=>e.type==='goal'&&!__dis.some(d=>String(d.team)===String(e.team)&&Number(d.minute)===Number(e.minute))).map(e=>({seq:e.seq,minute:e.minute,team:e.team,player:e.player||e.player_name||null,player_photo:e.player_photo||null,assist:e.assist_name||null,first_seen_utc:e.first_seen_utc||null,minute_source:e.minute_source||null,name_first_seen_utc:e.name_seen_utc||null})),/* Owner 2026-12-14 (parent 23:08 Cairo): a goal VAR cancelled is not a goal, and a page reader that does not
-           know about the cancellation still names it. Measured: Benfica x Braga 1-0 live with score_from_sources 2-0
-           and a goal_disallowed at 27'. A source row within the merge tolerance of a disallowed spine event on the
-           same side is that cancelled goal, so it never enters the pool and never raises the score. The disallowed
-           event stays in events[] and is drawn struck through; it is simply not counted twice. */
-        sources:{ys:__notCancelled((__lgs&&__lgs.ys&&__lgs.ys.goals)||[]),filgoal:__notCancelled((__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[]),telegram:telegramMergeRows(vis,e=>__dis.some(d=>String(d.team)===String(e.team)&&Number(d.minute)===Number(e.minute)))},scoreCap:{home:m.h,away:m.a}});
+        const __mg=mergeGoals({spine:vis.filter(e=>e.type==='goal'&&!isRejectedGoal(e)&&!__explicit(e)).map(e=>({seq:e.seq,minute:e.minute,team:e.team,player:e.player||e.player_name||null,player_photo:e.player_photo||null,assist:e.assist_name||null,first_seen_utc:e.first_seen_utc||null,minute_source:e.minute_source||null,name_first_seen_utc:e.name_seen_utc||null})),
+          rejected:__reject, sources:{ys:(__lgs&&__lgs.ys&&__lgs.ys.goals)||[],filgoal:(__lgs&&__lgs.filgoal&&__lgs.filgoal.goals)||[],telegram:telegramMergeRows(vis,__explicit)},scoreCap:__cap});
+        if(__mg.score_conflict&&(__mg.goals.length||__mg.sources_seen.length||__reject.length)){
+          __primary.confidence.score='disputed';
+          __primary.score_conflict={...__mg.score_conflict,source_name:__primary.score_source,source_read_at:__primary.read_at_utc};
+        }
         if(__lgs||__rowLive){ ms[k].goals=__mg.goals; ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; ms[k].name_links=nameLinks(__mg.goals).slice(0,12);
         /* Owner 2026-12-14 (parent 23:34 Cairo): a live row publishes the score the merge already computed. The user
            is on build 527 watching live matches now; a null score is an empty screen, not caution. When the merge is the
@@ -1338,7 +1343,7 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
          `pin_unverified` is not that word, so the warning would not have shown and the number would have looked
          confident. score_source_state carries the app's vocabulary (`unverified` or null); score_state keeps the
          detail (`pin_unverified`, `penalties_unknown`, `no_score_from_source`). Two fields, two meanings. */
-      __r.score_source_state=(__r.score_state? 'unverified' : null); }
+      __r.score_source_state=(__r.score_state||__r.score_conflict? 'unverified' : null); }
     /* 2026-12-14 (parent 14:49 Cairo): LIVE is a claim that a match is being played right now. A row nobody has
        read for half an hour cannot make that claim - six rows of the 12:48Z file still said LIVE with their
        matches over. They are demoted at serve time, with the reason on the row and a counter, instead of
@@ -2689,9 +2694,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const started=row.status==='LIVE'||row.status==='HT'||row.status==='FT'||(row.minute!=null&&row.minute>=1);
       if(!started) continue;
       add(k+'|kickoff','kickoff',k,f.ko);
-      const gs=(row.events||[]).filter(e=>e.type==='goal'&&e.state!=='cancelled').slice().sort((a,b)=>(a.seq||0)-(b.seq||0));
+      const capped=new Set((row.goals||[]).filter(g=>g.from_spine&&g.capped_by_score).map(g=>g.seq));
+      const rejected=(row.events||[]).filter(e=>e.type==='goal_disallowed');
+      const gs=(row.events||[]).filter(e=>e.type==='goal'&&!isRejectedGoal(e)&&!capped.has(e.seq)&&
+        !rejected.some(d=>d.minute!=null&&e.minute!=null&&d.team===e.team&&Number(d.minute)===Number(e.minute))).slice().sort((a,b)=>(a.seq||0)-(b.seq||0));
       let h=0,a=0;
-      for(const e of gs){ if(e.team==='home') h++; else if(e.team==='away') a++;
+      for(const e of gs){
+        if(e.team==='home'){ if(Number.isInteger(row.home_goals)&&row.home_goals>=0&&h>=row.home_goals) continue; h++; }
+        else if(e.team==='away'){ if(Number.isInteger(row.away_goals)&&row.away_goals>=0&&a>=row.away_goals) continue; a++; }
         { const gm=(e.minute==null)?null:(e.minute+(e.added||0));
         add(k+'|goal|'+e.seq,'goal',k,(gm==null?null:f.ko+gm*60e3),{minute:e.minute??null,added:e.added||null,created_basis:(gm==null?'read':'kickoff_minute'),team:e.team||null,player:e.player_name||null,assist:e.assist_name||null,state:e.state||null,score:{home:h,away:a}}); } }
       for(const [__ci,c] of ((st.cards&&st.cards[k])||row.cards||[]).entries()) add(k+'|card|'+(c.seq??__ci)+'|'+c.type,(c.type==='red'?'red_card':'yellow_card'),k,f.ko+((c.minute||0)+(c.added||0))*60e3,{minute:c.minute??null,team:c.team||null,player:c.player_name||c.player_name_ar||null,photo:c.photo||null});
@@ -2941,7 +2951,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
    2026-12-14|14:20|ys:101713|ys:479160 (365 game 4884305) carried five goals with gameTime
    25/35/53/60/67 in the source payload and only one of them had a minute in our row. The id is the
    language-free key, and the goal-sync lane already uses it (eventType.id===1). */
-              const gl=(gg.events||[]).filter(e=>e.eventType&&e.eventType.id===1).map(e=>({min:(typeof e.gameTime==='number')?Math.floor(e.gameTime):null, side:(e.competitorId===hid?'home':'away')}));
+              const gl=(gg.events||[]).filter(e=>e.eventType&&e.eventType.id===1&&!isRejectedGoal(e)).map(e=>({min:(typeof e.gameTime==='number')?Math.floor(e.gameTime):null, side:(e.competitorId===hid?'home':'away')}));
               const add=(side,n)=>{ if(n<=0) return; const list=gl.filter(x=>x.side===side);
                 for(let i=0;i<n;i++){ const x=list[list.length-n+i]; mm.seq=(mm.seq||0)+1;
                   mm.events.push({seq:mm.seq,type:'goal',minute:x?x.min:null,team:side,player:null,id:'365d/'+c.id,sources:['365'],first_seen_utc:new Date(t).toISOString(),post_time_utc:null,note:'score_from_detail',minute_source:'365_detail'}); } };
@@ -2992,8 +3002,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // 2026-12-07 (parent 18:00Z): the label follows the last detail arrival, not eligibility. 144 rows were
       // labelled score_only while carrying 465 goals, 6 substitutions and 5 cards - a lying label is worse than none.
       row.coverage=dt.det[k]?'full':'score_only';
-      const rows=dt.sc[k]||[]; const evs=row.events.filter(e=>e.type==='goal'&&e.state!=='cancelled'); const rg=resolveGoals(evs,rows);
-      const gcnt={}; row.events=row.events.map(e=>{ if(e.type!=='goal') return e; const r=rg.get(e.seq); if(e.state==='cancelled') return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; if(r) return {...e,player_name:r.name,player_photo:r.photo,name_state:'matched',assist_name:r.assist}; const g=this.goalFrom365(dt.det[k],e,gcnt,dt); if(g) return {...e,...g}; return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; });
+      const rows=dt.sc[k]||[]; const evs=row.events.filter(e=>e.type==='goal'&&!isRejectedGoal(e)); const rg=resolveGoals(evs,rows);
+      const gcnt={}; row.events=row.events.map(e=>{ if(e.type!=='goal') return e; const r=rg.get(e.seq); if(isRejectedGoal(e)) return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; if(r) return {...e,player_name:r.name,player_photo:r.photo,name_state:'matched',assist_name:r.assist}; const g=this.goalFrom365(dt.det[k],e,gcnt,dt); if(g) return {...e,...g}; return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; });
             /* Owner 2026-12-14 (parent 21:51 Cairo): the name a goal list shows is resolved HERE - resolveGoals and the
          365 member list write player_name on the row's events after the row is built - so the merge in ticks()
          ran before the name existed and every goal whose name arrived this way read unnamed for ever. The same
@@ -3091,7 +3101,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     try{ const r=await fetch('https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId='+it.gid,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
       if(r.status===403||r.status===429){ this.park365(t,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status);
-      const j=await r.json(); const goals=((j.game&&j.game.events)||[]).filter(e=>e.eventType&&e.eventType.id===1).sort((x,y)=>(x.order??0)-(y.order??0));
+      const j=await r.json(); const goals=((j.game&&j.game.events)||[]).filter(e=>e.eventType&&e.eventType.id===1&&!isRejectedGoal(e)).sort((x,y)=>(x.order??0)-(y.order??0));
       const m=st.m[it.mk]; const ev=m&&m.events.find(e=>e.seq===it.seq); const gl=goals[it.n-1];
       if(ev&&gl&&typeof gl.gameTime==='number'&&goals.length>=it.n){ ev.minute=Math.floor(gl.gameTime); if(gl.addedTime>0) ev.added=gl.addedTime; else delete ev.added; ev.minute_source='365_game_detail'; st.ver++; q.shift(); }
       else { it.tries++; if(it.tries>=4||!ev) q.shift(); }
@@ -5127,6 +5137,11 @@ export const TOL_MINUTES = 2;                 // the owner's key: match + team +
 // so the spellings of a scored goal are listed once, here.
 export const SCORED_TYPES = new Set(['normal', 'goal', 'penalty', 'penalty_goal', 'own', 'own_goal']);
 export const NOT_SCORED_TYPES = new Set(['disallowed', 'penalty_missed']);
+const REJECTED_GOALS = new Set(['cancelled','disallowed','goal_disallowed']);
+export function isRejectedGoal(e) {
+  return !!e&&(REJECTED_GOALS.has(String(e.state||'').toLowerCase())||REJECTED_GOALS.has(String(e.type||'').toLowerCase()));
+}
+function validScore(n){ return Number.isInteger(n)&&n>=0; }
 // A goal and a disallowed goal on the same minute are two different events, never one. The class is part of the key.
 export const DEFAULT_PRIORITY = ['365', 'telegram', 'ys', 'filgoal'];
 // A source that only ever CONFIRMS: it may name a goal the spine already has, and it may add a goal another source
@@ -5267,13 +5282,28 @@ function byMinuteThenOrder(a, b) {
  * Every returned goal carries its own provenance: which sources named it, what each of them called the scorer,
  * which minute each of them printed, and whether a name is disputed. Nothing is dropped for being alone.
  */
-export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priority = DEFAULT_PRIORITY, scoreCap = null, confirmOnly = DEFAULT_CONFIRM_ONLY } = {}) {
+export function mergeGoals({ spine = [], sources = {}, rejected = [], tol = TOL_MINUTES, priority = DEFAULT_PRIORITY, scoreCap = null, confirmOnly = DEFAULT_CONFIRM_ONLY } = {}) {
   const order = (s) => { const k = priority.indexOf(s); return k < 0 ? priority.length + 1 : k; };
   const pool = [];
+  const barriers=[...rejected,...(spine||[]).filter(isRejectedGoal)];
+  const active=(spine||[]).filter(e=>e&&!isRejectedGoal(e)&&!(e.minute!=null&&barriers.some(d=>
+    ['goal_disallowed','disallowed'].includes(d.type)&&d.minute!=null&&(d.team||d.side)===e.team&&Number(d.minute)===Number(e.minute))));
+  const distance=(g,e)=>g.side===(e.team||e.side)&&e.minute!=null&&Number.isFinite(Number(e.minute))
+    ? Math.abs(g.minute-Number(e.minute)) : Infinity;
   for (const s of Object.keys(sources)) {
     for (let i = 0; i < (sources[s] || []).length; i++) {
-      const r = normRow(s, i, sources[s][i]);
-      if (r && r.side) { r.priority = order(s); pool.push(r); }
+      const raw=sources[s][i];
+      // A source's explicitly non-scoring event remains readable, but cannot join the scored class.
+      const shownAsDisallowed=raw&&['disallowed','goal_disallowed'].includes(raw.type);
+      if(isRejectedGoal(raw)&&!shownAsDisallowed) continue;
+      const r = normRow(s, i, shownAsDisallowed?{...raw,type:'disallowed'}:raw);
+      if(r&&r.side){
+        const veto=barriers.reduce((d,e)=>Math.min(d,distance(r,e)),Infinity);
+        const keep=active.reduce((d,e)=>SCORED_TYPES.has(String(e.type||'normal'))?Math.min(d,distance(r,e)):d,Infinity);
+        // A near stale source row cannot revive a rejection; a row closer to a different valid goal can still name it.
+        if(SCORED_TYPES.has(r.type)&&veto<=tol&&veto<=keep) continue;
+        r.priority=order(s); pool.push(r);
+      }
     }
   }
   const used = new Set();
@@ -5284,8 +5314,8 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
   // carried `player: null` beside `player_name: "علي محمود"`, and reading only `player` lost the name for ever -
   // the publisher counts 326 events in that state in the file. So the spine row is resolved here, once, and no
   // caller can get it wrong by passing the event as it stands.
-  const spineRows = (spine || [])
-    .filter(e => e && (e.team === 'home' || e.team === 'away') && Number.isFinite(Number(e.minute)))
+  const spineRows = active
+    .filter(e => (e.team === 'home' || e.team === 'away') && Number.isFinite(Number(e.minute)))
     .map(e => ({
       ...e,
       side: e.team,
@@ -5352,8 +5382,8 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
   // written on the row.
   if (scoreCap) {
     for (const side of ['home', 'away']) {
-      const cap = Number(scoreCap[side]);
-      if (!Number.isFinite(cap)) continue;
+      const cap = scoreCap[side];
+      if (!validScore(cap)) continue;
       const scored = goals.filter(g => g.team === side && g.counts_in_score);
       if (scored.length < cap) continue;                 // there is room: a goal the spine has not got yet
       for (let i = groups.length - 1; i >= 0; i--) {
@@ -5400,30 +5430,30 @@ export function mergeGoals({ spine = [], sources = {}, tol = TOL_MINUTES, priori
   }
 
   const all = goals.concat(extra).sort((a, b) => a.minute - b.minute || (a.seq || 0) - (b.seq || 0));
-  // A goal no source but one has, sitting past the tolerance of the spine, must never raise the score above the
-  // fastest source's own number: that would be a goal this file invented. The cap is the 365 score field, and the
-  // goal stays in the list with counts_in_score false so a later read can promote it when a second source names it.
+  // Cap the entire derived tally, including the spine. Keep the uncapped count beside the source if they differ.
+  const count=()=>all.reduce((s,g)=>{ if(g.counts_in_score) s[g.team]++; return s; },{home:0,away:0});
+  const derived=count();
   if (scoreCap) {
     for (const side of ['home', 'away']) {
-      const cap = Number(scoreCap[side]);
-      if (!Number.isFinite(cap)) continue;
-      let n = all.filter(g => g.team === side && g.counts_in_score).length;
-      if (n <= cap) continue;
-      const demote = all.filter(g => g.team === side && g.counts_in_score && !g.from_spine)
-        .sort((a, b) => a.source_count - b.source_count || b.minute - a.minute);
-      for (const g of demote) {
-        if (n <= cap) break;
-        g.counts_in_score = false; g.capped_by_score = true; n -= 1;
+      const cap=scoreCap[side];
+      if(!validScore(cap)||derived[side]<=cap) continue;
+      let n=derived[side];
+      const demote=all.filter(g=>g.team===side&&g.counts_in_score)
+        .sort((a,b)=>Number(a.from_spine)-Number(b.from_spine)||a.source_count-b.source_count||b.minute-a.minute);
+      for(const g of demote){
+        if(n<=cap) break;
+        g.counts_in_score=false; g.capped_by_score=true; n--;
       }
     }
   }
-  const score = { home: 0, away: 0 };
-  for (const g of all) if (g.counts_in_score) score[g.team] += 1;
+  const score=count();
+  const differs=!!scoreCap&&['home','away'].some(side=>validScore(scoreCap[side])&&derived[side]!==scoreCap[side]);
   return {
     goals: all,
     held,
     extra_goals: extra.length,
     score_from_sources: score,
+    ...(differs?{score_conflict:{source:scoreCap,derived,counted:score}}:{}),
     unnamed: all.filter(g => !g.name).length,
     disputed: all.filter(g => g.name_disputed).length,
     sources_seen: Object.keys(sources).filter(s => (sources[s] || []).length),

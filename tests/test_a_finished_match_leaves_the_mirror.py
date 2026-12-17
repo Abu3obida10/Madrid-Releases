@@ -37,6 +37,11 @@ class AFinishedMatchMayLeave(unittest.TestCase):
         git(self.tmp, 'config', 'user.name', 't')
         os.makedirs(os.path.join(self.tmp, 'scripts'), exist_ok=True)
         shutil.copy(SCRIPT, os.path.join(self.tmp, 'scripts', 'guard_content_not_lost.py'))
+        # 2026-12-17 (parent): the guard imports live_window at run time, and this fixture copied the guard alone
+        # - so the copy failed with ModuleNotFoundError and five tests here measured a module that was never
+        # there. The copy is the tree the guard runs in, or the test is measuring the fixture.
+        shutil.copy(os.path.join(os.path.dirname(SCRIPT), 'live_window.py'),
+                    os.path.join(self.tmp, 'scripts', 'live_window.py'))
 
     def commit(self, name, doc, message):
         with open(os.path.join(self.tmp, name), 'w', encoding='utf-8') as fh:
@@ -62,8 +67,11 @@ class AFinishedMatchMayLeave(unittest.TestCase):
         self.commit('match_live.json', self.rows(('k4', 'LIVE')), 'mirror cycle')
         out = self.run_guard(base)
         self.assertEqual(0, out.returncode, out.stdout + out.stderr)
-        self.assertIn('left a file because the fixture is finished', out.stdout)
-        self.assertIn('3 of at most 6', out.stdout)
+        # 2026-12-17 (parent): the assertion pinned the sentence the guard used to print. What the test is for is
+        # the VERDICT and the NUMBER: three finished rows left, and the guard called it not a loss.
+        self.assertIn('3 row(s) left a file', out.stdout)
+        self.assertIn('which is not a loss', out.stdout)
+        self.assertIn('match_key=k1', out.stdout)
 
     def test_a_match_still_in_play_leaving_is_refused_even_beside_finished_ones(self):
         base = self.commit('match_live.json', self.rows(
@@ -73,13 +81,21 @@ class AFinishedMatchMayLeave(unittest.TestCase):
         self.assertEqual(1, out.returncode, out.stdout + out.stderr)
         self.assertIn('match_key=k2', out.stdout)
 
-    def test_a_block_of_finished_rows_past_the_ceiling_is_refused(self):
+    def test_a_block_of_finished_rows_leaving_is_not_a_loss(self):
+        """Owner 2026-12-17 (parent): the ceiling was a sample, not a rule.
+
+        The rule is the window: a row that left because its fixture is over is not a loss, however many of them there
+        are, and a row that left while it was still a match is a loss, even one. This test used to assert a refusal at
+        seven finished rows - a ceiling that turned a correct mirror cycle into a red run. What it holds now is that
+        the seven leave and the guard says so with the number.
+        """
         seven = [('k%d' % i, 'FT') for i in range(7)]
         base = self.commit('match_live.json', self.rows(*seven), 'base')
         self.commit('match_live.json', self.rows(('k9', 'LIVE')), 'mirror cycle')
         out = self.run_guard(base)
-        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
-        self.assertIn('REFUSED', out.stdout)
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
+        self.assertIn('7 row(s) left a file', out.stdout)
+        self.assertIn('which is not a loss', out.stdout)
 
     def test_a_future_fixture_leaving_has_no_allowance(self):
         base = self.commit('match_satellite_verified.json',

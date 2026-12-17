@@ -99,9 +99,16 @@ def glob_to_re(pattern):
     return re.compile('^' + out.replace(r'\*', '[^/]*').replace(r'\?', '.') + '$')
 
 
-def push_ignores():
+def push_paths():
+    """The push trigger's allowlist: the only paths a push to main can start this lane from.
+
+    Owner 2026-12-17 (parent): the trigger was a `paths-ignore` denylist, and the lane still took 100 runs in 20.1
+    hours - every one of them a push to main that carried worker/ or scripts/, because the deploy loop commits the
+    worker payload by design. The decision is now an allowlist of the two paths that can change a guard themselves;
+    this reads it, so the two tests below judge the trigger that is actually in the file.
+    """
     raw = open(PUSH_LANE, encoding='utf-8').read()
-    block = raw.split('paths-ignore:', 1)[1].split('\n  schedule:', 1)[0]
+    block = raw.split('\n    paths:', 1)[1].split('\n  schedule:', 1)[0]
     return [m.group(1) for m in re.finditer(r"^\s*-\s*'([^']+)'", block, re.M)]
 
 
@@ -174,10 +181,10 @@ class TheLanesAreSplitByCost(unittest.TestCase):
         raw = open(FULL_SWEEP, encoding='utf-8').read()
         self.assertIn('check_served_matches_committed.py --full', raw)
 
-    def test_the_push_lane_ignores_every_path_a_bot_lane_writes(self):
+    def test_the_push_lane_does_not_run_on_a_path_a_bot_lane_writes(self):
         """A new top-level data directory cannot put the push lane back on every bot commit."""
-        patterns = [glob_to_re(p) for p in push_ignores()]
-        self.assertTrue(patterns, 'the push lane ignores nothing: every bot commit wakes it')
+        patterns = [glob_to_re(p) for p in push_paths()]
+        self.assertTrue(patterns, 'the push lane has no path allowlist: every bot commit wakes it')
         uncovered = []
         for name in sorted(os.listdir(ROOT)):
             path = os.path.join(ROOT, name)
@@ -191,16 +198,27 @@ class TheLanesAreSplitByCost(unittest.TestCase):
                 continue
             else:
                 probe = name
-            if not any(p.match(probe) for p in patterns):
+            if any(p.match(probe) for p in patterns):
                 uncovered.append(name)
-        self.assertEqual(uncovered, [], 'a bot lane writes these and the push lane still runs on them: %s'
+        self.assertEqual(uncovered, [], 'a bot lane writes these and a push carrying them still runs the lane: %s'
                          % ', '.join(uncovered))
 
-    def test_the_push_lane_still_runs_on_code(self):
-        patterns = [glob_to_re(p) for p in push_ignores()]
-        for probe in ('scripts/feed_gate/validate_feeds.py', 'tests/test_worker_request_budget.py',
-                      '.github/workflows/guards.yml', 'worker/madrid-live.deployed'):
-            self.assertFalse(any(p.match(probe) for p in patterns), '%s is code and the push lane ignores it' % probe)
+    def test_the_push_lane_runs_on_the_two_paths_that_change_a_guard(self):
+        """scripts/ and the workflows, and nothing else.
+
+        Owner 2026-12-17 (parent): "الحراس يشتغلوا على main + PRs بس" - a push to main only when it can change a
+        guard. `worker/madrid-live.deployed` used to be in this assertion as code; it is out by the same decision,
+        because the deploy loop writes that file every cycle and a worker change is covered by the three-hour
+        schedule instead. `tests/` is out too: the guards run the published files, not the suite.
+        """
+        patterns = [glob_to_re(p) for p in push_paths()]
+        for probe in ('scripts/feed_gate/validate_feeds.py', '.github/workflows/guards.yml',
+                      'scripts/build_match_center.py'):
+            self.assertTrue(any(p.match(probe) for p in patterns),
+                            '%s can change a guard and the push lane does not run on it' % probe)
+        for probe in ('worker/madrid-live.deployed', 'tests/test_worker_request_budget.py', 'match_center.json'):
+            self.assertFalse(any(p.match(probe) for p in patterns),
+                             '%s is not a guard path and the push lane runs on it' % probe)
 
 
 if __name__ == '__main__':

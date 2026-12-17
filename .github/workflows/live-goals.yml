@@ -51,6 +51,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
           # The numbers go in the log BEFORE anything is staged: a run that read nothing and a run that read
           # everything must not look the same from the outside.
           if [ ! -f data/live_goals_sources.json ]; then

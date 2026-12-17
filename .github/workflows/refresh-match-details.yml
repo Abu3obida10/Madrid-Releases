@@ -11,6 +11,14 @@ name: refresh-match-details
 #
 # Cost: filgoal is public HTML, one GET per day page (37) plus one per matched fixture, all cached
 # between runs. A fixture already read and unchanged is not re-read in the same run.
+# Owner 2026-12-17 (parent): three periods governed one decision, and they did not agree.
+#   * this cron, 12,42, is the RHYTHM: every 30 minutes.
+#   * the gate below skips a run when the last SUCCESS is younger than 25 minutes (1500 s): that is the rhythm minus
+#     one reserve, so a dispatch that lands just after a run does not start a second one.
+#   * cycle-stamp.yml dispatches this lane when its last run is older than 30 minutes: the same rhythm, so the
+#     heartbeat never asks for a run the cron is about to make.
+# They were 30 / 20 / 25, and 20 is shorter than the rhythm - a run every 20 minutes on a 30-minute cron is a lane
+# arguing with itself. The numbers below are the decision: 30 is the cadence, 25 is the skip, 30 is the heartbeat.
 on:
   schedule:
     - cron: '12,42 * * * *'
@@ -53,7 +61,9 @@ jobs:
                  --jq '[.workflow_runs[] | select(.conclusion=="success")][0].created_at' || true)
           if [ -z "$last" ] || [ "$last" = "null" ]; then echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
-          if [ "$age" -lt 1200 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+          # 2026-12-17 (parent): 25 minutes, not 20. See the comment on the cron: the skip is the rhythm minus one
+          # reserve, and it cannot be shorter than the rhythm or the lane runs more often than its own schedule.
+          if [ "$age" -lt 1500 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
   refresh:
     needs: gate
     if: always() && needs.gate.outputs.skip != 'true'
@@ -96,6 +106,35 @@ jobs:
           # above the cap would let the runner kill work the stages still believed they had time for. 2400 + the
           # same five-minute reserve = 45. Temporary, so the true length of step 6 can be measured once.
           export MR_JOB_DEADLINE=$(( $(date +%s) + 2400 ))
+          # Owner 2026-12-17 (parent): "سقف زمني على مرحلة القراءة، مش على الصفحة." 979 pages at a slow page each
+          # will spend the whole job and GitHub kills the run - and a killed run publishes nothing, which is how this
+          # lane sat 33 hours behind. The reading stages now share a budget that ends BEFORE the build and the
+          # commit: a reader that is still going when it ends is stopped, the build runs on the cache, and the run
+          # publishes what it has. A page that hangs no longer costs the cycle its output.
+          # `urlopen(timeout=30)` is a socket timeout: it does not cover DNS, redirects, or a body that arrives a
+          # line at a time - so the ceiling is on the wall clock of the phase, not on the request.
+          export MR_READ_BUDGET_S="${MR_READ_BUDGET_S:-900}"
+          export MR_READ_DEADLINE=$(( $(date +%s) + MR_READ_BUDGET_S ))
+          read_phase() {
+            # run a reader inside what is left of the phase budget. 124 is the budget ending, and it is a warning:
+            # the build below reads the cache and the run still publishes. Any other non-zero is the reader failing,
+            # and it fails the step - a source having a bad night is not a reason to swallow the failure.
+            left=$(( MR_READ_DEADLINE - $(date +%s) ))
+            if [ "$left" -le 5 ]; then
+              echo "::warning::read phase budget spent (${MR_READ_BUDGET_S}s): not starting $* - the build reads the cache"
+              return 0
+            fi
+            rc=0
+            timeout "$left" "$@" || rc=$?
+            if [ "$rc" -eq 124 ]; then
+              echo "::warning::read phase budget spent after ${left}s: $* was stopped, the build reads the cache and this run publishes what it has"
+              # 2026-12-17 (parent): the build writes not_read_this_cycle on the rows this run never reached, and it
+              # can only know that from here - the phase ended early, which is a fact about the run, not a fixture.
+              echo "MR_READ_BUDGET_SPENT=1" >> "$GITHUB_ENV"
+              return 0
+            fi
+            return "$rc"
+          }
           git config user.name "madrid-details-bot"
           git config user.email "madrid-details-bot@users.noreply.github.com"
           # Owner 2026-12-07 (parent): the first attempt built on the checkout from job start, which can be many
@@ -110,7 +149,7 @@ jobs:
           # failure does not take the details build down with it - a source having a bad night is not a reason to
           # publish nothing - but the freshness guard at the end of this run is what makes a silent no-op fail.
           python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
-          python3 scripts/fetch_filgoal_pages.py
+          read_phase python3 scripts/fetch_filgoal_pages.py
           # 2026-12-13 (parent): the Egyptian FA's appointment for a match day, the only official pre-match referee
           # for the Egyptian league. It records its own http status - efa.com.eg answers 403 to a plain request from
           # this sandbox and 200 through a browser session - so a refusal is written in the file and is never read
@@ -131,7 +170,7 @@ jobs:
           # continue-on-error: a builder that fails and passes is the refresh_channels.py defect that cost 331
           # matches, and a red run that says so is worth more than a green one that published nothing. It prints
           # H2H_MEETINGS before/after, so the number is read from the log and from counts in the file.
-          python3 scripts/build_match_h2h.py --write --backfill-limit 400 --backfill-seconds 600
+          read_phase python3 scripts/build_match_h2h.py --write --backfill-limit 400 --backfill-seconds 600
           # Owner 2026-12-09 (parent): build_match_h2h_ar.py was written, proved by its own --check, and run by
           # nothing in .github/workflows - so the published match_h2h.json served 1298 rows that carry a Latin
           # competition name and no Arabic one, while the map inside the script already named 826 of them. The

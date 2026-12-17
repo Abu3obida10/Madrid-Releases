@@ -1,4 +1,25 @@
 # check_update_manifest, measured on update.json against the arda branch at 2026-12-09T06:50Z (main df08a6d8d).
 # update.json promises 0.1.73 and the newest APK on the branch is 0.1.71. Owner 2026-12-09: "سيب الحارس أحمر لحد
 # كده" - the number comes down to 0 in the commit that ships the build.
-version_disagrees 1
+# 2026-12-17 (parent): the guard now READS the channel for the first time. Every run before this answered
+# "could not read the channel: HTTP Error 403: rate limit exceeded" (rc=2, nothing compared) because the API call
+# was anonymous, and behind that a second failure: the APK was fetched from `--branch` while update.json points at
+# `w550bn-built`, so it answered 404. With the token and the pointer, two standing disagreements are now measured:
+#   apk_not_on_branch       update.json (on the apk branch) points at arda-v0.1.445-684-edc00df.apk, and the apk
+#                           branch's newest is 0.1.442 - the build is published on w550bn-built instead. The download
+#                           works, so this is the publish layout, not a 404 on the television. One decision, not a fix.
+#   version_code_disagrees  0.1.445 implies versionCode 545 and update.json says 684: the 0.x.y -> code convention
+#                           stopped holding at build 684. Either the manifest is wrong or the convention is retired.
+# Both numbers come down in the commit that settles them; a rise fails this line.
+apk_branch_carries_a_build 1
+# version_disagrees is no longer a count in this file: 2026-12-13 (parent) moved it to the guard's EXPECTED set -
+# update.json is held at the version the owner confirmed on his television, so the newest APK being newer is the
+# expected state between a build and its confirmation, printed with its reason and never failing the lane. A line
+# here for a check that is never counted reads as GONE on every run.
+# 2026-12-17 (parent) afternoon: the two lines above this note are gone with the assertions they described.
+#   version_code_disagrees  retired - 0.1.445 is a marketing name and 684 is the build number; the code is compared
+#                           with the APK's own manifest, not with the name.
+#   apk_not_on_branch       replaced by apk_branch_carries_a_build. `apk` is the manifest's home: measured today it
+#                           carries 172 builds (arda-latest.apk and 171 arda-v*.apk), the newest of them 0.1.442 while
+#                           update.json points at 0.1.445 on w550bn-built. The number comes down to 0 in the commit
+#                           that empties the branch, and the owner's decision is that it is emptied.

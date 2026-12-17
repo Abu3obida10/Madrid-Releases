@@ -11,61 +11,41 @@ name: guards report
 #
 # Not on pull_request: these guards read the published files, and a pull request publishes nothing.
 #
-# The push trigger does not fire for the lane pushes. Every lane pushes with GITHUB_TOKEN, and a push made with
-# that token starts no workflow - the same reason the push trigger in the other lanes produces no run. It fires
-# for a human push to main. The coverage that actually repeats is the 6-hour schedule; a run per cycle means a
-# step in feed-gate.yml, which is wiring, not this lane.
+# Owner 2026-12-17 (parent): the push trigger is not this lane's event. These guards read PUBLISHED FILES, not the
+# code that wrote them, and the publish loop pushes code to main by design - `deploy_worker.sh` writes the worker
+# payload and its meta every cycle - so a push trigger means "run every time the worker is deployed", which is not
+# a fact about the guards. Measured 2026-12-17: 100 runs in 20.1 h, every one of them a push to main, and the run
+# samples all pushed worker/ and scripts/. The base coverage is the schedule below, every three hours. The push
+# trigger stays only for the two paths that change the guards themselves - scripts/ and the workflows - so a
+# deploy, a worker change or any bot commit starts no run here.
 
 on:
   push:
     branches: [main]
-    # Owner 2026-12-09 (parent): "guards.yml تخرج من on: push لملفات الداتا ... الحارس اللي بيحرس الداتا مش المفروض
-    # يشتغل مع كل كتابة داتا." The bot lanes wrote 3,300 commits in 24 hours and every one of them woke this lane; the
-    # Actions API counts 279 push runs of it in the same day. What is left below is code: scripts/, tests/, the
-    # workflows themselves and the worker source - about seven changes a day. Everything a lane writes is ignored
-    # here, and the guards that read what was written run in guards-worker.yml every 30 minutes instead.
-    # tests/test_worker_request_budget.py walks the repo and fails when a top-level path is neither code nor covered
-    # by a pattern below, so a new data directory cannot quietly put this lane back on every bot commit.
-    paths-ignore:
-      - '**/*.json'
-      - '**/*.sha256'
-      - '**/*.prev'
-      - '**/*.html'
-      - '**/*.csv'
-      - '**/*.baseline'
-      - '**/*.md'
-      - 'match_details/**'
-      - 'team_blocks/**'
-      - 'lineups/**'
-      - 'lineups_orphan/**'
-      # 2026-12-13: resolved detail duplicates are archived here rather than deleted, so this lane ignores it the
-      # same way it ignores the lineup quarantine (tests/test_worker_request_budget.py walks the top level).
-      - 'match_details_orphan/**'
-      - 'player_stats/**'
-      - 'data/**'
-      - 'pipeline/**'
-      - 'logos/**'
-      - 'sat_raw/**'
-      - 'health/**'
-      - 'competitions/**'
-      - 'club_profile/**'
-      - '.stats_cache/**'
-      - 'docs/**'
-      # 2026-12-16: goals_merge.js is generated at the repo root by live-goals.yml, and it was the only top-level
-      # artifact this list did not cover - tests/test_worker_request_budget.py walked the tree and named it. A bot
-      # lane writing it must not put this lane back on every goals commit, which is the split the lane exists for.
-      - 'goals_merge.js'
-  # Owner 2026-12-14 (parent): "و`schedule` كل ٣٠ دقيقة بدل ٦ ساعات كشبكة أمان للدفعات اللي بتحصل من مسارات تانية.
-  # متخليهاش ٦ ساعات." Six hours is long enough for a red guard to live half a day, and the lane pushes start no
-  # workflow, so this schedule is the only repeating coverage the lane pushes have. The gate itself now runs inside
-  # the centre lane before its commit; this is the net underneath it, not the gate.
+    # Owner 2026-12-17 (parent): "الحراس يشتغلوا على main + PRs بس" - and a push to main only when the push can
+    # change a guard. scripts/ and the workflows are the only two: every other path (worker/, the published data,
+    # docs, tests fixtures) is judged by the schedule instead. A path allowlist, not a paths-ignore list, because
+    # "only these two" is the decision and a denylist grows a hole every time a lane invents a directory.
+    # tests/test_worker_request_budget.py walks the top level and fails when a path outside these two could start
+    # a run, so a new bot directory cannot quietly put this lane back on every bot commit.
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/**'
+  # Owner 2026-12-17 (parent): every three hours, and this is the base - not a net under the pushes. Eight runs
+  # a day instead of forty-eight; the guards judge published files, and a published file that is three hours old
+  # is the same defect as one that is thirty minutes old. A red that lives three hours is still a red somebody
+  # sees the same day, and the lane stops costing a run every time the deploy loop commits.
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '0 */3 * * *'
   workflow_dispatch:
 
 concurrency:
+  # Owner 2026-12-17 (parent): "cancel-in-progress: true - أيوه، خليه." This lane only: the centre lane publishes,
+  # and a cancelled publish is a half-written file. Here a newer run measures the same published files as the one
+  # it cancels, so nothing is lost, and a three-hour cadence with a manual dispatch can otherwise queue a stale
+  # run behind a fresh one.
   group: guards
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -127,7 +107,10 @@ jobs:
         # 2026-12-15 (parent 19:56 Cairo): `competition_ar_provenance` answers "which page said this" on 860 of 860
         # rows and the team name answered it on none, so a club under two spellings could not be explained. Every
         # row that publishes a team name now carries `team_name_provenance`, and this fails by row when it does not.
-        python3 scripts/check_team_name_provenance.py
+        # 2026-12-17 (parent): the loop runs `python3 $g` for every line, so a line that carries its own `python3`
+        # was run as `python3 python3 scripts/...` and answered rc=2 "can't open file .../python3" on every run since
+        # it landed - a guard returning 2 on a typo, not on a verdict. Bare, like every other line in this list.
+        scripts/check_team_name_provenance.py
         # 2026-12-13 (parent 16:24Z): four published files are written from a source read and carry no stamp of
         # that read, so nobody knows when they were last read. A ratchet, not a red: the four are recorded with a
         # signature in scripts/read_at_baseline.json, the line fails on a name that is not there, and it passes when
@@ -331,6 +314,8 @@ jobs:
         scripts/name_spelling_guard.py  # a diagnostic, not a gate: it checks every printed team name against the one decided for its id and fails only on a DEFECT (two spellings, no decision). Today that is 0; the 24 UNAPPLIED ids it prints (19 in match_table.json, 5 in match_channels.json) are work someone owns, not a failed run. Turn it into a lane step once a DEFECT actually appears
         scripts/check_git_revision.py  # a build-time check, not a repo guard: it reads launcher/build/generated/source/buildConfig/release/BuildConfig.java and needs a built tree. scripts/release_build.sh runs it before anything is signed, and nothing in this lane builds an apk
         scripts/assert_nothing_written_is_left_unstaged.py  # a pre-push step, not a repo guard: it compares what a run wrote in its own working tree against what is staged in the commit it is about to push. This lane pushes nothing, so run here it judges another run's leftovers
+        scripts/channel_slot_guard.py  # half of it is already a gate inside the build: lost_channels() runs in build_match_center.py on the rows it is about to write and stops the build before push.sh. The other half (an app-only row, a row with no channel) is a fact about a fixture printed after the publish, not a verdict, and this lane publishes nothing to print it against
+        scripts/check_live_scores_against_the_source.py  # reads 365scores and is gated by its own day state file (live_history/check-YYYY-MM-DD.json): a second run the same day exits 0 with "already checked today", and its budget is --max-requests against a host that throttles. refresh-stats.yml calls it once a day from a lane that already runs every 15 minutes; run here it would either be gated out (green, measured nothing) or spend this lane's budget on a second read of the same day
     steps:
       - uses: actions/checkout@v4
         with:
@@ -347,6 +332,12 @@ jobs:
 
       - name: Run every guard, collect the failures, fail once at the end
         shell: bash
+        env:
+          # 2026-12-17 (parent): check_update_manifest.py reads the apk branch through the API, and an unauthenticated
+          # call from a shared runner address answers 403 rate limit - the guard returned 2 with "nothing was
+          # compared" on every run, which reads as a red and is not one. The token is the one this workflow already
+          # holds (contents: read above); it adds no permission, it only stops the call being anonymous.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           rc=0

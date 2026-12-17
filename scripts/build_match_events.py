@@ -446,6 +446,13 @@ def scorer_list(events):
 
 _PHOTO_ATHLETE = re.compile(r'/Athletes/(\d+)')
 
+# Owner 2026-12-17 (parent): why a goal row carries no photo. `no_source_id` is the source's own gap and no re-read
+# closes it; `no_player_on_event` is ours - the event names no player and a re-read of the fixture can find one.
+PLAYER_PHOTO_ABSENT = {
+    'no_source_id': 'the source carries no player id for this scorer',
+    'no_player_id_on_event': 'the source carries no player id for this scorer',
+    'no_player_on_event': 'the event names no player; a re-read of the fixture may still find one',
+}
 PLAYER_ID_ABSENT = ('no_player_id_on_event',   # 365 named the player; the event it came on carried no id
                     'no_source_id',            # the name came from a page that prints no id at all
                     'no_player_on_event')      # the event names no player: there is nothing to identify
@@ -512,6 +519,10 @@ def resolve_player_ids(events, members_by_name=None):
         else:
             reason = 'no_source_id'
         r['player_id_absent'] = reason
+        # Owner 2026-12-17 (parent): 193 of 231 goals without an id are `no_source_id` - the source itself carries
+        # no id, so there is nothing for a re-read to find. A row with an empty `player_id` and no other word on it
+        # reads as work somebody did not do. This is the word: the photo is absent, and this is why.
+        r['photo_absent'] = PLAYER_PHOTO_ABSENT.get(reason, reason)
         absent[reason] += 1
     return {'player_id_from_photo': filled_photo, 'player_id_from_members_block': filled_members,
             'player_id_absent': absent}
@@ -1114,6 +1125,55 @@ def rows_still_due(candidates, merged_rows, now, validity_hours):
     return left
 
 
+def rows_past_the_window(centre_rows, old_rows, now, a):
+    """The rows the window dropped that still owe a player id, least recently read first.
+
+    Owner 2026-12-17 (parent): a row leaves `--hours-back` and never comes back, so a goal the source published
+    without an id stayed without one for ever while every run printed success. Measured on the served file at
+    2026-12-17T08:05Z: 417 rows, 231 goals without a `player_id`, 95 rows carrying at least one - every one of them
+    228 to 382 hours old. The cursor cannot help: it orders a list these rows are not in.
+
+    A row is a candidate when it is a finished fixture still in the centre (the centre is where the score and the two
+    team names come from - `find_game` pins on them), it is inside `--reread-window-hours`, and it owes an id: a goal
+    with no `player_id` whose reason is not the source's own gap. `no_source_id` rows are not picked up - the source
+    carries no id, so a re-read costs a request and finds nothing.
+
+    Returns (candidates, owed_but_unreachable). The second number is rows that owe an id and are no longer in the
+    centre: nothing in this file can re-read them, and a count that leaves them out would say the tail is smaller
+    than it is.
+    """
+    reachable = []
+    for m in centre_rows or []:
+        key = m.get('match_key')
+        prev = (old_rows or {}).get(key)
+        if not key or not prev:
+            continue
+        if (m.get('status') or '') not in ('finished', 'ft', 'ended'):
+            continue
+        age = age_minutes(prev.get('read_at_utc'), now)
+        if age is not None and age < a.validity_hours * 60.0:
+            continue
+        kick = parse_utc(m.get('kickoff_utc'))
+        if kick is None or (now - kick).total_seconds() / 3600.0 > a.reread_window_hours:
+            continue
+        owes = [e for e in (prev.get('events') or [])
+                if e.get('type') == 'goal' and not e.get('player_id')
+                and e.get('player_id_absent') != 'no_source_id']
+        if not owes:
+            continue
+        reachable.append((age if age is not None else 1e9, m))
+    # least recently read first: the row nobody has looked at longest is the one this backfill exists for, and a
+    # never-read row (1e9) leads.
+    reachable.sort(key=lambda pair: pair[0], reverse=True)
+    picked = [m for _age, m in reachable[:max(0, a.reread_limit)]]
+    keys = {m.get('match_key') for m in centre_rows or []}
+    unreachable = sum(1 for key, row in (old_rows or {}).items()
+                      if key not in keys and any(e.get('type') == 'goal' and not e.get('player_id')
+                                                 and e.get('player_id_absent') != 'no_source_id'
+                                                 for e in (row.get('events') or [])))
+    return picked, unreachable
+
+
 def order_candidates(todo, old_rows, state, now, validity_hours):
     """The order this run reads in: the rows the cursor has not reached yet, then the rows that aged out.
 
@@ -1242,6 +1302,13 @@ def main(argv=None):
     ap.add_argument('--corrections', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'score_corrections.json'))
     # a row read longer ago than this is due again even when the cursor has long passed it
     ap.add_argument('--validity-hours', type=float, default=24)
+    # Owner 2026-12-17 (parent): the cursor orders the window; it cannot reach a row the window dropped. Measured on
+    # the served file: 95 rows with a goal that has no player_id, every one of them 228-382 h old - outside the 48 h
+    # window, so no run will ever ask for them again and the tail is permanent. These two arguments are the one-time
+    # backfill: how far back a row may be picked up, and how many per run. Ten, not ninety-five: a run that reads the
+    # whole tail in one cycle spends its budget on it and the rows behind it wait again, which is the defect.
+    ap.add_argument('--reread-window-hours', type=float, default=336)
+    ap.add_argument('--reread-limit', type=int, default=10)
     a = ap.parse_args(argv)
     t0 = time.time()
     center = local(a.center) if a.center else load_json_url(CENTER + '?cb=%d' % int(time.time()))
@@ -1249,6 +1316,9 @@ def main(argv=None):
     lo = now - dt.timedelta(hours=a.hours_back)
     hi = now + dt.timedelta(hours=a.hours_ahead)
     todo = []
+    # every row the centre carries, for the tail: a row past the window is not in `todo` at all, and the centre is
+    # where its score and its two team names live.
+    centre_all = [m for m in (center.get('matches') or []) if m.get('match_key')]
     for m in center.get('matches') or []:
         if not m.get('followed') or not m.get('kickoff_utc'):
             continue
@@ -1266,6 +1336,13 @@ def main(argv=None):
     old_rows = {r['match_key']: r for r in old.get('matches') or [] if r.get('match_key')}
     state = load_state(a.state)
     todo, due_by_age = order_candidates(todo, old_rows, state, now, a.validity_hours)
+    # Owner 2026-12-17 (parent): the window's own rows first, then the tail the window dropped. They go after the
+    # ordered window rather than into it: `order_candidates` puts every due row at the front, and every tail row is
+    # due by definition - so they would starve the newest fixtures on every run, which is the same defect pointing
+    # the other way. Here they fill whatever budget the window leaves, ten at a time, least recently read first.
+    late, late_unreachable = rows_past_the_window(centre_all, old_rows, now, a)
+    window_keys = {m['match_key'] for m in todo}
+    todo = todo + [m for m in late if m['match_key'] not in window_keys]
     # the list before the cap: `rows_remaining` is a count of the work this run did NOT reach, and a count taken
     # after the cap can never be larger than the cap - which is how a 100 second budget hides a tail forever.
     all_candidates = list(todo)
@@ -1359,7 +1436,9 @@ def main(argv=None):
     disputed_written = save_verified(a.corrections, verified)
     # the cursor is the last row this run ATTEMPTED, not the last it succeeded on: a row that failed for a reason
     # of its own must not be read again on the next run before the rows behind it have had their turn.
-    if last_attempted is not None:
+    if last_attempted is not None and last_attempted in window_keys:
+        # only a window row is a position in the rotation: the tail is appended after it, and a cursor set to a tail
+        # row would not be found in the next run's window list - the rotation would restart at the head every time.
         state['cursor'] = last_attempted
     state['last_run_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     state['window'] = {'back_h': a.hours_back, 'ahead_h': a.hours_ahead}
@@ -1453,7 +1532,14 @@ def main(argv=None):
         _r = str(_item.get('reason') or 'unstated')
         _reasons[_r] = _reasons.get(_r, 0) + 1
     report['skipped_reasons'] = _reasons
-    doc['counts'].update(candidates=report['candidates'], built_this_run=report['built'],
+    # Owner 2026-12-17 (parent): "عدّاد backfilled_n في /debug عشان تبان بتتقدم". This is it: the rows this run read
+    # that the window had already dropped, how many the tail still has, and how many owe an id nobody can fetch.
+    report['backfilled_n'] = sum(1 for r in built if r['match_key'] not in window_keys)
+    report['late_candidates'] = len(late)
+    report['late_unreachable'] = late_unreachable
+    doc['counts'].update(backfilled_n=report['backfilled_n'], late_candidates=report['late_candidates'],
+                         late_unreachable=report['late_unreachable'],
+                         candidates=report['candidates'], built_this_run=report['built'],
                          skipped_budget=report['skipped_budget'], skipped=len(skipped),
                          skipped_reasons=_reasons, fresh=fresh, due_by_age=due_by_age)
     report['skipped_fresh'] = fresh
@@ -1476,6 +1562,8 @@ def main(argv=None):
     print('events rows: this run %d · waiting %d · blocked %d · cursor at %s (candidates %d, due by age %d)'
           % (report['rows_this_run'], report['rows_waiting'], report['rows_blocked'], report['cursor_at'],
              len(all_candidates), due_by_age))
+    print('events backfill: %d row(s) read past the window this run · %d offered · %d owing an id with no centre row '
+          'to read' % (report['backfilled_n'], report['late_candidates'], report['late_unreachable']))
     for _b in _blocked[:10]:
         print('  blocked %s: %s -> needs %s' % (_b['match_key'], _b['reason'], _b['needs']))
     report['read_this_run'] = [r['match_key'] for r in built]

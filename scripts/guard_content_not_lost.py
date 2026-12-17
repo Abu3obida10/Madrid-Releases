@@ -550,7 +550,27 @@ def main():
                 finished = [k for k in res['missing'] if row_finished(base_rows.get(k))]
                 inside = [k for k in res['missing']
                           if k not in finished and _lw.in_window(base_rows.get(k), now_iso, window_min)]
-                outside = [k for k in res['missing'] if k not in finished and k not in inside]
+                # Owner 2026-12-17 (parent): a match that is still in play may not be removed. This branch
+                # called every row that was not in the window 'outside' - and a row with no readable kickoff is
+                # not in the window, because nothing can put it there. Measured on the mirror's fixture: k2 LIVE
+                # with no kickoff was allowed to leave with the words 'the row proves it is over'. It proves
+                # nothing. A row leaves when its own base copy says finished, or when its kickoff is readable AND
+                # past; anything else is refused - the rule window_scoped_left already applies to the other six
+                # files.
+                outside, unprovable = [], []
+                for k in res['missing']:
+                    if k in finished or k in inside:
+                        continue
+                    age = _lw.kickoff_age_min(base_rows.get(k), now_iso)
+                    if age is not None and age >= 0:
+                        outside.append(k)
+                    else:
+                        unprovable.append(k)
+                if unprovable:
+                    res['inside_window'] = list(inside) + list(unprovable)
+                    res['unprovable'] = unprovable
+                    refused.append(res)
+                    continue
                 if not inside:
                     allowed_here.append({'path': path, 'rows': finished + outside,
                                          'ceiling': None, 'measured': allowance['measured'],

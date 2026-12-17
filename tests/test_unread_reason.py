@@ -127,3 +127,23 @@ class TheEntryReachesTheReasonBeforeItIsCleared(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class ARowTheBudgetStoppedBefore(unittest.TestCase):
+    """Owner 2026-12-17 (parent): a row this run never reached says so, in the vocabulary the screen reads.
+
+    The reading phase has a budget now. A run that stops reading at the ceiling publishes what it has, and the rows it
+    never got to are not rows whose reader failed without a record - reason_not_recorded is that, a different fact.
+    not_read_this_cycle is this one, and it has to exist in the vocabulary with a sentence a reader can read.
+    """
+
+    def test_the_code_is_in_the_vocabulary_with_a_sentence(self):
+        import build_match_details_feed as B
+        self.assertIn('not_read_this_cycle', B.NO_READ_REASONS)
+        self.assertTrue(B.NO_READ_REASONS['not_read_this_cycle'].strip())
+
+    def test_the_build_is_told_by_the_run_not_by_a_guess(self):
+        """The phase budget is the workflow's, so the flag comes from there; the build never invents it."""
+        import build_match_details_feed as B
+        import inspect
+        self.assertIn("os.environ.get('MR_READ_BUDGET_SPENT')", inspect.getsource(B))
+

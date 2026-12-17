@@ -168,26 +168,53 @@ def fail_hard(message):
 
 
 def discover():
-    """The newest published APK, read from the apk branch through git."""
+    """The build the app installs: the one `update.json` names, on whatever branch it names.
+
+    Owner 2026-12-17 (parent): this read the newest `arda-v<version>-<code>-<commit>.apk` on the `apk` branch, and that
+    branch is the manifest's home now - the builds are published on `w550bn-built`, which is where `update.json`'s
+    `apkUrl` points. Measured 2026-12-17: the guard answered "the apk branch carries no file named like
+    arda-v<version>-<versionCode>-<commit>.apk" on every run, which is a red about a file that is not supposed to be
+    there. The build to judge is the one the television will download, so the pointer decides, not the branch.
+
+    `provenance.json` still lives with the manifest, so it is read from the apk branch before the second fetch moves
+    FETCH_HEAD.
+    """
     _run(["git", "fetch", "-q", "--filter=blob:none", "--depth", "1", "origin", "apk"])
-    names = _run(["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD"]).decode().splitlines()
-    # Owner 2026-12-13 (parent): the same selector `check_update_manifest` uses. This file sorted by versionCode
-    # alone and the other compared the version as text, so the two guards named two different "newest" APKs on the
-    # same branch - and the lane that writes `update.json` compared against one of them.
-    import newest_build as _newest
-    newest, _version, _code = _newest.newest_build([n for n in names if APK_NAME.match(n) or _newest.parse(n)])
-    if not newest:
-        return None
-    blob = _run(["git", "show", "FETCH_HEAD:" + newest])
-    size = len(blob)
-    sha = hashlib.sha256(blob).hexdigest()
-    if "provenance.json" in names:
+    manifest_names = _run(["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD"]).decode().splitlines()
+    if "provenance.json" in manifest_names:
         work = os.environ.get("PROV_WORK") or ("work" if os.path.isdir("work") else tempfile.mkdtemp())
         os.makedirs(work, exist_ok=True)
         with open(os.path.join(work, "provenance.json"), "wb") as f:
             f.write(_run(["git", "show", "FETCH_HEAD:provenance.json"]))
         os.environ.setdefault("PROV_WORK", work)
-    print("newest published apk on the apk branch: %s (%d bytes, sha256 %s)" % (newest, size, sha))
+    branch, named = "apk", None
+    if "update.json" in manifest_names:
+        try:
+            doc = json.loads(_run(["git", "show", "FETCH_HEAD:update.json"]).decode())
+            m = re.search(r"/([^/]+)/([^/]+\.apk)$", str(doc.get("apkUrl") or ""))
+            if m:
+                branch, named = m.group(1), m.group(2)
+        except (ValueError, KeyError, TypeError):
+            branch, named = "apk", None
+    names = manifest_names
+    if branch != "apk":
+        _run(["git", "fetch", "-q", "--filter=blob:none", "--depth", "1", "origin", branch])
+        names = _run(["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD"]).decode().splitlines()
+    # Owner 2026-12-13 (parent): the same selector `check_update_manifest` uses. This file sorted by versionCode
+    # alone and the other compared the version as text, so the two guards named two different "newest" APKs on the
+    # same branch - and the lane that writes `update.json` compared against one of them.
+    import newest_build as _newest
+    if named and named in names:
+        newest = named
+    else:
+        newest, _version, _code = _newest.newest_build(
+            [n for n in names if APK_NAME.match(n) or _newest.parse(n)])
+    if not newest:
+        return None
+    blob = _run(["git", "show", "FETCH_HEAD:" + newest])
+    size = len(blob)
+    sha = hashlib.sha256(blob).hexdigest()
+    print("published apk the manifest names: %s on %s (%d bytes, sha256 %s)" % (newest, branch, size, sha))
     return newest, sha, size
 
 

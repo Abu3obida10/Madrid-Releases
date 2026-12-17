@@ -56,7 +56,11 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
                                            'competition_ar': None, 'channel_ar': None, 'channel_alt': None,
                                            'channel_others': None, 'commentator_ar': None,
                                            'stadium_ar': None, 'referee_ar': None, 'round_ar': None,
-                                           'goals_state': None}])
+                                           'goals_state': None,
+                                           # 2026-12-17: added to the projection at 11:15 and this literal was not
+                                           # moved with it, so the test read red on main for an hour. The two lists
+                                           # are asserted equal below, so the next addition fails here on purpose.
+                                           'channel_state': None, 'channel_app': None}])
         self.assertNotIn('verified_url', json.dumps(out), 'the score keeps its numbers and its as_of, not its url')
 
     def test_the_two_names_the_app_parses_off_this_route_are_on_the_row(self):
@@ -99,7 +103,11 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
                 'score_verified', 'score_note_ar', 'home_ar', 'away_ar', 'team_name_provenance',
                 'minute', 'home_team_id', 'away_team_id', 'score_home', 'score_away', 'scorers',
                 'competition_ar', 'channel_ar', 'channel_alt', 'channel_others', 'commentator_ar',
-                'stadium_ar', 'referee_ar', 'round_ar', 'goals_state'}
+                'stadium_ar', 'referee_ar', 'round_ar', 'goals_state', 'channel_state', 'channel_app'}
+        # 2026-12-17 (parent 11:15 Cairo): the fields the card reads are written in ONE place, CARD_FIELDS. This set
+        # is the independent statement of what the app parses, and the two must agree - a field added to the
+        # projection without moving this set is a decision nobody took, and it is what turned this test red today.
+        self.assertEqual(want, set(B.CARD_FIELDS))
         for m in d['matches']:
             self.assertEqual(set(m), want, m.get('match_key'))
 
@@ -141,7 +149,9 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
         without this line moving with it."""
         out = B.slim({'generated_utc': '2026-12-14T11:07:16Z', 'last_read_at': '2026-12-14T11:07:03Z',
                       'matches': [{'match_key': 'k', 'status': 'finished'}]})
-        self.assertEqual(len(out['matches'][0]), 27, sorted(out['matches'][0]))
+        # 2026-12-17: 27 was the count before `channel_state` and `channel_app` joined the projection; the number
+        # is taken from the one list instead of typed again.
+        self.assertEqual(len(out['matches'][0]), len(B.CARD_FIELDS), sorted(out['matches'][0]))
         self.assertNotIn('last_read_at', out['matches'][0], 'the stamp is on the document, not on every row')
 
 

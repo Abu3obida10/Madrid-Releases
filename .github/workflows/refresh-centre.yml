@@ -343,7 +343,13 @@ jobs:
             # here, before its consumer, and one GET per attempt is the whole cost. A failed fetch does not fall
             # back quietly: it writes `fetch_failed` with its attempt count into the snapshot, prints an error
             # annotation, and channels_age_guard.py turns the run red once the snapshot passes its cadence.
-            if python3 scripts/fetch_elgoal_weekly.py; then
+            # Owner 2026-12-17 (parent 22:03 Cairo): "12 دقيقة في نفس الخطوة مش طبيعي". This attempt is a chain of
+            # network readers, and the two that reach out without a wall clock of their own - this one and
+            # ys_past_days below - can block for as long as a socket hangs; the only ceiling above them is the step's
+            # 25 minutes. Measured: run 3696 spent 13:52 in this step and 3697-3704 spent 2:20-2:40 (the build
+            # refusing, which is fast), so the long ones are stuck before the build, not in it. Same rule the sweep
+            # and the build already follow: a reader gets a clock and the attempt says what it skipped.
+            if timeout 120 python3 scripts/fetch_elgoal_weekly.py; then
               echo "CENTRE LANE: elgoal weekly table read at $(date -u +%H:%M:%SZ)"
             else
               echo "::error::CENTRE LANE: elgoal fetch FAILED at $(date -u +%H:%M:%SZ); the snapshot states its own age and channels_age_guard will fail on it"
@@ -392,7 +398,7 @@ jobs:
             # the fixtures a source carries that the centre does not have, which is the gap nobody could see. The
             # first 403 ends the reader by design, so a stopped reader leaves the published layer standing rather
             # than failing the centre - the centre is what the app reads.
-            python3 scripts/ys_past_days.py --days-past 3
+            timeout 180 python3 scripts/ys_past_days.py --days-past 3 || echo "::warning::CENTRE LANE: the past-days reader did not finish in 180 s at $(date -u +%H:%M:%SZ); the centre builds from the reads it has"
             # 2026-12-09 (parent): the reason a row carries for "no commentator" is gated on a read taken inside
             # that fixture's own window, and the gate records how many reasons still stand without one. On 08
             # December all eleven reads in pipeline/commentator_absent.json sat outside their windows - seven

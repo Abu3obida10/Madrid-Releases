@@ -199,7 +199,7 @@ jobs:
       # row it named (2026-12-09|13:00|ys:8153|ys:2015789, channel_ar null) could only be repaired by a build.
       # The test guards the output, never the past: build, then test, then commit.
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane
+        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane tests.test_in_channels_not_in_centre
       # Owner 2026-12-15 (parent 15:18 Cairo): the measurement already existed and nothing failed on it. `/debug`
       # carried `lane_ages` with `match_center.json` at `LATE` (1.7 h against a 1 h ceiling) for the whole hour the
       # lane's own runs were being refused, and the run page said nothing about it. The guard reads the worker's own
@@ -510,7 +510,7 @@ jobs:
             # attempt on a merge that has no answer. The suite runs on the first attempt only: it judges the builder,
             # and the builder does not change between attempts, while the window it costs is what loses the race.
             echo "centre_push_retry: $((i-1)) (rebuilt on $(git rev-parse --short origin/main))"
-            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane'; else _suite=':'; fi
+            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane tests.test_in_channels_not_in_centre'; else _suite=':'; fi
             if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD="$_suite" bash scripts/push.sh; then
               cat /tmp/push.out
               # 2026-12-14 (parent): a push that has nothing to send is not a publish. `git push` says "Everything

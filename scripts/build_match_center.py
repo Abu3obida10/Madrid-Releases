@@ -2407,6 +2407,7 @@ SCOPE_TABLE = os.path.join(ROOT, 'data', 'competition_alias_table.json')
 STANDINGS_FILE = os.path.join(ROOT, 'competition_standings.json')
 FAVORITES_FILE = os.path.join(ROOT, 'favorites_fixtures.json')
 SCOPE_DROPPED_FILE = os.path.join(ROOT, 'data', 'scope_dropped.json')
+CENTRE_GAP_FILE = os.path.join(ROOT, 'data', 'centre_gap.json')
 
 
 def merge_scope_dropped(prev_rows, dropped, centre_keys):
@@ -2579,6 +2580,90 @@ def drop_out_of_scope(rows, in_scope, fav_ids, hidden=()):
                                    'it, so the row is kept and flagged rather than deleted (checked %s)' % now_utc())
         kept.append(rec)
     return kept, dropped, sorted(unknown)
+
+
+def _fixture_pair(rec):
+    """(date, home id, away id) for a row, whichever spelling of the key it carries. None when it cannot be read."""
+    if not isinstance(rec, dict):
+        return None
+    parts = str(rec.get('match_key') or '').split('|')
+    date = rec.get('date') or (parts[0] if parts else None)
+    ids = []
+    for part in parts[2:4]:
+        ids.append(part[3:] if str(part).startswith('ys:') else str(part))
+    if len(ids) < 2 or not all(ids) or ids == ['', '']:
+        ids = [str(rec.get('home_team_id') or rec.get('home_ys_id') or ''),
+               str(rec.get('away_team_id') or rec.get('away_ys_id') or '')]
+    if not date or not all(ids):
+        return None
+    return (str(date), ids[0], ids[1])
+
+
+def channels_rows_not_in_the_centre(channels_rows, centre_rows, hidden=(), in_scope=None):
+    """Every fixture match_channels.json publishes that this file does not carry, with the reason it is not here.
+
+    Owner 2026-12-17 (parent 16:56 Cairo): eight fixtures were in match_channels.json with their names and their
+    competition and were in no centre row at all - three Egyptian second-division matches that had finished, two the
+    channels layer marks delayed, and three more - and the only way to find them was to open two files and compare
+    them by hand. A gap between two published files is not something anyone can act on until it is on the file, by
+    name, with the reason behind it:
+
+      out_of_scope_34   his own decision: the competition is hidden in data/competition_alias_table.json and the
+                        fixture is not one of his three clubs, so the centre deletes it on purpose
+      not_built         the competition IS one of his 34 and there is still no row: a defect in this builder
+      not_in_the_table  the table has never classified the string, so the row is kept and flagged - and a fixture
+                        the channels layer carries with no centre row is then also a defect
+      no_kickoff        the row exists but publishes no kickoff time and is held out of matches[]
+
+    The join is on match_key plus the row's own legacy_keys: a centre row that was re-keyed still answers for the
+    channels key it used to carry, so a re-key cannot read as a missing fixture.
+    """
+    keys, pairs = set(), set()
+    for rec in centre_rows or []:
+        if not isinstance(rec, dict):
+            continue
+        if rec.get('match_key'):
+            keys.add(rec['match_key'])
+        for k in rec.get('legacy_keys') or ():
+            if isinstance(k, str) and k:
+                keys.add(k)
+        pair = _fixture_pair(rec)
+        if pair:
+            pairs.add(pair)
+    out = []
+    for rec in channels_rows or []:
+        if not isinstance(rec, dict):
+            continue
+        key = rec.get('match_key')
+        if not key or key in keys:
+            continue
+        # A channels row whose key carries no kickoff time (`date|NA|...`) is the same fixture as the centre row
+        # whose key does: the time is what the centre found and the channels row did not. Comparing the two keys
+        # alone read 23 Spanish fixtures as "in the channels file and not in the centre" when every one of them was
+        # published with its time - a false gap is worse than no counter, so the date and the two team ids answer
+        # for it as well.
+        pair = _fixture_pair(rec)
+        if pair and pair in pairs:
+            continue
+        comp = competition_display.competition_of(rec)
+        if not rec.get('kickoff_utc'):
+            # a channels row with no time is a placeholder for a matchday the source has not timed yet: it is not a
+            # fixture that should have a result, and calling it a builder defect would hide the real ones
+            why = 'no_kickoff'
+        elif comp in set(hidden or ()):
+            why = 'out_of_scope_34'
+        elif in_scope is not None and comp in in_scope:
+            why = 'not_built'
+        else:
+            why = 'not_in_the_table'
+        out.append({'match_key': key, 'competition_ar': comp,
+                    'home_ar': rec.get('home_name_ar') or rec.get('home_ar'),
+                    'away_ar': rec.get('away_name_ar') or rec.get('away_ar'),
+                    'kickoff_utc': rec.get('kickoff_utc'),
+                    'match_state': rec.get('match_state'),
+                    'why': why})
+    out.sort(key=lambda r: (str(r.get('kickoff_utc') or ''), str(r.get('match_key') or '')))
+    return out
 
 
 def guard_rows(out, prev_rows, merged=(), held=(), out_of_scope=()):
@@ -9526,6 +9611,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         prev_dropped = []
     centre_keys_now = {r.get('match_key') for r in out if isinstance(r, dict)}
     merged_dropped = merge_scope_dropped(prev_dropped, scope_dropped, centre_keys_now)
+    # Owner 2026-12-17 (parent 16:56 Cairo): the gap between the two published files, named. Computed here because
+    # this is the first point where the centre's row set is final, and written to data/centre_gap.json by main().
+    _gap = channels_rows_not_in_the_centre(channels_rows, out, hidden, in_scope)
+    _gap_past = [g for g in _gap if _kickoff_passed(g.get('kickoff_utc'), stamp)]
+    _gap_by_why = {}
+    for _g in _gap:
+        _gap_by_why[_g['why']] = _gap_by_why.get(_g['why'], 0) + 1
     if scope_dropped:
         print('out of scope: %d row(s) deleted from the outputs (outside his 34, not one of his three clubs)'
               % len(scope_dropped))
@@ -9910,6 +10002,18 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         'scope_dropped_competitions': len(_drop_by_comp),
         'scope_dropped_by_competition': dict(sorted(_drop_by_comp.items(), key=lambda kv: (-kv[1], kv[0]))),
         'scope_unresolved_strings_this_run': sorted(scope_unknown or ()),
+        # Owner 2026-12-17 (parent 16:56 Cairo): fixtures the channels layer publishes and this file does not carry.
+        # Two numbers, never one: the whole gap, and the part whose kickoff has passed - a fixture that has been
+        # played and has no row here is the one a screen cannot explain.
+        'in_channels_not_in_centre': len(_gap),
+        'in_channels_not_in_centre_past_kickoff': len(_gap_past),
+        'in_channels_not_in_centre_by_why': dict(sorted(_gap_by_why.items())),
+        'in_channels_not_in_centre_rule': ('a fixture match_channels.json carries with no row here. why: '
+                                           'out_of_scope_34 = hidden in data/competition_alias_table.json and not one '
+                                           'of his three clubs (his decision, deleted on purpose); not_built = one of '
+                                           'his 34 and no row, a defect in this builder; not_in_the_table = the table '
+                                           'has never classified the string; no_kickoff = the row is held out of '
+                                           'matches[]. The rows are listed by name in data/centre_gap.json.'),
         'scope_rule': ('a row is deleted only when its competition is hidden in data/competition_alias_table.json '
                        'and the fixture is not one of his three clubs (matched by team id, never by name). A string '
                        'the table has never classified is kept and flagged, never deleted. The record of every '
@@ -9918,6 +10022,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     }
     print('counts: rows %d · scope_dropped_rows %d across %d competition(s) · unclassified strings this run %d'
           % (len(out), len(merged_dropped or []), len(_drop_by_comp), len(scope_unknown or ())))
+    print('in_channels_not_in_centre: %d fixture(s), %d with a kickoff already passed (%s)'
+          % (len(_gap), len(_gap_past),
+             ', '.join('%s %d' % kv for kv in sorted(_gap_by_why.items())) or 'none'))
+    for _g in _gap_past[:10]:
+        print('  not in the centre: %s · %s vs %s · %s · %s'
+              % (_g.get('match_key'), _g.get('home_ar'), _g.get('away_ar'), _g.get('competition_ar'),
+                 _g.get('why')))
     # 2026-12-13 (parent): the file is written from source reads and carried only `updated_at`, which is derived
     # from the content and can stand still for hours while nothing new is read. `last_read_at` is the newest read a
     # row in this file stands on, written by the one function that owns the read clock.
@@ -9948,7 +10059,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    status_unresolved=len(statuses['unresolved']),
                    legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected,
                    legacy_keys_own_key_dropped=legacy_own_dropped,
-                   rekeyed_to_ids=rekeyed_to_ids)
+                   rekeyed_to_ids=rekeyed_to_ids,
+                   in_channels_not_in_centre=_gap)
     return doc, summary
 
 
@@ -11316,6 +11428,29 @@ def main(argv=None):
         sources['match events'] = 'FAILED %r' % (e,)
     doc, summary = build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, now_utc(),
                          channels_array=want_array, events_rows=events_rows)
+    # Owner 2026-12-17 (parent 16:56 Cairo): the gap by name lives beside the file, not inside it - the served
+    # document carries the two counts, and data/centre_gap.json carries the fixtures, their names, their competition
+    # and the reason each one is not here. Written only when it changes, so a cycle that finds nothing new does not
+    # rewrite it.
+    _gap_rows = summary.get('in_channels_not_in_centre') or []
+    try:
+        with open(CENTRE_GAP_FILE, encoding='utf-8') as f:
+            _gap_prev = (json.load(f) or {}).get('rows') or []
+    except (OSError, ValueError):
+        _gap_prev = []
+    if _gap_rows != _gap_prev:
+        try:
+            with open(CENTRE_GAP_FILE, 'w', encoding='utf-8') as f:
+                json.dump({'schema': 1, 'generated_at': now_utc(),
+                           'note': ('fixtures match_channels.json carries with no row in match_center.json. '
+                                    'why: out_of_scope_34 = hidden in data/competition_alias_table.json and not one '
+                                    'of his three clubs, deleted on purpose; not_built = one of his 34 with no row, '
+                                    'a defect in this builder; not_in_the_table = the table has never classified the '
+                                    'string; no_kickoff = the row is held out of matches[].'),
+                           'count': len(_gap_rows),
+                           'rows': _gap_rows}, f, ensure_ascii=False, indent=1)
+        except OSError as e:
+            print('centre gap: could not record the rows (%s)' % e)
     # the barrier refuses a word for absence on its way to a field. It keeps no record any more: the row's own
     # state is the record, and it is the one a reader opens.
     _named = 0

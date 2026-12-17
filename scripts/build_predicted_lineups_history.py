@@ -313,7 +313,7 @@ def collect_history(repo_dir, from_index=False, keep_teams=None):
                 'when_basis': basis,
                 'file': rel,
                 # the shard's own source, so the side built out of these rows is converted by its contract
-                'lineup_source': doc.get('lineup_source'),
+                'lineup_source': shard.get('lineup_source'),
                 'formation': block.get('formation'),
                 'team_name': block.get('team_name_latin'),
                 'starters': starters,

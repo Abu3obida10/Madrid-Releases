@@ -96,3 +96,31 @@ class ASupersededSheetIsNotHistory(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheRecordCarriesTheShardsOwnSource(unittest.TestCase):
+    """The history record says which source wrote the sheet, so the side built from it is converted by its contract.
+
+    Owner 2026-12-17 (parent 22:41 Cairo): a coordinate is only a place when the contract that produced it is proven.
+    The record therefore carries `lineup_source`, and the conversion reads it.
+
+    Measured on run 2615 of 2026-12-17 (50030655509): the record was built with `doc.get('lineup_source')` in a
+    function whose shard is named `shard`, so every run died with `NameError: name 'doc' is not defined` at
+    build_predicted_lineups_history.py:316 and the lane never reached its push. No test called this function, so the
+    suite was green on a module that could not run.
+    """
+
+    def test_the_record_carries_the_source_the_shard_names(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, 'a.json', shard(source='365scores'))
+            _where, hist, _skipped, _pm = B.collect_history(root, keep_teams={1, 2})
+            sources = {rec['lineup_source'] for recs in hist.values() for rec in recs}
+            self.assertEqual({'365scores'}, sources)
+
+    def test_a_shard_with_no_source_carries_none_and_keeps_its_name(self):
+        with tempfile.TemporaryDirectory() as root:
+            doc = shard()
+            doc.pop('lineup_source')
+            write(root, 'a.json', doc)
+            _where, hist, _skipped, _pm = B.collect_history(root, keep_teams={1, 2})
+            self.assertEqual({None}, {rec['lineup_source'] for recs in hist.values() for rec in recs})

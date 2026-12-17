@@ -4,13 +4,11 @@ Content-Type: application/json
 
 {"main_module": "worker.js", "compatibility_date": "2025-01-01", "compatibility_flags": [], "bindings": [{"type": "durable_object_namespace", "name": "HUB", "class_name": "Hub", "namespace_id": "c95d9d8a64dc4c2caae1dc7d0b524727"}, {"type": "kv_namespace", "name": "LIVE", "namespace_id": "040c4b4098394f60b60b56fba944bacb"}]}
 --a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="sources.js"; filename="sources.js"
-Content-Type: application/javascript+module
+Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
 --a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="worker.js"; filename="worker.js"
-Content-Type: application/javascript+module
+Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,attribute2,norm,sim,classifyNews} from './parse.js';
 import { rssIngest } from './rss.js';
@@ -746,8 +744,8 @@ function __errSummary(err) {
 // invocation's and not the isolate's lifetime.
 let __subreqN=0; const __fetch0=globalThis.fetch.bind(globalThis);
 globalThis.fetch=function(...a){try{__subreqN++;}catch(e){}return __fetch0(...a);};
-const BUILD='2026-12-17T18:13Z#3639a20d#aa269e7be#a-short-file-index-is-a-stated-shortage';
-const BUILD_CODE='3639a20d';
+const BUILD='2026-12-17T18:56Z#30b2001c#b30ccc77f#subreq-n-is-published-with-its-limit';
+const BUILD_CODE='30b2001c';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -5017,8 +5015,7 @@ function __lvLineupKey(n) {
 }
 Hub.__lvLineupKey = __lvLineupKey;
 --a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="detail.js"; filename="detail.js"
-Content-Type: application/javascript+module
+Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
 // No network, no state. worker.js owns scheduling and storage.
@@ -5122,8 +5119,7 @@ export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
 --a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="goals_merge.js"; filename="goals_merge.js"
-Content-Type: application/javascript+module
+Content-Disposition: form-data; name="goals_merge.js"
 
 // goals_merge.js - one goal list assembled from every source that names a goal.
 //
@@ -5588,8 +5584,7 @@ export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now()
 }
 
 --a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="livescore.js"; filename="livescore.js"
-Content-Type: application/javascript+module
+Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
 // Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
@@ -5711,8 +5706,7 @@ export function resolve(rows, events, idx, nowMs){
   return byKey;
 }
 --a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="parse.js"; filename="parse.js"
-Content-Type: application/javascript+module
+Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
   s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
@@ -5823,8 +5817,7 @@ export function classifyNews(text){
   return 'other';
 }
 --a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="rss.js"; filename="rss.js"
-Content-Type: application/javascript+module
+Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
 // Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}

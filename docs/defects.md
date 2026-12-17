@@ -666,3 +666,23 @@ the other three.
 **Blocked, in order (parent 11:47 Cairo):** the `s365_match_id` rows in `match_scorers.json` (298) cannot be measured until the `refresh-match-scorers` lane runs, and that lane is failing (`ok false`, "line 85 exited 3"). So: `s365` in `match_scorers` waits on the lane fix, and the lane fix waits on the token. The order when the token arrives: patch 2 -> patch 3 -> run `refresh-match-scorers` -> measure `s365`. `match_events.json` (189 rows) is not blocked by this; it is the file to measure after the next `refresh-match-events` run.
 
 **Stamped so far (2026-12-17):** `build_match_events.py` and `build_match_scorers.py` (the 487), `live_job.py` (2 sites), `live_from_lane.py` (the `after or None` site), `build_match_h2h.py` (at its write, naming only the rows that carry one), `build_favorites.py` (a copy site, no source invented), `split_two_legged_ties.py` (both fields empty on a new leg), `team_key_check.py` (a copy site). Still to move: the 21 dictionary literals, most of them readers and audit scripts.
+
+## A guard that never ran, inside the lane it was meant to guard
+
+2026-12-17, measured on `refresh-centre` run `50030395507` (job `154226588107`), then reproduced locally.
+
+`build_center_slim._row()` was written as `return { ...fields... }`, so the dictionary was returned on the spot and the
+`assert_card_fields(row)` and `return row` below it could never execute. The guard added at 11:15 to stop the
+projection dropping a field the card reads had therefore never run once, and the lane failed its unit tests on
+`test_no_code_after_a_return` from that commit onward: `['scripts/build_center_slim.py:118: statement after a Return']`.
+
+The consequence was not a red card, it was a stale one. `match_center.json` stood at `2026-12-17T09:31:15Z` while
+three runs reported green, because the failing step was `Unit tests` - the build, commit and push steps never ran.
+Fixed in `10e14b1e8` (`row = {` instead of `return {`), and the lane published `10:43:04Z` on the first run after it.
+
+The same commit left three tests red in `test_the_worker_reads_a_slim_centre`, because the two fields it added to the
+projection were not added to the test's expected row: the field list existed in two places. Fixed in `9c1d3365b` by
+asserting `want == set(CARD_FIELDS)`, so the two lists cannot drift apart without a failure.
+
+A guard that a test says exists, and a lane that never reaches it, are the same as no guard. The check that would have
+caught it on the day is the one that did: `test_no_code_after_a_return`, which fails on code that can never run.

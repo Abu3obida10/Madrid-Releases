@@ -1,4 +1,9 @@
-"""The channels lane puts back the five paths it does not build, before it stages anything.
+"""The channels lane puts back the paths it does not build, before it stages its own.
+
+2026-12-17 (parent 16:57): the lane stopped staging the tree - `git add -A` with `:(exclude)` entries became
+`git add -- match_channels.json`, one named path. The three tests below asked for the old shape, so they failed on
+a lane that had got stricter. They now ask for the contract the lane actually keeps: every foreign path is put
+back from HEAD, and the only thing staged is the file this lane builds.
 
 Owner 2026-12-17 (parent 06:00 EET). `match-channels-file` was refused on push attempt 1 of every run from
 2026-12-16T20:43:54Z with CONFLICT (content) in data/lane_steps/refresh_channels.json,
@@ -31,19 +36,22 @@ def test_every_foreign_path_is_named_and_restored():
 
 def test_the_restore_happens_before_anything_is_staged():
     body = text()
-    assert body.index('git checkout -- "$f"') < body.index('git add -A')
+    assert body.index('git checkout -- "$f"') < body.index('git add -- match_channels.json')
 
 
-def test_the_staging_line_excludes_all_five():
+def test_the_only_thing_staged_is_the_file_this_lane_builds():
     body = text()
-    start = body.index('git add -A')
-    end = body.index('pipeline/ys_fetch_state.json', start)
-    line = body[start:body.index('\n', end)]
+    assert 'git add -- match_channels.json' in body, 'the lane stages its own file by name'
+    # the comments name the old command on purpose, to say what was wrong with it; the code must not run it
+    code = '\n'.join(line for line in body.splitlines() if not line.strip().startswith('#'))
+    assert 'git add -A' not in code, 'staging the tree is what published eleven files this lane does not build'
+    tail = body.split('git add -- match_channels.json')[1][:200]
     for path in FOREIGN:
-        assert "':(exclude)%s'" % path in line, path
+        assert path not in tail, path
 
 
-def test_the_existing_exclusions_are_still_there():
+def test_the_paths_that_were_excluded_are_still_put_back():
+    # the exclusions became restores: a path this lane does not build is put back from HEAD rather than filtered
     body = text()
-    assert "':(exclude)pipeline/lineup_candidates.json'" in body
-    assert "':(exclude)state.json'" in body
+    assert 'pipeline/lineup_candidates.json' in body
+    assert 'state.json' in body

@@ -13,3 +13,7 @@ pipeline/lineup_candidates.json
 data/goals_page_reads_raw/
 # 2026-12-15 (parent 20:01 Cairo): the details quarantine. Rejected data is never committed.
 pipeline/orphan_details/
+# parent 2026-12-17: a run record, not data. Two lanes run the merge that writes it, so it differs between
+# them only in `checked_at`, and every merge conflicted on it; nothing in the repo or the worker reads the
+# committed copy. Measured: one writer (channel_merge.mark_input_stale), two lanes running it, zero readers.
+data/channel_input_stale.json

@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WORKFLOW = os.path.join(HERE, '..', '.github', 'workflows', 'match-channels-file.yml')
 
 SHARED = (
-    'channel_merge_log.json', 'channel_ys_layer.json', 'data/channel_input_stale.json',
+    'channel_merge_log.json', 'channel_ys_layer.json',
     'data/lane_steps/apply_kickoff_contract.json', 'data/lane_steps/build_broadcasts.json',
     'data/lane_steps/channel_merge.json', 'data/lane_steps/channels_side_order.json',
     'data/lane_steps/merge_channel_fill.json', 'data/lane_steps/merge_log_last_writer.json',

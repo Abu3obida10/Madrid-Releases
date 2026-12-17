@@ -74,3 +74,28 @@ class TheCommitThatCausedTheConflict(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheRunRecordIsNotData(unittest.TestCase):
+    """`data/channel_input_stale.json` is a record of a run, and a record of a run does not live in the tree.
+
+    Measured 2026-12-17 before the decision: one writer (`channel_merge.mark_input_stale`), two lanes running that
+    writer (`match-channels-file` and `refresh-channels-30`), the two copies differing only in `checked_at`, and no
+    reader of the committed copy anywhere - not in `scripts/`, not in `tests/`, not in `worker/`. A file every lane
+    rewrites and nobody reads is a conflict generator.
+    """
+
+    def test_the_record_is_not_tracked(self):
+        import subprocess
+        proc = subprocess.run(['git', 'ls-files', '--error-unmatch', 'data/channel_input_stale.json'],
+                              cwd=ROOT, capture_output=True, text=True)
+        self.assertNotEqual(0, proc.returncode,
+                            'data/channel_input_stale.json is tracked again, and every lane that writes it will '
+                            'conflict on it')
+
+    def test_no_lane_declares_it_as_its_own(self):
+        import glob
+        for path in glob.glob(os.path.join(ROOT, '.github', 'workflows', '*.yml')):
+            with open(path, encoding='utf-8') as f:
+                declared = owner.owned_paths(f.read())
+            self.assertNotIn('data/channel_input_stale.json', declared, os.path.basename(path))

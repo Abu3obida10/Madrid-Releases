@@ -384,7 +384,13 @@ def _write_allowed(allowed_here, rekeyed_here=()):
         pass
 
 
-def window_scoped_left(missing, base_rows, now_iso, window_min=None):
+# 2026-12-17 (parent 19:24 EET): these files are queues of rows waiting for a fixture to start, so a row leaving at
+# kickoff is the queue working, not a loss. Every other window-scoped file is a list of matches on a screen, where
+# "it has kicked off" is not proof of anything - the fixture is still being played - and the proof is the window.
+LEAVES_AT_KICKOFF = ('score_backfill.json', 'kickoff_reread_queue.json')
+
+
+def window_scoped_left(missing, base_rows, now_iso, window_min=None, leaves_at_kickoff=False):
     """(gone, still) for a window-scoped file: which lost keys prove their own fixture has started.
 
     Owner 2026-12-16 20:25 (parent). A row may leave when its own base copy proves it is over. For a match-keyed
@@ -411,7 +417,12 @@ def window_scoped_left(missing, base_rows, now_iso, window_min=None):
         # fixture that kicked off 28 minutes ago is on a screen, not over. The rule was always the window: a row may
         # leave when it is past `window_min`, or when its base copy says it is finished. `age >= 0` let every live
         # row leave and reported it as proof, so the guard refused nothing.
-        over = age is not None and (window_min is None or age >= window_min)
+        if age is None:
+            over = False
+        elif leaves_at_kickoff:
+            over = age >= 0
+        else:
+            over = window_min is not None and age >= window_min
         if row_finished(row) or over:
             gone.append(k)
         else:
@@ -588,7 +599,8 @@ def main():
                 continue
             if os.path.basename(path) in WINDOW_SCOPED and res['counts'].get('local_rows') != 0:
                 base_rows = res.get('base_rows') or {}
-                gone, still = window_scoped_left(res['missing'], base_rows, now_iso, window_min)
+                gone, still = window_scoped_left(res['missing'], base_rows, now_iso, window_min,
+                                                 os.path.basename(path) in LEAVES_AT_KICKOFF)
                 if not still:
                     allowed_here.append({'path': path, 'rows': gone, 'ceiling': None,
                                          'measured': 'window-scoped: the fixture has started',
@@ -599,7 +611,8 @@ def main():
                 res['window_scoped'] = True
             if os.path.basename(path) in WINDOW_SCOPED:
                 base_rows = res.get('base_rows') or {}
-                gone, still = window_scoped_left(res['missing'], base_rows, now_iso, window_min)
+                gone, still = window_scoped_left(res['missing'], base_rows, now_iso, window_min,
+                                                 os.path.basename(path) in LEAVES_AT_KICKOFF)
                 if still:
                     res['inside_window'] = still
                     res['window_scoped'] = True

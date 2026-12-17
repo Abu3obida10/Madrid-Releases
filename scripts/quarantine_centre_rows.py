@@ -39,10 +39,12 @@ CENTER = os.path.join(ROOT, 'match_center.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 STATE = os.path.join(ROOT, 'data', 'quarantine.json')
 HISTORY = os.path.join(ROOT, 'data', 'quarantine_history.json')
-# 2026-12-17 (parent 22:50 Cairo): a released row leaves only when its own fixture is past the guard's window, and the
-# margin keeps it clear of the boundary: the guard measures its window a few seconds after this script does, and a row
-# pruned on the exact edge would be refused by a guard that read a slightly larger window.
-PRUNE_MARGIN_MIN = 30
+# 2026-12-17 (parent 22:50 Cairo): a row leaves only when its own fixture is past the guard's window, measured with the
+# guard's own number. The margin is 0 on purpose: the owner's closing number is "0 rows in `cleared` older than the
+# window", and a margin leaves rows the number forbids - measured 23:13Z, `2026-12-17|17:30|ys:2529|ys:150414` sat at
+# 223 minutes with a 210 window. The guard measures its own clock a few seconds AFTER this script does, so its age is
+# the larger of the two and its verdict agrees with the prune at the exact boundary.
+PRUNE_MARGIN_MIN = 0
 MAX_ROWS = 2
 MAX_HOURS = 6
 HELD_PUBLISHED = 'published_state_kept'
@@ -184,9 +186,8 @@ def _keep_the_rows_that_left(this_run, old_cleared, kept_rows, now, window_min=N
             if age is not None and age >= window_min + PRUNE_MARGIN_MIN:
                 c = dict(c)
                 c['pruned_at'] = _iso(now)
-                c['pruned_because'] = ('its fixture is %d min past kickoff, past the guard\'s %d min window plus a '
-                                       '%d min margin, so the row may leave the file'
-                                       % (int(age), window_min, PRUNE_MARGIN_MIN))
+                c['pruned_because'] = ("its fixture is %d min past kickoff, past the guard's %d min window, so the "
+                                       "row may leave the file" % (int(age), window_min))
                 c['window_min'] = window_min
                 pruned.append(c)
                 continue
@@ -331,8 +332,8 @@ def main():
     write_state(state)
     if pruned:
         added = write_history(pruned)
-        print('centre quarantine: %d row(s) left the file, past the %d min window (+%d min margin), recorded in '
-              'data/quarantine_history.json (%d new)' % (len(pruned), window_min, PRUNE_MARGIN_MIN, added))
+        print('centre quarantine: %d row(s) left the file, past the %d min window, recorded in '
+              'data/quarantine_history.json (%d new)' % (len(pruned), window_min, added))
     for r in state['rows']:
         print('::warning::centre row held back: %s tests=%s %s first_seen=%s count=%d'
               % (r['match_key'], ','.join(r['tests']), r['held'], r['first_seen'], r['count']))

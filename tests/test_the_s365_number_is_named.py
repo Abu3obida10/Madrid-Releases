@@ -77,6 +77,18 @@ class T(unittest.TestCase):
         s365.stamp(rows, default_source='match_center.ys_match_id')
         self.assertEqual(rows[0]['s365_match_id_source'], 'match_center.ys_match_id')
 
+    def test_a_source_the_row_states_under_its_older_key_is_used(self):
+        # 229 of the 298 served match_scorers rows named their origin under `ys_id_source` and were published with
+        # no `s365_match_id_source`. The source is read where the row keeps it.
+        rows = [{'ys_match_id': '5868239', 'ys_id_source': 'verified_team_pages'}]
+        s365.stamp(rows)
+        self.assertEqual(rows[0]['s365_match_id_source'], 'verified_team_pages')
+
+    def test_the_named_key_wins_over_the_older_one(self):
+        rows = [{'ys_match_id': '1', 'ys_match_id_source': 'resolver', 'ys_id_source': 'verified_team_pages'}]
+        s365.stamp(rows)
+        self.assertEqual(rows[0]['s365_match_id_source'], 'resolver')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -35,7 +35,11 @@ def stamp(rows, default_source=None):
         if row.get(KEY) != value:
             row[KEY] = value
             touched += 1
-        source = row.get('ys_match_id_source') or default_source
+        # 2026-12-17 (measured on the served match_scorers.json at 10:51Z): 229 of its 298 rows carried the value
+        # and no source. Those rows do name their origin, under the older key `ys_id_source`
+        # ('verified_team_pages'), which `build_match_scorers` writes at the same site it writes the number. A
+        # source the row already states is read, not overwritten and not left empty.
+        source = row.get('ys_match_id_source') or row.get('ys_id_source') or default_source
         if source and row.get(SOURCE) != source:
             row[SOURCE] = source
     return touched

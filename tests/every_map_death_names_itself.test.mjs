@@ -73,12 +73,15 @@ const mapFail = new Function('return ' + block(workerSrc, 'function __mapFail(st
 // 2 + 3. the finally writes the end record and saves it
 const finallyBody = block(workerSrc, 'finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1;')
   .replace(/^finally\{/, '').replace(/\}$/, '');
-const runFinally = new AsyncFunction('st', finallyBody);
+/* the finally now raises the end_save marker through __mapStep before its own write. This stub keeps that marker
+   behaviour (so the ordering is exercised for real) without its storage write, which is not what this case counts. */
+const mapStepStub = async (ctx, st, n, at) => { st.mapStep = { n, at }; st.mapLastStep = n; if (st.mapRun) st.mapRun.step = n; };
+const runFinally = new AsyncFunction('st', '__mapStep', finallyBody);
 
 async function endState(mapRun) {
   const st = { mapRun, mapDoneN: 0, mapStep: { n: 'xwalk', at: 1 } };
   const fake = { mapBusy: true, saves: 0, async save() { this.saves++; } };
-  await runFinally.call(fake, st);
+  await runFinally.call(fake, st, mapStepStub);
   return { st, fake };
 }
 {

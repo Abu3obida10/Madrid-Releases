@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T07:49Z#46c23ede#93c80d8f0#a-map-death-names-itself';
-const BUILD_CODE='46c23ede';
+const BUILD='2026-12-17T07:59Z#1e20db10#17507cc20#a-map-end-records-the-real-step';
+const BUILD_CODE='1e20db10';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2276,9 +2276,18 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       __mapFail(st,(st.mapStep&&st.mapStep.n)||'unknown','run',e,null);
       if(st.mapRun) st.mapRun.end='error'; }
     finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1;
-      if(st.mapRun){ if(st.mapRun.end==null) st.mapRun.end='done'; st.mapEnd={state:st.mapRun.end,at:Date.now(),step:st.mapRun.step||null,n:st.mapRun.n,reason:st.mapRun.reason||null}; }
-      st.mapStep=null;
-      try{ await this.save(); }catch(e){} }
+      /* 2026-12-17 (parent 09:56 Cairo): map_end is the record of where the run ENDED, so it is built before the
+         end_save marker goes up. end_save is bookkeeping for the final write and belongs in map_cut, not here - the
+         old order let it overwrite the step, so map_end said 'end_save' instead of the step the run was really on.
+         The order matters and each line depends on the one above it:
+           1. build mapEnd with the real last step (mapRun.step, else mapLastStep);
+           2. raise end_save, so a death inside the final write is named by map_cut;
+           3. write, then clear the marker.
+         A death before line 1 leaves no map_end at all, and the next run counts it in map_no_end_n. */
+      if(st.mapRun){ if(st.mapRun.end==null) st.mapRun.end='done'; st.mapEnd={state:st.mapRun.end,at:Date.now(),step:(st.mapRun.step||st.mapLastStep||null),n:st.mapRun.n,reason:st.mapRun.reason||null}; }
+      await __mapStep(this,st,'end_save',Date.now());
+      try{ await this.save(); }catch(e){}
+      st.mapStep=null; }
   }
   /* 2026-12-13 (parent): the cards came from 365's detail endpoint, and the worker's egress is challenged there -
      the detail reader took 403, parked 365, and the served live_ticks.json carried zero cards on 226 fixtures the

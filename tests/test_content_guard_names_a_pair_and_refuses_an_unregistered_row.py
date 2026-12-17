@@ -55,9 +55,11 @@ class T(unittest.TestCase):
         res = G.compare('mystery.json', base, local)
         self.assertIn('unnamed', res, 'a list of rows nobody can name is refused')
         self.assertEqual(res['unnamed']['key'], 'things')
-        # three, not five: the base's second row and the local's second row both answer to `row#1`, so the guard
-        # cannot count them apart, and the row that left is named `row#2` - a position, not a row.
-        self.assertEqual(res['unnamed']['count'], 3)
+        # 2026-12-17 (parent 08:19 EET): the count is the LOCAL list only. It used to be the union of base and local,
+        # which made the line read `284 of 239 row(s)` - a number larger than the list it describes. The question is
+        # how many rows of THIS build cannot be named, and this build carries two. The row that left is still named
+        # `row#2`, a position rather than a row, and the base's three rows are in `base_rows` beside it.
+        self.assertEqual(res['unnamed']['count'], 2, 'the rows of this build that cannot be named')
         self.assertEqual(res['unnamed']['fields'], ['bar', 'foo'], 'and the fields it does carry are printed')
 
     def test_a_named_row_list_with_no_loss_is_untouched(self):

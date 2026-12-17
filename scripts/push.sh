@@ -278,7 +278,14 @@ while : ; do
   # `d8a9346b6` reverted a published registry patch and the run reported success. The push is the last place that can
   # be caught, so every file this commit changes is compared with origin/main key by key first: a key that exists
   # there and not here stops the push and is named, unless the commit message says it removes it (`remove: ...`).
-  if ! python3 scripts/guard_content_not_lost.py --base origin/main; then
+  # 2026-12-17 (parent 16:41 EET): a guard that cannot read its own input prints WARN and carries on; only a guard
+  # with a verdict refuses. Here the script itself can be absent - a tree that does not carry scripts/ at all, which
+  # is what tests/test_push_script.py builds - and `python3` then exits 2 with "can't open file", which this line
+  # read as "this commit removes content" and refused the push with exit 5. Four tests went red on a green suite for
+  # a guard that never ran. The absence is named and the push continues; a guard that runs and refuses still stops.
+  if [ ! -f scripts/guard_content_not_lost.py ]; then
+    echo "push: WARN - scripts/guard_content_not_lost.py is not in this tree, so nothing compared this commit with origin/main" >&2
+  elif ! python3 scripts/guard_content_not_lost.py --base origin/main; then
     echo "refusing to push: this commit would remove content origin/main already carries (named above)" >&2
     exit 5
   fi

@@ -6,6 +6,7 @@ run - "a path that has never run is a path that fails the first time it matters"
 canned 365 API, so the code under test is the code the cycle runs: the centre is a file, the search, results and
 game endpoints are the three calls the loop makes, and the published document is read back.
 """
+import datetime as dt
 import importlib.util
 import json
 import os
@@ -22,9 +23,18 @@ _spec = importlib.util.spec_from_file_location('build_match_events',
 B = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(B)
 
+# 2026-12-17 (parent 16:41 EET): the row was pinned to 2026-12-12T17:00Z, and `main()` reads candidates out of a
+# `--hours-back 48` window. Five days later the row was outside it, so the loop built 0 rows and five tests failed on
+# a loop that was working - a fixed date in a fixture is a timestamp in disguise. The kickoff is now three hours
+# before the moment the test runs, which is inside the window on any day, and the key is built from it so the two
+# cannot drift apart.
+KICKOFF = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).replace(minute=0, second=0, microsecond=0)
+KICKOFF_ISO = KICKOFF.strftime('%Y-%m-%dT%H:%M:%SZ')
+AS_OF_ISO = (KICKOFF + dt.timedelta(minutes=110)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
 CENTRE_ROW = {
-    'match_key': '2026-12-12|17:00|ys:9888|ys:7943',
-    'kickoff_utc': '2026-12-12T17:00:00Z',
+    'match_key': KICKOFF.strftime('%Y-%m-%d|%H:%M') + '|ys:9888|ys:7943',
+    'kickoff_utc': KICKOFF_ISO,
     'status': 'finished',
     'followed': True,
     'home_ar': 'ليتشي',
@@ -32,7 +42,7 @@ CENTRE_ROW = {
     'competition_ar': 'الدوري الإيطالي',
     'score_home': 0,
     'score_away': 2,
-    'score': {'home': 0, 'away': 2, 'source': 'live-lane/365scores', 'as_of': '2026-12-12T18:50:00Z'},
+    'score': {'home': 0, 'away': 2, 'source': 'live-lane/365scores', 'as_of': AS_OF_ISO},
 }
 
 
@@ -43,7 +53,7 @@ def api(results_score, game_score):
             return {'competitors': [{'id': 111, 'name': 'ليتشي', 'sportId': 1},
                                     {'id': 222, 'name': 'ساسولو', 'sportId': 1}]}
         if path == '/web/games/results/':
-            return {'games': [{'id': 999, 'startTime': '2026-12-12T17:00:00+00:00',
+            return {'games': [{'id': 999, 'startTime': KICKOFF.isoformat(),
                                'homeCompetitor': {'id': 111, 'name': 'ليتشي', 'score': str(results_score[0])},
                                'awayCompetitor': {'id': 222, 'name': 'ساسولو', 'score': str(results_score[1])},
                                'statusText': 'FT'}]}
@@ -138,11 +148,11 @@ def api_two_games(score):
                                     {'id': 222, 'name': 'ساسولو', 'sportId': 1}]}
         if path == '/web/games/results/':
             return {'games': [
-                {'id': 901, 'startTime': '2026-12-12T17:00:00+00:00',
+                {'id': 901, 'startTime': KICKOFF.isoformat(),
                  'homeCompetitor': {'id': 111, 'name': 'ليتشي', 'score': str(score[0])},
                  'awayCompetitor': {'id': 222, 'name': 'ساسولو', 'score': str(score[1])},
                  'statusText': 'FT'},
-                {'id': 902, 'startTime': '2026-12-12T17:20:00+00:00',
+                {'id': 902, 'startTime': (KICKOFF + dt.timedelta(minutes=20)).isoformat(),
                  'homeCompetitor': {'id': 111, 'name': 'ليتشي', 'score': str(score[0])},
                  'awayCompetitor': {'id': 222, 'name': 'ساسولو', 'score': str(score[1])},
                  'statusText': 'FT'}]}

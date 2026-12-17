@@ -326,6 +326,26 @@ def modules(argv):
     return names
 
 
+def collect_without_moving_the_path(loader, name):
+    """Collect one module and put `sys.path` back the way it was.
+
+    parent instructed, 2026-12-17: a module that appends a directory to `sys.path` at import time kept it for every
+    module collected after it, so a later module imported a different copy of the same name and measured different
+    behaviour - and the failure it produced was an ordinary `AssertionError`, or a `ModuleNotFoundError` that read
+    like a missing module rather than a dirty path. Measured in this suite: `channel_display`, `feed_stamp` and
+    `name_script` were reported as not found, and every one of those modules passes when it is collected alone.
+
+    The path is the one thing that has to be restored, because it decides what every later import resolves to.
+    `sys.modules` is left alone: the tests already collected hold references to their own classes, and dropping a
+    name would change what the next module imports rather than put it back.
+    """
+    before = list(sys.path)
+    try:
+        return collect_module(loader, name)
+    finally:
+        sys.path[:] = before
+
+
 def main(argv):
     names = modules(argv)
     # only a whole run is judged: one module says nothing about what the others leave behind. The dirs this run
@@ -344,7 +364,7 @@ def main(argv):
     # The stand-in is only installed when the real pytest is missing.
     prepare_environment()
     for name in names:
-        loaded, missed = collect_module(loader, name)
+        loaded, missed = collect_without_moving_the_path(loader, name)
         if loaded.countTestCases() == 0:
             empty.append(name)
         uncollected.extend(missed)

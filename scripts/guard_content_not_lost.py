@@ -384,7 +384,7 @@ def _write_allowed(allowed_here, rekeyed_here=()):
         pass
 
 
-def window_scoped_left(missing, base_rows, now_iso):
+def window_scoped_left(missing, base_rows, now_iso, window_min=None):
     """(gone, still) for a window-scoped file: which lost keys prove their own fixture has started.
 
     Owner 2026-12-16 20:25 (parent). A row may leave when its own base copy proves it is over. For a match-keyed
@@ -407,7 +407,12 @@ def window_scoped_left(missing, base_rows, now_iso):
             now_dt = parse_iso(now_iso)
             if at is not None and now_dt is not None:
                 age = (now_dt - at).total_seconds() / 60.0
-        if row_finished(row) or (age is not None and age >= 0):
+        # 2026-12-17 (parent 19:24 EET): this read `age >= 0`, which says "the fixture has kicked off" - and a
+        # fixture that kicked off 28 minutes ago is on a screen, not over. The rule was always the window: a row may
+        # leave when it is past `window_min`, or when its base copy says it is finished. `age >= 0` let every live
+        # row leave and reported it as proof, so the guard refused nothing.
+        over = age is not None and (window_min is None or age >= window_min)
+        if row_finished(row) or over:
             gone.append(k)
         else:
             still.append(k)
@@ -583,7 +588,7 @@ def main():
                 continue
             if os.path.basename(path) in WINDOW_SCOPED and res['counts'].get('local_rows') != 0:
                 base_rows = res.get('base_rows') or {}
-                gone, still = window_scoped_left(res['missing'], base_rows, now_iso)
+                gone, still = window_scoped_left(res['missing'], base_rows, now_iso, window_min)
                 if not still:
                     allowed_here.append({'path': path, 'rows': gone, 'ceiling': None,
                                          'measured': 'window-scoped: the fixture has started',
@@ -594,7 +599,7 @@ def main():
                 res['window_scoped'] = True
             if os.path.basename(path) in WINDOW_SCOPED:
                 base_rows = res.get('base_rows') or {}
-                gone, still = window_scoped_left(res['missing'], base_rows, now_iso)
+                gone, still = window_scoped_left(res['missing'], base_rows, now_iso, window_min)
                 if still:
                     res['inside_window'] = still
                     res['window_scoped'] = True

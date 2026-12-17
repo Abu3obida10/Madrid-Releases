@@ -34,7 +34,14 @@ jobs:
           # Owner 2026-12-15 (parent 18:53 Cairo): run 81 died after 21 minutes with only "exit code 1" in the
           # summary. The trap now writes the line and status into $RUNNER_TEMP, which the always() step at the end
           # turns into health/match_scorers_status.json.
-          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; printf "line %s exited %s\n" "$LINENO" "$rc" > "$RUNNER_TEMP/ms_reason.txt"; exit $rc' ERR
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; printf "line %s exited %s\n" "$LINENO" "$rc" > "$RUNNER_TEMP/ms_reason.txt"' ERR
+          # Owner 2026-12-17 (parent 10:58 Cairo): this trap used to end with `exit $rc`, and bash runs an ERR trap
+          # even under `set +e` - so the `set +e` around the push below never got to read its own exit code. Every
+          # push failure left the shell at the first attempt: the four-attempt loop that exists for a lost race
+          # never ran, the reason line at the end of the loop was never reached, and the record said
+          # "line 85 exited 3" instead of what push.sh printed (measured on the 08:55:15Z run: exit 3 is a failed
+          # rebase onto origin/main). `set -e` already ends the shell on a real failure, so the trap does not need
+          # to: it records the line and gets out of the way.
           # 2026-12-15 (parent 22:55 Cairo): `exit 1` does not fire a bash ERR trap. The retry loop below ends in a
           # bare `exit 1`, so every failed run left $RUNNER_TEMP/ms_reason.txt unwritten and
           # health/match_scorers_status.json said "no reason recorded by the step" - the lane failed for twenty hours
@@ -145,6 +152,19 @@ jobs:
           set -uo pipefail
           git config user.name "madrid-scorers-bot"
           git config user.email "madrid-scorers-bot@users.noreply.github.com"
+          # Owner 2026-12-17 (parent 10:54 Cairo): run #110 (created 08:30:49Z) was cancelled by concurrency 41
+          # seconds after it started, because a scheduled run (#111, 08:31:30Z) began behind it and
+          # `cancel-in-progress: true` killed the running job. Its step never reached the traps, so no reason was
+          # written, and this record then said ok:false with "no reason recorded by the step" - a lane that was
+          # never given a chance to run, recorded as a lane that failed. A cancelled run is not a run: the verdict
+          # is the last run that FINISHED, and this step writes nothing at all for a cancelled one. The run is
+          # already visible as cancelled in Actions; what it must not do is overwrite the verdict with a failure
+          # it never had. A lane whose only recent runs were cancelled keeps ageing to LATE, and that is right:
+          # nothing finished, so nothing is fresh.
+          if [ "${JOB_STATUS:-}" = "cancelled" ]; then
+            echo "scorers status: cancelled by concurrency (a newer run started); the record keeps the last finished run, nothing is written"
+            exit 0
+          fi
           if [ "${JOB_STATUS:-}" = "success" ]; then
             python3 scripts/write_match_scorers_status.py --write --ok --step "refresh" || exit 1
           else

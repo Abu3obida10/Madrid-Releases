@@ -137,6 +137,16 @@ def ys_pair(m):
     return (parts[0], parts[1]) if len(parts) == 2 else None
 
 
+def target_id(m):
+    """The key a row is held under while this run reads it: its ys id, or its fixture key when it has none.
+
+    Measured 2026-12-17: 18 of the 20 frozen rows carry no ys_match_id at all - they arrived from the channels file
+    keyed on two team ids - so keying the read on the field put every one of them under the same empty key and the
+    read loop could not reach any of them.
+    """
+    return str(m.get('ys_match_id') or 'k|%s' % (m.get('match_key') or ''))
+
+
 def match_id_of(url, fallback):
     """The ys match id a page url carries; the row's own id is not one when the row is keyed on team ids."""
     m = re.search(r'/match/(\d+)/', str(url or ''))
@@ -284,6 +294,13 @@ def kickoff_moved(row, page_start, now=None):
         return None
     hours = (new - old).total_seconds() / 3600.0
     if abs(hours) * 60.0 < KICKOFF_MOVED_MIN:
+        return None
+    # Measured 2026-12-17 on الهلال x أبها (2026-12-17|17:30|ys:2529|ys:150414): the row started on time and was
+    # read live at 17:31Z, and the finished page printed start_utc 16:00Z - so an earlier start on a fixture that has
+    # already kicked off is the page's own start field disagreeing, not a reschedule. Re-keying on it moves a row the
+    # centre and the app join on (date + the two team ids) and orphans it, which is the mismatch this lane is here to
+    # remove. A fixture that has not started yet still moves either way.
+    if hours < 0 and old <= (now or dt.datetime.now(dt.timezone.utc)):
         return None
     return (str(row.get('kickoff_utc')), iso(new), hours)
 
@@ -660,6 +677,86 @@ def date_listing(fetch, dates, urls, pair_urls):
     return read
 
 
+TEAM_PAGE_URL = 'https://www.ysscores.com/ar/team/%s'
+# one --frozen run reads at most this many frozen rows: the parent's cap is one attempt, not a sweep of every
+# unread row in the file.
+FROZEN_READ_CAP = 20
+# one GET per team, and a frozen fixture needs two of them: 43 team ids sit behind the 22 frozen rows, so a cap of
+# 12 covered six fixtures and left the rest with no page to read (measured 2026-12-17: 6 pages read, 25 targets with
+# no url). The cap stays a cap: one attempt, and the run does not walk the whole file.
+FROZEN_TEAM_CAP = 24
+
+
+def team_page_urls(fetch, team_ids, urls, pair_urls, cap=12):
+    """One GET per team, for the rows no listing can name.
+
+    Owner 2026-12-17 (parent 20:08 Cairo): "جرّب صفحة البطولة وصفحة الفريق عند ysscores... سقف: محاولة واحدة لكل
+    بطولة". The competition path answers 404 and a past day's listing answers 405, but a team page answers 200 after
+    a 301 to its slug and prints its own match links - measured on ys:102073, 15 links including the Qamishli page
+    this lane had to be handed by hand. One GET per team, capped, and every URL it prints goes into the same maps.
+    """
+    read = []
+    for tid in list(dict.fromkeys([str(t) for t in (team_ids or []) if t]))[:cap]:
+        try:
+            page = fetch(TEAM_PAGE_URL % tid)
+        except Exception as e:  # noqa: BLE001 - a team page that cannot be read is reported, not fatal
+            read.append((tid, 'failed: %r' % (e,)))
+            continue
+        got, pairs = list_page(page), list_page_pairs(page)
+        for k, v in got.items():
+            urls.setdefault(k, v)
+        for k, v in pairs.items():
+            pair_urls.setdefault(k, v)
+        read.append((tid, len(got) + len(pairs)))
+    return read
+
+
+def mark_a_frozen_row_unknown(rows, now):
+    """A row whose kickoff is long past and that nothing could read is unknown, with the reason written.
+
+    Owner 2026-12-17 (parent 20:08 Cairo): "لو مطلعتش: وقّف. الـ20 يتكتب عليهم unknown مع سبب مكتوب
+    (no_old_date_source) - مش يفضلوا delayed... «مش معروف» شاشة مقبولة، و«متأخرة» لماتش خلص من ساعتين كدبة."
+
+    A row read AFTER its kickoff that still says scheduled is the same lie as delayed: nothing has stated a state
+    and the clock says the fixture is over. It keeps what it used to say in status_before_unknown, and the note names
+    the reason so a reader can tell "we could not look" from "we looked and do not know".
+    """
+    marked = 0
+    for r in rows or []:
+        st = str(r.get('status') or '').strip().lower()
+        ko = parse_iso(r.get('kickoff_utc'))
+        if not ko or st not in ('scheduled', 'not_started', 'delayed'):
+            continue
+        if now <= ko + dt.timedelta(minutes=FROZEN_AFTER_KO_MIN):
+            continue
+        # a page read after the kickoff is a source statement, not our ignorance: the row says what the source said
+        # at that moment and this marker has nothing to add. Only a row nothing looked at since its kickoff is
+        # unknown, which is the fact the note describes.
+        _read = parse_iso(r.get('read_at_utc'))
+        _ref = _read if (_read and _read >= ko) else ko
+        if now <= _ref + dt.timedelta(minutes=FROZEN_AFTER_KO_MIN):
+            continue
+        r['status_before_unknown'] = r.get('status')
+        r['status'] = 'unknown'
+        if _read and _read >= ko:
+            r['status_note'] = ('stale_read: the last read of this fixture was %s and it said %s, %d min after the '
+                                'kickoff - nothing has looked since, so the state is unknown rather than what that '
+                                'one read said' % (r.get('read_at_utc'), r.get('status_before_unknown'),
+                                                   int((_read - ko).total_seconds() / 60)))
+        else:
+            r['status_note'] = ('no_old_date_source: the kickoff passed %d min ago and no source could be read for '
+                                'this fixture - the listing for its day is not reachable and no page was found for '
+                                'it, so the state is unknown rather than scheduled or delayed'
+                                % int((now - ko).total_seconds() / 60))
+        r['status_as_of'] = r.get('read_at_utc')
+        # the keys stay, empty: the schema says minute is a number or null, and a reader that indexes the field
+        # should not have to test whether this row has it.
+        r['minute'] = None
+        r['minute_text'] = None
+        marked += 1
+    return marked
+
+
 def in_window(m, prev, now, only=None, mid=None):
     """Whether this fixture is a candidate for a read on this run.
 
@@ -739,12 +836,35 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
             base['ys_match_id'] = live_match_id(base.get('ys_match_id'), base.get('match_key'), base.get('source_url'))
             name_the_s365_id.stamp([base], default_source='live_match_id')
         rows[_rowkey] = base
+    # Owner 2026-12-17 (parent 20:08): a frozen row is not in today's feed, so it never entered `rows` and the read
+    # loop could not see it however many urls the day listing or the team pages printed for it. Measured before this:
+    # 3 team pages printed 104 match links and 20 frozen rows stayed unread. The frozen rows join the pool here.
+    _held_keys = {r.get('match_key') for r in rows.values()}
+    for _m in _frozen:
+        # the feed still lists a frozen fixture (the channels file carries every date), so most frozen rows are
+        # already in `rows` through the window loop; inserting them again put the same fixture in the file twice.
+        if _m.get('match_key') in _held_keys:
+            continue
+        _tid = target_id(_m)
+        if _tid not in rows:
+            rows[_tid] = dict(_m)
     stopped = None
     fetched = 0
     skipped = []
     if not offline and win:
-        order = sorted(win, key=lambda m: priority(m, rows[str(m['ys_match_id'])], now))
+        order = sorted(win, key=lambda m: priority(m, rows[target_id(m)], now))
         targets = order[:max_pages]
+        # the frozen rows are read after the window's own rows and inside the same page budget: a live fixture is
+        # news, a fixture from last week is a repair.
+        # a frozen row carries no ys id and the feed row for the same fixture does, so identity here is the fixture
+        # key, not the read key: keying on target_id read one fixture twice and published it as two rows with the
+        # same match_key (measured 2026-12-17: 22 duplicate keys = the 22 frozen rows).
+        _win_ids = {target_id(m) for m in win} | {m.get('match_key') for m in win}
+        _extra = [_m for _m in _frozen if target_id(_m) not in _win_ids and _m.get('match_key') not in _win_ids]
+        _extra = _extra[:FROZEN_READ_CAP]
+        # the frozen reads get their own room in the budget: a full window of live fixtures would otherwise take
+        # every page and leave the repair with none (measured 2026-12-17: 45 of 45 pages went to the window).
+        targets = order[:max(0, max_pages - len(_extra))] + _extra
         urls = {k: r['source_url'] for k, r in rows.items() if r.get('source_url')}
         pair_urls = {}
         # published urls first; the fixtures page (today's list) is read once, only when a target has no url yet
@@ -753,7 +873,15 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         if frozen and _frozen:
             for _d, _n in date_listing(fetch, frozen_dates(_frozen), urls, pair_urls):
                 print('frozen %s: %s url(s) from that day\'s own listing' % (_d, _n))
-        need_list = any(str(m['ys_match_id']) not in urls for m in targets) and not (only and only_url)
+            # the days' listings are not reachable at ysscores (405); a team page is, so the rows that still have no
+            # page get one GET per team, capped, and the URL it prints is used like any other.
+            _team_ids = []
+            for _m in _frozen:
+                _team_ids += [p[3:] for p in str(_m.get('match_key') or '').split('|') if p.startswith('ys:')]
+            for _tid, _n in team_page_urls(fetch, _team_ids, urls, pair_urls, cap=FROZEN_TEAM_CAP):
+                print('frozen team %s: %s url(s) from its page' % (_tid, _n))
+        need_list = any(target_id(m) not in urls and (ys_pair(m) or None) not in pair_urls
+                        for m in targets) and not (only and only_url)
         dates = ['fixtures'] if need_list else []
         try:
             if need_list:
@@ -761,18 +889,27 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                     page = fetch(LIST_URL)
                     for k, v in list_page(page).items():
                         urls.setdefault(k, v)
-                    pair_urls = list_page_pairs(page)
+                    for _pk, _pv in list_page_pairs(page).items():
+                        pair_urls.setdefault(_pk, _pv)
                 except Skip as e:
                     skipped.append(str(e))
             budget = max_pages - len(dates)
+            _nourl = [m for m in targets if not (urls.get(target_id(m)) or pair_urls.get(ys_pair(m))
+                                                 or (rows.get(target_id(m)) or {}).get('source_url'))]
+            print('read targets: %d (%d frozen), %d with no page url' % (len(targets), len(_extra), len(_nourl)))
             for m in targets:
                 if fetched >= budget:
                     break
-                mid = str(m['ys_match_id'])
+                mid = target_id(m)
                 # a row that was read before carries the page it was read from; that is the only URL a frozen row
                 # is likely to have, and asking a listing for it is what made the frozen read yield nothing.
-                url = ((only_url if (only and only_url) else None) or urls.get(mid) or pair_urls.get(ys_pair(m))
-                       or ((rows.get(mid) or {}).get('source_url')))
+                if m.get('match_key') in _frozen_keys:
+                    # a frozen row is keyed on two team ids, so the page is found by the pair its own key carries:
+                    # urls.get(mid) would be the team id's page, which is a different fixture.
+                    url = (pair_urls.get(ys_pair(m)) or urls.get(mid) or ((rows.get(mid) or {}).get('source_url')))
+                else:
+                    url = ((only_url if (only and only_url) else None) or urls.get(mid) or pair_urls.get(ys_pair(m))
+                           or ((rows.get(mid) or {}).get('source_url')))
                 if not url:
                     continue   # the list page did not print it: no guessed URL
                 sleep(pause)
@@ -862,7 +999,23 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     if _qualified['changed'] or _qualified['conflicts']:
         print('team names qualified where two ids share a name: %d written (%d ids, %d still shared)'
               % (_qualified['changed'], _qualified['qualified'], len(_qualified['conflicts'])))
-    _out_rows = sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
+    # one row per fixture. A row can enter `rows` twice - once keyed on its ys id and once on its fixture key - and
+    # the file must not print the same fixture twice: the freshest read is the one published, and the count is said
+    # out loud rather than dropped quietly.
+    _by_key = {}
+    _collapsed = 0
+    for _r in rows.values():
+        _k = _r.get('match_key')
+        _prev = _by_key.get(_k)
+        if _prev is None:
+            _by_key[_k] = _r
+            continue
+        _collapsed += 1
+        if str(_r.get('read_at_utc') or '') > str(_prev.get('read_at_utc') or ''):
+            _by_key[_k] = _r
+    if _collapsed:
+        print('one row per fixture: %d duplicate(s) collapsed' % _collapsed)
+    _out_rows = sorted(_by_key.values(), key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
     if merge_published:
         # Owner 2026-12-08 (parent): a run that reads the public source sees only its own window - today's
         # fixtures - and the shrink guard is right to refuse a rebuild that drops the 250 published rows the run
@@ -872,9 +1025,17 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         _seen = {r.get('match_key') for r in _out_rows}
         # a carried row is not exempt from the id guard: it is published by this run, so it is published with a
         # value this run can defend. Its own url carries the id where the number it arrived with is a team id.
-        _out_rows += [dict(r, ys_match_id=live_match_id(r.get('ys_match_id'), r.get('match_key'), r.get('source_url')))
-                      for r in (load(lp).get('rows') or [])
-                      if r.get('match_key') not in _seen and r.get('match_key') not in _moved_from_keys]
+        # a published file can itself hold the same fixture twice (measured 2026-12-17: النصر x الشباب on 12-12 and
+        # الأهلي x الاتفاق on 12-15, each twice, both copied forward by every run since 16 December). The guard has to
+        # grow as it carries, or a duplicate is carried as many times as it appears.
+        _carried = []
+        for _r in (load(lp).get('rows') or []):
+            _k = _r.get('match_key')
+            if _k in _seen or _k in _moved_from_keys:
+                continue
+            _seen.add(_k)
+            _carried.append(dict(_r, ys_match_id=live_match_id(_r.get('ys_match_id'), _k, _r.get('source_url'))))
+        _out_rows += _carried
         _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
     # a name that arrives with its qualifier takes a second one when team_display_names decides one for the same id:
     # the feed prints الأهلي السعودي and the qualifier table appends السعودي again, so 8 of 379 published rows said
@@ -892,6 +1053,12 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 _doubled += 1
     if _doubled:
         print('doubled qualifier repaired on %d name(s)' % _doubled)
+    # Owner 2026-12-17 (parent 20:08 Cairo): a row whose kickoff is long past and that nothing could read is
+    # published as unknown with the reason written, not as scheduled or delayed. This runs on the rows this run
+    # publishes, carried rows included - a carried row is published by this run, and the lie is the same either way.
+    _unknown_marked = mark_a_frozen_row_unknown(_out_rows, now)
+    if _unknown_marked:
+        print('frozen rows published as unknown: %d (no_old_date_source)' % _unknown_marked)
     # how long ago each fixture's own time was. Stamped on the carried rows too: this run publishes them.
     for _r in _out_rows:
         _r['kickoff_passed_s'] = kickoff_passed_s(_r.get('kickoff_utc'), now)

@@ -381,6 +381,10 @@ def _write_allowed(allowed_here, rekeyed_here=()):
             json.dump(doc, fh, ensure_ascii=False, indent=1, sort_keys=True)
             fh.write('\n')
     except OSError:
+        # parent instructed, 2026-12-17: a guard that cannot write its own side log says WARN and continues. The
+        # verdict this run reached is still the verdict; the log is the record of what was allowed, and losing it
+        # silently is how a guard's decision stops being readable.
+        print('WARN guard_content_not_lost: an input could not be read; nothing measured here, and the run continues')
         pass
 
 

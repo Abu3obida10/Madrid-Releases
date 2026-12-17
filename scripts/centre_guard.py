@@ -273,6 +273,10 @@ def main(argv):
     try:
         idx = json.load(open(os.path.join('match_details', 'index.json')))
     except Exception:
+        # parent instructed, 2026-12-17: a guard that cannot read its input says WARN and continues. The index is
+        # what this guard compares against, not what it judges, and the line below already says the run is not a
+        # pass - this adds the word a lane's log greps for.
+        print('WARN centre_guard: an input could not be read; nothing measured here, and the run continues')
         idx = None
     if idx is None:
         print('   index: match_details/index.json was not readable, so no centre fixture was compared with it - '

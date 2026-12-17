@@ -301,7 +301,7 @@ jobs:
       - name: the published feeds the frames read
         id: feeds
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           sudo mkdir -p /downloads && sudo chown "$USER" /downloads
           rm -f /tmp/missing
@@ -330,7 +330,7 @@ jobs:
       - name: the crests the frames draw, staged from disk
         id: crests
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           python3 - <<'PY2'
           import json, os, urllib.request
@@ -454,7 +454,7 @@ jobs:
         # render under Robolectric: the frame comes back black (lit=0.0001 on the error card,
         # 0.0082 on the starting screen) while the screen itself composes fine. A permanently
         # red run teaches everyone to ignore red, which is worse than no signal at all.
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           # The stamp must name the launcher tree this frame came from, not the CI commit.
@@ -479,7 +479,7 @@ jobs:
             echo ""
             echo "**player frame unverified** - SurfaceView does not render under Robolectric; must be photographed on the device."
           } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          exit "$code"
 
       # The frame this run drew, before anything is signed or sent. A visual change is judged
       # on the pixels, not on a number in a report.
@@ -489,7 +489,7 @@ jobs:
         # time is a run nobody reads. This screen is ordinary Compose, so Robolectric can
         # draw it - which is the whole point, because the player screen cannot be drawn here.
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -511,7 +511,7 @@ jobs:
             grep -E "MatchChannelsScreenFrameTest|HARNESS screenshot|FAILED|AssertionError" /tmp/channels.log | head -20 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          exit "$code"
 
       # The two stale-card frames were drawn only in the guards workflow, so a build could ship a
       # card change with no picture of it. StaleCardFrameTest exists and saves both frames before
@@ -521,7 +521,7 @@ jobs:
       - name: the stale card frames
         id: stalecard
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -543,7 +543,7 @@ jobs:
             grep -E "StaleCardFrameTest|HARNESS screenshot|FAILED|AssertionError" /tmp/stalecard.log | head -20 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          exit "$code"
 
       # ChannelHealthFrameTest.kt has been in the tree since 672 and nothing here ran it: a test in
       # the tree is not a test in the build, and the health screen shipped with no picture of it.
@@ -552,7 +552,7 @@ jobs:
       - name: the channel health frame
         id: channelhealth
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -580,7 +580,7 @@ jobs:
             echo "::error::ChannelHealthFrameTest ran and drew no frame - this step would otherwise pass empty"
             exit 1
           fi
-          exit 0
+          exit "$code"
 
       # The frame itself, kept where it can be downloaded even when assembleRelease fails later in
       # the run: the artifact used to be uploaded after the APK, so a build that stopped on size
@@ -600,7 +600,7 @@ jobs:
       - name: the six accounts frame
         id: sixaccounts
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -628,7 +628,7 @@ jobs:
             echo "::error::IptvBuiltinAccountsFramesTest ran and drew no frame - this step would otherwise pass empty"
             exit 1
           fi
-          exit 0
+          exit "$code"
 
       - name: the six accounts frame, kept
         if: always()
@@ -645,7 +645,7 @@ jobs:
       - name: the radio frames
         id: radioframes
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -673,7 +673,7 @@ jobs:
             echo "::error::RadioPlayerRenderTest ran and drew no frame - this step would otherwise pass empty"
             exit 1
           fi
-          exit 0
+          exit "$code"
 
       # Every picture this run has drawn so far, not one family's: the channel health frames, the six
       # accounts, the radio states. `boot-frame` below still carries the whole screenshots folder.
@@ -692,7 +692,7 @@ jobs:
       - name: the subtitle resume test
         id: resume
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -715,7 +715,7 @@ jobs:
             grep -E "OK \\([0-9]+ tests?\\)|RESUME afterKill|FAILED|AssertionError|No tests found|error:" /tmp/resume.log | head -20 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          exit "$code"
 
       # Parent 2026-12-16 19:16 Cairo: the pitch names list, when a side has eleven names and no
       # coordinates, drawn as a frame named `pitch-names-unplaced`. The test is not in this tree yet
@@ -725,7 +725,7 @@ jobs:
       - name: the pitch names frame
         id: pitchnames
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           if ! ls launcher/src/test/java/com/uobidah/madridlauncher/harness/PitchNamesListTest.kt >/dev/null 2>&1; then
@@ -734,6 +734,8 @@ jobs:
               echo ""
               echo "PitchNamesListTest is not in this tree, so no frame was drawn. Nothing failed."
             } >> "$GITHUB_STEP_SUMMARY"
+            # Nothing ran, so there is no exit code to pass on: this branch is "not applicable",
+            # not "passed". Every branch below it carries the gradle code.
             exit 0
           fi
           export TREE_SHA=$(git rev-parse HEAD)
@@ -761,7 +763,7 @@ jobs:
             echo "::error::PitchNamesListTest ran and drew no frame - this step would otherwise pass empty"
             exit 1
           fi
-          exit 0
+          exit "$code"
 
       # Parent 2026-12-16 19:25 Cairo: the banner was "closed from yesterday and nobody would have
       # known" - the condition, the decision and the assertEquals guard were all in the tree and in
@@ -771,7 +773,7 @@ jobs:
       - name: the banner counts and its frames
         id: bannerframes
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -800,7 +802,7 @@ jobs:
             echo "::error::the banner test ran and drew no frame - this step would otherwise pass empty"
             exit 1
           fi
-          exit 0
+          exit "$code"
 
       # Parent 2026-12-16 19:30 Cairo: eight buttons on the IPTV account home, in two rows, and the
       # page does not scroll (`IptvAccounts.kt:439` is fillMaxSize with no verticalScroll). Eight on
@@ -809,7 +811,7 @@ jobs:
       - name: the iptv account frames
         id: iptvaccounts
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -837,7 +839,7 @@ jobs:
             echo "::error::IptvAccountsRenderTest ran and drew no frame - this step would otherwise pass empty"
             exit 1
           fi
-          exit 0
+          exit "$code"
 
       # Parent 2026-12-16 19:53 Cairo: the all-matches tab, with a live match on it. The tab built its
       # rows from match_center alone, so a fixture live in live_ticks and absent from the centre got a
@@ -846,7 +848,7 @@ jobs:
       - name: the all matches frames
         id: allmatches
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -877,14 +879,14 @@ jobs:
             echo "::error::the all matches tests ran and drew no frame - this step would otherwise pass empty"
             exit 1
           fi
-          exit 0
+          exit "$code"
 
       - name: the reciter frames
         id: reciters
         # Reported, never gating, like the other two frame steps: a red run every time is a
         # run nobody reads.
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -906,7 +908,7 @@ jobs:
             grep -E "PlayerRoutesFrameTest|HARNESS screenshot|FAILED|AssertionError" /tmp/reciters.log | head -30 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          exit "$code"
 
       - name: the channel matcher tests
         id: channeltests
@@ -1005,7 +1007,7 @@ jobs:
         id: matchframes
         # Reported, never gating, like the other frame steps.
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)

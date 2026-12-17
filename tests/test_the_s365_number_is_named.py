@@ -67,6 +67,16 @@ class T(unittest.TestCase):
             self.assertIn('import name_the_s365_id', src, name)
             self.assertIn('name_the_s365_id.stamp(', src, name)
 
+    def test_the_events_file_names_where_the_number_was_copied_from(self):
+        # measured on the served match_events.json at 2026-12-17T09:52Z: 189 rows carried the value and not one
+        # carried a source. That file carries `ys_match_id` off the centre row, so the source says exactly that.
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = open(os.path.join(here, 'scripts', 'build_match_events.py'), encoding='utf-8').read()
+        self.assertIn("default_source='match_center.ys_match_id'", src)
+        rows = [{'ys_match_id': '5868239'}]
+        s365.stamp(rows, default_source='match_center.ys_match_id')
+        self.assertEqual(rows[0]['s365_match_id_source'], 'match_center.ys_match_id')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1600,7 +1600,10 @@ def main(argv=None):
     # source, so a row stops publishing a 365 number in a field named match_id. Measured on the served file: 189 rows
     # here carried one. The ys field stays until its nineteen readers are moved.
     import name_the_s365_id
-    _s365 = name_the_s365_id.stamp(doc['matches'])
+    # 2026-12-17 (measured on the served file, 09:52Z): 189 rows carried s365_match_id and not one carried a source.
+    # This file does not read the 365 page: it carries `ys_match_id` off the centre row (line 1429), so the honest
+    # source is the field it was copied from, named exactly. A value with no source is a value nobody can check.
+    _s365 = name_the_s365_id.stamp(doc['matches'], default_source='match_center.ys_match_id')
     if _s365:
         print('s365_match_id: %d row(s) named' % _s365)
     with open(a.out, 'w', encoding='utf8') as f:

@@ -9,10 +9,19 @@
  "status": "finished",
  "score": {
   "home": 0,
-  "away": 2,
-  "as_of": "2026-12-16T08:21:09Z",
-  "source": "live-lane/365scores",
-  "side_basis": "match_key"
+  "away": 1,
+  "as_of": "2026-12-17T18:30:00Z",
+  "source": "legaseriea.it",
+  "side_basis": "match_key",
+  "corrected_by": "data/score_corrections.json",
+  "superseded": {
+   "home": 0,
+   "away": 2,
+   "source": "live-lane/365scores",
+   "as_of": "2026-12-16T08:21:09Z"
+  },
+  "verified_url": "https://www.legaseriea.it/serie-a/news/lecce-sassuolo-2026-2027-0-1-cronaca-risultato-gol",
+  "verified_at": "2026-12-17T18:30:00Z"
  },
  "absent": {
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -29,7 +38,8 @@
   "top_scorer_away": "player_not_in_scorers",
   "assists_leader_home": "player_not_in_scorers",
   "assists_leader_away": "player_not_in_scorers",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "goals": "goals_more_than_score: the goal list on this row says 0-2 and the score says 0-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "round": {
   "value": "الأسبوع 15",
@@ -811,7 +821,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-17T18:45:19Z",
+ "written_at": "2026-12-17T20:58:36Z",
  "absent_dropped": {
   "status_365.status_id": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state status_365 at all",
   "status_365.value": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state status_365 at all",
@@ -880,7 +890,7 @@
   "absent_dropped_because": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state none of absent_dropped_because, so the block is published without it",
   "players.away.numbers_absent": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.home.numbers_absent": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
-  "goals": "goals_published_in_centre",
+  "goals": "goals_more_than_score",
   "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state lineups at all"
  },
  "h2h": {
@@ -970,7 +980,7 @@
   },
   "value_source_banned_host": "www.fotmob.com"
  },
- "value_changed_at": "2026-12-17T08:31:24Z",
+ "value_changed_at": "2026-12-17T20:58:36Z",
  "referee": {
   "sources": [
    {
@@ -990,7 +1000,7 @@
    }
   },
   "stale_reading": true,
-  "read_age_hours": 173.1
+  "read_age_hours": 175.3
  },
  "lineups": {
   "home": {
@@ -1350,8 +1360,7 @@
  },
  "data_as_of": "2026-12-08T14:24:18Z",
  "data_as_of_absent": {
-  "form": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all"
+  "form": "states_no_read_time: the block carries a value and states no read time at all"
  },
  "commentators": {
   "state": "not_listed",
@@ -2015,42 +2024,20 @@
    ]
   }
  },
- "absent_reason": {},
- "goals": [
-  {
-   "minute": 34,
-   "team": "away",
-   "player_ar": "كريستيان ثورستفيدت",
-   "player_script": "ar",
-   "assist_script": "ar",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v43/Athletes/66851",
-   "type": "goal",
-   "assist_ar": "إبراهيم سليمانا",
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/365scores",
-   "player_id": "66851",
-   "player_id_source": "365sports photo path"
-  },
-  {
-   "minute": 44,
-   "team": "away",
-   "player_ar": "أرماند لورينتي",
-   "player_script": "ar",
-   "assist_script": null,
-   "player_photo": null,
-   "type": "goal",
-   "assist_ar": null,
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/365scores",
-   "player_id": null,
-   "player_id_source": null
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ "absent_reason": {
+  "goals": "the goal list on this row says 0-2 and the score says 0-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
- "score_at_validation": "0-2"
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 0,
+   "away": 1
+  },
+  "found": {
+   "home": 0,
+   "away": 2
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ },
+ "score_verified": true,
+ "score_source_state": "sourced"
 }

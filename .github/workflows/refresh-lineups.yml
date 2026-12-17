@@ -438,8 +438,7 @@ jobs:
             # the push is refused as an undeclared deletion - which is what every run has done so far.
             if [ -f /tmp/lineups_build.log ]; then
               DECLARED=$(grep '^removed: ' /tmp/lineups_build.log || true)
-              if [ -n "$DECLARED" ]; then MSG="$MSG
-$DECLARED"; fi
+              if [ -n "$DECLARED" ]; then MSG=$(printf '%s\n%s' "$MSG" "$DECLARED"); fi
             fi
             git commit -qm "$MSG"
             # the attempt's own output is kept: "lost five races" was printed for a run whose real failure was a

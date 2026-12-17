@@ -524,8 +524,14 @@ def stop_on_new(rows, recorded=None, path=None):
     # case and not a new kind; stopping on it is how two ordinary rows held 860 for forty minutes.
     new = new_fields(rows, recorded)
     if new:
+        # Owner 2026-12-17 21:59 EET (parent): the line named every stale value, including the ones on fields the
+        # record already knows, so a build that stopped for ONE new field read as if the known value beside it had
+        # caused the stop. The decision was always per field; the sentence now says only what the decision was made
+        # on. Measured by tests.test_a_stale_row_publishes_with_its_mark: the error carried "a commentator_state"
+        # beside "b commentators" and named the known value first.
+        on_new = [r for r in (rows or []) if r[1] in new]
         raise SystemExit('::error:: derived_fields: the build stopped before writing match_center.json - %d value(s) '
                          'on a FIELD the record has never carried (%s): %s'
-                         % (len(rows or []), ', '.join(new),
-                            ', '.join('%s %s' % (r[0], r[1]) for r in (rows or [])[:5])))
+                         % (len(on_new), ', '.join(new),
+                            ', '.join('%s %s' % (r[0], r[1]) for r in on_new[:5])))
     return new

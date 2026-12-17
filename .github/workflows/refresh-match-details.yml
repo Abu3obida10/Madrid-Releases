@@ -70,7 +70,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # Owner 2026-12-17 (parent 22:30 Cairo): this lane has been red since 18:51Z on its own long step and nothing in
+      # the repo says which command failed - the run log needs a token this task does not have. Same shape as the
+      # centre lane: every step tees into one file, and a failure publishes the tail of it.
+      - name: Every step's output is kept where a failed run can publish it
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          ENVF="$RUNNER_TEMP/step_env.sh"
+          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' > "$ENVF"
+          echo "BASH_ENV=$ENVF" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/job.log"
+          echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
+      # Owner 2026-12-17 22:11 EET (parent): this workflow took whatever python ubuntu-latest ships - 3.12 - and never
+      # said so. The same build command completed to the end on a clean clone on 3.10 and wrote match_h2h.json (462
+      # matches) while this lane failed on 3.12, so the version is pinned to the one the build was proved on rather
+      # than left to the image.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
       - uses: actions/cache@v4
         with:
           path: .fg_cache
@@ -120,12 +139,17 @@ jobs:
             # the build below reads the cache and the run still publishes. Any other non-zero is the reader failing,
             # and it fails the step - a source having a bad night is not a reason to swallow the failure.
             left=$(( MR_READ_DEADLINE - $(date +%s) ))
+            # Owner 2026-12-17 22:34 EET (parent): the step is killed from outside, not failed - run #672 carried 37
+            # annotations and not one "exited" line. A killed process says nothing, so the memory it was holding is
+            # measured around every read stage instead of guessed at afterwards.
+            echo "memory before $1: $(free -m | sed -n '2p')"
             if [ "$left" -le 5 ]; then
               echo "::warning::read phase budget spent (${MR_READ_BUDGET_S}s): not starting $* - the build reads the cache"
               return 0
             fi
             rc=0
             timeout "$left" "$@" || rc=$?
+            echo "memory after $1: $(free -m | sed -n '2p') (exit $rc)"
             if [ "$rc" -eq 124 ]; then
               echo "::warning::read phase budget spent after ${left}s: $* was stopped, the build reads the cache and this run publishes what it has"
               # 2026-12-17 (parent): the build writes not_read_this_cycle on the rows this run never reached, and it
@@ -140,7 +164,7 @@ jobs:
           # Owner 2026-12-07 (parent): the first attempt built on the checkout from job start, which can be many
           # minutes old by the time this step runs, and every retry then reset to FETCH_HEAD. Start from origin's head
           # so what this run publishes is built on the base it is actually pushing onto.
-          git fetch -q origin main
+          timeout 180 git fetch -q origin main
           git reset -q --hard FETCH_HEAD
           # Owner 2026-12-08 (parent): resolve_365_fixtures.py was written, proved against 153 fixtures, and then
           # run by nothing at all - data/fixture_365_ids.json had not moved since 2026-12-07T15:26Z while 24
@@ -148,7 +172,7 @@ jobs:
           # its output away) and before the build, so the build reads the ids this run just resolved. Its own
           # failure does not take the details build down with it - a source having a bad night is not a reason to
           # publish nothing - but the freshness guard at the end of this run is what makes a silent no-op fail.
-          python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
+          timeout 480 python3 scripts/resolve_365_fixtures.py --followed-only --skip-attempted --followed-first --limit 400 --seconds 360 --write || echo "::warning::resolve_365_fixtures exited non-zero; the run still fails if data/fixture_365_ids.json has no output, and does not fail if its bytes are unchanged"
           read_phase python3 scripts/fetch_filgoal_pages.py
           # 2026-12-13 (parent): the Egyptian FA's appointment for a match day, the only official pre-match referee
           # for the Egyptian league. It records its own http status - efa.com.eg answers 403 to a plain request from
@@ -219,7 +243,7 @@ jobs:
           # result, so the ERR trap never sees it and the rest of the run continues.
           # `if ! cmd; then rc=$?` would record 0: the `!` inverts the status the `$?` reads. The else branch is
           # where the command's own status survives.
-          if python3 scripts/build_team_results_365.py --out data/team_results_365.json > /tmp/team_results_365.log 2>&1; then
+          if timeout 600 python3 scripts/build_team_results_365.py --out data/team_results_365.json > /tmp/team_results_365.log 2>&1; then
             TEAM_RESULTS_RC=0
           else
             TEAM_RESULTS_RC=$?
@@ -256,7 +280,7 @@ jobs:
             echo "details quarantine: $(find pipeline/orphan_details -type f | wc -l) file(s), not committed:"
             find pipeline/orphan_details -type f -printf '  %f\n' | head -20
           fi
-          python3 scripts/build_match_details_feed.py --write
+          timeout 900 python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-17 (parent): the resolver above runs BEFORE this build, and the build is what creates the
           # pair - a corrected kickoff mints a new key while the document under the old one stays. Resolved once
           # before and once after, a pair the build creates is gone in the same cycle instead of standing until the
@@ -326,7 +350,7 @@ jobs:
             echo "push attempt $i of 5"
             if [ "$i" -gt 1 ]; then
               sleep $((i*3))
-              git fetch -q origin main
+              timeout 180 git fetch -q origin main
               git reset -q --hard FETCH_HEAD
               cp -r /tmp/keep/. .
               # the index and the shards are not kept: they are rebuilt here on this base, so the publisher's
@@ -381,7 +405,7 @@ jobs:
             # stopped only on `state.json` was refused outright, because this lane did not set PUSH_NO_REBASE and
             # that is the branch of push.sh where a state.json-only conflict is finished on the copy this build
             # wrote. Any other conflicted path still sends this loop back to rebuild on the new tip (exit 4).
-            if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_a_match_that_has_not_started_has_no_goals tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason tests.test_team_results_365' bash scripts/push.sh > "$last" 2>&1; then
+            if timeout 900 env PUSH_NO_REBASE=1 PUSH_CMD='timeout 180 git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_a_match_that_has_not_started_has_no_goals tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason tests.test_team_results_365' bash scripts/push.sh > "$last" 2>&1; then
               cat "$last"
               python3 scripts/push_verify.py --files data/filgoal_match_pages.json match_details/index.json state.json
               # Owner 2026-12-08 (parent): publish first, then prove the run did what it exists to do - the run is
@@ -409,3 +433,54 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/file_manifest_guard.py
+
+      - name: A failed run says why in the repo, not only in a log nobody here can read
+        # Owner 2026-12-17 (parent 22:30 Cairo): this lane has been red since 18:51Z and the reason lived only in a log
+        # that needs actions:read. The tail of the run's own output is committed here, so the next reader opens a file.
+        if: failure()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo "::warning::there is no checkout in this run, so the failure cannot be written into the repo"
+            exit 0
+          fi
+          OUT=health/last_build_failure_details.txt
+          {
+            echo "run: $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+            echo "sha: $GITHUB_SHA"
+            echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB"
+            echo "written: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- error lines in this run (filtered: the tail alone was 200 lines of ordinary progress) ---"
+            grep -nE '::error::|Traceback|REFUSED|refusing|FAILED|Error:|exited [1-9]' "$RUNNER_TEMP/job.log" \
+              | tail -n 40 || echo "(no error line matched)"
+            if [ -f "$RUNNER_TEMP/job.log" ] && ! grep -q 'exited' "$RUNNER_TEMP/job.log"; then
+              echo "--- killed: no line in this run says a command exited, so the step was ended from outside ---"
+              echo "--- (the runner kills an out-of-memory process without a line; 137 is its OOM kill) ---"
+            fi
+            echo "--- last 200 line(s) of this run own output (every step tees into it) ---"
+            tail -n 200 "$RUNNER_TEMP/job.log" 2>/dev/null || echo "(no job log was captured)"
+          } > "$OUT"
+          echo "::error::the failure is written to $OUT"
+          git config user.name "madrid-details-bot"
+          git config user.email "madrid-details-bot@users.noreply.github.com"
+          git add -- "$OUT"
+          git commit -q -m "health: why details run $GITHUB_RUN_ID failed, from its own output" || exit 0
+          for i in $(seq 1 6); do
+            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
+              echo "the failure record is on main at $OUT"
+              exit 0
+            fi
+            sleep $(( (RANDOM % 6) + 2 ))
+          done
+          echo "::warning::could not push $OUT after 6 attempts"
+      - name: Upload this run own log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: details-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/job.log
+            health/last_build_failure_details.txt
+          if-no-files-found: warn
+          retention-days: 14

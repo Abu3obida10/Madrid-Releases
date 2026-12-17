@@ -546,6 +546,13 @@ def main():
     window_min, window_source = _lw.read_max_kick_min()
     now_iso = _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     print('content guard: window %d min from %s (a row inside it may not leave)' % (window_min, window_source))
+    # 2026-12-17 (parent 22:50 Cairo): a guard may not use a fallback number silently. When the served route did not
+    # answer, the window is the widest one that could be real and the reason is printed beside it, so a reader sees
+    # that the number came from a failed read and that the verdict is the strict one.
+    if window_source != 'debug':
+        print('content guard: window_source: %s - %s. The window is the widest one that could be real, so a row '
+              'that cannot prove its fixture is over is refused, not allowed.'
+              % (window_source, (_lw.LAST_READ or {}).get('reason') or 'no reason recorded'))
 
     refused = []
     allowed_here = []

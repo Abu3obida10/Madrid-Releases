@@ -190,7 +190,13 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
-          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' >> "$BASH_ENV"
+          # Owner 2026-12-17 (parent 22:16 Cairo): `>> "$BASH_ENV"` under `set -u` is an unbound variable - BASH_ENV
+          # is not set by the runner - so this step failed, skipped the checkout, and took the whole lane red on runs
+          # 3707 and 3708. The file is written first and BASH_ENV is exported through GITHUB_ENV, which is the
+          # mechanism the runner actually provides.
+          ENVF="$RUNNER_TEMP/step_env.sh"
+          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' > "$ENVF"
+          echo "BASH_ENV=$ENVF" >> "$GITHUB_ENV"
           : > "$RUNNER_TEMP/job.log"
           echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
@@ -516,6 +522,12 @@ jobs:
             # written and unpublished. A file this step writes is named here.
             if [ -e pipeline/commentator_fill.json ]; then git add pipeline/commentator_fill.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            # 2026-12-17 (parent 22:46 Cairo): no `removed:` line is generated for data/quarantine.json here. A
+            # generated line silences the guard instead of fixing the removal - and the guard was refusing on its
+            # WINDOW, not on a missing declaration: `content guard: window 210 min from debug`, with
+            # 2026-12-17|17:30|ys:2529|ys:150414 only 192 minutes past kickoff. scripts/quarantine_centre_rows.py
+            # now keeps a row that stops needing the fill, marked released and with the reason, so nothing leaves
+            # this file and no commit has to declare a removal that never happened.
             git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
                 -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918"
             fi   # end of the build block: a re-commit skips every line above and goes straight to the push
@@ -563,6 +575,53 @@ jobs:
             sleep $(( (RANDOM % 8) + 2 ))
           done
           echo "::error::centre could not push after 2 attempts, each rebuilt on the new tip (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          exit 1
+
+      # Owner 2026-12-17 21:50 EET (19:50Z, parent): this step sat BELOW the lineups dispatch step, and that step
+      # does `git reset --hard origin/main` (the loop below it). The reset threw data/derived_stale_rows.json away
+      # before this step could commit it, so `git diff --quiet` saw no change and the step exited 0 while the guard
+      # never learned the field it stopped on. Measured on refresh-centre runs #3696-#3704: nine consecutive runs
+      # stopped on the same row; on #3704 the dispatch step pushed its own commit at 19:49:46Z, this step returned
+      # success at 19:49:48Z, and the record's newest commit stayed at 18:46:58Z with `known` still holding only
+      # commentator_state. Moved above the dispatch step so the record is committed before anything resets the tree.
+      # The guard itself is unchanged: same file, same commit, same failure path.
+      - name: A build that stopped on a new derived field commits the record, so the next run publishes
+        # Owner 2026-12-16 20:47 (parent): the centre must not wait for this record. match_center*.json is
+        # pushed by the step above in its own commit; this one only writes data/derived_stale_rows.json and
+        # cannot undo a publish that already landed. A red here marked the whole lane red and read as the
+        # centre not publishing on run 3604.
+        continue-on-error: true
+        # Owner 2026-12-15 (parent 18:19 Cairo): the record is written before the stop, but a stopped build commits
+        # nothing - and the guard's memory lives in that file. Without this step the same rows stop every run, which
+        # is what happened from 15:27Z: six red runs, the record frozen at 15:25:20Z. Only the record is committed;
+        # the published file is not touched, and the guard still fails the run that saw the new field.
+        if: failure()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
+          # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
+          # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
+          # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
+          # becomes a new file, stage first and compare `git diff --cached --quiet`.
+          if git diff --quiet -- data/derived_stale_rows.json; then
+            echo "derived_fields: the record did not change in this run"
+            exit 0
+          fi
+          git add -- data/derived_stale_rows.json
+          git commit -q -m "derived_fields: the record learns the field this build stopped on"
+          for i in $(seq 1 8); do
+            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
+              echo "derived_fields: the record is on main"
+              exit 0
+            fi
+            sleep $(( (RANDOM % 8) + 2 ))
+          done
+          echo "::warning::derived_fields: could not commit the record after 8 attempts - the centre is published, this record is not"
           exit 1
 
       - name: Ask for a lineups run only when a fixture kicks off soon
@@ -634,12 +693,20 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # no checkout means no repo to write into: say so and leave the run's own failure to the step that caused it
+          if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo "::warning::there is no checkout in this run, so the failure cannot be written into the repo"
+            exit 0
+          fi
           OUT=health/last_build_failure.txt
           {
             echo "run: $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
             echo "sha: $GITHUB_SHA"
             echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB"
             echo "written: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- error lines in this run (filtered: the tail alone was 200 lines of ordinary progress) ---"
+            grep -nE '::error::|Traceback|REFUSED|refusing|FAILED|Error:|exited [1-9]' "$RUNNER_TEMP/job.log" \
+              | tail -n 40 || echo "(no error line matched)"
             echo "--- last 200 line(s) of this run own output (every step tees into it) ---"
             tail -n 200 "$RUNNER_TEMP/job.log" 2>/dev/null || echo "(no job log was captured)"
           } > "$OUT"
@@ -666,45 +733,6 @@ jobs:
             health/last_build_failure.txt
           if-no-files-found: warn
           retention-days: 14
-
-      - name: A build that stopped on a new derived field commits the record, so the next run publishes
-        # Owner 2026-12-16 20:47 (parent): the centre must not wait for this record. match_center*.json is
-        # pushed by the step above in its own commit; this one only writes data/derived_stale_rows.json and
-        # cannot undo a publish that already landed. A red here marked the whole lane red and read as the
-        # centre not publishing on run 3604.
-        continue-on-error: true
-        # Owner 2026-12-15 (parent 18:19 Cairo): the record is written before the stop, but a stopped build commits
-        # nothing - and the guard's memory lives in that file. Without this step the same rows stop every run, which
-        # is what happened from 15:27Z: six red runs, the record frozen at 15:25:20Z. Only the record is committed;
-        # the published file is not touched, and the guard still fails the run that saw the new field.
-        if: failure()
-        run: |
-          set -euo pipefail
-          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
-          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
-          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
-          git config user.name "madrid-live-bot"
-          git config user.email "madrid-live-bot@users.noreply.github.com"
-          # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
-          # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
-          # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
-          # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
-          # becomes a new file, stage first and compare `git diff --cached --quiet`.
-          if git diff --quiet -- data/derived_stale_rows.json; then
-            echo "derived_fields: the record did not change in this run"
-            exit 0
-          fi
-          git add -- data/derived_stale_rows.json
-          git commit -q -m "derived_fields: the record learns the field this build stopped on"
-          for i in $(seq 1 8); do
-            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
-              echo "derived_fields: the record is on main"
-              exit 0
-            fi
-            sleep $(( (RANDOM % 8) + 2 ))
-          done
-          echo "::warning::derived_fields: could not commit the record after 8 attempts - the centre is published, this record is not"
-          exit 1
 
       - name: The lane that was late has to have published, or this run says so
         # Owner 2026-12-15 (parent 18:47 Cairo): the decision moves to the end of the run, where the answer exists.

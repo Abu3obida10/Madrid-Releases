@@ -57,6 +57,10 @@ import team_names  # noqa: E402  the decided Arabic name per team id, data/team_
 import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
 import check_layer_freshness as freshness  # noqa: E402  a write reports how old the file it replaced was
 import publish_guard  # noqa: E402  the one predicate for a host the owner forbids, and the record a row keeps
+# Owner 2026-12-17 (parent 22:11 Cairo): this writer published the score it read and never the proved correction, so a
+# corrected fixture carried two numbers on two screens. One corrections file, read by every builder that writes a
+# score - the same import the centre makes, not a copy of the rule.
+import score_corrections  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
@@ -2605,6 +2609,52 @@ NESTED_DROP_REASON = ('the previous build published these and no source read thi
                       'here restates a value it cannot prove')
 NESTED_STOP_REASON = ('a field the previous build published has no value in this build; the row is stopped and '
                       'the last published version stands')
+
+
+def apply_a_proved_correction(row, corr):
+    """Write a proved correction over this document's score, the same way the centre writes it.
+
+    Owner 2026-12-17 (parent 22:11 Cairo): "build_match_details_feed.py مش بيستورد score_corrections.json خالص" - the
+    index took the number the live read left and never saw the correction, so one fixture published 0-1 in
+    match_center.json and 0-1 here while both pages say 2-0. The rule is the centre's: the corrected number, the page
+    it was read from, the read time, and what it replaced kept on the row. A conflict note that said the two sources
+    disagree is removed with it, because a proved value has one answer.
+    """
+    if not isinstance(row, dict) or not corr:
+        return False
+    score = row.get('score') if isinstance(row.get('score'), dict) else {}
+    fixed = dict(score)
+    fixed.update({
+        'home': corr['home'], 'away': corr['away'],
+        'source': corr.get('source') or score.get('source') or 'unstated',
+        'as_of': corr['read_at_utc'],
+        'verified_url': corr['source_url'],
+        'verified_at': corr['read_at_utc'],
+        'corrected_by': 'data/score_corrections.json',
+        'superseded': corr['superseded'],
+    })
+    fixed.setdefault('side_basis', score.get('side_basis') or 'page_side_order')
+    fixed.pop('conflict_note', None)
+    fixed.pop('score_state', None)
+    row['score'] = fixed
+    row['score_verified'] = True
+    row['score_source_state'] = 'sourced'
+    if isinstance(row.get('score_at_validation'), dict):
+        row.pop('score_at_validation', None)
+    absent = row.get('absent')
+    if isinstance(absent, dict):
+        absent.pop('score', None)
+        absent.pop('score_state', None)
+    return True
+
+
+def apply_the_proved_corrections(rows, corrections):
+    """Apply every proved correction to a {match_key: row} map. Returns the keys it wrote."""
+    done = []
+    for key, row in (rows or {}).items():
+        if apply_a_proved_correction(row, (corrections or {}).get(key)):
+            done.append(key)
+    return done
 
 
 def row_file(row, fn_rel, exists):
@@ -10300,6 +10350,8 @@ def main():
         print('--rebuild-keys: %d key(s) forced through the refresh window this run' % len(REBUILD_KEYS))
 
     center = load('match_center.json') or {}
+    # the proved corrections, read once: the same file and the same reader the centre uses
+    _CORRECTIONS = score_corrections.load()
     rows = center.get('matches') or []
     CENTRE_READ.update({'source': 'match_center.json',
                         'read_at': center.get('updated_at') or center.get('generated_utc'),
@@ -12281,6 +12333,7 @@ def main():
         _stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         _carried_state = {'docs': 0}
         _wrote = set()
+        _corrected_docs = set()
         _banned_refs = _banned_docs = 0
         _dropped_docs = []
         # strip_generated_names returns four counters and this was a fixed three, so the first document raised
@@ -12407,6 +12460,9 @@ def main():
             # the block is removed before the assert, so the assert only ever sees a shape the record did not
             # reach. Whatever it still catches is this document's own problem: it is dropped and named, and the
             # rest of the feed publishes. One row never stops the feed.
+            # the proved correction lands on the document that ships, after every reader has written its number
+            if apply_a_proved_correction(doc, _CORRECTIONS.get(mk)):
+                _corrected_docs.add(mk)
             strip_banned_source_blocks(doc)
             try:
                 no_forbidden_source_survives_the_record(doc, _name)
@@ -12681,6 +12737,13 @@ def main():
             index.get('matches') or {}, _centre_keys)
         print('not_in_centre: %d row(s), %d absent field(s) renamed on fixtures match_center.json does not carry'
               % (_nic_rows, _nic_fields))
+        # the index is the second served file that carries a score, and it is written last: the correction lands on it
+        # too, so one fixture cannot publish two numbers on two screens.
+        _corr_index = apply_the_proved_corrections(index.get('matches') or {}, _CORRECTIONS)
+        print('score corrections: %d document(s) and %d index row(s) carry a proved correction from '
+              'data/score_corrections.json%s'
+              % (len(_corrected_docs), len(_corr_index),
+                 (' (%s)' % ', '.join(sorted(_corr_index))) if _corr_index else ''))
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))

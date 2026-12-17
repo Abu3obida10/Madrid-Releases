@@ -239,6 +239,27 @@ def competition_games(cid, refresh=False):
     return games, errors
 
 
+# Owner 2026-12-17 22:30 EET (parent): this command had no ceiling of its own. The details lane's runs #668, #669,
+# #670 and #672 sat 25, 23, 36 and 20 minutes on it and every step marker stayed at 18:27:49Z - nothing was being
+# written - so the only thing that ever ended the walk was the job's own timeout, and a killed run publishes nothing.
+# A budget stops the walk, keeps every verdict it finished, and says how many fixtures it did not reach; their
+# previous verdicts stand, because a fixture nobody re-read is not a fixture that changed.
+BUDGET = {'deadline': None, 'attempted': set(), 'skipped': set()}
+
+
+def budget_spent():
+    return BUDGET['deadline'] is not None and time.time() >= BUDGET['deadline']
+
+
+def _attempt(rec):
+    """Count one fixture as reached, or as skipped when the budget is gone."""
+    if budget_spent():
+        BUDGET['skipped'].add(rec['match_key'])
+        return False
+    BUDGET['attempted'].add(rec['match_key'])
+    return True
+
+
 def resolve_all(rows, refresh=False, workers=6):
     by_comp = {}
     for r in rows:
@@ -262,12 +283,17 @@ def resolve_all(rows, refresh=False, workers=6):
         cid, via, cerr = comp_ids[name]
         games, gerr = games_by_comp.get(name, ([], None))
         for rec in fixtures:
+            if not _attempt(rec):
+                continue
             out[rec['match_key']] = match_one(rec, cid, via, cerr, games, gerr)
 
     # Second pass: a fixture whose competition could not be named, or whose competition page did not
     # carry it, gets one more try from the home club's own page. The proof is the same one - both club
     # names and the kickoff - so a loose competition name cannot let a wrong game through here either.
     retry = [r for r in rows if out.get(r['match_key'], {}).get('state') != 'resolved']
+    if retry and budget_spent():
+        BUDGET['skipped'].update(r['match_key'] for r in retry)
+        retry = []
     if retry:
         with ThreadPoolExecutor(max_workers=workers) as ex:
             fetched = list(ex.map(lambda r: club_games_for(r, refresh), retry))
@@ -295,6 +321,9 @@ def resolve_all(rows, refresh=False, workers=6):
     # written `not_found`. The proof is the one every route uses - both names and the kickoff - and a game
     # whose time is not the fixture's is never accepted here. The competition is recorded beside the decision.
     third_pass = [r for r in rows if needs_day_listing(out.get(r['match_key']))]
+    if third_pass and budget_spent():
+        BUDGET['skipped'].update(r['match_key'] for r in third_pass)
+        third_pass = []
     if third_pass:
         by_day = {}
         for r in third_pass:
@@ -712,6 +741,9 @@ def main():
             limit = int(sys.argv[i + 1])
         if a == '--workers' and i + 1 < len(sys.argv):
             workers = int(sys.argv[i + 1])
+        if a == '--seconds' and i + 1 < len(sys.argv):
+            seconds = int(sys.argv[i + 1])
+            BUDGET['deadline'] = time.time() + seconds
 
     prev = {}
     try:
@@ -767,6 +799,11 @@ def main():
                     % (PAGES_EACH_WAY, KICKOFF_SLACK)),
            'counts': counts, 'states': states, 'fixtures': out}
     print(json.dumps({'counts': counts, 'states': states}, sort_keys=True))
+    if BUDGET['deadline'] is not None and BUDGET['skipped']:
+        _reached = BUDGET['attempted']
+        _resolved = sum(1 for _mk in _reached if (fresh.get(_mk) or {}).get('state') == 'resolved')
+        print('stopped at the budget: %d of %d fixtures resolved (%d not reached this run; their previous verdicts '
+              'stand and the file is still written)' % (_resolved, len(_reached), len(BUDGET['skipped'])))
     if write:
         p = os.path.join(ROOT, OUT)
         os.makedirs(os.path.dirname(p), exist_ok=True)

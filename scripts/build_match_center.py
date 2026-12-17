@@ -11989,6 +11989,7 @@ def main(argv=None):
     # contradict their own list: a row whose `channels[]` names a channel and whose `channel_ar` is empty is the
     # defect, whichever line produced it, and the count is how the next build says whether it came back.
     _late_filled, _late_silent = 0, []
+    _platform_names = registry_platform_names()
     for _rec in doc.get('matches') or []:
         if (_rec.get('channel_ar') or '').strip():
             continue
@@ -11997,6 +11998,16 @@ def main(argv=None):
         if not _first:
             continue
         _name = registry_channel_name(_first['name']) or _first['name'].strip()
+        # 2026-12-17 22:00 Cairo (parent): a platform is not a channel. This pass runs last, so it is the state that
+        # ships - and until now it put the app straight back into the slot that clear_a_platform_name_from_the_
+        # channel_slot had just emptied: measured on the 19:54:54Z centre, 93 rows were cleared and 53 came back
+        # carrying «شاهد» / «إم بي سي شاهد رياضة» / «MBC شاهد» / «تود». The app's name goes to `channel_app`, the
+        # slot stays empty, and the row says so in `channel_is_platform`.
+        if platform_key(_name) in PLATFORM_AR or _name in _platform_names:
+            if not str(_rec.get('channel_app') or '').strip():
+                _rec['channel_app'] = PLATFORM_AR.get(platform_key(_name), _name)
+            _rec['channel_is_platform'] = True
+            continue
         _rec['channel_ar'] = PLATFORM_AR.get(platform_key(_name), _name)
         _rec['channel_ar_derived_from'] = 'channels[0], last pass'
         _late_filled += 1

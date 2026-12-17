@@ -166,8 +166,13 @@ class TheRulesAreDataNotText(unittest.TestCase):
         import json
         with open(os.path.join(ROOT, 'data', 'quarantine.json'), encoding='utf-8') as fh:
             st = json.load(fh)
+        # Owner 2026-12-17 (parent 22:50 Cairo): four keys are added on purpose, and this test is where the decision
+        # has to be made rather than a stray key slipping in. `cleared_this_run` / `released` say what the run did
+        # before pruning, and `window_min` / `window_source` say which window the file was cleaned against - the
+        # owner asked for that number to be in the report, and the file is committed before the guard prints its own.
         self.assertEqual(set(st), {'schema', 'max_rows', 'max_hours', 'held_back', 'held_for_a_field', 'cleared',
-                                   'not_published', 'over_budget', 'rows_over_hours', 'rows'})
+                                   'not_published', 'over_budget', 'rows_over_hours', 'rows',
+                                   'cleared_this_run', 'released', 'window_min', 'window_source'})
         self.assertEqual((st['max_rows'], st['max_hours']), (Q.MAX_ROWS, Q.MAX_HOURS))
 
 
@@ -210,7 +215,10 @@ class ALatinChannelNameCostsTheFieldNotTheRow(unittest.TestCase):
         self.assertEqual(r['channel_name_unresolved'], 'beIN Xtra 7')
         self.assertEqual(st['cleared'], [{'match_key': 'a|1', 'field': 'channel_ar',
                                           'value': 'beIN Xtra 7', 'filled_from': 'match_channels',
-                                          'writer': 'satellite'}])
+                                          'writer': 'satellite', 'state': 'cleared_this_run',
+                                          'filled_at': '2026-12-09T12:00:00Z'}])
+        self.assertEqual(st['cleared_this_run'], 1)
+        self.assertEqual(st['released'], 0)
         self.assertEqual(st['held_back'], 0)
 
     def test_a_row_that_says_unresolved_without_the_name_still_fails(self):

@@ -58,6 +58,7 @@ from set_primary_lines import NOT_PRINTED
 from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 from freq_sources import measured_sources, source_names
 import published_state as P  # §2.4/§5.2: the access record and the absence dictionary live in one place
+import live_window  # the one number that says a started fixture is over; the filter below reads it
 
 # How many matches this layer may lose between two builds before the build refuses to publish. The incident the guard
 # below exists for was a second builder writing a different schema to this path, which looked like 73 deleted matches;
@@ -71,6 +72,44 @@ GUARD_SLACK = 5
 # replaces, as it always has. The file is never written by this script: the number moves only when a person commits
 # a new one with the reason beside it, so a legitimate shrink is stated once, in public, instead of being waived.
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "match_satellite_baseline.json")
+
+
+def split_by_the_followed_list(out_matches, centre_keys, now_iso, window_min):
+    """(kept, dropped, kept_inside_the_window) for the centre's followed list.
+
+    Owner 2026-12-17 (parent 23:00 Cairo): the details lane was refused by the content guard on
+    `match_satellite_verified.json` - `base_rows 819, local_rows 817`, missing `2026-12-17|20:00|ys:10202|ys:1693`
+    and `2026-12-17|20:00|ys:7758|ys:480291`. Both fixtures kicked off at 20:00Z and were still being played when
+    the commit was made, so the guard refused them and it was right. The cause was this filter: a row is dropped
+    when the centre's followed list does not name it, and the centre in that checkout did not name two matches that
+    were on a screen at the time. A list that has not caught up is not proof that the match is not real.
+
+    So the row leaves only when the guard's own rule says it may: its fixture is past the window. A row inside the
+    window - started or not yet started - stays in `matches` and is named in the block, so the filter is still
+    visible and the served file does not lose a live match.
+    """
+    kept, dropped, inside = [], [], []
+    for om in out_matches:
+        if om.get("match_key") in centre_keys:
+            kept.append(om)
+            continue
+        if window_min is None:
+            # no window read: nothing is filtered, and nothing is listed as an exception either
+            kept.append(om)
+            continue
+        age = live_window.kickoff_age_min(om, now_iso)
+        if age is None or age < window_min:
+            kept.append(om)
+            inside.append({"match_key": om.get("match_key"), "date": om.get("date"),
+                           "competition_ar": om.get("competition_ar"), "home": om.get("home"),
+                           "away": om.get("away"), "kickoff_age_min": None if age is None else int(age),
+                           "reason": ("not in the centre's followed list, but its fixture is inside the %s min "
+                                      "window" % window_min)})
+            continue
+        dropped.append({"match_key": om.get("match_key"), "date": om.get("date"),
+                        "competition_ar": om.get("competition_ar"), "home": om.get("home"),
+                        "away": om.get("away"), "broadcast_rows": len(om.get("broadcasts") or [])})
+    return kept, dropped, inside
 
 
 def guard_refusals(new_count, prev_count, floor, floor_reason, prev_path, out, slack,
@@ -1206,20 +1245,21 @@ def main():
                         "reason": "this build writes outside the served layer (a probe), so the followed list "
                                   "is not applied to its rows", "matches": []}
     elif _centre:
-        kept, dropped = [], []
-        for om in out_matches:
-            if om.get("match_key") in _centre:
-                kept.append(om)
-            else:
-                dropped.append({"match_key": om.get("match_key"), "date": om.get("date"),
-                                "competition_ar": om.get("competition_ar"), "home": om.get("home"),
-                                "away": om.get("away"), "broadcast_rows": len(om.get("broadcasts") or [])})
+        _window_min, _window_source = live_window.read_max_kick_min()
+        _now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        kept, dropped, kept_inside = split_by_the_followed_list(out_matches, _centre, _now_iso, _window_min)
         out_of_scope = {"source": "match_center.json", "count": len(dropped), "state": "applied",
                         "followed_total": len(_centre), "rule": "a match not in the centre's followed list is "
-                        "kept out of `matches` and listed here, never deleted", "matches": dropped}
+                        "kept out of `matches` and listed here, never deleted - unless its fixture is inside the "
+                        "live window, where it stays and is named in kept_inside_the_window",
+                        "window_min": _window_min, "window_source": _window_source,
+                        "kept_inside_the_window": kept_inside, "matches": dropped}
         if dropped:
             print("out of scope: %d match row(s) not in the centre's %d followed matches, kept in the out_of_scope "
                   "block" % (len(dropped), len(_centre)))
+        if kept_inside:
+            print("out of scope: %d row(s) not in the followed list stayed because their fixture is inside the "
+                  "%d min window (window from %s)" % (len(kept_inside), _window_min, _window_source))
         out_matches = kept
 
     prev = {}

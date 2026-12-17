@@ -66,6 +66,21 @@ def load_rows(root):
     return out
 
 
+def _tick_keys(root):
+    """The match keys live_ticks.json carries, or an empty set when it is absent or unreadable."""
+    p = os.path.join(root, 'live_ticks.json')
+    if not os.path.exists(p):
+        return set()
+    try:
+        doc = json.load(open(p, encoding='utf8'))
+    except (OSError, ValueError):
+        return set()
+    m = doc.get('matches')
+    if isinstance(m, dict):
+        return set(str(k) for k in m)
+    return set()
+
+
 def in_play(row):
     return str(row.get('status') or '').strip().lower() in LIVE_STATES
 
@@ -125,6 +140,12 @@ def main(argv):
     for r in rows:
         if str(r.get('status') or '').strip():
             live.setdefault(r.get('match_key'), r)
+    # 2026-12-17 (parent 23:20 Cairo): the file's status is the tick's status, so a line is written for a match the
+    # tick carries. Recording a match_live row the tick does not carry put a second vocabulary in the same file
+    # (`finished`, `not_started` beside `FT`, `LIVE`), and a reader comparing the two would be comparing words.
+    tick_keys = _tick_keys(a.root)
+    if tick_keys:
+        live = dict((k, r) for k, r in live.items() if k in tick_keys)
     live = list(live.values())
     if not live:
         print('live history: 0 row(s) in play - nothing to record')

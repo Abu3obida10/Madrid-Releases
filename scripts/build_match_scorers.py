@@ -1530,6 +1530,11 @@ def repair_from_centre(doc, centre=None, live=None):
         if row.get('ys_match_id') and str(row['ys_match_id']) in team_ids:
             real = live_ids.get(key)
             row['ys_match_id'] = real
+            # 2026-12-17 (measured on the served file at 12:52Z): 190 of the 218 rows that published a 365 number
+            # with no source came through this line - the value is read from match_live.json and nothing said so.
+            # A value written here names where it was read, or the field is a number nobody can check.
+            if real:
+                row['ys_match_id_source'] = 'match_live.json'
             row['ys_match_id_note'] = (
                 '2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: '
                 'part of the match key, and match_live.json records that same number as ys_home_team_id. '

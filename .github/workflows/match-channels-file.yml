@@ -238,14 +238,22 @@ jobs:
           # 2026-12-16T19:54:40Z while the readers kept reading (step 15 measured the file 7.69 h old against a 2 h
           # limit). Named here and put back from HEAD before anything is staged: a lane publishes what it builds,
           # and a file it does not build comes back from HEAD whether or not the build touched it.
-          FOREIGN='data/lane_steps/refresh_channels.json data/scope_dropped_channels.json
-            health/write_attempts/match_satellite_verified.json pipeline/ys_fetch_log.json
-            pipeline/ys_fetch_state.json'
-          for f in $FOREIGN; do [ -e "$f" ] && git checkout -- "$f"; done
-          git add -A -- . ':(exclude)pipeline/lineup_candidates.json' ':(exclude)state.json' \
-            ':(exclude)data/lane_steps/refresh_channels.json' ':(exclude)data/scope_dropped_channels.json' \
-            ':(exclude)health/write_attempts/match_satellite_verified.json' ':(exclude)pipeline/ys_fetch_log.json' \
-            ':(exclude)pipeline/ys_fetch_state.json'
+          # 2026-12-17 (parent 06:45 EET): this lane stages ONE path, by name. It was `git add -A`, and these
+          # files are written by more than one lane, so every commit that carried them conflicted on rebase for
+          # ever: run 371 (49973961804) printed ten CONFLICT lines, the push was refused and match_channels.json
+          # was never published. A lane publishes what it builds; what it does not build comes back from HEAD and
+          # stays out of the commit. A path that must be published by more than one lane has one writer in the
+          # repo and the others read it.
+          SHARED='channel_merge_log.json channel_ys_layer.json data/channel_input_stale.json
+            data/lane_steps/apply_kickoff_contract.json data/lane_steps/build_broadcasts.json
+            data/lane_steps/channel_merge.json data/lane_steps/channels_side_order.json
+            data/lane_steps/merge_channel_fill.json data/lane_steps/merge_log_last_writer.json
+            data/lane_steps/one_spelling_last.json data/lane_steps/refresh_channels.json
+            data/scope_dropped_channels.json health/write_attempts/match_satellite_verified.json
+            pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/lineup_candidates.json
+            state.json'
+          for f in $SHARED; do [ -e "$f" ] && git checkout -- "$f"; done
+          git add -- match_channels.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken HERE, before the commit, and written outside
           # the tree. It used to be taken from `git diff --cached --name-only` AFTER `git commit`, and the index

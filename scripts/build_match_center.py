@@ -10862,6 +10862,78 @@ def fill_channel_ar_from_a_named_tv_channel(rows):
     return n
 
 
+def registry_platform_names():
+    """Every name the registry calls an application, folded both ways the name index folds it.
+
+    Measured 2026-12-17 (parent 20:32 Cairo): 60 rows in the served centre carried a platform name in `channel_ar`
+    - 56 «شاهد» and 4 «تود» - while the registry's own entry for «شاهد» is `kind: app` with `app_only`. A name is a
+    platform when the registry says so, never because it looks like one.
+    """
+    out = set()
+    try:
+        rows = json.load(open(REGISTRY, encoding='utf-8')).get('channels') or []
+    except (OSError, ValueError):
+        return out
+    for c in rows:
+        if not isinstance(c, dict):
+            continue
+        if str(c.get('kind') or '').strip() != 'app' and not c.get('app_only'):
+            continue
+        for s in [c.get('channel_ar'), c.get('channel_id'), c.get('ledger_name')] + list(c.get('aliases_ar') or []):
+            if s:
+                out.add(norm_channel(s))
+                k = _name_key.key(s)
+                if k:
+                    out.add(k)
+    return out
+
+
+def clear_a_platform_name_from_the_channel_slot(rows, platforms=None):
+    """A platform is not a channel: `channel_ar` never holds one.
+
+    Parent 2026-12-17 20:32 Cairo: «المنصة مش قناة، وحط اسمها في خانة القناة بيخلّي الكارت يقول شاهد على ماتش ممكن
+    يكون على قناة تلفزيون تانية أو ميكونش على حاجة», with the rule: `kind: app` leaves `channel_ar` empty, writes
+    `channel_is_platform`, and puts the app's name in `channel_app`; `kind: tv` puts the channel's name in
+    `channel_ar`. The same name in both fields shows a reader a channel that does not exist, so a name that goes to
+    `channel_app` is removed from the slot, not copied into it.
+
+    The value is not lost: it moves to `channel_app` and the value it replaced stays in
+    `channel_ar_platform_removed`. A row that ends up with a TV channel in the slot in this same build (the fill pass
+    runs after this one) does not keep the marker.
+    """
+    if platforms is None:
+        platforms = registry_platform_names()
+    removed = []
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        cur = str(rec.get('channel_ar') or '').strip()
+        if not cur:
+            continue
+        if norm_channel(cur) not in platforms and _name_key.key(cur) not in platforms:
+            continue
+        rec['channel_ar_platform_removed'] = cur
+        rec['channel_ar'] = None
+        rec['channel_is_platform'] = True
+        if not str(rec.get('channel_app') or '').strip():
+            rec['channel_app'] = cur
+        removed.append({'match_key': rec.get('match_key'), 'home': rec.get('home_ar'), 'away': rec.get('away_ar'),
+                        'was': cur})
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        if str(rec.get('channel_ar') or '').strip():
+            rec.pop('channel_is_platform', None)
+            continue
+        # the marker says "this row's way to watch is an app", so the app's name has to be on the row with it: a
+        # later pass can drop `channel_app` on a row whose channel list carries a TV channel it could not name.
+        if rec.get('channel_is_platform') and not str(rec.get('channel_app') or '').strip():
+            rec['channel_app'] = rec.get('channel_ar_platform_removed') or ''
+            if not rec['channel_app']:
+                rec.pop('channel_is_platform', None)
+    return removed
+
+
 def derive_channel_app(rows):
     """`channel_app`: the app a reader has to open when the row names no TV channel at all.
 
@@ -11772,6 +11844,13 @@ def main(argv=None):
     # into the slot; an app-only row says which app, and never enters the slot. Then the regression check: a row
     # that carried a channel in the centre we just read and carries none now stops the build, so push.sh is never
     # reached. Refusing here is the only place that runs before the publish without touching the publish step.
+    # 2026-12-17 20:32 Cairo (parent): a platform is not a channel. The slot is emptied of a platform name BEFORE
+    # the TV fill, so a row that has a television channel on it takes the channel in this same build, and a row that
+    # only has an app says so in `channel_app` + `channel_is_platform` instead of printing «شاهد» as a channel.
+    _plat = clear_a_platform_name_from_the_channel_slot(doc['matches'])
+    print('channel_ar: %d row(s) had a platform name removed from the channel slot (moved to channel_app)%s'
+          % (len(_plat), '' if not _plat else ' | ' + ', '.join('%s: %s' % (x['match_key'], x['was'])
+                                                               for x in _plat[:5])))
     _car = fill_channel_ar_from_a_named_tv_channel(doc['matches'])
     _app = derive_channel_app(doc['matches'])
     print('channel_ar filled from a named TV channel on the row: %d row(s) | channel_app set: %d row(s)'

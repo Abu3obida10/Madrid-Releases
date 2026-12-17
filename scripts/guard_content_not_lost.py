@@ -21,6 +21,7 @@ it removes it (`remove:`, `removes:`, `removed:` on a line). The check never wri
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -397,11 +398,41 @@ def window_scoped_left(missing, base_rows, now_iso):
     for k in (missing or []):
         row = (base_rows or {}).get(k)
         age = _lw.kickoff_age_min(row, now_iso)
+        if age is None:
+            # Owner 2026-12-17 (parent): a row whose kickoff lives in its KEY is not a row without a time.
+            # match_satellite_verified.json carries no kickoff_utc at all - measured 0 of 414 rows - and every one of
+            # its keys starts 2027-01-07|20:00|... Without this the window could never be read for that file, so every
+            # removal would be refused as unprovable and the file could never lose a row it should.
+            at = kickoff_from_key(k)
+            now_dt = parse_iso(now_iso)
+            if at is not None and now_dt is not None:
+                age = (now_dt - at).total_seconds() / 60.0
         if row_finished(row) or (age is not None and age >= 0):
             gone.append(k)
         else:
             still.append(k)
     return gone, still
+
+
+def kickoff_from_key(key):
+    """The kickoff a match key carries, or None. 2027-01-07|20:00|ys:10260|ys:10261 -> 2027-01-07 20:00 UTC."""
+    import datetime as _dt
+    m = re.match(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|', str(key or ''))
+    if not m:
+        return None
+    try:
+        return _dt.datetime.strptime(m.group(1) + ' ' + m.group(2), '%Y-%m-%d %H:%M').replace(tzinfo=_dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+def parse_iso(stamp):
+    """A UTC datetime from the guard's own stamp format, or None."""
+    import datetime as _dt
+    try:
+        return _dt.datetime.strptime(str(stamp), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=_dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
 
 
 def removal_allowance(message):

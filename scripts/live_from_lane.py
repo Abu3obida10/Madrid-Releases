@@ -32,6 +32,7 @@ import goal_name_sources  # second naming source: the centre row already in the 
 import row_change  # value change vs shape change, two different stamps
 import score_source  # a score names its source, and a pre-seed marker goes when the row is fed
 import live_scope  # match_live publishes the matches the app shows, and nothing else
+import name_the_s365_id  # one place names the 365 match number, so the eight writers cannot disagree
 import live_window  # the number that says a started fixture is over, read from the worker that owns it
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 from live_job import tick_minute  # one reading of "the minute as a number", shared with the lane's own writer
@@ -1723,6 +1724,10 @@ def repair_ys_match_ids(rows):
         if str(after or '') == before:
             continue
         r['ys_match_id'] = after or None
+        # 2026-12-17 (parent 11:45 Cairo): this is the one site of the nine that can empty the field - `after or None`
+        # writes a null over a number the other sites had just set. stamp() skips a row with no ys_match_id, so a
+        # re-read that returned nothing leaves s365_match_id holding the number that was already known.
+        name_the_s365_id.stamp([r], default_source='live_from_lane')
         if after:
             fixed += 1
         else:

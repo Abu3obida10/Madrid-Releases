@@ -15,6 +15,7 @@ from live_identity import row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
 import name_corrections  # the Arabic name table, one owner for both lanes
 import team_names  # one name per team id, decided once
+import name_the_s365_id  # one place names the 365 match number, so the eight writers cannot disagree
 import team_display_names  # the qualifier when two ids print the same name
 from refresh_channels import repair_doubled_qualifier  # one qualifier where two were written, one copy of the rule
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
@@ -627,6 +628,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
             # a team id today have /match/<id>/ in source_url, so the first run after this change publishes the
             # real id on all of them instead of waiting for each one to be read again.
             base['ys_match_id'] = live_match_id(base.get('ys_match_id'), base.get('match_key'), base.get('source_url'))
+            name_the_s365_id.stamp([base], default_source='live_match_id')
         rows[_rowkey] = base
     stopped = None
     fetched = 0
@@ -680,6 +682,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 # only when it is not one of this fixture's own team ids, and the field stays empty when neither
                 # the feed nor the url carries an id (live_match_id).
                 r['ys_match_id'] = live_match_id(r.get('ys_match_id'), r.get('match_key'), url)
+                name_the_s365_id.stamp([r], default_source='live_match_id')
         except Stop as e:
             stopped = str(e)
     score_retries = reread_null_scores(rows, fetch, sleep, pause, offline=offline)

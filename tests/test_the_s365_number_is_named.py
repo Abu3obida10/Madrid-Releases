@@ -48,6 +48,25 @@ class T(unittest.TestCase):
         s365.stamp(rows)
         self.assertEqual(rows[0]['ys_match_id'], '123')
 
+    def test_a_null_written_over_the_number_does_not_erase_it(self):
+        # live_from_lane.py:1725 writes `after or None` - the one site of the nine that can empty the field.
+        # The stamp runs after it and skips a row with no ys_match_id, so the number already known survives.
+        rows = [{'ys_match_id': '123', 'ys_match_id_source': 'live'}]
+        s365.stamp(rows, default_source='live_from_lane')
+        rows[0]['ys_match_id'] = None
+        s365.stamp(rows, default_source='live_from_lane')
+        self.assertEqual(rows[0]['s365_match_id'], '123')
+        self.assertEqual(rows[0]['s365_match_id_source'], 'live')
+
+    def test_the_live_paths_stamp_every_row_they_write(self):
+        # the two files that feed the live path are the risk first, not the easy first: a row that leaves
+        # live_job or live_from_lane without the field is a row the served file answers with nothing.
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for name in ('live_job.py', 'live_from_lane.py'):
+            src = open(os.path.join(here, 'scripts', name), encoding='utf-8').read()
+            self.assertIn('import name_the_s365_id', src, name)
+            self.assertIn('name_the_s365_id.stamp(', src, name)
+
 
 if __name__ == '__main__':
     unittest.main()

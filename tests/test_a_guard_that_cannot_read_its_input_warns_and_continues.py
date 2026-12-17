@@ -13,6 +13,7 @@ tests do not touch it.
 import contextlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -100,6 +101,30 @@ class TheGuardWarnsAndContinues(unittest.TestCase):
         import check_team_ids as G
         rc, out = call_argv(G, [], [('CENTRE', '/nonexistent/match_center.json')])
         self.assert_warned(rc, out, 'check_team_ids')
+
+    def test_channel_state_guard_without_the_centre(self):
+        """Measured 2026-12-17: with match_center.json absent this returned 2 and the run stopped."""
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        with open(os.path.join(d, 'match_channels.json'), 'w', encoding='utf-8') as f:
+            f.write('{"matches": []}')
+        code, out = run_script('guard_channel_state_describes_the_channel.py', '--dir', d)
+        self.assertEqual(code, 0, out)
+        self.assertIn('WARN', out)
+        self.assertIn('match_center.json', out)
+
+    def test_channel_state_guard_without_its_baseline(self):
+        """The baseline is what the guard measures against, not what it measures: a missing one judges nothing."""
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        for name, body in (('match_channels.json', '{"matches": []}'),
+                           ('match_center.json', '{"matches": []}')):
+            with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
+                f.write(body)
+        code, out = run_script('guard_channel_state_describes_the_channel.py', '--dir', d, '--ratchet',
+                               '--baseline', os.path.join(d, 'no-such-baseline.json'))
+        self.assertEqual(code, 0, out)
+        self.assertIn('WARN', out)
 
     def test_check_read_windows_without_commentator_absent(self):
         rc, out = run_script('check_read_windows.py',

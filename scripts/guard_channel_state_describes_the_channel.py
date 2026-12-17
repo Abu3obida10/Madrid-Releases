@@ -94,8 +94,12 @@ def main(argv=None):
     try:
         payload = load(FILE)
     except LookupError as e:
-        print("channel-state guard: %s could not be read (%s) - nothing measured" % (FILE, e))
-        return 2
+        # parent instructed, 2026-12-17: a guard that cannot read its input warns and continues. Measured with the
+        # file absent: this returned 2 and the run stopped for a file the guard needed, which is the shape of the
+        # three incidents the rule came from.
+        print("WARN: channel-state guard: %s could not be read (%s) - nothing measured this run, and the run "
+              "continues" % (FILE, e))
+        return 0
 
     r = check(payload)
     print("channel-state guard: %d row(s) walked, %d name a channel; %d carry a \"no channel\" verdict, "
@@ -111,8 +115,13 @@ def main(argv=None):
         return 1 if (r["verdict_without_a_channel"] or r["state_says_unknown"]) else 0
 
     if not os.path.exists(args.baseline):
-        print("channel-state guard: no baseline at %s - a ratchet with no baseline cannot judge" % args.baseline)
-        return 2
+        # parent instructed, 2026-12-17: a guard that cannot read its own input warns and continues. The baseline
+        # is what this guard measures against, not what it measures - a missing baseline means it judges nothing,
+        # not that the run must stop. Exit 2 here held the lane for a file the guard needed, which is the shape of
+        # the three incidents this rule came from.
+        print("WARN: channel-state guard: no baseline at %s - a ratchet with no baseline cannot judge, so it "
+              "judges nothing this run and the run continues" % args.baseline)
+        return 0
     with open(args.baseline, encoding="utf-8") as fh:
         baseline = json.load(fh)
     if not (baseline.get("decided_by") and baseline.get("decided_at")):

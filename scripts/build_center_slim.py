@@ -59,7 +59,11 @@ CARD_FIELDS = (
 def _row(m):
     """The fields derivedCentre() reads off a centre row, and no others."""
     sc = m.get('score') or {}
-    return {
+    # 2026-12-17 (parent 12:28 Cairo): this said `return {`, so the dict was returned on the spot and the
+    # `assert_card_fields(row)` and `return row` below it were unreachable - the guard I added at 11:15 never ran,
+    # and the centre lane failed its unit tests on `build_center_slim.py:118: statement after a Return` from that
+    # commit onward, which is why match_center.json stood at 09:31:15Z while three runs reported green.
+    row = {
         'match_key': m.get('match_key'),
         'legacy_keys': m.get('legacy_keys') or [],
         'status': m.get('status'),

@@ -62,3 +62,35 @@ def test_a_forward_stamp_still_writes():
         assert after['last_read_at'] == '2026-12-17T05:00:00Z', after.get('last_read_at')
         assert after['matches'] == [{'match_key': 'b'}], after.get('matches')
     assert 'refused' not in out.getvalue(), out.getvalue()
+
+
+def test_two_stamps_in_the_same_second_both_write():
+    """A stamp with milliseconds and one without name the same instant; the guard is not a millisecond ruler."""
+    out = io.StringIO()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'match_channels.json')
+        _write(path, {'matches': [{'match_key': 'a'}], 'last_read_at': '2026-12-17T04:32:22Z'})
+        doc = {'matches': [{'match_key': 'b'}], 'last_read_at': '2026-12-17T04:32:22.283Z'}
+        with contextlib.redirect_stdout(out):
+            feed_stamp.save_feed(path, doc, read_at='2026-12-17T04:32:22.283Z',
+                                 scope={'merged': False, 'by': 'test'})
+        after = _read(path)
+        assert after['matches'] == [{'match_key': 'b'}], after.get('matches')
+    assert 'refused' not in out.getvalue(), out.getvalue()
+
+
+def test_a_whole_second_older_is_still_refused():
+    out = io.StringIO()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'match_channels.json')
+        _write(path, {'matches': [{'match_key': 'a'}], 'last_read_at': '2026-12-17T04:32:22Z'})
+        doc = {'matches': [{'match_key': 'b'}], 'last_read_at': '2026-12-17T04:32:21.283Z'}
+        with contextlib.redirect_stdout(out):
+            try:
+                feed_stamp.save_feed(path, doc, read_at='2026-12-17T04:32:21.283Z',
+                                     scope={'merged': False, 'by': 'test'})
+            except ValueError as e:
+                refused = str(e)
+            else:
+                refused = ''
+        assert 'is older than on-disk' in refused, refused

@@ -16,6 +16,7 @@ import io
 import merge_log_identity
 import json
 import os
+import re
 import subprocess
 
 # The marker pair this writer moves, and the groups a body comparison strips. All four come from the one
@@ -392,7 +393,15 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
             _disk_read = json.load(_f).get(READ_CLOCK_FIELD)
     except (OSError, ValueError):
         _disk_read = None
-    if (isinstance(_new_read, str) and isinstance(_disk_read, str) and _new_read < _disk_read):
+    # Owner 2026-12-17 (parent 06:51 EET): compare to the second. A stamp written with milliseconds and one
+    # written without name the same instant; the guard exists to stop a stamp going back HOURS (05:41:57Z over
+    # 04:36:48Z), not to refuse a write inside the same second.
+    def _to_the_second(value):
+        text = str(value or '').strip().split('#', 1)[0]
+        m = re.match(r'^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', text)
+        return m.group(1) if m else text
+    if (isinstance(_new_read, str) and isinstance(_disk_read, str)
+            and _to_the_second(_new_read) < _to_the_second(_disk_read)):
         _refusal = ('refused: new last_read_at %s is older than on-disk %s'
                     % (_new_read, _disk_read))
         print(_refusal)

@@ -65,7 +65,11 @@ MAIN = {
     # channels cycle at 04:35Z before it was registered, the third root file to stall the publish that way
     # the combined table and its family-only rows (one run, one pair) were root files MAIN did not know, so
     # make_state put them in the fallback group and wrote no rows for them while a stale shas entry survived
-    "family_only_rows.json": "rows",  # the family-only rows the same run writes; registered with it so they cannot drift
+    "family_only_rows.json": "rows",
+    # 2026-12-17 (parent 10:10 Cairo): match_cards.json was published with no row collection registered, so every
+    # branch run of this check exited "no row collection known for match_cards.json" and PR #16 could not go green for
+    # a reason that had nothing to do with its diff. Its cards are the rows.
+    "match_cards.json": "cards",  # the family-only rows the same run writes; registered with it so they cannot drift
 }
 # Files the app does not read and no lane writes: kept in the repo, out of the state manifest
 # (parent 2026-12-06 00:56Z: "امسحها من state.json بس متحذفش الملفات"). They are the old generation's

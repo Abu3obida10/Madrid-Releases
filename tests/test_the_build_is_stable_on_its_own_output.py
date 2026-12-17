@@ -211,3 +211,28 @@ class TheSandboxWritesNoRepoFile(unittest.TestCase):
         after = open(target, 'rb').read() if os.path.exists(target) else None
         self.assertEqual(before, after,
                          'the sandbox build wrote the repo\'s own data/channel_input_stale.json')
+
+    def test_no_tracked_file_in_the_repo_changes_bytes(self):
+        """The general question, without a list of paths.
+
+        parent instructed, 2026-12-17: the redirect list is the defect - eleven paths written by hand, and the
+        twelfth missing until a test wrote the published file. The next path a builder starts writing will not be
+        on anybody's list either. So this asks git instead: before and after a sandbox build, is the working tree
+        the same tree? A file the build wrote shows up here whatever its name.
+        """
+        import subprocess
+
+        def tree():
+            out = subprocess.run(['git', 'status', '--porcelain', '-uall'], cwd=ROOT,
+                                 capture_output=True, text=True)
+            return sorted(line for line in out.stdout.splitlines() if line.strip())
+
+        before = tree()
+        box = Sandbox()
+        try:
+            box.run()
+        finally:
+            box.close()
+        after = tree()
+        new = [line for line in after if line not in before]
+        self.assertEqual([], new, 'a sandbox build changed the repo\'s own tree: %r' % new[:5])

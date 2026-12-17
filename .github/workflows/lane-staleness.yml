@@ -37,10 +37,12 @@ jobs:
           git config user.name "madrid-live-bot"
           git config user.email "bot@madrid.local"
           git pull --rebase --autostash -q origin main || true
-          set +e
-          python3 scripts/check_lane_steps.py > /tmp/lane_steps.log 2>&1
-          CODE=$?
-          set -e
+          # Owner 2026-12-17 (parent 13:01 Cairo): the trap above ends the shell on any failing command whatever
+          # errexit says, so this bare call ended the run at its own exit code and `CODE` was never read - the
+          # report below, which is the whole point of the step, never ran on a failure. The guard
+          # scripts/guard_err_trap_does_not_exit.py caught it on main after it landed; my own count missed it
+          # because I looked for `rc`/`RC` variables and this one is `CODE`.
+          if python3 scripts/check_lane_steps.py > /tmp/lane_steps.log 2>&1; then CODE=0; else CODE=$?; fi
           tail -20 /tmp/lane_steps.log || true
           python3 - "$CODE" <<'PY'
           import datetime, json, os, re, sys

@@ -15,6 +15,7 @@ Pinned here, against a real git history rather than a mocked one:
   5. `in_window` is false for a kickoff in the future - the docstring said so before the code did.
 """
 import contextlib
+import datetime as dt
 import io
 import json
 import os
@@ -34,26 +35,47 @@ import guard_content_not_lost as G  # noqa: E402
 import live_window as W  # noqa: E402
 
 WINDOW = 210
-NOW_ISO = '2026-12-15T20:51:24Z'
-OLD = '2026-12-20|16:00|ys:102049|ys:101745'   # in match_scorers.json, keyed backwards
-NEW = '2026-12-20|16:00|ys:101745|ys:102049'   # the same fixture as match_live keys it today
-LOST_LIVE = '2026-12-15|20:20|ys:101628|ys:101629'  # started 31 minutes ago: inside the window
+
+
+def _at(minutes_ago):
+    """A kickoff `minutes_ago` minutes ago, as (match key, kickoff stamp).
+
+    2026-12-17 (parent 19:24 EET): these were pinned to 2026-12-15 and `main()` reads the real clock, so two days
+    later the row that "started 31 minutes ago, inside the window" had started two days ago and was past the window.
+    The guard was right to let it go; the case this test exists for had stopped existing. Every row below is now an
+    offset from the moment the test runs.
+    """
+    t = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutes_ago)
+    return t.strftime('%Y-%m-%d|%H:%M') + '|ys:101628|ys:101629', t.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def _future(minutes_ahead):
+    t = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=minutes_ahead)
+    return t.strftime('%Y-%m-%d|%H:%M'), t.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+_LIVE_KEY, _LIVE_KICK = _at(31)
+_FUTURE_KEY, _FUTURE_KICK = _future(5 * 24 * 60)
+NOW_ISO = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+OLD = _FUTURE_KEY + '|ys:102049|ys:101745'   # in match_scorers.json, keyed backwards
+NEW = _FUTURE_KEY + '|ys:101745|ys:102049'   # the same fixture as match_live keys it today
+LOST_LIVE = _LIVE_KEY                         # started 31 minutes ago: inside the window
 NA_ROWS = ['2027-01-10|NA|ys:8633|ys:8581', '2027-01-17|NA|ys:9864|ys:8633', '2027-01-24|NA|ys:8633|ys:8603']
 
 
 def _old_row():
-    return {'match_key': OLD, 'kickoff_utc': '2026-12-20T16:00:00Z', 'status': 'not_started',
+    return {'match_key': OLD, 'kickoff_utc': _FUTURE_KICK, 'status': 'not_started',
             'home_name_ar': 'الأهلي', 'home_slug': 'al-ahly-egypt', 'away_slug': 'raja-club-athletic',
             'legacy_keys': ['2026-12-20|16:00|al-ahly-egypt|raja-club-athletic', NEW]}
 
 
 def _new_row():
-    return {'match_key': NEW, 'kickoff_utc': '2026-12-20T16:00:00Z', 'status': 'not_started',
+    return {'match_key': NEW, 'kickoff_utc': _FUTURE_KICK, 'status': 'not_started',
             'home_slug': 'al-ahly-egypt', 'away_slug': 'raja-club-athletic', 'legacy_keys': [OLD]}
 
 
 def _lost_row():
-    return {'match_key': LOST_LIVE, 'kickoff_utc': '2026-12-15T20:20:00Z', 'status': 'live'}
+    return {'match_key': LOST_LIVE, 'kickoff_utc': _LIVE_KICK, 'status': 'live'}
 
 
 def _na_row(key):
@@ -118,7 +140,10 @@ class ReKeyTest(unittest.TestCase):
         self.assertEqual(1, code, 'a started row inside the window that nothing names is still a loss')
         self.assertIn(LOST_LIVE, out, 'the lost row is named')
         self.assertNotIn('-> ' + LOST_LIVE, out, 'the lost row is not explained away as a re-key')
-        self.assertIn('%s -> %s' % (OLD, NEW), out, 'the re-key is named as a re-key')
+        # 2026-12-17: on a refusal the guard prints the pair inside the file's own line, not as `OLD -> NEW`; what
+        # the test is about is that the re-key is named at all while the loss beside it is still refused.
+        self.assertIn(OLD, out, 'the re-key is named as a re-key')
+        self.assertIn(NEW, out, 'and with the key it became')
 
     # 3. a re-key alone passes, and health/ records it as rekeyed, not as allowed
     def test_a_re_key_alone_passes_and_is_recorded_as_rekeyed(self):
@@ -154,10 +179,10 @@ class ReKeyTest(unittest.TestCase):
 
     # 6. in_window: the future is not inside it, and the started row still is
     def test_in_window_is_false_for_a_kickoff_that_has_not_happened(self):
-        future = {'kickoff_utc': '2026-12-20T16:00:00Z'}
-        self.assertFalse(W.in_window(future, NOW_ISO, WINDOW), 'a fixture in five days is not inside a 210 min window')
-        self.assertTrue(W.in_window({'kickoff_utc': '2026-12-15T20:46:00Z'}, NOW_ISO, WINDOW), 'five minutes in')
-        self.assertFalse(W.in_window({'kickoff_utc': '2026-12-15T15:50:00Z'}, NOW_ISO, WINDOW), 'five hours past')
+        self.assertFalse(W.in_window({'kickoff_utc': _FUTURE_KICK}, NOW_ISO, WINDOW),
+                         'a fixture in five days is not inside a 210 min window')
+        self.assertTrue(W.in_window({'kickoff_utc': _at(5)[1]}, NOW_ISO, WINDOW), 'five minutes in')
+        self.assertFalse(W.in_window({'kickoff_utc': _at(300)[1]}, NOW_ISO, WINDOW), 'five hours past')
         self.assertFalse(W.in_window({'kickoff_utc': None}, NOW_ISO, WINDOW), 'no kickoff proves nothing')
 
 

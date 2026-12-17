@@ -9,6 +9,7 @@ The other half is the sentence the gate printed about a metric with no baseline 
 re-baselines", and nothing re-baselines on green. The baseline moves only when someone dispatches the gate with
 `rebaseline: true`, so the date in the message is read from the baseline file itself.
 """
+import datetime as dt
 import json
 import os
 import shutil
@@ -19,6 +20,12 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts', 'feed_gate'))
 import validate_feeds as V  # noqa: E402
+
+
+# 2026-12-17 (parent 16:41 EET): this was one 2026-12-08 stamp written out four times. The test writes a baseline
+# and reads the same value back, so the day carries no meaning - it only has to be a stamp in the shape the guard
+# writes. It is the moment of the run now, so the file is not a fixture that describes last week.
+ACCEPTED_AT = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def result(metrics, records=10):
@@ -82,11 +89,11 @@ class TheDateInTheMessage(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, True)
         path = os.path.join(root, 'baseline.json')
         with open(path, 'w', encoding='utf8') as fh:
-            json.dump({"schema": 1, "accepted_at": "2026-12-08T10:59:43Z", "files": {}}, fh)
+            json.dump({"schema": 1, "accepted_at": ACCEPTED_AT, "files": {}}, fh)
         before = V.BASELINE_PATH
         try:
             V.BASELINE_PATH = path
-            self.assertEqual(V.baseline_accepted_at(), "2026-12-08T10:59:43Z")
+            self.assertEqual(V.baseline_accepted_at(), ACCEPTED_AT)
         finally:
             V.BASELINE_PATH = before
 
@@ -139,7 +146,7 @@ class TheRatchetWrite(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         self.path = os.path.join(self.dir, "baseline.json")
-        self.doc = {"accepted_at": "2026-12-08T10:59:43Z", "accepted_commit": "ccd658c526",
+        self.doc = {"accepted_at": ACCEPTED_AT, "accepted_commit": "ccd658c526",
                     "files": {"match_scorers.json": {"metrics": {
                         "final_score_missing": {"count": 30, "ratio": 0.0761},
                         "scorers_awaiting_parse": {"count": 8, "ratio": 0.0203}}}}}
@@ -155,7 +162,7 @@ class TheRatchetWrite(unittest.TestCase):
         on_disk = json.load(open(self.path))
         self.assertEqual(on_disk["files"]["match_scorers.json"]["metrics"]["final_score_missing"]["count"], 1)
         self.assertRegex(on_disk["ratcheted_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-        self.assertEqual(on_disk["accepted_at"], "2026-12-08T10:59:43Z")
+        self.assertEqual(on_disk["accepted_at"], ACCEPTED_AT)
         self.assertEqual(on_disk["accepted_commit"], "ccd658c526")
 
     def test_the_stamp_is_the_clock_and_not_the_health_document(self):

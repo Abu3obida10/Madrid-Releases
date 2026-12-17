@@ -17,7 +17,15 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import live_lane_guard as G  # noqa: E402
 import live_from_lane as L  # noqa: E402
 
-NOW = dt.datetime(2026, 12, 8, 15, 30, tzinfo=dt.timezone.utc)
+# 2026-12-17 (parent 16:41 EET): NOW and the kickoffs were pinned to 2026-12-08. The relations between them are the
+# test; the day they name is not, and a fixture that only ever describes one afternoon cannot notice a rule that
+# breaks today. NOW is the moment the test runs, and every kickoff below is an offset from it.
+NOW = dt.datetime.now(dt.timezone.utc).replace(second=0, microsecond=0)
+
+
+def _at(minutes):
+    """A kickoff `minutes` away from NOW, in the stamp the guard reads."""
+    return (NOW + dt.timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def _root(rows):
@@ -33,20 +41,20 @@ def _row(key, kickoff, status=None):
 
 class InPlayByKickoff(unittest.TestCase):
     def test_a_statusless_row_that_kicked_off_thirty_minutes_ago_is_in_play(self):
-        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T15:00:00Z')]), NOW), ['a'])
+        self.assertEqual(G.in_play(_root([_row('a', _at(-30))]), NOW), ['a'])
 
     def test_a_row_kicking_off_within_two_hours_is_in_play(self):
-        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T16:00:00Z', 'not_started')]), NOW), ['a'])
+        self.assertEqual(G.in_play(_root([_row('a', _at(30), 'not_started')]), NOW), ['a'])
 
     def test_a_row_kicking_off_three_hours_ahead_is_not_in_play(self):
-        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T18:30:00Z', 'not_started')]), NOW), [])
+        self.assertEqual(G.in_play(_root([_row('a', _at(180), 'not_started')]), NOW), [])
 
     def test_a_row_recorded_as_over_is_not_in_play(self):
-        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T15:00:00Z', 'finished'),
-                                          _row('b', '2026-12-08T15:00:00Z', 'postponed')]), NOW), [])
+        self.assertEqual(G.in_play(_root([_row('a', _at(-30), 'finished'),
+                                          _row('b', _at(-30), 'postponed')]), NOW), [])
 
     def test_a_row_past_the_play_window_is_not_in_play(self):
-        self.assertEqual(G.in_play(_root([_row('a', '2026-12-08T11:00:00Z', 'not_started')]), NOW), [])
+        self.assertEqual(G.in_play(_root([_row('a', _at(-270), 'not_started')]), NOW), [])
 
     def test_a_row_without_a_readable_kickoff_is_not_guessed_at(self):
         self.assertEqual(G.in_play(_root([_row('a', None), _row('b', 'garbage')]), NOW), [])

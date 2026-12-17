@@ -8,6 +8,7 @@ U17 World Cup - were published with rows last read on 2026-12-05 under an `updat
 The three things this pins: the script's paths are the checkout's, a file written inside the age limit is skipped
 without a fetch, and a build that would drop a competition refuses instead of shrinking the file.
 """
+import datetime as dt
 import json
 import os
 import shutil
@@ -23,7 +24,11 @@ ROOT = os.path.dirname(HERE)
 SCRIPT = os.path.join(ROOT, 'scripts', 'build_league_scorers.py')
 
 
-def a_root(tmp, updated='2026-12-01T00:00:00Z'):
+def _stamp(hours_ago=0):
+    return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours_ago)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def a_root(tmp, updated=None):
     """A checkout-shaped directory: the two committed maps and a published file with a stamp we choose."""
     os.makedirs(os.path.join(tmp, 'data'), exist_ok=True)
     for name in ('league_map2.json', 'league_names_ar.json'):
@@ -31,7 +36,7 @@ def a_root(tmp, updated='2026-12-01T00:00:00Z'):
         # the worker must serve, and these are inputs nothing serves.
         shutil.copy(os.path.join(ROOT, 'data', name), os.path.join(tmp, 'data', name))
     doc = json.load(open(os.path.join(ROOT, 'league_scorers.json'), encoding='utf-8'))
-    doc['updated'] = updated
+    doc['updated'] = updated if updated is not None else _stamp()
     with open(os.path.join(tmp, 'league_scorers.json'), 'w', encoding='utf-8') as fh:
         json.dump(doc, fh, ensure_ascii=False)
     return doc
@@ -63,7 +68,7 @@ class TheScorerListWriterRunsInTheCheckout(unittest.TestCase):
 
     def test_an_old_file_does_not_skip(self):
         with tempfile.TemporaryDirectory() as tmp:
-            a_root(tmp, updated='2026-12-01T00:00:00Z')
+            a_root(tmp, updated=_stamp(400))
             source = open(SCRIPT, encoding='utf-8').read()
             # the skip is the only thing between the read and the fetch; prove it is not taken for an old stamp
             self.assertIn('LS_MAX_AGE_MINUTES', source)

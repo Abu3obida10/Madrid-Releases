@@ -1882,6 +1882,38 @@ def published_doc(mk):
         return None
 
 
+def carry_state_blocks(doc, prior):
+    """The blocks this builder does not own come back from the published copy, unchanged.
+
+    Owner 2026-12-17 (parent 09:44 Cairo): `refresh-match-details` #642 built three documents that no longer
+    carried a block the published copy still had - `goals_stale_dropped` on one, `stopped` on two - and
+    `guard_content_not_lost.py` refused the push, correctly, because a key left the file with nothing saying it
+    went. The fix is not a `removed:` line: a declaration that covers a removal is what the guard exists to
+    refuse. It is that a lane rebuilding a file it does not wholly own returns the fields it does not write as it
+    found them.
+
+    `stopped` and `goals_stale_dropped` are the two blocks in this tree that another writer puts on a row and
+    this build re-decides: `stopped` says the row is held on the last published version because a field the
+    previous build published has no value in this one, and `goals_stale_dropped` records the two numbers a goal
+    list was dropped for. Neither is a value this build computes about the fixture; both are the row's own
+    account of why something is missing, and a build that has nothing to say about them must not delete them.
+
+    Returns the keys carried, so a caller can count them. A block this build did write, even differently, is
+    left exactly as this build wrote it: only an absent block comes back.
+    """
+    carried = []
+    if not isinstance(prior, dict) or not isinstance(doc, dict):
+        return carried
+    for key in ('stopped', 'goals_stale_dropped'):
+        if key in doc:
+            continue
+        if key not in prior:
+            continue
+        doc[key] = prior[key]
+        carried.append(key)
+    return carried
+
+
 def field_values(doc):
     """Every value an entry publishes, by dotted field name, at any depth.
 
@@ -12204,6 +12236,7 @@ def main():
         # means "the data changed" and this means "this file was written", and mixing the two is how a stale file
         # comes to look fresh. A doc this cycle built is written now, so its stamp is now.
         _stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+        _carried_state = {'docs': 0}
         _wrote = set()
         _banned_refs = _banned_docs = 0
         _dropped_docs = []
@@ -12340,6 +12373,12 @@ def main():
             if _moved:
                 _banned_refs += len(_moved)
                 _banned_docs += 1
+            # The blocks this build does not own, back as the published copy has them (owner 2026-12-17).
+            _carried_blocks = carry_state_blocks(doc, _prior_doc)
+            if _carried_blocks:
+                _carried_state['docs'] += 1
+                for _cb in _carried_blocks:
+                    _carried_state[_cb] = _carried_state.get(_cb, 0) + 1
             _wrote.add(_name)
             with open(os.path.join(out, _name), 'w', encoding='utf-8') as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)

@@ -282,10 +282,10 @@ jobs:
               fi
             fi
             if [ "$SKIP_BUILD" = "1" ]; then
-              set +e
-              python3 scripts/restore_built_centre.py --from "$OURS"
-              _rc=$?
-              set -e
+              # Owner 2026-12-17 (parent 11:05 Cairo): the ERR trap fires whatever errexit says, so this bare
+              # command ended the run before `_rc` could be read, and the skip-build recovery below - the whole
+              # reason this branch exists - never ran on a refusal.
+              if python3 scripts/restore_built_centre.py --from "$OURS"; then _rc=0; else _rc=$?; fi
               if [ "$_rc" = "3" ]; then
                 echo "CENTRE LANE: the new tip already publishes a newer centre; nothing to push"
                 exit 0

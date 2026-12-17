@@ -199,10 +199,11 @@ jobs:
           # cycles after the step went in, and no file could say whether the resolver had failed or proved nothing.
           # The code is kept and written down instead: the lane continues, and data/resolver_last_run.json carries
           # exit_code, the log tail and the stamp the fixes file ended on.
-          set +e
-          python3 scripts/resolve_fotmob_ids.py --write --followed-first --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 > /tmp/resolver.log 2>&1
-          RESOLVER_RC=$?
-          set -e
+          # Owner 2026-12-17 (parent 11:05 Cairo): the comment above says `set +e` does not disarm `trap ... ERR`,
+          # and the fix for it was applied to the team-results call below - and left this line bare. Measured on
+          # the 62 workflows on main: this was one of 7 sites in 5 files still carrying the shape. The same fix the
+          # file already documents, applied to the line it skipped.
+          if python3 scripts/resolve_fotmob_ids.py --write --followed-first --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 > /tmp/resolver.log 2>&1; then RESOLVER_RC=0; else RESOLVER_RC=$?; fi
           python3 scripts/record_resolver_run.py --exit-code "$RESOLVER_RC" --log /tmp/resolver.log
           # 2026-12-11 (parent 06:31): the centre starts at 2026-11-29, so a club whose fixture is in the first
           # week of the window has at most three finished matches behind it and `form` can never reach five. The

@@ -233,6 +233,12 @@ jobs:
         scripts/no_generated_name_guard.py
         scripts/stats_guard.py
         scripts/guard_regressions.py
+        # 2026-12-17 (parent 11:05 Cairo): a guard on the SHAPE, not on the file. `set +e` does not disarm
+        # `trap ... ERR`, so a bare command inside a `set +e` block ends the run at its own exit code and the line
+        # that reads `$?` never runs. Measured on main: 32 workflows carry an exiting ERR trap, 10 carry `set +e`,
+        # and 7 sites in 5 files carried both. refresh-match-details documented the rule on 2026-12-12, fixed one
+        # call with it and left another bare - which is why this is a scan and not a note.
+        scripts/guard_err_trap_does_not_exit.py
         # 2026-12-10: a generated file written without the record its generator writes beside it. 330850df3 rewrote
         # match_channels.json with no data/scope_dropped_channels.json, and the next run's filter deleted 382 rows.
         scripts/scope_record_guard.py --minutes 45

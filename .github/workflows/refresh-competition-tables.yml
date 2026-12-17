@@ -170,9 +170,9 @@ jobs:
         env:
           LS_BUDGET: '840'
         run: |
-          set +e
-          python3 scripts/build_league_scorers.py --write
-          rc=$?
+          # Owner 2026-12-17 (parent 11:05 Cairo): `set +e` does not disarm `trap ... ERR`; this bare command took
+          # the step down at its exit code instead of warning and carrying on. The if keeps the promise above.
+          if python3 scripts/build_league_scorers.py --write; then rc=0; else rc=$?; fi
           if [ "$rc" -ne 0 ]; then
             echo "::warning::the FotMob scorer refresh refused (exit $rc); the scorers build still runs on the published file"
           fi
@@ -184,9 +184,9 @@ jobs:
         # files it did write are committed and published; the last step of the job still fails the run for it.
         if: steps.fresh.outputs.skip != '1'
         run: |
-          set +e
-          python3 scripts/build_competition_tables.py --write
-          rc=$?
+          # Owner 2026-12-17 (parent 11:05 Cairo): same shape, same fix - a refused file is a warning here, not
+          # the end of the step.
+          if python3 scripts/build_competition_tables.py --write; then rc=0; else rc=$?; fi
           echo "TABLES_BUILD_RC=$rc" >> "$GITHUB_ENV"
           if [ "$rc" -ne 0 ]; then
             echo "::warning::the tables build refused at least one file (exit $rc); the files it did write are still published"
@@ -200,9 +200,8 @@ jobs:
       - name: Dedup the standings into one key per competition
         if: steps.fresh.outputs.skip != '1'
         run: |
-          set +e
-          python3 scripts/build_competition_standings_dedup.py --write
-          rc=$?
+          # Owner 2026-12-17 (parent 11:05 Cairo): same shape, same fix.
+          if python3 scripts/build_competition_standings_dedup.py --write; then rc=0; else rc=$?; fi
           echo "DEDUP_RC=$rc" >> "$GITHUB_ENV"
           if [ "$rc" -ne 0 ]; then
             echo "::warning::the dedup build failed (exit $rc); the standings published, competition_standings_dedup.json did not"

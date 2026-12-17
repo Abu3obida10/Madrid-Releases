@@ -969,6 +969,38 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
 
+      - name: the settings survive one file
+        id: prefs
+        # 684: the five settings files became one (performance lane). The migration test was
+        # written and reviewed by the lane, never executed - it has no Gradle and no SDK - so
+        # this step is the first place it runs. SettingsDumpTest draws the settings page and
+        # prints every string on it, which is how the four values (theme, font, feed source,
+        # prayer place) are compared with what they were before the patch. Gating.
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*PrefsMigrationTest*' --tests '*SettingsDumpTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/prefs.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the settings survive one file"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "PrefsMigrationTest|SettingsDumpTest|SETTINGS_TEXT|HARNESS screenshot|FAILED|AssertionError|No tests found|^e: " /tmp/prefs.log | head -60 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
       - name: the match detail frames
         id: matchframes
         # Reported, never gating, like the other frame steps.

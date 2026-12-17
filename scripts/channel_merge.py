@@ -1091,6 +1091,154 @@ def fill_singles_from_broadcasts(rows):
     return filled
 
 
+# 2026-12-17 (parent 17:03 EET): two facts the file was publishing wrong, measured on the served
+# match_channels.json at 04:48:39Z and on a real build of this lane at 15:05:11Z:
+#   * 339 rows carried a television channel in `channel` and nothing in `channel_ar`, the field the centre reads,
+#     so the screen showed a fixture with no channel while the file named one.
+#   * the live match ys:582739 (الرياض × الاتحاد) had `channel` = «تطبيق ثمانية» (kind app) while the same row's
+#     broadcasts carried «Thmanyah 1» (kind tv, scope arabic): the primary picked the app, so the television
+#     channel the row already knew never reached the card.
+# The registry carries no sport field, so "a sports channel" is decided by name - parent 2026-12-17: «لو السجل مالوش
+# تصنيف رياضي، استثنيهم بالاسم وقولّي». Only the general-entertainment channels seen on these rows are named here.
+NOT_A_SPORTS_CHANNEL = {norm('MBC Action'), norm('إم بي سي أكشن')}
+
+# A name that says it is an application is not a channel name, whatever the registry's `kind` says about it:
+# «Thmanyah App منصة ثمانية» reaches the file as `discovered` and would have been written into `channel_ar` as if it
+# were a television channel. Parent 2026-12-17: «(ج) نسخ `channel` في `channel_ar` ممنوع» - an app copied there is the
+# same mistake, so the word itself is the test.
+PLATFORM_WORDS = ('app', 'تطبيق', 'منصة')
+
+# The kinds that mean "a television channel": the registry's and the row's own vocabulary, the same words the file
+# publishes in `channel_kind`.
+TELEVISION_KINDS = ('tv', 'both', 'terrestrial', 'discovered')
+
+# The two names the file spells with the English and the Arabic glued together and the number on the wrong side.
+# Parent 2026-12-17: «الرقم مكتوب صريح في الاسم، فمش تخمين» - so the mapping is written out, not inferred.
+NAME_ALIAS = {
+    norm('Dubai Sports 2 دبي الرياضية'): 'دبي الرياضية 2',
+    norm('Dubai Sports دبي الرياضية 1'): 'دبي الرياضية 1',
+}
+
+
+def registry_kinds():
+    """The registry's kind for every name it knows, folded the way the file folds a name."""
+    out = {}
+    for c in registry_channels():
+        k = str(c.get('kind') or '').strip()
+        if not k:
+            continue
+        for n in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+            if n:
+                out.setdefault(norm(n), k)
+    return out
+
+
+def _name_candidates(name):
+    """The spellings tried for one name, and never by substring.
+
+    The file writes some names with a `|` separator, some with the number written as a word, some with a quality
+    suffix, and one with «Sport» where the registry writes «SPORTS». Each is an exact spelling of the same name,
+    so each is tried as itself: the name, the plural of «sport», and the name without a trailing HD/UHD/FHD/SD.
+    """
+    raw = str(name or '').strip()
+    if not raw:
+        return []
+    first = NAME_ALIAS.get(norm(raw), raw)
+    out = [first,
+           re.sub(r'\bsport\b', 'sports', first, flags=re.I),
+           re.sub(r'\s*\b(?:UHD|FHD|HD|SD)\b\s*$', '', first, flags=re.I)]
+    return [x for x in out if x]
+
+
+def looks_like_a_platform(name):
+    """The name says it is an application rather than a channel."""
+    folded = norm(name)
+    return any(w in folded for w in PLATFORM_WORDS)
+
+
+def registry_kind(name, kinds):
+    """The registry's kind for a name as the file spells it, or '' when the registry does not resolve it."""
+    for cand in _name_candidates(name):
+        k = kinds.get(norm(cand))
+        if k:
+            return k
+    return ''
+
+
+def prefer_an_arabic_television_channel_over_an_app(rows, kinds):
+    """A row whose primary is an app while it carries an Arabic television channel: the channel takes the field.
+
+    Parent 2026-12-17: «قاعدة التطبيق + tv عربي → الأساسي التلفزيون، موافق، بشرط: تطبّق بس لما القناة التلفزيون تكون
+    قناة رياضية حسب السجل». The registry has no sport field, so a channel that is not a sports channel is excluded
+    by name (NOT_A_SPORTS_CHANNEL) and named in the print. The app is not lost: it stays in `broadcasts`, which is
+    what the card reads for the platform line, and the value it held is kept in `channel_previous`.
+
+    Returns the rows it moved.
+    """
+    moved = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        cur = str(r.get('channel') or '').strip()
+        if not cur or registry_kind(cur, kinds) != 'app':
+            continue
+        pick = None
+        for b in (r.get('broadcasts') or []):
+            if not isinstance(b, dict):
+                continue
+            nm = str(b.get('channel') or '').strip()
+            if not nm or str(b.get('channel_kind') or '').strip() != 'tv':
+                continue
+            if str(b.get('broadcast_scope') or '').strip() != 'arabic':
+                continue
+            if norm(nm) in NOT_A_SPORTS_CHANNEL:
+                continue
+            pick = b
+            break
+        if pick is None:
+            continue
+        r['channel_previous'] = cur
+        r['channel'] = pick['channel']
+        r['channel_kind_previous'] = r.get('channel_kind')
+        r['channel_kind'] = 'tv'
+        if str(pick.get('channel_id') or '').strip():
+            r['channel_id'] = pick['channel_id']
+        if not str(r.get('channel_ar') or '').strip():
+            r['channel_ar'] = pick['channel']
+        moved.append({'match_key': r.get('match_key'), 'was': cur, 'now': pick['channel']})
+    return moved
+
+
+def fill_channel_ar_from_a_television_channel(rows, kinds):
+    """`channel_ar` is the field the centre reads; a television channel in `channel` belongs there too.
+
+    Parent 2026-12-17: the 339 rows the registry calls `tv` take `channel_ar` from `channel`, and the apps do not -
+    «الـ74 اللي kind: app ميتنسخش، الحالة channel_is_platform والشاشة تقول لسه معلنتش». So this fills a television
+    channel and leaves an app alone: an empty `channel_ar` on an app row is the file saying the carrier is a
+    platform, which is a state, not a gap.
+
+    Returns the rows it filled.
+    """
+    filled = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if str(r.get('channel_ar') or '').strip():
+            continue
+        cur = str(r.get('channel') or '').strip()
+        if not cur:
+            continue
+        rk = registry_kind(cur, kinds)
+        row_kind = str(r.get('channel_kind') or '').strip()
+        if rk == 'app' or row_kind == 'app' or looks_like_a_platform(cur):
+            continue
+        if rk not in TELEVISION_KINDS and row_kind not in TELEVISION_KINDS:
+            continue
+        r['channel_ar'] = cur
+        filled.append({'match_key': r.get('match_key'), 'channel': cur})
+    return filled
+
+
 def read_early_page_read(rows):
     """The channel the fixture's own page printed, read early - written into the file that carries channels.
 
@@ -2836,7 +2984,24 @@ def main():
     # reaches the field the card reads instead of only the list.
     singles_filled = fill_singles_from_broadcasts(rows)
     print('primary value from broadcasts: %d row(s) carried a channel in broadcasts and none in the single '
-          'fields' % singles_filled)    # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
+          'fields' % singles_filled)
+    # 2026-12-17 (parent 17:03 EET): the app may not outrank an Arabic television channel the same row carries,
+    # and a television channel in `channel` belongs in `channel_ar`, the field the centre reads. Both run after the
+    # broadcasts are final, on every row the file publishes (hidden rows included - the counters are measured over
+    # the whole file), and before the guards, so the guards judge the file that is published.
+    _kinds = registry_kinds()
+    _published = rows + hidden_rows
+    _moved = prefer_an_arabic_television_channel_over_an_app(_published, _kinds)
+    print('primary channel moved from an app to the Arabic television channel: %d row(s)%s'
+          % (len(_moved), '' if not _moved else ' | ' + ', '.join(
+              '%s: %s -> %s' % (x['match_key'], x['was'], x['now']) for x in _moved[:5])))
+    _ar_filled = fill_channel_ar_from_a_television_channel(_published, _kinds)
+    print('channel_ar filled from a television channel carried in `channel`: %d row(s) | %d app row(s) left empty '
+          'on purpose'
+          % (len(_ar_filled), sum(1 for r in _published if not str(r.get('channel_ar') or '').strip()
+                                  and str(r.get('channel') or '').strip()
+                                  and (registry_kind(str(r.get('channel') or ''), _kinds) == 'app'
+                                       or looks_like_a_platform(str(r.get('channel') or ''))))))    # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     file_rows = rows + hidden_rows
     # A pass that only fills runs on every row in the published file; a pass that can merge or delete runs on `rows`

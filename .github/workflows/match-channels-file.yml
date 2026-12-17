@@ -13,6 +13,11 @@ name: match-channels-file
 # its Channels step - 20.8 in forward_walk.py, the rest in the page fetch - and match_channels.json stood at
 # 15:53:37Z while the cadence is 30 minutes. That lane keeps the walk and the 12-page budget; this one skips the
 # walk and reads 3 pages, which is what fits inside a five-minute publish.
+# parent instructed, 2026-12-17: this lane stages `match_channels.json` and puts every other path back from HEAD
+# before the commit, so that is what it declares. `scripts/a_lane_pushes_only_what_it_owns.py` refuses a commit that
+# carries anything else - the list is here, not in the script.
+owned_paths:
+  - match_channels.json
 on:
   workflow_dispatch:
   schedule:

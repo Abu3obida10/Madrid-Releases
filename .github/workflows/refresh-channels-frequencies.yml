@@ -6,6 +6,12 @@ name: refresh-channels-frequencies
 # its own: it calls the builder and commits what the builder produced.
 # Safe to lose: a failure or a lost push is a stale registry, not a broken one, so the run retries on a fresh
 # tree and the next hour runs again regardless.
+# parent instructed, 2026-12-17: the lane declares the files its push carries, and
+# `scripts/a_lane_pushes_only_what_it_owns.py` refuses a commit that changes anything else. The declaration lives
+# here, beside the lane, because a list inside the script would be a second copy of the truth.
+owned_paths:
+  - channels_frequencies.json
+  - pipeline/kingofsat_channels.json
 on:
   schedule:
     - cron: '23 * * * *'

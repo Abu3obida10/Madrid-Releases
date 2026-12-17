@@ -248,7 +248,15 @@ jobs:
           # was never published. A lane publishes what it builds; what it does not build comes back from HEAD and
           # stays out of the commit. A path that must be published by more than one lane has one writer in the
           # repo and the others read it.
-          SHARED='channel_merge_log.json channel_ys_layer.json data/channel_input_stale.json
+          # 2026-12-17 (parent 19:42 EET): channel_merge_log.json is NOT in this list any more, and it is
+          # staged by name below. It was here because more than one lane wrote it, and the effect was that the
+          # one lane that publishes match_channels.json threw away the log that describes it: the restamp above
+          # writes describes_sha256 for the file this run commits, `git checkout --` put the previous cycle's log
+          # back, and the commit staged only the two files below. Measured on origin/main: log describes
+          # fc5e832a... at describes_updated_at 17:38:15Z against a served file of e1b97e10... at 18:09:47Z -
+          # the served file had moved twice and no commit recorded either move. The owner's rule: a log that
+          # describes the file ships in the same commit as that file, and the writer records the move.
+          SHARED='channel_ys_layer.json data/channel_input_stale.json
             data/lane_steps/apply_kickoff_contract.json data/lane_steps/build_broadcasts.json
             data/lane_steps/channel_merge.json data/lane_steps/channels_side_order.json
             data/lane_steps/merge_channel_fill.json data/lane_steps/merge_log_last_writer.json
@@ -270,7 +278,7 @@ jobs:
           # (derive_match_satellite.py:1398, called from refresh_channels.py:920, workflow line 165) and the app
           # reads it (archived_files.py:91). Checking it out threw away this lane's own output every cycle - the
           # same shape as the scorers lane that was broken by it. It ships with the file it describes.
-          git add -- match_channels.json match_satellite_verified.json
+          git add -- match_channels.json match_satellite_verified.json channel_merge_log.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # 2026-12-17 (parent 11:26 Cairo): the guard that says a merge log may not ship without the file it
           # describes runs here, in the lane that publishes both. Step one of the two the owner set: report on a

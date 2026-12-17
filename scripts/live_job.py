@@ -769,7 +769,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 if fetched >= budget:
                     break
                 mid = str(m['ys_match_id'])
-                url = (only_url if (only and only_url) else None) or urls.get(mid) or pair_urls.get(ys_pair(m))
+                # a row that was read before carries the page it was read from; that is the only URL a frozen row
+                # is likely to have, and asking a listing for it is what made the frozen read yield nothing.
+                url = ((only_url if (only and only_url) else None) or urls.get(mid) or pair_urls.get(ys_pair(m))
+                       or ((rows.get(mid) or {}).get('source_url')))
                 if not url:
                     continue   # the list page did not print it: no guessed URL
                 sleep(pause)

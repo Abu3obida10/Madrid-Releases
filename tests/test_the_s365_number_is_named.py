@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""The 365 number is named for what it is, and the name is written in one place.
+
+Measured 2026-12-17 on the served files: 487 rows carried `ys_match_id` holding a 365 match number, and none of them
+was the ys id in the row's own `match_key`. These tests pin the two properties that make the new field trustworthy -
+it carries the same value, and it says where the value came from - and the one that keeps it idempotent.
+"""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import name_the_s365_id as s365  # noqa: E402
+
+
+class T(unittest.TestCase):
+    def test_the_number_is_copied_and_named(self):
+        rows = [{'match_key': '2026-12-02|18:00|ys:8560|ys:8633', 'ys_match_id': '5868239',
+                 'ys_match_id_source': 'live_ticks'}]
+        self.assertEqual(s365.stamp(rows), 1)
+        self.assertEqual(rows[0]['s365_match_id'], '5868239')
+        self.assertEqual(rows[0]['s365_match_id_source'], 'live_ticks')
+
+    def test_a_row_with_no_number_gets_no_field(self):
+        rows = [{'match_key': 'k'}]
+        self.assertEqual(s365.stamp(rows), 0)
+        self.assertNotIn('s365_match_id', rows[0])
+
+    def test_it_does_not_invent_a_source(self):
+        rows = [{'ys_match_id': '123'}]
+        s365.stamp(rows)
+        self.assertEqual(rows[0]['s365_match_id'], '123')
+        self.assertNotIn('s365_match_id_source', rows[0])
+
+    def test_a_default_source_is_recorded_when_the_row_carries_none(self):
+        rows = [{'ys_match_id': '123'}]
+        s365.stamp(rows, default_source='ysscores')
+        self.assertEqual(rows[0]['s365_match_id_source'], 'ysscores')
+
+    def test_running_twice_changes_nothing_the_second_time(self):
+        rows = [{'ys_match_id': '123', 'ys_match_id_source': 's'}]
+        self.assertEqual(s365.stamp(rows), 1)
+        self.assertEqual(s365.stamp(rows), 0)
+
+    def test_the_ys_field_is_left_in_place_for_its_readers(self):
+        rows = [{'ys_match_id': '123'}]
+        s365.stamp(rows)
+        self.assertEqual(rows[0]['ys_match_id'], '123')
+
+
+if __name__ == '__main__':
+    unittest.main()

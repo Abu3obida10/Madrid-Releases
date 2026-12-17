@@ -1596,6 +1596,13 @@ def main(argv=None):
     feed_stamp.stamp_read_clock(
         doc, max((r.get('read_at_utc') for r in doc['matches'] if r.get('read_at_utc')), default=None))
     feed_stamp.stamp_generated(doc)
+    # 2026-12-17 (parent 11:40 Cairo): the 365 match number is published as s365_match_id beside ys_match_id, with its
+    # source, so a row stops publishing a 365 number in a field named match_id. Measured on the served file: 189 rows
+    # here carried one. The ys field stays until its nineteen readers are moved.
+    import name_the_s365_id
+    _s365 = name_the_s365_id.stamp(doc['matches'])
+    if _s365:
+        print('s365_match_id: %d row(s) named' % _s365)
     with open(a.out, 'w', encoding='utf8') as f:
         _glyph = arabic_fields.normalise_arabic_letters(doc)
         print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten)'

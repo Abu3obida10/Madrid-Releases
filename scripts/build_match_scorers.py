@@ -2451,6 +2451,13 @@ def write_feed(doc, path=None):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import feed_stamp
     import match_identity
+    import name_the_s365_id
+    # 2026-12-17 (parent 11:40 Cairo): the 365 match number is published as s365_match_id beside ys_match_id, with
+    # its source. Measured on the served file: 298 rows carried a 365 number in a field named match_id. The ys field
+    # stays until the nineteen readers are moved; the name of the new one says which system the number belongs to.
+    _s365 = name_the_s365_id.stamp(doc.get('rows') or [])
+    if _s365:
+        print('s365_match_id: %d row(s) named' % _s365)
     for _row in doc.get('rows') or []:
         # one row shipped `2026-12-02|23:00|ys:10077|ys:10089` with `date = 2026-12-03`,
         # because the source answers dates in Cairo and the key is UTC. The key wins; the old value stays on the row.

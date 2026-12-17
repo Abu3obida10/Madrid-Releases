@@ -29,6 +29,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import re
 import sys
 
@@ -52,8 +53,28 @@ BRANCH = 'apk'
 import newest_build as _newest
 
 
+def _token():
+    """The token this process may use for api.github.com, or ''.
+
+    2026-12-17 (parent): every run of guards.yml answered
+        update manifest: could not read the channel: HTTP Error 403: rate limit exceeded
+        update manifest: NOT A PASS - nothing was compared, this run has no opinion on the channel
+    and the guard returned 2. An unauthenticated call from a shared runner address is 60 requests an hour for every
+    job on it, and this lane is not the only thing on that address. The token is the workflow's own `github.token`
+    (contents: read), so it adds no permission - it only stops the call being anonymous, which is the difference
+    between a verdict and an unmeasured red.
+    """
+    return (os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN') or '').strip()
+
+
 def fetch(url, timeout=90):
-    req = urllib.request.Request(quote_url(url), headers={'User-Agent': 'MadridTV-personal-app', 'Cache-Control': 'no-cache'})
+    headers = {'User-Agent': 'MadridTV-personal-app', 'Cache-Control': 'no-cache'}
+    # The token goes to the API only: raw.githubusercontent.com answers a request that carries an Authorization
+    # header for a public file with 404 on some edges, and the bytes there need no authentication.
+    tok = _token()
+    if tok and url.startswith('https://api.github.com/'):
+        headers['Authorization'] = 'Bearer ' + tok
+    req = urllib.request.Request(quote_url(url), headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
@@ -152,6 +173,8 @@ def main(argv=None):
     ap.add_argument('--local', default='', help='offline: a directory holding update.json and files.json')
     ap.add_argument('--apk', default='', help='offline: the APK file to hash instead of downloading it')
     a = ap.parse_args(argv)
+    apk_url = ''
+    apk_fetch_error = ''
     try:
         if a.local:
             with open('%s/update.json' % a.local, encoding='utf-8') as fh:
@@ -162,8 +185,20 @@ def main(argv=None):
         else:
             manifest = manifest_from_api(a.api, a.branch)
             files = listing(a.api, a.branch)
-            apk_bytes = fetch('%s/%s/%s/%s/%s' % (a.raw, REPO, a.branch, '',
-                                                  str(manifest.get('apkUrl')).rsplit('/', 1)[-1]))
+            # 2026-12-17 (parent): the bytes are read from the URL the manifest itself names, not from `--branch`.
+            # update.json on the apk branch points at `w550bn-built/arda-v0.1.445-684-...apk`, and that file is not
+            # on the apk branch - so this line asked raw.githubusercontent.com for a path that does not exist and
+            # answered 404, which arrived here as "could not read the channel" (rc=2) and read as a red. The pointer
+            # is what the app downloads, so the pointer is what this measures; a pointer that 404s is a finding
+            # below, not an unmeasured run.
+            apk_url = str(manifest.get('apkUrl') or '')
+            apk_bytes = None
+            apk_fetch_error = ''
+            if apk_url:
+                try:
+                    apk_bytes = fetch(apk_url)
+                except Exception as exc:              # noqa: BLE001 - an unreachable pointer is a verdict, not a crash
+                    apk_fetch_error = str(exc)[:160]
     except Exception as exc:                      # noqa: BLE001 - a fetch that fails is not a pass
         return V.could_not_read('update manifest', 'the channel', str(exc)[:160])
     apk_version = None
@@ -175,6 +210,10 @@ def main(argv=None):
             # turns on would be unknown, and an unknown is not agreement.
             return V.could_not_read('update manifest', "the APK's own manifest", exc)
     found = check(manifest, files, apk_bytes, apk_version)
+    if apk_fetch_error:
+        # The app's own download path, read as a verdict: a pointer to bytes nobody published is a download that
+        # 404s on the television, which is exactly the defect this file exists to stop.
+        found.append(('apk_url_unreachable', 'apkUrl %s answers %s' % (apk_url, apk_fetch_error)))
     # Parent 2026-12-13: `version_disagrees` is a decision, not a defect. update.json is held at the version the owner
     # confirmed runs on his own television, and it moves by his word only - the file is what makes the TV pull a new
     # build by itself, and there is no way back from a swap he did not watch. So the newest APK on the branch being

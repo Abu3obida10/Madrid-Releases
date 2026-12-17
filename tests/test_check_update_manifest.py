@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -161,6 +162,57 @@ class TheCommandLineFailsLoudly(unittest.TestCase):
 
     def test_a_channel_that_cannot_be_read_is_not_a_pass(self):
         self.assertEqual(U.main(['--local', '/nonexistent-directory-for-this-test']), 2)
+
+
+class TheBytesComeFromThePointerTheAppDownloads(unittest.TestCase):
+    """2026-12-17 (parent): the guard was reading the APK from `--branch` while update.json points somewhere else.
+
+    Every run of guards.yml before this answered
+        update manifest: could not read the channel: HTTP Error 403: rate limit exceeded
+    because the API call was anonymous, and behind that a second failure with the same symptom: the bytes were
+    fetched from `<raw>/<repo>/<branch>/<basename>` and update.json names `w550bn-built/arda-v0.1.445-684-....apk`,
+    which is not on the apk branch - 404, read as "could not read the channel". The app downloads the URL in the
+    manifest, so the manifest's URL is what this measures.
+    """
+
+    def _run(self, apk_result, hold_baseline=True):
+        import contextlib
+        seen = []
+
+        def fake_fetch(url, timeout=90):
+            seen.append(url)
+            if isinstance(apk_result, Exception):
+                raise apk_result
+            return apk_result
+
+        out = io.StringIO()
+        # The recorded numbers in scripts/check_update_manifest.baseline belong to the real channel, not to this
+        # fixture; these two tests judge the fetch, so the baseline is held still rather than reproduced.
+        with unittest.mock.patch.object(U, 'manifest_from_api', return_value=manifest()), \
+                unittest.mock.patch.object(U, 'listing', return_value=files()), \
+                unittest.mock.patch.object(U, 'fetch', side_effect=fake_fetch), \
+                unittest.mock.patch.object(U.guard_baseline, 'compare',
+                                           return_value=True if hold_baseline else False), \
+                contextlib.redirect_stdout(out):
+            rc = U.main([])
+        return rc, out.getvalue(), seen
+
+    def test_the_apk_is_fetched_from_the_url_the_manifest_names(self):
+        rc, out, seen = self._run(APK_BYTES)
+        self.assertEqual(seen, [manifest()['apkUrl']],
+                         'the guard asked for %r, not the URL the manifest names' % (seen,))
+        self.assertNotIn('could not read the channel', out)
+        self.assertEqual(rc, 0, out)
+
+    def test_a_pointer_that_404s_is_a_verdict_not_an_unmeasured_run(self):
+        import urllib.error
+        rc, out, _seen = self._run(urllib.error.HTTPError(manifest()['apkUrl'], 404, 'Not Found', {}, None),
+                                   hold_baseline=False)
+        self.assertIn('apk_url_unreachable', out, out)
+        self.assertNotIn('could not read the channel', out,
+                         'a pointer to bytes nobody published is a finding, not a run that measured nothing')
+        self.assertEqual(rc, 1, out)
+
 
 
 if __name__ == '__main__':

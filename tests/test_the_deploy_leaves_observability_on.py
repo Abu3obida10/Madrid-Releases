@@ -33,8 +33,9 @@ class TheDeployLeavesObservabilityOn(unittest.TestCase):
     def test_the_deploy_refuses_a_payload_that_is_not_multipart(self):
         self.assertIn('not a multipart boundary', self.text)
 
-    def test_the_stamp_is_derived_from_the_bytes_that_were_sent(self):
+    def test_the_stamp_is_written_before_the_bytes_are_sent(self):
+        """The BUILD goes into the payload before the PUT, so the served body and the committed body are one file."""
         self.assertIn('stamp_worker_build.py', self.text)
         self.assertIn('worker_meta_from_payload.py', self.text)
-        self.assertLess(self.text.index('stamp_worker_build.py'),
-                        len(self.text), 'the stamp runs inside the same deploy')
+        self.assertLess(self.text.index('stamp_worker_build.py'), self.text.index('curl -sS -X PUT'),
+                        'the stamp must run before the PUT, not after it')

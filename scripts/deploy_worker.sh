@@ -28,6 +28,11 @@ if [ -z "${TOKEN:-}" ]; then
   exit 1
 fi
 
+# The BUILD is written into the bytes BEFORE they are sent, so the payload the worker runs and the payload the repo
+# carries are the same file. Stamping after the PUT deploys one body and commits another, and the next reader has to
+# guess which of the two the build tag describes.
+python3 "$ROOT/scripts/stamp_worker_build.py" --write --payload "$PAYLOAD" "${@:2}" || exit 1
+
 BOUNDARY="$(head -1 "$PAYLOAD" | tr -d '\r' | sed 's/^--//')"
 if [ -z "$BOUNDARY" ]; then
   echo "deploy: the payload's first line is not a multipart boundary" >&2
@@ -68,6 +73,6 @@ if not obs.get('enabled'):
 print('deploy: observability on, head_sampling_rate %s' % obs.get('head_sampling_rate'))
 PY
 
-# The stamp and the meta are derived from the bytes that were just sent, never typed.
-python3 "$ROOT/scripts/stamp_worker_build.py" --write --payload "$PAYLOAD" "${@:2}" || exit 1
+# The meta describes the bytes that were sent, so it is derived from them after the PUT and never typed.
 python3 "$ROOT/scripts/worker_meta_from_payload.py" --write || exit 1
+

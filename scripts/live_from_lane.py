@@ -1384,6 +1384,56 @@ def score_corrections_by_key(refresh=False):
     return _SCORE_CORRECTIONS
 
 
+def apply_a_documented_correction(row, corr):
+    """Make a row with a documented correction say the same thing in every field. True when it changed the row.
+
+    2026-12-17 (parent 21:27 EET): three shapes, and the first patch only handled the first:
+      * the pair is wrong -> it is corrected;
+      * the pair is right and score_final says something else (the four historical rows carried 0-1, 5-2, 0-2, 2-2)
+        -> score_final is reconciled to the pair and what it said moves to score_superseded: a field named "final"
+           may not say something the screen does not show;
+      * the pair is right and score and score_final are absent altogether (امريكا x جاميكا: 4-0 with no score block)
+        -> both are written from the correction, because a row that lost the fields is not a correct row.
+    The old read time goes with it: score.as_of is the instant of the witness the correction names, not the read the
+    wrong number came from.
+    """
+    ha = (corr['home'], corr['away'])
+    changed = False
+    _old_pair = (row.get('score_home'), row.get('score_away'))
+    if _old_pair != ha:
+        row['score_home'], row['score_away'] = ha
+        changed = True
+        if _old_pair[0] is not None or _old_pair[1] is not None:
+            _old_block = row.get('score') if isinstance(row.get('score'), dict) else {}
+            row['score_superseded'] = {'home': _old_pair[0], 'away': _old_pair[1],
+                                       'source': _old_block.get('source'), 'at': _old_block.get('as_of'),
+                                       'note': 'replaced by a documented correction in data/score_corrections.json'}
+    score = dict(row['score']) if isinstance(row.get('score'), dict) else {}
+    if (score.get('home'), score.get('away')) != ha:
+        changed = True
+    score['home'], score['away'] = ha
+    if corr.get('source'):
+        score['source'] = corr['source']
+    if corr.get('read_at_utc'):
+        score['as_of'] = corr['read_at_utc']
+    score['verified_url'] = corr.get('source_url')
+    score['verified_at'] = corr.get('read_at_utc')
+    row['score'] = score
+    row['score_source'] = score.get('source')
+    row['score_verified'] = True
+    held = row.get('score_final') if isinstance(row.get('score_final'), dict) else None
+    finished = str(row.get('status') or '').strip().lower() in ('finished', 'ft', 'ended', 'aet', 'pen')
+    if (held is not None or finished) and (held is None or (held.get('home'), held.get('away')) != ha):
+        if held is not None:
+            row['score_superseded'] = {'home': held.get('home'), 'away': held.get('away'),
+                                       'source': held.get('source'), 'at': held.get('at'),
+                                       'note': 'replaced by a documented correction in data/score_corrections.json'}
+        row['score_final'] = {'home': ha[0], 'away': ha[1], 'source': score.get('source'),
+                              'at': corr.get('read_at_utc'), 'corrected_from': corr.get('source_url')}
+        changed = True
+    return changed
+
+
 def apply_lane(live, lane, now_iso, corrections=None):
     rows = live.get('rows', [])
     changed = 0
@@ -1402,24 +1452,7 @@ def apply_lane(live, lane, now_iso, corrections=None):
             _corr_unticked = _corr_all.get(str(row.get('match_key') or '')) if _corr_all else None
             if _corr_unticked:
                 _before_unticked = json.dumps(row_content(row), sort_keys=True)
-                _corr_ha = (_corr_unticked['home'], _corr_unticked['away'])
-                if (row.get('score_home'), row.get('score_away')) != _corr_ha:
-                    _old = row.get('score') if isinstance(row.get('score'), dict) else {}
-                    row['score_superseded'] = {'home': row.get('score_home'), 'away': row.get('score_away'),
-                                               'source': _old.get('source'), 'at': _old.get('as_of'),
-                                               'note': 'replaced by a documented correction in '
-                                                       'data/score_corrections.json'}
-                    row['score_home'], row['score_away'] = _corr_ha
-                    _score = dict(_old)
-                    _score.update({'home': _corr_ha[0], 'away': _corr_ha[1],
-                                   'source': _corr_unticked.get('source') or _old.get('source'),
-                                   'verified_url': _corr_unticked.get('source_url'),
-                                   'verified_at': _corr_unticked.get('read_at_utc'),
-                                   'corrected_from': _corr_unticked.get('source_url')})
-                    row['score'] = _score
-                    row['score_source'] = _score.get('source')
-                    row['score_verified'] = True
-                    row['score_correction'] = 'data/score_corrections.json decides this row; it has no tick in '
+                if apply_a_documented_correction(row, _corr_unticked):
                     if stamp_change(row, _before_unticked, now_iso):
                         changed += 1
             continue
@@ -1519,17 +1552,9 @@ def apply_lane(live, lane, now_iso, corrections=None):
         # this match, nothing here changes: the lock refuses a later read the way it always did.
         _corr = _corr_all.get(str(row.get('match_key') or '')) if _corr_all else None
         if _corr:
+            # the correction decides this row; the lock below governs every row without one
+            apply_a_documented_correction(row, _corr)
             _corr_ha = (_corr['home'], _corr['away'])
-            if _held and (_held.get('home'), _held.get('away')) != _corr_ha:
-                row['score_superseded'] = {'home': _held.get('home'), 'away': _held.get('away'),
-                                           'source': _held.get('source'), 'at': _held.get('at'),
-                                           'note': 'replaced by a documented correction in '
-                                                   'data/score_corrections.json'}
-                row['score_final'] = {'home': _corr_ha[0], 'away': _corr_ha[1],
-                                      'source': _corr.get('source') or _held.get('source'),
-                                      'at': _corr.get('read_at_utc'),
-                                      'corrected_from': _corr.get('source_url')}
-                _held = row['score_final']
             if h is not None and a is not None and (h, a) != _corr_ha:
                 row['score_final_refused'] = {'home': h, 'away': a, 'source': t.get('status_source'),
                                               'at': lane.get('generated_utc'),

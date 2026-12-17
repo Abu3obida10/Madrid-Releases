@@ -152,3 +152,36 @@ class ACorrectionAppliesToARowTheLaneHasNoTickFor(unittest.TestCase):
         r = live['rows'][0]
         self.assertEqual((r['score_home'], r['score_away']), (0, 1), 'no tick and no correction: nothing moves')
         self.assertNotIn('score_superseded', r)
+
+
+class EveryFieldOfACorrectedRowAgrees(unittest.TestCase):
+    """2026-12-17 (parent 21:27 EET): three shapes, and a row that lost a field is not a correct row."""
+
+    def _apply(self, r):
+        live = {'rows': [r]}
+        apply_lane(live, {'generated_utc': '2026-12-17T21:00:00Z', 'matches': {}}, 'N',
+                   corrections={r['match_key']: CORRECTION})
+        return live['rows'][0]
+
+    def test_the_pair_is_right_and_the_final_is_wrong(self):
+        # the four historical rows: the pair was corrected, score_final still carried the old number
+        r = self._apply(row('a', status='finished', score_home=1, score_away=0,
+                            score_final={'home': 0, 'away': 1, 'source': '365scores', 'at': 'T0'}))
+        self.assertEqual((r['score_final']['home'], r['score_final']['away']), (1, 0),
+                         'a field named final may not say what the screen does not show')
+        self.assertEqual((r['score_superseded']['home'], r['score_superseded']['away']), (0, 1),
+                         'and the old value belongs in the superseded field, not in the final one')
+
+    def test_the_pair_is_right_and_the_score_and_final_are_absent(self):
+        # امريكا x جاميكا: 4-0 in the pair, no score block and no score_final at all
+        r = self._apply(row('a', status='finished', score_home=1, score_away=0))
+        self.assertEqual((r['score']['home'], r['score']['away']), (1, 0), 'the score block is written')
+        self.assertEqual((r['score_final']['home'], r['score_final']['away']), (1, 0), 'and the final too')
+        self.assertEqual(r['score']['as_of'], CORRECTION['read_at_utc'],
+                         'as_of is the witness the correction names, not the read the wrong number came from')
+
+    def test_a_row_with_no_correction_keeps_whatever_it_had(self):
+        live = {'rows': [row('b', status='finished', score_home=2, score_away=2)]}
+        apply_lane(live, {'generated_utc': '2026-12-17T21:00:00Z', 'matches': {}}, 'N', corrections={})
+        self.assertNotIn('score_final', live['rows'][0])
+        self.assertNotIn('score', live['rows'][0])

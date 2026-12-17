@@ -30,8 +30,16 @@ NOW = '2026-12-16T20:42:27Z'
 
 class TheWindowRulesCoverTheFilesThatCarryMatches(unittest.TestCase):
 
-    def test_quarantine_is_window_scoped(self):
-        self.assertIn('quarantine.json', G.WINDOW_SCOPED)
+    def test_quarantine_is_a_record_and_not_a_screen(self):
+        """2026-12-17 (parent 19:32 EET): this asserted the opposite - that `quarantine.json` is window-scoped - and
+        the file never fitted the rule. `cleared` lists rows that left quarantine when their missing field was
+        filled, the field can be filled before kickoff, and no field in the file carries a kickoff, so nothing in it
+        can prove the age of what it holds. It is a record of a run: LOG_FILES.
+
+        The reversal is written beside the list in the guard: the moment anything serves this file to a reader, it is
+        content and it goes back to WINDOW_SCOPED."""
+        self.assertIn('quarantine.json', G.LOG_FILES)
+        self.assertNotIn('quarantine.json', G.WINDOW_SCOPED)
 
     def test_score_backfill_is_window_scoped(self):
         self.assertIn('score_backfill.json', G.WINDOW_SCOPED)
@@ -60,13 +68,17 @@ class TheGuardJudgesTheLineNotItsStamp(unittest.TestCase):
     def test_a_line_with_no_stamp_whose_key_says_a_past_time_is_gone(self):
         base = {'2026-12-16|20:00|ys:4032|ys:9783': {'match_key': '2026-12-16|20:00|ys:4032|ys:9783',
                                                       'reason': 'kickoff is in the future'}}
-        gone, still = G.window_scoped_left(list(base), base, NOW)
+        # 2026-12-17 (parent 19:24 EET): the rule is named per file now. This is the queue shape - a row waiting for
+        # its match to start leaves when it starts - so the call says so instead of relying on a default.
+        gone, still = G.window_scoped_left(list(base), base, NOW, leaves_at_kickoff=True)
         self.assertEqual(gone, list(base))
         self.assertEqual(still, [])
 
     def test_a_line_with_no_stamp_whose_key_says_a_future_time_still_refuses(self):
         base = {'2026-12-16|22:00|ys:1|ys:2': {'match_key': '2026-12-16|22:00|ys:1|ys:2'}}
-        gone, still = G.window_scoped_left(list(base), base, NOW)
+        # 2026-12-17 (parent 19:24 EET): the rule is named per file now. This is the queue shape - a row waiting for
+        # its match to start leaves when it starts - so the call says so instead of relying on a default.
+        gone, still = G.window_scoped_left(list(base), base, NOW, leaves_at_kickoff=True)
         self.assertEqual(gone, [])
         self.assertEqual(still, list(base))
 

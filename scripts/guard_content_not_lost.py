@@ -66,8 +66,11 @@ FINISHED_STATES = ('ft', 'aet', 'pen', 'finished', 'ended', 'full_time', 'after 
 # every row that left it refused the centre however old the fixture was - six rows on run 3610, three of them eleven
 # days old. It is a match-keyed list like the rest: a row may leave when its own kickoff has passed, and a row inside
 # the window still stops the push.
+# 2026-12-17 (parent 19:32 EET): `quarantine.json` was moved out of this list - see LOG_FILES below. It is not a
+# list of matches on a screen: `cleared` is a record of rows that left quarantine when their missing field was
+# filled, the field can be filled before kickoff, and no field in the file carries a kickoff.
 WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channel_ys_layer.json',
-                 'channel_listing_layer.json', 'score_backfill.json', 'quarantine.json',
+                 'channel_listing_layer.json', 'score_backfill.json',
                  # 2026-12-17 (parent): the two files the ceiling used to cover. The window is the rule here
                  # too - a row that cannot prove its fixture is over is refused even when it can be named.
                  'match_live.json', 'match_scorers.json',
@@ -80,7 +83,14 @@ WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channe
 # run did - so a key leaving it is allowed. It is not allowed SILENTLY: the key is named in the guard's own output and
 # in health/content_guard_allowed.json, because `file_moved` leaving is itself information. A guard that lets a log
 # lose a line without saying which line has stopped keeping a record and started losing one.
-LOG_FILES = ('channel_merge_log.json',)
+# 2026-12-17 (parent 19:32 EET): `quarantine.json` joined this list from WINDOW_SCOPED. It is a record of a run, not
+# content a reader is shown: `cleared` lists the rows that left quarantine because their missing field was filled, and
+# nothing in the file carries a kickoff, so no clock in it can prove the age of what it holds.
+#
+# THIS IS REVERSED THE MOMENT A READER APPEARS: if anything in the app or the worker starts serving
+# `quarantine.json`, it is content a reader is shown, and it goes back to WINDOW_SCOPED on the same day. The list is
+# right for a record and wrong for a screen, and the difference is a reader, not a judgement call.
+LOG_FILES = ('channel_merge_log.json', 'quarantine.json')
 
 # 2026-12-16 (parent 00:35 Cairo): a guard that stops the file for one row freezes every row in it. One row,
 # 2027-01-07|20:00|ys:10260|ys:10261, held three lanes tonight: the scorers, the lineups and match_satellite_verified

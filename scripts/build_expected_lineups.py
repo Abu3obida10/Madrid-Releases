@@ -629,7 +629,39 @@ def lines_from_y(side):
     # not a shape. Six players spread over 25 and 50 are two rows, and calling them one row is the lie this function
     # was written to refuse (`test_bands_that_do_not_match_the_formation_get_no_line`).
     if any(max(ys[i] for i in row) - min(ys[i] for i in row) > 5 for row in rows if row):
+        # the averages drift across a row boundary: a defender averages to 50 and a midfielder to 58, so the depth
+        # order cannot separate the rows. The side's own position words can, and they are the source's: a predicted
+        # side that says GK/DF/DF/DF/DF/DF/MF/MF/MF/FW/FW is a 5-3-2 whoever the averages belong to. Accepted only
+        # when the groups are exactly the formation's own sizes - measured on the published file of 21:32:44Z, both
+        # sides that carried positions and no line are that case (2026-12-24|18:00|ys:103017|ys:797212, home 5-3-2
+        # and away 4-4-2).
+        return lines_by_position(starters, want)
+    return lines
+
+
+def lines_by_position(starters, want):
+    """The rows a side's own GK/DF/MF/FW words describe, or None when they are not exactly the formation.
+
+    Owner 2026-12-17: a line is read from the pitch first (`lines_by_formation`), then from the depth order, and
+    last from the position words the source sent. Every one of the three is a measurement of something the row
+    carries; none of them invents a shape the row does not say.
+    """
+    groups = {code: [] for code in ('GK', 'DF', 'MF', 'FW')}
+    for i, p in enumerate(starters):
+        code = str(p.get('position') or '').upper()
+        if code not in groups:
+            return None
+        groups[code].append(i)
+    if len(groups['GK']) != 1:
         return None
+    sizes = [len(groups[c]) for c in ('DF', 'MF', 'FW') if groups[c]]
+    if sizes != list(want):
+        return None
+    lines = [None] * len(starters)
+    lines[groups['GK'][0]] = 0
+    for row_index, code in enumerate([c for c in ('DF', 'MF', 'FW') if groups[c]], start=1):
+        for i in groups[code]:
+            lines[i] = row_index
     return lines
 
 

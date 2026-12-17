@@ -197,3 +197,31 @@ class RowsThatAverageToNearlyTheSameDepth(unittest.TestCase):
         side = {'formation': '4-2-3-1', 'has_field_positions': True,
                 'starters': [{'name_ar': 'p%d' % i, 'x': 50.0, 'y': y} for i, y in enumerate(ys)]}
         self.assertIsNone(B.lines_from_y(side))
+
+
+class TheRowsTheSideItselfNames(unittest.TestCase):
+    """When the averages drift across a row boundary, the side's own GK/DF/MF/FW words still say the shape.
+
+    Owner 2026-12-17 (measured on the published file of 21:32:44Z): `2026-12-24|18:00|ys:103017|ys:797212` home is a
+    predicted 5-3-2 whose defenders average to 25 and one of them to 50, and its midfielders to 50 and 75 - the depth
+    order puts that defender with the midfielders, so the rows could not be cut. Both sides in that file carried
+    positions and no line for this reason.
+    """
+
+    def test_a_defender_who_averages_into_the_midfield_still_stands_in_defence(self):
+        ys = [0.0, 50.0, 25.0, 25.0, 25.0, 25.0, 50.0, 75.0, 50.0, 75.0, 100.0]
+        pos = ['GK', 'DF', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW']
+        side = {'formation': '5-3-2', 'has_field_positions': True,
+                'starters': [{'name_ar': 'p%d' % i, 'x': 50.0, 'y': y, 'position': p}
+                             for i, (y, p) in enumerate(zip(ys, pos))]}
+        lines = B.lines_from_y(side)
+        self.assertIsNotNone(lines)
+        self.assertEqual([1, 5, 3, 2], [lines.count(i) for i in range(4)])
+
+    def test_position_words_that_do_not_match_the_formation_get_no_line(self):
+        pos = ['GK', 'DF', 'DF', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'FW', 'FW']
+        ys = [0.0, 25.0, 25.0, 25.0, 50.0, 50.0, 50.0, 75.0, 75.0, 100.0, 100.0]
+        side = {'formation': '4-2-3-1', 'has_field_positions': True,
+                'starters': [{'name_ar': 'p%d' % i, 'x': 50.0, 'y': y, 'position': p}
+                             for i, (y, p) in enumerate(zip(ys, pos))]}
+        self.assertIsNone(B.lines_from_y(side))

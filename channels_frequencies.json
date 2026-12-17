@@ -3,7 +3,7 @@
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
-  "channels": 371,
+  "channels": 401,
   "lines": 250,
   "with_frequency": 192,
   "app_only": 8,
@@ -15,15 +15,12 @@
   "verified_in_round_rule": "true only for status confirmed/broadcaster_confirmed with two or more independent sources and no unresolved conflict",
   "counts_note": "2026-12-11: +3 channels (saudisport1/2/3) read from KingOfSat 26E on 2026-12-11, status recorded, channel_ar left null because that source carries no Arabic name. channels 77->80, lines 111->114, with_frequency 60->63; names/name_keys 178->181 counts the three added spellings. 2026-12-12: +206 discovered rows, kind=discovered and platform=unknown, from the TV guide listing; they carry no line, no source_count and no verification, so lines/with_frequency/app_only/terrestrial are unchanged by them and `discovered` is counted on its own. channels 81 -> 287. 2026-12-13: recounted against the file itself - channels 287->288, with_frequency 68->68, discovered 206->207, with_two_sources 53->72, lines 121, app_only 8, terrestrial 6. The block had drifted: one discovered row was added without the count moving, and with_two_sources was never recounted after the 2026-12-07 line work. 2026-12-15: dazn2por given its one line (Hispasat 30W-5 30.0W 12398.8 H 27500, KingOfSat pos-30W read 2026-12-15T03:01:05Z), kind discovered->tv, source_count 0->1; discovered 199->198, tv 144->145, lines 197->198, with_frequency 145->146. The line carries the owner's reservation in its sources: the directory lists `DAZN 2 HD` with no country and 30.0W serves both Portugal and Spain, so the line is the transponder and not a claim about which feed it is. 2026-12-15 (re-cut on 4ea2ca5c0 after the hourly lane reverted the first apply): +3 channels, each with the page that proves its transponder - rtldeutschland (19.2E 10832.3 H 22000 2/3, directory lists `RTL HD`), skysportnews (19.2E 12305.2 H 27500 9/10, directory lists `Sky Sport News HD Germany`) and sporttv3 (30.0W 12360.3 H 27500 3/4, directory lists `Sport TV 3 HD`). `premiersports1uk` gained the explicit alias `Premier Sports 1` with `aliases_note` saying the link is inferred from the fixtures. `Solo Calcio` (card: 13.0E 11179) is NOT added: KingOfSat lists no such channel on any position read. channels 357->360, lines 198->201, with_frequency 146->149, tv 145->148.",
   "search_names_note": "2026-12-11: search_names on 22 channel rows carries the 38 spellings the audience types (SSC, الكأس, ثمانية, beIN, MBC Action) for channels the files name differently. It is a search aid on the row, not a second id: the channel_id is still the only identity.",
-  "discovered": 167,
+  "discovered": 197,
   "both": 3,
   "tv": 190,
   "satellite": 0,
   "app": 8,
-  "counts_derived": "every number in this block is computed from `channels` when the file is written (build_kingofsat_channels.recount); a key that could not be computed was removed",
-  "names": 510,
-  "name_keys": 496,
-  "name_groups_with_more_than_one_spelling": 12
+  "counts_derived": "every number in this block is computed from `channels` when the file is written (build_kingofsat_channels.recount); a key that could not be computed was removed"
  },
  "channels": [
   {
@@ -1035,6 +1032,22 @@
    "language": null
   },
   {
+   "channel_id": "ant1",
+   "channel_ar": "ANT 1",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "appletv",
    "channel_ar": "أبل تي في",
    "kind": "app",
@@ -1975,6 +1988,22 @@
    },
    "name_key": "arenasport8srb",
    "language": null
+  },
+  {
+   "channel_id": "arenasport9hrv",
+   "channel_ar": "Arena Sport 9 HRV",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "arryadia",
@@ -6461,6 +6490,22 @@
    "name_key": "itv1"
   },
   {
+   "channel_id": "jojsport",
+   "channel_ar": "Joj Sport",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "kanal1sport",
    "channel_ar": "Kanal 1 Sport",
    "kind": "discovered",
@@ -6682,6 +6727,22 @@
    "language": null
   },
   {
+   "channel_id": "m4sport",
+   "channel_ar": "M4 Sport",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "magentasport1",
    "channel_ar": "Magenta Sport 1",
    "kind": "discovered",
@@ -6829,6 +6890,22 @@
    "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
+   "channel_id": "magentasport4",
+   "channel_ar": "Magenta Sport 4",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "magentasport4league",
    "channel_ar": "Magenta Sport 4 League",
    "kind": "tv",
@@ -6866,6 +6943,54 @@
    },
    "name_key": "magentasport4league",
    "language": null
+  },
+  {
+   "channel_id": "magentasport6",
+   "channel_ar": "Magenta Sport 6",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "magentasport8",
+   "channel_ar": "Magenta Sport 8",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "magentasport9",
+   "channel_ar": "Magenta Sport 9",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "match4",
@@ -7425,6 +7550,22 @@
    "language": null
   },
   {
+   "channel_id": "mligadecampeones13",
+   "channel_ar": "M+ Liga de Campeones 13",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "mligadecampeones2",
    "channel_ar": "M+ Liga de Campeones 2",
    "kind": "discovered",
@@ -7458,6 +7599,38 @@
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
    "name_key": "mligadecampeones3"
+  },
+  {
+   "channel_id": "mligadecampeones5",
+   "channel_ar": "M+ Liga de Campeones 5",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "mligadecampeones6",
+   "channel_ar": "M+ Liga de Campeones 6",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "movistarplus",
@@ -7575,6 +7748,22 @@
    },
    "name_key": "mvamos",
    "language": null
+  },
+  {
+   "channel_id": "mvamos2",
+   "channel_ar": "M+ Vamos 2",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "nbc",
@@ -8625,6 +8814,54 @@
    "freq_from_directory": true
   },
   {
+   "channel_id": "polsatsportextra2",
+   "channel_ar": "Polsat Sport Extra 2",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "polsatsportextra4",
+   "channel_ar": "Polsat Sport Extra 4",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "polsatsportpremium1",
+   "channel_ar": "Polsat Sport Premium 1",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "polsatsportpremium2",
    "channel_ar": "Polsat Sport Premium 2",
    "kind": "tv",
@@ -8932,6 +9169,22 @@
    },
    "name_key": "qazsport",
    "language": null
+  },
+  {
+   "channel_id": "ring",
+   "channel_ar": "Ring",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "rtb",
@@ -9425,6 +9678,22 @@
    "name_key": "skysport"
   },
   {
+   "channel_id": "skysport2",
+   "channel_ar": "Sky Sport 2",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "skysport251",
    "channel_ar": "Sky Sport 251",
    "kind": "discovered",
@@ -9443,6 +9712,70 @@
    "language": null
   },
   {
+   "channel_id": "skysport252",
+   "channel_ar": "Sky Sport 252",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "skysport253",
+   "channel_ar": "Sky Sport 253",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "skysport254",
+   "channel_ar": "Sky Sport 254",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "skysport255",
+   "channel_ar": "Sky Sport 255",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "skysport257",
    "channel_ar": "Sky Sport 257",
    "kind": "discovered",
@@ -9459,6 +9792,38 @@
    },
    "name_key": "skysport257",
    "language": null
+  },
+  {
+   "channel_id": "skysport3",
+   "channel_ar": "Sky Sport 3",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "skysport4",
+   "channel_ar": "Sky Sport 4",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "skysport6",
@@ -9522,6 +9887,54 @@
    "kind_moved_reason": "the card names this channel with a satellite position (freq_source=card)"
   },
   {
+   "channel_id": "skysportaustria1",
+   "channel_ar": "Sky Sport Austria 1",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "skysportaustria2",
+   "channel_ar": "Sky Sport Austria 2",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "skysportaustria3",
+   "channel_ar": "Sky Sport Austria 3",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
    "channel_id": "skysportaustria4",
    "channel_ar": "Sky Sport Austria 4",
    "kind": "tv",
@@ -9559,6 +9972,22 @@
    },
    "name_key": "skysportaustria4",
    "language": null
+  },
+  {
+   "channel_id": "skysportaustria5",
+   "channel_ar": "Sky Sport Austria 5",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "skysportbundesliga",
@@ -10174,6 +10603,54 @@
    },
    "name_key": "solhsports",
    "language": null
+  },
+  {
+   "channel_id": "solocalcio",
+   "channel_ar": "Solo Calcio",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "sonysportsten1",
+   "channel_ar": "Sony Sports Ten 1",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
+  },
+  {
+   "channel_id": "sonysportsten3",
+   "channel_ar": "Sony Sports Ten 3",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-17T03:06:20Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   }
   },
   {
    "channel_id": "spilertv1",
@@ -13605,7 +14082,7 @@
   "applied_at": "2026-12-14T11:44:55Z",
   "channels": []
  },
- "built_from_sha": "7ae04bd6fe7653533aeade5decfcd6c2f21e6d21",
+ "built_from_sha": "0d8fdc57d945e424bd8e1844460e816360446d44",
  "rows_added": [
   {
    "channel_id": "beinsportsxtra4",
@@ -14306,7 +14783,7 @@
   "patch_id": "arabic_names_and_duplicate_lines_20261214",
   "entries": 127
  },
- "generated_at": "2026-12-16T22:04:10Z",
+ "generated_at": "2026-12-17T03:06:20Z",
  "card_lines": {
   "skipped": "card_stale",
   "card_read_at": "2026-12-16T09:54:44.735Z",
@@ -15115,8 +15592,8 @@
    "decided_at_utc": "2026-12-16T11:03:28Z"
   }
  ],
- "updated": "2026-12-16T22:04:10Z",
- "updated_at": "2026-12-16T22:04:10Z",
- "content_updated_at": "2026-12-16T22:04:10Z",
- "generated_utc": "2026-12-16T22:04:10Z"
+ "updated": "2026-12-17T03:06:20Z",
+ "updated_at": "2026-12-17T03:06:20Z",
+ "content_updated_at": "2026-12-17T03:06:20Z",
+ "generated_utc": "2026-12-17T03:06:20Z"
 }

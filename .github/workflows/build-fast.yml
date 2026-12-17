@@ -1004,6 +1004,46 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
 
+      - name: the seven patches, drawn
+        id: sevendrawn
+        # Main 2026-12-17 09:26: 688 carries seven patches and nothing is called done without a
+        # frame. One step runs every frame test that can show one of them: the standings table,
+        # the lineups screen, the compact card clock, the island, and the waaz failure card.
+        # TilawatWall has no frame test in this tree - that is reported, not hidden.
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*TablesPagesRenderTest*' --tests '*StandingsScreenRenderTest*' \
+            --tests '*MatchesTableRenderTest*' --tests '*LineupsDumpTest*' \
+            --tests '*CompactClockSecondsTest*' --tests '*IslandHarnessTest*' \
+            --tests '*WaazFailureRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/sevendrawn.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/sevendrawn.log)
+          {
+            echo "## the seven patches, drawn"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots (5 or more expected)"
+            echo ""
+            echo '```'
+            grep -E "HARNESS screenshot|CLOCK-SECONDS|FAILED|AssertionError|No tests found|^e: " /tmp/sevendrawn.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 5 ]; then
+            echo "::error::the seven patches drew $shots frames - a patch whose frame is missing is not shown to be working"
+            exit 1
+          fi
+          exit "$code"
+
       - name: the settings survive one file
         id: prefs
         # 684: the five settings files became one (performance lane). The migration test was

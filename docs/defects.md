@@ -580,3 +580,35 @@ Two rules follow, and both have been paid for today:
     from the previous document;
   * "built at" and "read at" are two facts and need two fields. A file that carries only one of them will eventually
     claim the other.
+
+## Eight files published without a reader, or without a clock
+
+`scripts/check_generated_utc.py --enforce` · `scripts/check_every_written_file_has_a_reader.py --ratchet` —
+recorded 2026-12-17 (parent 10:45 Cairo), measured at `0226f4b06`.
+
+The guards lane printed eighteen failing guard commands at that commit. Two of them named these eight files between
+them. The date against each file is the day it entered the repo, read from `git log --diff-filter=A origin/main`.
+
+| file | in the repo since | what the guard said | decided 2026-12-17 |
+|------|------------------|---------------------|--------------------|
+| `match_h2h.json` | 2026-12-15 (`b23d5a739`) | read by the app and carries no `generated_utc`, so the screen cannot measure its age | the builder writes it: `scripts/build_match_h2h.py` stamps `generated_utc` on every build (`721c08253`) |
+| `match_goals.json` | 2026-12-15 (`b23d5a739`) | published, nothing in the worker reads it, not in the recorded baseline | accepted with a reason: the launcher reads it on the device (`f0397d6c5`) |
+| `match_cards.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `waaz.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `match_center.slim.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `health/lineups_freeze.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `health/lane_staleness.json` | 2026-12-15 (`b23d5a739`) | same | same |
+| `health/lineups_dispatch.json` | 2026-12-16 (`e7170a780`) | same | same |
+
+"No reader" here means no worker route, and that is not the same sentence as "nobody reads it". Removing these four
+app files from publishing would empty screens on the device with no cause to find, so the baseline line says which
+reader is missing rather than treating the file as dead.
+
+The count is the part worth keeping. Eight file findings came out of two guard commands; the lane had eighteen failing
+commands at the same commit, five of them red and not in the baseline at all, and one it could not measure. A count of
+failing guards and a count of findings are different numbers, and reporting the second as if it were the first
+understates the first by more than half. Report both, and name which guard produced which line.
+
+The two clocks are one rule now, and it was paid for twice in the same day: every published file carries a write stamp
+and a read stamp, under different names, never the same field. `match_h2h.json` had neither the field nor a builder
+writing one, so 446 fixtures on the screen had an age nobody could measure.

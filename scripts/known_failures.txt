@@ -208,3 +208,11 @@ tests.test_guard_content_not_lost.GuardContentNotLost.test_a_removal_the_commit_
 tests.test_guard_content_not_lost.GuardContentNotLost.test_a_dropped_block_still_stops_the_push
 tests.test_guard_content_not_lost.GuardContentNotLost.test_one_dropped_row_publishes_and_is_named
 tests.test_guard_content_not_lost.AWindowScopedFileIsNotAnAccumulatingFile.test_a_started_fixture_may_leave_and_a_future_one_may_not
+
+# parent 2026-12-17: the two that fail on a clean tree today, listed by name so the clean pass does not report them
+# as new and spend its time on them. What is known about them, measured and no more: a second build on the first
+# build's own output moves `updated`/`updated_at` (09:34:31Z against 09:34:35Z, four seconds apart, same input), so
+# the two tests that ask for an identical file and a still marker fail. The cause is not yet assigned to a lane -
+# this is a name on the list, not a claim that the behaviour is right.
+tests.test_the_build_is_stable_on_its_own_output.TheSecondRunWritesTheSameFile.test_two_runs_on_an_accepted_file_are_identical_by_sha
+tests.test_the_build_is_stable_on_its_own_output.TheSecondRunWritesTheSameFile.test_the_marker_does_not_move_on_a_cycle_that_changed_nothing

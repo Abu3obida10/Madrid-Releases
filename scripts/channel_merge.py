@@ -1730,8 +1730,16 @@ def write_commentator_state(rows, reads=None, commentator_reads=None):
         if (box.get('state') == COMMENTATOR_READ_NO_NAME and state == COMMENTATOR_READ_NO_NAME) or \
                 (box.get('state') == 'read_no_commentator_box' and state == 'unknown'):
             took_the_box += 1
-        if state == 'unknown' and carried in ('not_listed', COMMENTATOR_READ_NO_NAME, 'unknown'):
+        if state == 'unknown' and carried in ('not_listed', COMMENTATOR_READ_NO_NAME, 'unknown',
+                                              'not_published_yet'):
             state = carried
+        # Owner 2026-12-17 (parent 06:47 EET): a name on the row is the witness, and a precise state is not traded
+        # for a vague one. Measured on the 04:42Z build of match_channels.json: 6 rows went `announced` -> `unknown`
+        # with `commentator_ar` present and unchanged, and 13 went `not_published_yet` -> `unknown` - a claim of
+        # ignorance where the file already said "we have not published it yet". A name that disappears or changes
+        # still takes its state with it, and `announced` is still not inherited by a row with no name.
+        if state == 'unknown' and carried == 'announced' and not_a_placeholder(r.get('commentator_ar')):
+            state = 'announced'
         if carried == 'announced' and not not_a_placeholder(r.get('commentator_ar')):
             refused += 1
         before[carried or 'absent'] = before.get(carried or 'absent', 0) + 1

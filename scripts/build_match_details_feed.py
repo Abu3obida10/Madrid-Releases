@@ -8402,6 +8402,13 @@ NO_READ_REASONS = {
     'source_page_known_not_read':
         'the centre names a source page for this fixture, and no read of that page is in this build: the page '
         'exists, it has not been read, and that is not the same as the source publishing none',
+    # Owner 2026-12-17 (parent): a row this run did not reach is not a row with no reason. The reading phase has a
+    # budget now, and a run that stops reading at the ceiling publishes what it has - so the rows it never got to
+    # say that, in the same vocabulary the screen already reads, instead of reason_not_recorded (which says the
+    # reader failed and did not say why - a different fact).
+    'not_read_this_cycle':
+        'this build did not read this fixture: the reading phase reached its time budget first, and the next cycle '
+        'reads it - nothing about the fixture itself is known to have failed',
 }
 
 
@@ -8613,7 +8620,12 @@ def unread_followed_row(rec, comp, fg=None, centre_updated_at=None):
     _channel = channel_block(rec, centre_updated_at)
     if _channel:
         doc['channel'] = _channel
-    code = unread_reason_code(fg, rec) or 'reason_not_recorded'
+    code = unread_reason_code(fg, rec)
+    if code is None:
+        # a row with no code is one this build did not read. When the reading phase spent its budget, that is
+        # the reason and it is written; otherwise the older reason_not_recorded stays, because a read that
+        # failed without a record is a different fact from a read that never started.
+        code = 'not_read_this_cycle' if os.environ.get('MR_READ_BUDGET_SPENT') == '1' else 'reason_not_recorded'
     _carry_the_centres_kickoff_statement(rec, doc)
     why = NO_READ_REASONS[code]
     doc['no_read_reason_code'] = code

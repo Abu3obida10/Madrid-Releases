@@ -581,13 +581,15 @@ Two rules follow, and both have been paid for today:
   * "built at" and "read at" are two facts and need two fields. A file that carries only one of them will eventually
     claim the other.
 
-## Eight files published without a reader, or without a clock
+## Eleven files published without a reader, or without a clock
 
 `scripts/check_generated_utc.py --enforce` · `scripts/check_every_written_file_has_a_reader.py --ratchet` —
 recorded 2026-12-17 (parent 10:45 Cairo), measured at `0226f4b06`.
 
-The guards lane printed eighteen failing guard commands at that commit. Two of them named these eight files between
-them. The date against each file is the day it entered the repo, read from `git log --diff-filter=A origin/main`.
+Two guards named them. `check_every_written_file_has_a_reader.py --ratchet` reported 33 orphans there: 28 already
+accepted, 9 new. `check_generated_utc.py --enforce` reported 2 of 17 app files with no stamp. Eleven findings, and the
+first report of this named eight of them; the three it missed are the last three rows, and they are still undecided.
+The date against each file is the day it entered the repo, read from `git log --diff-filter=A origin/main`.
 
 | file | in the repo since | what the guard said | decided 2026-12-17 |
 |------|------------------|---------------------|--------------------|
@@ -599,15 +601,19 @@ them. The date against each file is the day it entered the repo, read from `git 
 | `health/lineups_freeze.json` | 2026-12-15 (`b23d5a739`) | same | same |
 | `health/lane_staleness.json` | 2026-12-15 (`b23d5a739`) | same | same |
 | `health/lineups_dispatch.json` | 2026-12-16 (`e7170a780`) | same | same |
+| `player_names_ar.json` | 2026-12-15 (`b23d5a739`) | read by the app and carries no `generated_utc`; `scripts/build_player_names_ar.py` writes no clock at all | undecided. It is on the app list in `data/app_readers.json`, written by hand, and no Kotlin in the tree names the file; the entry needs checking before either a stamp or a removal |
+| `health/centre_build_outcome.json` | 2026-12-15 (`a66f70652`) | published, nothing reads it, not in the baseline | undecided. Written by `scripts/the_centre_says_what_it_did.py` in `refresh-centre.yml` |
+| `health/channels_platform_lost.json` | 2026-12-16 (`7d6202fda`) | same | undecided. Written by `scripts/channel_merge.py` |
 
 "No reader" here means no worker route, and that is not the same sentence as "nobody reads it". Removing these four
 app files from publishing would empty screens on the device with no cause to find, so the baseline line says which
 reader is missing rather than treating the file as dead.
 
-The count is the part worth keeping. Eight file findings came out of two guard commands; the lane had eighteen failing
-commands at the same commit, five of them red and not in the baseline at all, and one it could not measure. A count of
-failing guards and a count of findings are different numbers, and reporting the second as if it were the first
-understates the first by more than half. Report both, and name which guard produced which line.
+The count is the part worth keeping. Eleven file findings came out of two guard commands; the lane had eighteen
+failing commands at the same commit, twelve already red in its own baseline, five red and not recorded there at all,
+and one it could not measure. A count of failing guards, a count of findings, and a count of findings already forgiven
+are three different numbers. Reporting one as another is how a report gets read as better than the state it describes.
+Report all three, and name which guard produced which line.
 
 The two clocks are one rule now, and it was paid for twice in the same day: every published file carries a write stamp
 and a read stamp, under different names, never the same field. `match_h2h.json` had neither the field nor a builder

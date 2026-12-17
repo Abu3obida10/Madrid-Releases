@@ -120,10 +120,18 @@ class TheGateIsOneNumber(unittest.TestCase):
         for key in ('lane_blocked', 'open'):
             lb = r[key]
             self.assertTrue(lb['known'])
-            self.assertFalse(lb['blocked'], 'a disabled gate never reports blocked')
-            self.assertTrue(lb['disabled'], 'the gate is disabled, and the document says so')
-            self.assertTrue(str(lb.get('disabled_reason') or '').strip(),
-                            'a disabled gate names why: %r' % (lb.get('disabled_reason'),))
+            # Owner 2026-12-17 (parent): the VALUE of `disabled` is a state the worker reads, not a decision this
+            # repo pins. Today it is `egress_challenged`; it moves when the egress does, and a test that pins it
+            # breaks on the day the gate opens - which is the day nobody wants a red to explain. What is held is the
+            # shape: a gate that says it is disabled names why, and the two fields never contradict each other.
+            if lb.get('disabled'):
+                self.assertTrue(str(lb.get('disabled_reason') or '').strip(),
+                                'a disabled gate names why: %r' % (lb.get('disabled_reason'),))
+                self.assertFalse(lb['blocked'], 'a disabled gate never reports blocked')
+            else:
+                self.assertFalse(str(lb.get('disabled_reason') or '').strip(),
+                                 'a gate that is not disabled carries no reason for being disabled: %r'
+                                 % (lb.get('disabled_reason'),))
             self.assertEqual('worker', lb['egress'])
             self.assertEqual(37, lb['detail_reads_this_hour'])
 

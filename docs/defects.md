@@ -618,3 +618,41 @@ Report all three, and name which guard produced which line.
 The two clocks are one rule now, and it was paid for twice in the same day: every published file carries a write stamp
 and a read stamp, under different names, never the same field. `match_h2h.json` had neither the field nor a builder
 writing one, so 446 fixtures on the screen had an age nobody could measure.
+
+## #5 A guard that cannot run refuses the push, and reads as a finding
+
+Found 2026-12-17 (parent 16:41 EET) by four tests in `tests/test_push_script.py`, each reporting `5 != 0`.
+
+`scripts/push.sh` ran `python3 scripts/guard_content_not_lost.py --base origin/main` and treated any non-zero exit as
+"this commit would remove content origin/main already carries", then exited 5. In a tree that carries no `scripts/`
+directory at all - the temporary repo those tests build - `python3` exits 2 with `can't open file` and the push is
+refused by a guard that never opened a file. The lane would report a content removal that does not exist, and the
+four tests watching the push path were red for a reason that had nothing to do with the push.
+
+This is the same shape as the guard rule settled the same day: a guard that cannot read its own input says WARN and
+carries on; only a guard with a verdict stops the writer. Fixed in `c54dfd72`: the missing script is named on stderr
+and the push continues, and the refusal path is unchanged for a guard that runs and refuses.
+
+The general lesson is the one that keeps costing: `if ! command; then refuse` cannot tell "the check failed" from
+"the check did not run". The exit code of a program that could not start is not a verdict.
+
+## #6 A fixture with an absolute date dies in silence
+
+Found 2026-12-17 (parent 16:41 EET) by five tests in `tests/test_the_builder_loop_records_a_score_conflict.py`,
+each reporting `0 != 1`.
+
+`CENTRE_ROW` was pinned to `2026-12-12T17:00Z`, and the builder under test takes candidates from a `--hours-back 48`
+window. Five days later the row was outside the window, the loop built zero rows, and five tests failed on a loop
+that was working. The code had not changed; the fixture had stopped measuring, and it kept producing a failure that
+looked exactly like a defect.
+
+Fixed in `1bf18e68`: the kickoff is three hours before the moment the test runs, and the match key, the canned API's
+`startTime` and the second game's start are all built from it, so the key and the games cannot drift apart.
+
+The rule is now a guard, `scripts/fixture_dates_are_relative.py`, with its baseline in `tests/fixture_dates.baseline`.
+It is deliberately narrower than "any date older than seven days": measured on this tree, 420 test files carry a data
+date older than seven days (3186 dates), and almost all of them are values in a document that a function reads and
+returns - an old value is a fine value. A fixture only dies when the code under test compares its date with the
+clock, so the guard reads a file only when it does both: carries an old data date and passes a window or reads a
+clock. That is nine files today. They are baselined by name, counted rather than forgiven, and each one comes off by
+making its date relative.

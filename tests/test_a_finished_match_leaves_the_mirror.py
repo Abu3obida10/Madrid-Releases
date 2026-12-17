@@ -37,6 +37,11 @@ class AFinishedMatchMayLeave(unittest.TestCase):
         git(self.tmp, 'config', 'user.name', 't')
         os.makedirs(os.path.join(self.tmp, 'scripts'), exist_ok=True)
         shutil.copy(SCRIPT, os.path.join(self.tmp, 'scripts', 'guard_content_not_lost.py'))
+        # 2026-12-17 (parent): the guard imports live_window at run time, and this fixture copied the guard alone
+        # - so the copy failed with ModuleNotFoundError and five tests here measured a module that was never
+        # there. The copy is the tree the guard runs in, or the test is measuring the fixture.
+        shutil.copy(os.path.join(os.path.dirname(SCRIPT), 'live_window.py'),
+                    os.path.join(self.tmp, 'scripts', 'live_window.py'))
 
     def commit(self, name, doc, message):
         with open(os.path.join(self.tmp, name), 'w', encoding='utf-8') as fh:
@@ -62,8 +67,11 @@ class AFinishedMatchMayLeave(unittest.TestCase):
         self.commit('match_live.json', self.rows(('k4', 'LIVE')), 'mirror cycle')
         out = self.run_guard(base)
         self.assertEqual(0, out.returncode, out.stdout + out.stderr)
-        self.assertIn('left a file because the fixture is finished', out.stdout)
-        self.assertIn('3 of at most 6', out.stdout)
+        # 2026-12-17 (parent): the assertion pinned the sentence the guard used to print. What the test is for is
+        # the VERDICT and the NUMBER: three finished rows left, and the guard called it not a loss.
+        self.assertIn('3 row(s) left a file', out.stdout)
+        self.assertIn('which is not a loss', out.stdout)
+        self.assertIn('match_key=k1', out.stdout)
 
     def test_a_match_still_in_play_leaving_is_refused_even_beside_finished_ones(self):
         base = self.commit('match_live.json', self.rows(

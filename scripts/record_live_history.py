@@ -44,7 +44,11 @@ def load_rows(root):
     won and the ticks file was never opened. A recorder that reads one file answers a question about the other one.
     """
     out = []
-    for name, keys in (('match_live.json', ('rows',)), ('live_ticks.json', ('matches',))):
+    # 2026-12-17 (parent 22:10 Cairo): measured on live_history/2026-12-16.jsonl - 157 lines, every one of them
+    # `status: live` lowercase, while live_ticks.json for the same fixtures carried FT 25 / LIVE 14 / DELAYED 9.
+    # This loop read match_live.json first, and main() keeps the FIRST row per match_key, so the lane's own
+    # status never reached the file. The tick is the live source; it is read first and it wins.
+    for name, keys in (('live_ticks.json', ('matches',)), ('match_live.json', ('rows',))):
         p = os.path.join(root, name)
         if not os.path.exists(p):
             continue
@@ -73,12 +77,13 @@ def line_for(row, ts):
             'away': row.get('away_ar') or row.get('away'),
             'minute': row.get('minute'),
             'status': row.get('status'),
+            'status_text': row.get('status_text'),
             'score_home': row.get('score_home'),
             'score_away': row.get('score_away'),
             'score_source': row.get('score_source')}
 
 
-def already_seen(path, match_key, minute):
+def already_seen(path, match_key, minute, status=None):
     if not os.path.exists(path):
         return False
     try:
@@ -88,7 +93,10 @@ def already_seen(path, match_key, minute):
                     rec = json.loads(raw)
                 except ValueError:
                     continue
-                if rec.get('match_key') == match_key and rec.get('minute') == minute:
+                # the status is part of the key: a match at the same minute that moves HT -> LIVE is a change
+                # worth a line, and deduping on the minute alone would swallow it.
+                if (rec.get('match_key') == match_key and rec.get('minute') == minute
+                        and (status is None or rec.get('status') == status)):
                     return True
     except OSError as e:
         # Owner 2026-12-17 (parent): `False` here means "not seen before", so a history this run cannot read turned
@@ -109,9 +117,13 @@ def main(argv):
 
     ts = a.now or _now()
     rows = [r for r in load_rows(a.root) if isinstance(r, dict)]
+    # 2026-12-17 (parent 22:10 Cairo): the file is a record of what the lane said, so it records the lane's own
+    # state and not a filter of it. An in-play filter here is how a file of 157 lines came to hold one state: a
+    # match that reached FT was dropped before it could be written, and a reader measuring HT from this file would
+    # conclude HT never happens. Every row with a status is recorded, and the in-play count is still printed.
     live = {}
     for r in rows:
-        if in_play(r):
+        if str(r.get('status') or '').strip():
             live.setdefault(r.get('match_key'), r)
     live = list(live.values())
     if not live:
@@ -129,7 +141,7 @@ def main(argv):
         fh = None
     try:
         for r in live:
-            if already_seen(path, r.get('match_key'), r.get('minute')):
+            if already_seen(path, r.get('match_key'), r.get('minute'), r.get('status')):
                 skipped += 1
                 continue
             rec = line_for(r, ts)
@@ -140,7 +152,7 @@ def main(argv):
         if fh is not None:
             fh.close()
     print('live history: %d row(s) in play | %d line(s) written to %s | %d already recorded at this minute'
-          % (len(live), written, os.path.relpath(path, a.root), skipped))
+          % (sum(1 for r in live if in_play(r)), written, os.path.relpath(path, a.root), skipped))
     return 0
 
 

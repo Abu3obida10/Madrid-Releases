@@ -111,13 +111,13 @@ class Labels(unittest.TestCase):
         for reason in (None, 'unclassified', 'name_variant_in_listing',
                        'names_disagree_at_kickoff', 'kickoff_disagrees_with_listing', 'no_game_near_kickoff',
                        'two_candidates', 'competition_differs'):
-            self.assertEqual(b.not_mapped_reason_ar(reason), b.NO_PAGE_AR, reason)
+            self.assertEqual(b.not_mapped_reason_ar(reason), b.NOT_MAPPED_AR, reason)
 
     def test_a_competition_the_source_does_not_carry_draws_the_same_sentence_as_every_other_absence(self):
         """The class still separates the worlds in the data - `unmapped[].reason` and `coverage` carry it - and it
         no longer picks a sentence: the screen is not told which of them this row is."""
-        self.assertEqual(b.not_mapped_reason_ar('source_does_not_cover'), b.NO_LINEUP_AR)
-        self.assertEqual(b.not_mapped_reason_ar('name_variant_in_listing'), b.NO_LINEUP_AR)
+        self.assertEqual(b.not_mapped_reason_ar('source_does_not_cover'), b.NOT_MAPPED_AR)
+        self.assertEqual(b.not_mapped_reason_ar('name_variant_in_listing'), b.NOT_MAPPED_AR)
         for token in TECHNICAL:
             self.assertNotIn(token, b.NO_LINEUP_AR)
 

@@ -208,16 +208,3 @@ tests.test_guard_content_not_lost.GuardContentNotLost.test_a_removal_the_commit_
 tests.test_guard_content_not_lost.GuardContentNotLost.test_a_dropped_block_still_stops_the_push
 tests.test_guard_content_not_lost.GuardContentNotLost.test_one_dropped_row_publishes_and_is_named
 tests.test_guard_content_not_lost.AWindowScopedFileIsNotAnAccumulatingFile.test_a_started_fixture_may_leave_and_a_future_one_may_not
-
-# Owner 2026-12-17 (parent 12:11 Cairo): "الـ31 يتسجلوا في known_failures بسببهم بالحرف... وكل سطر بيقول إمتى يتشال."
-# These five ids are the 31 subTest failures push.sh saw on main before commit bb9d491. They are not a code defect:
-# they read the committed expected_lineups.json, which still carries the 153 coordinates outside 0-100 that the
-# writer fix in bb9d491 corrects, plus the row sizes that follow from them. The lane is what rewrites that file.
-# REMOVE every line below once expected_lineups.json's generated_at moves past 2026-12-17T09:36:27Z and the lane has
-# published a file built by the fixed writers. If generated_at has moved and these still fail, the break is real and
-# the line must go so it shows as new.
-tests.test_expected_lineups_lines.ThePublishedFileGetsALineWhereverTheSourceSentPositions.test_published_file  # reads the published expected_lineups.json: 153 coordinates outside 0-100 until the lane republishes after bb9d491 · since 2026-12-17
-tests.test_expected_lineups_rows.ThePublishedFileCarriesTheRowSizes.test_every_drawn_row_is_a_positive_count_and_covers_the_eleven  # same published file: rows whose counts come from the same carried sides · since 2026-12-17
-tests.test_expected_lineups_rows.ThePublishedFileCarriesTheRowSizes.test_every_side_in_the_file_carries_one_shape  # same published file: a carried side keeps the shape it was written with · since 2026-12-17
-tests.test_lineup_competition_label.Labels.test_a_competition_the_source_does_not_carry_draws_the_same_sentence_as_every_other_absence  # same published file: the sentence on a row that has no sheet · since 2026-12-17
-tests.test_lineup_competition_label.Labels.test_a_fixture_with_no_page_gets_one_sentence_whatever_the_class  # same published file: one sentence per class of absence · since 2026-12-17

@@ -21,6 +21,7 @@ first_seen_utc is carried from the previous file for a side that was already the
 time it was first seen instead of looking new on every build.
 """
 import argparse
+import collections
 import copy
 import datetime as dt
 import json
@@ -589,7 +590,19 @@ def lines_from_y(side):
     ys = [p.get('y') for p in starters]
     if any(p.get('x') is None for p in starters) or any(y is None for y in ys):
         return None
-    return lines_by_formation(ys, formation_pitch.rows_of(side.get('formation')))
+    want = formation_pitch.rows_of(side.get('formation'))
+    if not want:
+        # a source that sends a pitch and no shape. The rows it drew are the distinct y values it placed players on,
+        # and nothing here invents one: measured on the published file of 2026-12-17T10:47:57Z,
+        # 2026-12-17|20:00|ys:189689|ys:8633 away sits on 0, 25x4, 50x2, 75x3, 100 and carried positions with no line
+        # and no formation, so the pitch was drawn and the list under it was empty. Accepted only when the bands are a
+        # shape a team can stand in - one keeper, at most five outfield lines, none wider than five - so a source that
+        # sends a continuous y still gets None instead of a line it did not draw.
+        bands = [n for _y, n in sorted(collections.Counter(ys).items())]
+        if bands[0] != 1 or len(bands) > 6 or any(n > 5 for n in bands[1:]):
+            return None
+        want = bands[1:]
+    return lines_by_formation(ys, want)
 
 
 def place_overlay_sides(fixtures):

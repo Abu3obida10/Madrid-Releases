@@ -23,10 +23,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import match_identity  # noqa: E402
+import channel_name_key as name_key  # noqa: E402  one key for a channel name, the registry's own fold
 import unicodedata
 
 CH = 'match_channels.json'
 CENTER = 'match_center.json'
+REGISTRY = 'channels_frequencies.json'
 
 
 # One identity for every lane: scripts/match_identity.py.
@@ -44,6 +46,45 @@ def channel_of(row):
         if p.get('channel'):
             return p
     return {}
+
+
+_NAMES = {}
+
+
+def _registry_rows():
+    """The registry rows, read once. `channels_frequencies.json` is where a channel's name is decided."""
+    if 'rows' not in _NAMES:
+        try:
+            _NAMES['rows'] = json.load(open(REGISTRY, encoding='utf8')).get('channels') or []
+        except OSError:
+            _NAMES['rows'] = []
+    return _NAMES['rows']
+
+
+def display_names():
+    """name key -> the display name the registry publishes for that channel.
+
+    Owner 2026-12-17 (parent 00:42 EET): the centre carried three spellings of one channel -
+    `إم بي سي شاهد رياضة` on 50 fixtures, `MBC شاهد | رياضة` on 5 and `شاهد` on 1 - because this projection copies
+    whichever spelling the channel row happens to carry. The registry is where a channel's name is decided: one
+    row, `channel_id: shahid`, publishes `إم بي سي شاهد رياضة` and lists the other two spellings as aliases. A
+    label the registry holds is written as the registry's display name; a label it does not hold is copied
+    unchanged, so the projection still invents nothing.
+    """
+    if 'display' not in _NAMES:
+        rows = _registry_rows()
+        by_key, _conflicts = name_key.index([r for r in rows if not name_key.is_merged(r)])
+        published = {r.get('channel_id'): r.get('channel_ar') for r in rows
+                     if r.get('channel_id') and r.get('channel_ar')}
+        _NAMES['display'] = {k: published[cid] for k, cid in by_key.items() if published.get(cid)}
+    return _NAMES['display']
+
+
+def display_name(label):
+    """The one name the registry publishes for this label, or the label itself when the registry does not hold it."""
+    if not label:
+        return label
+    return display_names().get(name_key.key(label)) or label
 
 
 def disputed_of(row):
@@ -79,7 +120,7 @@ def main(argv):
                 'home_ar': home, 'away_ar': away, 'home_team_id': None, 'away_team_id': None,
                 'home_fotmob_id': None, 'away_fotmob_id': None,
                 'status': m.get('status'), 'state': m.get('state_default'), 'score': None,
-                'channel_ar': p.get('channel'), 'channel_disputed': None,
+                'channel_ar': display_name(p.get('channel')), 'channel_disputed': None,
                 'broadcast_scope': p.get('broadcast_scope'), 'commentator_ar': p.get('commentator'),
                 'source': 'match_channels_projection',
             }
@@ -89,7 +130,7 @@ def main(argv):
             added += 1
             continue
         changed = False
-        for field, value in (('channel_ar', p.get('channel')), ('broadcast_scope', p.get('broadcast_scope')),
+        for field, value in (('channel_ar', display_name(p.get('channel'))), ('broadcast_scope', p.get('broadcast_scope')),
                              ('commentator_ar', p.get('commentator')), ('kickoff_utc', m.get('kickoff_utc')),
                              ('competition_ar', m.get('competition'))):
             if value and not target.get(field):

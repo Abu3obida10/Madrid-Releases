@@ -135,6 +135,12 @@ WEB = {'يوتيوب الاتحاد البحريني'}
 
 PLATFORMS = {
     'mbc شاهد رياضة': 'shahid', 'mbc شاهد': 'shahid', 'شاهد': 'shahid',
+    # 2026-12-17 (parent 00:40 EET): the Arabic spelling the centre actually serves. Measured on the published
+    # centre: `إم بي سي شاهد رياضة` on 50 fixtures, `MBC شاهد | رياضة` on 5 and `شاهد` on 1, all with
+    # channel_id `shahid` - and this table marked the 50 `unresolved` / 'no rule for this label' while the Latin
+    # spellings mapped. `clean()` drops the `| ...` tail, so the Latin rows already fold onto 'mbc شاهد'; this is
+    # the same fold for the Arabic label, and it is a platform because shahid is the app, not a satellite channel.
+    'إم بي سي شاهد رياضة': 'shahid',
     'stc tv / starzplay': 'starzplay-admn', 'starz play sports 1': 'starzplay-admn', 'starzplay': 'starzplay-admn',
     'stc tv': 'starzplay-admn', 'منصة شاشا': 'shasha', 'شاشا': 'shasha', 'shasha': 'shasha',
     # «تطبيق شاشا» is the same carrier named as an app, and it was the one spelling the table lacked: measured
@@ -202,13 +208,33 @@ def build():
     mc = load('match_channels.json')
     ids = registry_channels()
 
+    # 2026-12-17 (parent 00:42 EET): `seen_in_matches` counted broadcast ENTRIES in match_channels.json - one
+    # file, the whole file, frozen at generation. Measured: `إم بي سي شاهد رياضة` 5 there against 50 fixtures in
+    # the centre, and 36 entries in the lane file on the day it was read. The field says matches, so it counts
+    # matches: fixtures in match_center.json whose channels carry the label, one count per match key (two rows for
+    # one key are one match; a row that names the label twice is one match). The label SET is the union of both files, so a label the centre
+    # does not carry is still listed, with 0.
     labels = {}
+    seen_keys = set()
+    centre = load('match_center.json')
+    for m in centre.get('matches') or []:
+        key = m.get('match_key') or m.get('canon')
+        if key:
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+        seen_here = set()
+        for ch in m.get('channels') or []:
+            lab = ch.get('name') or ch.get('channel_ar')
+            if lab:
+                seen_here.add(lab)
+        for lab in seen_here:
+            labels[lab] = labels.get(lab, 0) + 1
     for m in mc['matches']:
         for b in m.get('broadcasts') or []:
             lab = b.get('channel') or b.get('name')
             if lab:
                 labels.setdefault(lab, 0)
-                labels[lab] += 1
 
     aliases = []
     for lab in sorted(labels):

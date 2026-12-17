@@ -28,6 +28,9 @@ def registry_channel(cid='beinsports1', name='BeIN Sport 1', kind='tv', verified
 
 def fixtures():
     return {
+        # the counter reads the centre now (2026-12-17): `seen_in_matches` counts fixtures, and a fixture list
+        # that names no channel is zero matches, which is what this fixture says.
+        'match_center.json': {'matches': []},
         'match_channels.json': {'matches': [{'match_key': '2026-12-06', 'broadcasts': [
             {'channel': 'بي إن سبورت 1', 'commentator_ar': None}]}]},
         'channels_frequencies.json': {'channels': [registry_channel()]},

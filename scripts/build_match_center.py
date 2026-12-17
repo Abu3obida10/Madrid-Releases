@@ -9005,18 +9005,54 @@ def fill_the_display_name_from_the_primary(rows):
     is empty and the second is there, the name is copied and `channel_ar_source` says `primary_fallback`. The mark is
     what separates a name a registry confirmed from the nearest name the row holds, and it is what the next build
     looks at when a real Arabic name arrives.
+
+    Parent 2026-12-18 01:38 Cairo: the Arabic spelling is tried first (`registry_channel_name`), and a name the
+    registry cannot answer in Arabic leaves the slot empty with the name stated in `channel_name_unresolved`. The
+    row's state says `named_not_in_registry` instead of `announced`, so nothing claims a channel was announced with
+    no name, and `centre_row_checks` no longer refuses the row for a Latin `_ar` field.
     """
     filled = 0
+    named = 0
     for rec in rows or []:
-        if str(rec.get('channel_ar') or '').strip():
-            continue
-        primary = str(rec.get('channel_primary') or '').strip()
+        cur = str(rec.get('channel_ar') or '').strip()
+        if cur and not re.search(r'[A-Za-z]', cur):
+            continue  # a real Arabic display name: nothing to settle
+        primary = str(rec.get('channel_primary') or '').strip() or cur
         if not primary:
             continue
-        rec['channel_ar'] = primary
+        # Parent 2026-12-18 01:38 Cairo: the order is the registry's Arabic name first, then a stated absence.
+        # `channel_ar` is the field the card draws and it is an `_ar` field: a Latin spelling never goes in it
+        # (owner rule 2026-12-11, `arabic_fields`). Measured on the 23:29:21Z centre: 30 rows carried a Latin
+        # `channel_ar` after the build, `centre_row_checks` refused them (LATIN_CHANNEL), the quarantine emptied
+        # the field and wrote `channel_name_unresolved`, and this pass then put the Latin name straight back - the
+        # row kept no channel line for good. A name the registry can answer in Arabic is written; one it cannot
+        # stays in `channel_name_unresolved` as the evidence, and the row says so in its state.
+        arabic = registry_channel_name(primary) or primary
+        if re.search(r'[A-Za-z]', arabic):
+            if not str(rec.get('channel_name_unresolved') or '').strip():
+                rec['channel_name_unresolved'] = arabic
+            if not str(rec.get('channel_as_listed') or '').strip():
+                rec['channel_as_listed'] = arabic
+            if not str(rec.get('channel_latin') or '').strip():
+                rec['channel_latin'] = arabic
+            if cur:
+                rec['channel_ar_previous'] = cur
+            rec['channel_ar'] = None
+            rec['channel_ar_source'] = 'named_not_in_registry'
+            if str(rec.get('channel_state') or '').strip() == 'announced':
+                rec['channel_state'] = 'named_not_in_registry'
+                rec['channel_state_note_ar'] = ('المصدر سمّى ناقلاً لهذه المباراة، وليس له اسم عربي في دفتر القنوات بعد')
+            named += 1
+            continue
+        rec['channel_ar'] = arabic
         rec['channel_ar_source'] = 'primary_fallback'
+        # a row that carries its name in Arabic is not an unresolved name: the flag says the registry has no
+        # Arabic name for the channel, so it cannot sit on a row that just took one (ثمانية 1 x2, ثمانية 2 on the
+        # 23:29:21Z centre said unresolved while holding an Arabic label).
+        if not re.search(r'[A-Za-z]', str(rec.get('channel_name_unresolved') or '').strip()):
+            rec.pop('channel_name_unresolved', None)
         filled += 1
-    return filled
+    return filled, named
 
 
 def announced_with_no_channel(rows):
@@ -12567,8 +12603,9 @@ def main(argv=None):
     # and marked, so the screen shows the channel a person can watch instead of nothing. The mark is the whole point -
     # `primary_fallback` says this is the nearest name the row holds, not a name a registry confirmed, and the next
     # build replaces it the moment a real Arabic name arrives.
-    _filled = fill_the_display_name_from_the_primary(doc.get('matches') or [])
-    print('channel_ar: %d row(s) took the name channel_primary already carried' % _filled)
+    _filled, _named = fill_the_display_name_from_the_primary(doc.get('matches') or [])
+    print('channel_ar: %d row(s) took the name channel_primary already carried | %d row(s) left the slot empty '
+          'because the name it holds has no Arabic spelling (channel_name_unresolved)' % (_filled, _named))
 
     # Parent 2026-12-16 16:02 (Cairo): this correction and its refusal used to sit at 11348, three hundred lines
     # before the last three passes that write channel_ar - carry_forward_regressions at 11520,

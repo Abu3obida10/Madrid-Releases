@@ -439,6 +439,9 @@ jobs:
             echo "sha: $GITHUB_SHA"
             echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB"
             echo "written: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- error lines in this run (filtered: the tail alone was 200 lines of ordinary progress) ---"
+            grep -nE '::error::|Traceback|REFUSED|refusing|FAILED|Error:|exited [1-9]' "$RUNNER_TEMP/job.log" \
+              | tail -n 40 || echo "(no error line matched)"
             echo "--- last 200 line(s) of this run own output (every step tees into it) ---"
             tail -n 200 "$RUNNER_TEMP/job.log" 2>/dev/null || echo "(no job log was captured)"
           } > "$OUT"

@@ -1,19 +1,137 @@
-const dec = s => { const ta = document.createElement('textarea'); ta.innerHTML = s; return ta.value.replace(/\\"/g, '"'); };
+// live-feed.net /tv-guide reader — v4 (2026-12-17).
+// The page changed shape twice in one day, so this reader never reports a bare zero:
+// it counts what the page actually contains and says whether a zero is a result or a parse failure.
+//   parse_state = read_ok       -> matches were read
+//   parse_state = parse_failed  -> the page has fixture elements but nothing matched (RED, not zero)
+//   parse_state = empty_page    -> the page itself has no fixtures at all (a real zero)
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const bridge = window.liveFeedPreview;
+const payload = (bridge && bridge.data) ? bridge.data : { events: [] };
+const events = payload.events || [];
+const txt = el => (el ? (el.textContent || '').trim() : null);
+
+const candidates = {
+  old_match_card: document.querySelectorAll('[data-match-card]').length,
+  li_fixture: document.querySelectorAll('li.fixture').length,
+  match_pair: document.querySelectorAll('.match-pair').length,
+  payload_events: events.length
+};
+const structural = candidates.li_fixture || candidates.match_pair || candidates.payload_events;
+const read_at = new Date().toISOString();
+
+if (!structural) {
+  return { read_at: read_at, parse_state: 'empty_page', candidates: candidates, matched: 0, matches: [],
+           note: 'the page carries no fixture elements at all - this zero is a result' };
+}
+if (events.length === 0) {
+  return { read_at: read_at, parse_state: 'parse_failed', candidates: candidates, matched: 0, matches: [],
+           note: 'fixture elements are on the page but the payload has no events - page structure changed' };
+}
+
+const dlg = document.querySelector('#detail');
+
+async function readOne(ev) {
+  const btn = document.querySelector('button[data-select-match="' + ev.id + '"]');
+  if (!btn) return null;
+  btn.scrollIntoView({ block: 'center' });
+  await sleep(250);
+  btn.click();
+  const want = (ev.channels || []).length;
+  let rows = null;
+  for (let t = 0; t < 80; t++) {
+    await sleep(100);
+    if (!dlg || !dlg.open) continue;
+    const ul = dlg.querySelector('ul.match-channels');
+    if (!ul) continue;
+    const lis = [...ul.querySelectorAll(':scope > li')];
+    if (lis.length === 0) continue;
+    if (lis.length >= want || t > 45) {
+      rows = lis.map(li => {
+        const cov = [...li.querySelectorAll('ul.channel-coverage > li')].map(c => ({
+          sat: txt(c.querySelector('bdi')),
+          tuning: txt(c.querySelector('.channel-frequency'))
+        }));
+        const spans = [...li.querySelectorAll(':scope > span')].map(s => txt(s));
+        return {
+          channel: txt(li.querySelector('.channel-brand strong')),
+          commentator: txt(li.querySelector('.channel-brand small')),
+          coverage: cov,
+          online: spans.some(s => s && /online/i.test(s))
+        };
+      });
+      break;
+    }
+  }
+  if (dlg && dlg.open) {
+    const f = dlg.querySelector('form[method=dialog] button');
+    if (f) f.click(); else dlg.close();
+  }
+  await sleep(120);
+  return rows;
+}
+
 const out = [];
-document.querySelectorAll('[data-match-card]').forEach(el => {
-  const names = [...el.querySelectorAll('.sch-i18n-name')].slice(0,2).map(n => ({en:n.getAttribute('data-i18n-en'), ar:n.getAttribute('data-i18n-ar')}));
-  if (names.length < 2) return;
-  const html = dec(el.getAttribute('data-full-channels') || '');
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const rows = [...doc.querySelectorAll('.sch-ch-row')].map(r => {
-    let group = null;
-    const body = r.closest('.sch-sat-group-body');
-    if (body) { const b = body.parentElement.querySelector('.sch-sat-group-label'); group = b ? b.textContent.trim() : null; }
-    const q = s => { const n = r.querySelector(s); return n ? n.textContent.trim() : null; };
-    const img = r.querySelector('img');
-    const logo = img ? (img.getAttribute('src') || img.getAttribute('data-src') || null) : null;
-    return {channel: q('.sch-ch-name strong'), commentator: (q('.sch-ch-commentator') || '').replace('🎤','').trim() || null, satellite: q('.sch-ch-sat-name'), tp: q('.sch-ch-tp'), online: !!r.querySelector('.sch-ch-online'), group: group, logo: logo, img_count: r.querySelectorAll('img').length};
-  });
-  out.push({league_en: el.getAttribute('data-league-title'), league_ar: el.getAttribute('data-league-title-ar'), server_date: el.getAttribute('data-server-date'), server_time: el.getAttribute('data-server-time'), teams: names, channels: rows});
+for (const ev of events) {
+  const rows = await readOne(ev);
+  out.push({ ev: ev, rows: rows });
+}
+
+// one retry pass for the matches whose dialog did not open the first time
+const missed = out.filter(x => !x.rows);
+for (const x of missed) {
+  await sleep(400);
+  x.rows = await readOne(x.ev);
+}
+
+const matches = out.map(x => {
+  const ev = x.ev;
+  const channels = (x.rows || []).map(r => ({
+    channel: r.channel || null,
+    commentator: r.commentator || null,
+    satellite: r.coverage[0] ? r.coverage[0].sat : null,
+    tp: r.coverage[0] ? r.coverage[0].tuning : null,
+    coverage: r.coverage,
+    online: !!r.online,
+    logo: null
+  }));
+  return {
+    league_en: ev.league || null,
+    league_ar: ev.arLeague || null,
+    sport_en: ev.sport || null,
+    sport_ar: ev.arSport || null,
+    country: ev.leagueCountry || null,
+    server_date: ev.date || null,
+    server_time: ev.time || null,
+    match_id: ev.id || null,
+    teams: (ev.teams || []).map(t => ({ en: t.name || null, ar: t.arName || null })),
+    channels: channels,
+    channel_count: (ev.channels || []).length,
+    channels_read_from: x.rows ? 'dialog' : 'none'
+  };
 });
-return {read_at: new Date().toISOString(), count: out.length, matches: out};
+
+const total = matches.reduce((n, e) => n + e.channels.length, 0);
+const named = matches.reduce((n, e) => n + e.channels.filter(c => c.channel).length, 0);
+const withsat = matches.reduce((n, e) => n + e.channels.filter(c => c.satellite && c.tp).length, 0);
+const read_from_dialog = matches.filter(m => m.channels_read_from === 'dialog').length;
+
+let parse_state = 'read_ok';
+let note = '';
+if (matches.length === 0) { parse_state = 'parse_failed'; note = 'fixtures on the page but no match object built'; }
+else if (read_from_dialog === 0) { parse_state = 'parse_failed'; note = 'no fixture dialog could be read - channel names unavailable'; }
+else if (read_from_dialog < matches.length) { note = 'partial: ' + (matches.length - read_from_dialog) + ' fixture(s) had no readable dialog'; }
+
+return {
+  read_at: read_at,
+  markup: 'live-feed/tv-guide v4 (fixture dialog ul.match-channels)',
+  parse_state: parse_state,
+  note: note,
+  candidates: candidates,
+  count: matches.length,
+  fixtures_read_from_dialog: read_from_dialog,
+  total_channels: total,
+  named_channels: named,
+  channels_with_satellite_and_tuning: withsat,
+  days: [...document.querySelectorAll('[data-day]')].map(d => d.getAttribute('data-day')),
+  matches: matches
+};

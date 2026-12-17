@@ -879,6 +879,11 @@ def main():
     }
     print(json.dumps(counts, ensure_ascii=False))
     if write:
+        # 2026-12-17 (parent 10:45 Cairo): the app measures this file's age by `generated_utc`, and the build never
+        # wrote it - so 446 fixtures sat on the screen with an age nothing could measure, and the guards lane said so
+        # the first time it ran on main. The field is written from the document at write time, by the one function
+        # that writes it everywhere else, never typed.
+        feed_stamp.stamp_generated(doc)
         with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
         print('wrote %s (%d fixtures)' % (OUT, len(fixtures)))

@@ -104,8 +104,17 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
         self.assertEqual(got.get('dangling_key'), 0)
 
     def test_check_update_manifest(self):
+        # 2026-12-17: `version_disagrees` was retired on 2026-12-13 and moved to the guard's EXPECTED
+        # set (update.json is held at the version the owner confirmed on his television), so a line
+        # for it in the baseline reads as GONE on every run - the baseline says so in its own words.
+        # The standing red this test guards is the one the file still carries: the `apk` branch holds
+        # builds the manifest does not point at. Assert the key that exists, not the retired name.
         got = B.read(os.path.join(ROOT, 'scripts', 'check_update_manifest.baseline'))
-        self.assertEqual(got.get('version_disagrees'), 1)
+        self.assertEqual(got.get('apk_branch_carries_a_build'), 1)
+        self.assertIsNone(
+            got.get('version_disagrees'),
+            'version_disagrees is retired; a line for it reads as GONE on every run',
+        )
 
     def test_centre_guard_records_the_silent_row_under_a_timed_key(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'centre_guard.baseline'))

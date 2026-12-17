@@ -27,10 +27,28 @@ OUT = os.path.join(ROOT, 'match_center.slim.json')
 NOTE = ('slim centre: what the worker reads from the centre and what the app reads off the route it serves - '
         'match_key, legacy_keys, kickoff_utc, status, minute, home_ar, away_ar, home_team_id, away_team_id, '
         'score_home, score_away, score, status_as_of, updated_at, score_verified, score_note_ar, scorers, '
-        'competition_ar, channel_ar, channel_alt, channel_others, commentator_ar, stadium_ar, referee_ar, round_ar, '
+        'competition_ar, channel_ar, channel_alt, channel_others, channel_state, channel_app, commentator_ar, '
+        'stadium_ar, referee_ar, round_ar, goals_state, '
         'team_name_provenance - plus the stamp. Built by scripts/build_center_slim.py; match_center.json stays the '
         'file every other lane reads. `last_read_at` is the centre\'s own read stamp, copied as it stands and never '
         'written when the centre carries none.')
+
+# 2026-12-17 (parent 11:15 Cairo): 471 of the 880 served rows draw "مش معروف" beside a channel that is simply not
+# announced yet. The card's channelLine() reads `state` off the row, and this projection dropped `channel_state`, so
+# every reason - the source is silent, nobody read it, the source named nobody - collapsed into one word on the screen.
+# `channel_app` went with it for the same reason. Both are copied exactly as the full row states them.
+#
+# The list below is the rule that stops this happening a fifth time. Each of the four previous versions of this file
+# added one more field that the card reads and the projection dropped, and each was found by looking at the screen.
+# A field the card reads is now written down here once; the build refuses to write a row that does not carry every
+# one of them, so a new field on the full row reaches this list or the build goes red - it does not go missing quietly.
+CARD_FIELDS = (
+    'match_key', 'legacy_keys', 'status', 'kickoff_utc', 'score', 'status_as_of', 'updated_at',
+    'score_verified', 'score_note_ar', 'home_ar', 'away_ar', 'team_name_provenance', 'minute',
+    'home_team_id', 'away_team_id', 'score_home', 'score_away', 'scorers', 'competition_ar',
+    'channel_ar', 'channel_alt', 'channel_others', 'channel_state', 'channel_app', 'commentator_ar',
+    'stadium_ar', 'referee_ar', 'round_ar', 'goals_state',
+)
 # 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
 # __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
 # /match_center.json from it - status, kickoff_utc and score are what that route overlays ticks onto. Measured on the
@@ -90,7 +108,27 @@ def _row(m):
         # it, so an empty list and a list nobody read looked the same on the screen. Copied as the centre states it;
         # measured on the centre today: recorded 264, not_recorded 98, incomplete 36, zero_zero 24.
         'goals_state': m.get('goals_state'),
+        # 2026-12-17 (parent 11:15 Cairo): see CARD_FIELDS. `channel_state` is the row's own word for why there is a
+        # channel or not; without it the card cannot tell 'المصدر ساكت' from 'إحنا ماقريناش'. `channel_app` is the
+        # app-side channel the registry states; measured on the centre today it is null on all 880 rows, and a field
+        # the centre states as null is a different fact from a field this file omits.
+        'channel_state': m.get('channel_state'),
+        'channel_app': m.get('channel_app'),
     }
+    assert_card_fields(row)
+    return row
+
+
+def assert_card_fields(row):
+    """Stop the build when the row this file writes is missing a field the card reads.
+
+    Its own function so a test can hand it a row with one field removed and watch it refuse: the failure this guards
+    against is silent, so the guard against it has to be demonstrable.
+    """
+    missing = [f for f in CARD_FIELDS if f not in row]
+    if missing:
+        raise SystemExit('build_center_slim: the projection drops %s, which the card reads - add it to _row() or '
+                         'take it out of CARD_FIELDS' % ', '.join(missing))
 
 
 def slim(doc):

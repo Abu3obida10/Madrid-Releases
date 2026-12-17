@@ -118,6 +118,47 @@ def _fill_the_field(row, row_failures, src, family):
     return fixed
 
 
+RELEASED_BECAUSE = ("no row check fails for this row now, so it needed no fill from match_channels; the record "
+                    "stays here so the file never loses a row")
+
+
+def _keep_the_rows_that_left(this_run, old_cleared, kept_rows, now):
+    """Every row this file has ever named stays named: a row that no longer needs the fill is marked released.
+
+    Owner 2026-12-17 (parent 22:46 Cairo): `cleared` was rebuilt from scratch each run, so a row the build had
+    started getting right simply dropped out of it - and `data/quarantine.json` is a published file, so the content
+    guard read that as a row leaving a list of matches and refused the centre lane on nine runs (#3696-#3709,
+    `content guard: REFUSED - 2 removal(s) that no 'removed:' line declares`). Nothing was lost: both rows were
+    still in match_center.json with their channel and no failing check. The row keeps its place here and says why
+    it stopped needing the fill, so the record is the reason instead of a deletion, and no commit has to declare a
+    removal that never happened.
+    """
+    out = []
+    for c in this_run:
+        old = old_cleared.get(c.get('match_key')) or {}
+        c = dict(c)
+        c['state'] = 'cleared_this_run'
+        c['filled_at'] = _iso(now) if old.get('state') == 'released' else (old.get('filled_at') or _iso(now))
+        c.pop('released_at', None)
+        c.pop('released_because', None)
+        c.pop('published_channel_ar', None)
+        out.append(c)
+    this_run_keys = {c.get('match_key') for c in this_run}
+    for key, old in old_cleared.items():
+        if key in this_run_keys:
+            continue
+        c = dict(old)
+        if c.get('state') != 'released':
+            c['state'] = 'released'
+            c['released_at'] = _iso(now)
+            c['released_because'] = RELEASED_BECAUSE
+            row = kept_rows.get(key) or {}
+            c['published_channel_ar'] = row.get('channel_ar') or row.get('channel_alt')
+        out.append(c)
+    out.sort(key=lambda c: c.get('match_key') or '')
+    return out
+
+
 def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
     """Return (doc, state). No I/O, so the decision is testable on documents.
 
@@ -134,6 +175,7 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
     for r in (prev_doc or {}).get('matches') or []:
         prev_rows.setdefault(r.get('match_key'), r)
     before = {r.get('match_key'): r for r in (old_state or {}).get('rows') or []}
+    old_cleared = {c.get('match_key'): c for c in (old_state or {}).get('cleared') or [] if isinstance(c, dict)}
     kept, rows, cleared = [], [], []
     for r in doc.get('matches') or []:
         key = r.get('match_key')
@@ -160,6 +202,7 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
                      'held': HELD_PUBLISHED if usable else HELD_UNPUBLISHED,
                      'first_seen': old.get('first_seen') or _iso(now),
                      'count': int(old.get('count') or 0) + 1})
+    cleared = _keep_the_rows_that_left(cleared, old_cleared, {r.get('match_key'): r for r in kept}, now)
     doc['matches'] = kept
     _recount(doc)
     rows.sort(key=lambda x: x['match_key'] or '')
@@ -167,6 +210,8 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
             if (now - _parse(r['first_seen'])).total_seconds() > MAX_HOURS * 3600]
     field_only = [r['match_key'] for r in rows if set(r['tests']).issubset(FIELD_ONLY | {checks.EMPTY_CHANNEL})]
     state = {'schema': 1, 'max_rows': MAX_ROWS, 'max_hours': MAX_HOURS, 'cleared': cleared,
+             'cleared_this_run': sum(1 for c in cleared if c.get('state') == 'cleared_this_run'),
+             'released': sum(1 for c in cleared if c.get('state') == 'released'),
              'held_for_a_field': field_only,
              'held_back': len(rows), 'not_published': sum(1 for r in rows if r['held'] == HELD_UNPUBLISHED),
              'over_budget': len(rows) > MAX_ROWS or bool(over), 'rows_over_hours': over, 'rows': rows}

@@ -210,7 +210,10 @@ class ALatinChannelNameCostsTheFieldNotTheRow(unittest.TestCase):
         self.assertEqual(r['channel_name_unresolved'], 'beIN Xtra 7')
         self.assertEqual(st['cleared'], [{'match_key': 'a|1', 'field': 'channel_ar',
                                           'value': 'beIN Xtra 7', 'filled_from': 'match_channels',
-                                          'writer': 'satellite'}])
+                                          'writer': 'satellite', 'state': 'cleared_this_run',
+                                          'filled_at': '2026-12-09T12:00:00Z'}])
+        self.assertEqual(st['cleared_this_run'], 1)
+        self.assertEqual(st['released'], 0)
         self.assertEqual(st['held_back'], 0)
 
     def test_a_row_that_says_unresolved_without_the_name_still_fails(self):

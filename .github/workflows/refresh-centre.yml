@@ -522,21 +522,14 @@ jobs:
             # written and unpublished. A file this step writes is named here.
             if [ -e pipeline/commentator_fill.json ]; then git add pipeline/commentator_fill.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            # Owner 2026-12-17 (parent 22:43 Cairo): the content guard refused this commit on runs 3696-3709 with
-            # "2 removal(s) that no `removed:` line declares" in data/quarantine.json, and the reason was good news -
-            # the two rows that left `cleared` are the two this lane repaired (الهلال x أبها among them). The guard is
-            # right; the declaration was missing. The line is generated from the guard's own row identities by the
-            # helper the lineups lane already uses, and only when it has something to say.
-            _quarantine_removed=$(python3 scripts/declare_the_rows_this_commit_removes.py data/quarantine.json --base origin/main 2>/dev/null || true)
-            if [ -n "$_quarantine_removed" ]; then
-              echo "CENTRE LANE: declaring rows that left data/quarantine.json: $_quarantine_removed"
-              git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
-                  -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918" \
-                  -m "$_quarantine_removed"
-            else
-              git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
-                  -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918"
-            fi
+            # 2026-12-17 (parent 22:46 Cairo): no `removed:` line is generated for data/quarantine.json here. A
+            # generated line silences the guard instead of fixing the removal - and the guard was refusing on its
+            # WINDOW, not on a missing declaration: `content guard: window 210 min from debug`, with
+            # 2026-12-17|17:30|ys:2529|ys:150414 only 192 minutes past kickoff. scripts/quarantine_centre_rows.py
+            # now keeps a row that stops needing the fill, marked released and with the reason, so nothing leaves
+            # this file and no commit has to declare a removal that never happened.
+            git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
+                -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918"
             fi   # end of the build block: a re-commit skips every line above and goes straight to the push
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and

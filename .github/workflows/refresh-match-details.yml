@@ -70,6 +70,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # Owner 2026-12-17 (parent 22:30 Cairo): this lane has been red since 18:51Z on its own long step and nothing in
+      # the repo says which command failed - the run log needs a token this task does not have. Same shape as the
+      # centre lane: every step tees into one file, and a failure publishes the tail of it.
+      - name: Every step's output is kept where a failed run can publish it
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          ENVF="$RUNNER_TEMP/step_env.sh"
+          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' > "$ENVF"
+          echo "BASH_ENV=$ENVF" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/job.log"
+          echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
@@ -409,3 +421,47 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/file_manifest_guard.py
+
+      - name: A failed run says why in the repo, not only in a log nobody here can read
+        # Owner 2026-12-17 (parent 22:30 Cairo): this lane has been red since 18:51Z and the reason lived only in a log
+        # that needs actions:read. The tail of the run's own output is committed here, so the next reader opens a file.
+        if: failure()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo "::warning::there is no checkout in this run, so the failure cannot be written into the repo"
+            exit 0
+          fi
+          OUT=health/last_build_failure_details.txt
+          {
+            echo "run: $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+            echo "sha: $GITHUB_SHA"
+            echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB"
+            echo "written: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- last 200 line(s) of this run own output (every step tees into it) ---"
+            tail -n 200 "$RUNNER_TEMP/job.log" 2>/dev/null || echo "(no job log was captured)"
+          } > "$OUT"
+          echo "::error::the failure is written to $OUT"
+          git config user.name "madrid-details-bot"
+          git config user.email "madrid-details-bot@users.noreply.github.com"
+          git add -- "$OUT"
+          git commit -q -m "health: why details run $GITHUB_RUN_ID failed, from its own output" || exit 0
+          for i in $(seq 1 6); do
+            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
+              echo "the failure record is on main at $OUT"
+              exit 0
+            fi
+            sleep $(( (RANDOM % 6) + 2 ))
+          done
+          echo "::warning::could not push $OUT after 6 attempts"
+      - name: Upload this run own log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: details-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/job.log
+            health/last_build_failure_details.txt
+          if-no-files-found: warn
+          retention-days: 14

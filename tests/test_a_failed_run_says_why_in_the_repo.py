@@ -9,13 +9,20 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-centre.yml')
+# both lanes that publish a served file: the centre, and the deep dataset whose index carries a second score
+WORKFLOWS = [os.path.join(ROOT, '.github', 'workflows', name)
+             for name in ('refresh-centre.yml', 'refresh-match-details.yml')]
 
 
 class EveryStepIsCaptured(unittest.TestCase):
     def setUp(self):
-        with open(WORKFLOW, encoding='utf-8') as fh:
+        with open(WORKFLOWS[0], encoding='utf-8') as fh:
             self.text = fh.read()
+
+    def _each(self):
+        for path in WORKFLOWS:
+            with open(path, encoding='utf-8') as fh:
+                yield path, fh.read()
 
     def test_every_step_tees_its_output_into_one_file(self):
         self.assertIn('exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1', self.text)
@@ -31,6 +38,14 @@ class EveryStepIsCaptured(unittest.TestCase):
         self.assertIn('tail -n 200 "$RUNNER_TEMP/job.log"', self.text)
         # and pushes it, or the file never reaches a reader
         self.assertIn('git push --quiet origin HEAD:main', self.text)
+
+    def test_both_publishing_lanes_capture_and_publish_their_own_failure(self):
+        for path, text in self._each():
+            with self.subTest(workflow=os.path.basename(path)):
+                self.assertIn('exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1', text)
+                self.assertIn('>> "$GITHUB_ENV"', text)
+                self.assertIn('health/last_build_failure', text)
+                self.assertIn('actions/upload-artifact@v4', text)
 
     def test_the_log_is_also_an_artifact(self):
         self.assertIn('actions/upload-artifact@v4', self.text)

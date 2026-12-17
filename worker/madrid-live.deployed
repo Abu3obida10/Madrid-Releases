@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T08:09Z#7121e6a5#a590d68b2#a-map-end-clears-the-marker-before-the-write';
-const BUILD_CODE='7121e6a5';
+const BUILD='2026-12-17T08:09Z#6465cf8b#e45e4dc05#the-five-minute-cron-does-not-start-the-cycle';
+const BUILD_CODE='6465cf8b';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3517,7 +3517,11 @@ async function __xWireTick(env) {
   return await __xWireRound(env, X_WIRE_HANDLES);
 }
 
-export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; const url=new URL(req.url);
+export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; /* 2026-12-17 (parent 10:06 Cairo): the five-minute trigger rides the x wire and may not start the cycle. The
+   scheduled handler started the cycle first and ticked second, so that trigger doubled the cadence for a news
+   wire. The wire tick stays outside this check - it is what the five-minute trigger is for. */
+  const _c=String(ev.cron||'').trim(); const _five=('*'+'/5 * * * *');
+  try{ if(_c!==_five){ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); } }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_TOKEN; const url=new URL(req.url);
     // Owner 2026-12-13: live_news.json is deleted - no reader in the app, and the stored copy still has bytes, so
     // the store would keep serving it. Both /live_news.json and /v1/file/live_news.json answer 404 here, before any
     // rewrite or store read. The KV copy is left where it is: it is a record, not a published file.

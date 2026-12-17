@@ -910,9 +910,11 @@ jobs:
 
       - name: the channel matcher tests
         id: channeltests
-        # Reported, never gating: the same rule the frame steps follow.
+        # Gating since 682 (Main 2026-12-17 03:22): the step used to end in `exit 0` with
+        # `continue-on-error: true`, so three red tests reported a green step and a green run
+        # for three runs in a row. A step that measures must be able to say no.
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        continue-on-error: false
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -931,10 +933,41 @@ jobs:
             echo "exit: $code"
             echo ""
             echo '```'
-            grep -E "ChannelMatchTest|WatchIndexTest|PASSED|FAILED|AssertionError|^e: " /tmp/channeltests.log | head -40 || true
+            grep -E "ChannelMatchTest|WatchIndexTest|PASSED|FAILED|AssertionError|^e: |CHANNEL rejected_extra" /tmp/channeltests.log | head -40 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          # No `exit 0`: the exit code is the measurement. The counter line is in the summary
+          # above so a new refused word is visible in the run, not only in the log file.
+          exit "$code"
+
+      - name: the HDMI chips answer when the device publishes no input
+        id: hdmi
+        # `HdmiHeaderTest` existed and nothing ran it: a guard nobody runs is a comment.
+        # Main 2026-12-17 03:22. Gating on purpose - the chips are on the owner's screen.
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*HdmiHeaderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/hdmi.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the HDMI chips answer when the device publishes no input"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "HdmiHeaderTest|FAILED|AssertionError|No tests found|^e: " /tmp/hdmi.log | head -30 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
 
       - name: the match detail frames
         id: matchframes

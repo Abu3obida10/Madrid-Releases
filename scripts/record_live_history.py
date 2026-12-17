@@ -91,10 +91,12 @@ def already_seen(path, match_key, minute):
                 if rec.get('match_key') == match_key and rec.get('minute') == minute:
                     return True
     except OSError as e:
-        # Owner 2026-12-17 (parent): a writer keeps its behaviour, but the log says which file and why. A silent False
-        # reads as "not seen before", which is how a row gets written twice.
-        print('WARN live history: cannot read %s (%s) - this row is treated as not seen' % (path, e))
-        return False
+        # Owner 2026-12-17 (parent): `False` here means "not seen before", so a history this run cannot read turned
+        # every row into a new one and wrote it twice - a duplicated line is permanent, because the next read sees both.
+        # The answer is True: the row is skipped for this cycle rather than duplicated. One lost minute is recoverable;
+        # a history that records every minute twice is not.
+        print('WARN live history: cannot read %s (%s) - this row is skipped rather than written twice' % (path, e))
+        return True
     return False
 
 

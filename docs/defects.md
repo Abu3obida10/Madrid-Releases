@@ -519,3 +519,25 @@ The fix is not a bigger constant. The ceiling should be generated from the file 
 rows of this kind that the base carries, so that a build carrying them again passes, and a build that drops them
 stops and names each one. Until that is built, every legitimate row of this kind needs this constant raised by hand,
 and each raise hides the next block behind the same silence.
+
+
+## The lane gate is switched off, and the document still carries the field
+
+Recorded 2026-12-17 (parent 10:04 Cairo). Found while rewriting `tests/test_the_gate_is_one_number.py` to call the
+worker instead of slicing its text: the test asserted `lane_blocked.blocked: true` under a running pause, and the
+worker answers
+
+    {"known":true,"disabled":true,"disabled_reason":"egress_challenged","blocked":false,
+     "detail_reads_this_hour":37,"egress":"worker", ...}
+
+on every input. The gate was switched off on 2026-12-15 because the worker's egress is Cloudflare-challenged and no
+backoff fixes it, and the field records that faithfully - `disabled: true` with the reason beside it.
+
+What is not recorded anywhere is what a reader should conclude from `blocked: false`. It does not mean the lane is
+healthy or that the pause is over: it means the check that would have said so is not running. The app and the gates
+that read this field see a complete record and a false sense of a working gate.
+
+The explicit state, for whoever reads this next: **the lane gate has been off since 2026-12-15, by decision, and no
+guard has replaced it.** A field that says `disabled` is better than a field that is absent - it is what makes this
+findable at all - but it is not a guard. Either a replacement gate is written (one that does not depend on the
+challenged egress) or the field is removed and the absence is the statement. Not decided; recorded.

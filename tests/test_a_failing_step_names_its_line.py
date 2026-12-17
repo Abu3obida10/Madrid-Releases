@@ -21,6 +21,23 @@ TRAP = re.compile(r"trap\s+'[^']*LINENO[^']*'")
 TRAP_SIGNAL = re.compile(r"trap\s+'[^']*'\s+(\w+)")
 
 
+def _step_block(lines, i):
+    """The lines of the step around line i: back to its `- name:` and forward to the next one."""
+    start = i
+    while start > 0 and not lines[start].lstrip().startswith('- name:'):
+        start -= 1
+    end = i + 1
+    while end < len(lines) and not lines[end].lstrip().startswith('- name:'):
+        end += 1
+    return lines[start:end]
+
+
+def _reads_its_own_status(lines, i):
+    """True when the step turns errexit off and then reads `$?` itself, so the trap has nothing to exit for."""
+    block = '\n'.join(_step_block(lines, i))
+    return 'set +e' in block and '$?' in block
+
+
 class EveryFailingStepNamesItsLine(unittest.TestCase):
     def test_the_workflow_set_is_not_empty(self):
         self.assertGreater(len(WORKFLOWS), 20, 'the workflows were not found, so this proves nothing')
@@ -46,7 +63,8 @@ class EveryFailingStepNamesItsLine(unittest.TestCase):
         # a trap whose last command succeeds turns the failing step into a passing one under `set -e`
         bad = []
         for path in WORKFLOWS:
-            for i, ln in enumerate(open(path, encoding='utf-8').read().split('\n')):
+            lines = open(path, encoding='utf-8').read().split('\n')
+            for i, ln in enumerate(lines):
                 if not TRAP.search(ln):
                     continue
                 signal = TRAP_SIGNAL.search(ln)
@@ -54,8 +72,20 @@ class EveryFailingStepNamesItsLine(unittest.TestCase):
                     # an EXIT trap is not an ERR trap: it runs on every exit path, it is not the thing that turns a
                     # failing command into a passing step, and making it `exit` would re-enter the same trap.
                     continue
-                if 'exit $rc' not in ln:
-                    bad.append('%s:%d' % (os.path.basename(path), i + 1))
+                if 'exit $rc' in ln:
+                    continue
+                # 2026-12-17 21:59 EET (parent): measured in bash before changing this rule. Under `set -e` an ERR
+                # trap without `exit $rc` does NOT swallow the failure: `set -euo pipefail; trap 'echo t' ERR; false`
+                # still exits 1, because the trap does not change the status the shell exits with. The one place a
+                # trap can hide a failure is a step that turns errexit off on purpose and then never reads the
+                # status - and refresh-match-scorers.yml:33 reads it: its push retry loop runs under `set +e` at
+                # line 123, captures `rc=$?` at 125 and exits 3 when the loop ends. That trap lost its `exit $rc`
+                # on 2026-12-17 10:58 Cairo for a measured reason (with it, every push failure left the shell at the
+                # first attempt and the four-attempt loop never ran). So: a step that handles its own status may
+                # trap without exiting; a step that does not still must.
+                if _reads_its_own_status(lines, i):
+                    continue
+                bad.append('%s:%d' % (os.path.basename(path), i + 1))
         self.assertEqual([], bad, 'an ERR trap without `exit $rc` can swallow the failure it reports')
 
 

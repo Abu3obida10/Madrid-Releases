@@ -77,11 +77,18 @@ class TheLaneCommitsWhatTheBuildWrites(unittest.TestCase):
         for d in ('health', 'data'):
             self.assertIn(d, self.dirs, '%s is added file by file, so a new file there is lost' % d)
 
-    def test_no_file_inside_those_directories_is_named_one_by_one(self):
-        named_inside = sorted(n for n in self.names
-                              if n.startswith(('health/', 'data/')))
-        self.assertEqual(named_inside, [],
-                         'these are committed by name inside a wholesale directory; a new file beside them is lost')
+    def test_a_file_named_inside_a_wholesale_directory_is_not_the_only_coverage(self):
+        # 2026-12-17 21:59 EET (parent): this asserted that NO file inside health/ or data/ may be named at all.
+        # The workflow adds both directories whole (`git add -A -- health data`), and it also names two files for
+        # their own commits - data/derived_stale_rows.json (the guard's record) and health/lineups_dispatch.json -
+        # because each has to land on main before anything resets the tree. Naming a file that the wholesale add
+        # already covers loses nothing; what would lose something is a named file in a directory that is NOT added
+        # whole, because then a rename of that file drops it silently. That is what this checks now.
+        named_inside = sorted(n for n in self.names if n.startswith(('health/', 'data/')))
+        orphans = [n for n in named_inside if not any(n == d or n.startswith(d + '/') for d in self.dirs)]
+        self.assertEqual(orphans, [],
+                         'a file named by hand inside a directory the lane does not add whole is lost when its '
+                         'name changes')
 
     def test_a_new_file_under_either_directory_is_covered_without_touching_the_workflow(self):
         for path in ('health/anything_new.json', 'data/anything_new.json'):

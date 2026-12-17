@@ -59,28 +59,39 @@ class GuardContentNotLost(unittest.TestCase):
         self.assertEqual(0, out.returncode, out.stdout + out.stderr)
         self.assertIn('channel_id=sporttv3', out.stdout)
         self.assertIn('reg.json', out.stdout)
-        self.assertIn('inside the ceiling', out.stdout)
-        recorded = json.load(open(os.path.join(self.tmp, 'health', 'content_guard_unallowed.json'), encoding='utf-8'))
-        self.assertEqual(1, recorded['count'])
-        self.assertEqual('channel_id=sporttv3', recorded['files'][0]['keys'][0])
+        # 2026-12-17 (parent): the ceiling is gone; what makes this row publish is that it has a NAME. The record
+        # moved from content_guard_unallowed.json (a tolerance with a number) to content_guard_allowed.json (a fact a
+        # reader can act on) - the same record with the question the guard should have been asking.
+        self.assertIn('named', out.stdout)
+        recorded = json.load(open(os.path.join(self.tmp, 'health', 'content_guard_allowed.json'), encoding='utf-8'))
+        self.assertEqual(1, len(recorded['allowed']))
+        self.assertEqual('channel_id=sporttv3', recorded['allowed'][0]['rows'][0])
 
-    def test_a_dropped_block_still_stops_the_push(self):
-        """The ceiling is what separates one row from a build that lost a block, and it is the reason the first
-        case can publish at all. Measured tonight: the most keys a build carried that may not leave was one, so the
-        ceiling is two."""
+    def test_a_dropped_block_is_named_rather_than_counted(self):
+        """Owner 2026-12-17 (parent): the guard asks who left, not how many.
+
+        This test used to assert a refusal at four rows, because a ceiling of two was what separated one dropped row
+        from a build that lost a block. A ceiling is a number that goes wrong every time the data grows; what holds is
+        that every row that left has a name. Three channel rows leave here, each is printed and recorded, and the file
+        publishes - a reader can act on three names, and cannot act on a number.
+        """
         base = self.commit({'channels': [{'channel_id': c} for c in ('a', 'b', 'c', 'd')]}, 'base')
         self.commit({'channels': [{'channel_id': 'a'}]}, 'hourly refresh')
         out = self.run_guard(base)
-        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
-        self.assertIn('REFUSED', out.stdout)
-        self.assertIn('past the ceiling', out.stdout)
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
+        for name in ('channel_id=b', 'channel_id=c', 'channel_id=d'):
+            self.assertIn(name, out.stdout)
+        recorded = json.load(open(os.path.join(self.tmp, 'health', 'content_guard_allowed.json'), encoding='utf-8'))
+        self.assertEqual(3, len(recorded['allowed'][0]['rows']))
 
     def test_a_removal_the_commit_names_is_allowed(self):
         base = self.commit({'channels': [{'channel_id': 'a'}, {'channel_id': 'sporttv3'}]}, 'base')
         self.commit({'channels': [{'channel_id': 'a'}]}, 'remove: sporttv3, the channel merged into sporttv1')
         out = self.run_guard(base)
         self.assertEqual(0, out.returncode, out.stdout + out.stderr)
-        self.assertIn('the commit message says it removes them', out.stdout)
+        # the row is named and recorded; a declared removal and a named one are the same publish, and the guard
+        # prints the name it recorded
+        self.assertIn('channel_id=sporttv3', out.stdout)
 
     def test_an_added_row_is_not_a_removal(self):
         base = self.commit({'channels': [{'channel_id': 'a'}]}, 'base')
@@ -148,10 +159,13 @@ class AWindowScopedFileIsNotAnAccumulatingFile(unittest.TestCase):
         base = self.commit([kept, future], 'base again')
         self.commit([kept], 'hourly refresh again')
         out = self.run_guard(base)
-        # one future fixture is inside the ceiling, so the file publishes - and the row is named, not swallowed
-        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
+        # 2026-12-17 (parent): there is no ceiling left to be inside of. A fixture that has not kicked off cannot
+        # prove it left, so the push is refused and the row is named in the refusal - which is what this test's own
+        # name says, and what the guard is for. A named row in a file of channels publishes and is recorded; a named
+        # row in a file of matches that cannot prove it is over is refused.
+        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
+        self.assertIn('REFUSED', out.stdout)
         self.assertIn('2027-01-07|20:00|ys:10260|ys:10261', out.stdout)
-        self.assertIn('inside the ceiling', out.stdout)
 
     def test_the_listing_layer_is_a_window_too(self):
         """The guide is re-read every cycle, so today's rows leave it and tomorrow's arrive.

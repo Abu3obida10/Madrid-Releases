@@ -112,12 +112,18 @@ class AFinishedMatchMayLeave(unittest.TestCase):
         self.assertEqual(1, out.returncode, out.stdout + out.stderr)
         self.assertIn('missing_rows', out.stdout)
 
-    def test_the_ceiling_is_written_down_for_each_file(self):
+    def test_the_guard_holds_no_ceiling_at_all(self):
+        """Owner 2026-12-17 (parent): no number at all.
+
+        The ceiling was a number per file and it is gone: the guard asks who left, not how many. This test used to read
+        the numbers out of ROW_LEFT_ALLOWANCE; it now holds the absence, so a ceiling cannot come back quietly.
+        """
         sys.path.insert(0, os.path.join(self.tmp, 'scripts'))
         import guard_content_not_lost as G
-        self.assertEqual(G.ROW_LEFT_ALLOWANCE['match_live.json']['ceiling'], 6)
-        self.assertEqual(G.ROW_LEFT_ALLOWANCE['match_scorers.json']['ceiling'], 3)
-        self.assertNotIn('match_satellite_verified.json', G.ROW_LEFT_ALLOWANCE)
+        self.assertFalse(hasattr(G, 'ROW_LEFT_ALLOWANCE'),
+                         'a per-file ceiling is back in the guard: the rule is the window and the name, not a number')
+        self.assertIn('match_live.json', G.WINDOW_SCOPED)
+        self.assertIn('match_scorers.json', G.WINDOW_SCOPED)
 
 
 if __name__ == '__main__':

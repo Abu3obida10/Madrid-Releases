@@ -256,6 +256,11 @@ jobs:
             find pipeline/orphan_details -type f -printf '  %f\n' | head -20
           fi
           python3 scripts/build_match_details_feed.py --write
+          # Owner 2026-12-17 (parent): the resolver above runs BEFORE this build, and the build is what creates the
+          # pair - a corrected kickoff mints a new key while the document under the old one stays. Resolved once
+          # before and once after, a pair the build creates is gone in the same cycle instead of standing until the
+          # next one, which is the window scripts/orphan_details_guard.py was catching duplicate_of_served in.
+          python3 scripts/resolve_duplicate_details.py --write
           # 2026-12-12 (parent 01:13): the feed rebuilds the fixtures it is in scope for, and the served tree also
           # holds 464 documents it leaves alone - measured that night, 128 of the 552 coach rows still in Latin sat
           # in those documents, at clubs whose team block already names the coach in Arabic. This pass reads the
@@ -361,6 +366,9 @@ jobs:
             elif git ls-files --error-unmatch data/team_blocks_unread.json >/dev/null 2>&1; then
               git rm -q --cached data/team_blocks_unread.json
             fi
+            # the one committed line per archived duplicate: the archive itself is gitignored, so this file is the
+            # only durable answer to "what was removed this cycle".
+            if [ -e data/resolved_duplicates.log ]; then git add data/resolved_duplicates.log; fi
             # Pipeline parent 2026-12-11: the list above is written by hand, so what survives a run is what its
             # author remembered - and data/team_results_365.json was forgotten for days. This asks git what the run
             # changed instead of trusting the list: a path this lane wrote and did not stage fails the run by name.

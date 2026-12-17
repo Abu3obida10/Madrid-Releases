@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import sys
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -45,6 +46,10 @@ DETAILS = 'match_details'
 # product, and committing it puts rejected data in the repository for ever. The guard is right; the writer was wrong.
 # The path is gitignored, and every file that goes in is printed with its reason, so the record is the log line.
 ARCHIVE = os.path.join('pipeline', 'orphan_details')
+# Owner 2026-12-17 (parent): the archive is inside a gitignored directory, so after the cycle the only durable
+# trace of a resolved duplicate was a served document that quietly gained three fields. "What was removed today?"
+# had no answer an hour later. This log is the answer: one line per archived file, committed with the cycle.
+LOG = os.path.join('data', 'resolved_duplicates.log')
 
 # What a document is, and when it was read: owned by the centre and by the build that wrote the served file, never by
 # the older document beside it. The kickoff is the one that matters - the centre withdrew it on purpose (a La Liga
@@ -218,6 +223,24 @@ def pairs(root):
     return out
 
 
+def record(root, p, records):
+    """One committed line per archived file: key | resolved_from | fields_moved | ts.
+
+    Appended, never rewritten: the file is the record of every duplicate this step resolved, in order, and a cycle
+    that resolves nothing writes nothing.
+    """
+    path = os.path.join(root, LOG)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fields = ', '.join(r['field'] for r in records) or 'none'
+    # `to` is the key the served document carries: the fixture that survives. The archived file's own old key is
+    # in its name, which is what resolved_from holds, so a reader gets both keys without a second field.
+    line = '%s | resolved_from=%s | fields_moved=%d: %s | ts=%s\n' % (
+        p['to'], p['file'], len(records), fields, datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    with open(path, 'a', encoding='utf-8') as fh:
+        fh.write(line)
+    return line
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=os.environ.get('MR_ROOT') or os.path.dirname(HERE))
@@ -258,6 +281,8 @@ def main(argv):
         where, how = archive(a.root, p['file'], orphan)
         archived[how] = archived.get(how, 0) + 1
         print('  archived %s -> %s' % (p['file'], where))
+        if how == 'archived':
+            print('  recorded %s' % record(a.root, p, _records).strip())
     print('  wrote %d served document(s); archived %d orphan(s) into %s/ (%d new, %d already there)'
           % (len(found), len(found), ARCHIVE, archived.get('archived', 0), archived.get('already', 0)))
     return 0

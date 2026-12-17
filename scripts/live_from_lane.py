@@ -213,6 +213,26 @@ STALE_STOP_WORDS = frozenset(['suspended', 'postponed', 'abandoned', 'cancelled'
 IN_PLAY_STATUSES = ('LIVE', 'HT', '1H', '2H')
 
 
+def row_has_read(row):
+    """Whether this row carries a read at all: an instant, or the publisher's own count of seconds since one.
+
+    One definition, shared by `stale_of_row`, `read_state_of_row` and `read_states`. Measured on the served file
+    2026-12-17 (generated_utc 18:00:47.367Z, 436 rows): `read_at_utc` is present on 25 rows, `score_read_age_s` on
+    435, and on only one row is neither there. Two readers of the same file disagreed about that: `row_read_age_s`
+    counted the age as a read and `read_states` counted `read_at_utc` alone, so the counter published
+    `never_read: 411` while the row beside it had been read twenty minutes earlier. A counter that counts a
+    different thing from the rows it counts is the defect this file already has a word for.
+    """
+    age = row.get('score_read_age_s')
+    if isinstance(age, (int, float)) and not isinstance(age, bool):
+        return True
+    for key in ('read_at_utc', 'ticks_read_at_utc', 'score_read_at_utc'):
+        at = row.get(key)
+        if isinstance(at, str) and at.strip():
+            return True
+    return False
+
+
 def row_read_age_s(row, now=None):
     """How long ago this row's own data was read, in seconds, or None when the row carries no read at all.
 
@@ -226,18 +246,74 @@ def row_read_age_s(row, now=None):
     match, and `read_at_utc` is the instant that count starts from. Both are read here, in that order, because the
     age is the publisher's own number while the instant needs a clock on our side.
     """
+    # 2026-12-17 (parent 20:31 EET): the freshest of the two, not the first one found. Measured on the served file:
+    # 2026-12-17|17:30|ys:2529|ys:150414 carries score_read_at_utc 17:36:08Z with age 1479 s and its own read_at_utc
+    # 17:56:30Z - a batch stamp 20 minutes older than the read the row itself records. Taking the age first made a
+    # row read 4.3 minutes ago look quiet for 24.6, which is a flag on a match that was being read while the flag
+    # said nobody was reading it. Two clocks on one row: the smaller age is the one the row can prove.
+    ages = []
     age = row.get('score_read_age_s')
     if isinstance(age, (int, float)) and not isinstance(age, bool):
-        return max(0, int(age))
+        ages.append(max(0, int(age)))
     at = row.get('read_at_utc')
     if isinstance(at, str) and at and now is not None:
         try:
             t = dt.datetime.fromisoformat(at.replace('Z', '+00:00'))
         except ValueError:
-            return None
-        if t.tzinfo is None:
-            t = t.replace(tzinfo=dt.timezone.utc)
-        return max(0, int((now - t).total_seconds()))
+            t = None
+        if t is not None:
+            if t.tzinfo is None:
+                t = t.replace(tzinfo=dt.timezone.utc)
+            ages.append(max(0, int((now - t).total_seconds())))
+    return min(ages) if ages else None
+
+
+_MAX_KICK_MIN = None
+
+
+def max_kick_minutes():
+    """How long a started fixture can run, from the worker that owns the number (live_window reads it from /debug).
+
+    Read once per process and kept: stale_of_row runs on every row of the file, and a network call per row is not a
+    rule, it is a stall. The number's own docstring says which source it came from and labels the fallback.
+    """
+    global _MAX_KICK_MIN
+    if _MAX_KICK_MIN is None:
+        try:
+            _MAX_KICK_MIN = live_window.read_max_kick_min()[0]
+        except Exception:  # noqa: BLE001 - the fallback is the worker's own documented value
+            _MAX_KICK_MIN = live_window.FALLBACK_MAX_KICK_MIN
+    return _MAX_KICK_MIN
+
+
+def read_at_of_row(row, now=None):
+    """When this row's data was last read: its own instant, or `now` minus the age the publisher counted."""
+    at = parse_utc(row.get('read_at_utc') or row.get('ticks_read_at_utc') or row.get('score_read_at_utc'))
+    if at is not None:
+        return at
+    age = row_read_age_s(row, now)
+    if age is None or now is None:
+        return None
+    return now - dt.timedelta(seconds=age)
+
+
+def read_before_the_whistle(row, now=None):
+    """A finished row whose last read is older than its own match could have been - never read after the end.
+
+    2026-12-17 (parent 20:31 EET): "صف خلص وآخر قراية له من 11 يوم - ده العيب." Age alone is not the defect: a row
+    for a fixture that has not started may be days old and is not stale for it. A finished row is different - the
+    result has to be read once after the whistle and then it is closed. So the age is measured against the fixture's
+    own kickoff (the key states it) plus the window the worker publishes for how long a started match can run.
+    Returns the read instant when the read happened before that, None otherwise or when the row cannot be dated.
+    """
+    at = read_at_of_row(row, now)
+    if at is None:
+        return None
+    kickoff = live_window.kickoff_from_key(str(row.get('match_key') or ''))
+    if kickoff is None:
+        return None
+    if at < kickoff + dt.timedelta(minutes=max_kick_minutes()):
+        return at
     return None
 
 
@@ -254,21 +330,35 @@ def stale_of_row(row, quiet_s=None, now=None):
     tx = str(row.get('status_text') or '').strip().lower()
     conf = str(((row.get('confidence') or {}).get('score')) or 'none').strip().lower()
     if st in IN_PLAY_STATUSES:
+        # 2026-12-17 (parent 20:30 EET): a row in play is not stale for being one cycle old. The window was 180 s
+        # against a lane that runs every few minutes, so 2026-12-17|17:30|ys:2529|ys:150414 flipped true with a
+        # read 4.3 minutes old while the match was being played. It is READ_WINDOW_MIN now - the same window the
+        # file already publishes in `read_states` - so one quiet cycle is not an exposure and a source that really
+        # went silent still is.
         age = row_read_age_s(row, now)
         if age is None:
-            # No read on the row at all: keep the caller's own measure if it has one, and say "fresh" only when
-            # nothing anywhere contradicts it. A missing field is not a fresh row, but it is not evidence either.
             age = quiet_s if isinstance(quiet_s, int) and not isinstance(quiet_s, bool) else None
-        q = age is not None and age > 180
+        if not row_has_read(row) and age is None:
+            # nothing was ever read and no caller measured a silence either: not "fresh", not "quiet"
+            return False, 'never_read'
+        q = age is not None and age > READ_WINDOW_MIN * 60
         return q, ('live_source_quiet' if q else 'live_fresh')
     if st == 'FT':
         if conf == 'disputed':
             return True, 'ft_sources_disagree'
         if tx in STALE_STOP_WORDS:
             return True, 'ft_stopped_short'
+        if read_before_the_whistle(row, now):
+            return True, 'finished_not_read_after_the_whistle'
         return False, 'ft_agreed'
+    if not row_has_read(row):
+        # a row nobody has read has nothing that can be stale, and it must not be published as settled either:
+        # `read_state: never_read` is the word for it, and it is written on the row by normalise_lane_rows.
+        return False, 'never_read'
     if str(row.get('coverage') or '') == 'score_only':
-        return True, 'score_only_no_read'
+        # the row was read, and it still carries a claim with no page behind it: score_only is the source's word
+        # for a score read off a scores feed rather than the match page.
+        return True, 'score_only_claim'
     return False, 'not_played'
 
 
@@ -324,11 +414,13 @@ def normalise_lane_rows(lane):
     if not isinstance(rows, dict):
         return 0, 0
     stale_rows = disputed = 0
+    # the document's own clock: a row that carries an age and no instant can only be dated against this
+    _now = parse_utc(lane.get('generated_utc'))
     for row in rows.values():
         if not isinstance(row, dict):
             continue
         was = row.get('stale')
-        stale, reason = stale_of_row(row, row.get('source_quiet_s'))
+        stale, reason = stale_of_row(row, row.get('source_quiet_s'), _now)
         # Owner 2026-12-09 (parent 00:16Z): the recomputation may add an exposure and may never remove one. A
         # finished row that already said stale:true keeps saying it - the file's own warning is not this pass's to
         # withdraw, and a row that has stopped being re-read is exactly the case the flag exists for. A row in play
@@ -338,6 +430,20 @@ def normalise_lane_rows(lane):
             stale, reason = True, (row.get('stale_reason') or 'carried_exposure')
         row['stale'] = stale
         row['stale_reason'] = reason
+        # 2026-12-17 (parent 20:30 EET): "الصف اللي مالوش قراية يتكتب عليه unread صريح، مش stale: false. الغياب مش
+        # شهادة." A row nobody has read says so on the row itself and carries no freshness claim at all; the file's
+        # counter and the row now use the same three words, from read_state_of_row.
+        row['read_state'] = read_state_of_row(row)
+        if reason == 'never_read':
+            # no freshness claim either way, and the reason already says which fact this is
+            row.pop('stale', None)
+            stale = False
+        # a verified score names the read it was checked against, so it cannot sit on a row with no read instant
+        if row.get('score_verified') is True and not (row.get('read_at_utc') or row.get('ticks_read_at_utc')
+                                                      or row.get('score_read_at_utc')):
+            row['score_verified'] = False
+            row['score_verified_refused'] = ('no read_at_utc on the row: a verified score has to name the read it '
+                                             'was checked against, and an age with no instant cannot be checked')
         if stale:
             stale_rows += 1
         disputed += mark_disputed_score(row)
@@ -376,31 +482,49 @@ def shape_live_rows(live):
 READ_WINDOW_MIN = 10
 LIVE_CLAIMS = ('live', 'in_play', 'ht', '1h', '2h', 'et', 'p')
 READ_STATE_RULE = (
-    'never_read = no read on the row at all; read = it carries one; read_stale = it carries one older than '
-    'READ_WINDOW_MIN (%d min) and was claiming LIVE or HT, so it was demoted for it. A finished row whose last read '
-    'is old is `read`, not stale: it claims nothing current. Counted on the rows this document publishes.'
+    'never_read = no read on the row at all - no instant and no age; read = it carries one (an instant, or the '
+    'publisher\'s own count of seconds since one); read_stale = it carries one older than READ_WINDOW_MIN (%d min) and '
+    'was claiming LIVE or HT, so it was demoted for it. A finished row whose last read is old is `read`, not stale: '
+    'it claims nothing current. no_instant counts rows that carry an age and no instant, so a read a reader cannot '
+    'date is named instead of passing as a dated one. Counted on the rows this document publishes, from the same '
+    'function that writes `read_state` on each row. should_have_been_read counts the rows that were owed a read '
+    'and did not get one - a row in play past the window, a finished row never read after its own whistle, a '
+    'score-only row still claiming a number - so the number answers "how many rows should have been read and were '
+    'not" rather than "how many rows are old".'
     % READ_WINDOW_MIN)
 
 
+def read_state_of_row(row, now=None):
+    """'never_read' | 'read_stale' | 'read' for one row - the three words the file publishes, from one place."""
+    if not row_has_read(row):
+        return 'never_read'
+    age = row_read_age_s(row, now)
+    claims_live = str(row.get('status') or '').strip().lower() in LIVE_CLAIMS
+    if age is not None and claims_live and age > READ_WINDOW_MIN * 60:
+        return 'read_stale'
+    return 'read'
+
+
 def read_states(matches, now=None):
-    """{at, counts:{read, read_stale, never_read}, rule} for the rows this file publishes."""
+    """{at, counts:{read, read_stale, never_read, no_instant}, rule} for the rows this file publishes.
+
+    2026-12-17 (parent 20:30 EET): the counts come from read_state_of_row, so the counter and the row cannot
+    disagree again, and `no_instant` names the third fact the two old readers each half-saw: 410 of 436 served rows
+    carried `score_read_age_s` and no `read_at_utc`, which is a read with no instant to check it against - not an
+    unread row, and not a row a reader can date either.
+    """
     now = now or dt.datetime.now(dt.timezone.utc)
-    counts = {'read': 0, 'read_stale': 0, 'never_read': 0}
+    counts = {'read': 0, 'read_stale': 0, 'never_read': 0, 'no_instant': 0, 'should_have_been_read': 0}
     rows = list(matches.values()) if isinstance(matches, dict) else list(matches or [])
     for row in rows:
         if not isinstance(row, dict):
             continue
+        counts[read_state_of_row(row, now)] += 1
+        if stale_of_row(row, None, now)[0]:
+            counts['should_have_been_read'] += 1
         raw = row.get('read_at_utc') or row.get('ticks_read_at_utc') or row.get('score_read_at_utc')
-        at = parse_utc(raw) if raw else None
-        if at is None:
-            counts['never_read'] += 1
-            continue
-        age_min = (now - at).total_seconds() / 60.0
-        claims_live = str(row.get('status') or '').strip().lower() in LIVE_CLAIMS
-        if claims_live and age_min > READ_WINDOW_MIN:
-            counts['read_stale'] += 1
-        else:
-            counts['read'] += 1
+        if row_has_read(row) and not raw:
+            counts['no_instant'] += 1
     return {'at': now.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z', 'counts': counts, 'rule': READ_STATE_RULE}
 
 

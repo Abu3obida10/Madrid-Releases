@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
 sys.path.insert(0, os.path.join(HERE, '..', 'scripts', 'feed_gate'))
 
-from live_from_lane import stale_of_row, mark_disputed_score, normalise_lane_rows  # noqa: E402
+from live_from_lane import stale_of_row, mark_disputed_score, normalise_lane_rows, parse_utc  # noqa: E402
 import validate_feeds as gate  # noqa: E402
 
 SPEC = {'disputed_score_path': 'confidence.score', 'disputed_score_values': ('disputed',),
@@ -75,16 +75,45 @@ class TheStaleFlag(unittest.TestCase):
         self.assertEqual(stale_of_row(r), (True, 'ft_stopped_short'))
 
     def test_a_row_in_play_goes_stale_only_when_its_source_goes_quiet(self):
+        # 2026-12-17 (parent 20:30 EET): the window is READ_WINDOW_MIN (10 min), not 180 s, so a match in play is not
+        # exposed for being one quiet cycle. Measured on the served file: a read 4.3 minutes old had flipped true.
         r = agreed_row()
         r['status'] = 'LIVE'
         self.assertEqual(stale_of_row(r, 10), (False, 'live_fresh'))
-        self.assertEqual(stale_of_row(r, 200), (True, 'live_source_quiet'))
+        self.assertEqual(stale_of_row(r, 200), (False, 'live_fresh'))
+        self.assertEqual(stale_of_row(r, 700), (True, 'live_source_quiet'))
 
-    def test_a_score_only_row_with_no_read_is_exposed(self):
+    def test_a_row_nobody_read_says_never_read_and_makes_no_claim(self):
+        """2026-12-17 (parent 20:30 EET): "الصف اللي مالوش قراية يتكتب عليه unread صريح، مش stale: false."
+
+        A row with neither a read instant nor an age is not stale and it is not settled either: it is unread, and the
+        word goes on the row.
+        """
         r = agreed_row()
         r['status'] = 'NS'
         r['coverage'] = 'score_only'
-        self.assertEqual(stale_of_row(r), (True, 'score_only_no_read'))
+        self.assertEqual(stale_of_row(r), (False, 'never_read'))
+        r['stale'] = False
+        normalise_lane_rows({'matches': {'k': r}})
+        self.assertEqual(r['read_state'], 'never_read')
+        self.assertNotIn('stale', r, 'an unread row does not publish a freshness claim either way')
+        self.assertEqual(r['stale_reason'], 'never_read')
+
+    def test_a_score_only_row_that_was_read_is_still_exposed(self):
+        r = agreed_row()
+        r['status'] = 'NS'
+        r['coverage'] = 'score_only'
+        r['score_read_age_s'] = 600
+        self.assertEqual(stale_of_row(r), (True, 'score_only_claim'))
+
+    def test_a_verified_score_cannot_sit_on_a_row_with_no_read_instant(self):
+        r = agreed_row()
+        r['status'] = 'NS'
+        r['score_read_age_s'] = 600
+        r['score_verified'] = True
+        normalise_lane_rows({'matches': {'k': r}})
+        self.assertFalse(r['score_verified'], 'a verified score names the read it was checked against')
+        self.assertIn('read_at_utc', r['score_verified_refused'])
 
     def test_a_finished_score_only_row_keeps_a_warning_it_already_carried(self):
         """The worker asks score_only after the finished branch, so an FT row reads ft_agreed there. One served
@@ -97,10 +126,17 @@ class TheStaleFlag(unittest.TestCase):
         normalise_lane_rows({'matches': {'k': r}})
         self.assertTrue(r['stale'])
 
-    def test_on_the_served_file_the_pass_only_moves_the_flag_towards_true(self):
-        """A row in play may go back to false when its source comes back, and an agreed finished row is settled,
-        so the property is not about the function: it is about the file. On the served live_ticks.json no row this
-        pass touches may lose its true, and every FT row whose own confidence says disputed must end true."""
+    def test_on_the_served_file_no_row_claims_what_it_cannot_back(self):
+        """The properties, on the file itself. 2026-12-17 (parent 20:30 EET): the ceiling is gone, because a
+        ceiling asks "how many rows moved?" and that number is an artefact of which rows happened to carry
+        `stale: false` - it measured 44 of 436 while 411 rows had no read instant at all. What holds is what a row
+        may claim:
+
+          * every row says which read state it is in, from the same function the counter uses;
+          * a row with no read instant never claims a verified score;
+          * a row in play is never stale for being one quiet cycle;
+          * an agreed finished row is settled and a disputed one is exposed, with its evidence.
+        """
         path = os.path.join(HERE, '..', 'live_ticks.json')
         if not os.path.exists(path):
             self.skipTest('no served live_ticks.json in this checkout')
@@ -108,13 +144,23 @@ class TheStaleFlag(unittest.TestCase):
         with open(path, encoding='utf-8') as fh:
             doc = json.load(fh)
         rows = {k: v for k, v in (doc.get('matches') or {}).items() if isinstance(v, dict)}
-        before = {k: v.get('stale') for k, v in rows.items()}
         normalise_lane_rows(doc)
-        lost = [k for k in rows if before[k] is True and rows[k].get('stale') is False]
-        gained = [k for k in rows if before[k] is False and rows[k].get('stale') is True]
-        self.assertLessEqual(len(gained), 20, 'the pass is not meant to expose the whole file: %d rows' % len(gained))
-        self.assertEqual(lost, [])
+        from live_from_lane import read_state_of_row, row_has_read  # noqa: E402
         for k, r in rows.items():
+            self.assertIn(r.get('read_state'), ('never_read', 'read', 'read_stale'), k)
+            self.assertEqual(r['read_state'], read_state_of_row(r), k)
+            if not r.get('read_at_utc'):
+                self.assertIsNot(r.get('score_verified'), True, k)
+            if not row_has_read(r):
+                self.assertNotIn('stale', r, k)
+            if str(r.get('status') or '').upper() in ('LIVE', 'HT', '1H', '2H'):
+                # in play: stale exactly when the silence is longer than the window, never for one quiet cycle, and
+                # measured on the freshest read the row carries - a batch age older than the row's own instant is
+                # not evidence of silence.
+                from live_from_lane import row_read_age_s  # noqa: E402
+                age = row_read_age_s(r, parse_utc(doc.get('generated_utc')))
+                if age is not None:
+                    self.assertEqual(r.get('stale') is True, age > 600, '%s read %ss ago' % (k, age))
             conf = str(((r.get('confidence') or {}).get('score')) or '').lower()
             if str(r.get('status') or '').upper() == 'FT' and conf == 'disputed':
                 self.assertTrue(r.get('stale'), k)
@@ -152,7 +198,9 @@ class EveryRowNotOnlyTheBlockingOne(unittest.TestCase):
     def test_the_pass_walks_the_whole_document(self):
         lane = {'matches': {'a': served_row(), 'b': agreed_row(), 'c': agreed_row(), 'd': 'not a row'}}
         lane['matches']['c']['status'] = 'LIVE'
-        lane['matches']['c']['source_quiet_s'] = 400
+        # 2026-12-17 (parent 20:30 EET): the in-play window is READ_WINDOW_MIN (600 s), so the fixture's silence has
+        # to be longer than that to be the case this test is about; 400 s was quiet against the old 180 s window.
+        lane['matches']['c']['source_quiet_s'] = 700
         stale_rows, disputed = normalise_lane_rows(lane)
         self.assertEqual(disputed, 1)
         self.assertEqual(stale_rows, 2)

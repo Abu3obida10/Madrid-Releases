@@ -46,6 +46,7 @@ import team_display_names  # the qualifier when two ids print the same name
 import carry_mark  # a carried value says which file it came from and how old its read is
 import feed_stamp  # the one owner of a feed's markers: the write clock and the read clock
 from fix_competition_names import round_shape as shape_round  # one shape for a round, one owner for the rule
+import channel_name_key as _name_key  # noqa: E402  one key for a channel name, the registry's own fold
 import channel_early_reads  # the page read taken days ahead: the channel and the read time, never a commentator
 import derived_fields  # one place lists every field derived from a stamp
 import commentator_absence  # 2026-12-14: only a read of the name's own page may take a name off a row
@@ -250,15 +251,40 @@ def registry_display_names():
             for s in [c.get('channel_id'), name, c.get('ledger_name')] + list(c.get('aliases_ar') or []):
                 if s:
                     out.setdefault(norm_channel(s), name)
+                    # 2026-12-17 (parent 01:00 EET): `norm_channel` keeps a trailing «| رياضة» segment, so the
+                    # spelling «MBC شاهد | رياضة» missed the alias «MBC شاهد» and kept a name of its own on the
+                    # card. `channel_name_key.key` is the repo's one fold for a channel name and it strips that
+                    # segment; the index carries both keys so neither reader has to know which spelling it holds.
+                    k = _name_key.key(s)
+                    if k:
+                        out.setdefault(k, name)
         _REGISTRY_DISPLAY = out
     return _REGISTRY_DISPLAY
 
 
+# The picture-quality suffix a listing hangs on a name: «بي إن سبورت HD» and «بي إن سبورت» are one channel, and
+# the registry publishes the bare name. It is stripped only when the full label is not itself in the registry, so a
+# channel whose own name ends that way (`One HD`) keeps it.
+QUALITY_SUFFIX_RE = re.compile(r'\s+(?:FHD|UHD|HD|SD)$', re.I)
+
+
 def registry_channel_name(name):
-    """The registry's channel_ar for a name the registry resolves; the name unchanged when it does not."""
+    """The registry's channel_ar for a name the registry resolves; the name unchanged when it does not.
+
+    2026-12-17 (parent 06:50 EET): a label that carries a picture-quality suffix is the same channel as the label
+    without it. Measured on the 364 labels the lane writes: exactly one (`بي إن سبورت HD`, 2 entries) resolves this
+    way and no other label changes, because the full label is tried first.
+    """
     if not name:
         return name
-    return registry_display_names().get(norm_channel(name), name)
+    idx = registry_display_names()
+    hit = idx.get(norm_channel(name)) or idx.get(_name_key.key(name))
+    if hit:
+        return hit
+    bare = QUALITY_SUFFIX_RE.sub('', name).strip()
+    if bare and bare != name:
+        return idx.get(norm_channel(bare)) or idx.get(_name_key.key(bare)) or name
+    return name
 
 
 def norm_channel(s):
@@ -305,6 +331,38 @@ def channel_brand(name):
         if desc and ARABIC_RE.search(desc) is None and LATIN_RE.search(desc):
             return m.group('brand').strip(), desc
     return s, None
+
+
+# 2026-12-17 (parent 06:47 EET): the registry lists `Premier Sports 1` as an alias of `Premier Sports 1 UK`
+# (`premiersports1uk.aliases_ar`), and it also carries `premiersport1` («Premier Sport 1») as a channel of its own.
+# «UK» names a different feed, not another spelling of the same one, so renaming three entries on the strength of
+# that alias is a decision for the channel owner. Until the registry settles which row owns the label, it keeps the
+# spelling it was published with.
+NAMES_THE_REGISTRY_HAS_NOT_SETTLED = {'premier sports 1'}
+
+
+def name_the_channels_from_the_registry(rec):
+    """Every channel entry the card prints carries the registry's name for that channel.
+
+    Parent 2026-12-17 06:45 EET: the first patch for this went into `project_center_from_channels.py`, which never
+    writes `channels[]` - it changed nothing on a 1285-row run, and a run of this build showed the same zero: the
+    entry's name is written once, when the row is first built, and then carried. `channels_for.add` reads the
+    registry now, but a name that already reached the published file stays, exactly as `channel_ar` did before
+    2026-12-07. This runs last, over every row, so both a carried name and a fresh one end as the registry's name.
+    A name the registry does not hold is left alone, and the old spelling stays on the entry as `name_previous`.
+    """
+    changed = 0
+    for c in rec.get('channels') or []:
+        cur = c.get('name')
+        if not cur or ' '.join(cur.split()).lower() in NAMES_THE_REGISTRY_HAS_NOT_SETTLED:
+            continue
+        got = registry_channel_name(cur)
+        if got != cur:
+            c['name'] = got
+            if not c.get('name_previous'):
+                c['name_previous'] = cur
+            changed += 1
+    return changed
 
 
 def strip_channel_descriptors(rec):
@@ -2909,6 +2967,11 @@ def channels_for(rec, sat_by_ident, freq_idx):
             frequency_primary=None):
         raw = name
         name, descriptor = channel_brand(name)
+        # 2026-12-17 (parent 06:45 EET): this is the line the card prints. It copied the listing's spelling, so
+        # one channel reached the centre as `إم بي سي شاهد رياضة` (50), `MBC شاهد | رياضة` (5), `MBC Shahid منصة
+        # شاهد` (1) and `شاهد` (1). The registry publishes one name for the channel, and `registry_channel_name`
+        # is the function that already answers it - it was wired into `channel_ar` and never into this entry.
+        name = registry_channel_name(name)
         n = norm(name)
         if not n:
             return
@@ -11232,8 +11295,12 @@ def main(argv=None):
                          channels_array=want_array, events_rows=events_rows)
     # the barrier refuses a word for absence on its way to a field. It keeps no record any more: the row's own
     # state is the record, and it is the one a reader opens.
+    _named = 0
     for rec in doc['matches']:
         strip_channel_descriptors(rec)
+        _named += name_the_channels_from_the_registry(rec)
+    if _named:
+        print('channel names written from the registry: %d entr(ies)' % _named)
     _renamed = apply_name_corrections(doc['matches'])
     if _renamed:
         print('names corrected from data/name_corrections.json: %d' % _renamed)

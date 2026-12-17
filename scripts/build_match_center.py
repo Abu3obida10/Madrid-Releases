@@ -10964,6 +10964,38 @@ def registry_platform_names():
     return out
 
 
+APP_SUFFIX = ' · تطبيق'
+
+
+def app_display(name):
+    """What the channel line prints when the only way to watch is an application.
+
+    Parent 2026-12-17 23:02 Cairo: «شلنا الاسم من المكان اللي بيتعرض» - emptying `channel_ar` to keep the slot clean
+    left 15 rows (2 of them live) with a blank channel line on the card, because the card reads `channel_ar` and
+    nothing else. So the app's name goes into `channel_ar` WITH a word that says it is an app: «شاهد · تطبيق».
+    `channel_app` keeps the bare name for anything that wants to match on it.
+    """
+    n = str(name or '').strip()
+    if not n:
+        return ''
+    return n if n.endswith(APP_SUFFIX) else n + APP_SUFFIX
+
+
+def channel_display_for(rec):
+    """What the channel line prints for a row whose carrier is an application: (value, is_app).
+
+    The row's own television channel wins; the app is printed only when the row carries no television channel at
+    all. Parent 2026-12-17 23:33 Cairo: on the 21:27:50Z centre all 12 rows with an empty slot carried a tv entry,
+    so printing the app on them would have named a platform where a real channel was known.
+    """
+    tv = next((c for c in (rec.get('channels') or []) if isinstance(c, dict)
+               and str(c.get('kind') or '') == 'tv' and str(c.get('name') or '').strip()), None)
+    if tv:
+        return (registry_channel_name(tv['name']) or str(tv['name']).strip()), False
+    nm = str(rec.get('channel_app') or rec.get('channel_ar_platform_removed') or '').strip()
+    return ((app_display(nm) if nm else ''), True)
+
+
 def clear_a_platform_name_from_the_channel_slot(rows, platforms=None):
     """A platform is not a channel: `channel_ar` never holds one.
 
@@ -10989,24 +11021,44 @@ def clear_a_platform_name_from_the_channel_slot(rows, platforms=None):
         if norm_channel(cur) not in platforms and _name_key.key(cur) not in platforms:
             continue
         rec['channel_ar_platform_removed'] = cur
-        rec['channel_ar'] = None
-        rec['channel_is_platform'] = True
+        # the card reads `channel_ar`. If the row's own list carries a television channel, that channel is the
+        # answer and the app is not printed at all; only a row with no television channel anywhere prints the app
+        # with the word that says it is an app (parent 2026-12-17 23:02: «متسيبش الحقل اللي التطبيق بيقراه فاضي»).
         if not str(rec.get('channel_app') or '').strip():
             rec['channel_app'] = cur
+        _val, _is_app = channel_display_for(rec)
+        rec['channel_ar'] = _val
+        if _is_app:
+            rec['channel_is_platform'] = True
+        else:
+            rec.pop('channel_is_platform', None)
         removed.append({'match_key': rec.get('match_key'), 'home': rec.get('home_ar'), 'away': rec.get('away_ar'),
                         'was': cur})
     for rec in rows or ():
         if not isinstance(rec, dict):
             continue
-        if str(rec.get('channel_ar') or '').strip():
-            rec.pop('channel_is_platform', None)
+        cur = str(rec.get('channel_ar') or '').strip()
+        if not cur:
+            # a marker with no display string: the row's own television channel, else the app with its word
+            if rec.get('channel_is_platform'):
+                _val, _is_app = channel_display_for(rec)
+                if _val:
+                    rec['channel_ar'] = _val
+                    if not _is_app:
+                        rec.pop('channel_is_platform', None)
+                else:
+                    rec.pop('channel_is_platform', None)
             continue
-        # the marker says "this row's way to watch is an app", so the app's name has to be on the row with it: a
-        # later pass can drop `channel_app` on a row whose channel list carries a TV channel it could not name.
-        if rec.get('channel_is_platform') and not str(rec.get('channel_app') or '').strip():
-            rec['channel_app'] = rec.get('channel_ar_platform_removed') or ''
-            if not rec['channel_app']:
-                rec.pop('channel_is_platform', None)
+        if rec.get('channel_is_platform'):
+            if cur.endswith(APP_SUFFIX):
+                continue
+            if norm_channel(cur) in platforms or _name_key.key(cur) in platforms:
+                # a bare platform name that an earlier pass wrote back: keep the name, add the marker word
+                rec['channel_ar'] = app_display(cur)
+                if not str(rec.get('channel_app') or '').strip():
+                    rec['channel_app'] = cur
+                continue
+            rec.pop('channel_is_platform', None)  # a real channel reached the slot: the row is not app-only
     return removed
 
 
@@ -11993,8 +12045,13 @@ def main(argv=None):
     for _rec in doc.get('matches') or []:
         if (_rec.get('channel_ar') or '').strip():
             continue
-        _first = next((c for c in (_rec.get('channels') or [])
-                       if isinstance(c, dict) and (c.get('name') or '').strip()), None)
+        # 2026-12-17 23:33 Cairo (parent): a row that carries a television channel in `channels[]` prints THAT
+        # channel, not the app. Measured on the 21:27:50Z centre: all 12 rows with an empty slot carried a tv entry
+        # (both live ones: Eleven Sports 1 / Eleven Sports 2), so the app is only the answer when the list has no
+        # television channel at all.
+        _chans = [c for c in (_rec.get('channels') or [])
+                  if isinstance(c, dict) and (c.get('name') or '').strip()]
+        _first = next((c for c in _chans if str(c.get('kind') or '') == 'tv'), None) or next(iter(_chans), None)
         if not _first:
             continue
         _name = registry_channel_name(_first['name']) or _first['name'].strip()
@@ -12004,8 +12061,12 @@ def main(argv=None):
         # carrying «شاهد» / «إم بي سي شاهد رياضة» / «MBC شاهد» / «تود». The app's name goes to `channel_app`, the
         # slot stays empty, and the row says so in `channel_is_platform`.
         if platform_key(_name) in PLATFORM_AR or _name in _platform_names:
+            _app_name = PLATFORM_AR.get(platform_key(_name), _name)
             if not str(_rec.get('channel_app') or '').strip():
-                _rec['channel_app'] = PLATFORM_AR.get(platform_key(_name), _name)
+                _rec['channel_app'] = _app_name
+            # the card reads `channel_ar`: it prints the app's name with the word that says it is an app
+            _rec['channel_ar'] = app_display(_app_name)
+            _rec['channel_ar_derived_from'] = 'channels[0], last pass (app)'
             _rec['channel_is_platform'] = True
             continue
         _rec['channel_ar'] = PLATFORM_AR.get(platform_key(_name), _name)

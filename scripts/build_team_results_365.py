@@ -43,6 +43,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
+PUBLISHED_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'team_results_365.json')
 CENTRE_FILE = os.path.join(ROOT, 'match_center.json')
 CANON = os.path.join(ROOT, 'data', 'competition_canonical.json')
 OUT = os.path.join(ROOT, 'data', 'team_results_365.json')
@@ -209,6 +210,29 @@ def have_form(centre, games, target=FORM_TARGET):
     return by_id, centre_rows
 
 
+def carry_teams_the_centre_no_longer_has(teams, published_path):
+    """A team the centre no longer carries keeps the row it was published with. Returns how many were carried.
+
+    Owner 2026-12-17 (parent 08:58 EET). Measured on refresh-match-details #639: 283 team rows on origin/main, 238 in
+    the build, 45 gone - every one a team whose fixtures had left the centre's window. A finished result is history;
+    the centre's window moving past it does not make it stop existing, and a screen that shows the last five meetings
+    goes blank for a fixture whose team lost its row. A team the centre does carry is rebuilt from the centre.
+    """
+    try:
+        with open(published_path, encoding='utf-8') as fh:
+            published = json.load(fh).get('teams') or []
+    except (OSError, ValueError):
+        return 0
+    built = {t.get('id_365') for t in teams}
+    carried = 0
+    for row in published:
+        tid = row.get('id_365') if isinstance(row, dict) else None
+        if tid and tid not in built:
+            teams.append(row)
+            carried += 1
+    return carried
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--centre', default=CENTRE_FILE)
@@ -216,6 +240,12 @@ def main(argv=None):
     # dirties it for every caller who does not name one, and a run that writes where it was not asked
     # looks exactly like a run that published (parent 2026-12-13). The lane names the path it publishes.
     ap.add_argument('--out', default=os.path.join(tempfile.gettempdir(), 'team_results_365.json'))
+    # Owner 2026-12-17 (parent 08:58 EET): a finished match is history and does not stop existing when the centre's
+    # window moves past it. Measured on refresh-match-details #639: 283 team rows on origin/main, 238 in the build,
+    # 45 gone - every one a team whose fixtures had left the centre. The published file is read first and a team the
+    # centre no longer carries keeps its row exactly as written; a team the centre does carry is rebuilt (centre wins).
+    ap.add_argument('--published', default=PUBLISHED_FILE,
+                    help='the file this build starts from: a team the centre no longer carries keeps its row')
     ap.add_argument('--cache', default=None, help='directory of cached responses; a request already there is not made again')
     ap.add_argument('--max-requests', type=int, default=400)
     ap.add_argument('--pace', type=float, default=1.2, help='seconds between requests')
@@ -348,6 +378,7 @@ def main(argv=None):
         teams.append({'id_365': t['id_365'], 'team_ar': t['team_ar'], 'source_url': url,
                       'read_at_utc': read_at, 'game_ids': list(dict.fromkeys(ids))})
     kicks = sorted((r.get('kickoff_utc') or '')[:10] for r in games.values() if r.get('kickoff_utc'))
+    teams_carried = carry_teams_the_centre_no_longer_has(teams, a.published)
     doc = {
         'schema': 'team-results-365/2',
         'note': ('نتايج 365 السابقة: مسار المسابقات (صفحة أولى + previousPage) لكل مسابقة في المركز، ومسار الفرق '
@@ -372,9 +403,10 @@ def main(argv=None):
                    'games': len(games),
                    'finished': sum(1 for r in games.values() if r.get('status_text') == FINISHED)},
         'competitions': comps,
-        'teams': sorted(teams, key=lambda t: -len(t['game_ids'])),
+        'teams': sorted(teams, key=lambda t: -len(t.get('game_ids') or [])),
         'games': games,
     }
+    doc['counts']['teams_carried'] = teams_carried
     with open(a.out, 'w', encoding='utf-8') as fh:
         json.dump(doc, fh, ensure_ascii=False, separators=(',', ':'))
     print('wrote %s | %d bytes | requests %d | games %d | finished %d | teams %d | partial %s'

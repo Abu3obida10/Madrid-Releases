@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T07:37Z#b7c4b2e5#e63ac93d2#an-unmeasured-lane-is-unknown';
-const BUILD_CODE='b7c4b2e5';
+const BUILD='2026-12-17T07:49Z#46c23ede#93c80d8f0#a-map-death-names-itself';
+const BUILD_CODE='46c23ede';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -981,7 +981,20 @@ function __dspRecord(st, entry) {
    reads as a death count. `done` is incremented in a finally, so a caught error counted as done and only a cut could
    widen the gap, but nothing named the cut, the step or the time. Neither function fetches anything, changes what is
    matched, or changes how many requests a run makes. */
-async function __mapStep(ctx,st,n,at){ st.mapStep={n:n,at:at}; try{ await ctx.save(); }catch(e){} }
+/* 2026-12-17 (parent 09:46 Cairo): every death path writes its own reason. The platform records nothing for this
+   work - Workers Logs carries HTTP request lines only, and the 24 hour Metrics show no exceededCpu and no canceled
+   outcome for a run that dies - so the worker has to be its own witness. Three things, and the third is the one
+   that turns a silent death into a measured fact:
+     1. the step marker is written before the step, not after, so the last line on the record says where the run was;
+     2. every parse has its own catch that records {step, name, err, at, ms}, not only the run-level one;
+     3. a run that leaves no map_end DIED. The end record is written in the finally and saved there, so a run that
+        never reached its finally has none, and the next run counts it in map_no_end_n. */
+async function __mapStep(ctx,st,n,at){ st.mapStep={n:n,at:at}; st.mapLastStep=n; if(st.mapRun) st.mapRun.step=n; try{ await ctx.save(); }catch(e){} }
+function __mapFail(st,step,name,err,t0){
+  const at=Date.now();
+  st.mapErrs=[...(st.mapErrs||[]).slice(-4),{step:(step||null),name:(name||'run'),err:String((err&&err.message)||err).slice(0,160),at:at,ms:(t0?at-t0:null)}];
+  return st.mapErrs;
+}
 function __mapCut(st,now){
   if(!st.mapStep) return false;
   st.mapDiedN=(st.mapDiedN||0)+1;
@@ -1104,7 +1117,7 @@ export class Hub{
       pin_skip_at:(this.st.pinSkip&&this.st.pinSkip.at)?new Date(this.st.pinSkip.at).toISOString():null,
       pin_skip_rule:'too_soon = the 5 minute interval has not elapsed; no_games = it ran and the feed returned no games; not_called = nothing has skipped since the last run and the log is older than the interval.',
       map_age_s:(()=>{const t=this.st.mapLog&&this.st.mapLog.t?Date.parse(this.st.mapLog.t):NaN;return isFinite(t)?Math.round((Date.now()-t)/1000):null;})(),
-      map_ran_n:this.st.mapDoneN||0,map_started_n:this.st.mapStartedN||0,map_done_n:this.st.mapDoneN||0,map_died_n:this.st.mapDiedN||0,map_unfinished_n:Math.max(0,(this.st.mapStartedN||0)-(this.st.mapDoneN||0)),map_unfinished_rule:'started minus done is NOT a death count: done is incremented in a finally, so a caught error counts as done; this number is runs whose finally never ran or whose counter was not persisted, and the name says so rather than calling it a death',map_step:this.st.mapStep||null,map_cut:this.st.mapCut||null,map_errs:this.st.mapErrs||[],
+      map_ran_n:this.st.mapDoneN||0,map_started_n:this.st.mapStartedN||0,map_done_n:this.st.mapDoneN||0,map_died_n:this.st.mapDiedN||0,map_unfinished_n:Math.max(0,(this.st.mapStartedN||0)-(this.st.mapDoneN||0)),map_unfinished_rule:'started minus done is NOT a death count: done is incremented in a finally, so a caught error counts as done; this number is runs whose finally never ran or whose counter was not persisted, and the name says so rather than calling it a death',map_step:this.st.mapStep||null,map_last_step:this.st.mapLastStep||null,map_end:this.st.mapEnd||null,map_last_end_state:(this.st.mapEnd&&this.st.mapEnd.state)||null,map_no_end_n:(this.st.mapNoEndN||0),map_no_end:this.st.mapNoEnd||null,map_run:this.st.mapRun||null,map_cut:this.st.mapCut||null,map_errs:this.st.mapErrs||[],
       map_busy:!!this.mapBusy,
       /* not_called is derived, not written: it is the answer only when nothing has skipped since the last run and
          the log is older than the interval - which is exactly the state that was invisible for two and a half hours. */
@@ -2151,6 +2164,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     if(now-(st.mapAt||0)<1800e3){ st.mapSkip={at:now,reason:'too_soon'}; return; }
     if(this.mapBusy){ st.mapSkip={at:now,reason:'busy'}; return; }
     this.mapBusy=true; st.mapAt=now; st.mapStartedN=(st.mapStartedN||0)+1; st.mapSkip=null;
+    if(st.mapRun && st.mapRun.end==null){ st.mapNoEndN=(st.mapNoEndN||0)+1; st.mapNoEnd={n:st.mapRun.n,at:st.mapRun.at,step:st.mapRun.step||null,seen:now}; }
+    st.mapRun={n:st.mapStartedN,at:now,end:null,step:null,reason:null};
     /* a step marker left behind by the last run is the one trace a cut leaves, and it names the step. */
     __mapCut(st,now);
     try{
@@ -2168,13 +2183,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const have=new Set(Object.values(MAP365));
       const need=(st.fx||[]).filter(f=>!have.has(f.key)&&f.ko>now-4*3600e3&&f.ko<now+40*3600e3).map(f=>f.key);
       st.mapLog=__mapLogShape({build:BUILD,t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed}); /* 2026-12-16 (parent 13:26 Cairo): the shape is applied where the log is created, the way __pinLogShape is applied where pinLog is written. The old code shaped at the end of the cycle (2202/2203) and a run that left the cycle anywhere after ar_amb published 9 keys instead of 17 - measured 11:19Z: map_ran_n 1, map_busy false, map_log 9 keys. A field written in the same breath as the object cannot be skipped by an exit path that does not exist yet. */
-      if(!need.length){ st.mapSkip={at:now,reason:'nothing_to_map'}; st.mapLog=__mapLogShape(st.mapLog); return; }
+      if(!need.length){ st.mapSkip={at:now,reason:'nothing_to_map'}; st.mapLog=__mapLogShape(st.mapLog); if(st.mapRun){ st.mapRun.end='aborted'; st.mapRun.reason='nothing_to_map'; } return; }
       const dates=__mapDaySet(need); st.mapLog.dates=[...dates];
       const games=[];
       for(const d of dates){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
         await __mapStep(this,st,'scores_fetch '+ds,Date.now());
         try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
-          if(r.status===200){ await __mapStep(this,st,'scores_json '+ds,Date.now()); const j=await r.json(); st.mapLog.json_n=(st.mapLog.json_n||0)+1; for(const g of j.games||[]) games.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365',e:'http '+r.status}); }
+          if(r.status===200){ await __mapStep(this,st,'scores_json '+ds,Date.now()); const __p0=Date.now(); try{ const j=await r.json(); st.mapLog.json_n=(st.mapLog.json_n||0)+1; for(const g of j.games||[]) games.push(g); }catch(e){ __mapFail(st,'scores_json '+ds,'scores_json',e,__p0); throw e; } } else st.err.push({build:BUILD,t:now,ch:'map365',e:'http '+r.status}); }
         catch(e){ st.err.push({build:BUILD,t:now,ch:'map365',e:String(e).slice(0,60)}); } }
       await __mapStep(this,st,'xwalk',Date.now());
       const xw=await xwalk(now); st.mapLog.xw=xw?Object.keys(xw).length:0; st.mapLog.xw_err=XWErr||null;
@@ -2198,7 +2213,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         for(const d of ad){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
           await __mapStep(this,st,'ar_fetch '+ds,Date.now());
           try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
-            if(r.status===200){ await __mapStep(this,st,'ar_json '+ds,Date.now()); const j=await r.json(); st.mapLog.json_n=(st.mapLog.json_n||0)+1; for(const g of j.games||[]) g27.push(g); } else st.err.push({build:BUILD,t:now,ch:'map365ar',e:'http '+r.status}); }
+            if(r.status===200){ await __mapStep(this,st,'ar_json '+ds,Date.now()); const __p0=Date.now(); try{ const j=await r.json(); st.mapLog.json_n=(st.mapLog.json_n||0)+1; for(const g of j.games||[]) g27.push(g); }catch(e){ __mapFail(st,'ar_json '+ds,'ar_json',e,__p0); throw e; } } else st.err.push({build:BUILD,t:now,ch:'map365ar',e:'http '+r.status}); }
           catch(e){ st.err.push({build:BUILD,t:now,ch:'map365ar',e:String(e).slice(0,60)}); } }
         const names={}; for(const f of (st.fx||[])) if(f&&f.har&&f.aar) names[f.key]={h:f.har,a:f.aar};
         const ar=mapFixturesAr(missing,g27,names);
@@ -2258,8 +2273,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       st.mapLog.mapped_dropped_by=__drop; st.mapLog.xw_refused=xwRefused;
       st.mapLog=__mapLogShape(st.mapLog); if(n) st.ver++;
     }catch(e){ st.mapLog=__mapLogShape(st.mapLog); st.err.push({build:BUILD,t:now,ch:'map365',e:'x '+String(e).slice(0,60)});
-      st.mapErrs=(st.mapErrs||[]); st.mapErrs.push({step:(st.mapStep&&st.mapStep.n)||'unknown',err:String((e&&e.message)||e).slice(0,160),at:now}); if(st.mapErrs.length>5) st.mapErrs=st.mapErrs.slice(-5); }
-    finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1; st.mapStep=null; }
+      __mapFail(st,(st.mapStep&&st.mapStep.n)||'unknown','run',e,null);
+      if(st.mapRun) st.mapRun.end='error'; }
+    finally{ this.mapBusy=false; st.mapDoneN=(st.mapDoneN||0)+1;
+      if(st.mapRun){ if(st.mapRun.end==null) st.mapRun.end='done'; st.mapEnd={state:st.mapRun.end,at:Date.now(),step:st.mapRun.step||null,n:st.mapRun.n,reason:st.mapRun.reason||null}; }
+      st.mapStep=null;
+      try{ await this.save(); }catch(e){} }
   }
   /* 2026-12-13 (parent): the cards came from 365's detail endpoint, and the worker's egress is challenged there -
      the detail reader took 403, parked 365, and the served live_ticks.json carried zero cards on 226 fixtures the

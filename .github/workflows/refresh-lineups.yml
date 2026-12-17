@@ -268,7 +268,7 @@ jobs:
           # centre held 172 inside seven. `--limit 200` was not the binding cap at 86 rows, and is raised to
           # 400 so the wider window does not meet a ceiling nobody can see. If the cycle runs past its 45
           # minutes because of the extra reads, the window goes back to five days.
-          python3 scripts/build_expected_lineups.py --days 7 --limit 400 --out expected_lineups.json
+          python3 scripts/build_expected_lineups.py --days 7 --limit 400 --out expected_lineups.json | tee /tmp/lineups_build.log
           # 2026-12-13 (parent): the predicted XI is built beside this lane and read by nobody - the screen
           # reads expected_lineups.json only. The merge runs after the builder, in the same cycle, because
           # predicted_lineups_history.json is generated here and is not a committed file.
@@ -431,6 +431,15 @@ jobs:
             if [ -n "$REMOVED" ]; then
               MSG="$MSG"$'\n\n'"removed: expected_lineups.json $REMOVED"
               echo "aged out of the keep window, declared: $REMOVED"
+            fi
+            # 2026-12-17 (parent 07:16 EET): the builder declares every row it drops because the keep-hours rule
+            # ran out, and the content guard reads that declaration from the COMMIT MESSAGE, not from the log
+            # (guard_content_not_lost.py:405). Without this the declaration reaches the log and nobody else, and
+            # the push is refused as an undeclared deletion - which is what every run has done so far.
+            if [ -f /tmp/lineups_build.log ]; then
+              DECLARED=$(grep '^removed: ' /tmp/lineups_build.log || true)
+              if [ -n "$DECLARED" ]; then MSG="$MSG
+$DECLARED"; fi
             fi
             git commit -qm "$MSG"
             # the attempt's own output is kept: "lost five races" was printed for a run whose real failure was a

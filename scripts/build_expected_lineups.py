@@ -1455,6 +1455,13 @@ def main():
         _d = (_t - now).total_seconds()
         if -listing_ttl.BACK_HOURS * 3600 <= _d <= listing_ttl.AHEAD_HOURS * 3600:
             near_days.add(cairo_day(_r.get('kickoff_utc')))
+    # the keys the published file carries, so a row that falls out by the keep-hours rule is declared by name
+    # instead of vanishing (owner 2026-12-17, parent 07:16 EET)
+    try:
+        with open(a.out, encoding='utf-8') as _pf:
+            _published_keys = {x.get('match_key') for x in (json.load(_pf).get('fixtures') or [])}
+    except (OSError, ValueError):
+        _published_keys = set()
     for row in centre.get('matches') or []:
         # the denominator the carry share is taken over: every fixture this build writes a row for, counted as it
         # walks them. A cap whose denominator arrives after the cap has to be applied cannot be applied at all.
@@ -1462,6 +1469,14 @@ def main():
         t = b365.parse_iso(row.get('kickoff_utc'))
         action = window_action(t, now, a.past_hours, a.keep_hours, a.days)
         if action == 'skip':
+            # Owner 2026-12-17 (parent 07:16 EET): a row that leaves because the keep-hours rule ran out is a
+            # decision, and until now it left silently - the content guard read it as a deletion of published work
+            # and refused every push (run #2545: 10 rows, all 2026-12-15). The line below is the declaration the
+            # guard already understands (`removed: <path> <key>`, guard_content_not_lost.py:405); it is printed for
+            # the rows the published file actually carried, never for a row that was never published.
+            if row.get('match_key') in _published_keys:
+                print('removed: expected_lineups.json %s' % row.get('match_key'))
+                print('  why: past keep-hours %dh since %s' % (a.keep_hours, row.get('kickoff_utc')))
             continue
         key = row.get('match_key')
         _prev = prev.get(key) or {}

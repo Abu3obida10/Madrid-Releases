@@ -391,6 +391,16 @@ def _drop_path(rec, field):
     return False
 
 
+def read_dropped(path=None):
+    """The dropped-values file as it stands, or {} when there is none. A file that cannot be read is not zero."""
+    try:
+        with io.open(path or DROPPED_PATH, encoding='utf-8') as fh:
+            doc = json.load(fh)
+        return doc if isinstance(doc, dict) else {}
+    except Exception:  # noqa: BLE001 - no file is no history; the next write starts the count
+        return {}
+
+
 def drop_refused(doc, rows, recorded=None, path=None, now=None):
     """Take a refused value off its row and record it. The row publishes; the value does not.
 
@@ -419,11 +429,40 @@ def drop_refused(doc, rows, recorded=None, path=None, now=None):
             continue
         dropped.append({'match_key': key, 'field': field, 'value': value, 'stamp': stamp, 'why': why,
                         'at': now.strftime('%Y-%m-%dT%H:%M:%SZ')})
-    out = {'schema': 'derived-fields-dropped/1',
+        # The row is not healthy - it is missing a credit. It says so on the row, in the vocabulary the file already
+        # uses for a name nobody is credited with, instead of looking like a row whose credit was never due.
+        rec['derived_dropped'] = {'fields': sorted(set((rec.get('derived_dropped') or {}).get('fields') or [])
+                                                   | {field}),
+                                  'reason': 'refused_value_dropped',
+                                  'at': now.strftime('%Y-%m-%dT%H:%M:%SZ')}
+        if field == 'commentator_provenance.said_by':
+            prov = rec.get('commentator_provenance')
+            if isinstance(prov, dict):
+                prov['said_by_absent'] = 'refused_value_dropped'
+        keep = [f for f in (rec.get('derived_stale_fields') or []) if f != field]
+        if keep:
+            rec['derived_stale_fields'] = keep
+        else:
+            rec.pop('derived_stale_fields', None)
+            rec.pop('derived_stale', None)
+    # A file that publishes needs a reader and a counter: `count` is this build, `total` is every refusal this project
+    # has recorded, `builds` is how many builds it took, `fields` names them. Without that the file is a silent bin
+    # that hides failures instead of announcing them (owner 2026-12-17, 21:52 Cairo).
+    prev = read_dropped(path)
+    history = list(prev.get('history') or [])
+    history.append({'at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'count': len(dropped),
+                    'fields': sorted({d['field'] for d in dropped})})
+    out = {'schema': 'derived-fields-dropped/2',
            'note': ('a derived value that outlived its stamp on a field the record had never carried. The value is '
                     'removed from the row and the row still publishes; the source of the value needs fixing, not the '
                     'guard.'),
-           'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'count': len(dropped), 'rows': dropped}
+           'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+           'count': len(dropped),
+           'total': int(prev.get('total') or 0) + len(dropped),
+           'builds': int(prev.get('builds') or 0) + 1,
+           'fields': sorted({d['field'] for d in dropped}),
+           'history': history[-50:],
+           'rows': dropped}
     p = path or DROPPED_PATH
     directory = os.path.dirname(p)
     if directory and not os.path.isdir(directory):

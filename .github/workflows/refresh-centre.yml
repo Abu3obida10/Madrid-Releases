@@ -598,6 +598,16 @@ jobs:
           # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
           python3 scripts/guard_lineups_dispatch_result.py --record health/lineups_dispatch.json --expected expected_lineups.json
 
+      - name: A value the guard refused is announced on the first line, not buried in a file
+        # Owner 2026-12-17 (parent 21:52 Cairo): data/derived_fields_dropped.json publishes, so it needs a reader and a
+        # counter in the same report that speaks for the build, and a clean build must refuse nothing. This runs after
+        # the publish step, so a row that lost its value is already on main when the run says so.
+        if: always()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/guard_no_new_refused_derived_values.py
+
       - name: A build that stopped on a new derived field commits the record, so the next run publishes
         # Owner 2026-12-16 20:47 (parent): the centre must not wait for this record. match_center*.json is
         # pushed by the step above in its own commit; this one only writes data/derived_stale_rows.json and

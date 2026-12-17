@@ -77,11 +77,17 @@ CENTER = os.path.join(ROOT, 'match_center.json')
 # scripts/the_centre_says_what_it_did.py fails the run when that record and the published file disagree - or when
 # "no content change" is claimed while the worker's live route carries a match this file still calls not_started.
 OUTCOME = os.path.join(ROOT, 'health', 'centre_build_outcome.json')
+# what this build refused and dropped, filled by derived_fields.drop_refused and carried into the outcome record
+DERIVED_REFUSED = {'this_run': 0, 'total': None, 'fields': []}
 
 
 def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
     """Say, in a file, what this run did to the centre. A green exit is not a statement about the file."""
-    doc = {'at': now_utc(), 'outcome': kind, 'rows': rows, 'marker': marker, 'changed': changed, 'note': note}
+    # Owner 2026-12-17 (parent 21:52 Cairo): the dropped-values file publishes, so it needs a reader and a counter in
+    # the same report that already speaks for the build - otherwise it is a bin that hides a defect instead of naming
+    # it. `derived_refused` is this run's count, the running total and the field names, on every exit path.
+    doc = {'at': now_utc(), 'outcome': kind, 'rows': rows, 'marker': marker, 'changed': changed, 'note': note,
+           'derived_refused': dict(DERIVED_REFUSED)}
     try:
         os.makedirs(os.path.dirname(OUTCOME), exist_ok=True)
         with open(OUTCOME, 'w', encoding='utf-8') as fh:
@@ -12083,6 +12089,12 @@ def main(argv=None):
     # written above already knows the field, so the next build publishes it normally.
     summary['derived_refused_fields'] = derived_fields.new_fields(_stuck, _recorded)
     summary['derived_dropped'] = derived_fields.drop_refused(doc, _stuck, recorded=_recorded)
+    _dropped_doc = derived_fields.read_dropped()
+    DERIVED_REFUSED.update({'this_run': summary['derived_dropped'],
+                            # no file at all is a running total of zero, not an unknown: the file is written the first
+                            # time a value is dropped, so its absence is the count this project has never needed.
+                            'total': (_dropped_doc.get('total') if _dropped_doc else 0),
+                            'fields': sorted(set(summary['derived_refused_fields']))})
     if summary['derived_dropped']:
         print('::error:: derived_fields: %d value(s) refused on a field the record had never carried (%s) - the value '
               'is removed from its row and the row is published; see data/derived_fields_dropped.json'

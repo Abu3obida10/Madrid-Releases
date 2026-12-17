@@ -966,6 +966,52 @@ jobs:
           fi
           exit "$code"
 
+      # 2026-12-17 (parent 16:50 Cairo): every other frame step draws a screen; none drew the home. The owner
+      # sent a screenshot of the home with 229 px of 1264 flat and empty under the news ticker and 61 dead pixels
+      # between the card row and the prayer card, and no run could show whether that was fixed - HomeLayoutSwitchTest
+      # existed in the tree and no workflow named it (grep: 0). It draws CURRENT, A, B and C at 1920x1080 and saves
+      # home-layout-<id>.png, and it asserts four distinct pixel digests, so a pick that never reaches the screen is
+      # a failure here, not a matter of opinion. Reported, never gating: a frame that fails is a line in the log.
+      - name: the home, drawn in its four layouts
+        id: homeframes
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*HomeLayoutSwitchTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/homeframes.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS" /tmp/homeframes.log)
+          {
+            echo "## the home, drawn in its four layouts"
+            echo ""
+            echo "exit: $code"
+            echo "frames: $shots"
+            echo ""
+            echo '```'
+            grep -E "HARNESS|FAILED|AssertionError|No tests found|^e: " /tmp/homeframes.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l launcher/build/screenshots/home-layout-*.png 2>/dev/null || true
+          exit 0
+
+      - name: the home frames, kept
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-frames
+          path: src/launcher/build/screenshots/home-layout-*.png
+          if-no-files-found: warn
+          overwrite: true
+
       - name: the settings survive one file
         id: prefs
         # 684: the five settings files became one (performance lane). The migration test was

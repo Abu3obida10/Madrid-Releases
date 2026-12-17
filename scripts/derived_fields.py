@@ -365,6 +365,75 @@ def record(doc, rows, path=None, now=None, recorded=None):
     return out
 
 
+def new_fields(rows, recorded):
+    """The FIELD names on the stuck list that the record has never carried. One decision, two callers."""
+    known_fields = set((recorded or {}).get('known') or {}) | set((recorded or {}).get('fields') or {})
+    for _key, info in ((recorded or {}).get('rows') or {}).items():
+        known_fields |= set((info or {}).get('fields') or [])
+    return sorted({r[1] for r in (rows or [])} - known_fields)
+
+
+DROPPED_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            'data', 'derived_fields_dropped.json')
+
+
+def _drop_path(rec, field):
+    """Remove a dotted field from a row, and say whether it was there."""
+    parts = str(field or '').split('.')
+    node = rec
+    for p in parts[:-1]:
+        node = node.get(p) if isinstance(node, dict) else None
+        if not isinstance(node, dict):
+            return False
+    if isinstance(node, dict) and parts[-1] in node:
+        node.pop(parts[-1], None)
+        return True
+    return False
+
+
+def drop_refused(doc, rows, recorded=None, path=None, now=None):
+    """Take a refused value off its row and record it. The row publishes; the value does not.
+
+    Owner 2026-12-17 (parent 21:49 Cairo): "صف واحد مرفوض لازم يتشال من الناتج ويتسجل في تقرير، مش يقتل الرن" - nine
+    consecutive refresh-centre runs (#3696-#3704) stopped before writing match_center.json because one row carried a
+    commentator_provenance.said_by that outlived its stamp, and the whole file waited on one field.
+
+    The guard is right and the value is wrong, so the value is what leaves. Only the fields the guard would have
+    stopped on are dropped (a field the record already carries keeps its mark and publishes); what was dropped, with
+    the value and the stamp it contradicted, goes to data/derived_fields_dropped.json so the source can be fixed
+    instead of the reader wondering where the credit went.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    refused = set(new_fields(rows, recorded))
+    if not refused:
+        return 0
+    by_key = {r.get('match_key'): r for r in (doc or {}).get('matches') or [] if r.get('match_key')}
+    dropped = []
+    for key, field, stamp, value, why in rows or []:
+        if field not in refused:
+            continue
+        rec = by_key.get(key)
+        if rec is None:
+            continue
+        if not _drop_path(rec, field):
+            continue
+        dropped.append({'match_key': key, 'field': field, 'value': value, 'stamp': stamp, 'why': why,
+                        'at': now.strftime('%Y-%m-%dT%H:%M:%SZ')})
+    out = {'schema': 'derived-fields-dropped/1',
+           'note': ('a derived value that outlived its stamp on a field the record had never carried. The value is '
+                    'removed from the row and the row still publishes; the source of the value needs fixing, not the '
+                    'guard.'),
+           'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'count': len(dropped), 'rows': dropped}
+    p = path or DROPPED_PATH
+    directory = os.path.dirname(p)
+    if directory and not os.path.isdir(directory):
+        os.makedirs(directory)
+    with io.open(p, 'w', encoding='utf-8') as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    return len(dropped)
+
+
 def stop_on_new(rows, recorded=None, path=None):
     """Stop the build only for a FIELD the record does not already know.
 
@@ -414,10 +483,7 @@ def stop_on_new(rows, recorded=None, path=None):
     # Owner 2026-12-15 (parent 18:19 Cairo): the decision is per FIELD, which is what this function's own docstring
     # has said since 2026-12-13 and what the code did not do. A new row on a defect the record already carries is a
     # case and not a new kind; stopping on it is how two ordinary rows held 860 for forty minutes.
-    known_fields = set((recorded.get('known') or {})) | set((recorded.get('fields') or {}))
-    for _key, info in (recorded.get('rows') or {}).items():
-        known_fields |= set((info or {}).get('fields') or [])
-    new = sorted({r[1] for r in (rows or [])} - known_fields)
+    new = new_fields(rows, recorded)
     if new:
         raise SystemExit('::error:: derived_fields: the build stopped before writing match_center.json - %d value(s) '
                          'on a FIELD the record has never carried (%s): %s'

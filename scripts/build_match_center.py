@@ -5624,6 +5624,15 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
             counts['state_recomputed'] = counts.get('state_recomputed', 0) + 1
             CHANNEL_AR_PROMOTIONS.append(rec.get('match_key'))
         prov = rec.get('commentator_provenance')
+        if not isinstance(prov, dict):
+            # the guard reads `said_by` off the row whether or not a provenance block exists, so a row with a pair
+            # that names a source and no block at all was stuck with `said_by = None`. The block is written from the
+            # lane's own pair, which is where the credit comes from.
+            _only = pair_credit_for(rec, pairs)
+            if _only:
+                prov = {'said_by': _only, 'said_by_from': 'match_channels.pairs'}
+                rec['commentator_provenance'] = prov
+                counts['credit_restored'] += 1
         if isinstance(prov, dict):
             # 2026-12-14: the kind is a pure function of the url and the build already derives it after the join,
             # but a lane that replaces `source_url` later in the run leaves the kind behind - two rows said
@@ -5635,19 +5644,36 @@ def settle_derived_fields_from_their_stamps(rows, channels=None):
                 else:
                     prov.pop('source_kind', None)
                 counts['kind_recomputed'] = counts.get('kind_recomputed', 0) + 1
-            if not str(prov.get('said_by') or '').strip():
-                for p in pairs:
-                    src = str(p.get('commentator_source') or '').strip()
-                    if src:
-                        prov['said_by'] = src
-                        prov['said_by_from'] = 'match_channels.pairs'
-                        counts['credit_restored'] += 1
-                        break
+            # Owner 2026-12-17 (parent 21:49 Cairo): the reconciliation only FILLED an empty credit, so a wrong one
+            # already on the row survived every build - الهلال x أبها carried `said_by: commentators lane` with
+            # `said_by_page_mismatch: true` while its own pair says `commentator_source: ysscores`, and nine centre
+            # runs stopped on it. The credit is re-derived from the pair that matches BOTH the name on the row and
+            # its channel (a fixture can carry two pairs, one of them for another commentator on the app), and a
+            # mismatched credit is replaced with the old evidence kept on the row.
+            src = pair_credit_for(rec, pairs)
+            if src:
+                now_said = str(prov.get('said_by') or '').strip()
+                if not now_said:
+                    prov['said_by'] = src
+                    prov['said_by_from'] = 'match_channels.pairs'
+                    counts['credit_restored'] += 1
+                elif now_said.lower() != src.lower() and prov.get('said_by_page_mismatch'):
+                    prov['said_by_superseded'] = {
+                        'said_by': now_said,
+                        'said_by_from': prov.get('said_by_from'),
+                        'why': ('said_by_page_mismatch: the credited source is not the page host, and the pair that '
+                                'matches this row name and channel credits ' + src),
+                    }
+                    prov['said_by'] = src
+                    prov['said_by_from'] = 'match_channels.pairs'
+                    prov.pop('said_by_page_mismatch', None)
+                    counts['credit_replaced'] = counts.get('credit_replaced', 0) + 1
     if any(counts.values()):
         print('derived from their stamps: %d channel line(s) restored from the lane pair, %d credit(s) restored, '
-              '%d source kind(s) recomputed from the url, %d channel state(s) recomputed from the line'
-              % (counts['channel_line_restored'], counts['credit_restored'], counts.get('kind_recomputed', 0),
-                 counts.get('state_recomputed', 0)))
+              '%d credit(s) replaced from a mismatched pair, %d source kind(s) recomputed from the url, '
+              '%d channel state(s) recomputed from the line'
+              % (counts['channel_line_restored'], counts['credit_restored'], counts.get('credit_replaced', 0),
+                 counts.get('kind_recomputed', 0), counts.get('state_recomputed', 0)))
     return counts
 
 
@@ -6132,6 +6158,50 @@ def apply_commentator_dispute(rec, fg):
 
 
 COMMENTATOR_SAID_BY_ABSENT = 'pair_carries_no_commentator_source'
+
+
+def pair_credit_for(rec, pairs):
+    """The credit of the pair that is THIS row's pair: same commentator name and same channel.
+
+    Owner 2026-12-17 (parent 21:49 Cairo): the pair that matches the commentator name AND the channel, not the first
+    source on the list - a fixture can carry a second pair (another commentator on the app), and taking whichever
+    came first would credit a name to a lane that never said it. No match returns None and the row keeps what it has.
+    """
+    name = str((rec or {}).get('commentator_ar') or '').strip()
+    line = str((rec or {}).get('channel_ar') or '').strip()
+    # Measured 2026-12-17: at the moment this pass runs, a fixture with two commentators on two channels carries them
+    # joined in one field ('خالد المديفر · فهد العتيبي'), so matching the whole string against one pair's name matched
+    # nothing and the wrong credit survived. The names are compared one by one.
+    names = [n.strip() for n in re.split(r'[·/,،]', name) if n.strip()]
+    with_src = []
+    for p in pairs or []:
+        if not isinstance(p, dict):
+            continue
+        src = str(p.get('commentator_source') or '').strip()
+        if not src:
+            continue
+        with_src.append((str(p.get('commentator') or '').strip(), str(p.get('channel') or '').strip(), src))
+    if not names:
+        # a row that names nobody still has to agree with a pair that names a source: with one source there is nothing
+        # to choose between, so the credit is the pair's; with more than one the row keeps what it has.
+        sources = {src for _pn, _pc, src in with_src}
+        return sources.pop() if len(sources) == 1 else None
+    cands = [(pc, src) for pn, pc, src in with_src if pn and any(same_name(pn, n) for n in names)]
+    if not cands:
+        return None
+    # Measured 2026-12-17 on الهلال x أبها: the row says channel «ثمانية» and its pair says «ثمانية 1», while the other
+    # pair on the same fixture («تطبيق ثمانية», فهد العتيبي) is a different commentator on the app. The NAME picks the
+    # pair; the channel only breaks a tie between two pairs that name the same commentator, and a name match whose
+    # channel disagrees is not used at all rather than credited to whichever came first.
+    exact = [src for pc, src in cands if line and pc == line]
+    if exact:
+        return exact[0]
+    soft = [src for pc, src in cands if line and pc and (pc.startswith(line) or line.startswith(pc))]
+    if soft:
+        return soft[0]
+    if len({src for _pc, src in cands}) == 1:
+        return cands[0][1]
+    return None
 
 
 def commentator_said_by(pair):
@@ -12006,7 +12076,17 @@ def main(argv=None):
     summary['rows_on_a_known_defect'] = _recorded_after.get('rows_on_a_known_defect', len(_stuck))
     # The DECISION reads the record as it was before this build (`_recorded`), so the first sighting of a field still
     # stops the run; the WRITE above already taught the disk, so the next build publishes instead of stopping again.
-    derived_fields.stop_on_new(_stuck, _recorded)
+    # Owner 2026-12-17 (parent 21:49 Cairo): one refused row must not kill the run. Nine consecutive refresh-centre
+    # runs (#3696-#3704) stopped before writing this file because one row carried a credit the record had never seen.
+    # The guard is unchanged and the value is still refused - it is taken off the row instead of taking the file with
+    # it, and data/derived_fields_dropped.json names what was refused, with what value, on which stamp. The record
+    # written above already knows the field, so the next build publishes it normally.
+    summary['derived_refused_fields'] = derived_fields.new_fields(_stuck, _recorded)
+    summary['derived_dropped'] = derived_fields.drop_refused(doc, _stuck, recorded=_recorded)
+    if summary['derived_dropped']:
+        print('::error:: derived_fields: %d value(s) refused on a field the record had never carried (%s) - the value '
+              'is removed from its row and the row is published; see data/derived_fields_dropped.json'
+              % (summary['derived_dropped'], ', '.join(summary['derived_refused_fields'])))
     # Owner 2026-12-15 (parent 00:18 Cairo): a known field no longer stops the build, so a row stuck past three builds
     # is named as an error instead of sitting there quietly. It names, it does not stop: one row may not hold 850.
     summary['derived_stuck_too_long'] = len(derived_fields.report_long_stuck(_recorded, _stuck) or [])

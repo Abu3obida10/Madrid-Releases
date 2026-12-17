@@ -47,8 +47,13 @@ APK_SHA = hashlib.sha256(APK_BYTES).hexdigest()
 
 
 def files(**over):
-    base = {'arda-latest.apk': len(APK_BYTES), 'arda-v0.1.45-f67a858.apk': len(APK_BYTES),
-            'arda-v0.1.40-4442bf2d.apk': 100, 'update.json': 248}
+    """The manifest branch as it is meant to be: `update.json` and nothing else.
+
+    Owner 2026-12-17 (parent): the builds live where `apkUrl` points, and `apk` is the manifest's home. The fixture
+    used to carry three builds because the branch did; a build here is now the finding, so the default is clean and
+    a test that wants one passes it in.
+    """
+    base = {'update.json': 248}
     base.update(over)
     return base
 
@@ -69,17 +74,27 @@ class TheManifestMustDescribeTheBranch(unittest.TestCase):
     def test_a_consistent_channel_passes(self):
         self.assertEqual(U.check(manifest(), files(), APK_BYTES), [])
 
-    def test_a_pointer_to_a_file_that_is_not_there(self):
-        m = manifest(apkUrl='https://example.invalid/arda-latest-typo.apk')
-        self.assertEqual(names(U.check(m, files(), APK_BYTES)), ['apk_not_on_branch'])
+    def test_a_build_left_on_the_manifest_branch_is_a_defect(self):
+        """The trap the parent named: `apk` carried 0.1.442 under a manifest pointing at 0.1.445.
 
-    def test_a_version_name_the_newest_apk_does_not_have(self):
-        self.assertEqual(names(U.check(manifest(versionName='0.1.40', versionCode=140), files(), APK_BYTES)),
-                         ['version_disagrees'])
+        Anything that reads the branch instead of the pointer gets a build older than the one on the television.
+        A pointer that leaves the branch is the normal state now and is not a finding on its own.
+        """
+        self.assertEqual(names(U.check(manifest(), files(**{'arda-v0.1.442-542-d067887.apk': 100}), APK_BYTES)),
+                         ['apk_branch_carries_a_build'])
 
-    def test_a_version_code_its_own_version_name_does_not_imply(self):
-        self.assertEqual(names(U.check(manifest(versionCode=144), files(), APK_BYTES)),
-                         ['version_code_disagrees'])
+    def test_a_pointer_that_leaves_the_branch_is_not_a_finding(self):
+        m = manifest(apkUrl='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/w550bn-built/'
+                             'arda-v0.1.45-f67a858.apk')
+        self.assertEqual(U.check(m, files(), APK_BYTES), [])
+
+    def test_a_version_code_its_own_version_name_does_not_imply_is_not_a_defect(self):
+        """2026-12-17 (parent): 0.1.445 is a marketing name and 684 is the build number.
+
+        The old assertion read the name as a code (0.1.445 -> 545) and called a correct channel wrong. The number
+        the update installs on is the APK's own, checked beside this.
+        """
+        self.assertEqual(U.check(manifest(versionName='0.1.445', versionCode=684), files(), APK_BYTES), [])
 
     def test_a_size_that_is_not_the_bytes_at_the_url(self):
         # the same disagreement is seen twice - against the branch listing and against the downloaded bytes - and
@@ -89,19 +104,10 @@ class TheManifestMustDescribeTheBranch(unittest.TestCase):
     def test_a_sha_that_is_not_the_bytes_at_the_url(self):
         self.assertEqual(names(U.check(manifest(sha256='0' * 64), files(), APK_BYTES)), ['sha256_disagrees'])
 
-    def test_no_versioned_apk_at_all_is_not_a_pass(self):
-        self.assertEqual(names(U.check(manifest(), {'arda-latest.apk': len(APK_BYTES)}, APK_BYTES)),
-                         ['no_versioned_apk'])
-
     def test_a_manifest_missing_a_field(self):
         m = manifest()
         del m['sha256']
         self.assertEqual(names(U.check(m, files(), APK_BYTES)), ['manifest_field_missing'])
-
-    def test_the_version_code_convention_is_named_for_its_basis(self):
-        self.assertEqual(U.code_for('0.1.45'), 145)
-        self.assertEqual(U.code_for('0.2.0'), 200)
-        self.assertIsNone(U.code_for('1.0'))
 
 
 class TheVersionComesFromTheApkItself(unittest.TestCase):
@@ -231,7 +237,9 @@ class TheNewestBuildIsTheMinifiedOne(unittest.TestCase):
         self.assertEqual(newest, 'arda-v0.1.71-39e6aeb9-minified.apk')
 
     def test_a_manifest_that_matches_the_minified_build_passes(self):
-        f = files(**{'arda-v0.1.71-39e6aeb9-minified.apk': 3156855})
+        # 2026-12-17: the branch carries no build any more, so the listing is clean and the comparison is against
+        # the bytes at apkUrl. The minified name is still what `newest_apk` has to read, tested above.
+        f = files()
         m = manifest(versionCode=171, versionName='0.1.71',
                      apkUrl='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/'
                             'arda-v0.1.71-39e6aeb9-minified.apk', sizeBytes=3156855)

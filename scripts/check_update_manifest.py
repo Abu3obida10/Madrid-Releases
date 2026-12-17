@@ -7,15 +7,23 @@ pointer stay behind, or the pointer could name bytes nobody published, and both 
 This is the check for the release path: it compares the manifest with the branch it points at, and exits non-zero.
 
 What it compares, and what it does not:
-  - `apkUrl`'s basename must be a file on the branch. A pointer to a file that is not there is a download that 404s.
+  - `apkUrl` must resolve. This is the pointer the app downloads, so it is read as the app reads it: bytes that
+    404 are a finding (`apk_url_unreachable`), not a run that measured nothing.
   - `sizeBytes` and `sha256` must be the bytes at `apkUrl`. This is the pair the app uses to decide the download is
     complete and untampered, so it is read from the file itself, not from the manifest.
-  - `versionName` must equal the version in the newest `arda-v<version>-<hash>.apk` on the branch.
   - `versionCode` must equal the number in the APK's own manifest (`apk_version_code_disagrees`), which is what the
     launcher compares with the build it has installed - a wrong one is an update that will not install.
-  - `versionCode` must also equal the code its `versionName` implies (0.1.45 -> 145). That is a convention, kept as
-    a second assertion beside the real number so a disagreement between the two is itself a finding.
   - `versionName` must equal the name in the APK's own manifest (`apk_version_name_disagrees`).
+  - the `apk` branch must carry no build at all (`apk_branch_carries_a_build`). It is the manifest's home: a build
+    left there is an older build under the newest one, and anything that reads the branch instead of the manifest's
+    own URL gets it.
+
+Owner 2026-12-17 (parent), two decisions that changed what this measures:
+  * `0.1.445` is a marketing name and `684` is the build number. The update installs on the number, so the check is
+    the APK's own `versionCode` against `update.json`'s - not the name against the code, which read 545 against 684
+    on a channel that was right and called a correct update a defect.
+  * one branch is the source of truth: the APK lives where `apkUrl` points (`w550bn-built`), and `apk` holds the
+    manifest only. Two builds on two branches is a question nobody can answer at download time.
   - If the APK's manifest cannot be parsed the command exits 2: the one number the updater turns on would be
     unknown, and an unknown is not agreement.
 
@@ -102,17 +110,13 @@ def listing(api, branch):
     return {e['name']: e.get('size') for e in doc if e.get('type') == 'file'}
 
 
-def code_for(version):
-    """The versionCode a 0.x.y name implies under the convention every build on this branch has followed."""
-    m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', str(version or ''))
-    if not m:
-        return None
-    major, minor, patch = (int(x) for x in m.groups())
-    return major * 10000 + minor * 100 + patch
-
-
 def newest_apk(names):
-    """The newest build on the branch, from the one selector every reader uses."""
+    """The newest build in a listing, from the one selector every reader uses.
+
+    2026-12-17 (parent): this guard no longer calls it - the `apk` branch carries the manifest and no build, so there
+    is no newest build on it to compare against. It stays because it is the shared selector's own test surface: the
+    version has to be compared as integers, and two guards once named two different files for the same branch.
+    """
     name, version, _code = _newest.newest_build(names)
     return name, version
 
@@ -126,27 +130,19 @@ def check(manifest, files, apk_bytes=None, apk_version=None):
     if bad:
         return bad
     base = str(manifest['apkUrl']).rsplit('/', 1)[-1]
-    if base not in files:
-        bad.append(('apk_not_on_branch', 'apkUrl points at %s, which is not on the %s branch' % (base, BRANCH)))
-    elif isinstance(manifest.get('sizeBytes'), int) and files.get(base) is not None \
-            and manifest['sizeBytes'] != files[base]:
-        bad.append(('size_disagrees', 'update.json says %s bytes and %s on the branch is %s bytes'
-                    % (manifest['sizeBytes'], base, files[base])))
-    newest, newest_version = newest_apk(files)
-    if newest is None:
-        bad.append(('no_versioned_apk', 'the branch carries no arda-v<version>-<hash>.apk, so there is no build to '
-                                        'compare the manifest with'))
-    elif str(manifest['versionName']) != newest_version:
-        bad.append(('version_disagrees', 'update.json says %s and the newest APK on the branch is %s (%s)'
-                    % (manifest['versionName'], newest_version, newest)))
-    implied = code_for(manifest['versionName'])
-    if implied is not None and manifest['versionCode'] != implied:
-        bad.append(('version_code_disagrees', 'versionName %s implies versionCode %d and update.json says %s'
-                    % (manifest['versionName'], implied, manifest['versionCode'])))
+    # 2026-12-17 (parent): the manifest branch is the manifest's home and nothing else's. A build left on it is the trap
+    # this replaces `apk_not_on_branch` with - `apk` carried 0.1.442 while the manifest pointed at 0.1.445 on
+    # w550bn-built, so anything reading the branch instead of the pointer got a build older than the one on the
+    # television. A pointer that leaves the branch is the normal state now and is not a finding.
+    builds = sorted(n for n in (files or {}) if str(n).lower().endswith('.apk'))
+    if builds:
+        bad.append(('apk_branch_carries_a_build',
+                    'the ' + BRANCH + ' branch carries %d build(s): %s - it is the manifest branch, and a build here '
+                    'is an older build under the newest one' % (len(builds), ', '.join(builds[:4]))))
     if apk_version is not None:
         # Owner 2026-12-08 (parent): the number that decides whether the update installs comes from the APK's own
-        # manifest, and the arithmetic of the file name stays beside it as a second assertion, so a disagreement
-        # between the two is itself a finding.
+        # manifest. 2026-12-17: the arithmetic of the file name is gone with `code_for` - the name is marketing and
+        # the code is the build number, so there is nothing for it to agree with.
         code, name = apk_version
         if manifest['versionCode'] != code:
             bad.append(('apk_version_code_disagrees', 'update.json says versionCode %s and the APK manifest says %d'
@@ -214,23 +210,12 @@ def main(argv=None):
         # The app's own download path, read as a verdict: a pointer to bytes nobody published is a download that
         # 404s on the television, which is exactly the defect this file exists to stop.
         found.append(('apk_url_unreachable', 'apkUrl %s answers %s' % (apk_url, apk_fetch_error)))
-    # Parent 2026-12-13: `version_disagrees` is a decision, not a defect. update.json is held at the version the owner
-    # confirmed runs on his own television, and it moves by his word only - the file is what makes the TV pull a new
-    # build by itself, and there is no way back from a swap he did not watch. So the newest APK on the branch being
-    # newer is the expected state between a build and its confirmation, and a guard that shouts FAIL at it teaches
-    # people to walk past red. It is printed as `expected`, with the reason, and it never fails the lane. The other
-    # disagreements - a missing field, an apkUrl that is not on the branch, a size or sha that does not match, an APK
-    # whose own manifest disagrees - are still failures.
-    EXPECTED = {
-        'version_disagrees': ('update.json is held at the version the owner confirmed on his television; the newest '
-                              'APK on the branch is newer until he confirms it, and it moves by his word, not by this '
-                              'guard'),
-    }
-    expected = [(n, d) for n, d in found if n in EXPECTED]
-    bad = [(n, d) for n, d in found if n not in EXPECTED]
-    for name, detail in expected:
-        print('  expected %-24s %s' % (name, detail))
-        print('  %-34s %s' % ('', EXPECTED[name]))
+    # 2026-12-17 (parent): `version_disagrees` used to live here as an EXPECTED difference - the manifest held at
+    # the version the owner confirmed while the branch carried a newer build. It is gone with the assertion it
+    # belonged to: the branch carries no builds now, and the version comparison that survives is the APK's own
+    # manifest against update.json, which is a number the owner's confirmation cannot disagree with.
+    found = found
+    bad = list(found)
     for name, detail in bad:
         print('  FAIL  %-28s %s' % (name, detail))
     counts = {}
@@ -246,14 +231,11 @@ def main(argv=None):
     compared = not a.local
     ok = True
     if compared:
-        ok = guard_baseline.compare('check_update_manifest', counts or {'version_disagrees': 0},
+        ok = guard_baseline.compare('check_update_manifest', counts,
                                     guard_baseline.path_for(__file__))
     if bad:
         print('update manifest: NOT OK - %d disagreement(s) between update.json and the %s branch'
               % (len(bad), a.branch))
-    elif expected:
-        print('update manifest: OK - %d expected difference(s) held by decision, 0 failure(s)'
-              % len(expected))
     if not ok:
         return 1
     if bad:

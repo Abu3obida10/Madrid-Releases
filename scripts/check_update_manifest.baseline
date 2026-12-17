@@ -11,9 +11,15 @@
 #   version_code_disagrees  0.1.445 implies versionCode 545 and update.json says 684: the 0.x.y -> code convention
 #                           stopped holding at build 684. Either the manifest is wrong or the convention is retired.
 # Both numbers come down in the commit that settles them; a rise fails this line.
-apk_not_on_branch 1
-version_code_disagrees 1
+apk_branch_carries_a_build 1
 # version_disagrees is no longer a count in this file: 2026-12-13 (parent) moved it to the guard's EXPECTED set -
 # update.json is held at the version the owner confirmed on his television, so the newest APK being newer is the
 # expected state between a build and its confirmation, printed with its reason and never failing the lane. A line
 # here for a check that is never counted reads as GONE on every run.
+# 2026-12-17 (parent) afternoon: the two lines above this note are gone with the assertions they described.
+#   version_code_disagrees  retired - 0.1.445 is a marketing name and 684 is the build number; the code is compared
+#                           with the APK's own manifest, not with the name.
+#   apk_not_on_branch       replaced by apk_branch_carries_a_build. `apk` is the manifest's home: measured today it
+#                           carries 172 builds (arda-latest.apk and 171 arda-v*.apk), the newest of them 0.1.442 while
+#                           update.json points at 0.1.445 on w550bn-built. The number comes down to 0 in the commit
+#                           that empties the branch, and the owner's decision is that it is emptied.

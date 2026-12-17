@@ -1044,6 +1044,51 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
+      # 2026-12-17 (parent, after the ratchet): LineupsSection had its 15-20sp text turned into Design.Label (24),
+      # and the only thing that ever photographed that screen was LineupsDumpTest - which no longer gates step 37
+      # because it hunts a fixture the feed does not serve. A size that changed with no frame is a claim nobody
+      # measured, so this draws the screen the same way the home is drawn. Reported, never gating: a frame that
+      # fails is a line in the log, and LineupsFrameTest asserts nothing about which fixture is reachable.
+      - name: the lineups, drawn
+        id: lineupsframes
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*LineupsFrameTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/lineupsframes.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/lineupsframes.log)
+          {
+            echo "## the lineups, drawn"
+            echo ""
+            echo "exit: $code"
+            echo "frames: $shots"
+            echo ""
+            echo '```'
+            grep -E "LINEUPS-FRAME|HARNESS screenshot|FAILED|AssertionError|No tests found|^e: " /tmp/lineupsframes.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l launcher/build/screenshots/lineups-*.png 2>/dev/null || true
+          exit 0
+
+      - name: the lineups frames, kept
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineups-frames
+          path: src/launcher/build/screenshots/lineups-*.png
+          if-no-files-found: warn
+          overwrite: true
+
       - name: the settings survive one file
         id: prefs
         # 684: the five settings files became one (performance lane). The migration test was

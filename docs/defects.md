@@ -656,3 +656,9 @@ a check that measured nothing.
 Four numbers, and the difference between them is the point: how many are forgiven, how many are defects,
 how many were found today, and how many were measured at all. A lane that prints one of them is read as
 the other three.
+
+## A field written in eight places is eight answers
+
+2026-12-17 (parent 11:40 Cairo), recorded while renaming `ys_match_id` to `s365_match_id`. The 365 match number was written by hand in eight places: four in `scripts/build_match_scorers.py`, three row builders in `scripts/build_match_h2h.py`, and `scripts/live_from_lane.py:1725`, `scripts/live_job.py:629` and `:682`, plus `scripts/split_two_legged_ties.py:239`. A field written eight times can hold eight answers, and one of those sites writes `after or None` - it can empty the value the other seven just set.
+
+`scripts/name_the_s365_id.py` is the one function now, called from `build_match_events.py` and `build_match_scorers.py` - the two files that publish 487 rows carrying the number. The remaining writers still set `ys_match_id` alone, and that is the debt: until they call the same function, a guard on the value is a guard on whichever of the eight wrote last.

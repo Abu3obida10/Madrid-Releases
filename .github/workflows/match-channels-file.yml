@@ -233,7 +233,19 @@ jobs:
           # -A takes whatever the build left in the tree, which is what this lane wants - except the lineup
           # candidate list, rewritten every cycle and ignored on purpose: the ignore is the rule, and this is
           # the belt for the day someone removes it.
-          git add -A -- . ':(exclude)pipeline/lineup_candidates.json' ':(exclude)state.json'
+          # 2026-12-17 (parent 06:00 EET): five paths this lane does not build conflicted on every rebase, so the
+          # push was refused on attempt 1 of every run since 20:43:54Z and match_channels.json stayed at
+          # 2026-12-16T19:54:40Z while the readers kept reading (step 15 measured the file 7.69 h old against a 2 h
+          # limit). Named here and put back from HEAD before anything is staged: a lane publishes what it builds,
+          # and a file it does not build comes back from HEAD whether or not the build touched it.
+          FOREIGN='data/lane_steps/refresh_channels.json data/scope_dropped_channels.json
+            health/write_attempts/match_satellite_verified.json pipeline/ys_fetch_log.json
+            pipeline/ys_fetch_state.json'
+          for f in $FOREIGN; do [ -e "$f" ] && git checkout -- "$f"; done
+          git add -A -- . ':(exclude)pipeline/lineup_candidates.json' ':(exclude)state.json' \
+            ':(exclude)data/lane_steps/refresh_channels.json' ':(exclude)data/scope_dropped_channels.json' \
+            ':(exclude)health/write_attempts/match_satellite_verified.json' ':(exclude)pipeline/ys_fetch_log.json' \
+            ':(exclude)pipeline/ys_fetch_state.json'
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken HERE, before the commit, and written outside
           # the tree. It used to be taken from `git diff --cached --name-only` AFTER `git commit`, and the index

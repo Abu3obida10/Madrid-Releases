@@ -75,7 +75,13 @@ def count(root):
             'no_key_parts': result['unplaced'].get('no_key_parts', 0),
             'unreadable': result['unplaced'].get('unreadable', 0),
             'archived': archived(root),
-            'index_rows_without_file': index_rows_without_file(root)}
+            'index_rows_without_file': index_rows_without_file(root),
+            # Owner 2026-12-17 (parent): the headline printed one number, `orphan`, that added a fixture the centre
+            # dropped (a rule, and 468 of them) to four files that are actual defects. Anyone reading 472 reads 472
+            # defects. The number that moves and reddens is the in-scope one: a fixture the centre still carries and
+            # a file that disagrees with it. `out_of_scope` stays in the record under its own name.
+            'in_scope': (result['unplaced'].get('ambiguous', 0) + len(result['swapped'])
+                         + result['unplaced'].get('no_key_parts', 0) + len(dup))}
 
 
 def main(argv):
@@ -87,14 +93,19 @@ def main(argv):
     if a.json:
         print(json.dumps(counts, ensure_ascii=False))
     else:
-        print('orphan_details_guard: %d file(s) in match_details/ | %d reachable | %d orphan'
-              % (counts['detail_files'], counts['reachable'], counts['orphan']))
+        print('orphan_details_guard: %d file(s) in match_details/ | %d reachable | %d orphan '
+              '(%d out of scope - the centre dropped the fixture, a rule and not a defect; %d in scope: '
+              '%d sides swapped, %d no key parts, %d ambiguous, %d duplicate_of_served)'
+              % (counts['detail_files'], counts['reachable'], counts['orphan'],
+                 counts['out_of_scope'], counts['in_scope'], counts['sides_swapped'], counts['no_key_parts'],
+                 counts['ambiguous'], counts['duplicate_of_served']))
         print('  placeable (a centre key with no document yet, the rekey step moves these): %d'
               % counts['placeable'])
         print('  duplicate_of_served (the fixture is served under another key): %d '
               '(%d stubs, %d holding more than the served file)'
               % (counts['duplicate_of_served'], counts['duplicate_stub'], counts['duplicate_holds_more']))
-        print('  out_of_scope (the centre does not carry the fixture): %d | ambiguous: %d | sides swapped: %d | '
+        print('  centre_dropped_fixture (out_of_scope: the centre does not carry the fixture): %d | '
+              'ambiguous: %d | sides swapped: %d | '
               'no key parts: %d | unreadable: %d'
               % (counts['out_of_scope'], counts['ambiguous'], counts['sides_swapped'], counts['no_key_parts'],
                  counts['unreadable']))
@@ -114,7 +125,8 @@ def main(argv):
     return 0 if guard_baseline.compare('orphan_details_guard',
                                        {'placeable': counts['placeable'],
                                         'duplicate_of_served': counts['duplicate_of_served'],
-                                        'index_rows_without_file': counts['index_rows_without_file']},
+                                        'index_rows_without_file': counts['index_rows_without_file'],
+                                        'in_scope': counts['in_scope']},
                                        guard_baseline.path_for(__file__)) else 1
 
 

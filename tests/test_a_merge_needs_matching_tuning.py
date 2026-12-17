@@ -61,18 +61,31 @@ class ThePublishedRegistry(unittest.TestCase):
             self.assertEqual(by_key.get(nk.key(c.get("channel_ar"))), c.get("channel_id"),
                              "%s does not resolve to itself" % c.get("channel_id"))
 
-    def test_a_nameless_row_still_says_which_channel_it_is(self):
-        """A row with no published name cannot be found by name, so it must at least carry the ledger's name.
+    def test_no_row_is_published_without_a_name(self):
+        """parent instructed, 2026-12-17: "a name that exists in any field is not published as null".
 
-        Measured 2026-12-17 on the published registry: `saudisport1`, `saudisport2` and `saudisport3` carry
-        `channel_ar: null` and `ledger_name` Saudi Sport 1/2/3. That is a defect of its own - the guide cannot name
-        them - but they are not rows that vanished, and the ledger name is what says so.
+        Measured on the published registry: `saudisport1`, `saudisport2` and `saudisport3` carried
+        `channel_ar: null` while the ledger beside them carried Saudi Sport 1/2/3 and a whole sourced transponder on
+        Badr 8. A null on the screen reads as a channel with no name, and the guide was carrying three real ones.
         """
-        for c in published()["channels"]:
-            if str(c.get("channel_ar") or "").strip():
-                continue
-            self.assertTrue(str(c.get("ledger_name") or "").strip(),
-                            "%s carries neither a published name nor a ledger name" % c.get("channel_id"))
+        nameless = [c.get("channel_id") for c in published()["channels"]
+                    if not str(c.get("channel_ar") or "").strip()]
+        self.assertEqual([], nameless)
+
+    def test_a_name_taken_from_the_ledger_says_so(self):
+        """An English name standing in for an Arabic one is a fallback, and the row says which it is."""
+        import give_a_row_the_name_its_ledger_states as namer
+        doc = {"channels": [{"channel_id": "x", "channel_ar": None, "ledger_name": "Some Channel", "satellites": []},
+                            {"channel_id": "y", "channel_ar": "اسم", "ledger_name": "Other", "satellites": []},
+                            {"channel_id": "z", "channel_ar": None, "satellites": []}]}
+        touched = namer.apply(doc)
+        by = {c["channel_id"]: c for c in doc["channels"]}
+        self.assertEqual(by["x"]["channel_ar"], "Some Channel")
+        self.assertEqual(by["x"]["channel_ar_source"], "ledger_fallback")
+        self.assertNotIn("channel_ar_source", by["y"])  # a name the row already carries is not a fallback
+        self.assertEqual(by["z"]["channel_ar_source"], "no_name_anywhere")
+        self.assertIsNone(by["z"]["channel_ar"])
+        self.assertEqual([t["channel_id"] for t in touched], ["x"])
 
     def test_a_refused_merge_says_which_transponders_it_compared(self):
         doc = published()

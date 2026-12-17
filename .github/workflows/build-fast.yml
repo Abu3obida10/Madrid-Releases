@@ -332,8 +332,13 @@ jobs:
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
         run: |
+          # Main 2026-12-17 08:09: the guard has to ask "are we short, or did the host say no".
+          # Run 49980561495 got HTTP 403 for 823 of 823 crests - the host refusing this runner,
+          # not a crest we failed to keep - and the step went red while the frame was drawn from
+          # the local book. A refusal is logged as crest_host_refused and the step goes on; a
+          # crest that is still missing after the host answered is ours and is red.
           python3 - <<'PY2'
-          import json, os, urllib.request
+          import json, os, time, urllib.error, urllib.request
           from concurrent.futures import ThreadPoolExecutor
           os.makedirs("/downloads/crest_stage", exist_ok=True)
           teams = json.load(open("/downloads/team_crests.json")).get("teams") or []
@@ -344,26 +349,54 @@ jobs:
               if not url or url == "null" or not ys:
                   continue
               jobs[int(ys)] = url
-          def get(item):
-              ys, url = item
+
+          def fetch(ys, url):
+              """(ys, path, kind). kind: None = staged, 'refused' = the host said no, 'empty' = it answered nothing."""
               path = "/downloads/crest_stage/%s.png" % ys
-              try:
-                  urllib.request.urlretrieve(url, path)
-                  if os.path.getsize(path) > 0:
-                      return url, path
-              except Exception as e:
-                  print("crest failed", ys, e)
-              return None
+              kind = "empty"
+              for attempt in (1, 2, 3):
+                  try:
+                      with urllib.request.urlopen(url, timeout=30) as r:
+                          data = r.read()
+                      if data:
+                          with open(path, "wb") as f:
+                              f.write(data)
+                          return ys, path, None
+                      kind = "empty"
+                  except urllib.error.HTTPError as e:
+                      kind = "refused: HTTP %s" % e.code
+                      # A 4xx other than 429 is this runner being refused, not a crest to wait for.
+                      if e.code != 429 and 400 <= e.code < 500:
+                          return ys, None, kind
+                  except Exception as e:
+                      kind = "refused: %s" % type(e).__name__
+                  if attempt < 3:
+                      time.sleep(2 * attempt)
+              return ys, None, kind
+
           with ThreadPoolExecutor(max_workers=16) as pool:
-              results = list(pool.map(get, jobs.items()))
-          stage = {r[0]: r[1] for r in results if r}
+              results = list(pool.map(lambda kv: fetch(*kv), jobs.items()))
+          stage = {ys: path for ys, path, kind in results if path}
+          refused = {ys: kind for ys, path, kind in results if kind and kind.startswith("refused")}
+          empty = [ys for ys, path, kind in results if kind == "empty"]
           json.dump(stage, open("/downloads/crest_stage.json", "w"))
           print("staged %d of %d crests" % (len(stage), len(jobs)))
+          codes = {}
+          for kind in refused.values():
+              codes[kind] = codes.get(kind, 0) + 1
+          for kind, n in sorted(codes.items(), key=lambda kv: -kv[1]):
+              print("crest_host_refused: %s %d of %d" % (kind, n, len(jobs)))
+          if empty:
+              print("crest answered with no bytes: %d of %d" % (len(empty), len(jobs)))
           must = [101745, 8633, 10260]
-          missing = [ys for ys in must if jobs.get(ys) and jobs[ys] not in stage]
-          if missing:
-              print("::error::favourites crests missing: %s" % missing)
+          # Ours: the host answered and the crest is still not on disk.
+          ours = [ys for ys in must if jobs.get(ys) and jobs[ys] not in stage and ys not in refused]
+          if ours:
+              print("::error::favourites crests missing although the host answered: %s" % ours)
               raise SystemExit(1)
+          refusedMust = [ys for ys in must if ys in refused]
+          if refusedMust:
+              print("crest_host_refused: favourites crests %s refused by the host - the frame is drawn from the local book, the step continues" % refusedMust)
           PY2
           wc -c /downloads/crest_stage.json
 

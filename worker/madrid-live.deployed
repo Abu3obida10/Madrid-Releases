@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T05:17Z#04004979#3998d1908#a-parked-goal-is-retried-across-six-hours';
-const BUILD_CODE='04004979';
+const BUILD='2026-12-17T05:39Z#16de81c9#85e83637a#a-parked-goal-is-retried-across-six-hours';
+const BUILD_CODE='16de81c9';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2441,7 +2441,18 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     await this.__opt(now,'refreshLS',()=>this.refreshLS(now));
     await this.__opt(now,'refreshLGS',()=>this.refreshLGS(now));
     await this.__opt(now,'ysVerify',()=>this.ysVerify(now));
-    this.refreshMap(Date.now()).catch(()=>{});
+    /* 2026-12-17 (parent 07:36 Cairo): this was the only call in the alarm that was neither awaited nor handed to
+       waitUntil. The runtime cancels work still attached to a handler that has returned, so the map run was cut
+       mid-await: the finally never ran, map_done_n never moved, map_step stayed behind, and `.catch(()=>{})` made
+       sure nothing said so. Measured on this account 2026-12-17 - Workers Free, Observability disabled, and the
+       Metrics tab's "Errors by outcome" reads Uncaught exception 60 and Client disconnected 2 with no exceededCpu
+       entry - so these deaths were never an exception and never a CPU kill; they were cancellation. `this.s` is the
+       DurableObjectState (`constructor(state,env){this.s=state;`), and waitUntil on it keeps the work alive until it
+       settles, up to 15 minutes. The catch records instead of swallowing. */
+    this.s.waitUntil(this.refreshMap(Date.now()).catch(e=>{
+      st.mapErrs=[...(st.mapErrs||[]).slice(-4),{step:(st.mapStep&&st.mapStep.n)||null,err:String((e&&e.message)||e).slice(0,120),at:Date.now()}];
+      st.mapStep=null; this.mapBusy=false; return this.save();
+    }));
     await this.__opt(now,'refreshFx',()=>this.refreshFx(Date.now()));
     await this.__opt(now,'refreshCards',()=>this.refreshCards(Date.now()));
     this.mergeCards();

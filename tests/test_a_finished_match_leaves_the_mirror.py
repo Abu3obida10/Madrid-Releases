@@ -81,13 +81,21 @@ class AFinishedMatchMayLeave(unittest.TestCase):
         self.assertEqual(1, out.returncode, out.stdout + out.stderr)
         self.assertIn('match_key=k2', out.stdout)
 
-    def test_a_block_of_finished_rows_past_the_ceiling_is_refused(self):
+    def test_a_block_of_finished_rows_leaving_is_not_a_loss(self):
+        """Owner 2026-12-17 (parent): the ceiling was a sample, not a rule.
+
+        The rule is the window: a row that left because its fixture is over is not a loss, however many of them there
+        are, and a row that left while it was still a match is a loss, even one. This test used to assert a refusal at
+        seven finished rows - a ceiling that turned a correct mirror cycle into a red run. What it holds now is that
+        the seven leave and the guard says so with the number.
+        """
         seven = [('k%d' % i, 'FT') for i in range(7)]
         base = self.commit('match_live.json', self.rows(*seven), 'base')
         self.commit('match_live.json', self.rows(('k9', 'LIVE')), 'mirror cycle')
         out = self.run_guard(base)
-        self.assertEqual(1, out.returncode, out.stdout + out.stderr)
-        self.assertIn('REFUSED', out.stdout)
+        self.assertEqual(0, out.returncode, out.stdout + out.stderr)
+        self.assertIn('7 row(s) left a file', out.stdout)
+        self.assertIn('which is not a loss', out.stdout)
 
     def test_a_future_fixture_leaving_has_no_allowance(self):
         base = self.commit('match_satellite_verified.json',

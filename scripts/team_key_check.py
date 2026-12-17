@@ -24,6 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import name_the_s365_id  # one place names the 365 match number, so the writers cannot disagree
 
 SOURCES = ('team_crests.json', 'team_canon.json')
 MIN_SHARED = 3   # a two-letter prefix would let «الاتحاد» answer for «الاتحاد السكندري» and every «الأهلي»
@@ -191,6 +192,8 @@ def attach(map_rows, recon_matches, reg):
             continue
         row['match_key'] = x.get('match_key')
         row['ys_match_id'] = x.get('ys_match_id')
+        # 2026-12-17: a copied value is named where it is copied; the source is not invented here.
+        name_the_s365_id.stamp([row])
         row['_recon'] = x
         if verdict['ok'] is None:
             row['names_unverified'] = verdict['reason']

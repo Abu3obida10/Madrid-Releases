@@ -21,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import match_identity as M  # noqa: E402  one identity for every lane
+import name_the_s365_id  # one place names the 365 match number, so the writers cannot disagree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -244,6 +245,9 @@ def main():
         },
         'matches': matches,
     }
+    # 2026-12-17: this file copies `ys_match_id` from the row it derives from. The copy is stamped here so the
+    # 365 number is named beside the value it copies, and no source is invented: a copy knows only what it copied.
+    name_the_s365_id.stamp(matches)
     out.pop('channel_note', None)  # 2026-12-07: no note in a served file
     if write:
         json.dump({k: v for k, v in out.items() if k != 'channel_note'},

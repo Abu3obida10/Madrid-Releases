@@ -237,6 +237,9 @@ def build_return_row(row, leg_key, moving):
     new['commentator_state'] = 'not_listed'
     new['channel_state'] = 'not_yet'
     new['ys_match_id'] = None
+    # 2026-12-17: the new leg has no read of its own, so the 365 number is empty on it too - an empty ys id
+    # beside an inherited 365 id would be two fields saying different things about the same row.
+    new['s365_match_id'] = None
     new['split_note_ar'] = ('الصف ده مفتاح العودة اللي كان مدفون في legacy_keys بتاع مباراة الذهاب (%s)؛ '
                             'الجهات اتعكست والمصدر مالوش قراية لسه' % row.get('match_key'))
     others = [k for k in moving if k != leg_key]

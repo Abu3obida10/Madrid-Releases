@@ -39,6 +39,7 @@ in build_match_h2h_ar.py. Usage: build_match_h2h.py [--write] [--days N] [--limi
 """
 import json
 import feed_stamp
+import name_the_s365_id  # one place names the 365 match number, so the writers cannot disagree
 import os
 import re
 import sys
@@ -883,6 +884,10 @@ def main():
         # wrote it - so 446 fixtures sat on the screen with an age nothing could measure, and the guards lane said so
         # the first time it ran on main. The field is written from the document at write time, by the one function
         # that writes it everywhere else, never typed.
+        # 2026-12-17: the three row builders in this file write `ys_match_id: None` on purpose - the h2h rows
+        # have no 365 read of their own today. The stamp names any row that does carry one and skips the rest,
+        # so a number arriving later is named without a second place to edit.
+        name_the_s365_id.stamp(fixtures)
         feed_stamp.stamp_generated(doc)
         with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)

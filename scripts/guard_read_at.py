@@ -41,7 +41,12 @@ import urllib.request
 # named after the read while carrying no read at all - which is exactly how team_crests.json passed for weeks. A file
 # written from a source read writes `last_read_at`; a file derived from other files carries no read and goes in
 # scripts/read_at_baseline.json with a written reason.
-READ_KEYS = ("last_read_utc", "read_at_utc", "last_read_at", "read_at", "source_read_utc")
+# 2026-12-17 (parent 10:22 Cairo): `state_as_of` is the read stamp match_channels.json writes on its rows.
+# Without it in this tuple the guard asks a file full of stamps for a key it never carries and answers
+# "missing_read_at" - the same defect as a counter that says nothing was read. Adding the name here is the
+# whole change: whether a ROW-level stamp counts as the file's read is a separate decision, and
+# tests/test_guard_read_at.py::test_a_substring_in_the_text_is_not_a_key pins the current answer (it does not).
+READ_KEYS = ("last_read_utc", "read_at_utc", "last_read_at", "read_at", "source_read_utc", "state_as_of")
 
 # Built from other files. A read stamp on one of these would claim a read that never happened.
 DERIVED_FROM_FILES = ("match_satellite_verified.json",)

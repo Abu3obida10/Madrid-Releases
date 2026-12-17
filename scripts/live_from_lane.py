@@ -281,8 +281,12 @@ def max_kick_minutes():
     if _MAX_KICK_MIN is None:
         try:
             _MAX_KICK_MIN = live_window.read_max_kick_min()[0]
-        except Exception:  # noqa: BLE001 - the fallback is the worker's own documented value
-            _MAX_KICK_MIN = live_window.FALLBACK_MAX_KICK_MIN
+        except Exception:  # noqa: BLE001 - a number from nowhere is worse than the widest window
+            # 2026-12-17 (parent 22:50 Cairo): no silent fallback number. The widest window keeps a row longer, which
+            # is the safe direction, and it says so once instead of passing a narrow number off as the worker's.
+            _MAX_KICK_MIN = live_window.WIDEST_MAX_KICK_MIN
+            print('::warning::live window unavailable (%s) - using the widest window %d min'
+                  % (type(_).__name__, _MAX_KICK_MIN))
     return _MAX_KICK_MIN
 
 

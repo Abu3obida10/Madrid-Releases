@@ -36,13 +36,23 @@ class WindowReadTest(unittest.TestCase):
         with mock.patch.object(W.urllib.request, 'urlopen', return_value=_answer({'tickGuard': {'max_kick_min': 240}})):
             self.assertEqual((240, 'debug'), W.read_max_kick_min())
 
-    def test_debug_down_falls_back_and_says_so(self):
+    def test_a_route_that_does_not_answer_uses_the_widest_window_and_says_why(self):
+        # Owner 2026-12-17 (parent 22:50 Cairo): a guard may not use a fallback number silently, and a fallback that
+        # is NARROWER than the truth lets a live row leave. An unreadable route is the widest window, named, with the
+        # reason kept for the report.
         with mock.patch.object(W.urllib.request, 'urlopen', side_effect=OSError('down')):
-            self.assertEqual((210, 'fallback'), W.read_max_kick_min())
+            self.assertEqual((W.WIDEST_MAX_KICK_MIN, 'unavailable'), W.read_max_kick_min())
+        self.assertIn('OSError', W.LAST_READ['reason'])
+        self.assertEqual('unavailable', W.LAST_READ['source'])
 
-    def test_debug_without_the_key_falls_back_and_says_so(self):
+    def test_a_route_without_the_key_uses_the_widest_window_and_says_why(self):
         with mock.patch.object(W.urllib.request, 'urlopen', return_value=_answer({'tickGuard': {}})):
-            self.assertEqual((210, 'fallback'), W.read_max_kick_min())
+            self.assertEqual((W.WIDEST_MAX_KICK_MIN, 'unavailable'), W.read_max_kick_min())
+        self.assertIn('max_kick_min', W.LAST_READ['reason'])
+
+    def test_the_widest_window_is_wider_than_the_worker_documented_value(self):
+        self.assertGreater(W.WIDEST_MAX_KICK_MIN, W.FALLBACK_MAX_KICK_MIN,
+                           'the unavailable window must refuse MORE rows than the real one, never fewer')
 
 
 class StartedRowTest(unittest.TestCase):
@@ -70,12 +80,12 @@ class StartedRowTest(unittest.TestCase):
         self.assertEqual((0, 0, 0, 0, 2), kept)
         self.assertEqual([], live['rows'], 'both are past the window, so both may go')
 
-    def test_a_fallback_window_is_visible_on_the_row(self):
+    def test_an_unavailable_window_is_visible_on_the_row(self):
         live = {'rows': [self._row('2026-12-15|19:00|ys:101628|ys:101629', '2026-12-15T19:00:00Z')]}
         S.drop_out_of_scope(live, [{'match_key': 'other'}], now_utc=NOW,
                             read_keys={'2026-12-15|19:00|ys:101628|ys:101629'},
-                            window_min=W.FALLBACK_MAX_KICK_MIN, window_source='fallback')
-        self.assertEqual('fallback', live['rows'][0]['window_source'],
+                            window_min=W.WIDEST_MAX_KICK_MIN, window_source='unavailable')
+        self.assertEqual('unavailable', live['rows'][0]['window_source'],
                          'a fallback must read as a fallback on the row, not as a published number')
 
     def test_a_row_with_no_kickoff_is_not_kept_by_this_rule(self):

@@ -33,10 +33,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import centre_row_checks as checks  # noqa: E402
 import kickoff_policy  # noqa: E402
+import live_window  # noqa: E402
 
 CENTER = os.path.join(ROOT, 'match_center.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 STATE = os.path.join(ROOT, 'data', 'quarantine.json')
+HISTORY = os.path.join(ROOT, 'data', 'quarantine_history.json')
+# 2026-12-17 (parent 22:50 Cairo): a released row leaves only when its own fixture is past the guard's window, and the
+# margin keeps it clear of the boundary: the guard measures its window a few seconds after this script does, and a row
+# pruned on the exact edge would be refused by a guard that read a slightly larger window.
+PRUNE_MARGIN_MIN = 30
 MAX_ROWS = 2
 MAX_HOURS = 6
 HELD_PUBLISHED = 'published_state_kept'
@@ -122,7 +128,13 @@ RELEASED_BECAUSE = ("no row check fails for this row now, so it needed no fill f
                     "stays here so the file never loses a row")
 
 
-def _keep_the_rows_that_left(this_run, old_cleared, kept_rows, now):
+def _age_min(match_key, now):
+    """Minutes since the kickoff this row's own key states, or None when the key carries no readable time."""
+    at = live_window.kickoff_from_key(match_key)
+    return None if at is None else (now - at).total_seconds() / 60.0
+
+
+def _keep_the_rows_that_left(this_run, old_cleared, kept_rows, now, window_min=None):
     """Every row this file has ever named stays named: a row that no longer needs the fill is marked released.
 
     Owner 2026-12-17 (parent 22:46 Cairo): `cleared` was rebuilt from scratch each run, so a row the build had
@@ -155,11 +167,37 @@ def _keep_the_rows_that_left(this_run, old_cleared, kept_rows, now):
             row = kept_rows.get(key) or {}
             c['published_channel_ar'] = row.get('channel_ar') or row.get('channel_alt')
         out.append(c)
+    # 2026-12-17 (parent 22:50 Cairo): "نضّف الـreleased - بس الصف يخرج بس لما مباراته تعدّي نافذة الحارس بنفس قياسه".
+    # The window is the guard's own number, read from the same place the guard reads it, plus a margin; anything that
+    # leaves is written to data/quarantine_history.json first, so the file never loses a row without a record of it.
+    # 2026-12-17 (parent 22:50 Cairo): "cleared فيه 0 صف عمره أكبر من النافذة". A row is pruned whatever its state -
+    # a row cleared again this run is still a row whose fixture is long over, and leaving it in `cleared` is what makes
+    # the list carry 10 rows from 2026-12-04 while the window says none of them may be there. Its clear is recorded in
+    # history once, and the served row still says `channel_name_unresolved`, so nothing is lost by not repeating it.
+    counts = {'cleared_this_run': sum(1 for c in out if c.get('state') == 'cleared_this_run'),
+              'released': sum(1 for c in out if c.get('state') == 'released')}
+    pruned = []
+    if window_min is not None:
+        kept_out = []
+        for c in out:
+            age = _age_min(c.get('match_key'), now)
+            if age is not None and age >= window_min + PRUNE_MARGIN_MIN:
+                c = dict(c)
+                c['pruned_at'] = _iso(now)
+                c['pruned_because'] = ('its fixture is %d min past kickoff, past the guard\'s %d min window plus a '
+                                       '%d min margin, so the row may leave the file'
+                                       % (int(age), window_min, PRUNE_MARGIN_MIN))
+                c['window_min'] = window_min
+                pruned.append(c)
+                continue
+            kept_out.append(c)
+        out = kept_out
     out.sort(key=lambda c: c.get('match_key') or '')
-    return out
+    return out, pruned, counts
 
 
-def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
+def quarantine(doc, prev_doc, channels_doc, family, old_state, now, window_min=None, window_source=None,
+               window_reason=None):
     """Return (doc, state). No I/O, so the decision is testable on documents.
 
     `doc` is the built file, `prev_doc` the one last published (or None), `old_state` the committed
@@ -202,7 +240,8 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
                      'held': HELD_PUBLISHED if usable else HELD_UNPUBLISHED,
                      'first_seen': old.get('first_seen') or _iso(now),
                      'count': int(old.get('count') or 0) + 1})
-    cleared = _keep_the_rows_that_left(cleared, old_cleared, {r.get('match_key'): r for r in kept}, now)
+    cleared, pruned, clear_counts = _keep_the_rows_that_left(cleared, old_cleared,
+                                                            {r.get('match_key'): r for r in kept}, now, window_min)
     doc['matches'] = kept
     _recount(doc)
     rows.sort(key=lambda x: x['match_key'] or '')
@@ -210,11 +249,14 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
             if (now - _parse(r['first_seen'])).total_seconds() > MAX_HOURS * 3600]
     field_only = [r['match_key'] for r in rows if set(r['tests']).issubset(FIELD_ONLY | {checks.EMPTY_CHANNEL})]
     state = {'schema': 1, 'max_rows': MAX_ROWS, 'max_hours': MAX_HOURS, 'cleared': cleared,
-             'cleared_this_run': sum(1 for c in cleared if c.get('state') == 'cleared_this_run'),
-             'released': sum(1 for c in cleared if c.get('state') == 'released'),
+             'cleared_this_run': clear_counts['cleared_this_run'],
+             'released': clear_counts['released'],
+             'window_min': window_min, 'window_source': window_source, 'pruned': pruned,
              'held_for_a_field': field_only,
              'held_back': len(rows), 'not_published': sum(1 for r in rows if r['held'] == HELD_UNPUBLISHED),
              'over_budget': len(rows) > MAX_ROWS or bool(over), 'rows_over_hours': over, 'rows': rows}
+    if window_reason:
+        state['window_reason'] = window_reason
     return doc, state
 
 
@@ -248,14 +290,49 @@ def write_state(state):
         fh.write('\n')
 
 
+def write_history(entries):
+    """Record every row that left the file - the row, when, and why - before it is gone. Returns how many were new."""
+    if not entries:
+        return 0
+    doc = _load(HISTORY) or {}
+    rows = [r for r in doc.get('rows') or [] if isinstance(r, dict)]
+    have = {r.get('match_key') for r in rows}
+    added = 0
+    for e in entries:
+        if e.get('match_key') in have:
+            continue
+        rows.append(e)
+        have.add(e.get('match_key'))
+        added += 1
+    if not added:
+        return 0
+    rows.sort(key=lambda r: r.get('match_key') or '')
+    doc = {'schema': 1, 'rows_left': len(rows), 'rows': rows}
+    os.makedirs(os.path.dirname(HISTORY), exist_ok=True)
+    with open(HISTORY, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    return added
+
+
 def main():
     doc, channels = _load(CENTER), _load(CHANNELS)
     if not isinstance(doc, dict) or channels is None:
         print('::error::centre quarantine: match_center.json or match_channels.json is unreadable - stopping')
         return 1
     now = dt.datetime.now(dt.timezone.utc)
-    new_doc, state = quarantine(doc, _published_doc(), channels, checks.load_family_keys(), _load(STATE), now)
+    window_min, window_source = live_window.read_max_kick_min()
+    window_reason = None if window_source == 'debug' else (live_window.LAST_READ or {}).get('reason')
+    print('centre quarantine: window %d min from %s%s'
+          % (window_min, window_source, '' if not window_reason else ' - ' + window_reason))
+    new_doc, state = quarantine(doc, _published_doc(), channels, checks.load_family_keys(), _load(STATE), now,
+                                window_min=window_min, window_source=window_source, window_reason=window_reason)
+    pruned = state.pop('pruned', [])
     write_state(state)
+    if pruned:
+        added = write_history(pruned)
+        print('centre quarantine: %d row(s) left the file, past the %d min window (+%d min margin), recorded in '
+              'data/quarantine_history.json (%d new)' % (len(pruned), window_min, PRUNE_MARGIN_MIN, added))
     for r in state['rows']:
         print('::warning::centre row held back: %s tests=%s %s first_seen=%s count=%d'
               % (r['match_key'], ','.join(r['tests']), r['held'], r['first_seen'], r['count']))

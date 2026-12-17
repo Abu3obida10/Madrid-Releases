@@ -621,7 +621,7 @@ def in_window(m, prev, now, only=None, mid=None):
 
 
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
-        allow_shrink=False, merge_published=False, read_error=None, only=None):
+        allow_shrink=False, merge_published=False, read_error=None, only=None, only_url=None):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
     lp = os.path.join(ROOT, 'match_live.json')
     _published = (load(lp).get('rows') or []) if os.path.exists(lp) else []
@@ -645,6 +645,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         if mid and in_window(m, old.get(str(mid)) or old_by_key.get(m.get('match_key')), now, only=only, mid=mid):
             win.append(m)
     rows = {}
+    # a row the source moved is published under its new key, so the key it used to carry must not be carried in
+    # beside it: measured 2026-12-17 on Qamishli x Tishreen, where the read produced 2026-12-24|13:00|... and the
+    # published 2026-12-17|13:00|... stayed as a second row for the same fixture.
+    _moved_from_keys = set()
     for m in win:
         base = row_from_feed(m)
         _rowkey = str(m.get('ys_match_id') or '')
@@ -667,7 +671,9 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         urls = {k: r['source_url'] for k, r in rows.items() if r.get('source_url')}
         pair_urls = {}
         # published urls first; the fixtures page (today's list) is read once, only when a target has no url yet
-        need_list = any(str(m['ys_match_id']) not in urls for m in targets)
+        # a row read from a page the caller names needs no listing: the listing is what a frozen row has fallen out
+        # of, and asking it again is what made "read the frozen row" impossible (2026-12-17).
+        need_list = any(str(m['ys_match_id']) not in urls for m in targets) and not (only and only_url)
         dates = ['fixtures'] if need_list else []
         try:
             if need_list:
@@ -683,7 +689,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 if fetched >= budget:
                     break
                 mid = str(m['ys_match_id'])
-                url = urls.get(mid) or pair_urls.get(ys_pair(m))
+                url = (only_url if (only and only_url) else None) or urls.get(mid) or pair_urls.get(ys_pair(m))
                 if not url:
                     continue   # the list page did not print it: no guessed URL
                 sleep(pause)
@@ -701,6 +707,8 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                 # moved is re-keyed here, and a move of POSTPONED_SHIFT_H hours or more is published as a
                 # postponement with the old time kept beside it (see kickoff_moved above).
                 _moved = kickoff_moved(r, p.get('start_utc'), now)
+                if _moved:
+                    _moved_from_keys.add(r.get('match_key'))
                 st = status_of(p, start, now)
                 # Owner 2026-12-08 (parent): `minute` is a number field and the app reads it as one; the printed
                 # text goes beside it in minute_text, the same rule live_ticks follows. A live row used to publish
@@ -782,7 +790,8 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         # a carried row is not exempt from the id guard: it is published by this run, so it is published with a
         # value this run can defend. Its own url carries the id where the number it arrived with is a team id.
         _out_rows += [dict(r, ys_match_id=live_match_id(r.get('ys_match_id'), r.get('match_key'), r.get('source_url')))
-                      for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
+                      for r in (load(lp).get('rows') or [])
+                      if r.get('match_key') not in _seen and r.get('match_key') not in _moved_from_keys]
         _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
     # a name that arrives with its qualifier takes a second one when team_display_names decides one for the same id:
     # the feed prints الأهلي السعودي and the qualifier table appends السعودي again, so 8 of 379 published rows said
@@ -870,6 +879,8 @@ if __name__ == '__main__':
     ap.add_argument('--skip-match-live', action='store_true')
     ap.add_argument('--merge-published', action='store_true',
                     help='carry the published rows this run did not read into the file (a window-only run)')
+    ap.add_argument('--url', default=None, metavar='URL',
+                    help='the page to read for --match, when the listing does not print it (a frozen row)')
     ap.add_argument('--match', default=None, metavar='KEY',
                     help='re-read exactly this fixture (match_key or ys_match_id) even outside the read window; '
                          'carries the other published rows, so a single-row read is not a rebuild')
@@ -885,7 +896,7 @@ if __name__ == '__main__':
         _merge = True
     res = run(now, a.max_pages, a.pause, a.offline, skip_match_live=a.skip_match_live, allow_shrink=a.allow_shrink,
                 read_error=a.read_error,
-              merge_published=_merge, only=a.match)
+              merge_published=_merge, only=a.match, only_url=a.url)
     print(json.dumps(res, ensure_ascii=False))
     if res.get('refused'):
         print('::error::' + res['refused'], file=sys.stderr)

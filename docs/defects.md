@@ -519,3 +519,44 @@ The fix is not a bigger constant. The ceiling should be generated from the file 
 rows of this kind that the base carries, so that a build carrying them again passes, and a build that drops them
 stops and names each one. Until that is built, every legitimate row of this kind needs this constant raised by hand,
 and each raise hides the next block behind the same silence.
+
+
+## A rule nobody declared is a rule somebody guesses
+
+`scripts/guard_read_at.py` — `READ_RULE`, added 2026-12-17 (parent 10:25 Cairo).
+
+`match_channels.json` writes `state_as_of` on all 1,285 of its rows and carries no read stamp at the root. The guard
+looked for a read key at the root and nothing else, so it answered `missing_read_at` for a file that had just been
+read. The obvious repair - search the document for a key with one of the read names - is the defect the guard was
+written against: a search finds the name in a sentence, and a file that mentions `read_at_utc` in a note passes as
+read.
+
+So the rule is declared, one line per published file: `root` or `rows[].<key>`. The guard reads that path and nothing
+else, and a published file with no rule in the table is red ("no read rule is known for it") rather than passing as
+unread. The substring test that pins "a mention is not the key" is untouched and still passes, because nothing
+searches any more.
+
+The pattern generalises: where a check has to decide which field of a file carries a fact, write the field down per
+file and let the unlisted ones show. A table with a decision in it can be argued with; a search that guesses cannot.
+The same shape is in `scripts/make_state.py` (`MAIN`: every root file names its row collection, and an unregistered
+file is an error on a branch, not a warning), and it was written there for the same reason.
+
+## A stamp is measured from the data, and its absence shows
+
+`scripts/build_expected_lineups.py` — `newest_check`, added 2026-12-17 (parent 10:27 Cairo).
+
+`expected_lineups.json` is built from pages it reads, and it published no read stamp at all: no freshness guard could
+watch it, and `guard_read_at.py` answered "no read" for a file made of reads. The tempting repair is to stamp the
+build clock, which says when the file was written and nothing about what it read - the same defect as
+`match_live.json`'s `generated_utc`, where a build that inherited a frozen source stamp looked fresh for eight days
+in a log somebody read as evidence.
+
+`last_read_utc` is the newest `checked_at` across the fixtures: the newest moment a row's page was read, taken from
+the rows. When no row carries one, nothing is written and the file stays red. A stamp that cannot be measured is
+absent, and absence is visible; a stamp that is invented is a claim, and a claim is what the next reader trusts.
+
+Two rules follow, and both have been paid for today:
+  * a field that says when something was read is derived from the rows at write time, never typed and never carried
+    from the previous document;
+  * "built at" and "read at" are two facts and need two fields. A file that carries only one of them will eventually
+    claim the other.

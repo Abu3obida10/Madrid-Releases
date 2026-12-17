@@ -18,8 +18,13 @@ class EveryStepIsCaptured(unittest.TestCase):
             self.text = fh.read()
 
     def test_every_step_tees_its_output_into_one_file(self):
-        self.assertIn('$BASH_ENV', self.text)
         self.assertIn('exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1', self.text)
+        # BASH_ENV is not set by the runner, and `>> "$BASH_ENV"` under `set -u` is an unbound variable: that step
+        # failed, skipped the checkout, and took the lane red on runs 3707 and 3708. It is exported through GITHUB_ENV.
+        self.assertIn('>> "$GITHUB_ENV"', self.text)
+        commands = [ln.strip() for ln in self.text.splitlines()
+                    if not ln.strip().startswith('#') and '>> "$BASH_ENV"' in ln]
+        self.assertEqual(commands, [], 'a step must not append to $BASH_ENV: the runner does not set it')
 
     def test_a_failed_run_writes_the_tail_into_the_repo(self):
         self.assertIn('health/last_build_failure.txt', self.text)

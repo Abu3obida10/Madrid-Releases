@@ -190,7 +190,13 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
-          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' >> "$BASH_ENV"
+          # Owner 2026-12-17 (parent 22:16 Cairo): `>> "$BASH_ENV"` under `set -u` is an unbound variable - BASH_ENV
+          # is not set by the runner - so this step failed, skipped the checkout, and took the whole lane red on runs
+          # 3707 and 3708. The file is written first and BASH_ENV is exported through GITHUB_ENV, which is the
+          # mechanism the runner actually provides.
+          ENVF="$RUNNER_TEMP/step_env.sh"
+          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' > "$ENVF"
+          echo "BASH_ENV=$ENVF" >> "$GITHUB_ENV"
           : > "$RUNNER_TEMP/job.log"
           echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
@@ -634,6 +640,11 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # no checkout means no repo to write into: say so and leave the run's own failure to the step that caused it
+          if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo "::warning::there is no checkout in this run, so the failure cannot be written into the repo"
+            exit 0
+          fi
           OUT=health/last_build_failure.txt
           {
             echo "run: $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"

@@ -1404,10 +1404,23 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
            windows apply now, and the row that trips the kickoff one carries its kickoff age so /debug shows why. */
         const __age=isNaN(__t)?null:(now-__t)/60000;
         const __kAge=mlKickAgeMin(__k,now,(this.st.m[__k]||{}).startedAt);
+        delete __r.no_centre_source;
         const __rs=__readState(__age,LIVE_READ_MAX_MIN);
         const __byRead=!!__rs;
         const __byKick=(__kAge!=null&&__kAge>=KICKOFF_AGE_UNKNOWN_MIN);
         if(!__byRead&&!__byKick) continue;
+        const __centreReason=__liveCentreReason(__k,__centreKeys());
+        if(__centreReason){
+          __r.no_centre_source=__centreReason;
+          if(__centreReason!=='centre_unavailable') __g.not_in_centre_n=(__g.not_in_centre_n||0)+1;
+          else __g.centre_unavailable_n=(__g.centre_unavailable_n||0)+1;
+          if(!__g.centre_scope_rows) __g.centre_scope_rows=[];
+          if(__g.centre_scope_rows.length<10) __g.centre_scope_rows.push({key:__k,reason:__centreReason});
+          if(__centreReason==='out_of_scope_34'){
+            __g.out_of_scope_34_n=(__g.out_of_scope_34_n||0)+1;
+            continue;
+          }
+        }
         /* 2026-12-13 (parent 22:57Z): this wrote `unknown` into the row. It does not any more - a row nobody re-read
            is not a row we know is over, and turning it into a status the screen shows was the lie the parent banned.
            The row keeps the word it has, says the read is stale, and the retirement pass below decides what a row
@@ -1417,7 +1430,7 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
         else { __r.stale_source='kickoff_age_guard'; }
         __r.stale=(__r.stale===true||__age!=null);
         if(__rs&&__rs.unread) __g.unread_n=(__g.unread_n||0)+1; else __g.read_stale_n=(__g.read_stale_n||0)+1;
-        if(__g.keys.length<10) __g.keys.push(__k+' '+String(__r.status||'?')+' @'+(__age==null?'never read':Math.round(__age)+'m')+' ko'+(__kAge==null?'?':Math.round(__kAge))+'m'); }
+        if(__g.keys.length<10) __g.keys.push(__k+' '+String(__r.status||'?')+' @'+(__age==null?'never read':Math.round(__age)+'m')+' ko'+(__kAge==null?'?':Math.round(__kAge))+'m'+(__centreReason?' ['+__centreReason+']':'')); }
       /* 2026-12-13 (parent 22:57Z): UNKNOWN is never published - "we do not know" on the screen is a match the user
          reads as real. A row that is not live any more is `finished` when we have a score, with score_stale true
          because that score is the last one read, and it leaves the document when we have none. One pass, and it
@@ -3114,7 +3127,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     st.dsp.secret_missing=false;
     for(const p of due){
       const rec=st.dsp[p.wf]=st.dsp[p.wf]||{};
-      rec.at=now;
+      /* 2026-12-17 (parent 17:12 Cairo): `at` used to be stamped here, before the hold decision, so a held lane was
+         pushed a whole cadence into the future by a decision that never sent anything. `check_at` is when we looked;
+         `at` is when we last tried to send. */
+      rec.check_at=now;
       // ask before sending: a lane with a run in flight gets nothing, and the decision is written down
       const busy=await __laneBusy(p.wf);
       /* 2026-12-15 (parent 22:29 Cairo): the stuck-run guard asks "is a run hung?", and the centre's real failure was
@@ -3153,6 +3169,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
           if(!rec.held_err_at||(now-rec.held_err_at)>600e3){ rec.held_err_at=now;
             st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' held '+rec.held+' time(s): run #'+__b.n+' '+String(__b.status||'?')+' for '+(__b.age_min==null?'?':__b.age_min)+' min (limit '+DSP_STUCK_MIN+')'}); }
           __dspRecord(st,{at:now,wf:p.wf,decision:'held',busy:busy.live.length,superseded:busy.superseded||[]});
+          rec.next_try=now+DSP_RECHECK_MS;
           continue;
         }
         /* the run is older than any job timeout: it is dead, not busy. Dispatch, and name it. */
@@ -3168,7 +3185,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         rec.held_behind={n:__h.n,status:__h.status,holds:(rec.held||0)};
         st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' sent after '+(rec.held||0)+' hold(s) behind run #'+__h.n+' '+String(__h.status||'?')});
         rec.busy=[]; }
-      rec.n=(rec.n||0)+1;
+      rec.n=(rec.n||0)+1; rec.at=now; delete rec.next_try;
       try{
         const r=await fetch('https://api.github.com/repos/'+DSP_REPO+'/actions/workflows/'+p.wf+'.yml/dispatches',{method:'POST',headers:__ghHeaders({'content-type':'application/json'}),body:JSON.stringify({ref:'main'}),signal:AbortSignal.timeout(4000)});
         rec.status=r.status;
@@ -3178,9 +3195,18 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         else { rec.result='http '+r.status; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' http '+r.status}); } }
       }catch(e){ rec.result='error'; if(!rec.err_at||(now-rec.err_at)>600e3){ rec.err_at=now; st.err.push({build:BUILD,t:now,ch:'dispatch',e:p.wf+' '+String(e).slice(0,40)}); } }
     }
-    for(const s of __dspStale(now,st.dsp,DSP_PLAN)){
+    for(const s of __dspStale(now,st.dsp,DSP_PLAN,__LA_CACHE)){
       const k='quiet_'+s.wf;
-      if(!st.dsp[k]||(now-st.dsp[k])>600e3){ st.dsp[k]=now; st.err.push({build:BUILD,t:now,ch:'dispatch_quiet',e:s.wf+(s.never?' has never had a successful dispatch (limit 3x its '+s.every_s+'s cadence)':' has had no successful dispatch for '+s.age_s+'s (3x its '+s.every_s+'s cadence)')}); }
+      if(!st.dsp[k]||(now-st.dsp[k])>600e3){
+        st.dsp[k]=now;
+        const lastHold=s.busy||s.held_behind;
+        const holds=s.held>0?'; '+s.held+' hold(s) total; '+(lastHold&&lastHold.n!=null
+          ?(s.busy?'last check found run #':'last recorded hold was behind run #')+lastHold.n+' '+String(lastHold.status||'?')
+          :'hold reason not recorded'):'';
+        st.err.push({build:BUILD,t:now,ch:'dispatch_quiet',e:s.wf+
+          (s.never?' no dispatch POST accepted (last accepted never)':' no dispatch POST accepted for '+s.age_s+'s (last accepted '+s.ok_at+')')+
+          '; last lane success '+(s.lane_success||'unknown')+holds});
+      }
     }
   }
   async refreshLS(now){
@@ -3788,8 +3814,47 @@ const DSP_PLAN=[{wf:'live-lane-mirror',every:900},{wf:'refresh-centre',every:108
 const DSP_LANE_FILE={'refresh-centre':'match_center.json','refresh-stats':'match_stats.json','refresh-match-scorers':'match_scorers.json','live-lane-mirror':'mirror:live_ticks.json'};
 const RSW_LIMIT=3;
 const DSP_REPO='Abu3obida10/Madrid-Releases';
-function __dspDue(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; if(!s||!s.at||(now-s.at)>=p.every*1000) o.push(p); } return o; }
-function __dspStale(now,state,plan){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every) o.push({wf:p.wf,never:!okAt,age_s:okAt?Math.round(age):null,every_s:p.every}); } return o; }
+/* 2026-12-17 (parent 17:12 Cairo): a lane that was held was not looked at again until another full cadence - two
+   hours for refresh-match-scorers - and the evaluation that held it lands in the same phase as the lane's own cron,
+   so it found a run in flight every time: measured 15 holds, 0 dispatch POSTs, 28.1 h, while the lane itself
+   published at 10:51:37Z on its own schedule. A held lane is due again on a short clock instead. */
+function __dspDue(now,state,plan){
+  return (plan||[]).filter(p=>{
+    const r=(state||{})[p.wf];
+    if(r&&r.next_try!=null) return now>=r.next_try;
+    return !r||!r.at||(now-r.at)>=p.every*1000;
+  });
+}
+/* 2026-12-17 (parent 17:10 Cairo): the line said "has had no successful dispatch" and the number behind it was the
+   time since the last ACCEPTED dispatch POST - two different facts under one name, and the one it named was the one
+   it did not measure. `ok_at` is written only where the POST returns 204; the lane's own success is written by its
+   workflow into health/match_scorers_status.json. Both go on the line, and a held lane says how many times and
+   behind which run, so "quiet" cannot read as "failing". */
+/* Centre absence alone does not establish scope. Use both canonical and legacy keys. The only verified
+   scope exclusion here is Qamishli v Tishreen on Dec 17; do not infer a general competition list from it. */
+let __CK_SET=null,__CK_DOC=null;
+function __centreKeys(){
+  if(__CK_SET&&MCB===__CK_DOC) return __CK_SET;
+  const rows=(MCB&&Array.isArray(MCB.matches))?MCB.matches:[];
+  __CK_SET=new Set(); __CK_DOC=MCB;
+  for(const r of rows){
+    if(!r) continue;
+    if(r.match_key) __CK_SET.add(r.match_key);
+    for(const k of (Array.isArray(r.legacy_keys)?r.legacy_keys:[])) if(k) __CK_SET.add(k);
+  }
+  return __CK_SET;
+}
+function __liveCentreReason(k,keys){
+  if(!keys.size) return 'centre_unavailable';
+  if(keys.has(k)) return null;
+  return k==='2026-12-17|13:00|ys:81532653|ys:102073'?'out_of_scope_34':'not_in_centre_scope_unverified';
+}
+function __dspStale(now,state,plan,la){ const o=[]; for(const p of (plan||[])){ const s=(state||{})[p.wf]; const okAt=(s&&s.ok_at)||0; const age=(now-okAt)/1000; if(age>3*p.every){
+  const __f=DSP_LANE_FILE[p.wf]; const __row=(__f&&la&&la.lanes)?la.lanes[__f]:null;
+  o.push({wf:p.wf,never:!okAt,age_s:okAt?Math.round(age):null,every_s:p.every,
+    ok_at:okAt?new Date(okAt).toISOString():null,
+    lane_success:(__row&&__row.source==='health'&&p.wf==='refresh-match-scorers'&&__row.stamp)||null,
+    held:(s&&s.held)||0, busy:(s&&Array.isArray(s.busy)&&s.busy[0])||null, held_behind:(s&&s.held_behind)||null}); } } return o; }
 let __GHT='';
 function __ghHeaders(extra){ const h=Object.assign({'user-agent':'madrid-live',accept:'application/vnd.github+json'},extra||{}); if(__GHT) h.authorization='Bearer '+__GHT; return h; }
 async function __ghSha() {
@@ -3955,6 +4020,9 @@ let __RA_CACHE = null, __RA_T = 0;
    written down by name. `cancel-in-progress: false` means the new run waits in the queue instead of killing the old
    one, which is why dispatching is safe.
    The parent's decision, 2026-12-15 21:29 Cairo: dispatch, record `stuck_run_older_than_timeout`. */
+/* 2026-12-17 (parent 17:12 Cairo): how long a held lane waits before it is looked at again. Three minutes: long
+   enough that a held lane costs a handful of run-list reads per run, short enough to send on the first eligible tick that finds no active run. */
+const DSP_RECHECK_MS=180000;
 const DSP_STUCK_MIN=20;
 function __dspStuck(busy){ return !!(busy && busy.known && Array.isArray(busy.live) && busy.live.length &&
   busy.live.every(x => x && x.age_min != null && x.age_min > DSP_STUCK_MIN)); }

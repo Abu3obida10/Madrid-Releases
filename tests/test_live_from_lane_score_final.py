@@ -124,3 +124,31 @@ class ADocumentedCorrectionIsTheOnlyThingThatMovesAFinal(unittest.TestCase):
         self.assertEqual((r['score_home'], r['score_away']), (2, 1))
         self.assertNotIn('score_superseded', r)
         self.assertEqual(r['score_final_refused']['home'], 3)
+
+
+class ACorrectionAppliesToARowTheLaneHasNoTickFor(unittest.TestCase):
+    """The path the patch looked dead on: 2026-12-17 (parent 21:03 EET).
+
+    `live_from_lane.py` skipped every row the lane has no tick for, before it read the corrections file - and the five
+    corrected fixtures are not in the lane's ticks at all, so the correction never ran for them. The row kept the wrong
+    number while the centre carried the right one. This is the real path, not a fixture that injects an old tick.
+    """
+
+    def test_a_finished_row_with_no_tick_and_a_correction_takes_the_corrected_score(self):
+        live = {'rows': [row('a', status='finished', score_home=0, score_away=1,
+                             score={'home': 0, 'away': 1, 'source': 'live-lane/365scores',
+                                    'as_of': '2026-12-10T22:58:36Z'})]}
+        empty_lane = {'generated_utc': '2026-12-17T21:00:00Z', 'matches': {}}
+        apply_lane(live, empty_lane, 'N', corrections={'a': CORRECTION})
+        r = live['rows'][0]
+        self.assertEqual((r['score_home'], r['score_away']), (1, 0), 'the correction decides the row')
+        self.assertEqual(r['score']['verified_url'], CORRECTION['source_url'])
+        self.assertEqual(r['score_superseded']['home'], 0, 'and what it replaced stays on the row')
+        self.assertEqual(r['score_superseded']['away'], 1)
+
+    def test_a_row_with_no_tick_and_no_correction_is_still_skipped(self):
+        live = {'rows': [row('b', status='finished', score_home=0, score_away=1)]}
+        apply_lane(live, {'generated_utc': '2026-12-17T21:00:00Z', 'matches': {}}, 'N', corrections={})
+        r = live['rows'][0]
+        self.assertEqual((r['score_home'], r['score_away']), (0, 1), 'no tick and no correction: nothing moves')
+        self.assertNotIn('score_superseded', r)

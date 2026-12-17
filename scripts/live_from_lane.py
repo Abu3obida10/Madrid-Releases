@@ -1393,6 +1393,35 @@ def apply_lane(live, lane, now_iso, corrections=None):
         # a row moved to its channel key is still found by the key the lane knows it under
         t = lm.get(row.get('match_key')) or lm.get(row.get('rekeyed_from'))
         if not t:
+            # 2026-12-17 (parent 21:03 EET): a documented correction is applied here, BEFORE the tick filter, because
+            # the tick filter is what was eating it. `live_from_lane.py:1394` skipped every row the lane has no tick
+            # for, and the five corrected fixtures are not in the 28 ticks at all - so the correction below at :1491
+            # never ran for them, the patch looked dead, and the row kept the wrong number while the centre carried
+            # the right one. A row with a correction is decided by that record; the lock still governs every row
+            # without one.
+            _corr_unticked = _corr_all.get(str(row.get('match_key') or '')) if _corr_all else None
+            if _corr_unticked:
+                _before_unticked = json.dumps(row_content(row), sort_keys=True)
+                _corr_ha = (_corr_unticked['home'], _corr_unticked['away'])
+                if (row.get('score_home'), row.get('score_away')) != _corr_ha:
+                    _old = row.get('score') if isinstance(row.get('score'), dict) else {}
+                    row['score_superseded'] = {'home': row.get('score_home'), 'away': row.get('score_away'),
+                                               'source': _old.get('source'), 'at': _old.get('as_of'),
+                                               'note': 'replaced by a documented correction in '
+                                                       'data/score_corrections.json'}
+                    row['score_home'], row['score_away'] = _corr_ha
+                    _score = dict(_old)
+                    _score.update({'home': _corr_ha[0], 'away': _corr_ha[1],
+                                   'source': _corr_unticked.get('source') or _old.get('source'),
+                                   'verified_url': _corr_unticked.get('source_url'),
+                                   'verified_at': _corr_unticked.get('read_at_utc'),
+                                   'corrected_from': _corr_unticked.get('source_url')})
+                    row['score'] = _score
+                    row['score_source'] = _score.get('source')
+                    row['score_verified'] = True
+                    row['score_correction'] = 'data/score_corrections.json decides this row; it has no tick in '
+                    if stamp_change(row, _before_unticked, now_iso):
+                        changed += 1
             continue
         before = json.dumps(row_content(row), sort_keys=True)
         # read the shootout before the status chain and apply it after, because a decided shootout outranks

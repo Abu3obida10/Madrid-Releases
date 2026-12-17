@@ -167,12 +167,21 @@ def main(argv=None):
         return 2
     matches = parse(page)
     carriers = sum(1 for m in matches for c in m['channels'] if c.get('tp'))
-    if not matches or not carriers:
-        print(json.dumps({'read_failed': 'no card on the page', 'matches': len(matches), 'carriers_with_tp': carriers,
+    # Owner 2026-12-17 (parent 09:32 EET): this reader already refuses a zero, but it could not say WHICH zero it saw:
+    # a page that carries match cards and yielded none (the site changed its markup, the reader is stale) read the
+    # same as a page with no card at all. The count of `<article` blocks is what the page holds before this reader's
+    # own selectors run. `parse_state` names the difference, and pipeline/channels_lane/code/lf_write.py turns
+    # `parse_failed` into a red run that writes nothing.
+    candidates = {'articles': page.count('<article'), 'matches_parsed': len(matches)}
+    parse_state = ('read_ok' if matches and carriers
+                   else ('parse_failed' if candidates['articles'] else 'empty_page'))
+    if parse_state != 'read_ok':
+        print(json.dumps({'read_failed': 'no card on the page', 'parse_state': parse_state,
+                          'candidates': candidates, 'matches': len(matches), 'carriers_with_tp': carriers,
                           'wrote': False}, ensure_ascii=False))
         return 2
     read_at = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-    payload = {'matches': matches}
+    payload = {'matches': matches, 'parse_state': parse_state, 'candidates': candidates}
     digest = hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     previous = {}
     try:

@@ -118,6 +118,42 @@ def shape_of(row):
     return 'none' if n == [0, 0] else 'partial'
 
 
+# the states that assert a shape, and the shape each one asserts. The builder holds the same table
+# (`SHAPE_STATES` in build_expected_lineups.py) and tests/test_a_row_says_what_it_carries.py holds the two to one
+# answer, because a lane script that imports the builder is how this lane went red on 2026-12-16.
+SHAPE_STATES = {'both': 'both', 'confirmed': 'both', 'one_side': 'one_side', 'none': 'none'}
+
+
+def restate_states(doc):
+    """A row's state is the shape it carries, never an opinion about a file the row does not hold.
+
+    Owner 2026-12-16 (parent 18:49 Cairo): "state وreason_ar يتولّدوا من محتوى الصف، مش يتكتبوا جنبه." Measured on
+    the 09:51Z run of 2026-12-17: the index upgrade below marked four fixtures from 2026-12-16 as `confirmed`
+    because `lineups_index.json` said the source confirmed both sides, while the row in this file carried one side -
+    the guard after this writer refused with "state 'confirmed' but the row carries 'one_side'", and the lane stopped
+    publishing for two and a half hours. The index is a record of what the source confirmed; it is not a second side
+    on a row that does not carry one.
+
+    Returns [(match_key, was, now)] for the rows it corrected.
+    """
+    fixed = []
+    for f in (doc or {}).get('fixtures') or []:
+        if not isinstance(f, dict):
+            continue
+        shape = shape_of(f)
+        if shape == 'partial':
+            continue
+        was = f.get('state')
+        want = SHAPE_STATES.get(was)
+        if want is None or want == shape:
+            continue
+        f['state'] = shape
+        if shape == 'both':
+            f['reason_ar'] = None
+        fixed.append((f.get('match_key'), was, shape))
+    return fixed
+
+
 def restate_positions(doc):
     """Every side's positions flag and count, taken from the coordinates that side carries.
 
@@ -155,6 +191,7 @@ def recount_predicted(doc):
     builder's numbers and the merge never recomputed them. A counter describing a file it is no longer is the same
     defect as a stamp that lies. `oldest_checked_at` is not a count and is left exactly as it stands.
     """
+    restate_states(doc)      # the state describes the row, never the file the row was copied from
     restate_positions(doc)   # the flag describes this side, never the one it was copied from
 
     carried = {k: v for k, v in (doc.get('counts') or {}).items() if k in CARRY_COUNTERS}

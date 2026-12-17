@@ -337,3 +337,42 @@ class TheFieldPositionsFlagIsCounted(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheLastWriterRestatesTheStateToo(unittest.TestCase):
+    """A state that the index upgrade wrote is restated from the row, at the last writer.
+
+    Owner 2026-12-17 (parent 12:11 Cairo): the lane stopped publishing for two and a half hours because the guard
+    after `merge_lineups_export.py` refused four rows with "state 'confirmed' but the row carries 'one_side'". The
+    index said the source confirmed both sides; the row carried one. The upgrade is a fact about the source, and the
+    state is a fact about the row.
+    """
+
+    def test_a_confirmed_row_carrying_one_side_is_restated(self):
+        doc = {'fixtures': [{
+            'match_key': '2026-12-16|18:00|ys:101762|ys:101752',
+            'state': 'confirmed', 'reason_ar': None,
+            'home': {'starters': []},
+            'away': {'starters': [{'name_ar': 'لاعب %d' % i} for i in range(11)]},
+        }]}
+        fixed = M.restate_states(doc)
+        self.assertEqual([('2026-12-16|18:00|ys:101762|ys:101752', 'confirmed', 'one_side')], fixed)
+        self.assertEqual('one_side', doc['fixtures'][0]['state'])
+
+    def test_a_confirmed_row_carrying_both_sides_keeps_its_word(self):
+        doc = {'fixtures': [{
+            'match_key': 'k', 'state': 'confirmed',
+            'home': {'starters': [{'name_ar': 'h%d' % i} for i in range(11)]},
+            'away': {'starters': [{'name_ar': 'a%d' % i} for i in range(11)]},
+        }]}
+        self.assertEqual([], M.restate_states(doc))
+        self.assertEqual('confirmed', doc['fixtures'][0]['state'])
+
+    def test_a_none_row_carrying_an_eleven_is_restated(self):
+        doc = {'fixtures': [{
+            'match_key': 'k', 'state': 'none', 'reason_ar': 'التشكيلة لسه ما نزلتش',
+            'home': {'starters': [{'name_ar': 'h%d' % i} for i in range(11)]},
+            'away': {'starters': []},
+        }]}
+        M.restate_states(doc)
+        self.assertEqual('one_side', doc['fixtures'][0]['state'])

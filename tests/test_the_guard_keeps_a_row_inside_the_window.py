@@ -13,6 +13,7 @@ Pinned here, against a real git history rather than a mocked one:
   2. the two rows that are seven hours past kickoff do not, on their own;
   3. the ceiling is gone: eleven provably-over rows leave without a number being asked about.
 """
+import datetime as _dt
 import json
 import os
 import subprocess
@@ -27,10 +28,23 @@ import guard_content_not_lost as G  # noqa: E402
 import live_window as W  # noqa: E402
 
 WINDOW = 210
-NOW_ISO = '2026-12-15T19:28:00Z'
-INSIDE = '2026-12-15|19:00|ys:101628|ys:101629'      # 28 minutes past kickoff
-OUTSIDE_A = '2026-12-15|12:20|ys:1017726|ys:1017737'  # 7 hours
-OUTSIDE_B = '2026-12-15|12:30|ys:582823|ys:150413'    # 7 hours
+
+
+def _at(minutes_ago):
+    """(match_key, kickoff_utc) for a fixture that kicked off `minutes_ago` minutes ago.
+
+    2026-12-17 (parent 19:24 EET): these were pinned to 2026-12-15 and `main()` reads the real clock, so two days
+    later every row in this file was past the 210 minute window and the guard was right to let it go. The case the
+    test exists for - a row 28 minutes past kickoff - had stopped existing. The rows are built from the moment the
+    test runs, so the 28 minute row is always 28 minutes old.
+    """
+    t = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(minutes=minutes_ago)
+    return t.strftime('%Y-%m-%d|%H:%M') + '|ys:101628|ys:101629', t.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+INSIDE, INSIDE_ISO = _at(28)          # 28 minutes past kickoff - a match on a screen
+OUTSIDE_A, OUTSIDE_A_ISO = _at(7 * 60)
+OUTSIDE_B, OUTSIDE_B_ISO = _at(7 * 60 + 10)
 
 
 def _row(key, kickoff, status='live'):
@@ -38,10 +52,10 @@ def _row(key, kickoff, status='live'):
 
 
 ROWS = [
-    _row('2026-12-15|21:00|ys:9|ys:9', '2026-12-15T21:00:00Z', 'not_started'),
-    _row(INSIDE, '2026-12-15T19:00:00Z'),
-    _row(OUTSIDE_A, '2026-12-15T12:20:00Z'),
-    _row(OUTSIDE_B, '2026-12-15T12:30:00Z'),
+    _row(_at(-120)[0], _at(-120)[1], 'not_started'),
+    _row(INSIDE, INSIDE_ISO),
+    _row(OUTSIDE_A, OUTSIDE_A_ISO),
+    _row(OUTSIDE_B, OUTSIDE_B_ISO),
 ]
 
 
@@ -88,8 +102,8 @@ class GuardWindowTest(unittest.TestCase):
         self.assertEqual(0, self.run_guard(), 'both are past the window, so neither is a loss')
 
     def test_the_ceiling_is_gone(self):
-        many = [_row('2026-12-15|0%d:00|ys:1|ys:2' % i, '2026-12-15T0%d:00:00Z' % i) for i in range(1, 10)]
-        many += [_row('2026-12-14|2%d:00|ys:1|ys:2' % i, '2026-12-14T2%d:00:00Z' % i) for i in range(0, 3)]
+        many = [_row(_at(60 * (8 + i))[0], _at(60 * (8 + i))[1]) for i in range(1, 10)]
+        many += [_row(_at(60 * (30 + i))[0], _at(60 * (30 + i))[1]) for i in range(0, 3)]
         self.write([ROWS[0]] + many)
         self.commit('add eleven rows that are all hours old')
         self.write([ROWS[0]])

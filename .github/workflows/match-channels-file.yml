@@ -259,6 +259,11 @@ jobs:
           for f in $SHARED; do [ -e "$f" ] && git checkout -- "$f"; done
           git add -- match_channels.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          # 2026-12-17 (parent 11:26 Cairo): the guard that says a merge log may not ship without the file it
+          # describes runs here, in the lane that publishes both. Step one of the two the owner set: report on a
+          # real run first, then flip it to a stop once the number is green. Measured before this step existed:
+          # log describes_sha256 834ae122... against sha256(match_channels.json) aa9c3999....
+          python3 scripts/log_and_file_ship_together.py --warn-only
           # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken HERE, before the commit, and written outside
           # the tree. It used to be taken from `git diff --cached --name-only` AFTER `git commit`, and the index
           # matches HEAD at that moment, so it was empty on every run: measured on run 49670005072 at 23:06:37Z,

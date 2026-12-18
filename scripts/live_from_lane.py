@@ -2252,6 +2252,49 @@ def _repo_root():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+COMMENTATOR_FILL = os.path.join('pipeline', 'commentator_fill.json')
+
+
+def apply_the_commentator_names_the_fill_file_carries(live, root=None):
+    """Put the commentator names the fill file carries onto the live rows, and count what changed.
+
+    Owner 2026-12-18 (parent 09:13 EET). The commentator lane used to merge `commentator_ar` into `match_live.json`
+    itself and commit the file, so a document this lane rebuilds every few minutes was published by a lane that never
+    rebuilt it: on origin/main the file read `23:01:16Z` for ten hours while `live_ticks.json` was minutes old, and
+    the screen showed a stale score as if it were live.
+
+    The name still has to reach the row, so it comes from the file that lane owns: `pipeline/commentator_fill.json`
+    rows carry `match_key`, `commentator_ar` and `state`. Only an `announced` row with a name is applied, and only
+    when the row does not already carry that name - so a cycle that reads the same fill writes nothing.
+    """
+    root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, COMMENTATOR_FILL)
+    try:
+        with open(path, encoding='utf-8') as fh:
+            fills = (json.load(fh) or {}).get('rows') or []
+    except (OSError, ValueError):
+        return 0
+    wanted = {}
+    for row in fills:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get('commentator_ar') or '').strip()
+        key = str(row.get('match_key') or '')
+        if not name or not key:
+            continue
+        if str(row.get('state') or row.get('commentator_state') or '') not in ('announced', ''):
+            continue
+        wanted[key] = name
+    changed = 0
+    for row in (live.get('rows') or []):
+        name = wanted.get(str(row.get('match_key') or ''))
+        if name and row.get('commentator_ar') != name:
+            row['commentator_ar'] = name
+            row['commentator_source'] = 'commentator_fill.json'
+            changed += 1
+    return changed
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--input'); ap.add_argument('--url', default=DEFAULT_URL)
@@ -2523,6 +2566,16 @@ def main():
     # Owner 2026-12-14 (parent 12:26 Cairo): the last thing before the write, so a row that reached the file by any
     # path carries an availability measured from its own read clock, and the header carries the newest read it holds.
     stamp_availability(live, now)
+    # 2026-12-18 (parent 09:13 EET): `match_live.json` was frozen at 23:01:16Z for ten hours because the commentator
+    # lane committed the file - it merged `commentator_ar` into the rows and pushed a copy of a document it never
+    # rebuilt, which overwrote this lane's fresher one. The commentator lane stops publishing it (measured on
+    # origin/main: its commit 18bb0a4c at 06:27:51Z is the last one that touched the file, and the score, minute and
+    # status in it were ten hours old). This lane is the writer, so it applies the names from the record that lane
+    # does publish - `pipeline/commentator_fill.json`, one row per fixture with `commentator_ar` and its state.
+    # Idempotent: a name already on the row is not written again, so a cycle that reads the same fill changes nothing.
+    _names = apply_the_commentator_names_the_fill_file_carries(live, a.root)
+    if _names:
+        print('commentator names from the fill file: %d row(s) took the name' % _names)
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

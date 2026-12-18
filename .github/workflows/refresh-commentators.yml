@@ -74,11 +74,17 @@ jobs:
             # each. One writer: the centre lane. This lane's product is `pipeline/commentator_fill.json`, which
             # `scripts/build_match_center.py:3616` reads and stamps as `commentator_fill.json:announced`, so the
             # name still reaches the card - on the next centre run (~18 minutes) instead of the same minute.
-            git add -- match_live.json state.json \
+            # 2026-12-18 (parent 09:13 EET): `match_live.json` comes out of this lane too. It merged
+            # `commentator_ar` into rows and committed a document it never rebuilt, so the file the app shows as
+            # live sat at 23:01:16Z for ten hours while `live_ticks.json` was minutes old - a stale score displayed
+            # as if it were current. Measured on origin/main: this lane's commit 18bb0a4c at 06:27:51Z is the last
+            # one that touched the file. The name still reaches the row: the live lane applies it from
+            # `pipeline/commentator_fill.json`, the file this lane owns, in `live_from_lane.py` before its write.
+            git add -- state.json \
                        pipeline/commentator_fill.json pipeline/commentator_backfill.json \
                        pipeline/commentator_urls.json
             python3 scripts/restore_what_this_lane_does_not_build.py --lane refresh-commentators \
-              --own match_live.json --own state.json \
+              --own state.json \
               --own pipeline/commentator_fill.json --own pipeline/commentator_backfill.json \
               --own pipeline/commentator_urls.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi

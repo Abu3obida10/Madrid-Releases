@@ -26,8 +26,11 @@ LANE = 'refresh-commentators'
 # match_center.json`, run 50236145431 at 06:04 and 06:20, five attempts, nothing published). One writer: the centre
 # lane. The name this lane finds still reaches the card through `pipeline/commentator_fill.json`, which
 # `scripts/build_match_center.py:3616` reads and stamps as `commentator_fill.json:announced`.
+# 2026-12-18 (parent 09:13 EET): `match_live.json` came out of this list. The lane merged `commentator_ar` into it
+# and committed a document it never rebuilt, so the file the app shows as live sat at 23:01:16Z for ten hours while
+# `live_ticks.json` was minutes old. The live lane owns that file and applies the name from
+# `pipeline/commentator_fill.json` in `live_from_lane.py` before its write.
 OWN = (
-    'match_live.json',
     'state.json',
     'pipeline/commentator_fill.json',
     'pipeline/commentator_backfill.json',
@@ -111,7 +114,7 @@ def test_the_restore_step_names_every_file_the_lane_builds():
     found = violations('git add -- match_center.json\n'
                        'python3 scripts/restore_what_this_lane_does_not_build.py --lane %s --own match_center.json\n'
                        % LANE)
-    assert any('does not keep match_live.json' in f for f in found)
+    assert any('does not keep state.json' in f for f in found)
 
 
 def test_the_lane_runs_this_test():

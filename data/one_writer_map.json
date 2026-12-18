@@ -1,20 +1,21 @@
 {
  "_note": "One writer per published file. The owner is the lane whose builder writes the file; every other lane puts it back from HEAD instead of staging it. `tests/test_every_published_file_has_one_writer.py` measures this map against the workflows on every run: a file with more than one staging lane must be named here with exactly one owner, or listed under `unowned_debt`. Debt may only shrink - a path that stops being multi-writer must be removed from this file, and a path that becomes multi-writer without being named fails the suite.",
- "measured_at": "2026-12-18T06:41:00Z",
+ "measured_at": "2026-12-18T07:14:00Z",
  "files": {
   "match_center.json": "refresh-centre.yml",
-  "match_stats.json": "refresh-stats.yml"
+  "match_stats.json": "refresh-stats.yml",
+  "match_live.json": "live-lane-mirror.yml"
  },
  "why": {
   "match_center.json": "the centre lane rebuilds the whole file. The commentator lane merged commentator_ar into it and the kickoff-reread lane moved a corrected key in it; both now record their change in their own file and the centre applies it (2026-12-18).",
-  "match_stats.json": "the stats lane rebuilds the whole file. The kickoff-reread lane moved a corrected key in it; it now records the move under `stats_moves` and this lane replays it in build_match_stats.py."
+  "match_stats.json": "the stats lane rebuilds the whole file. The kickoff-reread lane moved a corrected key in it; it now records the move under `stats_moves` and this lane replays it in build_match_stats.py.",
+  "match_live.json": "the live lane rebuilds the file every cycle from live_ticks.json. The commentator lane used to merge commentator_ar into it and commit a copy it never rebuilt, which froze the file at 23:01:16Z for ten hours; it now writes pipeline/commentator_fill.json and the live lane applies the name in live_from_lane.py before its write (2026-12-18)."
  },
  "unowned_debt": {
   "state.json": "eleven lanes stage it and every one of them runs make_state.py; nobody has been named the owner yet. A rebuild of state.json on a stale base is a rebase conflict on every cycle that meets another lane.",
   "lineups_index.json": "three lanes stage it (fetch-espn-summary, lineups-index-guard, refresh-match-details) and the builder has not been named.",
   "data/scope_dropped_channels.json": "kickoff-reread and refresh-channels both stage it.",
   "ys_match_page.json": "link-ys-pages and read-ys-match-pages both stage it.",
-  "match_live.json": "the live lane writes the ticks and the commentator lane merges commentator_ar into the same rows; naming the live lane the owner needs the commentator lane to stop publishing it first, and its names reach the live screen only through that file today.",
   "match_satellite_verified.json": "match-channels-file.yml builds it and refresh-stats stages a copy it does not build; the stats lane should put it back from HEAD, which has not been done yet."
  }
 }

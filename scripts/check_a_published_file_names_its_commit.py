@@ -23,7 +23,17 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 BAD = 'unpublished_local'
 
 
-def files_at_head(root):
+def files_at_head(root, base=None):
+    """The root JSON files this push changes, or the whole tree when there is no base to compare with.
+
+    Owner 2026-12-18 (parent 12:14 Cairo): judging the whole tree would block every lane until the centre rebuilt, and
+    the centre is the one file the screen reads. A push is answerable for the files it changes.
+    """
+    if base:
+        done = subprocess.run(['git', '-C', root, 'diff', '--name-only', base, '--'], capture_output=True, text=True)
+        if done.returncode == 0:
+            names = [n for n in done.stdout.split() if n.endswith('.json') and '/' not in n]
+            return names, None
     done = subprocess.run(['git', '-C', root, 'ls-tree', '--name-only', 'HEAD'], capture_output=True, text=True)
     if done.returncode != 0:
         return None, done.stderr.strip() or 'git ls-tree failed'
@@ -46,8 +56,9 @@ def state_of(root, name):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=ROOT)
+    ap.add_argument('--base', default=None, help='only the files this push changes, compared with this ref')
     a = ap.parse_args(argv)
-    names, err = files_at_head(a.root)
+    names, err = files_at_head(a.root, a.base)
     if names is None:
         print('::error::published provenance: cannot list the tree (%s) - not measured this run' % err)
         return 3

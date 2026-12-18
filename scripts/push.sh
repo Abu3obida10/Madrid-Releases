@@ -283,6 +283,16 @@ while : ; do
   # is what tests/test_push_script.py builds - and `python3` then exits 2 with "can't open file", which this line
   # read as "this commit removes content" and refused the push with exit 5. Four tests went red on a green suite for
   # a guard that never ran. The absence is named and the push continues; a guard that runs and refuses still stops.
+  # Owner 2026-12-18 (parent 12:14 Cairo): «الحارس يتوصل في push.sh بعد (1)». A published file that names no commit a
+  # reader can look up has no provenance, and the field that was supposed to give it one answered `unpublished_local`
+  # for the centre - the one file the screen reads. feed_stamp now names the commit the build started from, so this
+  # refuses only a file that still has no commit to its name. Missing guard: warned, push continues.
+  if [ ! -f scripts/check_a_published_file_names_its_commit.py ]; then
+    echo "push: WARN - scripts/check_a_published_file_names_its_commit.py is not in this tree, so nothing checked what the published files name" >&2
+  elif ! python3 scripts/check_a_published_file_names_its_commit.py --base origin/main; then
+    echo "refusing to push: a published file names no commit a reader can look up (named above)" >&2
+    exit 6
+  fi
   if [ ! -f scripts/guard_content_not_lost.py ]; then
     echo "push: WARN - scripts/guard_content_not_lost.py is not in this tree, so nothing compared this commit with origin/main" >&2
   elif ! python3 scripts/guard_content_not_lost.py --base origin/main; then

@@ -161,6 +161,16 @@ def code_sha_and_state(directory=None):
         if _git(directory, "merge-base", "--is-ancestor", sha, ref) is not None or \
                 _rev_ok(directory, sha, ref):
             return sha, 'on_a_remote_branch'
+    # Owner 2026-12-18 (parent 12:14 Cairo): «built_from_sha = الـsha اللي اللينة بدأت منه ... ده التعريف الصح للحقل:
+    # الملف ده اتبنى على الكود الفلاني.» A lane that resets to origin/main, builds, then commits on the runner leaves
+    # HEAD on no remote - and it used to answer `(None, 'unpublished_local')` for every such file, which measured as
+    # match_center.json being the one published file with no commit to its name. The commit the build started from is
+    # the remote tip it reset to, and that one always exists for a reader. It is reported as the base, not as HEAD, so
+    # nobody mistakes it for the runner's own commit.
+    for ref in ('refs/remotes/origin/main', 'refs/remotes/origin/HEAD'):
+        base = _git(directory, "rev-parse", ref)
+        if base and len(base) == 40:
+            return base, 'on_a_remote_branch'
     return None, 'unpublished_local'
 
 

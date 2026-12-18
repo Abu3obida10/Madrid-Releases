@@ -42,3 +42,17 @@ class APublishedFileNamesItsCommit(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OnlyTheFilesThisPushChanges(unittest.TestCase):
+    """Owner 2026-12-18 (parent 12:14 Cairo): a push answers for the files it changes, not for the whole tree."""
+
+    def test_an_old_bad_file_is_not_judged_when_this_push_does_not_touch_it(self):
+        d = tree({'match_center.json': {'built_from_sha_state': 'unpublished_local'},
+                  'other.json': {'rows': []}})
+        subprocess.run(['git', '-C', d, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], check=True)
+        with open(os.path.join(d, 'other.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'rows': [1]}, fh)
+        done = subprocess.run([sys.executable, SCRIPT, '--root', d, '--base', 'refs/remotes/origin/main'],
+                              capture_output=True, text=True)
+        self.assertEqual(0, done.returncode, done.stdout)

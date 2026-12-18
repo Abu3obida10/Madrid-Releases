@@ -274,3 +274,29 @@ class TheGateRefusesAFrozenMirror(unittest.TestCase):
 
     def test_an_unchanged_body_is_allowed(self):
         self.assertTrue(feed_stamp.stamp_gate(self.BEFORE, dict(self.BEFORE)))
+
+
+class TheBuildBaseIsACommitAReaderCanLookUp(unittest.TestCase):
+    """Owner 2026-12-18 (parent 12:14 Cairo): the field names the commit the build started from."""
+
+    def setUp(self):
+        import tempfile
+        self.d = tempfile.mkdtemp()
+        g = lambda *a: subprocess.run(['git', '-C', self.d] + list(a), check=True, capture_output=True, text=True)
+        self.g = g
+        g('init', '-q')
+        g('-c', 'user.email=a@b', '-c', 'user.name=a', 'commit', '-q', '--allow-empty', '-m', 'base')
+        g('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        # a runner-only commit: HEAD moves, origin/main does not
+        g('-c', 'user.email=a@b', '-c', 'user.name=a', 'commit', '-q', '--allow-empty', '-m', 'runner only')
+
+    def test_a_runner_commit_names_the_base_it_built_on(self):
+        sha, state = feed_stamp.code_sha_and_state(self.d)
+        self.assertEqual('on_a_remote_branch', state)
+        self.assertEqual(self.g('rev-parse', 'refs/remotes/origin/main').stdout.strip(), sha)
+        self.assertNotEqual(self.g('rev-parse', 'HEAD').stdout.strip(), sha)
+
+    def test_without_a_remote_the_runner_commit_is_still_unpublished(self):
+        self.g('update-ref', '-d', 'refs/remotes/origin/main')
+        sha, state = feed_stamp.code_sha_and_state(self.d)
+        self.assertEqual('unpublished_local', state)

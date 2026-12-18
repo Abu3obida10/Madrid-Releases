@@ -20,16 +20,75 @@ def _stamp(row):
     return str(row.get('read_at') or '')
 
 
+def _one_shape(row):
+    """The name reaches `commentator_ar`, whichever of the three shapes the fill wrote it in.
+
+    2026-12-19 (parent 01:22): the batch read `«MBC Action => محمد الخامسي»` - the page prints the channel and the
+    commentator on one line. The fill document puts the name in `commentators[]` and repeats it in `primary`, and
+    carries no `commentator_ar` key at all; an older shape carried `primary` as an object. The merge copies fields,
+    so nothing lifted the name into the field the centre reads, and two rows that were read served as unread.
+    Measured before this change: pipeline/commentator_fill.json held 169 rows, 155 with `commentator_ar`, while the
+    incoming batch's two named rows had `commentator_ar: null` and the name in `primary`.
+
+    A name is a name: it is lifted into `commentator_ar` here, once, and the shape it came in stays on the row.
+    """
+    if row.get('commentator_ar'):
+        return row
+    primary = row.get('primary')
+    if isinstance(primary, dict):
+        if primary.get('commentator_ar'):
+            row['commentator_ar'] = primary['commentator_ar']
+        if row.get('channel_ar') is None and primary.get('channel_ar'):
+            row['channel_ar'] = primary['channel_ar']
+        return row
+    if isinstance(primary, str) and primary.strip():
+        row['commentator_ar'] = primary.strip()
+    for entry in row.get('commentators') or []:
+        if isinstance(entry, dict) and entry.get('commentator_ar'):
+            row['commentator_ar'] = entry['commentator_ar']
+            if row.get('channel_ar') is None and entry.get('channel_ar'):
+                row['channel_ar'] = entry['channel_ar']
+            break
+    return row
+
+
+# a word that says the source printed no name cannot sit beside a name
+SAYS_NOBODY = ('not_published_yet', 'not_announced_yet', 'not_listed', 'source_page_has_no_field')
+
+
+def _name_and_state_agree(row):
+    """A row that carries a name says `announced`, whatever a read that had no name left on it.
+
+    2026-12-19: the name for 2026-12-19|14:30|ys:8178|ys:9810 was filled from an older read into a row whose
+    `state` still said `not_published_yet` from a newer read that had no name. The centre derives the state from the
+    name and would have served it right, but the file itself then held two answers about the same row, and the next
+    lane to read it takes whichever one it looks at first. The word the row replaced is kept in `state_was`.
+    """
+    if not row.get('commentator_ar'):
+        return row
+    for field in ('state', 'commentator_state'):
+        if str(row.get(field) or '').strip() in SAYS_NOBODY:
+            row.setdefault('state_was', row.get(field))
+            row[field] = 'announced'
+    return row
+
+
 def merge(current, incoming, merged_at=None):
-    rows = list(current.get('rows') or [])
+    # every stored row is flattened once, not only the ones this fill happens to name: a name that sat inside
+    # `primary` is on the row the centre reads from the moment the file is merged, whether or not this fill
+    # touches that row.
+    rows = [_name_and_state_agree(_one_shape(dict(r))) if isinstance(r, dict) else r
+            for r in (current.get('rows') or [])]
     index = {r.get('match_key'): r for r in rows if isinstance(r, dict)}
-    added, updated, kept = 0, 0, 0
+    added, updated, kept, filled_from_older = 0, 0, 0, 0
     for new in incoming.get('rows') or []:
         if not isinstance(new, dict):
             continue
         key = new.get('match_key')
         if not key:
             continue
+        _one_shape(new)
+        _name_and_state_agree(new)
         old = index.get(key)
         if old is None:
             rows.append(dict(new))
@@ -37,7 +96,20 @@ def merge(current, incoming, merged_at=None):
             added += 1
             continue
         if _stamp(new) <= _stamp(old):
-            kept += 1
+            # An older read is not a worse read for a field the newer one never filled. The rule that a newer read
+            # wins protects a name from being overwritten by a stale one; it must not let a newer read that has no
+            # name delete one an older read did read. Only null fields are filled, and nothing non-null moves.
+            filled = 0
+            for field, value in new.items():
+                if value is None or old.get(field) is not None:
+                    continue
+                old[field] = value
+                filled += 1
+            if filled:
+                _name_and_state_agree(old)
+                filled_from_older += 1
+            else:
+                kept += 1
             continue
         merged = dict(old)
         for field, value in new.items():
@@ -57,11 +129,11 @@ def merge(current, incoming, merged_at=None):
     doc['merged_fills'] = list(doc['merged_fills']) + [{
         'generated_at': incoming.get('generated_at'),
         'rows': len(incoming.get('rows') or []),
-        'added': added, 'updated': updated, 'kept': kept,
+        'added': added, 'updated': updated, 'kept': kept, 'filled_from_older': filled_from_older,
         'merged_at_utc': doc['merged_at_utc'],
     }]
-    return doc, {'added': added, 'updated': updated, 'kept': kept, 'rows': len(rows),
-                 'named': summary['named']}
+    return doc, {'added': added, 'updated': updated, 'kept': kept, 'filled_from_older': filled_from_older,
+                 'rows': len(rows), 'named': summary['named']}
 
 
 def main(argv=None):
@@ -76,9 +148,9 @@ def main(argv=None):
     with open(a.into, 'w', encoding='utf-8') as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
         fh.write('\n')
-    print('merged %s into %s: added %d updated %d kept %d | rows %d named %d'
+    print('merged %s into %s: added %d updated %d kept %d filled_from_older %d | rows %d named %d'
           % (a.fill, a.into, counts['added'], counts['updated'], counts['kept'],
-             counts['rows'], counts['named']))
+             counts['filled_from_older'], counts['rows'], counts['named']))
     return 0
 
 

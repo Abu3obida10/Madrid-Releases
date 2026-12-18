@@ -468,7 +468,14 @@ jobs:
             # protects had already been built. It is a report here, not a stop: the log and the file it describes
             # are still compared and both shas are printed, and the run carries on with what it built. A guard that
             # refuses after the work is done protects nothing and freezes the file behind it.
-            python3 scripts/log_and_file_ship_together.py --discarded match_channels.json --built-sha "$(cat /tmp/built_channels.sha)" --warn-only
+            # 2026-12-18 (parent 17:14 Cairo): the call is gone, not flipped to a stop. Measured over the four runs
+            # that reached it (593 14:23Z, 592 13:15Z, 591 12:25Z, 590 11:02Z): 4 of 4 disagreed and none agreed -
+            # built 6726082a against log ea8b0d3e, 6e911a00 against 0c156b12, 38fb4bdd against 9be6c330,
+            # e5168fbb against 8acef2e4. This lane writes channel_merge_log.json and then restores the served copy
+            # (line 454 above), so the log on disk here is the other lane's log describing the other lane's file.
+            # The comparison was between two files written by two lanes in the same moment: it could only agree by
+            # accident. The guard keeps its teeth in match-channels-file.yml, where a lane compares its own log to
+            # the file it publishes.
             # Owner 2026-12-08 (parent): the layer that produces fixtures went missing twice without a run saying
             # so. The lane prints its own counts, so a lost layer shows on the run page.
             python3 scripts/lane_counters.py

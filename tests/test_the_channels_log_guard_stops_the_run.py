@@ -23,6 +23,15 @@ def main():
     for ln in call:
         if '--warn-only' in ln:
             fails.append('the channels lane still calls the guard with --warn-only: %s' % ln)
+    # 2026-12-18 (parent 17:14 Cairo): refresh-channels-30 must not call the guard at all. It writes
+    # channel_merge_log.json and then restores the served copy, so the log on disk there is another lane's log
+    # describing another lane's file: 4 of 4 measured runs disagreed and none agreed. A warning on 100% of cycles
+    # teaches people to skip warnings.
+    wf2 = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-channels-30.yml'), encoding='utf-8').read()
+    live = [ln.strip() for ln in wf2.splitlines()
+            if 'log_and_file_ship_together.py' in ln and not ln.strip().startswith('#')]
+    if live:
+        fails.append('refresh-channels-30 still calls the guard: %s' % live[0])
     code, line = g.report(['match_channels.json is aaaa, the log describes bbbb'])
     if code != 1:
         fails.append('a mismatch does not fail the run: exit %r' % (code,))

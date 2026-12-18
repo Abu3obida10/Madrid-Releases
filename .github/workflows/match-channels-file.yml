@@ -236,6 +236,16 @@ jobs:
         run: |
           python3 scripts/withhold_a_file_a_failed_step_built.py --file match_channels.json --steps channel_merge \
             --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      # Owner 2026-12-18 (parent 13:02 EET): this lane refused twice on the same row -
+      # `match_key=2026-12-18|17:30|ys:205686|ys:205687`, a Saudi-league fixture hours away and inside the 34
+      # followed competitions - while the row sat on origin/main both times. The guard is right that the row would
+      # leave; the answer is that it does not leave. The derive is not this lane's writer (no step built the file in
+      # either run), so the carry sits here: after every builder, before the commit.
+      - name: a row origin/main carries and this build did not is carried, not deleted
+        if: success() && steps.gate.outputs.fresh == 'yes'
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main 2>/dev/null || true
+          python3 scripts/carry_the_missing_satellite_rows.py --file match_satellite_verified.json
       - name: State, commit, push
         # 2026-12-16 (parent 22:20 EET): a custom `if` replaces the implicit success(), so this step used to
         # run after a failed step as long as the gate was fresh - which is how a file built by a failed step

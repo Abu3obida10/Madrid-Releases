@@ -50,7 +50,14 @@ jobs:
           git config user.name "madrid-live-bot"
           git config user.email "bot@madrid.local"
           for attempt in 1 2 3 4 5; do
+            # Owner 2026-12-18 (parent 09:27 Cairo): the builder rewrites this file from a directory listing and knows
+            # nothing about which line a card prints or which number a receiver keys in - so it carried neither, and
+            # every hour the published registry lost `primary_line` and `frequency_tune*`. Measured that morning: 267
+            # lines, 21 channels with lines and no primary, 114 with no tune and no reason. The copy below is the file
+            # this run is replacing; the carry step puts back the four fields it does not own.
+            cp channels_frequencies.json /tmp/freq_previous.json
             python3 scripts/build_kingofsat_channels.py --write
+            python3 scripts/carry_the_line_fields_the_builder_does_not_own.py --previous /tmp/freq_previous.json --current channels_frequencies.json --write
             # 2026-12-14 (main): the builder and the normaliser both stamp `generated_at` at second resolution, so
             # run back to back in the same second the normaliser refuses with "content changed but generated_at did
             # not move" - a real refusal about a clock, not about the data. One second apart is enough.
@@ -74,6 +81,12 @@ jobs:
             # (run 50222159672, 04:12:10Z). It reads pipeline/channel_listing_layer.json, which that lane publishes
             # in the same commit as match_channels.json. Idempotent: a channel already in the registry adds nothing.
             python3 scripts/register_discovered_channels.py --write
+            # Owner 2026-12-18 (parent 09:27 Cairo): a channel with publishable lines and no primary is a channel the
+            # card cannot print. `--flags` refuses to run here on purpose - it would undo a primary a human stated -
+            # so this mode fills only the channels that have none, and leaves every stated one where it is.
+            python3 scripts/set_primary_lines.py --flags-missing --write
+            # and the guard, before anything is staged: a field the builder does not own may not go down
+            python3 scripts/carry_the_line_fields_the_builder_does_not_own.py --previous /tmp/freq_previous.json --current channels_frequencies.json --check
             # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
             # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
             # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.

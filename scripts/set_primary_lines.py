@@ -139,8 +139,14 @@ def tune(channel):
     for s in channel.get('satellites') or []:
         v = tune_value(s)
         if v is None:
+            # Owner 2026-12-18 (parent 09:27 Cairo): «ملف مالوش طريقة يقول «مفيش رقم» غير السكوت = ملف بيكدب
+            # بالسكوت.» 114 lines carried neither a value nor a reason, so a reader could not tell "no number" from
+            # "the number was lost". The line says which it is now, and why.
             s.pop('frequency_tune_mhz', None)
-            s.pop('frequency_tune_kind', None)
+            s['frequency_tune_kind'] = 'absent'
+            s.setdefault('frequency_tune_absent_reason',
+                         'no stated integer tune on this line and the centre is not a whole number: a receiver '
+                         'cannot key in %r' % (s.get('frequency'),))
             gaps.append((channel.get('channel_id'), s.get('satellite'), s.get('frequency')))
         else:
             # a stated value is the value, a measurement is recorded as a measurement
@@ -180,12 +186,26 @@ def main():
                          cur.get('polarity') if cur else None,
                          rule.get('position'), rule.get('frequency'), rule.get('polarity')))
             return 1
+    # Owner 2026-12-18 (parent 09:27 Cairo): the lane cannot run --flags, because --flags refuses while a channel
+    # carries a primary a human stated - and it should. This mode answers the other half: a channel with publishable
+    # lines and NO primary at all gets the rule's pick, and a channel that already has one is not touched. Measured
+    # before it existed: 21 channels had lines on the screen and no line the card could print as the primary.
+    flags_missing = '--flags-missing' in sys.argv
     before = values(doc)
     moved, changed, noprim, gaps, added = [], 0, [], [], 0
+    filled = []
     for c in doc.get('channels') or []:
         g, a = tune(c)
         gaps += g
         added += a
+        if flags_missing:
+            live = publishable(c)
+            if live and not any(s.get('primary_line') is True for s in live):
+                pick = sorted(live, key=order_key)[0]
+                pick['primary_line'] = True
+                filled.append((c.get('channel_id'), pick.get('satellite'), pick.get('position'),
+                               pick.get('frequency')))
+                continue
         if not flags:
             continue
         primary, ch = mark(c)
@@ -207,6 +227,8 @@ def main():
         if publishable(c) and n != 1:
             noprim.append((c.get('channel_id'), n))
     print('lines with no publishable tune value: %d %s | tune values written %d' % (len(gaps), gaps[:3], added))
+    if flags_missing:
+        print('channels given a primary because they had none: %d %s' % (len(filled), filled[:5]))
     print('channels %d | lines flagged %d | first row was not the primary: %d | channels with a wrong primary count: %d'
           % (len(doc.get('channels') or []), changed, len(moved), len(noprim)))
     for m in moved:

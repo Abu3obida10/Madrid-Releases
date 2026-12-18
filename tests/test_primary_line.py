@@ -53,6 +53,13 @@ class ServedRegistry(unittest.TestCase):
         for c in self.doc['channels']:
             for s in c.get('satellites') or []:
                 kind = s.get('frequency_tune_kind')
+                # Owner 2026-12-18 (parent 09:27 Cairo): a line with no number has to say so. `absent` is the third
+                # word, and it is only honest with the reason beside it - the file used to carry neither, so "no
+                # number" and "the number was lost" read the same.
+                if kind == 'absent':
+                    if not str(s.get('frequency_tune_absent_reason') or '').strip():
+                        bad.append((c.get('channel_id'), s.get('satellite'), 'absent with no reason'))
+                    continue
                 if kind not in ('stated', 'measured'):
                     bad.append((c.get('channel_id'), s.get('satellite'), kind))
                 elif kind == 'stated' and s.get('frequency_tune') is None:

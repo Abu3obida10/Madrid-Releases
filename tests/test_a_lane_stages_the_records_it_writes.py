@@ -68,5 +68,40 @@ class ALaneStagesTheRecordsItWrites(unittest.TestCase):
         self.assertIn('health/failures', step[:pull_at])
 
 
+class AFailedRunCanSayWhyItFailed(unittest.TestCase):
+    """Owner 2026-12-18 (parent 13:33 EET). Measured over the 24h to 11:30Z: 20 of 65 runs of refresh-match-details
+    failed, and every one of them in the same step - "Read filgoal pages, rebuild the deep dataset, commit" - which
+    is after the reading and the build, in the publish half. The eleven that carry a record name the line they died
+    on: five are `git rm -q --cached <record>` (the `-q` swallowed git's reason, so the record says
+    `line 299 exited 1` and nothing else), one is `timeout 180 git fetch` returning 124, and the rest are unknown.
+    A run that cannot say why it failed is the thing that makes every other number in this file a guess."""
+
+    def _details_workflow(self):
+        with open(os.path.join(WORKFLOWS, 'refresh-match-details.yml'), encoding='utf-8') as f:
+            return f.read()
+
+    def test_no_quiet_removal_that_cannot_say_why(self):
+        text = self._details_workflow()
+        code = '\n'.join(ln for ln in text.splitlines() if not ln.strip().startswith('#'))
+        self.assertNotIn('git rm -q --cached', code,
+                         'a quiet removal that fails writes `line N exited 1` and no reason')
+
+    def test_a_record_that_cannot_be_committed_is_not_reported_as_a_success(self):
+        text = self._details_workflow()
+        code = '\n'.join(ln for ln in text.splitlines() if not ln.strip().startswith('#'))
+        self.assertNotIn('git commit -q -m "health: why details run $GITHUB_RUN_ID failed, from its own output" || exit 0',
+                         code, 'a commit that refuses must not leave the step green')
+
+    def test_every_push_attempt_starts_from_a_clean_base(self):
+        # a rebase that could not detach HEAD left the tree mid-rebase and the next five attempts failed on that
+        # same state instead of on the thing they were retrying
+        text = self._details_workflow()
+        step = text.split('OUT=health/last_build_failure_details.txt', 1)[1]
+        code = '\n'.join(ln for ln in step.splitlines() if not ln.strip().startswith('#'))
+        loop_at = code.find('for i in $(seq 1 6); do')
+        self.assertGreater(loop_at, 0)
+        self.assertIn('git rebase --abort', code[loop_at:], 'a failed rebase must be aborted before the next attempt')
+
+
 if __name__ == '__main__':
     unittest.main()

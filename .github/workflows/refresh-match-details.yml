@@ -421,7 +421,13 @@ jobs:
             if [ -f pipeline/rekey_details_log.json ]; then
               git add pipeline/rekey_details_log.json
             elif git ls-files --error-unmatch pipeline/rekey_details_log.json >/dev/null 2>&1; then
-              git rm -q --cached pipeline/rekey_details_log.json
+              # 2026-12-18 (parent 13:33 EET): `-q` meant a run that died here wrote `line 290 exited 1` and
+              # nothing else - the reason git gave was swallowed by the flag. Two of the eleven recorded failures
+              # in the last 24h are this line. The removal is bookkeeping, not the product: a refusal is named
+              # here with git's own words and the cycle keeps its build.
+              if ! git rm --cached pipeline/rekey_details_log.json > /tmp/rm_rekey.log 2>&1; then
+                echo "::warning::could not stage the removal of pipeline/rekey_details_log.json: $(tr '\n' ' ' < /tmp/rm_rekey.log)"
+              fi
             fi
             # the blocks this cycle could not read are a record, and a record that stays in the runner says nothing.
             # Staged when the cycle wrote one; the removal is staged too, because a record left on main by an old run
@@ -429,7 +435,11 @@ jobs:
             if [ -f data/team_blocks_unread.json ]; then
               git add data/team_blocks_unread.json
             elif git ls-files --error-unmatch data/team_blocks_unread.json >/dev/null 2>&1; then
-              git rm -q --cached data/team_blocks_unread.json
+              # 2026-12-18 (parent 13:33 EET): same shape, three more of the eleven recorded failures. A record
+              # that cannot be unstaged is a warning that names itself, not a lost cycle.
+              if ! git rm --cached data/team_blocks_unread.json > /tmp/rm_unread.log 2>&1; then
+                echo "::warning::could not stage the removal of data/team_blocks_unread.json: $(tr '\n' ' ' < /tmp/rm_unread.log)"
+              fi
             fi
             # the one committed line per archived duplicate: the archive itself is gitignored, so this file is the
             # only durable answer to "what was removed this cycle".
@@ -530,12 +540,25 @@ jobs:
           git add -- "$OUT"
           if [ -d health/failures ]; then git add -A -- health/failures; fi
           if [ -f health/last_build_failure.txt ]; then git add health/last_build_failure.txt; fi
-          git commit -q -m "health: why details run $GITHUB_RUN_ID failed, from its own output" || exit 0
+          # 2026-12-18 (parent 13:33 EET): `|| exit 0` reported a run that could not commit its own record as a
+          # success - the one line that exists to say a run failed said nothing and went green. A commit that
+          # refuses now says so and the step stays red.
+          if ! git commit -q -m "health: why details run $GITHUB_RUN_ID failed, from its own output"; then
+            echo "::error::the failure record could not be committed; the tree is $(git status --porcelain | wc -l) path(s) dirty"
+            exit 1
+          fi
           for i in $(seq 1 6); do
             if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
               echo "the failure record is on main at $OUT"
               exit 0
             fi
+            # 2026-12-18 (parent 13:33 EET): a rebase that could not detach HEAD left the tree mid-rebase, and the
+            # next five attempts all failed on that same state instead of on the thing they were retrying. Every
+            # attempt starts from a clean base now, and an untracked record the incoming commit also adds is the
+            # duplicate that goes - the next run writes it again, and a record nobody can push is worth less than
+            # the record for this run.
+            git rebase --abort >/dev/null 2>&1 || true
+            git clean -fdq health/failures >/dev/null 2>&1 || true
             sleep $(( (RANDOM % 6) + 2 ))
           done
           echo "::warning::could not push $OUT after 6 attempts"

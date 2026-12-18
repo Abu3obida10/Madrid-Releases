@@ -69,6 +69,29 @@ class TheLineFollowsTheCadence(unittest.TestCase):
         self.assertIn('has stopped', stopped['reason'])
         self.assertIn('writes missed', stopped['reason'])
 
+    def test_a_cached_raw_copy_does_not_make_the_served_file_red(self):
+        # Owner 2026-12-18 (parent 15:22 Cairo): raw served match_events.json at 13:17:12Z while the blob at main
+        # and the worker both carried 13:20:45Z. The blob wins, and the row says it was read from the blob.
+        cached = {'raw_stamp': '2026-12-18T13:17:12Z', 'worker_stamp': '2026-12-18T13:20:45Z',
+                  'diff_minutes': 3.6, 'line_minutes': 45.2, 'verdict': 'red'}
+        blob = {'raw_stamp': '2026-12-18T13:20:45Z', 'worker_stamp': '2026-12-18T13:20:45Z',
+                'diff_minutes': 0.0, 'line_minutes': 45.2, 'verdict': 'green'}
+        row, note = G.prefer_the_blob(cached, blob)
+        self.assertEqual(row['verdict'], 'green', 'the blob at main is the repo')
+        self.assertEqual(row['diff_minutes'], 0.0)
+        self.assertEqual(row['raw_stamp_cached'], '2026-12-18T13:17:12Z', 'the cached stamp is kept as evidence')
+        self.assertIn('cached copy', note)
+        # and a real lag is still red: when the blob agrees with raw, the served copy is the one behind
+        behind = dict(cached)
+        same = dict(cached, diff_minutes=3.6)
+        row2, note2 = G.prefer_the_blob(behind, same)
+        self.assertEqual(row2['verdict'], 'red')
+        self.assertIn('agree', note2)
+        # a blob that could not be read leaves the raw row alone rather than clearing the red
+        row3, note3 = G.prefer_the_blob(cached, None)
+        self.assertEqual(row3['verdict'], 'red')
+        self.assertIn('could not be read', note3)
+
     def test_a_delay_past_its_own_line_is_red(self):
         times = ['2026-12-18T11:12:07Z', '2026-12-18T11:01:24Z', '2026-12-18T10:55:38Z',
                  '2026-12-18T10:45:55Z', '2026-12-18T10:40:36Z', '2026-12-18T10:31:32Z',

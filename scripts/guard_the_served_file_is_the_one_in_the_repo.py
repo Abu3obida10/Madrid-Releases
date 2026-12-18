@@ -56,6 +56,8 @@ REPO = 'Abu3obida10/Madrid-Releases'
 RAW_BASE = 'https://raw.githubusercontent.com/%s/main/' % REPO
 WORKER_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 COMMITS_API = 'https://api.github.com/repos/%s/commits?path=%%s&per_page=%%d' % REPO
+# the commit's own blob, read from the API rather than the CDN: raw.githubusercontent.com serves a cached copy
+BLOB_API = 'https://api.github.com/repos/%s/contents/%%s?ref=main' % REPO
 FILES = ('match_center.json', 'match_center.slim.json', 'match_channels.json', 'match_live.json',
          'live_ticks.json', 'match_stats.json', 'competition_standings.json', 'competition_scorers.json',
          'news.json', 'match_h2h.json')
@@ -72,6 +74,36 @@ def _get_json(url, timeout=90):
                                                'Cache-Control': 'no-cache'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode('utf-8'))
+
+
+def _get_blob(name, timeout=60):
+    """The file as the commit on `main` carries it, from the contents API instead of the raw CDN."""
+    req = urllib.request.Request(BLOB_API % name, headers={'User-Agent': 'madrid-mirror-guard',
+                                                           'Accept': 'application/vnd.github.raw',
+                                                           'Cache-Control': 'no-cache'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def prefer_the_blob(raw_row, blob_row):
+    """(row, note) - when raw and the blob at `main` disagree, the blob is the repo and raw is a cache.
+
+    Owner 2026-12-18 (parent 15:22 Cairo). Measured at 13:21:50Z on `match_events.json`: raw served the copy
+    stamped 13:17:12Z twice in a row while the blob at `main` and the worker both carried 13:20:45Z. A guard whose
+    repo side is a cached copy turns that cache into a red line, and a false red is the one thing the three-day gate
+    cannot afford. The blob is read only when the two stamps already disagree, so the API is called on the rows that
+    are about to be called red, not on every row of every cycle.
+    """
+    if not blob_row or blob_row.get('raw_stamp') is None:
+        return raw_row, 'the blob at main could not be read, so the raw copy stands'
+    if raw_row.get('diff_minutes') and blob_row.get('diff_minutes') is not None \
+            and blob_row['diff_minutes'] < raw_row['diff_minutes']:
+        blob_row = dict(blob_row)
+        blob_row['repo_read'] = 'the blob at main, not the cached raw copy'
+        blob_row['raw_stamp_cached'] = raw_row.get('raw_stamp')
+        return blob_row, ('raw was a cached copy: the blob at main is %.1f minutes closer to the served copy'
+                          % (raw_row['diff_minutes'] - blob_row['diff_minutes']))
+    return raw_row, 'raw and the blob at main agree'
 
 
 def stamp_of(doc):
@@ -262,6 +294,15 @@ def measure(files, max_minutes=MIN_LINE_MINUTES, raw_base=RAW_BASE, worker_base=
             continue
         before = bool((previous or {}).get(name, {}).get('cadence_slowed'))
         row = measure_one(name, raw_doc, worker_doc, times, max_minutes, slowed_before=before)
+        row.setdefault('repo_read', 'raw')
+        if row.get('diff_minutes'):
+            # the two stamps already disagree: before calling it red, read the commit's own blob
+            try:
+                blob_row = measure_one(name, _get_blob(name), worker_doc, times, max_minutes, slowed_before=before)
+                row, note = prefer_the_blob(row, blob_row)
+                row['blob_check'] = note
+            except Exception as e:  # noqa: BLE001 - an unread blob is not a failed measurement, it is a note
+                row['blob_check'] = 'the blob at main could not be read (%s)' % str(e)[:60]
         if commits_err:
             row['cadence_note'] = 'the writes could not be read (%s), so the floor applies' % commits_err[:60]
         rows.append(row)

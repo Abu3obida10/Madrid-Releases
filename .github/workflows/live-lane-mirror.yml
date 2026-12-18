@@ -122,6 +122,13 @@ jobs:
         run: |
           python3 scripts/record_live_history.py || echo "::warning::the live history was not written this cycle (see above); the lane continues"
 
+      # Owner 2026-12-18 03:05 Cairo: the history is kept for 14 days, and the window is written in code rather than
+      # assumed. Nothing pruned it before this step - the three files in the tree were three days of a recorder that
+      # started on 2026-12-16, not a 3-day rule - so without this the directory grows without a stated limit.
+      - name: keep 14 days of live history
+        if: always()
+        run: python3 scripts/prune_live_history.py --keep-days 14 || echo "::warning::the live history retention step failed; nothing was removed"
+
       # Parent 2026-12-16 16:00 (Cairo): no new lane - this one already runs every 900 s, and a new lane with a cron
       # is a lane with zero runs in its life (refresh-crosswalk.yml sat that way for its whole existence). The gate is
       # the day's own file, so the source is asked once a day, and a day left uncovered by a throttled run continues

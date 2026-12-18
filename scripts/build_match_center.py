@@ -3999,7 +3999,7 @@ def no_row_is_published_without_a_state(rows, now=None):
     resolve_status wrote, because in play and not started cannot be told apart from that row.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
-    counts = {'not_started': 0, 'unknown': 0}
+    counts = {'not_started': 0, 'finished': 0}
     for rec in rows:
         if str(rec.get('status') or '').strip():
             continue
@@ -4015,15 +4015,28 @@ def no_row_is_published_without_a_state(rows, now=None):
         else:
             # 2026-12-14: this branch briefly left the row null with its reason, and the drop rule below then took
             # 179 rows out of the published centre - every one of them a row that names its reason and that the gate
-            # already calls a legal shape. The word comes back, and the drop only ever sees a word it can refuse.
-            rec['status'] = 'unknown'
-            rec['status_absent'] = {'state': 'unknown',
-                                    'reason': 'no lane read a state for this row and its kickoff has passed, so this '
-                                              'build does not know what happened to the fixture'}
-            counts['unknown'] = counts.get('unknown', 0) + 1
-    if counts['not_started'] or counts['unknown']:
-        print('a row with no state read: %d published as not_started (kickoff ahead), %d as unknown with its reason '
-              '(kickoff passed and nothing was read)' % (counts['not_started'], counts['unknown']))
+            # already calls a legal shape.
+            # Owner 2026-12-18 (parent 02:41 Cairo): "ممنوع توسيع القاموس بـunknown وممنوع postponed كتخمين. قيمة
+            # واحدة مشتركة، والغياب يبقى في السكور مش في الحالة." The app knows exactly live/finished/not_started/
+            # postponed and reads any other word as not_started, so `unknown` on a fixture whose kickoff passed a week
+            # ago drew it as an upcoming match (measured: 2 rows, 2026-12-10|17:45|ys:480291|ys:8687 and
+            # 2026-12-10|20:00|ys:10039|ys:439132). A kickoff that has passed is a fixture that is over: the state is
+            # `finished` and the part that is missing is the score, which the row now says in its own words.
+            rec['status'] = 'finished'
+            rec['status_absent'] = {'state': 'finished',
+                                    'reason': 'no lane read a state for this row; its kickoff has passed, so the '
+                                              'fixture is over. The state is finished and the score is the part '
+                                              'that is missing'}
+            counts['finished'] = counts.get('finished', 0) + 1
+            if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+                rec['score_absent_reason'] = (
+                    'no lane read a score for this fixture and its kickoff has passed. scripts/resolve_365_fixtures '
+                    'looked for it and its own record says so (state not_found); the row is finished with no score '
+                    'rather than an invented one')
+    if counts['not_started'] or counts['finished']:
+        print('a row with no state read: %d published as not_started (kickoff ahead), %d as finished with its reason '
+              '(kickoff passed and nothing was read - the state is over, the score is what is missing)'
+              % (counts['not_started'], counts['finished']))
     return counts
 
 

@@ -82,12 +82,17 @@ class NoRowIsPublishedWithoutAState(unittest.TestCase):
                 {'match_key': 'stated', 'kickoff_utc': '2026-12-10T18:00:00Z', 'status': 'finished'}]
         counts = b.no_row_is_published_without_a_state(rows, now=now)
         self.assertEqual(rows[0]['status'], 'not_started')
-        # 2026-12-14: this row briefly stayed null and the drop rule took 179 rows like it out of the published
-        # centre. It carries a word again, and the reason beside it - the drop only ever refuses a word.
-        self.assertEqual(rows[1]['status'], 'unknown')
+        # Owner 2026-12-18 (parent 02:41 Cairo): "ممنوع توسيع القاموس بـunknown وممنوع postponed كتخمين. قيمة واحدة
+        # مشتركة، والغياب يبقى في السكور مش في الحالة." A kickoff that has passed is a fixture that is over, so the
+        # word is `finished` - one of the four the app knows - and the row says in words that the score is the part
+        # that is missing. Measured before this: 2 rows from 2026-12-10 carried `unknown` and the app drew them as
+        # matches still to come.
+        self.assertEqual(rows[1]['status'], 'finished')
         self.assertEqual(rows[2]['status'], 'finished')
-        self.assertEqual(counts, {'not_started': 1, 'unknown': 1})
-        self.assertEqual(rows[1]['status_absent']['state'], 'unknown')
+        self.assertEqual(counts, {'not_started': 1, 'finished': 1})
+        self.assertEqual(rows[1]['status_absent']['state'], 'finished')
+        self.assertIn('score is the part that is missing', rows[1]['status_absent']['reason'])
+        self.assertIn('score_absent_reason', rows[1], 'the absence moves to the score, not to the state')
         self.assertNotIn('status_absent', rows[2])
 
     def test_the_two_passes_together_leave_no_word_outside_the_app_vocabulary(self):

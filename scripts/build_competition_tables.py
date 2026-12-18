@@ -3812,8 +3812,14 @@ def write(path, doc, guard=True):
         conflicts_retired, conflict_lines = retired_conflict_leaves(doc, on_disk_raw)
         lost = lost_rows(on_disk, doc, churn_pairs)
         if lost:
+            # 2026-12-18 (parent 10:27 Cairo): `conflicts_retired` was computed above and counted in the branch
+            # BELOW - and left out here. So a build that lost rows AND retired a row_conflicts record declared
+            # neither, and the content guard refused it: measured on refresh-competition-tables run 3696,
+            # `competition_standings.json lost 6 leaf/leaves, 0 declared, 5 undeclared`, the undeclared ones being
+            # `row_conflicts/#0/competition` and `/#0/spelling`. The record's retirement is proved by the fold (see
+            # retired_conflict_leaves), and the proof has to reach the count that answers the guard.
             saved = (identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
-                     + _drops['declared_leaves'])
+                     + conflicts_retired + _drops['declared_leaves'])
             if saved and data_after + saved >= data_before:
                 print('%s: %d leaf/leaves lighter (%d -> %d), and %d of those belong to rows that are byte-identical '
                       'to a row the surviving entry still carries, so this is not a thinning'

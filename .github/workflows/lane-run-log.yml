@@ -12,12 +12,26 @@ on:
     # reported success left no record anywhere - and the file it owns stood still for 21 hours while every run was
     # green. A lane whose runs are invisible is a lane that can fail quietly, and that is the whole reason this
     # workflow exists: it records what the lane's last run did from outside the lane.
-    workflows: ["refresh-channels-30", "match-channels-file", "refresh-lineups"]
+    # 2026-12-18 22:55 EET (parent): three lanes were on this list and seventeen took a dispatch in the last
+    # 24 hours - 1,146 dispatches against 3 records. The record covered 3 of 17 lanes, and the three that feed
+    # the screen he looks at (match details, centre, stats) had none. Every lane that a worker dispatches is
+    # here now, in the order of what it feeds.
+    workflows: ["refresh-match-details", "refresh-centre", "refresh-stats", "refresh-livefeed-card",
+                "refresh-commentators", "refresh-match-scorers", "refresh-news-ticker",
+                "refresh-team-numbers", "refresh-channels-frequencies", "refresh-logo-column",
+                "refresh-competition-tables", "lane-staleness", "live-goals", "live-lane-mirror",
+                "refresh-channels-30", "match-channels-file", "refresh-lineups"]
     types: [completed]
   workflow_dispatch:
 concurrency:
-  group: lane-run-log
-  cancel-in-progress: false
+  # 2026-12-18 22:55 EET (parent): seventeen lanes on this list, and each completion starts a record job.
+  # The group was one name for the whole workflow with cancel-in-progress false, so the records queued behind
+  # each other and the last one in the queue wrote after everything ahead of it.
+  # The cancel is scoped to the lane, not to the workflow: data/lane_runs/<lane>.json is overwritten by that
+  # lane's newest run anyway, so cancelling a superseded record for the same lane loses nothing. A global
+  # cancel would drop a different lane's record entirely, which is the one thing this workflow exists to stop.
+  group: lane-run-log-${{ github.event.workflow_run.name || 'manual' }}
+  cancel-in-progress: true
 permissions:
   actions: read
   contents: write

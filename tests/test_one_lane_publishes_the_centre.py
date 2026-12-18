@@ -11,9 +11,10 @@ So every rebase of a centre commit landed on a tip where the same line had chang
 five attempts, and the centre stayed at 03:49:13Z. The owner's rule: a guard on the single writer, with the baseline
 counted and the counter not allowed to grow - without it, a third writer shows up inside a week.
 
-It did, the same minute this test was written: `kickoff-reread.yml` stages `match_center.json` and `match_stats.json`
-for a corrected kickoff. It is in the baseline below, so it does not fail the suite; it is the debt this ratchet
-exists to burn down, and the test prints it on every run.
+It did, the same minute this test was written: `kickoff-reread.yml` staged `match_center.json` and `match_stats.json`
+for a corrected kickoff. It came out the same hour - the worker records each move in `data/kickoff_reread_worker.json`
+and `build_match_center.py` replays it - so the baseline is the centre lane alone, and it only shrinks from here.
+`match_stats.json` is still this lane's to publish and is not what this ratchet measures.
 
 A lane that only READS the file, or restores it from HEAD, stages nothing and is not counted: the check reads `git
 add` lines with comments stripped, and joins the shell line continuations so a path on a wrapped line is seen.
@@ -28,7 +29,7 @@ OWNER = 'refresh-centre.yml'
 
 # 2026-12-18 08:27Z, measured on origin/main: every workflow whose `git add` names match_center.json.
 # Removing a lane from this set is progress; adding one is the defect this test exists for.
-BASELINE = {'refresh-centre.yml', 'refresh-commentators.yml', 'kickoff-reread.yml'}
+BASELINE = {'refresh-centre.yml'}
 
 
 def _staging_workflows():

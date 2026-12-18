@@ -75,5 +75,29 @@ class ARowThatNeverStartedLeaves(unittest.TestCase):
         self.assertEqual(len(live['rows']), 1)
 
 
+
+
+class ThePausedPathAppliesItToo(unittest.TestCase):
+    """The branch that runs on a quiet morning returned before the scope filter, which is why nine rows sat 717 minutes.
+
+    Owner 2026-12-18 (parent 09:56 EET): the live lane was succeeding every five minutes while those nine stayed, and
+    the reason is this branch - `drop_out_of_scope` is below it in `main()`. The rule is one function now, called from
+    both paths, and this asserts the paused path names it.
+    """
+
+    def test_the_paused_path_calls_the_rule(self):
+        path = os.path.join(ROOT, 'scripts', 'live_from_lane.py')
+        with open(path, encoding='utf-8') as fh:
+            body = '\n'.join(ln for ln in fh.read().splitlines() if not ln.strip().startswith('#'))
+        self.assertIn('live_scope.drop_rows_that_never_started(', body)
+
+    def test_the_scope_filter_uses_the_same_function(self):
+        path = os.path.join(ROOT, 'scripts', 'live_scope.py')
+        with open(path, encoding='utf-8') as fh:
+            body = fh.read()
+        self.assertEqual(body.count('def drop_rows_that_never_started('), 1)
+        self.assertIn('drop_rows_that_never_started(live, now_utc or _now(), window_min)', body)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -2398,6 +2398,14 @@ def main():
             # the read clock (`read_at`), so `last_read_at` moves and a reader can tell "looked, nothing changed"
             # from "nobody looked", and it carries the commentator names from `pipeline/commentator_fill.json` the
             # same way the live path does. The marker still only moves when the rows move.
+            # 2026-12-18 (parent 09:56 EET): the paused path returns before `drop_out_of_scope` is ever reached, so
+            # the nine rows that said `scheduled` 717 minutes after their kickoff were never re-evaluated here -
+            # this is the branch that runs on a quiet morning. Same rule, same record.
+            _win_paused, _win_src_paused = live_window.read_max_kick_min()
+            _never_started = live_scope.drop_rows_that_never_started(_live, _now, _win_paused)
+            if _never_started:
+                print('paused: %d row(s) dropped because their kickoff passed more than %s minute(s) ago and they '
+                      'still said they had not started' % (len(_never_started), _win_paused))
             _names_paused = apply_the_commentator_names_the_fill_file_carries(_live, a.root)
             if _added or _dropped or _reshaped or _restamped or _owns_file:
                 if _added or _dropped:

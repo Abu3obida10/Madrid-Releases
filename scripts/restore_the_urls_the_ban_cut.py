@@ -45,8 +45,14 @@ RETIRED = (
 # match_details_orphan/. A repair that covers the files someone thought of leaves the rest for the next person to
 # find one at a time. `health/` is deliberately not in the sweep: history.json and health.json are records of past
 # builds, and rewriting a record to say a url it reported as cut was never cut is rewriting history, not repairing it.
-FILES = ('match_center.json', 'match_channels.json', 'match_live.json', 'match_scorers.json',
+FILES = ('match_center.json', 'match_live.json', 'match_scorers.json',
          'expected_lineups.json', 'lineups_index.json', 'match_details/index.json')
+# `match_channels.json` is NOT in this sweep and must not be: it belongs to the channels lane, and this script runs in
+# two other lanes before their commit. Measured on refresh-match-details run 50197796067 (d204728f, 01:03): the sweep
+# rewrote it here, the lane did not stage it (it is another lane's file), and the run failed with
+# "match_channels.json was written by this run and is not in the commit". A repair that edits a file its lane may not
+# commit is a broken build, not a repair - the owner lane runs this script for its own file.
+NOT_OURS = ('match_channels.json',)
 SWEEP = ('*.json', 'match_details/*.json', 'match_details_orphan/*.json', 'pipeline/*.json')
 FOTMOB_MATCH = 'https://www.fotmob.com/match/%s'
 
@@ -137,7 +143,7 @@ def paths():
     seen = set(out)
     for pattern in SWEEP:
         for p in sorted(glob.glob(os.path.join(ROOT, pattern))):
-            if p not in seen:
+            if p not in seen and os.path.basename(p) not in NOT_OURS:
                 seen.add(p)
                 out.append(p)
     return out

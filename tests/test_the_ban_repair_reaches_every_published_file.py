@@ -28,6 +28,12 @@ class TheSweepCoversTheTree(unittest.TestCase):
         self.assertIn('match_stats.json', found)
         self.assertIn('match_h2h.json', found)
 
+    def test_another_lane_s_file_is_not_rewritten(self):
+        # refresh-match-details run 50197796067 failed on exactly this: the sweep rewrote match_channels.json and the
+        # lane may not commit it.
+        for p in r.paths():
+            self.assertNotEqual('match_channels.json', os.path.basename(p))
+
     def test_health_is_not_rewritten(self):
         for p in r.paths():
             self.assertNotIn('/health/', p.replace(os.sep, '/'), 'a record of a past build is not a served value')

@@ -3892,7 +3892,15 @@ def write(path, doc, guard=True):
         _drops['undeclared'] = data_leaves_only(_drops.get('undeclared'), _churn[2], on_disk)
         for line in declared_drops.describe(_drops):
             print(line)
-    write_attempt(doc, after, False, drops=_drops, path=path)
+    # Owner 2026-12-18 (parent 15:46 EET): a record the published file has never carried has no counterpart to be
+    # compared against - which is what a file written before the record existed looks like - and that is `unknown`,
+    # named here rather than left to be inferred from a missing line.
+    _no_basis = bool(doc.get('row_conflicts')) and on_disk is not None and not (on_disk or {}).get('row_conflicts')
+    if _no_basis:
+        print('%s: row_conflicts is new to this file - no prior snapshot, so the record is not compared '
+              '(no_prior_snapshot: unknown, not a loss)' % os.path.basename(path))
+    write_attempt(doc, after, False, drops=_drops, path=path,
+                  why='no_prior_snapshot' if _no_basis else None)
     if on_disk is not None:
         raw_before = nonnull(on_disk)
         on_disk_raw = on_disk          # the file as it stands, before the folds are resolved into it: the conflict

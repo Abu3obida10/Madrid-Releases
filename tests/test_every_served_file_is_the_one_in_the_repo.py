@@ -47,6 +47,28 @@ class TheLineFollowsTheCadence(unittest.TestCase):
         self.assertEqual(r['line_minutes'], 17.2)
         self.assertEqual(r['verdict'], 'green', '10.7 minutes is inside this file\'s own line')
 
+    def test_the_reason_counts_the_writes_missed_instead_of_calling_every_late_file_stopped(self):
+        # Owner 2026-12-18 (parent 15:18 Cairo): news.json at 50.1 minutes on an 18.1-minute cadence was reported as
+        # "the lane that writes it has stopped" - one and a half writes, and the word was doing more than the number.
+        def row_at(age, cadence=18.1):
+            base = dt.datetime(2026, 12, 18, 12, 0, tzinfo=dt.timezone.utc)
+            times = [(base - dt.timedelta(minutes=cadence * i)).strftime('%Y-%m-%dT%H:%M:%SZ')
+                     for i in range(6)]
+            now = dt.datetime(2026, 12, 18, 13, 0, tzinfo=dt.timezone.utc)
+            stamp = (now - dt.timedelta(minutes=age)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            return G.measure_one('news.json', {'generated_utc': stamp}, {'generated_utc': stamp},
+                                 commits_at(times), now=now)
+
+        one_and_a_half = row_at(50.1)
+        self.assertEqual(one_and_a_half['verdict'], 'red', 'past its own line is still red')
+        self.assertEqual(one_and_a_half['writes_missed'], 2.8)
+        self.assertIn('2.8 writes missed', one_and_a_half['reason'])
+        self.assertNotIn('has stopped', one_and_a_half['reason'])
+
+        stopped = row_at(150.0)
+        self.assertIn('has stopped', stopped['reason'])
+        self.assertIn('writes missed', stopped['reason'])
+
     def test_a_delay_past_its_own_line_is_red(self):
         times = ['2026-12-18T11:12:07Z', '2026-12-18T11:01:24Z', '2026-12-18T10:55:38Z',
                  '2026-12-18T10:45:55Z', '2026-12-18T10:40:36Z', '2026-12-18T10:31:32Z',

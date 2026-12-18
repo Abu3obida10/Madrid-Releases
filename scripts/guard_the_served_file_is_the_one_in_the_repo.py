@@ -204,9 +204,25 @@ def measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINU
                          % (row['diff_minutes'], row['line_minutes']))
     elif row['age_minutes'] is not None and row['age_minutes'] > max(row['line_minutes'], MIN_AGE_MINUTES):
         row['verdict'] = 'red'
-        row['reason'] = ('the file is %.1f minutes old, past %.1f (its line or the 20-minute floor, whichever is '
-                         'longer): the lane that writes it has stopped'
-                         % (row['age_minutes'], max(row['line_minutes'], MIN_AGE_MINUTES)))
+        # Owner 2026-12-18 (parent 15:18 Cairo): "the lane that writes it has stopped" said with one and a half
+        # writes missed is a diagnosis stated with more confidence than the evidence. The red stays - the file is
+        # past its own line - but the reason says how many writes are actually missing, and only calls it a stop
+        # when the count earns the word.
+        line = max(row['line_minutes'], MIN_AGE_MINUTES)
+        row['writes_missed'] = round(row['age_minutes'] / cadence, 1) if cadence else None
+        if cadence is None:
+            row['reason'] = ('the file is %.1f minutes old, past %.1f; its cadence could not be measured, so this is '
+                             'the floor speaking, not a measured stop' % (row['age_minutes'], line))
+        elif row['writes_missed'] < 2:
+            row['reason'] = ('the file is %.1f minutes old, past its line of %.1f: one write missed so far, not a stop '
+                             '(cadence %.1f)' % (row['age_minutes'], line, cadence))
+        elif row['writes_missed'] < 4:
+            row['reason'] = ('the file is %.1f minutes old, past its line of %.1f: %.1f writes missed '
+                             '(cadence %.1f)' % (row['age_minutes'], line, row['writes_missed'], cadence))
+        else:
+            row['reason'] = ('the file is %.1f minutes old, past its line of %.1f: the lane that writes it has '
+                             'stopped (cadence %.1f, %.1f writes missed)'
+                             % (row['age_minutes'], line, cadence, row['writes_missed']))
     elif slowed and (name in LIVE_FILES or slowed_before):
         row['verdict'] = 'red'
         row['reason'] = ('the file is being written slower than it was: %.1f minutes between writes before, %.1f now%s'

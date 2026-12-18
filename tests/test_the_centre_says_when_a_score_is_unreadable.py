@@ -43,6 +43,17 @@ class TheCentreSaysWhenAScoreIsUnreadable(unittest.TestCase):
         B.annotate_score_state([row], NOW)
         self.assertEqual(row['score_state'], 'score_unreadable')
 
+    def test_a_row_past_the_seven_day_ceiling_says_nothing(self):
+        # the worker drops a row seven days after kickoff; the centre keeps it and stays quiet about its state
+        row = _row('2026-12-10T18:00:00Z', None, None, 'finished')
+        B.annotate_score_state([row], NOW)
+        self.assertIsNone(row['score_state'], 'a warning on an eight-day-old fixture is noise')
+
+    def test_a_row_inside_the_ceiling_is_still_marked(self):
+        row = _row('2026-12-15T18:00:00Z', None, None, 'finished')
+        B.annotate_score_state([row], NOW)
+        self.assertEqual(row['score_state'], 'score_unreadable')
+
     def test_a_row_that_has_not_kicked_off_is_not_unreadable(self):
         row = _row('2026-12-20T16:00:00Z', None, None, 'not_started')
         B.annotate_score_state([row], NOW)

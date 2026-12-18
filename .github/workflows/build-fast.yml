@@ -63,18 +63,31 @@ jobs:
       # apk, `published + 1` hands out a number an unpublished build already used, and two
       # apks with one versionCode is how the owner installs over himself. `.ci/version-floor.txt`
       # names the number the next build must carry; it only ever raises the code.
+      # Two numbers, and neither of them is update.json.
+      #
+      # `highest-handed.txt` is the highest versionCode of a build the owner actually
+      # has in his hand. `.ci/version-floor.txt` is the number a build must carry; it is
+      # raised by hand when a build is held back. update.json is NOT an input: it sits at
+      # 292 by his own instruction and does not move, so reading it let two different
+      # trees (cd14a78 and cd9f44b) both come out as 699 - the guard passed both and the
+      # owner could not tell which build he was on.
+      #
+      # code = max(floor, highest_handed + 1, 545 + run number)
+      #
+      # The `highest_handed + 1` term is the one that matters when someone forgets the
+      # floor: the next build still cannot repeat a number the owner already has.
       - name: the versionCode for this run
         id: code
         run: |
-          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
+          handed=$(tr -dc '0-9' < ci/.ci/highest-handed.txt 2>/dev/null || true)
+          if [ -z "$handed" ]; then handed=0; fi
           floor=$(tr -dc '0-9' < ci/.ci/version-floor.txt 2>/dev/null || true)
           if [ -z "$floor" ]; then floor=0; fi
           base=$((545 + GITHUB_RUN_NUMBER))
-          code=$((published + 1))
-          if [ "$base" -gt "$code" ]; then code=$base; fi
+          code=$((handed + 1))
           if [ "$floor" -gt "$code" ]; then code=$floor; fi
-          echo "published=$published base=$base floor=$floor -> versionCode $code"
+          if [ "$base" -gt "$code" ]; then code=$base; fi
+          echo "highest handed=$handed floor=$floor base=$base -> versionCode $code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "ARDA_VERSION_CODE=$code" >> "$GITHUB_ENV"
 
@@ -298,9 +311,10 @@ jobs:
       # Putting it at the end of a 50-minute run made the APK wait for every frame to finish.
       # Parent 2026-12-16 16:39 (Cairo): a versionCode that is already published is not a build, it is
       # a second app the update check cannot tell apart from the one on the television. It happened
-      # twice today - 672 was built twice (the first failed on size) and 673 came out stamped 672
-      # because the floor was not moved. One line: the number this run would publish, against the
-      # number the served update.json already carries.
+      # twice - 672 was built twice (the first failed on size) and 673 came out stamped 672
+      # because the floor was not moved. The comparison is against `highest-handed.txt`, the
+      # highest build the owner actually holds, NOT against the served update.json: update.json
+      # stays at 292 by his instruction, so it cannot say what is in his hand.
       - name: the published feeds the frames read
         id: feeds
         if: always() && steps.compile.outcome == 'success'
@@ -403,21 +417,18 @@ jobs:
           PY2
           wc -c /downloads/crest_stage.json
 
-      - name: the versionCode is not the one already published
+      - name: the versionCode is above the highest he already has
         id: versioncheck
         if: always() && steps.build.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          served=$(curl -fsS "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("versionCode"))')
-          echo "served versionCode: $served | this run: $ARDA_VERSION_CODE"
-          if [ "$served" = "$ARDA_VERSION_CODE" ]; then
-            echo "::error::versionCode $ARDA_VERSION_CODE is already published - the update check cannot tell the two apart"
-            exit 1
-          fi
-          if [ "$ARDA_VERSION_CODE" -lt "$served" ]; then
-            echo "::error::versionCode $ARDA_VERSION_CODE is below the served $served - it would never install"
+          handed=$(tr -dc '0-9' < ci/.ci/highest-handed.txt 2>/dev/null || true)
+          if [ -z "$handed" ]; then handed=0; fi
+          echo "highest versionCode the owner has: $handed | this run: $ARDA_VERSION_CODE"
+          if [ "$ARDA_VERSION_CODE" -le "$handed" ]; then
+            echo "::error::versionCode $ARDA_VERSION_CODE is not above $handed, the highest build the owner already holds - he cannot tell the two apart"
             exit 1
           fi
 

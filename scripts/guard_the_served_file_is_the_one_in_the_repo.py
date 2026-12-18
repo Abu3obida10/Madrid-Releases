@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Every file the app reads must carry the same stamp in the repo and on the worker.
+
+Owner 2026-12-18 (parent 09:52 Cairo). The app reads a file from `raw.githubusercontent.com` first and the worker is
+the fallback, so a mirror that lags is a file the app sees older than the worker says it is. Measured 07:53Z across
+the ten files the app reads: nine agreed to the second and the derived centre was 13.6 minutes behind.
+
+Owner 2026-12-18 (parent 11:14 Cairo): one threshold for every file is wrong. `match_live.json` is written every few
+minutes, so a fixed ten minutes marks a normal state red, and a fixed twenty would go green on a real delay the day
+the cadence changes. The line is measured from the file's own writes in `origin/main`:
+
+    threshold = min(60, max(10, 2 x cadence))
+
+and the cadence is the median gap between its last writes. Two conditions stop that from becoming a way to excuse a
+stale file:
+
+  * the cap: however slow the file is, the line never passes 60 minutes. A file written every six hours with a
+    twelve-hour line is a dead file that reads green;
+  * a cadence that slowed down is red on its own, because the slowing is the defect. The line follows the cadence
+    only while the cadence is steady.
+
+Owner 2026-12-18 (parent 13:15 Cairo), three corrections that matter more than the line itself:
+
+  * the live files are conditioned on load, not exempt from the slowdown rule: `match_live.json` and
+    `live_ticks.json` carry a live row count. With `live_count > 0` the cadence must stay at its fast basis and any
+    slowdown is red at once - that is the file the owner asked to be faster than the others. With `live_count == 0`
+    the slowdown check does not run at all: no match, no rows, and quiet is not a defect;
+  * for every other file a slowdown is red only after two consecutive cycles, so one jittery cycle is reported as
+    `slowdown: one cycle` and does not colour the verdict;
+  * the age is judged too. A file older than its own line is red whatever the two stamps say: `match_channels.json`
+    at 100 minutes with a 60-minute cap was green on a zero difference, and that green hides a stopped lane.
+
+Every row prints the cadence, the line, the age, the live count where the file has one, and the verdict, because one
+number alone does not say what happened. A read that failed is `not_measured` and exit 2, never a zero.
+
+Usage:
+  guard_the_served_file_is_the_one_in_the_repo.py
+  guard_the_served_file_is_the_one_in_the_repo.py --json --writes 10
+  guard_the_served_file_is_the_one_in_the_repo.py --files news.json,match_h2h.json
+"""
+import argparse
+import datetime as dt
+import os
+import json
+import statistics
+import sys
+import urllib.request
+
+REPO = 'Abu3obida10/Madrid-Releases'
+RAW_BASE = 'https://raw.githubusercontent.com/%s/main/' % REPO
+WORKER_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
+COMMITS_API = 'https://api.github.com/repos/%s/commits?path=%%s&per_page=%%d' % REPO
+FILES = ('match_center.json', 'match_center.slim.json', 'match_channels.json', 'match_live.json',
+         'live_ticks.json', 'match_stats.json', 'competition_standings.json', 'competition_scorers.json',
+         'news.json', 'match_h2h.json')
+STAMP_FIELDS = ('generated_utc', 'updated_at', 'generated_at', 'built_at', 'read_at_utc', 'last_read_at', 'generated')
+MIN_LINE_MINUTES = 10
+MAX_LINE_MINUTES = 60
+# the age floor: a file not written for 20 minutes is late unless its own cadence earns a longer line
+MIN_AGE_MINUTES = 20
+SLOWDOWN_FACTOR = 1.5
+
+
+def _get_json(url, timeout=90):
+    req = urllib.request.Request(url, headers={'User-Agent': 'madrid-mirror-guard',
+                                               'Cache-Control': 'no-cache'})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def stamp_of(doc):
+    """(field, value) for the first stamp the file carries, or None when it carries none."""
+    if not isinstance(doc, dict):
+        return None
+    for k in STAMP_FIELDS:
+        v = doc.get(k)
+        if isinstance(v, str) and len(v) >= 19:
+            return k, v
+    return None
+
+
+def _when(text):
+    try:
+        return dt.datetime.fromisoformat(str(text).replace('Z', '+00:00')).astimezone(dt.timezone.utc)
+    except Exception:  # noqa: BLE001 - an unreadable stamp is a measurement that did not happen
+        return None
+
+
+def write_times(commits):
+    """The write instants of a file, newest first, from the commits API answer."""
+    out = []
+    for c in commits or []:
+        when = ((c.get('commit') or {}).get('committer') or {}).get('date')
+        t = _when(when)
+        if t is not None:
+            out.append(t)
+    return sorted(out)
+
+
+def cadence_of(times):
+    """(cadence_minutes, gaps) - the median gap between consecutive writes, or (None, []) with fewer than 3 writes."""
+    if len(times) < 3:
+        return None, []
+    gaps = [round((b - a).total_seconds() / 60.0, 1) for a, b in zip(times, times[1:])]
+    gaps = [g for g in gaps if g >= 0]
+    if not gaps:
+        return None, []
+    return round(statistics.median(gaps), 1), gaps
+
+
+def slowed_down(gaps):
+    """Whether the newer half of the gaps is materially slower than the older half."""
+    if len(gaps) < 4:
+        return False, None, None
+    half = len(gaps) // 2
+    older, newer = gaps[:half], gaps[half:]
+    if not older or not newer:
+        return False, None, None
+    m_old, m_new = round(statistics.median(older), 1), round(statistics.median(newer), 1)
+    if m_old <= 0:
+        return False, m_old, m_new
+    return m_new > SLOWDOWN_FACTOR * m_old, m_old, m_new
+
+
+def line_for(cadence, max_minutes=MIN_LINE_MINUTES):
+    """min(60, max(10, 2 x cadence)) - the cap and the floor are what keep it honest."""
+    if cadence is None:
+        return max_minutes, 'cadence not measured: the floor applies'
+    return min(MAX_LINE_MINUTES, max(max_minutes, round(2 * cadence, 1))), 'max(10, 2 x %.1f), capped at 60' % cadence
+
+
+LIVE_FILES = ('match_live.json', 'live_ticks.json')
+
+
+def live_count_of(name, doc):
+    """How many rows the file says are live, for the two files whose cadence follows the load."""
+    if name not in LIVE_FILES or not isinstance(doc, dict):
+        return None
+    if isinstance(doc.get('live_count'), int):
+        return doc['live_count']
+    rows = doc.get('matches') or doc.get('rows') or []
+    n = 0
+    for r in rows:
+        if isinstance(r, dict) and str(r.get('status') or '').lower() in ('live', 'in_play', 'playing'):
+            n += 1
+    return n
+
+
+def measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINUTES, now=None,
+                slowed_before=False):
+    """One row: the stamps, the cadence, the line, the age, the live count and the verdict."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    row = {'file': name, 'raw_stamp': None, 'worker_stamp': None, 'field': None,
+           'diff_minutes': None, 'cadence_minutes': None, 'line_minutes': max_minutes, 'line_basis': None,
+           'age_minutes': None, 'cadence_slowed': False, 'verdict': 'not_measured', 'reason': None}
+    cadence, gaps = cadence_of(write_times(times))
+    row['cadence_minutes'] = cadence
+    row['line_minutes'], row['line_basis'] = line_for(cadence, max_minutes)
+    slowed, m_old, m_new = slowed_down(gaps)
+    row['cadence_slowed'] = slowed
+    row['live_count'] = live_count_of(name, worker_doc)
+    if slowed:
+        row['cadence_older_minutes'], row['cadence_newer_minutes'] = m_old, m_new
+    rs, ws = stamp_of(raw_doc), stamp_of(worker_doc)
+    if rs is None or ws is None:
+        row['reason'] = ('the repo copy carries no stamp' if rs is None else 'the served copy carries no stamp')
+        row['raw_stamp'] = rs[1] if rs else None
+        row['worker_stamp'] = ws[1] if ws else None
+        return row
+    row['field'] = rs[0]
+    row['raw_stamp'], row['worker_stamp'] = rs[1], ws[1]
+    a, b = _when(rs[1]), _when(ws[1])
+    if a is None or b is None:
+        row['reason'] = 'a stamp is not a time: repo %r served %r' % (rs[1], ws[1])
+        return row
+    row['diff_minutes'] = round(abs((a - b).total_seconds()) / 60.0, 1)
+    row['age_minutes'] = round((now - b).total_seconds() / 60.0, 1)
+    # the live files: the slowdown rule applies only while there is something live to write about, and then it
+    # applies at once - this is the file the owner asked to be faster than the others
+    if name in LIVE_FILES:
+        if row['live_count'] == 0:
+            row['slowdown_check'] = 'not run: live_count is 0, so a quiet file is not a slow file'
+            slowed = False
+        elif slowed:
+            row['slowdown_check'] = 'red at once: live_count is %d, so the fast cadence is owed' % row['live_count']
+        else:
+            row['slowdown_check'] = 'clean while live_count is %d' % row['live_count']
+    else:
+        if slowed and not slowed_before:
+            row['slowdown_check'] = 'slowdown: one cycle'
+        elif slowed and slowed_before:
+            row['slowdown_check'] = 'slowdown: two cycles in a row'
+        else:
+            row['slowdown_check'] = 'clean'
+    if row['diff_minutes'] > row['line_minutes']:
+        row['verdict'] = 'red'
+        row['reason'] = ('the served copy is %.1f minutes from the repo copy, past its line of %.1f'
+                         % (row['diff_minutes'], row['line_minutes']))
+    elif row['age_minutes'] is not None and row['age_minutes'] > max(row['line_minutes'], MIN_AGE_MINUTES):
+        row['verdict'] = 'red'
+        row['reason'] = ('the file is %.1f minutes old, past %.1f (its line or the 20-minute floor, whichever is '
+                         'longer): the lane that writes it has stopped'
+                         % (row['age_minutes'], max(row['line_minutes'], MIN_AGE_MINUTES)))
+    elif slowed and (name in LIVE_FILES or slowed_before):
+        row['verdict'] = 'red'
+        row['reason'] = ('the file is being written slower than it was: %.1f minutes between writes before, %.1f now%s'
+                         % (m_old, m_new, '' if name in LIVE_FILES else ', and this is the second cycle'))
+    else:
+        row['verdict'] = 'green'
+    return row
+
+
+def measure(files, max_minutes=MIN_LINE_MINUTES, raw_base=RAW_BASE, worker_base=WORKER_BASE, writes=10,
+            previous=None):
+    rows = []
+    for name in files:
+        raw_err = worker_err = commits_err = None
+        try:
+            raw_doc = _get_json(raw_base + name)
+        except Exception as e:  # noqa: BLE001
+            raw_doc, raw_err = None, '%s: %s' % (type(e).__name__, e)
+        worker_doc = None
+        for path in ('/v1/file/%s' % name, '/%s' % name):
+            try:
+                worker_doc = _get_json(worker_base + path)
+                break
+            except Exception as e:  # noqa: BLE001
+                worker_err = '%s: %s' % (type(e).__name__, e)
+        times = None
+        try:
+            times = _get_json(COMMITS_API % (name, writes), timeout=60)
+        except Exception as e:  # noqa: BLE001 - no cadence is a thinner answer, not a failed read
+            commits_err = '%s: %s' % (type(e).__name__, e)
+        if raw_doc is None or worker_doc is None:
+            rows.append({'file': name, 'raw_stamp': None, 'worker_stamp': None, 'field': None,
+                         'diff_minutes': None, 'cadence_minutes': None, 'line_minutes': max_minutes,
+                         'line_basis': None, 'age_minutes': None, 'cadence_slowed': False,
+                         'verdict': 'not_measured',
+                         'reason': 'the read failed: repo=%s served=%s' % (raw_err, worker_err)})
+            continue
+        before = bool((previous or {}).get(name, {}).get('cadence_slowed'))
+        row = measure_one(name, raw_doc, worker_doc, times, max_minutes, slowed_before=before)
+        if commits_err:
+            row['cadence_note'] = 'the writes could not be read (%s), so the floor applies' % commits_err[:60]
+        rows.append(row)
+    return rows
+
+
+def verdict_of(rows):
+    if any(r['verdict'] == 'red' for r in rows):
+        return 'red'
+    if any(r['verdict'] == 'not_measured' for r in rows):
+        return 'not_measured'
+    return 'green'
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--files', default=','.join(FILES))
+    ap.add_argument('--max-minutes', type=int, default=MIN_LINE_MINUTES,
+                    help='the floor of the line; the line is max(floor, 2 x cadence), capped at 60')
+    ap.add_argument('--writes', type=int, default=10, help='how many of the file\'s own writes the cadence is read from')
+    ap.add_argument('--state', default=None,
+                    help='json file the previous run wrote: a slowdown is red only when the previous run saw it too')
+    ap.add_argument('--record')
+    ap.add_argument('--json', action='store_true')
+    a = ap.parse_args(argv)
+    files = [f.strip() for f in a.files.split(',') if f.strip()]
+    previous = {}
+    state_note = None
+    if a.state:
+        try:
+            with open(a.state, encoding='utf-8') as fh:
+                previous = (json.load(fh) or {}).get('rows') or {}
+            if not previous:
+                state_note = 'state empty: counting this as the first cycle'
+        except Exception:  # noqa: BLE001 - no previous run is not an error, it means one cycle is all we know
+            # 2026-12-18 (parent 13:16 Cairo): an absent cache is not evidence of a previous cycle. Missing state
+            # counts as the FIRST cycle, and says so, so a slowdown can never be called "two cycles" on a guess.
+            previous = {}
+            state_note = 'state missing: counting this as the first cycle'
+    if state_note:
+        print(state_note)
+    rows = measure(files, a.max_minutes, writes=a.writes, previous=previous)
+    if a.state:
+        _dir = os.path.dirname(os.path.abspath(a.state))
+        if _dir:
+            os.makedirs(_dir, exist_ok=True)
+        with open(a.state, 'w', encoding='utf-8') as fh:
+            json.dump({'rows': {r['file']: {'cadence_slowed': r['cadence_slowed'],
+                                            'cadence_minutes': r['cadence_minutes']} for r in rows}},
+                      fh, ensure_ascii=False, indent=1)
+    out = {'verdict': verdict_of(rows), 'files': len(rows), 'floor_minutes': a.max_minutes,
+           'state_note': state_note,
+           'cap_minutes': MAX_LINE_MINUTES, 'rows': rows,
+           'read_at_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
+    if a.record:
+        _rdir = os.path.dirname(os.path.abspath(a.record))
+        if _rdir:
+            os.makedirs(_rdir, exist_ok=True)
+        with open(a.record, 'w', encoding='utf-8') as fh:
+            json.dump(out, fh, ensure_ascii=False, indent=1)
+    if a.json:
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+    else:
+        print('verdict %s · %d file(s) · line = max(%d, 2 x cadence), capped at %d'
+              % (out['verdict'], out['files'], a.max_minutes, MAX_LINE_MINUTES))
+        print('%-26s %-20s %-20s %6s %8s %7s %7s %6s  %-8s %s'
+              % ('file', 'repo', 'served', 'diff', 'cadence', 'line', 'age', 'live', 'verdict', 'slowdown'))
+        for r in rows:
+            print('%-26s %-20s %-20s %6s %8s %7s %7s %6s  %-8s %s'
+                  % (r['file'][:26], str(r['raw_stamp'])[:19], str(r['worker_stamp'])[:19],
+                     '-' if r['diff_minutes'] is None else r['diff_minutes'],
+                     '-' if r['cadence_minutes'] is None else r['cadence_minutes'],
+                     r['line_minutes'], '-' if r['age_minutes'] is None else r['age_minutes'],
+                     '-' if r.get('live_count') is None else r['live_count'],
+                     r['verdict'], r.get('slowdown_check') or ''))
+            if r.get('reason'):
+                print('    %s' % r['reason'])
+    return 0 if out['verdict'] == 'green' else (1 if out['verdict'] == 'red' else 2)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

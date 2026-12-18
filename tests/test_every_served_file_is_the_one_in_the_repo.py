@@ -1,0 +1,161 @@
+"""The line is measured from each file's own writes, and a cadence that slowed is red by itself.
+
+Owner 2026-12-18 (parent 11:14 Cairo): one fixed threshold is wrong. `match_live.json` is written every few minutes,
+so ten minutes marks a normal state red and twenty would go green the day the cadence changes. The line is
+`min(60, max(10, 2 x cadence))`, the cadence is the median gap between the file's own last writes in `origin/main`,
+and the cap and the slowdown rule are what stop it from becoming a way to excuse a stale file.
+
+Measured on the real writes of `match_live.json` (11:12:07, 11:01:24, 10:55:38, 10:45:55, 10:40:36, 10:31:32,
+10:30:35, 10:23:39): gaps 10.7, 5.8, 9.7, 5.3, 9.1, 1.0, 6.9 -> median 6.9 -> line 13.8 -> the 10.7-minute gap that
+was red under the fixed ten is green under its own line.
+"""
+import datetime as dt
+import importlib.util
+import os
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SPEC = importlib.util.spec_from_file_location(
+    'guard_served_file',
+    os.path.join(HERE, '..', 'scripts', 'guard_the_served_file_is_the_one_in_the_repo.py'))
+G = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(G)
+
+
+def commits_at(stamps):
+    return [{'commit': {'committer': {'date': s}}} for s in stamps]
+
+
+class TheLineFollowsTheCadence(unittest.TestCase):
+    def test_the_line_is_twice_the_cadence_and_never_below_ten(self):
+        self.assertEqual(G.line_for(6.9)[0], 13.8)
+        self.assertEqual(G.line_for(2.0)[0], 10, 'a fast file is held to the floor, not to four minutes')
+        self.assertEqual(G.line_for(None)[0], 10)
+
+    def test_the_line_never_passes_sixty(self):
+        self.assertEqual(G.line_for(600.0)[0], 60, 'a file written every ten hours does not get a 20-hour line')
+
+    def test_a_fast_file_is_not_red_on_its_normal_gap(self):
+        times = ['2026-12-18T11:12:07Z', '2026-12-18T11:01:24Z', '2026-12-18T10:55:38Z',
+                 '2026-12-18T10:45:55Z', '2026-12-18T10:40:36Z', '2026-12-18T10:31:32Z',
+                 '2026-12-18T10:30:35Z', '2026-12-18T10:23:39Z']
+        r = G.measure_one('match_live.json', {'generated_utc': '2026-12-18T11:11:57Z'},
+                          {'generated_utc': '2026-12-18T11:01:18Z'}, commits_at(times),
+                          now=dt.datetime(2026, 12, 18, 11, 14, tzinfo=dt.timezone.utc))
+        self.assertEqual(r['cadence_minutes'], 6.9)
+        self.assertEqual(r['line_minutes'], 13.8)
+        self.assertEqual(r['verdict'], 'green', '10.7 minutes is inside this file\'s own line')
+
+    def test_a_delay_past_its_own_line_is_red(self):
+        times = ['2026-12-18T11:12:07Z', '2026-12-18T11:01:24Z', '2026-12-18T10:55:38Z',
+                 '2026-12-18T10:45:55Z', '2026-12-18T10:40:36Z', '2026-12-18T10:31:32Z',
+                 '2026-12-18T10:30:35Z', '2026-12-18T10:23:39Z']
+        r = G.measure_one('match_live.json', {'generated_utc': '2026-12-18T11:11:57Z'},
+                          {'generated_utc': '2026-12-18T10:50:00Z'}, commits_at(times),
+                          now=dt.datetime(2026, 12, 18, 11, 14, tzinfo=dt.timezone.utc))
+        self.assertEqual(r['verdict'], 'red')
+        self.assertGreater(r['diff_minutes'], r['line_minutes'])
+
+    def test_a_slow_file_is_still_red_at_the_cap(self):
+        # written every 6 hours: line is 60, not 720
+        times = ['2026-12-18T06:00:00Z', '2026-12-18T00:00:00Z', '2026-12-17T18:00:00Z', '2026-12-17T12:00:00Z']
+        r = G.measure_one('slow.json', {'generated_utc': '2026-12-18T07:00:00Z'},
+                          {'generated_utc': '2026-12-17T20:00:00Z'}, commits_at(times),
+                          now=dt.datetime(2026, 12, 18, 11, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(r['line_minutes'], 60)
+        self.assertEqual(r['verdict'], 'red')
+
+    def test_a_cadence_that_slowed_twice_is_red_even_when_the_stamps_agree(self):
+        # older gaps ~5 minutes, newer gaps ~40: the file stopped being written as often
+        times = ['2026-12-18T11:00:00Z', '2026-12-18T10:20:00Z', '2026-12-18T09:40:00Z', '2026-12-18T09:00:00Z',
+                 '2026-12-18T08:55:00Z', '2026-12-18T08:50:00Z', '2026-12-18T08:45:00Z', '2026-12-18T08:40:00Z']
+        r = G.measure_one('x.json', {'generated_utc': '2026-12-18T11:00:00Z'},
+                          {'generated_utc': '2026-12-18T11:00:00Z'}, commits_at(times),
+                          now=dt.datetime(2026, 12, 18, 11, 5, tzinfo=dt.timezone.utc), slowed_before=True)
+        self.assertTrue(r['cadence_slowed'])
+        self.assertEqual(r['verdict'], 'red', 'the slowing is the defect, even with the two stamps equal')
+
+
+class TheLiveFilesAreJudgedOnLoad(unittest.TestCase):
+    def _times(self, gaps):
+        # build write instants from a list of gaps in minutes, newest first
+        t = dt.datetime(2026, 12, 18, 11, 0, tzinfo=dt.timezone.utc)
+        out = [t]
+        for g in gaps:
+            t = t - dt.timedelta(minutes=g)
+            out.append(t)
+        return commits_at([x.strftime('%Y-%m-%dT%H:%M:%SZ') for x in out])
+
+    def test_a_live_file_that_slowed_while_live_is_red_at_once(self):
+        # older gaps 4 min, newer gaps 12 min, and there are live rows
+        times = self._times([12, 12, 12, 12, 4, 4, 4, 4])
+        r = G.measure_one('match_live.json', {'generated_utc': '2026-12-18T11:00:00Z'},
+                          {'generated_utc': '2026-12-18T11:00:00Z', 'live_count': 3}, times,
+                          now=dt.datetime(2026, 12, 18, 11, 5, tzinfo=dt.timezone.utc))
+        self.assertTrue(r['cadence_slowed'])
+        self.assertEqual(r['verdict'], 'red')
+        self.assertIn('at once', r['slowdown_check'])
+
+    def test_a_quiet_live_file_is_not_checked_for_slowdown(self):
+        times = self._times([12, 12, 12, 12, 4, 4, 4, 4])
+        r = G.measure_one('match_live.json', {'generated_utc': '2026-12-18T11:00:00Z'},
+                          {'generated_utc': '2026-12-18T11:00:00Z', 'live_count': 0}, times,
+                          now=dt.datetime(2026, 12, 18, 11, 5, tzinfo=dt.timezone.utc))
+        self.assertEqual(r['verdict'], 'green', 'no match, no rows, and quiet is not a defect')
+        self.assertIn('not run', r['slowdown_check'])
+
+
+class ASlowdownNeedsTwoCycles(unittest.TestCase):
+    def _times(self, gaps):
+        t = dt.datetime(2026, 12, 18, 11, 0, tzinfo=dt.timezone.utc)
+        out = [t]
+        for g in gaps:
+            t = t - dt.timedelta(minutes=g)
+            out.append(t)
+        return commits_at([x.strftime('%Y-%m-%dT%H:%M:%SZ') for x in out])
+
+    def test_one_slow_cycle_is_reported_but_not_red(self):
+        r = G.measure_one('competition_scorers.json', {'generated_utc': '2026-12-18T11:00:00Z'},
+                          {'generated_utc': '2026-12-18T11:00:00Z'}, self._times([14, 14, 14, 14, 6, 6, 6, 6]),
+                          now=dt.datetime(2026, 12, 18, 11, 5, tzinfo=dt.timezone.utc))
+        self.assertEqual(r['verdict'], 'green')
+        self.assertEqual(r['slowdown_check'], 'slowdown: one cycle')
+
+    def test_the_second_slow_cycle_is_red(self):
+        r = G.measure_one('competition_scorers.json', {'generated_utc': '2026-12-18T11:00:00Z'},
+                          {'generated_utc': '2026-12-18T11:00:00Z'}, self._times([14, 14, 14, 14, 6, 6, 6, 6]),
+                          now=dt.datetime(2026, 12, 18, 11, 5, tzinfo=dt.timezone.utc), slowed_before=True)
+        self.assertEqual(r['verdict'], 'red')
+        self.assertIn('two cycles', r['slowdown_check'])
+
+
+class AFileOlderThanItsOwnLineIsRed(unittest.TestCase):
+    def test_a_stopped_lane_is_not_green_because_the_two_stamps_agree(self):
+        # match_channels measured 11:14Z: age 100.3 minutes, line 60, diff 0.0 - and it was green
+        times = commits_at(['2026-12-18T09:34:30Z', '2026-12-18T08:43:00Z', '2026-12-18T07:50:00Z',
+                            '2026-12-18T07:00:00Z'])
+        r = G.measure_one('match_channels.json', {'generated_utc': '2026-12-18T09:34:30Z'},
+                          {'generated_utc': '2026-12-18T09:34:30Z'}, times,
+                          now=dt.datetime(2026, 12, 18, 11, 14, tzinfo=dt.timezone.utc))
+        self.assertEqual(r['line_minutes'], 60)
+        self.assertGreater(r['age_minutes'], r['line_minutes'])
+        self.assertEqual(r['verdict'], 'red', 'an old file is a stopped lane, whatever the two stamps say')
+
+
+class TheOtherRulesHold(unittest.TestCase):
+    def test_a_missing_stamp_is_not_measured(self):
+        r = G.measure_one('x', {'rows': []}, {'rows': []})
+        self.assertEqual(r['verdict'], 'not_measured')
+        self.assertIsNone(r['diff_minutes'])
+
+    def test_a_failed_read_exits_two(self):
+        self.assertEqual(G.main(['--files', 'nope.json', '--json']), 2)
+
+    def test_the_verdict_is_the_worst_row(self):
+        self.assertEqual(G.verdict_of([{'verdict': 'green'}, {'verdict': 'red'}]), 'red')
+        self.assertEqual(G.verdict_of([{'verdict': 'green'}, {'verdict': 'not_measured'}]), 'not_measured')
+        self.assertEqual(G.verdict_of([{'verdict': 'green'}]), 'green')
+
+
+if __name__ == '__main__':
+    unittest.main()

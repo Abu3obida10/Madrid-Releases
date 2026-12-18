@@ -824,6 +824,52 @@ def out_of_window_state(ko_dt, horizon_past, has_stats, state):
     }
 
 
+def rewrite_not_played_on_a_future_kickoff(rows, now_dt):
+    """A fixture that has not been played cannot carry the state that says it was not played.
+
+    Owner 2026-12-18 (parent 09:11 Cairo). Measured on the served match_stats.json at 07:06:56Z: the row
+    2027-01-07|20:00|ys:10260|ys:10261 (Manchester United x Newcastle) carried `not_played` with no stats and a
+    reason that pointed back at its own state. The kickoff is a month away, so nothing about it was played or not
+    played - the honest state is `not_started`, and the reason is the one that state already owns. The old state is
+    kept on the row as `state_was`, never dropped silently. Returns the keys it rewrote.
+    """
+    rewritten = []
+    for m in rows:
+        if m.get('state') != 'not_played' or m.get('stats'):
+            continue
+        try:
+            ko = datetime.datetime.strptime(str(m.get('kickoff_utc')), '%Y-%m-%dT%H:%M:%SZ').replace(
+                tzinfo=datetime.timezone.utc)
+        except Exception:
+            continue
+        if ko <= now_dt:
+            continue
+        rewritten.append(str(m.get('match_key')))
+        m['state'] = 'not_started'
+        m['state_was'] = 'not_played'
+        m['stats_absent'] = {'state': 'not_started', 'reason': EMPTY_STATS_REASON['not_started']}
+    return rewritten
+
+
+def finished_without_a_row(shipping_rows, centre_rows):
+    """How many finished matches in the centre have no row in this file at all.
+
+    Owner 2026-12-18 (parent 15:07 Cairo). Every counter in this file says why a row that IS here is empty -
+    `stats_empty`, `stats_empty_unrecorded`, and the states behind them. None of them can see a row that is not here
+    at all, and a missing row is worse than an empty one: an empty row carries its reason, a missing row leaves no
+    trace on the screen or in the counters. Measured 2026-12-18T12:59:54Z: 464 finished matches in the centre, 6 of
+    them with no row, and nothing that could say so.
+
+    `centre_rows` is passed in so the caller owns the read, and `None` means the centre could not be read - which is
+    not zero, it is a measurement that did not happen.
+    """
+    if centre_rows is None:
+        return None
+    have = {str(m.get('match_key')) for m in (shipping_rows or [])}
+    return len([m for m in centre_rows
+                if str(m.get('status')) == 'finished' and str(m.get('match_key')) not in have])
+
+
 def read_allowed(ko_dt, horizon_past, horizon_future, backfill_ok, has_stats):
     """Whether this run may spend a fetch on the fixture.
 
@@ -1542,6 +1588,12 @@ EMPTY_STATS_REASON = {
     'not_read': 'not read yet by any run: the lane has not reached this fixture',
     'fotmob_unreadable': 'the page could not be read: the fetch failed, which is not the same as a page with no stats',
     'finished': 'the match is finished and neither source carries stats for it',
+    # 2026-12-18 (parent 09:11 Cairo): two states fell through to the fallback string, and that string said
+    # «the row records no reason beyond its state» - a reason pointing at itself. Measured on the served file
+    # (2026-12-18T07:06:56Z): ys_only 2 rows and not_played 1 row carried it. A state is not a reason; these are.
+    'ys_only': ('only YSscores carries numbers for this fixture, and it carried none for this match: there is no '
+                'second source to ask'),
+    'not_played': 'the fixture was not played, so it has no stats: a match that never kicked off has none',
 }
 
 
@@ -2117,6 +2169,15 @@ def main():
                   'backfill_reason = the row was read outside the normal window on purpose, and the reason '
                   'is recorded in data/stats_backfill.json, where an entry is eligible for 24 hours from its '
                   'added_at and never after; a row whose window closed with no read carries backfill_gap.')
+    # 2026-12-18 (parent 15:07 Cairo): the finished-without-a-row counter needs the centre's own rows. Read once,
+    # and `None` when it cannot be read, so the counter says "not measured" instead of a zero it cannot prove.
+    try:
+        _centre_rows_for_counts = (json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))
+                                   .get('matches') or [])
+    except Exception as _e:  # noqa: BLE001
+        _centre_rows_for_counts = None
+        print('WARN match_center.json unreadable (%s): matches_finished_without_a_row is not measured' % _e)
+
     # ---- key reconciliation against match_channels (the match list) ----
     kept, orphans = {}, []
     dropped_no_time = []
@@ -2590,6 +2651,12 @@ def main():
     # of them without a reason in stats_absent/reason/state - the fill works. What was missing is the refusal: a row
     # that ships with empty stats and an empty stats_absent is a row telling the screen nothing and saying nothing
     # about why. One field for counting (stats_absent), the human reason beside it in reason.
+    # 2026-12-18 (parent 09:11 Cairo): a state that names an outcome cannot sit on a row whose outcome has not
+    # arrived. Counted and printed, not rewritten in silence.
+    _not_played_future = rewrite_not_played_on_a_future_kickoff(_shipping_rows, NOW_DT)
+    if _not_played_future:
+        print('not_played on a future kickoff rewritten to not_started: %d row(s): %s'
+              % (len(_not_played_future), ', '.join(_not_played_future[:5])))
     _absent_missing = [str(_m.get('match_key')) for _m in _shipping_rows
                        if not _m.get('stats') and not _m.get('stats_absent')]
     print('stats_absent_missing: %d row(s) carry no stats and say nothing about why' % len(_absent_missing))
@@ -2659,6 +2726,9 @@ def main():
             # described a population the file does not carry - it read 128 on a served file where 48 rows had
             # `stats: null`. A counter is only a measurement of the file if it is taken over the file.
             'stats_empty': len([m for m in _shipping_rows if not m.get('stats')]),
+            # 2026-12-18 (parent 15:07 Cairo): the counters above say why a row that is here is empty. This one says
+            # how many finished matches are not here at all. `None` when the centre could not be read - not zero.
+            'matches_finished_without_a_row': finished_without_a_row(_shipping_rows, _centre_rows_for_counts),
             'stats_empty_unrecorded': len([m for m in _shipping_rows
                                            if not m.get('stats') and not m.get('stats_absent')]),
             # the id's own accounting, in the four states the file can be in: a number the page proved, a number

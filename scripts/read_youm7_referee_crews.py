@@ -41,6 +41,17 @@ UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
 
 # «إلى الحكم إبراهيم محمد حكمًا للساحة» / «للحكم محمود بسيونى حكما للساحة»
 CHARGE = re.compile(r'(?:إلى\s+)?(?:ال)?حكم\s+([\u0600-\u06ff]+(?:\s+[\u0600-\u06ff]+){0,3}?)\s+حكم(?:ا|ًا|اً)\s+للساحة')
+# 2026-12-18 (parent): the page prints the same appointment without «الحكم» in front of the name -
+# «إسناد مباراة وي مع ميجاسبورت لطاقم تحكيم يضم عمر شلبي حكمًا للساحة» and «لطاقم تحكيم بقيادة ...». Measured on the
+# story of 17 December: six sentences carry «حكمًا للساحة» and the old shape matched two of them, so four crews were
+# read as no crew at all.
+CHARGE_CREW = re.compile(r'(?:لطاقم\s+تحكيم\s+(?:يضم|بقيادة)|بقيادة)\s+'
+                         r'([\u0600-\u06ff]+(?:\s+[\u0600-\u06ff]+){0,3}?)\s+حكم(?:ا|ًا|اً)\s+للساحة')
+# and one crew is printed with no «حكمًا للساحة» at all: «يتولى الحكم عمرو عابدين العطار قيادة اللقاء تحكيميًا».
+# It is the same appointment said the other way round, and it is the only sentence that names that crew.
+CHARGE_LEADS = re.compile(r'يتولى\s+(?:ال)?حكم\s+'
+                          r'([\u0600-\u06ff]+(?:\s+[\u0600-\u06ff]+){0,3}?)\s+قيادة\s+اللقاء\s+تحكيمي(?:ا|ًا|اً)')
+CHARGES = (CHARGE, CHARGE_CREW, CHARGE_LEADS)
 # «إدارة مباراة الأهلي وبترول أسيوط» - the pair the charge belongs to
 # 2026-12-15 (parent 21:19): the away name ran past the end of its sentence - «مباراة إنبي وطلائع الجيش يشهد ستاد
 # السلام في» gave the pair ('إنبي', 'طلائع الجيش يشهد ستاد السلام'), because the paragraph break the page uses to end
@@ -51,8 +62,35 @@ MAX_NAME_WORDS = 3
 STOP = '،,.:؛»\n'
 # the cap is deliberately wider than a name: a name that overruns must still MATCH, so the guard below can refuse it
 # with its reason. A cap narrow enough to fail the match turns a refused row into a silent one.
-FIXTURE = re.compile(r'مباراة\s+([\u0600-\u06ff][\u0600-\u06ff\s]{1,40}?)\s+و([\u0600-\u06ff][\u0600-\u06ff\s]{0,40}?)\s*([' + STOP + r']|$)')
+# 2026-12-18 (parent): the pair is now printed as «مباراة الترسانة مع الإسماعيلي» as often as with a waw, and the
+# noun varies in the same story - «مباراة ... مع ...» six times, «لقاء ... مع ...» four, «مواجهة ... و...» four.
+# Measured on the same story: six «مع» pairs against two waw pairs, while the story of 15 December carried four waw
+# pairs and no «مع» at all. A reader that only knows the waw reads every crew as unplaceable. The noun is read after
+# «مباراة» or «لقاء» or «مواجهة» and nothing else is widened.
+FIXTURE = re.compile(r'(?:مباراة|لقاء|مواجهة)\s+([\u0600-\u06ff][\u0600-\u06ff\s]{1,40}?)\s+(?:و\s*|مع\s+)'
+                     r'([\u0600-\u06ff][\u0600-\u06ff\s]{0,40}?)\s*([' + STOP + r']|$)')
 REFUSED = []
+
+# 2026-12-18 (parent): «إحكام» contains «حكام», so a story about a lorry loaded without securing its load
+# («دون إحكام ربطها») was read as a refereeing story and cost a page read. A title is about referees when one of its
+# words IS that word, after the article and the conjunction a headline puts in front of it.
+CREW_WORDS = ('حكم', 'حكام', 'تحكيم')
+_WORD_PREFIXES = ('وال', 'بال', 'كال', 'فال', 'لل', 'ال', 'و', 'ف', 'ب', 'ك', 'ل')
+
+
+def is_a_crew_title(title):
+    """Whether a headline is about the referees, by the word it uses and not by a substring of a longer word."""
+    for token in re.split(r'[^\u0600-\u06ff]+', title or ''):
+        if not token:
+            continue
+        word = token
+        for pre in _WORD_PREFIXES:
+            if word.startswith(pre) and len(word) > len(pre):
+                word = word[len(pre):]
+                break
+        if word in CREW_WORDS:
+            return True
+    return False
 
 
 def _get(url, timeout=25):
@@ -99,7 +137,7 @@ def crews_in(text):
     A charge with no pair before it is dropped: a name with no fixture is not a record.
     """
     out = []
-    for m in CHARGE.finditer(text):
+    for m in sorted([m for pat in CHARGES for m in pat.finditer(text)], key=lambda x: x.start()):
         name = m.group(1).strip()
         if not name or len(name.split()) > 3:
             continue
@@ -189,7 +227,7 @@ def main(argv):
     rows = []
     days_read = set()
     for href, title in listed:
-        if not any(w in title for w in ('حكم', 'حكام', 'تحكيم')):
+        if not is_a_crew_title(title):
             continue
         try:
             body = _text(_get('https://www.youm7.com' + href))

@@ -845,3 +845,28 @@ jobs:
       - name: A channel that was there and is gone is refused before the publish; the rest is only reported
         if: always()
         run: python3 scripts/channel_slot_guard.py
+
+      # 2026-12-18 Cairo (parent 13:16): the mirror guard reads both sides the way the app reads them - raw/main and
+      # the worker - and judges each file against a line measured from that file's own writes. Its one piece of
+      # memory is the previous cycle's cadence, which decides whether a slowdown has lasted two cycles. That memory
+      # lives in the runner's temp directory and is carried by actions/cache, never in the tree: a tracked state file
+      # written every run dirties the tree, and a dirty tree is what broke the push this morning.
+      # `continue-on-error` because this reports; the numbers it prints are the point, and a mirror that lags must not
+      # stop the lane that would catch up to it.
+      - name: Restore the mirror guard's last cycle
+        if: always()
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mirror-state
+          key: mirror-state-${{ github.run_id }}
+          restore-keys: |
+            mirror-state-
+
+      - name: Every file the app reads is the file in the repo
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/mirror-state"
+          python3 scripts/guard_the_served_file_is_the_one_in_the_repo.py \
+            --state "$RUNNER_TEMP/mirror-state/state.json" \
+            --record "$RUNNER_TEMP/mirror-state/last.json"

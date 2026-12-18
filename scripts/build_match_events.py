@@ -22,6 +22,7 @@ Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--
 """
 import feed_stamp
 import arabic_fields
+import club_alias_365  # a documented pair is one club at 1.0, and it is the only way a differently spelled club is found
 import name_script
 import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
@@ -184,6 +185,9 @@ def load_json_url(url):
 YS_NAMES = 'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json'
 SCORERS = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/match_scorers.json'
 LATIN = {}
+# a value that is a team id, not a name: it can only ever be a dead search
+DEAD_ALIAS = re.compile(r'^ys:\d+$')
+DEAD_ALIASES = []
 
 
 def latin_names():
@@ -199,6 +203,13 @@ def latin_names():
         doc = http_json(YS_NAMES)
         for latin, ar in (doc.get('teams') or {}).items():
             key = norm(ar)
+            # 2026-12-18 (parent): 415 of the 580 entries this map built carried a team id («ys:101667») where a
+            # Latin name belongs, because the ysscores name map keys some teams by id. The fallback then searched
+            # 365 for `query=ys:101667`, which answers nothing, and the row looked like a team nobody could find
+            # while the fallback looked like it had been tried. A value that is not a name is not a fallback.
+            if DEAD_ALIAS.match(str(latin or '')):
+                DEAD_ALIASES.append(str(latin))
+                continue
             if key and key not in LATIN:
                 LATIN[key] = latin
     except RuntimeError:
@@ -209,6 +220,12 @@ def latin_names():
             for side in ('home', 'away'):
                 ar = r.get('%s_name_ar' % side)
                 slug = r.get('%s_slug' % side)
+                # the same poison arrives from the other feed: measured on match_scorers.json of 18 December,
+                # 910 of 966 `*_slug` values are `ys:<id>` and only 56 are slugs, so the map was 415 ids to 165
+                # names and the fallback was dead for three quarters of the clubs it claimed to cover.
+                if DEAD_ALIAS.match(str(slug or '')):
+                    DEAD_ALIASES.append(str(slug))
+                    continue
                 if ar and slug:
                     key = norm(ar)
                     if key and key not in LATIN:
@@ -297,6 +314,15 @@ def find_game(match, cache):
         qualified = alias_for(name)
         if qualified and qualified not in queries:
             queries.append(qualified)
+        # 2026-12-18 (parent): a club 365 spells with a different Arabic name cannot be found by searching the name
+        # this repo uses. Measured: «ريد ستار بلغراد» answers nothing and «النجم الأحمر» answers id 8957 at
+        # similarity 1.0; «إيجناتيا» answers nothing under every spelling and 365 calls the club «روغورجينة».
+        # The documented pair is the only evidence that two spellings are one club, so it is what the search is
+        # asked for and what the candidate has to match. This is not a lowered threshold: a name the table does not
+        # document still has to clear 0.82 on its own letters, and the test holds both cases.
+        documented = str((club_alias_365.entry(name) or {}).get('name') or '')
+        if documented and documented not in queries:
+            queries.append(documented)
         cands = []
         for q in queries:
             key = norm(q)
@@ -308,11 +334,18 @@ def find_game(match, cache):
                 cache[key] = got
                 time.sleep(0.4)
             cands.extend(c for c in got if c not in cands)
-            if any(similar_team(name, c.get('name'), eg) >= 0.82 for c in cands):
+            if any(similar_team(name, c.get('name'), eg) >= 0.82 or
+                   (documented and similar_team(documented, c.get('name'), eg) >= 0.82) for c in cands):
                 break
         for c in cands:
-            if similar_team(name, c.get('name'), eg) < 0.82 and \
-                    similar_team(name, c.get('nameForURL') or '', eg) < 0.82:
+            sim_name = similar_team(name, c.get('name'), eg)
+            sim_url = similar_team(name, c.get('nameForURL') or '', eg)
+            if documented:
+                # the documented spelling is compared as itself: a pair the table proves is 1.0, and the pair is
+                # the evidence, not the letters
+                sim_name = max(sim_name, similar_team(documented, c.get('name'), eg))
+                sim_url = max(sim_url, similar_team(documented, c.get('nameForURL') or '', eg))
+            if sim_name < 0.82 and sim_url < 0.82:
                 continue
             considered += 1
             res = call('/web/games/results/', competitors=c['id'], sportTypeId=1)
@@ -1532,6 +1565,13 @@ def main(argv=None):
         _r = str(_item.get('reason') or 'unstated')
         _reasons[_r] = _reasons.get(_r, 0) + 1
     report['skipped_reasons'] = _reasons
+    # 2026-12-18 (parent): «عدّاد من غير مفاتيح صفوف = رقم مش بيقولك تصلح إيه». `skipped_reasons` says two rows
+    # were refused for «no 365 game matched date+opponent» and nothing says which two, so the lane can be red for
+    # ten cycles and nobody can name the fixture to fix. The same rows the report already carries are published
+    # here, on the file the guard and every reader open, as match_key + reason.
+    report['skipped_by_row'] = [{'match_key': str(_item.get('match_key') or ''),
+                                 'reason': str(_item.get('reason') or 'unstated')[:120]}
+                                for _item in skipped]
     # Owner 2026-12-17 (parent): "عدّاد backfilled_n في /debug عشان تبان بتتقدم". This is it: the rows this run read
     # that the window had already dropped, how many the tail still has, and how many owe an id nobody can fetch.
     report['backfilled_n'] = sum(1 for r in built if r['match_key'] not in window_keys)
@@ -1541,7 +1581,8 @@ def main(argv=None):
                          late_unreachable=report['late_unreachable'],
                          candidates=report['candidates'], built_this_run=report['built'],
                          skipped_budget=report['skipped_budget'], skipped=len(skipped),
-                         skipped_reasons=_reasons, fresh=fresh, due_by_age=due_by_age)
+                         skipped_reasons=_reasons, skipped_by_row=report['skipped_by_row'],
+                         fresh=fresh, due_by_age=due_by_age)
     report['skipped_fresh'] = fresh
     report['cursor'] = state.get('cursor')
     report['cursor_saved'] = state_saved

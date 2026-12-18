@@ -125,7 +125,7 @@ def _buckets(rows):
     channels is the same match counted twice under two names. Each row lands in exactly one bucket, in this order:
     an Arabic channel on a satellite with a frequency witnessed twice, else foreign carriers only, else app only,
     else nothing. The sum is checked here and written into the file, so a change that breaks it is visible."""
-    out={'next_48h_total':0,'with_arabic_satellite_freq':0,'with_foreign_only':0,'with_single_witness_line':0,'with_app_only':0,'with_pending_announcement':0,'with_nothing':0}
+    out={'next_48h_total':0,'with_arabic_satellite_freq':0,'with_foreign_only':0,'with_single_witness_line':0,'with_app_only':0,'with_pending_announcement':0,'with_failed_read':0,'with_nothing':0}
     for r in rows:
         if r.get('hours_to_kickoff') is None or not (0<r['hours_to_kickoff']<=48): continue
         out['next_48h_total']+=1
@@ -152,7 +152,15 @@ def _buckets(rows):
         elif _arabic_app: out['with_app_only']+=1
         elif r.get('channel_status')=='foreign_only' or any(c.get('delivery')=='foreign_no_satellite' for c in chans):
             out['with_foreign_only']+=1
-        elif (r.get('channel_absent') or {}).get('reason')=='not_announced_yet':
+        elif (r.get('channel_absent') or {}).get('reason')=='read_failed':
+            # 2026-12-18 (parent 05:41 EET): a row whose own read returned an error is not a row with «nothing» -
+            # it is a row we do not know, and the two must not share a box: the first is work on our reader, the
+            # second is work on the source.
+            out['with_failed_read']+=1
+        elif ((r.get('channel_absent') or {}).get('reason')=='not_announced_yet'
+              or r.get('channel_status')=='channel_not_announced_yet'):
+            # 2026-12-18 (parent): a row can say «لسه مش معلن» in `channel_status` and carry no `channel_absent` at
+            # all; the box that means «المصدر مقروء ومفيش ناقل لسه معلن» must read both spellings of the same fact.
             # 2026-12-13 (parent 11:16Z): «مفيش أي ناقل على أي مصدر» و«المصدر لسه ما أعلنش» كانوا في خانة واحدة،
             # فالصف اللي عنده موعد إعادة قراية كان بيتقرا كأنه شغل مفتوح. الاتنين مشكلة مختلفة: واحدة ليها موعد،
             # والتانية مالهاش.
@@ -166,7 +174,8 @@ def _buckets(rows):
             else: out['with_app_only']+=1
         else: out['with_nothing']+=1
     out['sum_matches_total']=(out['with_arabic_satellite_freq']+out['with_foreign_only']+out['with_single_witness_line']
-                              +out['with_app_only']+out['with_pending_announcement']+out['with_nothing'])==out['next_48h_total']
+                              +out['with_app_only']+out['with_pending_announcement']+out['with_failed_read']
+                              +out['with_nothing'])==out['next_48h_total']
     return out
 
 def main():
@@ -579,6 +588,32 @@ def main():
                                        # at 18:59 and read tomorrow still says inside_48h. The row carries an absolute
                                        # read time instead, and a reader derives whatever it needs from that.
                                        }
+            elif s.get('result')=='read_failed':
+                # 2026-12-18 (parent 05:41 EET): a read that failed is a thing we do NOT know, not an announcement
+                # waiting for a date. Written as `channel_not_announced_yet` it put «القناة لسه ماتعلنتش · تتعاد
+                # القراية 2026-12-16» on the screen for three rows whose read returned HTTP 500 - a retry date two
+                # days gone, with nobody left to re-read them. The failure carries its own reason, its http code and
+                # a retry time counted from the failed read.
+                if hours<=3: _step=datetime.timedelta(hours=1)
+                elif hours<=12: _step=datetime.timedelta(hours=1.5)
+                elif hours<=48: _step=datetime.timedelta(hours=4)
+                else: _step=datetime.timedelta(hours=24)
+                _base=pk(s['read_at_utc']) if s.get('read_at_utc') else t
+                _nxt=_base+_step
+                if _nxt>ko: _nxt=ko
+                _overdue=_nxt<=t
+                if _overdue: _nxt=t
+                row['channel_status']='channel_absent'
+                row['channel_absent']={'reason':'read_failed','http':s.get('http'),'read_at_utc':s.get('read_at_utc'),
+                                       'url':s.get('url'),
+                                       'next_recheck_at':_nxt.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                       'recheck_at':_nxt.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                       'retry_overdue':_overdue,
+                                       'last_recheck_at':s.get('read_at_utc'),
+                                       'last_recheck_by':'read_channels.py (ysscores match page)',
+                                       'note_ar':'القراية فشلت (HTTP %s) — ده مش «مفيش قناة»، ده «مش عارفين»'
+                                                 % (s.get('http') or '?'),
+                                       'recheck_rule':'every 1 h inside 3 h, 1.5 h inside 12 h, 4 h inside 48 h, 24 h beyond it; counted from the failed read, not from the build'}
             elif not has_page:
                 row['channel_status']='channel_absent'
                 row['channel_absent']={'reason':'no_source_page','read_at_utc':None,'url':None,
@@ -598,7 +633,7 @@ def main():
         else:
             row['last_read_at']=None
         # 2026-12-13 (parent): «لسه معلنتش» بلا موعد وعد بلا موعد. كل صف كده بياخد وقت إعادة القراية على الصف نفسه.
-        if (row.get('channel_absent') or {}).get('reason')=='not_announced_yet':
+        if (row.get('channel_absent') or {}).get('reason') in ('not_announced_yet','read_failed'):
             row['next_retry_at']=row['channel_absent'].get('next_recheck_at')
         # 2026-12-13 (parent): the screen has to tell «مفيش ناقل عربي معلن» from «لسه مش معلن، هنسأل تاني». Two
         # states, two sentences, and only the second one carries a retry time — hope is a fact about the retry, not
@@ -611,6 +646,11 @@ def main():
         elif _st=='foreign_only':
             row['broadcast_state']='no_arabic_broadcaster'
             row['broadcast_state_ar']='مفيش ناقل عربي معلن'
+        elif (_st=='channel_absent') and (row.get('channel_absent') or {}).get('reason')=='read_failed':
+            # 2026-12-18 (parent): «مفيش مصدر يثبت الناقل» و«القراية نفسها فشلت» مش جملة واحدة: الأولى حكم على
+            # الدنيا، والتانية حكم على قرايتنا. الشاشة لازم تقول التانية بصراحة.
+            row['broadcast_state']='read_failed'
+            row['broadcast_state_ar']='القراية فشلت — مش عارفين الناقل، ودي مش «مفيش قناة»'
         elif (_st=='channel_absent') and (row.get('channel_absent') or {}).get('reason')=='not_announced_yet':
             row['broadcast_state']='pending_announcement'
             row['broadcast_state_ar']='لسه مش معلن — هنسأل تاني'
@@ -628,6 +668,10 @@ def main():
         elif (row.get('channel_absent') or {}).get('reason')=='not_announced_yet':
             rc=row['channel_absent'].get('next_recheck_at')
             row['channels_display_ar']='القناة لسه ماتعلنتش · تتعاد القراية %s' % (rc or '')
+        elif (row.get('channel_absent') or {}).get('reason')=='read_failed':
+            _ca=row['channel_absent']
+            row['channels_display_ar']='مش عارفين القناة · القراية فشلت (HTTP %s) الساعة %s · تتعاد %s' % (
+                _ca.get('http') or '?',_ca.get('last_recheck_at') or '?',_ca.get('next_recheck_at') or '')
         elif (row.get('channel_absent') or {}).get('reason')=='no_source_page':
             row['channels_display_ar']='مفيش صفحة مصدر للماتش · القناة مش معروفة'
         else:
@@ -1065,6 +1109,7 @@ def main():
                 'with_single_witness_line':'قناة عربية على قمر بشاهد واحد بس — شغل: محتاج شاهد تاني',
                 'with_app_only':'قناة عربية على تطبيق بس (شاشا · StarzPlay · STC TV · شاهد) — مقفول، الشاشة تكتب اسم المنصة',
                 'with_pending_announcement':'المصدر مقروء ومفيش ناقل لسه معلن، وله موعد إعادة قراية — مقفول مؤقتًا',
+                'with_failed_read':'القراية نفسها رجّعت خطأ (HTTP) — مش عارفين الناقل، ودي مش «مفيش قناة» — شغل: إصلاح القراية',
                 'with_nothing':'مفيش أي ناقل على أي مصدر قريته ومالوش موعد — شغل: إعادة قراية أو مصدر تاني'},
             'channel_no_registry_row':len(unresolved),
             'foreign_no_satellite':len(unresolved),
@@ -1089,6 +1134,9 @@ def main():
                        for c in (r.get('channels') or []) for s2 in (c.get('satellites') or []) if s2.get('frequency_mhz'))),
             'rows_with_two_sources_disagreeing':sum(1 for r in rows if r.get('source_conflict')),
             'no_source_page':sum(1 for r in rows if (r.get('channel_absent') or {}).get('reason')=='no_source_page'),
+            # 2026-12-18 (parent): a read that returned an error is a fact about our reader, and it gets a name so
+            # «مفيش قناة» can never be counted out of a failure.
+            'channel_read_failed':sum(1 for r in rows if (r.get('channel_absent') or {}).get('reason')=='read_failed'),
             # 2026-12-13 (parent 04:10Z): a lane that is behind its own policy must say so on its own output. The
             # policy is 4 h inside 48 h and 24 h beyond it; a row older than that is not "quiet", it is missed. This
             # counter is what would have shown the 370 rows sitting at yesterday's stamp while the lane called
@@ -1145,7 +1193,7 @@ def main():
           'last_read_at':_lr,
           'last_read_note':'last_read_at is the newest witness read behind this file. generated_at_utc and content_generated_utc are the stamp of the content (match_center.json), not of this run: feed_built_utc is when this run wrote the file. A build over a frozen centre keeps the same content stamp, which is the point.',
           'rules':{'main_metric':'channel_of_next_48h counts fixtures kicking off within 48 hours that carry at least one channel',
-                   'absence':'a fixture with no channel carries channel_absent or channel_not_announced_yet with reason and time, never an empty field'},
+                   'absence':'a fixture with no channel carries channel_absent with a reason and a time, never an empty field; a read that failed is its own reason (read_failed, with its http code), never channel_not_announced_yet'},
           'sources_read':_srcs,
           'counts':counts,'read_coverage':cov,'lane_freshness':lane,'registry_inventory':inventory,'matches':rows}
     open(OUT,'w',encoding='utf-8').write(json.dumps(feed,ensure_ascii=False,indent=1))

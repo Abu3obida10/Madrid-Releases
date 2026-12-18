@@ -97,12 +97,29 @@ class TheRunThatReadsIt(unittest.TestCase):
 
     def test_a_failing_builder_fails_the_run(self):
         w = workflow()
-        line = [ln for ln in w.splitlines() if 'build_match_h2h.py --write' in ln][0]
+        lines = w.splitlines()
+        line = [ln for ln in lines if 'build_match_h2h.py --write' in ln][0]
         self.assertNotIn('|| true', line)
         self.assertNotIn('|| echo', line)
+        # Owner 2026-12-18 (parent 08:08 Cairo): this asked whether ANY line of the workflow carried
+        # `continue-on-error`, and one does - by decision, on the step named "Write the record of a failed run, if
+        # there is one" (2026-12-18 03:16), whose job is to write down another run's failure and whose own failure is
+        # not this lane's verdict. The question the test exists for is about the step that runs the builder, so it is
+        # asked of that step: a step is a `- ` line at six spaces, and the builder's step must carry no
+        # `continue-on-error` at all.
+        i = lines.index(line)
+        start = i
+        while start > 0 and not re.match(r'^\s{6}- ', lines[start]):
+            start -= 1
+        end = i + 1
+        while end < len(lines) and not re.match(r'^\s{6}- ', lines[end]):
+            end += 1
+        step = lines[start:end]
+        self.assertIn(line, step, 'the builder line is inside the step this test read')
         # comments in this file discuss the defect; a command line must not carry it
-        code = [ln for ln in w.splitlines() if not ln.strip().startswith('#')]
-        self.assertFalse([ln for ln in code if 'continue-on-error' in ln])
+        code = [ln for ln in step if not ln.strip().startswith('#')]
+        self.assertFalse([ln for ln in code if 'continue-on-error' in ln],
+                         'the step that runs the h2h builder must not pass when the builder fails')
 
     def test_the_file_it_writes_is_kept_and_committed(self):
         w = workflow()

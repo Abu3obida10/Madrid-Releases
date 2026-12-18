@@ -166,10 +166,13 @@ class TheShippedPolicyHasNoBannedHost(unittest.TestCase):
         row = doc['matches'][0]
         self.assertEqual(out['unrestorable'], 1, 'the row was not counted as unrestorable')
         self.assertEqual(out['restored'], 0, 'a URL was built out of a placeholder')
-        self.assertEqual(row['source_url'], pg.NOT_PERMITTED_SOURCE,
-                         'the placeholder was replaced by a URL invented from a placeholder')
-        self.assertEqual(row.get('value_source_banned_host'), 'www.fotmob.com',
-                         'the evidence was deleted from a row it could not restore')
+        # Owner 2026-12-15 (parent): the placeholder is not published as a word either - a field whose whole value
+        # is the placeholder is deleted, and the row keeps only the fact that the URL is missing. The rule this pins
+        # is the one from 2026-12-13: no URL is ever invented out of a placeholder.
+        self.assertNotIn('source_url', row,
+                         'the placeholder was replaced by a URL invented from a placeholder, or published as a word')
+        for k in pg.BANNED_RESIDUE:
+            self.assertNotIn(k, row, 'a field recording a rule that no longer exists stayed on the row')
 
     def test_a_url_that_already_names_a_page_is_not_overwritten(self):
         doc = {'matches': [{'source_url': 'https://www.filgoal.com/matches/1',
@@ -184,5 +187,6 @@ class TheShippedPolicyHasNoBannedHost(unittest.TestCase):
         doc = {'matches': [{'source_url': pg.NOT_PERMITTED_SOURCE, 'value_source_banned_host': ''}]}
         out = pg.restore_banned_source_urls(doc)
         self.assertEqual(out['unrestorable'], 1)
-        self.assertEqual(doc['matches'][0]['source_url'], pg.NOT_PERMITTED_SOURCE,
-                         'a URL was invented for a row that recorded no host to rebuild from')
+        self.assertEqual(doc['matches'][0], {},
+                         'a URL was invented for a row that recorded no host to rebuild from, or the placeholder '
+                         'was published as a word')

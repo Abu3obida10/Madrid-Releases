@@ -292,6 +292,13 @@ jobs:
         # one that came back. This reads the published file: 0 today, and a marker that returns is red with the row
         # it sits on.
         scripts/guard_no_marker_for_a_rule_that_is_gone.py
+        # 2026-12-18 (parent 08:08 Cairo): `guard_callers.py` reported `scripts/check_deploy_bindings.py` as a guard
+        # that is neither run nor explained. It is called - `scripts/deploy_worker.sh:48`, on the payload about to be
+        # sent, before the PUT - but this lane never deploys, so it never ran here and the finding stayed open. The
+        # repo copy of the payload IS the multipart body (`worker/madrid-live.deployed`, the served bytes byte for
+        # byte), so the check runs here too and measures it: exit 0 today, `HUB=durable_object_namespace,
+        # LIVE=kv_namespace`. A payload committed without a binding turns this red before the deploy loop finds out.
+        scripts/check_deploy_bindings.py
         # 2026-12-14 (parent): `pipeline/channels_freq_feed.json` was schema v1 and 44 hours old, and a layer rebuilt
         # from it every cycle: the card printed a frequency the registry had already corrected. assert_fresh.py asks
         # whether a step wrote a file; this asks whether what is inside is still true. It runs bare on the manifest it

@@ -22,7 +22,9 @@ from stamp_fields import GENERATED_FIELD  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_READERS = os.path.join(ROOT, 'data', 'app_readers.json')
 SEARCH = ('', 'data', 'pipeline', 'match_details')
-SOURCES = ('updated_at', 'generated_at', 'generated', 'updated')
+# 2026-12-18 (parent 09:10 Cairo): a copy of the definition, short by four names. Imported: the file this picks a
+# stamp for can carry any of them, and a copy that knows four answers "this file has no stamp" for the rest.
+from stamp_fields import STAMP_FIELDS as SOURCES  # noqa: E402
 STAMP = re.compile(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$')
 
 

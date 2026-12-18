@@ -31,6 +31,7 @@ import json
 import os
 import re
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -49,7 +50,10 @@ SCREEN_LANES = {
     'refresh-match-scorers.yml': {'files': ['match_scorers.json'], 'interval_minutes': 120},
     'refresh-news-ticker.yml': {'files': ['live_news.json'], 'interval_minutes': 15},
 }
-STAMP_FIELDS = ('updated_at', 'generated_at_utc', 'generated_at', 'last_read_at', 'updated')
+# 2026-12-18 (parent 09:10 Cairo): this was a copy of the definition, and it disagreed with it: it carried
+# `generated_at_utc` (which the definition was missing and now has) and `last_read_at` (which is the read clock,
+# not a write stamp). Two questions, both answered from the one module.
+from stamp_fields import READ_CLOCK_FIELDS, STAMP_FIELDS, stamp_state  # noqa: E402
 DONE = ('success', 'failure', 'cancelled', 'timed_out', 'startup_failure', 'action_required', 'stale')
 
 
@@ -64,12 +68,16 @@ def _parse(value):
 
 
 def stamp_of(doc):
-    """(field, datetime) of the first readable stamp on a published file."""
-    for field in STAMP_FIELDS:
-        t = _parse(doc.get(field))
-        if t:
-            return field, t
-    return None, None
+    """(field, datetime) of the first readable stamp on a published file, and which question it answered.
+
+    The write stamp is asked first and the read clock second: a file that carries both moved when it was written, and
+    a file that carries only a read clock says when it was read. A file with neither is NOT MEASURED - it is not a
+    file stamped at the epoch.
+    """
+    state, field, value = stamp_state(doc)
+    if state == "not_measured":
+        return None, None
+    return field, _parse(value)
 
 
 def completed(runs, cancelled_is_expected=False):

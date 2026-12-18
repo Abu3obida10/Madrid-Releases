@@ -13,7 +13,18 @@ keeps its own copy of it is the defect this module exists to stop.
 # A write stamp: it moves on every write, so it says nothing about the body. A file that carries more than one of
 # these names carries the same instant in each - one write, one clock read - so a reader that takes the first one
 # present gets the same answer whichever name the file happens to use.
-STAMP_FIELDS = ("updated", "updated_at", "generated_at", "generated", "generated_utc", "refreshed_at", "cycle_at")
+# 2026-12-18 (parent 09:10 Cairo): `generated_at_utc` was missing and a published file carries it - measured on
+# the tree, 75 root JSON files: `match_satellite.json` carries `generated_at_utc` at its top level and nothing
+# else does. A copy in `lane_failure_guard.py` had it; the definition did not, so the copy was right about this
+# field and the definition was short.
+#
+# `last_read_at` was the other name that copy carried, and it does NOT belong here: it is the read clock, which
+# this module already defines (READ_CLOCK_FIELDS below) and which is deliberately not a write stamp - a cycle
+# that reads and finds nothing new moves it and nothing else. Adding it here would make "did the body change"
+# strip the one field that says the file was read. The copy mixed two questions; the answer is two lists, not
+# one longer one.
+STAMP_FIELDS = ("updated", "updated_at", "generated_at", "generated", "generated_utc", "generated_at_utc",
+                "refreshed_at", "cycle_at")
 
 # The pair this repo's writers move by default, and the second name a file may carry for the same instant.
 WRITE_STAMPS = ("updated", "updated_at")
@@ -64,6 +75,31 @@ READ_CLOCK_FIELDS = ("last_read_at", "last_read_utc", "read_at", "read_at_utc")
 # `last_read_at` = أقصى واحد فيهم (feed_stamp.stamp_from_rows). الأسماء مرتّبة بالأولوية.
 ROW_READ_FIELDS = ("fetched_at", "read_at_utc", "read_at")
 READ_CLOCK_FIELD = READ_CLOCK_FIELDS[0]
+
+NOT_MEASURED = "not_measured"
+
+
+def stamp_state(doc):
+    """("write_stamp" | "read_clock" | "not_measured", field, value) for a published document.
+
+    Owner 2026-12-18 (parent 09:10 Cairo): «كل ملف منشور فيه حقل ختم لازم الحارس يلاقيه. لو ملف مالوش ختم خالص، ده مش
+    «صفر»، ده not_measured.» A missing stamp is a fact to state, not a zero to compare against an age limit: a file
+    nothing stamped would otherwise read as "stamped at the epoch" - infinitely old, or with a careless caller,
+    infinitely fresh.
+
+    The two questions stay two: a write stamp answers "when was this written", a read clock answers "when was this
+    read", and the caller is told which one it got.
+    """
+    if not isinstance(doc, dict):
+        return NOT_MEASURED, "not a document", None
+    for field in STAMP_FIELDS:
+        if doc.get(field):
+            return "write_stamp", field, doc[field]
+    for field in READ_CLOCK_FIELDS:
+        if doc.get(field):
+            return "read_clock", field, doc[field]
+    return NOT_MEASURED, "carries none of %d write stamps and none of %d read clocks" % (
+        len(STAMP_FIELDS), len(READ_CLOCK_FIELDS)), None
 
 # Source facts, not write stamps, and the opposite of one: they move because the source said something new, so
 # stripping them from a body would hide a real change. Kept in their own definition so the two can never be merged

@@ -104,6 +104,18 @@ NOT_A_STAMP_DEFINITION = {
     ('scripts/live_lane_guard.py', 'REPORTED_ONLY'):
         'the fields inside live_ticks.json that describe the lane, printed for a human and used for nothing; '
         'the stamp vocabulary answers "did the body change", this answers "what did the lane say about itself"',
+    # 2026-12-18 (parent 09:10 Cairo): three more lists that answer a different question and are not copies of the
+    # definition. Each names instants, which is why the shape scan finds it, and importing STAMP_FIELDS into any of
+    # them would answer a different question with the same list.
+    ('scripts/build_match_center.py', 'STATUS_AGE_FIELDS'):
+        'the three read clocks a row can say its status came from - the question is which read a row is describing, '
+        'not when the file was written; the definition answers the second question only',
+    ('scripts/merge_predicted_lineups.py', 'NEVER_FROM_A_PREDICTION'):
+        'the fields that belong to a sheet a source stated and may never be taken from a prediction - they are '
+        'instants because a sheet states when it was first seen, and the list is about provenance, not about writes',
+    ('tests/test_the_registry_is_written_through_save_feed.py', 'STAMP_NAMES'):
+        'the names a test looks for in the registry writer to prove the writer stamps the file it writes; it is the '
+        'expectation of one test, not a definition any reader imports',
     ('scripts/check_served_matches_committed.py', 'WINDOW_FIELDS'):
         'the two fields that declare the period a document covers; window_of/window_mismatch compare the served '
         'and committed windows, which is a claim about which days the file describes, not when it was written',

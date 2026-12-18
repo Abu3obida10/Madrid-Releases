@@ -714,6 +714,13 @@ def apply_channels(rec, ch):
         # match date: an invented round number is worse than no round at all. A row whose round nobody can point at
         # is drawn with no round header and says why in `round_ar_absent`.
         rec['round_ar'] = ch.get('round_ar')
+        # 2026-12-18 (parent 16:42 Cairo): the round and the word for where it came from are one write. Measured on
+        # the served centre (903 rows, 14:33:00Z): round_ar empty on 495 and round_source on 0 rows, so a row that
+        # has no round and a row whose round was dropped look identical in the file - the split the owner asked for
+        # ("correctly empty" against "a defect") could not be made at all. A fill that names the file it read is a
+        # row a reader can check; a fill that leaves it blank is the same silence as a removal.
+        if rec.get('round_ar'):
+            rec['round_source'] = ch.get('round_source') or 'match_channels.json'
     if not rec.get('canon'):
         rec['canon'] = canon_for(rec.get('kickoff_utc'), ch.get('canon'))
     listed = channel_display(ch)
@@ -7813,8 +7820,12 @@ def settle_round(rec, page=None):
         # away the witness a fill had just written; round_witnessed then read no read_at_utc and the cell removed the
         # round in the same cycle. Measured on origin/main 68eb9033: 23 rows carry round_ar_previous and a round_note
         # saying the page states this one, with round_ar null and round_ar_provenance absent on all 23.
-        rec['round_ar_provenance'] = prov or rec.get('round_ar_provenance') or {
-            'source': 'unrecorded', 'source_label': 'match_center.json', 'witness': 'none'}
+        # A round whose fill named its file is not 'unrecorded': the default only stands for a round nothing can
+        # point at (parent 2026-12-18 16:42 Cairo).
+        _src = rec.get('round_source')
+        rec['round_ar_provenance'] = prov or rec.get('round_ar_provenance') or (
+            {'source': _src, 'source_label': _src, 'witness': 'none'} if _src else
+            {'source': 'unrecorded', 'source_label': 'match_center.json', 'witness': 'none'})
         rec.pop('round_ar_absent', None)
         return 'named'
     rec.pop('round_ar_provenance', None)
@@ -9691,6 +9702,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['competition_ar'] = competition_display.display_ar(ch.get('competition'))
         rec['competition_full_ar'] = ch.get('competition_full_ar')
         rec['round_ar'] = ch.get('round_ar')
+        # 2026-12-18 (parent 16:42 Cairo): the round and the word for where it came from are one write. Measured on
+        # the served centre (903 rows, 14:33:00Z): round_ar empty on 495 and round_source on 0 rows, so a row that
+        # has no round and a row whose round was dropped look identical in the file - the split the owner asked for
+        # ("correctly empty" against "a defect") could not be made at all. A fill that names the file it read is a
+        # row a reader can check; a fill that leaves it blank is the same silence as a removal.
+        if rec.get('round_ar'):
+            rec['round_source'] = ch.get('round_source') or 'match_channels.json'
         rec['canon'] = canon_for(ch.get('kickoff_utc'), ch.get('canon'))
         listed = channel_display(ch)
         rec['channel_ar'] = registry_channel_name(listed)

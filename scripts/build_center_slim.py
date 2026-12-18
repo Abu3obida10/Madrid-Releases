@@ -47,7 +47,7 @@ CARD_FIELDS = (
     'score_verified', 'score_note_ar', 'home_ar', 'away_ar', 'team_name_provenance', 'minute',
     'home_team_id', 'away_team_id', 'score_home', 'score_away', 'scorers', 'competition_ar',
     'channel_ar', 'channel_alt', 'channel_others', 'channel_state', 'channel_app', 'commentator_ar',
-    'stadium_ar', 'referee_ar', 'round_ar', 'goals_state',
+    'stadium_ar', 'referee_ar', 'round_ar', 'round_source', 'goals_state',
 )
 # 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
 # __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
@@ -107,6 +107,9 @@ def _row(m):
         'stadium_ar': m.get('stadium_ar'),
         'referee_ar': m.get('referee_ar'),
         'round_ar': m.get('round_ar'),
+        # 2026-12-18 (parent 16:42 Cairo): the card field list carries the round; without the word for where it
+        # came from, an empty round on this file cannot be told from a round that was dropped.
+        'round_source': m.get('round_source'),
         # 2026-12-16 (parent 11:03 Cairo): three finished rows shipped with a score above zero and no goal list, and
         # the slim row carried no field that says why - `goals_state` was on the full row and the projection dropped
         # it, so an empty list and a list nobody read looked the same on the screen. Copied as the centre states it;

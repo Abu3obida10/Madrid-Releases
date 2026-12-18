@@ -92,3 +92,45 @@ class TheRetrySavesEveryWriteNotOnlyTheListedOnes(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheCommitIsFollowedByThePush(unittest.TestCase):
+    """2026-12-18 (parent 02:11 EET): the check and the commit stood in the push step twice, with the restore wedged
+    between them. The second check runs straight after a successful commit, `git diff --cached` is empty by
+    definition once the commit has consumed the index, so every run printed "no change", exited 0 and never reached
+    the push. The build was fine, the commit was made on the runner and died with it, the step reported success, and
+    news.json stayed at 2026-12-15T11:52:26Z for 60 hours while health/news_status.json said ok:true with a fresh
+    last_success_utc. These read the shell and ask the two questions that would have caught it.
+    """
+
+    def step(self):
+        return push_step()
+
+    def test_nothing_exits_between_the_commit_and_the_push(self):
+        body = self.step()
+        commit = body.index('git commit -qm "news: home-screen ticker refresh')
+        push = body.index('bash scripts/push.sh')
+        between = body[commit:push]
+        self.assertNotIn('exit 0', between,
+                         'an exit between the commit and the push throws the commit away and reports success')
+        self.assertNotIn('no change', between,
+                         'the commit already emptied the index; a second "no change" here can only be a false one')
+
+    def test_the_commit_is_reachable_at_all(self):
+        body = self.step()
+        first_check = body.index('if git diff --cached --quiet; then echo "no change"')
+        commit = body.index('git commit -qm "news: home-screen ticker refresh')
+        self.assertLess(first_check, commit, 'the emptiness check comes before the commit it guards')
+
+    def test_the_restore_runs_before_the_commit(self):
+        body = self.step()
+        restore = body.index('restore_what_this_lane_does_not_build.py')
+        commit = body.index('git commit -qm "news: home-screen ticker refresh')
+        self.assertLess(restore, commit,
+                        'a file this lane does not build is put back before the commit, not after it')
+
+    def test_the_step_pushes_after_committing(self):
+        body = self.step()
+        self.assertIn('git commit -qm "news: home-screen ticker refresh', body)
+        self.assertGreater(body.index('bash scripts/push.sh'),
+                           body.index('git commit -qm "news: home-screen ticker refresh'))

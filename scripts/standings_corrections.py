@@ -144,7 +144,7 @@ def _same(a, b):
     return json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
 
 
-def _fresh_read(old, new):
+def _fresh_read(old, new, generated=None):
     """The candidate was read from this competition's own source after the published read."""
     source = new.get('source_url') or ''
     url = urlsplit(source)
@@ -160,7 +160,12 @@ def _fresh_read(old, new):
     # was read after the read the published rows carry, and that read is from this run.
     if not old_at or not new_at or new_at <= old_at:
         return False
-    stamp = _instant(new.get('generated_utc')) or dt.datetime.utcnow()
+    # Owner 2026-12-18 (parent 14:17 EET): `generated_utc` lives on the DOCUMENT, not on the competition, so this
+    # read None and fell back to `utcnow()`. The window was then measured from wall-clock time instead of from the
+    # build, and a rename detected within three hours of the read stopped being detected three hours later - which is
+    # why tests.test_standings_declarations_are_generated.RenamedRows went red on main and why the source returning
+    # ZED as «أ» was refused as a lost row instead of declared as a rename.
+    stamp = _instant(generated) or _instant(new.get('generated_utc')) or dt.datetime.utcnow()
     age = (stamp.replace(tzinfo=None) - new_at.replace(tzinfo=None)).total_seconds()
     return -300 <= age <= 3 * 3600
 
@@ -180,7 +185,7 @@ def renamed_rows(before, after):
         old = (before.get('competitions') or {}).get(key)
         if not isinstance(old, dict) or not isinstance(new, dict):
             continue
-        if not _fresh_read(old, new):
+        if not _fresh_read(old, new, (after or {}).get('generated_utc')):
             continue
         old_tables = dict(_tables(old))
         for prefix, table in _tables(new):

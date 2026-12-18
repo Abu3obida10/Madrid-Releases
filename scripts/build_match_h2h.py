@@ -40,6 +40,7 @@ in build_match_h2h_ar.py. Usage: build_match_h2h.py [--write] [--days N] [--limi
 import json
 import feed_stamp
 import publish_guard  # a scrubbed reference keeps the marker that names its host
+import strip_banned_residue  # 2026-12-18 (parent 07:52): the marker of a rule that is gone comes off the rows here too
 import name_the_s365_id  # one place names the 365 match number, so the writers cannot disagree
 import os
 import re
@@ -488,6 +489,117 @@ def file_counts(fixtures, unkeyed, run):
     }
 
 
+SOURCE_URL_NAMED = 'named'
+SOURCE_URL_ABSENT = 'absent_no_page_named'
+SOURCE_URL_CLEARED = 'placeholder_cleared'
+
+
+def say_what_the_source_url_is(fixtures):
+    """Each entry says which of the three its `source_url` is, derived from the value at the write.
+
+    Owner 2026-12-18 (parent 07:52 Cairo): 67 of the 462 served rows carried `source_url: ""` and nothing on the
+    file said whether that means "no page was named" or "a page was removed by a rule" - and those are not the same
+    fact, so a reader could not tell the two apart. `source_url_state` is written from the bytes being written:
+    `named` (a page), `absent_no_page_named` (the source named no page for this fixture).
+
+    A value that is the placeholder is the old ban's word for a URL that was lost at the source, and the policy that
+    used the word is gone (`publish_guard.BANNED_HOSTS == ()`), so publishing it would say "forbidden" about a field
+    that is merely missing. It is cleared to the same absent the other rows carry, and the counter says how many were
+    cleared, so the fact is moved rather than dropped.
+    """
+    counts = {SOURCE_URL_NAMED: 0, SOURCE_URL_ABSENT: 0, SOURCE_URL_CLEARED: 0}
+    for v in fixtures:
+        if not isinstance(v, dict):
+            continue
+        url = str(v.get('source_url') or '').strip()
+        if url == publish_guard.NOT_PERMITTED_SOURCE:
+            v['source_url'] = ''
+            v['source_url_state'] = SOURCE_URL_ABSENT
+            counts[SOURCE_URL_CLEARED] += 1
+            counts[SOURCE_URL_ABSENT] += 1
+        elif url.startswith('http'):
+            v['source_url_state'] = SOURCE_URL_NAMED
+            counts[SOURCE_URL_NAMED] += 1
+        else:
+            v['source_url_state'] = SOURCE_URL_ABSENT
+            counts[SOURCE_URL_ABSENT] += 1
+    return counts
+
+
+def clear_every_marker(doc):
+    """Take the residue keys off every row, including the rows that name a page.
+
+    `strip_banned_residue.strip` leaves them where a page is named - on the centre the owner asked for those to stay,
+    because the URL is the value and the residue is a note about a removal. This file's owner asked for the opposite
+    on 2026-12-18 (07:52 Cairo): a row that carries a marker while `publish_guard.BANNED_HOSTS` is empty is red, page
+    or no page, because the marker describes a decision that was cancelled. Two files, two decisions - so the
+    difference is written here rather than by changing the strip every other builder shares.
+    """
+    out = {'rows': 0, 'fields': 0}
+
+    def walk(node):
+        if isinstance(node, dict):
+            present = [k for k in publish_guard.BANNED_RESIDUE if k in node]
+            if present:
+                for key in present:
+                    node.pop(key, None)
+                out['rows'] += 1
+                out['fields'] += len(present)
+            for value in list(node.values()):
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(doc)
+    return out
+
+
+def ready_to_publish(doc):
+    """The last pass before a write: the residue of the gone policy off the rows, and the source_url said plainly.
+
+    Owner 2026-12-18 (parent 07:52 Cairo): `match_h2h.json` was the only published document whose builder never
+    called `strip_banned_residue.strip` - the centre (`build_match_center.py:12652`), the detail shards
+    (`build_match_details.py:742`) and the stats file (`build_match_stats.py:2844`) all do - so a marker arriving on
+    a page file would have ridden along on the row and been published. Measured on the served file at
+    2026-12-18T05:39:17Z: 0 of 462 rows carried one, which is the state the strip keeps, not a reason to leave the
+    wiring out: the 226 rows that carried two of these markers at 2026-12-17T08:51Z left because the rows were
+    rebuilt with real URLs, not because anything here removed them.
+    """
+    residue = strip_banned_residue.strip(doc)
+    print('banned residue: %d row(s) reading %s had %d field(s) removed, %d row(s) naming a page left alone, %d left'
+          % (residue['rows'], publish_guard.NOT_PERMITTED_SOURCE, residue['fields'], residue['untouched'],
+             residue['left']))
+    cleared = clear_every_marker(doc)
+    print('markers cleared: %d field(s) off %d row(s) that named a page and kept the note (owner 2026-12-18: a marker '
+          'on a file whose BANNED_HOSTS is empty is red)' % (cleared['fields'], cleared['rows']))
+    counts = say_what_the_source_url_is(doc.get('fixtures') or [])
+    print('source_url: %d named, %d absent (no page named), %d placeholder(s) cleared to absent'
+          % (counts[SOURCE_URL_NAMED], counts[SOURCE_URL_ABSENT], counts[SOURCE_URL_CLEARED]))
+    if not isinstance(doc.get('counts'), dict):
+        doc['counts'] = {}
+    doc['counts']['source_url'] = counts
+    doc['counts']['banned_residue'] = {'rows': residue['rows'] + cleared['rows'],
+                                       'fields': residue['fields'] + cleared['fields'],
+                                       'placeholder_left': residue['left']}
+    return residue, counts
+
+
+def save(doc, stamp=True):
+    """The one place this file is written, so no write path can skip the pass that makes it publishable.
+
+    Owner 2026-12-18 (parent): the file had three writers (the normal build, `--recount` and `--names-only`) and each
+    one dumped the document itself - which is how a rule reaches two of them and not the third. `stamp=False` is the
+    names-only path: a name decision is not a read, and stamping `generated_utc` there would make stale meetings
+    look fresh.
+    """
+    ready_to_publish(doc)
+    if stamp:
+        feed_stamp.stamp_generated(doc)
+    with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+
+
 # Owner 2026-12-09 (parent): one job, one deadline. Two stages share this run's 1200 seconds - the resolver and the
 # h2h backfill - and each takes the smaller of its own cap and the time left before that deadline, so neither can
 # outlive the job and leave its file half-written. With no deadline set (a local run, a test) the cap stands alone.
@@ -568,8 +680,9 @@ def main():
         # fresh. The pass says when it ran in its own field instead.
         doc['names_applied_at'] = doc['updated_at']
         if '--write' in sys.argv:
-            with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
-                json.dump(doc, f, ensure_ascii=False, indent=1)
+            # a name decision is not a read: `generated_utc` is what the app measures this file's age by, and
+            # stamping one here would make stale meetings look fresh
+            save(doc, stamp=False)
             print('named %s (%d row(s), %d renamed, %d corrected, %d age-marked)'
                   % (OUT, report['rows'], report['renamed'], report['corrected'], report['age_marked']))
         print(json.dumps(report, ensure_ascii=False))
@@ -581,12 +694,10 @@ def main():
                                     old.get('run') or old)
         doc['note'] = NOTE
         doc['updated_at'] = now()
-        # the app measures this file's age by generated_utc; this writer does not go through save_feed, so it calls
-        # the one function that writes that field rather than spelling the line again (2026-12-13)
-        feed_stamp.stamp_generated(doc)
         if '--write' in sys.argv:
-            with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
-                json.dump(doc, f, ensure_ascii=False, indent=1)
+            # the app measures this file's age by generated_utc, and `save` calls the one function that writes that
+            # field rather than spelling the line again (2026-12-13)
+            save(doc)
             print('recounted %s (%d fixtures, %d rows)'
                   % (OUT, doc['counts']['fixtures'], doc['counts']['rows']))
         print(json.dumps(doc['counts'], ensure_ascii=False))
@@ -916,9 +1027,7 @@ def main():
         # have no 365 read of their own today. The stamp names any row that does carry one and skips the rest,
         # so a number arriving later is named without a second place to edit.
         name_the_s365_id.stamp(fixtures)
-        feed_stamp.stamp_generated(doc)
-        with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
-            json.dump(doc, f, ensure_ascii=False, indent=1)
+        save(doc)
         print('wrote %s (%d fixtures)' % (OUT, len(fixtures)))
 
 

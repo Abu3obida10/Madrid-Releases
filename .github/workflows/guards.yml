@@ -286,6 +286,12 @@ jobs:
         # when the newest one is older than the limit, so a file nobody refreshes turns red instead of staying green.
         scripts/lineup_alias_evidence_guard.py
         scripts/publish_guard.py
+        # 2026-12-18 (parent 07:52 Cairo): «صف فيه أي من value_source_banned_* / banned_domain /
+        # not_permitted_source و BANNED_HOSTS == () → أحمر.» `match_h2h.json` carried 452 of these markers at
+        # 2026-12-17T08:51Z and its builder never called `strip_banned_residue.strip`, so nothing would have removed
+        # one that came back. This reads the published file: 0 today, and a marker that returns is red with the row
+        # it sits on.
+        scripts/guard_no_marker_for_a_rule_that_is_gone.py
         # 2026-12-14 (parent): `pipeline/channels_freq_feed.json` was schema v1 and 44 hours old, and a layer rebuilt
         # from it every cycle: the card printed a frequency the registry had already corrected. assert_fresh.py asks
         # whether a step wrote a file; this asks whether what is inside is still true. It runs bare on the manifest it

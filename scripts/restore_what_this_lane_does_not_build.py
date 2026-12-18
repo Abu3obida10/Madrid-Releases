@@ -42,13 +42,50 @@ def run_git(args):
     return proc.returncode, proc.stdout
 
 
+def unquote(name):
+    """git's C-quoted path back to the name on disk.
+
+    2026-12-18 (parent 04:13 EET, after run 1351): `--name-only` quotes a path that is not plain ASCII -
+    `"match_details/2026_11_29_13_30_ys_10235_n_\330\247\331\212....json"` - and that quoted string went straight
+    back into `git restore`, which answered `error: pathspec '...' did not match any file(s) known to git` and
+    exited 1. The put-back then failed on every cycle that had one Arabic-named file staged, the tree stayed dirty,
+    and the lane stopped. The name is decoded here instead of changing git's invocation, so a runner that stands in
+    for git sees exactly the command it always saw.
+    """
+    if len(name) < 2 or not (name.startswith('"') and name.endswith('"')):
+        return name
+    body = name[1:-1]
+    out = bytearray()
+    i = 0
+    simple = {'a': 7, 'b': 8, 't': 9, 'n': 10, 'v': 11, 'f': 12, 'r': 13, '"': 34, '\\': 92}
+    while i < len(body):
+        ch = body[i]
+        if ch != '\\':
+            out.extend(ch.encode('utf-8'))
+            i += 1
+            continue
+        nxt = body[i + 1] if i + 1 < len(body) else ''
+        if nxt in simple:
+            out.append(simple[nxt])
+            i += 2
+            continue
+        digits = body[i + 1:i + 4]
+        if len(digits) == 3 and all(d in '01234567' for d in digits):
+            out.append(int(digits, 8))
+            i += 4
+            continue
+        out.extend(nxt.encode('utf-8'))
+        i += 2
+    return out.decode('utf-8', 'surrogateescape')
+
+
 def staged_paths(runner=None):
     """Every path staged for the next commit, in git's own order."""
     runner = runner or run_git
     rc, out = runner(['diff', '--cached', '--name-only'])
     if rc != 0:
         return None
-    return [line.strip() for line in out.splitlines() if line.strip()]
+    return [unquote(line.strip()) for line in out.splitlines() if line.strip()]
 
 
 def dirty_paths(runner=None):
@@ -68,7 +105,7 @@ def dirty_paths(runner=None):
         rest = line[3:]
         if ' -> ' in rest:  # a rename states both sides; the new path is the one on disk
             rest = rest.split(' -> ', 1)[1]
-        rest = rest.strip().strip('"')
+        rest = unquote(rest.strip())
         if rest:
             paths.append(rest)
     return paths

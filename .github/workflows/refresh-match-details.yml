@@ -86,10 +86,21 @@ jobs:
       # Owner 2026-12-18 (parent 03:16 Cairo): the record of a failed run is written by the next run, from GitHub's
       # own answer - not by the failing run, whose push is what broke. Same guard as the centre lane.
       - name: Write the record of a failed run, if there is one
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/guard_a_failed_run_is_recorded.py --root .
+        run: |
+          # Owner 2026-12-18 (parent 08:23 Cairo): «لو الكتابة فشلت، الخطوة تطبع السطر في اللوج وتعيد محاولة واحدة،
+          # وبعدها تفشل الرن (الفشل الحقيقي مش بيتوه).» `continue-on-error: true` meant the one case that matters -
+          # a record that could not be written - was the one case with no trace. One retry, the reason in the log
+          # either way, and the step's own exit code is the run's. `--report-recorded-as-success` is what makes that
+          # safe: the guard exits 1 when it WROTE a record (its report signal, kept for guards.yml), and 3 when it
+          # could not read the run list at all - only the second is a failure of this step.
+          set -uo pipefail
+          if python3 scripts/guard_a_failed_run_is_recorded.py --root . --report-recorded-as-success; then
+            exit 0
+          fi
+          echo "::warning::the record of a failed run did not write on the first attempt - retrying once"
+          python3 scripts/guard_a_failed_run_is_recorded.py --root . --report-recorded-as-success
       # Owner 2026-12-17 22:11 EET (parent): this workflow took whatever python ubuntu-latest ships - 3.12 - and never
       # said so. The same build command completed to the end on a clean clone on 3.10 and wrote match_h2h.json (462
       # matches) while this lane failed on 3.12, so the version is pinned to the one the build was proved on rather

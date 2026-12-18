@@ -209,13 +209,23 @@ jobs:
       # Owner 2026-12-18 (parent 03:16 Cairo): a run that failed has to leave a record in the repo, and the record
       # cannot depend on that run's own push - the push is what broke on #3728. The next run of this lane asks
       # GitHub which of its runs failed, writes the run id, the sha, the failed step and the error lines GitHub
-      # stored for it, and pushes that. `|| true` because a lane whose previous run is red still has to build: the
-      # number is printed, and guards.yml carries the same guard as a report.
+      # stored for it, and pushes that. guards.yml carries the same guard as a report.
       - name: Write the record of a failed run, if there is one
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/guard_a_failed_run_is_recorded.py --root .
+        run: |
+          # Owner 2026-12-18 (parent 08:23 Cairo): «لو الكتابة فشلت، الخطوة تطبع السطر في اللوج وتعيد محاولة واحدة،
+          # وبعدها تفشل الرن (الفشل الحقيقي مش بيتوه).» `continue-on-error: true` meant the one case that matters -
+          # a record that could not be written - was the one case with no trace. One retry, the reason in the log
+          # either way, and the step's own exit code is the run's. `--report-recorded-as-success` is what makes that
+          # safe: the guard exits 1 when it WROTE a record (its report signal, kept for guards.yml), and 3 when it
+          # could not read the run list at all - only the second is a failure of this step.
+          set -uo pipefail
+          if python3 scripts/guard_a_failed_run_is_recorded.py --root . --report-recorded-as-success; then
+            exit 0
+          fi
+          echo "::warning::the record of a failed run did not write on the first attempt - retrying once"
+          python3 scripts/guard_a_failed_run_is_recorded.py --root . --report-recorded-as-success
       # 2026-12-08 (parent 06:36Z): tests.test_center_status_vocabulary MOVED out of this step; it is not dropped.
       # It asserts over the served match_center.json row by row, so one bad row already in the committed file
       # killed the run here - before quarantine_centre_rows.py (:94) could name its reason - and the publish never

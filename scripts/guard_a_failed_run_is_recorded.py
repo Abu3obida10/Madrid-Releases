@@ -10,9 +10,17 @@ cannot describe a broken push.
 So the record is written from the outside: the run list, the failed job, the failed step and the `::error::` lines
 GitHub already stores as check-run annotations. No log permission, no artifact download, nothing to read by hand.
 
-Exit 1 when it found a failed run it had to record, so the report lane carries the number.
+Exit 1 when it found a failed run it had to record, so the report lane carries the number. Exit 3 when it could not
+read the run list for ANY of its workflows: a guard that measured nothing is not a guard that found nothing.
+
+`--report-recorded-as-success` makes "I wrote a record" exit 0 and leaves every real failure non-zero, for the lanes
+that run this as a step rather than as a report. Owner 2026-12-18 (parent 08:23 Cairo): «لو الكتابة فشلت، الخطوة تطبع
+السطر في اللوج وتعيد محاولة واحدة، وبعدها تفشل الرن (الفشل الحقيقي مش بيتوه).» With exit 1 meaning "recorded", a step
+that fails the run on it would go red because a previous run failed - so the step passes the flag and only a guard that
+could not do its job turns the run red.
 
 Usage: guard_a_failed_run_is_recorded.py [--root DIR] [--workflow FILE ...] [--limit N] [--json]
+                                          [--report-recorded-as-success]
 """
 import argparse
 import json
@@ -121,16 +129,20 @@ def main(argv=None):
     ap.add_argument('--workflow', action='append', default=None)
     ap.add_argument('--limit', type=int, default=8)
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--report-recorded-as-success', action='store_true',
+                    help='exit 0 when a record was written, so a step fails only when the guard could not do its job')
     a = ap.parse_args(argv)
     workflows = a.workflow or list(WORKFLOWS)
     known = recorded_run(a.root)
     written = []
+    unreadable = []
     newest = None
     for wf in workflows:
         try:
             runs = failed_runs(wf, a.limit)
         except Exception as e:  # noqa: BLE001 - an unreadable run list is reported, not raised
             print('::warning::could not read the run list for %s (%r)' % (wf, e))
+            unreadable.append(wf)
             continue
         for run in runs:
             rid = str(run.get('id'))
@@ -150,9 +162,14 @@ def main(argv=None):
         write_latest(a.root, newest['id'])
     if a.json:
         print(json.dumps({'written': written, 'record': os.path.join(a.root, RECORD)}, ensure_ascii=False))
+    if len(unreadable) == len(workflows):
+        # nothing was measured, so "every failed run has a record" would be a claim this run cannot make
+        print('::error::could not read the run list for any of %s - the record step measured nothing'
+              % ', '.join(workflows))
+        return 3
     if written:
         print('::error::%d failed run(s) had no record; written now into %s' % (len(written), RECORD))
-        return 1
+        return 0 if a.report_recorded_as_success else 1
     print('every failed run of %s has a record (%s)' % (', '.join(workflows), known or 'none recorded yet'))
     return 0
 

@@ -3313,8 +3313,12 @@ def diagnostic_paths(doc, on_disk=None):
                     rec = None
                 pair = ((str(rec.get('competition') or ''), str(rec.get('spelling') or ''))
                         if isinstance(rec, dict) else None)
-                # the record still stands in the published file: what moved is its own description of the fold
-                counted = pair not in standing
+                # the record still stands in the published file: what moved is its own description of the fold.
+                # With no prior record at all there is no basis for a comparison - the published file predates the
+                # record, which is what a four-hour-old file looks like - and no basis is `unknown`, not a loss.
+                # A guard that refuses the first write after a stall is a lock, not a guard: it stops the lane from
+                # recovering from the very outage it is measuring (owner 2026-12-18, parent 15:45 EET).
+                counted = bool(standing) and pair not in standing
             if counted:
                 out.add(prefix)
     walk(doc)

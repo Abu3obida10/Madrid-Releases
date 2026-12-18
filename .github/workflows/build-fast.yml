@@ -1142,13 +1142,18 @@ jobs:
         # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
         # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
         # its own timeout instead of the whole run's.
-        timeout-minutes: 10
+        # 2026-12-18 22:30 EET (parent): the home step now draws three more classes, and a frame
+        # class costs about four minutes on this runner (26-33 measured 4:04-4:07 each). Ten minutes
+        # covered one class; twenty covers four.
+        timeout-minutes: 20
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*HomeLayoutSwitchTest*' \
+            --tests '*HomeFrameTest*' \
+            --tests '*HomeSurfaceFramesTest*' \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -1349,7 +1354,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: home-frames
-          path: src/launcher/build/screenshots/home-layout-*.png
+          # 2026-12-18 22:30 EET (parent): the home step now also draws the weather card with a
+          # reading (home-weather-*) and the two dp-width probes (home-surface-*). The glob named
+          # only home-layout-*, so the three new families would have been in frames-all and
+          # nowhere else. The whole home family, or the artifact is missing what it is named for.
+          path: src/launcher/build/screenshots/home-*.png
           if-no-files-found: warn
           overwrite: true
 

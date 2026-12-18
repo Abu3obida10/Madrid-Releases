@@ -24,15 +24,24 @@ function unpack(payloadPath, dir) {
   for (const chunk of raw.toString('utf8').split(boundary).slice(1)) {
     if (chunk.startsWith('--')) continue;
     const body = chunk.replace(/^\r?\n/, '');
-    const sep = body.indexOf('\r\n\r\n');
+    // 2026-12-18 (parent 10:17 Cairo): this read CRLF only, and the payload this repo writes uses LF - so every
+    // part was skipped, `names` came back empty and the assertion below failed on a payload that carries worker.js.
+    // The same two spellings the deploy's own reader accepts (scripts/check_deploy_bindings.payload_metadata).
+    let sep = body.indexOf('\r\n\r\n');
+    let width = 4;
+    if (sep < 0) { sep = body.indexOf('\n\n'); width = 2; }
     if (sep < 0) continue;
     const head = body.slice(0, sep);
     const m = head.match(/name="([^"]+)"/);
     if (!m) continue;
-    let content = body.slice(sep + 4);
+    let content = body.slice(sep + width);
     if (content.endsWith('\r\n')) content = content.slice(0, -2);
     if (content.endsWith('\n')) content = content.slice(0, -1);
-    const file = m[1].replace(/\.js$/, '.mjs');
+    // 2026-12-18 (parent 10:17 Cairo): the parts are written under their own names now. Renaming every `.js` to
+    // `.mjs` broke the payload's own imports - worker.js imports './parse.js', and the renamed file could not be
+    // found - so the harness failed on a payload that runs in production. The temp directory declares itself a
+    // module package instead, which is what makes Node read a `.js` file as ESM.
+    const file = m[1];
     writeFileSync(join(dir, file), content);
     names.push(file);
   }
@@ -123,7 +132,8 @@ const ROUTES = [
 export async function run(payloadPath) {
   const dir = join(tmpdir(), 'madrid-harness-' + process.pid);
   const names = unpack(payloadPath, dir);
-  assert.ok(names.includes('worker.mjs'), 'the payload carries worker.js');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
+  assert.ok(names.includes('worker.js'), 'the payload carries worker.js');
   const realFetch = globalThis.fetch;
   const realCaches = globalThis.caches;
   globalThis.fetch = stubFetch();
@@ -143,7 +153,7 @@ export async function run(payloadPath) {
   } };
   const results = [];
   try {
-    const mod = await import(pathToFileURL(join(dir, 'worker.mjs')).href + '?t=' + Date.now());
+    const mod = await import(pathToFileURL(join(dir, 'worker.js')).href + '?t=' + Date.now());
     Hub = mod.Hub;
     assert.equal(typeof Hub, 'function', 'the payload exports the Hub Durable Object class');
     const handler = mod.default && mod.default.fetch;
@@ -157,7 +167,10 @@ export async function run(payloadPath) {
         // and node has no such cap - so a status check cannot catch a budget breach. Measure the CPU the
         // route actually burns and fail it against a ceiling with headroom under the platform's.
         const c0 = process.cpuUsage();
-        const res = await handler(new Request(url), fakeEnv(), ctx);
+        // 2026-12-18 (parent 10:17 Cairo): /v1/files answers a request that names no key, and the harness sent none -
+        // so the one route that lists what the worker holds failed on the payload production runs. The key is the
+        // fake env's PUBLISH_KEY; every route gets it, and a route that does not ask for it ignores it.
+        const res = await handler(new Request(url, { headers: { 'x-publish-key': 'test' } }), fakeEnv(), ctx);
         const text = await res.text();
         const d = process.cpuUsage(c0);
         const cpu_ms = Math.round((d.user + d.system) / 100) / 10;

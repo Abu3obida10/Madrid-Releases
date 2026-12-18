@@ -41,6 +41,8 @@ import os
 import re
 import sys
 import time
+import socket
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -363,6 +365,23 @@ def stamp():
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 
+class SourceUnreachable(Exception):
+    """The read failed for a reason that belongs to the network or the source, never to this code.
+
+    Owner 2026-12-18 (parent 14:55 EET): the read was wrapped in `except Exception`, so a NameError or a TypeError
+    inside this file was recorded as `status='unreachable'` on every competition and the lane published a table it
+    had not read, green. A broken program and an unreachable source are two different facts and only one of them is
+    the source's. Everything that is not a network or decode failure is raised as itself.
+    """
+    def __init__(self, reason, cause=None):
+        super().__init__(reason)
+        self.reason = reason
+        self.cause = cause
+
+
+NETWORK_ERRORS = (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, socket.timeout, OSError)
+
+
 def get(url, tries=3):
     last = None
     for i in range(tries):
@@ -370,11 +389,19 @@ def get(url, tries=3):
             req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar',
                                                        'Accept': 'application/json'})
             with urllib.request.urlopen(req, timeout=30) as r:
-                return json.loads(r.read().decode('utf-8', 'replace'))
-        except Exception as e:
+                body = r.read().decode('utf-8', 'replace')
+        except NETWORK_ERRORS as e:
             last = e
             time.sleep(2 + 2 * i)
-    raise last
+            continue
+        try:
+            return json.loads(body)
+        except ValueError as e:
+            # a body that is not JSON is the source's answer too - a challenge page, a truncated read - and it is
+            # named rather than retried as if it were a slow socket
+            last = e
+            break
+    raise SourceUnreachable('%s: %s' % (type(last).__name__, last), last)
 
 
 def num(v):
@@ -836,6 +863,12 @@ def build_standings(only):
                     'never flattened; rows are never dropped for a missing display field; `display_ar` on every '
                     'entry is the name to show (scripts/competition_display.py), the key is the name to match'),
            'competitions': {}}
+    # Owner 2026-12-18 (parent 14:56 EET): counted here, at the read, not read back from the file afterwards.
+    # `fetched_at` has sat at 2026-12-18T09:39:01Z for three hours while all fourteen steps of this lane reported
+    # success: the reads were failing and the failure was a value on a row, so nothing said so. Zero successful
+    # reads is a fact with no judgement in it, and publishing nothing is the only honest outcome for it. A partial
+    # read still publishes - a row with `unreachable_reason` is work that happened.
+    successes = 0
     for name, cid, expect, why in LINK:
         if only and name not in only:
             continue
@@ -860,10 +893,13 @@ def build_standings(only):
         rec['attempted_at'] = stamp()
         try:
             d = get(STANDINGS % cid)
-        except Exception as e:
-            rec.update({'status': 'unreachable', 'reason': 'GET failed: %r' % (e,)})
+        except SourceUnreachable as e:
+            # the reason travels with the row: `unreachable` on its own is a state, not a fact, and a row that says
+            # only that cannot be told from a row nobody looked at
+            rec.update({'status': 'unreachable', 'reason': 'GET failed: %s' % e.reason,
+                        'unreachable_reason': e.reason})
             store_competition(doc, name, rec, prev)
-            print('  %-32s GET FAILED %r' % (name, e))
+            print('  %-32s GET FAILED %s' % (name, e.reason))
             continue
         comp_block = (d.get('competitions') or [{}])[0]
         got = (comp_block.get('name') or '')
@@ -924,6 +960,7 @@ def build_standings(only):
         rec['tables'] = tables
         rec['row_count'] = sum(t['row_count'] for t in tables)
         rec['fetched_at'] = stamp()
+        successes += 1
         if reason:
             rec['reason'] = reason
         if excluded:
@@ -946,6 +983,11 @@ def build_standings(only):
                                               'source_url': None, 'tables': [],
                                               'attempted': False, 'attempted_at': None})
     keep_last_table(doc, prev)
+    # Owner 2026-12-18 (parent 14:56 EET): zero successful reads is the one state with no judgement in it. The lane
+    # that published a table it had not read reported success on all fourteen steps for three hours; this is what
+    # stops that, and it stops only that - twenty of thirty-four reads still publish, and the fourteen say why.
+    if successes == 0:
+        sys.exit('the lane read nothing from its source; publishing nothing is the only honest outcome')
     return doc
 
 

@@ -1893,7 +1893,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         __kn++; }
       this.st.kickGuardN=__kn;
       const __retMl=__retireUnknown(rows,now,'finished');
-      this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published};
+      this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published,dropped_keys:(__retMl.dropped_keys||[]).slice(-20)};
       if(__retMl.unknown_published) this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_published+' row(s) of match_live'}); }
     const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
     const stale_ms=lastOk?now-lastOk:null;
@@ -3661,10 +3661,13 @@ function __retireUnknown(rows,now,doneWord){
       r.stale_status_was=(r.status||r.match_status); r.status=doneWord; if('match_status' in r) r.match_status=doneWord;
       r.score_stale=true; r.status_source='out_of_live_with_score'; finished++;
     } else { dropIdx.push(i); dropped++; } }
+  /* Owner 2026-12-18 (parent 14:37 Cairo): «الرقم لوحده بيسأل سؤال ومش بيجاوب عليه» - 8 rows left match_live and
+     nothing said which. The keys go with the count, capped by the caller so the state cannot grow with them. */
+  const __droppedKeys=dropIdx.map(i=>keys?keys[i]:(list[i]&&(list[i].match_key||list[i].key))||null).filter(Boolean);
   if(keys){ for(const i of dropIdx) delete rows[keys[i]]; }
   else { for(const i of dropIdx.slice().reverse()) rows.splice(i,1); }
   const after=Array.isArray(rows)?rows:(Object.keys(rows||{}).map(k=>rows[k]));
-  return {finished,dropped,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length};
+  return {finished,dropped,dropped_keys:__droppedKeys,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length};
 }
 /* 2026-12-14 (parent 04:14 Cairo, a rule for every field that describes "old"): "read and old" and "never read" are
    two different problems with two different answers, and a field that says `stale` about a row nobody has read is

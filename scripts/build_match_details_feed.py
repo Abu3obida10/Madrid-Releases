@@ -4388,6 +4388,27 @@ def real_photo(url):
     return None if PLACEHOLDER_PHOTO.search(u) else u
 
 
+def carry_the_goals_the_published_document_holds(doc, prev_doc):
+    """Keep the goal list the published document carries when this cycle read no event for the fixture.
+
+    Owner 2026-12-18 (parent 02:15): a row with a score and a list that do not agree, with no marker, is a counter
+    that fails - and the other half of that rule is that a cycle which read nothing is not evidence that nothing
+    happened. Measured on refresh-match-details run 50194326062: the row 2026-12-17|20:00 published 3 goals, this
+    build produced 0 because live_ticks.json had fallen 217 -> 39 rows, and the content guard refused the push with
+    3 undeclared removals. Returns the rows it carried, or None when the published document has none.
+    """
+    rows = (prev_doc or {}).get('goals')
+    if not isinstance(rows, list) or not rows:
+        return None
+    doc['goals_carried'] = {
+        'from': 'the published document for this fixture',
+        'written_at': (prev_doc or {}).get('written_at'),
+        'rows': len(rows),
+        'rule': 'a cycle that read no goal event for this fixture keeps the list the published document carries; an '
+                'empty read is not a match without goals'}
+    return rows
+
+
 def goals_block(events, scorers, match_key=None):
     out = []
     witness = goals_page_witness(match_key)
@@ -4545,8 +4566,15 @@ def goals_merge(goals):
 
 
 def goals_side_count(goals):
-    return (sum(1 for g in (goals or []) if g.get('team') == 'home'),
-            sum(1 for g in (goals or []) if g.get('team') == 'away'))
+    """The count a score is compared against: a goal the page marks cancelled is on the screen and not in the score.
+
+    2026-12-18 (parent 02:15): the 83' goal in 2026-12-17|20:00 is `disallowed` and stays on the row - it is a thing
+    somebody saw - so counting it against a 1-1 score made a correct list look like a contradiction and dropped it.
+    Only the types that put a goal on the board count.
+    """
+    scoring = [g for g in (goals or []) if str(g.get('type') or 'goal') in GOAL_TYPES]
+    return (sum(1 for g in scoring if g.get('team') == 'home'),
+            sum(1 for g in scoring if g.get('team') == 'away'))
 
 
 def goals_wanted(score):
@@ -11083,6 +11111,17 @@ def main():
         gb, merged_rows = goals_merge(gb)
         kept, goals_absent_reason = goals_reconcile(
             gb, (_live_row.get('score') if _live_goals else None) or rec.get('score'))
+        if not kept:
+            # Owner 2026-12-18 (parent 02:15): a row with a score and a list that do not agree, with no marker, is a
+            # counter that fails. The other half of the same rule is that a cycle which read no goal event at all is
+            # not evidence that the goals did not happen. Measured on refresh-match-details run 50194326062: the row
+            # 2026-12-17|20:00 published 3 goals, this build produced 0 because live_ticks.json had fallen 217 -> 39
+            # rows, and the content guard refused the push - 3 removals with no declaration. The list the published
+            # document carries is kept, marked with where it came from, and the fixture is read again next cycle.
+            _prev_goals = carry_the_goals_the_published_document_holds(doc, published_doc(rec.get('match_key')))
+            if _prev_goals:
+                kept = _prev_goals
+                goals_absent_reason = None
         goals_corrected = bool(goals_absent_reason)
         if kept:
             doc['goals'] = kept

@@ -87,10 +87,15 @@ jobs:
       # trees (cd14a78 and cd9f44b) both come out as 699 - the guard passed both and the
       # owner could not tell which build he was on.
       #
-      # code = max(floor, highest_handed + 1, 545 + run number)
+      # code = max(floor, highest_handed + 1)
       #
-      # The `highest_handed + 1` term is the one that matters when someone forgets the
-      # floor: the next build still cannot repeat a number the owner already has.
+      # 2026-12-18 23:56 EET (parent): the run-number term is gone. `545 + run number` made the
+      # versionCode a function of how many runs this repository had started, not of what the owner
+      # holds: run 50371547931 asked for 700 and published 702, and this run asked for 703 and
+      # published 705. A number that moves with every attempt - including every failed one - is a
+      # number nobody can promise him. The two terms that remain are about him: the floor is raised
+      # by hand when a build is held back, and `highest_handed + 1` is the build he actually has.
+      # The floor stays as the fallback for a `highest-handed.txt` that is empty or wrong.
       - name: the versionCode for this run
         id: code
         run: |
@@ -98,11 +103,9 @@ jobs:
           if [ -z "$handed" ]; then handed=0; fi
           floor=$(tr -dc '0-9' < ci/.ci/version-floor.txt 2>/dev/null || true)
           if [ -z "$floor" ]; then floor=0; fi
-          base=$((545 + GITHUB_RUN_NUMBER))
           code=$((handed + 1))
           if [ "$floor" -gt "$code" ]; then code=$floor; fi
-          if [ "$base" -gt "$code" ]; then code=$base; fi
-          echo "highest handed=$handed floor=$floor base=$base -> versionCode $code"
+          echo "highest handed=$handed floor=$floor -> versionCode $code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "ARDA_VERSION_CODE=$code" >> "$GITHUB_ENV"
 

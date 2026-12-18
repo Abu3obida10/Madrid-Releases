@@ -209,7 +209,8 @@ def renamed_rows(before, after):
                         leaves.append({'path': path, 'moved_to': sibling, 'old_value': value, 'new_value': None,
                                        'why': 'the read clock is stamped on the row after the table is built'})
                     elif sibling not in current:
-                        refused.append(path)
+                        refused.append({'path': path, 'old_value': value, 'new_value': None,
+                                        'why': 'nothing carries this leaf under the new spelling'})
                     elif field == 'name_ar':
                         leaves.append({'path': path, 'moved_to': sibling,
                                        'old_value': value, 'new_value': current[sibling],
@@ -222,13 +223,14 @@ def renamed_rows(before, after):
                         leaves.append({'path': path, 'moved_to': sibling,
                                        'old_value': value, 'new_value': current[sibling]})
                     else:
-                        refused.append(path)
-                if not leaves or refused:
+                        refused.append({'path': path, 'old_value': value, 'new_value': current[sibling],
+                                        'why': 'the value under the new spelling is not the value that left'})
+                if not leaves:
                     continue
                 out.append({'kind': 'renamed', 'competition': key, 'table': prefix,
                             'source_competitor_id': str(ident),
                             'old_name': was.get('name_ar'), 'new_name': row.get('name_ar'),
                             'source': new.get('source_url'), 'read_at': new.get('fetched_at'),
-                            'leaves': leaves,
+                            'leaves': leaves, 'unaccounted': refused,
                             'reason': 'the source renamed this team; the row kept its competitor id and its values'})
     return out

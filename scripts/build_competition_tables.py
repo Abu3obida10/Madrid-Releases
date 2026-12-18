@@ -3859,6 +3859,14 @@ def write(path, doc, guard=True):
             accounted = [leaf for leaf in wanted if leaf in _drops['undeclared']]
             for rec in generated:
                 print('declared: ' + json.dumps(rec, ensure_ascii=False, sort_keys=True))
+                if rec.get('unaccounted'):
+                    print('renamed but not fully accounted: %s %s -> %s id=%s, %d leaf/leaves: %s'
+                          % (rec.get('competition'), rec.get('old_name'), rec.get('new_name'),
+                             rec.get('source_competitor_id'), len(rec['unaccounted']),
+                             '; '.join('%s %s -> %s' % (leaf['path'].rsplit('/', 1)[-1],
+                                                        json.dumps(leaf['old_value'], ensure_ascii=False)[:40],
+                                                        json.dumps(leaf['new_value'], ensure_ascii=False)[:40])
+                                       for leaf in rec['unaccounted'][:5])))
             keep = set(accounted)
             _drops['undeclared'] = [leaf for leaf in _drops['undeclared'] if leaf not in keep]
             form_before, form_after, missing_forms = standings_form_losses(on_disk, doc, _drops['entries'])

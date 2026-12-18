@@ -40,9 +40,14 @@ class RenamedRows(unittest.TestCase):
         self.assertEqual('L', moved['old_value'])
         self.assertEqual('L', moved['new_value'])
 
-    def test_a_changed_value_under_the_new_name_is_not_a_rename(self):
-        self.assertEqual([], S.renamed_rows(doc('باريس أف.سي.'),
-                                            doc('باريس إف سي', at=NEW_AT, points=27)))
+    def test_a_changed_value_under_the_new_name_is_named_and_never_accounted(self):
+        records = S.renamed_rows(doc('باريس أف.سي.'), doc('باريس إف سي', at=NEW_AT, points=27))
+        self.assertEqual(1, len(records))
+        refused = {leaf['path'] for leaf in records[0]['unaccounted']}
+        self.assertIn('competitions/%s/tables/#0/rows/name_ar=باريس أف.سي./points' % COMP, refused)
+        accounted = {leaf['path'] for leaf in records[0]['leaves']}
+        self.assertFalse(refused & accounted)
+        self.assertIn('competitions/%s/tables/#0/rows/name_ar=باريس أف.سي./form/#0' % COMP, accounted)
 
     def test_a_read_that_is_not_newer_declares_nothing(self):
         self.assertEqual([], S.renamed_rows(doc('باريس أف.سي.'), doc('باريس إف سي', at=OLD_AT)))

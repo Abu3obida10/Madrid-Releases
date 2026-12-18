@@ -2,15 +2,33 @@
  "allowed": [
   {
    "ceiling": null,
-   "measured": "window-scoped: the fixture has started",
-   "path": "data/quarantine.json",
+   "kind": "named",
+   "measured": "named: every row that left has a name",
+   "path": "scripts/guard_the_served_file_is_the_one_in_the_repo.py",
    "rows": [
-    "match_key=2026-12-17|17:30|ys:2529|ys:150414"
+    "\"\"\"min(60, max(10, 2 x cadence)) - the cap and the floor are what keep it honest.\"\"\"",
+    "help='the floor of the line; the line is max(floor, 2 x cadence), capped at 60')",
+    "print('verdict %s · %d file(s) · line = max(%d, 2 x cadence), capped at %d'",
+    "return min(MAX_LINE_MINUTES, max(max_minutes, round(2 * cadence, 1))), 'max(10, 2 x %.1f), capped at 60' % cadence",
+    "threshold = min(60, max(10, 2 x cadence))"
    ],
-   "why": "every key this file lost names a fixture that has already kicked off, so it left the window rather than being dropped"
+   "why": "every row that left is named in this log and in health/content_guard_allowed.json, so the loss is a fact a reader can act on rather than a number"
+  },
+  {
+   "ceiling": null,
+   "kind": "named",
+   "measured": "named: every row that left has a name",
+   "path": "tests/test_every_served_file_is_the_one_in_the_repo.py",
+   "rows": [
+    "`min(60, max(10, 2 x cadence))`, the cadence is the median gap between the file's own last writes in `origin/main`,",
+    "def test_the_line_is_twice_the_cadence_and_never_below_ten(self):",
+    "self.assertEqual(G.line_for(6.9)[0], 13.8)",
+    "self.assertEqual(r['line_minutes'], 13.8)"
+   ],
+   "why": "every row that left is named in this log and in health/content_guard_allowed.json, so the loss is a fact a reader can act on rather than a number"
   }
  ],
  "rekeyed": [],
- "run_at": "2026-12-17T21:25:32Z",
+ "run_at": "2026-12-18T13:19:30Z",
  "schema": "content-guard-allowed/1"
 }

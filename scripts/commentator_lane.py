@@ -11,6 +11,27 @@ overwrites a higher one. The name a replacement displaced stays visible as `comm
 Lanes, highest first. A page read outranks a value that arrived with no lane at all (`carried`),
 which is what a pair or row built before this rule carries.
 """
+import re
+
+# 2026-12-18 (parent 15:16 Cairo): a name field carries a name and nothing else. `🎤 حفيظ دراجي` reached
+# `commentator_ar` on the published centre and the card drew the microphone beside the slot; measured the same
+# hour, one row in 880 carried a symbol in the name, none in match_channels.json, and the ysscores page for the
+# same fixture prints it bare - so the symbol is decoration a source or a stored listing kept, not part of any
+# name. It also broke matching: `🎤 حفيظ دراجي` != `حفيظ دراجي`, so the row counted as "not the same name" and
+# fell back to the schedule's spelling. Letters and spaces, plus the three marks a name can need.
+_NAME_KEEP = re.compile(r"[^\w\s.'\-]", re.UNICODE)
+
+
+def clean_name(value):
+    """The name in `value`, with everything that is not part of a name taken out.
+
+    Emoji, symbols, brackets and the marks a site puts beside a name all go. Nothing is invented: a value that
+    is only decoration comes back empty, and the caller then writes nothing rather than a made-up name.
+    """
+    s = _NAME_KEEP.sub('', value or '')
+    return re.sub(r'\s+', ' ', s).strip()
+
+
 PAIR_LANE_RANK = {
     'name_correction': 5,
     'tvguide': 3,
@@ -38,7 +59,11 @@ def set_commentator(obj, value, lane, field='commentator', source_key='commentat
     channel moves to another pair, a name read for the old channel is not a name for the new one, so
     the row's commentator follows its channel. The displaced name is still kept as the previous one.
     """
-    value = (value or '').strip()
+    # 2026-12-18 (parent 15:16 Cairo): every lane writes through here, so the name is cleaned in one place
+    # instead of in each parser - the strip at the parser only covered a fresh read and let the stored listing's
+    # decorated value through. A value that is only symbols cleans to '' and writes nothing: the row keeps its
+    # state and no name is invented.
+    value = clean_name(value)
     if not value:
         return False
     cur = (obj.get(field) or '').strip()

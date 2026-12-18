@@ -69,6 +69,33 @@ class TheLineFollowsTheCadence(unittest.TestCase):
         self.assertIn('has stopped', stopped['reason'])
         self.assertIn('writes missed', stopped['reason'])
 
+    def test_a_line_that_was_never_measured_is_not_a_red_line(self):
+        # Owner 2026-12-18 (parent 16:17 Cairo): «`not_measured` مش أحمر، ومش أخضر — حالة تالتة.» At 14:16Z the
+        # commits API answered 0/60, every cadence came back empty, the line fell to the ten-minute floor, and three
+        # files that were fine went red. A guard that manufactures a red teaches people to skip the red.
+        now = dt.datetime(2026, 12, 18, 14, 16, tzinfo=dt.timezone.utc)
+        served = {'generated_utc': '2026-12-18T13:51:00Z'}      # 25 minutes old
+        row = G.measure_one('news.json', served, served, None, now=now)
+        self.assertEqual(row['verdict'], 'not_measured', 'no cadence and no memory of one is not evidence of lateness')
+        self.assertIn('its line is unknown', row['reason'])
+
+    def test_past_the_cap_is_red_without_any_cadence(self):
+        now = dt.datetime(2026, 12, 18, 14, 16, tzinfo=dt.timezone.utc)
+        served = {'generated_utc': '2026-12-18T12:59:00Z'}      # 77 minutes old
+        row = G.measure_one('news.json', served, served, None, now=now)
+        self.assertEqual(row['verdict'], 'red', 'the sixty-minute cap needs no cadence')
+        self.assertIn('no cadence can excuse', row['reason'])
+
+    def test_the_last_measured_cadence_is_used_when_the_writes_cannot_be_read(self):
+        now = dt.datetime(2026, 12, 18, 14, 16, tzinfo=dt.timezone.utc)
+        served = {'generated_utc': '2026-12-18T13:25:00Z'}      # 51 minutes old, line 45.2 at cadence 18.1
+        row = G.measure_one('news.json', served, served, None, now=now, cadence_fallback=18.1)
+        self.assertEqual(row['cadence_minutes'], 18.1)
+        self.assertEqual(row['line_minutes'], 45.2)
+        self.assertEqual(row['verdict'], 'red')
+        self.assertIn('an earlier run', row['cadence_source'])
+        self.assertIn('writes missed', row['reason'], 'the reason still counts the writes, from the remembered cadence')
+
     def test_a_cached_raw_copy_does_not_make_the_served_file_red(self):
         # Owner 2026-12-18 (parent 15:22 Cairo): raw served match_events.json at 13:17:12Z while the blob at main
         # and the worker both carried 13:20:45Z. The blob wins, and the row says it was read from the blob.

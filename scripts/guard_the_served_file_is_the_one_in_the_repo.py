@@ -185,13 +185,20 @@ def live_count_of(name, doc):
 
 
 def measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINUTES, now=None,
-                slowed_before=False):
+                slowed_before=False, cadence_fallback=None):
     """One row: the stamps, the cadence, the line, the age, the live count and the verdict."""
     now = now or dt.datetime.now(dt.timezone.utc)
     row = {'file': name, 'raw_stamp': None, 'worker_stamp': None, 'field': None,
            'diff_minutes': None, 'cadence_minutes': None, 'line_minutes': max_minutes, 'line_basis': None,
            'age_minutes': None, 'cadence_slowed': False, 'verdict': 'not_measured', 'reason': None}
     cadence, gaps = cadence_of(write_times(times))
+    if cadence is None and cadence_fallback:
+        # Owner 2026-12-18 (parent 16:17 Cairo): «خزّن آخر cadence مقيس واستعمله لما القراية تفشل.» The commits API
+        # answered 0/60 at 14:16Z and every file fell to the ten-minute floor, so four files went red while three of
+        # them were fine. The last measurement this guard made is a better line than a floor that was never that
+        # file's line.
+        cadence = float(cadence_fallback)
+        row['cadence_source'] = 'an earlier run: the writes could not be read this time'
     row['cadence_minutes'] = cadence
     row['line_minutes'], row['line_basis'] = line_for(cadence, max_minutes)
     slowed, m_old, m_new = slowed_down(gaps)
@@ -230,6 +237,24 @@ def measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINU
             row['slowdown_check'] = 'slowdown: two cycles in a row'
         else:
             row['slowdown_check'] = 'clean'
+    if cadence is None:
+        # no cadence now and none remembered: the line is unknown, and a line that was never measured is not a
+        # reason to colour a file red. The cap is the one bound that does not need the cadence - past 60 minutes the
+        # file is late whatever its own rhythm is - so that is the only judgement made here. Owner 2026-12-18
+        # (parent 16:17 Cairo): «`not_measured` مش أحمر، ومش أخضر — حالة تالتة.»
+        cap = MAX_LINE_MINUTES
+        if (row['diff_minutes'] is not None and row['diff_minutes'] > cap) or \
+                (row['age_minutes'] is not None and row['age_minutes'] > cap):
+            row['verdict'] = 'red'
+            row['reason'] = ('the file is past %d minutes (age %.1f, repo-to-served %.1f), and no cadence can excuse '
+                             'that' % (cap, row['age_minutes'] or 0.0, row['diff_minutes'] or 0.0))
+        else:
+            row['verdict'] = 'not_measured'
+            row['reason'] = ('its line is unknown: the writes could not be read and no earlier measurement is stored. '
+                             'It is %.1f minutes old and %.1f minutes from the repo copy, both inside the %d-minute cap, '
+                             'so nothing here says it is late'
+                             % (row['age_minutes'] or 0.0, row['diff_minutes'] or 0.0, cap))
+        return row
     if row['diff_minutes'] > row['line_minutes']:
         row['verdict'] = 'red'
         row['reason'] = ('the served copy is %.1f minutes from the repo copy, past its line of %.1f'
@@ -293,18 +318,24 @@ def measure(files, max_minutes=MIN_LINE_MINUTES, raw_base=RAW_BASE, worker_base=
                          'reason': 'the read failed: repo=%s served=%s' % (raw_err, worker_err)})
             continue
         before = bool((previous or {}).get(name, {}).get('cadence_slowed'))
-        row = measure_one(name, raw_doc, worker_doc, times, max_minutes, slowed_before=before)
+        fallback = ((previous or {}).get(name) or {}).get('cadence_minutes')
+        row = measure_one(name, raw_doc, worker_doc, times, max_minutes, slowed_before=before,
+                          cadence_fallback=fallback)
         row.setdefault('repo_read', 'raw')
         if row.get('diff_minutes'):
             # the two stamps already disagree: before calling it red, read the commit's own blob
             try:
-                blob_row = measure_one(name, _get_blob(name), worker_doc, times, max_minutes, slowed_before=before)
+                blob_row = measure_one(name, _get_blob(name), worker_doc, times, max_minutes, slowed_before=before,
+                                       cadence_fallback=fallback)
                 row, note = prefer_the_blob(row, blob_row)
                 row['blob_check'] = note
             except Exception as e:  # noqa: BLE001 - an unread blob is not a failed measurement, it is a note
                 row['blob_check'] = 'the blob at main could not be read (%s)' % str(e)[:60]
         if commits_err:
-            row['cadence_note'] = 'the writes could not be read (%s), so the floor applies' % commits_err[:60]
+            row['cadence_note'] = ('the writes could not be read (%s); the line is %s'
+                                   % (commits_err[:60],
+                                      'the one an earlier run measured' if fallback else 'unknown, so only the cap '
+                                      'is judged'))
         rows.append(row)
     return rows
 
@@ -335,7 +366,12 @@ def main(argv=None):
         try:
             with open(a.state, encoding='utf-8') as fh:
                 previous = (json.load(fh) or {}).get('rows') or {}
-            if not previous:
+            if not isinstance(previous, dict) or any(not isinstance(v, dict) for v in previous.values()):
+                # a state file from an older shape is not evidence about this cycle: treat it as the first one rather
+                # than crashing the guard on a file the guard itself wrote yesterday
+                previous = {}
+                state_note = 'state in an older shape: counting this as the first cycle'
+            if not previous and not state_note:
                 state_note = 'state empty: counting this as the first cycle'
         except Exception:  # noqa: BLE001 - no previous run is not an error, it means one cycle is all we know
             # 2026-12-18 (parent 13:16 Cairo): an absent cache is not evidence of a previous cycle. Missing state

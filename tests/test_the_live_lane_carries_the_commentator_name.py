@@ -64,5 +64,27 @@ class TheLiveLaneCarriesTheCommentatorName(unittest.TestCase):
         self.assertEqual(L.apply_the_commentator_names_the_fill_file_carries(_live(), empty), 0)
 
 
+
+
+class TheFileSaysWhenItWasLastRead(unittest.TestCase):
+    """A quiet morning must not make a live file look dead.
+
+    Owner 2026-12-18 (parent 09:27 EET): the served `match_live.json` read `generated_utc` and `last_read_utc`
+    23:01:16Z at 07:27Z - ten hours old - while the lane had read its source every five minutes and published the
+    same bytes, because `save_feed` moves the marker only when the content changes. `read_at` is the second clock:
+    `last_read_at` says the lane looked, the marker says the rows moved.
+    """
+
+    def test_save_feed_is_given_the_read_clock(self):
+        path = os.path.join(ROOT, 'scripts', 'live_from_lane.py')
+        with open(path, encoding='utf-8') as fh:
+            body = '\n'.join(ln for ln in fh.read().splitlines() if not ln.strip().startswith('#'))
+        call = [ln for ln in body.splitlines() if 'save_feed(p, live' in ln]
+        self.assertTrue(call, 'the match_live write is not found')
+        self.assertIn('read_at=now', ' '.join(call),
+                      'the write does not carry the read clock, so a quiet cycle publishes the same bytes and the '
+                      'file ages without anything being wrong')
+
+
 if __name__ == '__main__':
     unittest.main()

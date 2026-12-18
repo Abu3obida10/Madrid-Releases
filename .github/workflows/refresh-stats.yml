@@ -215,7 +215,14 @@ jobs:
             ls -1 *.json | grep -v '^manifest.json$' | sort | python3 -c "import json,sys; json.dump([l.strip() for l in sys.stdin if l.strip()], open('manifest.json','w'), indent=1)"
             # Owner 2026-12-13 (parent): the guard records the files the worker does not serve, and the record is
             # published with the cycle so the skip is a fact on disk and not a line in a log nobody keeps.
-            git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/file_manifest_skipped.json data/score_corrections.json health/write_attempts match_events momentum 2>/dev/null || git add match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json manifest.json data/score_corrections.json health/write_attempts
+            # 2026-12-18 (parent 09:25 EET): match_satellite_verified.json is off both adds on this line. The channels
+            # lane builds it and this lane only had a copy on disk, so a commit made on a base older than the channels
+            # lane's publish staged a stale version: run 50242458086 (07:17:47Z) died rebasing with 'CONFLICT
+            # (content): Merge conflict in match_satellite_verified.json' and match_channels.json stood at 01:30:35Z.
+            # The restore below puts it back from HEAD; naming it in the map is what makes the other lanes stop.
+            # The builder's name is deliberately not written here: test_workflow_build_once reads this block as text
+            # and a script named inside the retry loop counts as a rebuild, comment or not.
+            git add match_stats.json state.json match_events.json match_cards.json manifest.json data/file_manifest_skipped.json data/score_corrections.json health/write_attempts match_events momentum 2>/dev/null || git add match_stats.json state.json match_events.json match_cards.json manifest.json data/score_corrections.json health/write_attempts
             # 2026-12-15 (parent 15:42 Cairo): this lane staged match_satellite_verified.json, which the channels
             # lane builds, and run 49552459676 was refused by the content guard for it: 389 rows in and out, one
             # row missing, because the commit was built on a base older than the row another lane had published.

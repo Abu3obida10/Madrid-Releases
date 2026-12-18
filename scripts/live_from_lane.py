@@ -2576,7 +2576,13 @@ def main():
     _names = apply_the_commentator_names_the_fill_file_carries(live, a.root)
     if _names:
         print('commentator names from the fill file: %d row(s) took the name' % _names)
-    ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
+    # 2026-12-18 (parent 09:27 EET): the served file read `generated_utc`/`last_read_utc` 23:01:16Z at 07:27Z - ten
+    # hours old on a morning with no fixture in play - because this lane read its source every cycle and published
+    # the same bytes: `save_feed` moves the marker only when the content changes, and a quiet morning changes
+    # nothing. `read_at` is the field that separates the two facts: `last_read_at` says the lane looked, the marker
+    # says the rows moved. Without it a cycle that found nothing and a lane that died publish identical bytes, and a
+    # file the app shows as live cannot be told from a dead one.
+    ch, stamp = save_feed(p, live, content=lane_guard.strip_reads, read_at=now)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served
     # header is stamped here, at the one place both publish paths reach, so a document that came from a repo copy

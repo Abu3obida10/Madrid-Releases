@@ -1,5 +1,7 @@
 import json,re,html,os,hashlib,subprocess,time,sys,datetime
-STATE='/downloads/pipeline/feed/channel_reads.json'
+# Owner 2026-12-18 (parent 14:58 Cairo): the lane runs on a runner, where /downloads does not exist - the state
+# directory is the caller's, so the read this lane pays for is the read the feed is built from.
+STATE=os.environ.get('CHANNEL_READS_STATE') or '/downloads/pipeline/feed/channel_reads.json'
 MC='/tmp/feed/match_center.json'
 def now(): return datetime.datetime.now(datetime.timezone.utc)
 def pk(s): return datetime.datetime.fromisoformat(s.replace('Z','+00:00'))

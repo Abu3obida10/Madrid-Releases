@@ -270,6 +270,44 @@ jobs:
               echo "input from the published state: $f ($src)"
             fi
           done
+          # Owner 2026-12-18 (parent 14:58 Cairo): the two readers existed and NOTHING ran them - `rg read_channels|
+          # transponder_read .github/workflows` returned zero, so seven of the ten sources the feed lists were never
+          # read and the feed said "not announced yet" about channels the centre already carries (14 on the feed
+          # against 22 on the centre). They run here, before the build, on the state the runner can write.
+          export CHANNEL_READS_STATE="${RUNNER_TEMP}/channel_reads.json"
+          export TRANSPONDER_READS_STATE="${RUNNER_TEMP}/transponder_reads.json"
+          [ -f pipeline/channels_lane/state/channel_reads.json ] && cp -f pipeline/channels_lane/state/channel_reads.json "$CHANNEL_READS_STATE" || true
+          [ -f pipeline/channels_lane/state/transponder_reads.json ] && cp -f pipeline/channels_lane/state/transponder_reads.json "$TRANSPONDER_READS_STATE" || true
+          # a slow page is a recorded failure, never a hung run
+          timeout 240 python3 pipeline/channels_lane/code/read_channels.py || echo "read_channels exited $? - recorded below, the build still runs"
+          timeout 240 python3 pipeline/channels_lane/code/transponder_read.py || echo "transponder_read exited $? - recorded below, the build still runs"
+          # Owner 2026-12-18 (parent 14:58 Cairo): «صفر قراية ناجحة = الرن يفشل». A lane that publishes a feed built
+          # from no read at all is a feed saying "no channels" while knowing nothing.
+          python3 - "$CHANNEL_READS_STATE" "$TRANSPONDER_READS_STATE" <<'PYEOF'
+          import datetime, json, os, sys
+          now = datetime.datetime.now(datetime.timezone.utc)
+          fresh, seen = 0, 0
+          for path in sys.argv[1:]:
+              try:
+                  doc = json.load(open(path, encoding='utf-8'))
+              except (OSError, ValueError):
+                  continue
+              for row in (doc.values() if isinstance(doc, dict) else []):
+                  if not isinstance(row, dict):
+                      continue
+                  seen += 1
+                  stamp = row.get('read_at_utc') or ''
+                  try:
+                      at = datetime.datetime.fromisoformat(str(stamp).replace('Z', '+00:00'))
+                  except ValueError:
+                      continue
+                  if (now - at).total_seconds() < 3600:
+                      fresh += 1
+          print('channel readers: %d row(s) in the state, %d read in the last hour' % (seen, fresh))
+          if fresh == 0:
+              print('::error::no channel source was read in this run - the feed would be built from nothing')
+              sys.exit(1)
+          PYEOF
           if ! python3 pipeline/channels_lane/code/build_upcoming.py; then
             echo "::error::build_upcoming.py failed; the layer would read a feed this run did not build"
             exit 1

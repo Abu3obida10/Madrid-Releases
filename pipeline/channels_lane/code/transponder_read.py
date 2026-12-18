@@ -10,7 +10,7 @@ Writes /downloads/pipeline/feed/transponder_reads.json with the stamp of the las
 """
 import json, os, re, subprocess, sys, datetime, urllib.request
 
-STATE = '/downloads/pipeline/feed/transponder_reads.json'
+STATE = os.environ.get('TRANSPONDER_READS_STATE') or '/downloads/pipeline/feed/transponder_reads.json'
 KOF = '/tmp/feed/kof_transponders.json'
 POS = ['16.0E','13.0E','36.0E','0.8W','42.0E','19.2E','26.0E','7.0W','8.0W','52.5E','21.6E','30.0W','39.0E','5.0W']
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'

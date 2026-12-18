@@ -172,6 +172,7 @@ NATURAL_IDENTITY = ('date', 'cairo_time', 'kickoff_utc', 'home_ar', 'away_ar', '
 # comparison counts rows per key instead of asking whether the key exists. A key that loses one of its two rows
 # still fails; a key whose second row changes a field that is not part of the key passes.
 IDENTITY_BY_FILE = {
+    'match_live.json': ('match_key',),
     'pipeline/kingofsat_channels.json': ('channel', 'satellite', 'position', 'frequency_mhz'),
 }
 
@@ -190,6 +191,8 @@ def row_identity(row, index, path=None):
         parts = ['%s=%s' % (f, row[f]) for f in fields if row.get(f) not in (None, '')]
         if len(parts) == len(fields):
             return '|'.join(parts)
+        if path == 'match_live.json':
+            return 'row#%d (missing required match_key)' % index
     for field in IDENTITY:
         if row.get(field):
             return '%s=%s' % (field, row[field])

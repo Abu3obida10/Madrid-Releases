@@ -67,14 +67,21 @@ def load_rows(root):
 
 
 def _tick_keys(root):
-    """The match keys live_ticks.json carries, or an empty set when it is absent or unreadable."""
+    """The match keys live_ticks.json carries, or None when the file is absent or cannot be read.
+
+    Owner 2026-12-18 (parent 08:38 Cairo): this returned an empty set for both, and main() only filtered when the set
+    was non-empty - so "no ticks" read as "do not filter" and a `match_live.json` row was written with its own word
+    (`finished`) into a file whose every other line carries the tick's (`FT`). Two vocabularies in one file is the
+    thing the 2026-12-17 23:20 comment says this file must not have. `None` is a different answer from `set()`: a
+    file with no ticks carries no status to record, and an unreadable file is a fact to print.
+    """
     p = os.path.join(root, 'live_ticks.json')
     if not os.path.exists(p):
-        return set()
+        return None
     try:
         doc = json.load(open(p, encoding='utf8'))
     except (OSError, ValueError):
-        return set()
+        return None
     m = doc.get('matches')
     if isinstance(m, dict):
         return set(str(k) for k in m)
@@ -161,8 +168,11 @@ def main(argv):
     # tick carries. Recording a match_live row the tick does not carry put a second vocabulary in the same file
     # (`finished`, `not_started` beside `FT`, `LIVE`), and a reader comparing the two would be comparing words.
     tick_keys = _tick_keys(a.root)
-    if tick_keys:
-        live = dict((k, r) for k, r in live.items() if k in tick_keys)
+    if tick_keys is None:
+        print('live history: no readable live_ticks.json - a line whose status no tick agrees with is the defect this '
+              'file was fixed for, so nothing is recorded this cycle')
+        return 0
+    live = dict((k, r) for k, r in live.items() if k in tick_keys)
     live = list(live.values())
     if not live:
         print('live history: 0 row(s) in play - nothing to record')

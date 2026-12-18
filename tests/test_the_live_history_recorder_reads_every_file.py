@@ -62,6 +62,31 @@ def test_a_cycle_with_nothing_in_play_writes_no_file():
     assert lines(root) == [], 'a file was written with nothing in play'
 
 
+def test_a_row_the_tick_does_not_carry_is_not_written():
+    """Owner 2026-12-18 (parent 08:38 Cairo): one file, one vocabulary.
+
+    The tick is the live source; a `match_live.json` row the tick does not carry would arrive with its own word
+    (`finished`, `not_started`) beside the tick's (`FT`, `LIVE`), and a reader comparing the two compares words. The
+    filter used to run only when the ticks set was non-empty, so "no ticks" read as "do not filter".
+    """
+    root = a_root([{'match_key': '2026-12-16|20:00|ys:1|ys:2', 'status': 'finished'}],
+                  {KEY: {'match_key': KEY, 'status': 'FT', 'minute': 90}})
+    assert R.main(['--root', root, '--now', '2026-12-16T14:35:00Z']) == 0
+    got = lines(root)
+    assert [g['match_key'] for g in got] == [KEY], 'a row the tick does not carry was written: %r' % got
+    assert got[0]['status'] == 'FT'
+
+
+def test_an_unreadable_ticks_file_records_nothing_and_says_why(capsys):
+    root = tempfile.mkdtemp()
+    open(os.path.join(root, 'match_live.json'), 'w', encoding='utf-8').write(
+        json.dumps({'rows': [{'match_key': KEY, 'status': 'LIVE', 'minute': 10}]}))
+    open(os.path.join(root, 'live_ticks.json'), 'w', encoding='utf-8').write('{not json')
+    assert R.main(['--root', root, '--now', '2026-12-16T14:35:00Z']) == 0
+    assert lines(root) == [], 'a line was written with no tick to agree with'
+    assert 'no readable live_ticks.json' in capsys.readouterr().out
+
+
 if __name__ == '__main__':
     for name, fn in sorted(globals().items()):
         if name.startswith('test_') and callable(fn):

@@ -54,9 +54,17 @@ class TheStepKeepsTheExitCode(unittest.TestCase):
     def test_the_step_hands_the_code_to_the_recorder(self):
         self.assertIn('RESOLVER_RC=$?', self.text)
         self.assertIn('record_resolver_run.py --exit-code "$RESOLVER_RC"', self.text)
-        # set +e has to wrap the resolver, or `set -euo pipefail` ends the step at the failure it is recording
-        self.assertLess(self.text.index('set +e\n'), self.text.index('RESOLVER_RC=$?'))
-        self.assertLess(self.text.index('RESOLVER_RC=$?'), self.text.index('python3 scripts/record_resolver_run.py'))
+        # Owner 2026-12-18 (parent 08:38 Cairo): this read for a `set +e` line, and the step no longer uses one - on
+        # 2026-12-17 11:05 the bare call became `if ... ; then RESOLVER_RC=0; else RESOLVER_RC=$?; fi`, which captures
+        # both paths and leaves no `set +e` for the ERR trap to walk through. The question the test exists for is that
+        # the resolver's own failure cannot end the step before its code is written down, so it asks that: the call
+        # sits inside a construct that captures the code, and the code is recorded after it.
+        call = [ln for ln in self.text.splitlines()
+                if 'resolve_fotmob_ids.py' in ln and 'record_resolver_run' not in ln
+                and not ln.strip().startswith('#')][0]
+        self.assertIn('RESOLVER_RC=$?', call,
+                      'the resolver runs bare: a non-zero exit ends the step before the code is recorded: %r' % call)
+        self.assertLess(self.text.index(call), self.text.index('python3 scripts/record_resolver_run.py'))
 
     def test_the_record_is_committed_and_survives_a_rebase(self):
         self.assertIn('data/resolver_last_run.json', self.text.split('git add data/filgoal_match_pages.json')[-1][:400])

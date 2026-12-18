@@ -9954,7 +9954,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     annotate_score_verification(out)
     pass_order.ran('annotate_score_verification', reads_computed=('score',), writes=('score_verification',))
     score_state_counts = annotate_score_state(out)
-    pass_order.ran('annotate_score_state', reads_computed=('score_home', 'score_away', 'kickoff_utc', 'status'),
+    # `kickoff_utc` and `status` are carried from the source, not computed by a pass in this build, and `pass_order`
+    # refuses a pass that claims to read a field nobody computes. Run 50371387125 failed the centre twice with
+    # "annotate_score_state reads kickoff_utc, computed by no pass in this build". Only the two fields a pass writes
+    # are declared here.
+    pass_order.ran('annotate_score_state', reads_computed=('score_home', 'score_away'),
                    writes=('score_state',))
     score_source_counts = annotate_score_source_state(out)
     pass_order.ran('annotate_score_source_state',

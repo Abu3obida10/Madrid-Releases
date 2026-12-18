@@ -1990,7 +1990,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // 4828867 (Saportalo v Red Star) for Trabzonspor v Yablonec and published 0-1 on a match that ended 2-0.
       // The crosswalk the id path already uses is fetched here so a pin can be checked by team id before it is
       // written. It is cached 30 minutes by xwalk(), so this costs a request, not a request per fixture.
-      const xw=await xwalk(now); if(xw&&Object.keys(xw).length){ st.xw={at:now,m:xw}; }
+      /* 2026-12-18 (parent 15:59 Cairo): `at` was the pin run's clock, not the fetch's, so every pin run renewed the
+         30-minute cache without fetching: measured xw_gen 13:50:45Z while the file on main had carried 420 pairs since
+         13:36Z, and the worker still held 419. XWAt is the time of the last successful fetch - written by xwalk only
+         after a 200 - so the age is the age of the data, not the age of the last read. */
+      const xw=await xwalk(now); if(xw&&Object.keys(xw).length){ st.xw={at:XWAt||now,m:xw}; }
       /* Owner 2026-12-14 (parent 22:48 Cairo): the hand-written MAP365 no longer feeds the pin audit. It is 101 entries
          typed by hand, nothing ever checked them, and a wrong one is how Trabzonspor v Yablonec came to publish
          another match's 0-1. Only a pin the worker learned and recorded itself (st.dyn) is a candidate now, and a
@@ -3306,7 +3310,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // (fast lane opens 19:45Z). Nothing is live at the time of the upload (active false, 175 ticks all FT), so the
     // change ships unmeasured by design and must be read on that match, not before.
     const gapPrev = st.gap;
-    const gap = favLive ? 5000 : (inWin ? 10000 : 600000); st.gap=gap;
+    /* 2026-12-18 (parent 15:59 Cairo): the favourite lane goes to 3 s, everything else stays at 10 s. Cost read off
+       the recorded size (248,101 B a fetch): 10 s is 360 fetches/h and 89 MB/h, 3 s is 1,200/h and 298 MB/h, and the
+       window is the favourite's 3 h 15 m rather than the day. 2 s was refused for tonight: 1,800 fetches/h is 5x what
+       the source sees from us, so 3 s is the measurement, and 2 s waits for what 3 s proves. */
+    const gap = favLive ? 3000 : (inWin ? 10000 : 600000); st.gap=gap;
     // v115: the overrun detector compared every cycle to a fixed 5200 ms, but the design gap is 10,000 ms for any
     // live match that is not a favourite - so every normal cycle counted as late. Measured before this change:
     // 60 of 60 entries exactly 10,000 ms and late_streak 1,815, i.e. 1,815 consecutive failures that were all

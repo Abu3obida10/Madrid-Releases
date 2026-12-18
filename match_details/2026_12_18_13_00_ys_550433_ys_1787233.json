@@ -10,9 +10,8 @@
  "absent": {
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (441 row(s) in the file, updated_at 2026-12-18T13:43:37Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (441 row(s) in the file, updated_at 2026-12-18T14:06:40Z)",
   "h2h": "not_read",
-  "goals": "scored_match_without_goal_list",
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "top_scorer_away": "player_not_in_scorers",
@@ -21,7 +20,8 @@
   "lineups_away": "no_page: expected_lineups.json carries this XI with no source_url, so it is not published",
   "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
   "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
-  "lineups": "no_starters_stated"
+  "lineups": "no_starters_stated",
+  "goals": "goals_fewer_than_score: the goal list on this row says 0-2 and the score says 0-3, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "round": {
   "value": "الجولة 16",
@@ -980,14 +980,14 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-18T14:03:30Z",
+ "value_changed_at": "2026-12-18T14:20:31Z",
  "h2h": null,
  "data_as_of": "2026-12-10T14:45:47Z",
  "data_as_of_absent": {
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-18T14:03:30Z",
+ "written_at": "2026-12-18T14:20:31Z",
  "absent_dropped": {
   "players.away.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (365 page) state players but not this value, so the block is published without it",
@@ -1213,8 +1213,8 @@
   ]
  },
  "absent_reason": {
-  "goals": "the score says 0-1 and no page read for this fixture states the goal list, so the block is absent and the gap is ours",
-  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
+  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
+  "goals": "the goal list on this row says 0-2 and the score says 0-3, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "lineups": {
   "predicted": {
@@ -1868,9 +1868,26 @@
  },
  "score": {
   "home": 0,
-  "away": 1,
-  "as_of": "2026-12-18T13:28:32.894Z",
+  "away": 3,
+  "as_of": "2026-12-18T13:53:09.842Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
+ },
+ "goals_source": {
+  "source": "match_center.json",
+  "why": "this document read no goal list for the fixture and the centre publishes 2, so the list the card already draws is the one the details page draws",
+  "rows": 2,
+  "document_reason": "goals_published_in_centre"
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 0,
+   "away": 3
+  },
+  "found": {
+   "home": 0,
+   "away": 2
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

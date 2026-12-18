@@ -1,0 +1,166 @@
+name: weather-frame
+
+# One frame, no APK.
+#
+# 2026-12-19 01:06 EET (parent): the weather fixture changed, so the frame that
+# proves the card has to be drawn again - but a build-fast run is fifty-six steps
+# and publishes an APK nobody asked for. This lane checks out the same tree,
+# compiles it, runs HomeFrameTest alone and uploads the home frames.
+#
+# It publishes nothing: no out-fast, no w550bn-built, no update.json. The APK the
+# owner is waiting for was published from 2c2c7c50 and is not touched here.
+
+on:
+  push:
+    branches: [frame-check]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weather-frame
+  cancel-in-progress: true
+
+jobs:
+  frame:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ARDA_VERSION_CODE: 705
+    steps:
+      - name: which ref of Real-TV
+        uses: actions/checkout@v4
+        with:
+          path: ci
+
+      - name: read the source ref
+        id: ref
+        run: |
+          set -euo pipefail
+          ref=$(tr -d '[:space:]' < ci/.ci/source-ref.txt)
+          case "$ref" in
+            *[!0-9a-f]*) echo "::error::.ci/source-ref.txt holds '$ref', which is not a sha"; exit 1 ;;
+          esac
+          if [ "${#ref}" -ne 40 ]; then
+            echo "::error::.ci/source-ref.txt holds '$ref' (${#ref} characters): actions/checkout reads anything shorter than a full sha as a branch name"
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: checkout the launcher tree
+        uses: actions/checkout@v4
+        with:
+          repository: Abu3obida10/Real-TV
+          ref: ${{ steps.ref.outputs.ref }}
+          token: ${{ secrets.REALTV_TOKEN }}
+          path: src
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: the two Robolectric jars this frame needs
+        run: |
+          set -u
+          FLAT="$RUNNER_TEMP/robolectric-deps"
+          mkdir -p "$FLAT"
+          get() {
+            dest="$FLAT/$2"
+            if [ -s "$dest" ]; then echo "already there: $2"; return 0; fi
+            for round in 1 2 3; do
+              for host in maven-central.storage-download.googleapis.com/maven2 repo1.maven.org/maven2 repo.maven.apache.org/maven2; do
+                code=$(curl -sSL --connect-timeout 20 --max-time 600 -w '%{http_code}' -o "$dest.part" "https://$host/$1" || echo 000)
+                if [ "$code" = "200" ] && [ -s "$dest.part" ]; then
+                  mv "$dest.part" "$dest"
+                  echo "warmed $2 ($(stat -c%s "$dest") B) from $host"
+                  return 0
+                fi
+                echo "round $round: $host -> HTTP $code"
+                rm -f "$dest.part"
+              done
+              sleep $((round * 15))
+            done
+            echo "::error::$1 could not be fetched from three hosts over three rounds"
+            return 1
+          }
+          get "org/robolectric/android-all-instrumented/11-robolectric-6757853-i7/android-all-instrumented-11-robolectric-6757853-i7.jar" \
+              "android-all-instrumented-11-robolectric-6757853-i7.jar"
+          get "org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar" \
+              "nativeruntime-dist-compat-1.0.16.jar"
+          get "org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar" \
+              "android-all-instrumented-15-robolectric-12650502-i7.jar"
+          ls -l "$FLAT"
+          echo "ROBOLECTRIC_DEPS=$FLAT" >> "$GITHUB_ENV"
+
+      - name: the published feeds the frame reads
+        run: |
+          sudo mkdir -p /downloads && sudo chown "$USER" /downloads
+          rm -f /tmp/missing
+          for f in match_center.json team_crests.json player_names_ar.json match_stats.json \
+                   channels_frequencies.json news.json live_ticks.json; do
+            if curl -fsSL --retry 3 -o "/downloads/$f" \
+                "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/$f"; then
+              echo "got $f $(wc -c < "/downloads/$f") bytes"
+            else
+              echo "MISSING $f"
+              echo "$f" >> /tmp/missing
+            fi
+          done
+          if [ -s /tmp/missing ]; then
+            echo "::error::feeds published in main and not fetched: $(tr '\n' ' ' < /tmp/missing)"
+            exit 1
+          fi
+
+      - name: compile
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          gradle :launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin --no-daemon --console=plain \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      - name: the home frames, with a weather reading
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*HomeFrameTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/homeframe.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the home frames, with a weather reading"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "HARNESS|FAILED|AssertionError|No tests found" /tmp/homeframe.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l launcher/build/screenshots/home-*.png 2>/dev/null || true
+          exit "$code"
+
+      - name: keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-weather
+          path: src/launcher/build/screenshots/home-*.png
+          if-no-files-found: warn

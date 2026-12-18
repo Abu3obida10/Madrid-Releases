@@ -60,7 +60,13 @@ concurrency:
   # 15:25:55Z, five cancelled, and match_center.json stayed at 14:08:36Z for eighty minutes with nothing red.
   # `false` alone would trade a kill for a queue of five-minute rebuilds, so the gate below refuses a run that
   # has an older sibling in progress: the no-op costs seconds instead of six minutes, and the older run finishes.
-  group: match-center
+  # 2026-12-18 (parent 04:13 EET): run #3731 has held this group since 01:55:16Z and is silent - in_progress with
+  # no step moving for over two hours - so every dispatch since has been created pending behind it and the centre
+  # has not published. The group name moves to `match-center-b` while that run is still in the old group: a new run
+  # lands in a group nobody is holding and starts, and #3731 keeps its own. cancel-in-progress stays false: the
+  # dispatcher fires every ten minutes and this build takes fifteen to twenty-five, so cancelling would kill every
+  # run with the next one. The name goes back to `match-center` once #3731 is finished or cancelled.
+  group: match-center-b
   cancel-in-progress: false
 permissions:
   contents: write

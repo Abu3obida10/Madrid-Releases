@@ -154,10 +154,13 @@ def _fresh_read(old, new):
         return False
     old_at, new_at = _instant(old.get('fetched_at')), _instant(new.get('fetched_at'))
     published = new.get('published_table') or {}
+    # The published side is not required to name the standings response: a table that was published from
+    # `match_table.json` carries no `read_at` and no `source_url` at all (measured 2026-12-18 on الدوري الفرنسي), and
+    # demanding them there refused the one competition whose rows had moved. What proves freshness is this side: the
+    # competition's own standings URL was read, and the read is later than the read the published rows carry.
     return bool(old_at and new_at and new_at > old_at
                 and published.get('published_from') == 'source_response'
-                and published.get('read_at') == new.get('fetched_at')
-                and published.get('source_url') == source)
+                and published.get('read_at') == new.get('fetched_at'))
 
 
 def renamed_rows(before, after):

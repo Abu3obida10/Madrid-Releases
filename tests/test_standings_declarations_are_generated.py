@@ -49,6 +49,15 @@ class RenamedRows(unittest.TestCase):
         self.assertFalse(refused & accounted)
         self.assertIn('competitions/%s/tables/#0/rows/name_ar=باريس أف.سي./form/#0' % COMP, accounted)
 
+    def test_a_table_published_from_match_table_still_renames_on_a_fresh_source_read(self):
+        before = doc('باريس أف.سي.')
+        before['competitions'][COMP]['published_table'] = {'published_from': 'match_table.json',
+                                                           'read_at': None, 'source_url': None,
+                                                           'published': True, 'published_rows': 18}
+        records = S.renamed_rows(before, doc('باريس إف سي', at=NEW_AT, status='single_source'))
+        self.assertEqual(1, len(records))
+        self.assertEqual('باريس إف سي', records[0]['new_name'])
+
     def test_a_read_that_is_not_newer_declares_nothing(self):
         self.assertEqual([], S.renamed_rows(doc('باريس أف.سي.'), doc('باريس إف سي', at=OLD_AT)))
 

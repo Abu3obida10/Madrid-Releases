@@ -6,11 +6,11 @@
  "competition_full_ar": null,
  "home_ar": "ليتشي",
  "away_ar": "إنتر ميلان",
- "status": "live",
+ "status": "finished",
  "score": {
   "home": 1,
-  "away": 4,
-  "as_of": "2026-12-18T21:22:03.847Z",
+  "away": 5,
+  "as_of": "2026-12-18T21:39:05Z",
   "source": "unverified",
   "side_basis": "match_key",
   "source_was": "live-lane/365scores"
@@ -31,9 +31,9 @@
   "lineups_away": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
   "first_read": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state none of first_read, so the block is published without it",
   "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
-  "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
+  "team_rating": "probed_empty: the page about this match states no club rating",
   "lineups": "no_starters_stated",
-  "goals": "goals_fewer_than_score: the goal list on this row says 0-4 and the score says 1-4, so the list is dropped and the score stands; the fixture is read again next build"
+  "goals": "goals_fewer_than_score: the goal list on this row says 0-5 and the score says 1-5, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -586,7 +586,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-18T21:52:27Z",
+ "written_at": "2026-12-18T22:11:57Z",
  "round": {
   "value": "الجولة 16",
   "source": "365scores game endpoint",
@@ -680,7 +680,11 @@
   "goals_stale_dropped.expected.home": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.found.away": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.found.home": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
-  "goals_stale_dropped.rule": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_stale_dropped at all"
+  "goals_stale_dropped.rule": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_source": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state none of goals_source, so the block is published without it",
+  "goals_source.document_reason": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_source at all",
+  "goals_source.rows": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_source at all",
+  "goals_source.why": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_source at all"
  },
  "coaches": {
   "home": {
@@ -762,7 +766,7 @@
    "name_ar_source_url": "https://www.fotmob.com/teams/8636/overview"
   }
  },
- "value_changed_at": "2026-12-18T21:52:27Z",
+ "value_changed_at": "2026-12-18T22:11:57Z",
  "name_language_fixes": {
   "moved": [
    "venue.name_ar"
@@ -1287,7 +1291,7 @@
  },
  "absent_reason": {
   "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
-  "goals": "the goal list on this row says 0-4 and the score says 1-4, so the list is dropped and the score stands; the fixture is read again next build"
+  "goals": "the goal list on this row says 0-5 and the score says 1-5, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "lineups": {
   "predicted": {
@@ -1986,6 +1990,32 @@
     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
     "served": null,
     "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
+   },
+   {
+    "key": "yellow_cards",
+    "label_ar": "البطاقات الصفراء",
+    "home": 0,
+    "away": 0,
+    "state": "conflict",
+    "sources": [
+     {
+      "source": "FotMob",
+      "url": "https://www.fotmob.com/match/5749796",
+      "read_at_utc": "2026-12-18T21:41:09Z",
+      "home": 0,
+      "away": 0
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/5749796/x",
+      "read_at_utc": "2026-12-18T21:41:09Z",
+      "home": 0,
+      "away": 1
+     }
+    ],
+    "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
+    "served": null,
+    "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
    }
   ],
   "verified_by_map": {
@@ -1999,27 +2029,27 @@
  "goals_stale_dropped": {
   "expected": {
    "home": 1,
-   "away": 4
+   "away": 5
   },
   "found": {
    "home": 0,
-   "away": 4
+   "away": 5
   },
   "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  },
  "goals_source": {
   "source": "match_center.json",
-  "why": "this document read no goal list for the fixture and the centre publishes 4, so the list the card already draws is the one the details page draws",
-  "rows": 4,
+  "why": "this document read no goal list for the fixture and the centre publishes 5, so the list the card already draws is the one the details page draws",
+  "rows": 5,
   "document_reason": "goals_published_in_centre"
  },
  "stopped": {
   "fields": [
-   "goals_stale_dropped.expected.home"
+   "goals_stale_dropped.found.home"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "goals_stale_dropped.expected.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (lineup file, 365 page, probe page) do not state it"
+   "goals_stale_dropped.found.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (lineup file, 365 page, probe page) do not state it"
   }
  }
 }

@@ -36,6 +36,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # Owner 2026-12-18 (parent 11:32 EET): a run that waits in the queue builds the tree it was dispatched with, and
+      # by the time it starts main has moved. Measured today on match-channels-file: the run waited 34 minutes, started
+      # six commits behind, and its push lost a rebase it could never win - and every failure read as "a content
+      # conflict" when the real cause was a stale tree. A lane builds the main that exists when it starts.
+      - name: Build the main that exists now, not the one this run was queued with
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git reset --hard origin/main
+          git log -1 --format='building %H %cI %s'
       - name: Freshness guard, so a ten-minute waker does not rebuild every ten minutes
         # The tables move slowly; the clock that wakes this lane does not. If the file was committed inside the
         # last 40 minutes, this run has nothing to do and says so instead of spending two minutes of GETs.

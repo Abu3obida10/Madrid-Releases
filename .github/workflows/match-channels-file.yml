@@ -75,6 +75,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Owner 2026-12-18 (parent 11:32 EET): a run that waits in the queue builds the tree it was dispatched with, and
+      # by the time it starts main has moved. Measured today on match-channels-file: the run waited 34 minutes, started
+      # six commits behind, and its push lost a rebase it could never win - and every failure read as "a content
+      # conflict" when the real cause was a stale tree. A lane builds the main that exists when it starts.
+      - name: Build the main that exists now, not the one this run was queued with
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git reset --hard origin/main
+          git log -1 --format='building %H %cI %s'
       - name: Is there anything newer than the served file?
         id: gate
         # Chained runs land every ~20 minutes, and most of them carry no change to the layers this lane consumes.

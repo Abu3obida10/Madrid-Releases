@@ -69,6 +69,12 @@ DEFAULT_MANIFEST = [
     # had been read at 08:03Z. It is measured on the newest `fetched_at` its rows hold, because that is the only
     # clock that says a channel was read rather than only rewritten.
     {'file': 'channel_ys_layer.json', 'key': 'last_read_at', 'max_age_h': 6, 'schema': None},
+    # 2026-12-18 (parent 02:11 EET): `news.json` was in no manifest at all, and it sat at
+    # generated_utc 2026-12-15T11:52:26Z for 60 hours while the app drew its strip from it (NewsRepository.kt:36).
+    # The lane built every 15 minutes and reported success, so nothing here had a question to ask. One hour: the
+    # ticker's gate is 15 minutes, so an hour is four missed cycles - late enough not to cry over a lost push,
+    # early enough that a stopped lane is red the same morning.
+    {'file': 'news.json', 'key': 'generated_utc', 'max_age_h': 1, 'schema': None},
 ]
 
 FUTURE_TOLERANCE_S = 60

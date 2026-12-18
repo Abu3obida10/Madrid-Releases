@@ -125,3 +125,16 @@ class TheSatelliteFileMeasuresTheStampItCarries(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class NewsIsMeasuredToo(unittest.TestCase):
+    """2026-12-18 (parent 02:11 EET): `news.json` was in no manifest, and the strip the app draws (NewsRepository.kt:36)
+    showed a 60 hour old item while the lane reported success every 15 minutes. A file the app reads has to be in the
+    manifest, or the one question worth asking about it has no asker.
+    """
+
+    def test_news_json_is_in_the_manifest_with_an_hour(self):
+        entry = [e for e in guard.DEFAULT_MANIFEST if e['file'] == 'news.json']
+        self.assertEqual(len(entry), 1, 'news.json is measured')
+        self.assertEqual(entry[0]['key'], 'generated_utc', 'the stamp the app measures its age by')
+        self.assertEqual(entry[0]['max_age_h'], 1, 'the ticker runs every 15 minutes; an hour is four missed cycles')

@@ -4010,7 +4010,17 @@ def check_channels_scope(res, rows, ctx):
                       % (len(outside), ", ".join(outside[:3]), ", ..." if len(outside) > 3 else ""),
                       outside[:5], blocking=False)
         carried = set(keys)
-        gap = sorted(k for k in centre if k not in carried)
+        # Owner 2026-12-18 (parent 02:41 Cairo): a centre row may be keyed `date|NA|id|id` while the lane that feeds
+        # it still carries the timed key, and the centre keeps that timed key in `legacy_keys`. The gap is a fixture
+        # the centre publishes and the channels file has nothing for - not a fixture the centre has re-keyed. Measured
+        # before this rule: 2 keys, 2027-01-08|NA|ys:102049|ys:101745 and 2027-01-15|NA|ys:101667|ys:101745, both of
+        # them present in match_channels.json under their timed key.
+        def _carried_by_the_channels_file(centre_key):
+            if centre_key in carried:
+                return True
+            row = (centre or {}).get(centre_key) or {}
+            return any(str(lk) in carried for lk in (row.get('legacy_keys') or []))
+        gap = sorted(k for k in centre if not _carried_by_the_channels_file(k))
         if gap:
             add_error(res, "centre_key_missing_from_channels", len(gap),
                       "%d key(s) match_center.json publishes that match_channels.json does not carry - the centre says "

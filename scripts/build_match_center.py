@@ -636,6 +636,12 @@ def rekey_unknown(rec):
     # `instant|id|id` form a timed row carries. A canon that kept the old instant would name a time the row has just
     # said it does not know.
     rec['canon'] = rec['match_key']
+    # Owner 2026-12-18 (parent 02:41 Cairo): the NA key is honest and the reason is already on the row, but the row
+    # did not carry the two fields the gate's shape rule reads to excuse it (`kickoff_time_unknown`,
+    # `kickoff_state: not_announced`), so `2027-01-08|NA|ys:102049|ys:101745` was reported as a key the app cannot
+    # split. The row now states the same thing in the fields the rule reads, instead of the rule being widened.
+    rec['kickoff_time_unknown'] = True
+    rec['kickoff_state'] = 'not_announced'
     return rec['match_key']
 
 

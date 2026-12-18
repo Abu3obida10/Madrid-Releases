@@ -202,6 +202,10 @@ jobs:
             python3 scripts/publish_match_shards.py --write
             # state.json is regenerated for THIS head, never replayed: other lanes add root files, and a
             # state.json built against an older file set would under-report them.
+            # Owner 2026-12-18 (parent 03:26 Cairo): this lane writes match_stats.json, which carried 10,951
+            # `not_permitted_source` marks - the ban's residue in the file with the most of it. The repair runs in
+            # the lane that owns the file, before its commit, so the next build does not put the marks back.
+            python3 scripts/restore_the_urls_the_ban_cut.py --write
             python3 scripts/make_state.py
             # Owner 2026-12-08 (parent): the worker builds /v1/files from api.github.com/contents and that call
             # returns 403 on its egress eight times in ten, which leaves it listing 53 of 83 files and the

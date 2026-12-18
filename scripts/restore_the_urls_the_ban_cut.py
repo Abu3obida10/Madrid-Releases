@@ -39,8 +39,16 @@ RETIRED = (
      'no_365_id: this fixture was carried by FotMob, no 365 game was proved for it, and no source this build reads '
      'states its per-player numbers'),
 )
+# Owner 2026-12-18 (parent 03:26 Cairo): this list was seven names plus match_details/, and the mark sits in more
+# files than that - measured on the tree at 03:26Z: match_stats.json 10,951, match_h2h.json 226,
+# schedule_merge_dec4_7.json 5, match_channels.json 1, pipeline/mc_live3.json 1, and 4,500+ across
+# match_details_orphan/. A repair that covers the files someone thought of leaves the rest for the next person to
+# find one at a time. `health/` is deliberately not in the sweep: history.json and health.json are records of past
+# builds, and rewriting a record to say a url it reported as cut was never cut is rewriting history, not repairing it.
 FILES = ('match_center.json', 'match_channels.json', 'match_live.json', 'match_scorers.json',
          'expected_lineups.json', 'lineups_index.json', 'match_details/index.json')
+SWEEP = ('*.json', 'match_details/*.json', 'match_details_orphan/*.json', 'pipeline/*.json')
+FOTMOB_MATCH = 'https://www.fotmob.com/match/%s'
 
 
 def restore(node, counts):
@@ -91,13 +99,47 @@ def restore(node, counts):
     return done
 
 
+def restore_the_h2h_pages(doc, counts):
+    """match_h2h.json keeps no `was`: its 226 marked rows are rebuilt from the id map that proves the page.
+
+    Owner 2026-12-18 (parent 03:26 Cairo): measured on the published file at 00:43:38Z - 226 of 462 fixtures carry
+    `source_url: "not_permitted_source"`, `source: "FotMob match page (head-to-head block)"`, and no
+    `value_source_banned_was` and no host, so `restore()` has nothing to rebuild from. The page is not lost: the
+    row's `match_key` is in data/fotmob_match_ids.json, which is the record that proved the id. A url rebuilt from
+    the map is marked with where it came from, and a row the map cannot answer is counted, not guessed.
+    """
+    try:
+        with open(os.path.join(ROOT, 'data', 'fotmob_match_ids.json'), encoding='utf-8') as f:
+            ids = (json.load(f) or {}).get('ids') or {}
+    except (OSError, ValueError):
+        return 0
+    done = 0
+    for fx in doc.get('fixtures') or []:
+        if not isinstance(fx, dict) or fx.get('source_url') != MARK:
+            continue
+        mid = str((ids.get(fx.get('match_key')) or {}).get('fotmob_id') or '')
+        if not mid.isdigit():
+            counts['left_alone'] += 1
+            continue
+        fx['source_url'] = FOTMOB_MATCH % mid
+        fx['url_rebuilt_from'] = 'data/fotmob_match_ids.json'
+        counts['restored'] += 1
+        done += 1
+    return done
+
+
 def paths():
     out = []
     for name in FILES:
         p = os.path.join(ROOT, name)
         if os.path.exists(p):
             out.append(p)
-    out.extend(sorted(glob.glob(os.path.join(ROOT, 'match_details', '*.json'))))
+    seen = set(out)
+    for pattern in SWEEP:
+        for p in sorted(glob.glob(os.path.join(ROOT, pattern))):
+            if p not in seen:
+                seen.add(p)
+                out.append(p)
     return out
 
 
@@ -115,6 +157,8 @@ def main(argv=None):
         counts['files'] += 1
         before = counts['restored'] + counts['retired_sentences']
         restore(doc, counts)
+        if os.path.basename(path) == 'match_h2h.json':
+            restore_the_h2h_pages(doc, counts)
         if counts['restored'] + counts['retired_sentences'] != before:
             counts['changed_files'] += 1
             if args.write:

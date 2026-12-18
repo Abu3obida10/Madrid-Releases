@@ -684,6 +684,26 @@ def main():
               % (len(backfill), min(len(backfill), backfill_limit)))
         todo = todo + backfill[:backfill_limit]
     backfill_keys = {r['match_key'] for r in backfill[:backfill_limit]}
+    # Owner 2026-12-18 (parent 03:26 Cairo): 226 of the 462 published fixtures carry a head-to-head block read on
+    # 2026-12-10 and 12, while publish_guard.BANNED_HOSTS was not empty - the values were read through the ban. A row
+    # in `kept` is never read again, so restoring its url would leave 12 December's content behind a url that now
+    # says the page was fine. One re-read each, and the rule is self-terminating: the read it asks for writes a
+    # read_at_utc that is no longer before the day the ban was lifted.
+    BAN_LIFTED = '2026-12-13T00:00:00Z'
+    frozen = [r for r in centre
+              if ids.get(r['match_key']) and r['match_key'] in kept
+              and str(kept[r['match_key']].get('read_at_utc') or '')
+              and str(kept[r['match_key']].get('read_at_utc') or '') < BAN_LIFTED
+              # the backfill's window, not the forward one: a block read for a match played last week still draws
+              # on that match's card, and the forward window would leave it frozen for ever
+              and back_floor <= (r.get('kickoff_utc') or '') <= horizon
+              and (not only or r['match_key'] == only)]
+    frozen.sort(key=lambda r: r.get('kickoff_utc') or '')
+    if frozen:
+        print('H2H_FROZEN %d fixture(s) whose block was read while the ban was in force, reading %d again'
+              % (len(frozen), min(len(frozen), backfill_limit)))
+        todo = todo + frozen[:backfill_limit]
+        backfill_keys |= {r['match_key'] for r in frozen[:backfill_limit]}
     # fixtures still to be played first: the screen is read before kickoff, and a run that spends its
     # reads on last week's matches leaves tonight's block empty
     nowz = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
@@ -753,7 +773,11 @@ def main():
                  'matches': rows[:10], 'matches_total': len(rows),
                  'split': split_of(rows, home_id) if rows else None,
                  'source': S, 'source_url': 'https://www.fotmob.com/match/%s' % mid,
-                 'read_at_utc': now(), 'read': how}
+                 # Owner 2026-12-18 (parent 03:26 Cairo): 226 published rows lost their url to the ban and no
+                 # record could rebuild it - the row kept the source name and the read time and nothing that names
+                 # the page. The id is stored beside the url from now on, so a url that goes can be rebuilt
+                 # instead of re-read, which is what a page id is for.
+                 'fotmob_match_id': str(mid), 'read_at_utc': now(), 'read': how}
         built[key] = entry
         counts['ok' if rows else 'no_rows'] += 1
         counts['rows'] += len(rows)

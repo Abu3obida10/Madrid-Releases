@@ -16,6 +16,7 @@ import build_match_details_feed as b  # noqa: E402
 
 PAGE = {
     'source_url': 'https://www.fotmob.com/match/1', 'read_at_utc': '2026-12-18T02:47:00Z',
+    'kickoff_utc': '2026-12-10T13:00:00.000Z',
     'team_rating': {'home': 7.1, 'away': 6.8},
     'player_ratings': {'home': {'id:11': 7.35, 'name:Guille Ponce': 7.35},
                        'away': {'id:22': 6.1, 'name:Baba Camara': 6.1}},
@@ -23,7 +24,7 @@ PAGE = {
 
 
 def _doc():
-    return {'players': {'home': {'stars': [{'name_latin': 'Guille Ponce', 'player_id': 11},
+    return {'kickoff_utc': '2026-12-10T13:00:00.000Z', 'players': {'home': {'stars': [{'name_latin': 'Guille Ponce', 'player_id': 11},
                                            {'name_latin': 'Nobody Rated', 'player_id': 99}],
                                  'numbers_absent': 'not_read: nothing read this'},
                         'away': {'stars': [{'name_latin': 'Baba Camara', 'player_id': 22}]}},
@@ -55,10 +56,23 @@ class TheRatingsLand(unittest.TestCase):
         self.assertIn('numbers_absent', doc['players']['home'])
         self.assertEqual(6.1, doc['players']['away']['stars'][0]['numbers'])
 
-    def test_a_failed_read_changes_nothing(self):
+    def test_a_failed_read_changes_nothing_but_writes_why(self):
         doc = _doc()
-        self.assertEqual(doc, b.fill_the_ratings(doc, {'error': 'TimeoutError'}))
         self.assertEqual(doc, b.fill_the_ratings(doc, {'source_url': 'u'}))
+        timed_out = b.fill_the_ratings(_doc(), {'error': 'TimeoutError: timed out'})
+        self.assertTrue(timed_out['absent']['team_rating'].startswith('source_unreachable:'), timed_out['absent'])
+        spent = b.fill_the_ratings(_doc(), {'error': 'read_budget_exhausted: the read phase used its 900 seconds'})
+        self.assertTrue(spent['absent']['team_rating'].startswith('read_budget_exhausted:'))
+
+    def test_a_page_for_another_match_puts_nothing_on_the_row(self):
+        page = dict(PAGE, kickoff_utc='2026-12-11T13:00:00.000Z')
+        doc = _doc()
+        self.assertEqual(doc, b.fill_the_ratings(doc, page))
+
+    def test_a_page_that_states_no_rating_says_so(self):
+        page = dict(PAGE, team_rating={}, player_ratings={})
+        doc = b.fill_the_ratings(_doc(), page)
+        self.assertTrue(doc['absent']['team_rating'].startswith('probed_empty:'), doc['absent']['team_rating'])
 
     def test_a_row_that_has_everything_asks_for_no_page(self):
         doc = b.fill_the_ratings(_doc(), PAGE)

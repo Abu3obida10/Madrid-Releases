@@ -700,9 +700,20 @@ def fill_the_ratings(doc, page):
     whose page states no rating says so instead of publishing a zero or a guess.
     """
     if not isinstance(page, dict) or page.get('error'):
+        # A read that did not come back says so on the row, in the source's own words: the reason that stood there
+        # said this build reads no source that states a rating, which is a different fact from a page that timed out.
+        if isinstance(page, dict) and page.get('error') and not doc.get('team_rating'):
+            err = str(page['error'])
+            token = 'read_budget_exhausted' if err.startswith('read_budget_exhausted') else 'source_unreachable'
+            doc.setdefault('absent', {})['team_rating'] = '%s: the page that states the club rating did not come ' \
+                                                         'back (%s)' % (token, err[:120])
         return doc
     url, read = page.get('source_url'), page.get('read_at_utc')
     if not url or not read:
+        return doc
+    if not page_is_this_fixture(doc, page):
+        # a page whose own kickoff is not this fixture's is another match's rating, and the id that led here is a
+        # claim about which match a page is - the page answers for itself.
         return doc
     absent = doc.setdefault('absent', {})
     block = doc.get('team_rating')
@@ -718,6 +729,9 @@ def fill_the_ratings(doc, page):
         doc['team_rating'] = block
         absent.pop('team_rating', None)
         absent.pop('team_rating.value', None)
+    else:
+        # the page was read for this fixture and states no rating: the source's answer, not a hole
+        absent['team_rating'] = 'probed_empty: the page about this match states no club rating'
     ratings = page.get('player_ratings') or {}
     for side in ('home', 'away'):
         have = ratings.get(side) or {}

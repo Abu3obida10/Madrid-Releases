@@ -3621,13 +3621,29 @@ def hold_shorter_forms(doc, on_disk):
                     if not isinstance(before, dict):
                         continue
                     now, was = row.get('form'), before.get('form')
-                    if not isinstance(now, list) or not isinstance(was, list):
+                    if not isinstance(was, list) or not was:
+                        continue
+                    prior = before.get('form_held') if isinstance(before.get('form_held'), dict) else {}
+                    as_of = prior.get('as_of') or prior.get('since') or before.get('read_at')
+                    if not isinstance(now, list) or not now:
+                        # The standings row was read, but its form was not. A missing
+                        # form is not a shorter window confirmed by the provider.
+                        row['form'] = list(was)
+                        if before.get('form_source') is not None:
+                            row['form_source'] = before['form_source']
+                        else:
+                            row.pop('form_source', None)
+                        row['form_held'] = {
+                            'value': list(was), 'reads': 0, 'as_of': as_of,
+                            'since': prior.get('since') or row.get('read_at'), 'at': row.get('read_at'),
+                            'reason': 'source_form_absent',
+                        }
+                        held += 1
                         continue
                     if len(now) >= len(was):
                         # the window came back to its length: whatever was held is no longer being held
                         row.pop('form_held', None)
                         continue
-                    prior = before.get('form_held') if isinstance(before.get('form_held'), dict) else {}
                     reads = int(prior.get('reads') or 0) + 1
                     if reads >= HOLD_READS:
                         row['form_short_accepted'] = {
@@ -3639,14 +3655,48 @@ def hold_shorter_forms(doc, on_disk):
                         row.pop('form_held', None)
                         continue
                     row['form'] = list(was)
+                    if before.get('form_source') is not None:
+                        row['form_source'] = before['form_source']
+                    else:
+                        row.pop('form_source', None)
                     row['form_held'] = {
-                        'value': list(was), 'reads': reads,
+                        'value': list(was), 'reads': reads, 'as_of': as_of,
                         'since': prior.get('since') or row.get('read_at') or before.get('read_at'),
                         'at': row.get('read_at'),
                         'note': ('this read came back shorter than the published form; the published value is kept '
                                  'and a third consecutive shorter read publishes the source as it states it')}
                     held += 1
     return held
+
+
+def standings_form_losses(on_disk, doc, approved):
+    """Count identifiable standings rows with a form and require a declaration for vanished forms."""
+    def forms(d):
+        paths = {}
+        for path in declared_drops.leaves(d):
+            if path.startswith('competitions/') and '/tables/' in path and '/rows/' in path and '/form/' in path:
+                owner = path.rsplit('/form/', 1)[0]
+                paths.setdefault(owner, []).append(path)
+        return paths
+
+    before, after = forms(on_disk), forms(doc)
+    declared = {entry['path'].strip() for entry in approved}
+    missing = sorted(path for key in before.keys() - after.keys() for path in before[key] if path not in declared)
+    return len(before), len(after), missing
+
+
+def propose_standings_removals(path, on_disk, undeclared):
+    """Print exact proposed removals for review without creating a manifest or authorizing a removal."""
+    values = declared_drops.leaves(on_disk)
+    for leaf in sorted(set(undeclared)):
+        if '/form/' in leaf or leaf.endswith('/form_source'):
+            reason = 'not carried by this build; absence does not prove removal from the source'
+        elif '/goals_unbalanced/' in leaf or '/points_unexplained' in leaf:
+            reason = 'derived diagnostic not emitted; verify the source arithmetic before approving'
+        else:
+            reason = 'not carried by this build; removal reason not yet verified'
+        print('PROPOSED removed: %s %s value=%s reason=%s' %
+              (os.path.basename(path), leaf, json.dumps(values.get(leaf), ensure_ascii=False), reason))
 
 
 def shorter_lists(on_disk, doc):
@@ -3797,6 +3847,15 @@ def write(path, doc, guard=True):
             print('REFUSING to write %s: %s' % (os.path.basename(path), _drops['reason']))
             record_refusal(path, doc, before, after, drops=_drops)
             return False
+        if os.path.basename(path) == 'competition_standings.json':
+            form_before, form_after, missing_forms = standings_form_losses(on_disk, doc, _drops['entries'])
+            print('standings rows with form: %d -> %d; undeclared vanished form leaves: %d' %
+                  (form_before, form_after, len(missing_forms)))
+            propose_standings_removals(path, on_disk_raw, set(_drops['undeclared']) | set(missing_forms))
+            if missing_forms:
+                print('REFUSING to write competition_standings.json: standings rows lost their form without a declaration')
+                record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
+                return False
         print('%s non-null %d -> %d (%+d); table rows %d -> %d (%+d), cross-check %d -> %d'
               % (os.path.basename(path), before, after, after - before,
                  data_before, data_after, data_after - data_before, len(diag_before), len(diag_after)))

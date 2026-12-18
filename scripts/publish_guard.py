@@ -367,6 +367,15 @@ def assert_not_stale(path, new_doc):
         raise StaleWrite('%s: refusing to write updated_at %s over %s' % (path, new_at, old_at))
 
 
+def _compact_feeds():
+    """The feeds `feed_stamp` writes without indentation, read lazily so neither module needs the other at import."""
+    try:
+        from feed_stamp import COMPACT_FEEDS
+        return COMPACT_FEEDS
+    except Exception:  # a caller running outside the repo tree still gets a valid document
+        return frozenset()
+
+
 def write_json(path, doc):
     assert_not_stale(path, doc)
     # A banned source is removed before the write and refused after it: the scrub keeps the row, the
@@ -375,8 +384,14 @@ def write_json(path, doc):
         print('source scrubbed: %s was a URL on %s' % (hit['path'], hit['host']))
     assert_no_banned_sources(doc, path)
     tmp = path + '.tmp'
+    # Owner 2026-12-18 (parent 03:06): match_center.json was 16,914,657 bytes on the commit this lane wrote and
+    # 13,709,224 on the next centre commit, with the same content both times - 3,248,595 bytes of indentation, and
+    # the two writers took turns. `feed_stamp.COMPACT_FEEDS` has decided this since 2026-12-13; every writer of a
+    # served file asks it here, so there is one rule and one shape.
+    _indent = None if os.path.basename(str(path)) in _compact_feeds() else 1
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
+        json.dump(doc, f, ensure_ascii=False, indent=_indent,
+                  separators=(',', ':') if _indent is None else None)
     os.replace(tmp, path)
 
 

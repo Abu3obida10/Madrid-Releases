@@ -3573,6 +3573,32 @@ def apply_score_corrections(rec, corr):
     # with two goalscorers under it, which is the short list this lane already treats as a defect - so the row says
     # out loud which score its list belongs to, and goals_state reads not_recorded instead of recorded.
     sc = rec.get('scorers') if isinstance(rec.get('scorers'), dict) else {}
+    # 2026-12-18 (parent 16:20 Cairo): a correction that lowers a side's score IS a cancelled goal. The row's own
+    # score_correction_note_ar promised the goal was still in the list typed «ملغي», and the list carried it as a
+    # goal that counted - two opposite statements on one row, and the note is what reaches the screen.
+    # type_the_cancelled_goals() reads the tick; this cancellation came from data/score_corrections.json, which
+    # that function never saw. One rule, two sources, and only one of them was wired. The latest counting goal on
+    # the side that lost a goal is the one that was cancelled - the same rule the tick path uses.
+    _sup = corr.get('superseded') if isinstance(corr.get('superseded'), dict) else {}
+    for _side in ('home', 'away'):
+        try:
+            _lost = int(_sup.get(_side)) - int(corr[_side])
+        except (TypeError, ValueError):
+            _lost = 0
+        if _lost <= 0:
+            continue
+        _entries = [e for e in (sc.get(_side) or [])
+                    if isinstance(e, dict) and counts_as_a_goal(e)
+                    and isinstance(e.get('minute'), int) and not isinstance(e.get('minute'), bool)]
+        if not _entries:
+            continue
+        _best = max(_entries, key=lambda e: e.get('minute'))
+        _best['type'] = 'disallowed'
+        _best['disallowed_basis'] = {'event': 'score_correction', 'goal_minute': _best.get('minute'),
+                                     'seen_at': corr.get('read_at_utc'),
+                                     'sources': [corr.get('source') or 'unstated'],
+                                     'says': corr.get('says'),
+                                     'superseded': _sup}
     # The "short list" marks apply_scorers wrote were measured against the score that was just replaced, because the
     # corrections run later in the build. A row whose list now matches its corrected score said the list was short
     # (Aalesund 1-4 carried goals_incomplete expected 2, found 1 under a complete 1-4 list). They are measured again
@@ -3597,7 +3623,10 @@ def apply_score_corrections(rec, corr):
             rec['absent'] = absent
         else:
             rec.pop('absent', None)
-    if (len(sc.get('home') or []), len(sc.get('away') or [])) != (corr['home'], corr['away']):
+    # Counted, not listed: a goal typed disallowed stays in the list and does not count, so a list that adds up to
+    # the corrected score after the typing above must not be told it belongs to the superseded score.
+    _counted = counting_goals_of(rec)
+    if (_counted.get('home'), _counted.get('away')) != (corr['home'], corr['away']):
         absent = rec.get('absent') if isinstance(rec.get('absent'), dict) else {}
         absent['goals'] = ('the published score was corrected to %d-%d from %d-%d: the goal list on this row belongs '
                            'to the superseded score and does not add up to the corrected one'

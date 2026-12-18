@@ -3270,9 +3270,29 @@ HEALTH_REFUSED = os.path.join(ROOT, 'health', 'refused')
 """Where a build's own lost cross-check is recorded. A module name, not a literal, so a test writes to a temp dir."""
 
 
-def diagnostic_paths(doc):
-    """Every non-null leaf path that sits under the builder's own cross-check record."""
+def _conflict_keys(doc):
+    """The (competition, spelling) pairs a row_conflicts record is about - what makes it the same record."""
+    keys = set()
+    for rec in (doc or {}).get('row_conflicts') or []:
+        if isinstance(rec, dict):
+            keys.add((str(rec.get('competition') or ''), str(rec.get('spelling') or '')))
+    return keys
+
+
+def diagnostic_paths(doc, on_disk=None):
+    """Every non-null leaf path that sits under the builder's own cross-check record.
+
+    Owner 2026-12-18 (parent 15:21 EET): a generated record is diagnostics while it exists and a loss when it goes.
+    `row_conflicts/#0/...` was refused as UNDECLARED on three consecutive cycles: the record is regenerated every
+    cycle, so its fields change every cycle, and the count read that as lost rows. But a record that disappears
+    with nothing settling it is a real loss - it said rows existed and were merged - and the guard already refuses
+    that (`test_a_conflict_record_dropped_without_a_fold_is_still_counted`). So: a record whose (competition,
+    spelling) pair is still in the file counts as diagnostics, and a record that is gone counts as content. The
+    tools for this are already here (`identical_merge_leaves`, `leaves_lost_by_entry`); this is the same rule on
+    one more path.
+    """
     out = set()
+    standing = _conflict_keys(on_disk) if on_disk is not None else None
 
     def walk(o, prefix=''):
         if isinstance(o, dict):
@@ -3284,7 +3304,19 @@ def diagnostic_paths(doc):
             for i, v in enumerate(o):
                 walk(v, prefix + '/' + str(i))
         elif o is not None and DIAGNOSTIC_LEAF.search(prefix):
-            out.add(prefix)
+            counted = True
+            if standing is not None and prefix.startswith('/row_conflicts/'):
+                parts = [x for x in prefix.split('/') if x]
+                try:
+                    rec = doc['row_conflicts'][int(parts[1])]
+                except (IndexError, ValueError, KeyError, TypeError):
+                    rec = None
+                pair = ((str(rec.get('competition') or ''), str(rec.get('spelling') or ''))
+                        if isinstance(rec, dict) else None)
+                # the record still stands in the published file: what moved is its own description of the fold
+                counted = pair not in standing
+            if counted:
+                out.add(prefix)
     walk(doc)
     return out
 
@@ -3789,7 +3821,8 @@ def leaves_lost_by_entry(on_disk, doc):
         return found
 
     try:
-        gone = (_paths(on_disk) - diagnostic_paths(on_disk)) - (_paths(doc) - diagnostic_paths(doc))
+        gone = ((_paths(on_disk) - diagnostic_paths(on_disk, on_disk))
+                - (_paths(doc) - diagnostic_paths(doc, on_disk)))
     except (TypeError, AttributeError):
         return out
     for path in sorted(gone):
@@ -3871,8 +3904,8 @@ def write(path, doc, guard=True):
         # 2026-12-13: the totals above are recorded, but the refusal is decided on the table rows alone. The
         # cross-check leaves are counted and reported by note_diagnostic_loss below; counting them here refused a
         # build whose standings rows were all present because its verification record came back thinner.
-        diag_before = diagnostic_paths(on_disk)
-        diag_after = diagnostic_paths(doc)
+        diag_before = diagnostic_paths(on_disk, on_disk)
+        diag_after = diagnostic_paths(doc, on_disk)
         data_before = before - len(diag_before)
         data_after = after - len(diag_after)
         diag_lost = sorted(diag_before - diag_after)

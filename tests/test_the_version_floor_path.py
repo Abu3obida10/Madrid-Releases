@@ -18,6 +18,30 @@ def _step_text():
     return io.open(WORKFLOW, encoding='utf-8').read()
 
 
+def _checkout_path():
+    """Where the workflow puts this repository: `actions/checkout` with `path: ci` checks it out under ci/.
+
+    Owner 2026-12-18 (parent 06:45 EET): the floor was read from `ci/.ci/version-floor.txt` and that path was right -
+    step 2 checks this repository out at `path: ci`, so the run's working directory holds it under ci/, not at the
+    root. Moving the read to `.ci/version-floor.txt` found nothing and left the floor at 0, which is why 706
+    published a 695 apk beside the delivered 695. The path the step reads is relative to the job's workspace, so it
+    must start with the checkout path; this reads that path from the workflow instead of trusting a comment.
+    """
+    text = _step_text()
+    m = re.search(r"uses: actions/checkout@v4\s*\n\s*with:\s*\n\s*path:\s*(\S+)", text)
+    assert m, 'the first checkout no longer names a path - update this test with it'
+    return m.group(1).strip()
+
+
+def test_the_floor_path_sits_under_the_checkout_path():
+    text = _step_text()
+    m = re.search(r"floor=\$\(tr -dc '0-9' < ([^\s)]+)", text)
+    assert m, 'the versionCode step no longer reads a floor file - update this test with it'
+    prefix = _checkout_path().rstrip('/') + '/'
+    assert m.group(1).startswith(prefix), (
+        'step 6 reads %s but this repository is checked out under %s/' % (m.group(1), prefix.rstrip('/')))
+
+
 def test_the_floor_path_the_step_reads_exists_and_holds_a_number():
     text = _step_text()
     m = re.search(r"floor=\$\(tr -dc '0-9' < ([^\s)]+)", text)

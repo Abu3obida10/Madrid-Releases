@@ -120,6 +120,14 @@ PINNED = [
      'واندررز, same kickoff, same 1-2, and ys:10003 is already paired to competitor 28 from this fixture - so the '
      'away side of a fixture already joined on the home side is 8559 = 118.',
      REVERIFIED_NOW, '2026-12-10T23:05Z'),
+    # 2026-12-18 (parent 15:32 Cairo): ys:101623 was the only side of a live fixture with no pair, so the pin
+    # refused the row with `one_team_id` and its score sat unverified. The builder never paired it because the two
+    # feeds spell the club differently - ours 'فجر سيباسي', 365's 'مقاومت فجر سباسي' - and a name vote needs an exact
+    # match. Read off the 365 payload for 2026-12-18 (game 4891611, competitionId 561): the away competitor is
+    # 10196, and the home competitor is 9358, the id the crosswalk already holds for ys:101614 on the same game.
+    ('ys:101623', '10196', 'فجر سيباسي', 'الدوري الإيراني',
+     'read from the 365scores payload itself on 2026-12-18: game 4891611, awayCompetitor id 10196 named مقاومت فجر سباسي, kickoff 14:45+02:00; the same game\'s home competitor 9358 is the crosswalk\'s ys:101614, so the two ids are pinned to one game',
+     REVERIFIED_NOW, '2026-12-18T14:34Z'),
 ]
 
 

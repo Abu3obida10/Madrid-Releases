@@ -514,7 +514,13 @@ jobs:
               sys.exit(1)
           SLIMCHECK
             git add match_center.slim.json
-            git add match_center.json state.json
+            # 2026-12-18 (parent 06:45 EET, after run 50226581335 sat 16 minutes and run 50223822466 died):
+            # `state.json` is written by `make_state.py` in this lane and rewritten by sixteen other lanes, so a
+            # commit that carries it conflicts on rebase for ever - `CONFLICT (content): Merge conflict in
+            # state.json`, five attempts, and the centre unpublished. A lane publishes what it builds; this lane
+            # builds the centre, not the index. The file goes back to HEAD below with the other shared paths, and
+            # `match-channels-file.yml` uses the same list for the same reason (its SHARED='... state.json').
+            git add match_center.json
             # Owner 2026-12-15 (parent 00:48 Cairo): build_match_goals.py writes match_goals.json and nothing staged
             # it, so the file the app is being built against would never have published - the lane would have gone
             # green with the previous copy, exactly the shape that kept the centre from publishing on 2026-12-07.
@@ -548,8 +554,15 @@ jobs:
             # with `refusing to push: uncommitted: match_channels.json`, then the lane ran out of its 25 minutes and
             # the centre went unpublished. match_channels.json belongs to match-channels-file.yml, which runs the same
             # restore on its own cadence, so this lane puts it back like the three above instead of publishing it.
-            if ! git restore --source=HEAD --staged --worktree -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json; then
-              echo "::warning::CENTRE LANE: could not put back the files this lane does not publish - the commit may carry another lane's stale copy and the content guard will refuse it: $(git status --porcelain -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json | tr '\n' ' ')"
+            # 2026-12-18 (parent 06:45 EET): `state.json` and `health/write_attempts` join the four above. Run
+            # 50223822466 died with `CONFLICT (content): Merge conflict in health/write_attempts/match_satellite_verified.json`
+            # and `CONFLICT (content): Merge conflict in state.json`, then `rebuild needed: origin/main is 5
+            # commit(s) ahead`, five attempts, and the centre stayed at 03:49:13Z. Both paths are written by other
+            # lanes as well, so a commit that carries them can never be rebased. `match-channels-file.yml` keeps
+            # the same two in its SHARED list; the centre's own record is `health/centre_build_outcome.json`, which
+            # this lane does publish.
+            if ! git restore --source=HEAD --staged --worktree -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json state.json health/write_attempts; then
+              echo "::warning::CENTRE LANE: could not put back the files this lane does not publish - the commit may carry another lane's stale copy and the content guard will refuse it: $(git status --porcelain -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json state.json health/write_attempts | tr '\n' ' ')"
             fi
             # 2026-12-10 (parent): the build writes these two and nothing staged them, so `push.sh` refused every
             # attempt on a dirty tree and the centre did not publish for three hours - run 1529 at 13:03:56Z was
@@ -593,7 +606,7 @@ jobs:
               # exists stays: run 3036 finished green at 16:46:05 having published nothing while the centre stood at
               # 16:36:54, so a push that carried nothing must still fail. It now fails on content, not on a phrase.
               git fetch -q origin main
-              if python3 scripts/push_verify.py --commit origin/main --files match_center.json match_center.slim.json state.json data/score_backfill.json; then
+              if python3 scripts/push_verify.py --commit origin/main --files match_center.json match_center.slim.json data/score_backfill.json; then
                 echo "CENTRE LANE: origin/main carries the bytes this build wrote"
                 exit 0
               fi

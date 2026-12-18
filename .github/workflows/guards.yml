@@ -296,6 +296,10 @@ jobs:
         # window only spoke about the rows a run read, and these had left it hours earlier. live_scope now drops
         # them with their keys recorded; this is the net under it.
         scripts/guard_a_live_row_that_never_started.py
+        # 2026-12-18 (parent 10:24 EET): the centre's marker stayed 03:49:13Z across six commits in 2 h 46 min.
+        # `last_read_at` says the lane looked and `generated_utc` says the rows moved; this measures the second
+        # against the build's own stamp in health/centre_build_outcome.json.
+        scripts/guard_the_centre_marker_is_not_frozen.py
         scripts/guard_no_marker_for_a_rule_that_is_gone.py
         # 2026-12-18 (parent 08:55 EET, re-applied 09:10): the same rule in the two other files it reached and in
         # every served match document. Measured at 06:46Z: match_center.json 0 rows, match_stats.json 0 rows,

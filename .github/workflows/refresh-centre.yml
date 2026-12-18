@@ -501,6 +501,18 @@ jobs:
             # when the centre carries no generated_utc: a slim copy with a stamp of its own would look fresher than
             # the file it came from.
             python3 scripts/build_center_slim.py --write
+            # Owner 2026-12-18 (parent 04:17 Cairo): the centre published at 02:11:27Z and match_center.slim.json
+            # stayed at 00:43:22Z - the served projection, two hours behind the file it is derived from, with nothing
+            # saying so. The two stamps are one fact, so the lane refuses to commit them apart.
+            python3 - <<'SLIMCHECK'
+            import json, sys
+            c = json.load(open('match_center.json', encoding='utf-8')).get('generated_utc')
+            s = json.load(open('match_center.slim.json', encoding='utf-8')).get('generated_utc')
+            if c != s:
+                print('::error::CENTRE LANE: the slim projection says %s and the centre says %s - refusing to commit '
+                      'them apart' % (s, c))
+                sys.exit(1)
+            SLIMCHECK
             git add match_center.slim.json
             git add match_center.json state.json
             # Owner 2026-12-15 (parent 00:48 Cairo): build_match_goals.py writes match_goals.json and nothing staged

@@ -53,7 +53,9 @@ SCRIPTS = ['build_merge.py', 'dedupe.py', 'unk.py', 'reconcile_live.py', 'kickma
 # kickmap.py imports from ../scripts belongs in this list; a shared module that is missing here is a red
 # that says nothing about the map.
 SCRIPTS_DIR = os.path.join(os.path.dirname(HERE), 'scripts')
-SHARED = ['ar_text.py', 'team_key_check.py']
+# team_key_check imports the shared 365 ID writer. Copy it into this isolated
+# scratch run too; the production checkout has never been missing the module.
+SHARED = ['ar_text.py', 'team_key_check.py', 'name_the_s365_id.py']
 INPUTS = ['fg_all2.json', 'mc_live3.json', 'channel_fill.json', 'ak_days.json', 'ml_live.json',
           'ys_list_links2.json', 'ys_check1.jsonl', 'ys_check2.jsonl']
 OUT_INPUTS = ['schedule_merge_dec4_7.json', 'live_recon.json', 'added_rows.json', 'kickoff_overrides.json',

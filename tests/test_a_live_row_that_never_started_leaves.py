@@ -99,5 +99,25 @@ class ThePausedPathAppliesItToo(unittest.TestCase):
         self.assertIn('drop_rows_that_never_started(live, now_utc or _now(), window_min)', body)
 
 
+
+
+class TheGuardNamesAMatchRowByItsMatch(unittest.TestCase):
+    """The identity map is keyed by the served name; the live lane calls the guard with an absolute path.
+
+    Owner 2026-12-18 (parent 10:27 EET). Run 50256068078 refused the nine dropped rows as
+    `channel_id=beinsports1#22` and the like - a key no kickoff can be read from, so the window could not prove they
+    were over. `IDENTITY_BY_FILE` is keyed by `match_live.json`, and the lane passes
+    `/home/runner/work/.../match_live.json`, so the lookup missed and the generic order (which starts at
+    `channel_id`) named a match row by its broadcaster.
+    """
+
+    def test_the_same_row_has_the_same_name_whatever_path_shape(self):
+        import guard_content_not_lost as G
+        row = {'match_key': '2026-12-01|20:00|ys:1|ys:2', 'channel_id': 'beinsports1', 'status': 'finished'}
+        self.assertEqual(G.row_identity(row, 0, 'match_live.json'), 'match_key=2026-12-01|20:00|ys:1|ys:2')
+        self.assertEqual(G.row_identity(row, 0, '/home/runner/work/x/match_live.json'),
+                         'match_key=2026-12-01|20:00|ys:1|ys:2')
+
+
 if __name__ == '__main__':
     unittest.main()

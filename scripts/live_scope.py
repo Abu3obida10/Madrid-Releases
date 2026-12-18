@@ -31,6 +31,41 @@ def _kickoff_within(rows, now_utc, days=7):
     return out
 
 
+def drop_rows_that_never_started(live, now_utc, window_min):
+    """Drop a row whose kickoff passed the window and whose status still says it has not started.
+
+    Owner 2026-12-18 (parent 09:56 EET). Nine rows in the served `match_live.json` read `status: scheduled` with
+    `status_note: delayed`, kickoff 2026-12-17T20:00Z, 717 minutes old, `read_at_utc` frozen at 18:24-18:27Z - while
+    the centre carried all nine as `finished` with a score. The window rule spoke only about the rows a run read, and
+    these had left the read window hours earlier, so nothing re-evaluated them: the app showed nine finished matches
+    as "still to come", with no score.
+
+    A row that has not kicked off yet is not this rule's business, and neither is a finished one. The keys, the
+    status and the age travel with the drop, because a count with no keys is a number a reader cannot check.
+    """
+    if window_min is None:
+        return []
+    import live_window as _lw
+    kept, dropped = [], []
+    for r in (live.get('rows') or []):
+        age = _lw.kickoff_age_min(r, now_utc)
+        status = str((r or {}).get('status') or '').strip().lower()
+        if age is not None and age > window_min and status in ('scheduled', 'delayed', 'not_started', ''):
+            dropped.append({'match_key': (r or {}).get('match_key'), 'status': status, 'age_min': round(age, 1),
+                            'why': 'its kickoff passed more than %s minute(s) ago and the row still says it has not '
+                                   'started' % window_min})
+            continue
+        kept.append(r)
+    if dropped:
+        live['rows'] = kept
+        live['rows_dropped_never_started'] = len(dropped)
+        live['rows_dropped_never_started_keys'] = dropped[-50:]
+    else:
+        live.pop('rows_dropped_never_started', None)
+        live.pop('rows_dropped_never_started_keys', None)
+    return dropped
+
+
 def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None, window_min=None, window_source=None):
     """Keep a row that is in the centre, that has not started and kicks off inside the next week, that this run
     never read, or that started less than `window_min` minutes ago.
@@ -71,6 +106,11 @@ def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None, window_mi
     read = set(read_keys) if read_keys is not None else None
     kept, kept_upcoming, kept_unread, kept_in_window = [], 0, 0, 0
     import live_window as _lw
+    # 2026-12-18 (parent 09:56 EET): a row that never started had no rule that ever looked at it again - the window
+    # below only speaks about the rows a run READ. The rule lives in `drop_rows_that_never_started` so the paused
+    # path, which returns before this function is reached, applies the same one.
+    out_of_window = drop_rows_that_never_started(live, now_utc or _now(), window_min)
+    rows = live.get('rows') or []
     for r in rows:
         k = r.get('match_key')
         if read is not None and k not in read:

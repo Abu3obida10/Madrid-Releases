@@ -182,21 +182,12 @@ jobs:
           # one match at a time. One file per match, under 40 KB, with the momentum moved out when a match would go
           # over. Written here, in the same run that builds the timeline, so a shard is never older than its source.
           python3 scripts/publish_match_shards.py --write
-          # 2026-12-16 (parent 11:21 Cairo): `--matches` was match_satellite_verified.json, this script's own output,
-          # so a match that entered the file once re-derived itself from the previous copy for ever: the row
-          # 2027-01-07|20:00|ys:10260|ys:10261 lived 15 hours that way and held three lanes. The match source is
-          # match_channels.json, the same input make_state.py:288-297 uses, so both lanes derive from the same rows.
-          # `--previous` stays the published file: that is the file the delete guard measures, not the input.
-          python3 scripts/derive_match_satellite.py --matches match_channels.json \
-            --frequencies channels_frequencies.json --out /tmp/msv.json \
-            --previous match_satellite_verified.json \
-            --feed pipeline/channels_freq_feed.json
-          mv -f /tmp/msv.json match_satellite_verified.json
-          cp -f match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json "$BUILT"/
+          # Satellite verification is published only by match-channels-file.
+          cp -f match_stats.json state.json match_events.json match_cards.json "$BUILT"/
           for i in 1 2 3 4; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 20;; 4) sleep 60;; esac; fi
             git fetch -q origin main && git reset -q --hard origin/main
-            cp -f "$BUILT"/match_stats.json "$BUILT"/match_events.json "$BUILT"/match_cards.json "$BUILT"/match_satellite_verified.json .
+            cp -f "$BUILT"/match_stats.json "$BUILT"/match_events.json "$BUILT"/match_cards.json .
             # the reset above puts the tree back to origin/main, which does not carry this run's shards: they are
             # rewritten from the match_events.json just copied in, so what is committed is this run's timeline
             python3 scripts/publish_match_shards.py --write
@@ -244,7 +235,7 @@ jobs:
             python3 scripts/report_file_stage.py before-push-$i match_stats.json
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once tests.test_page_cache tests.test_canon_unresolved_flag tests.test_stats_join_key' bash scripts/push.sh > "$last" 2>&1; then
               cat "$last"
-              python3 scripts/push_verify.py --files match_stats.json state.json match_events.json match_cards.json match_satellite_verified.json
+              python3 scripts/push_verify.py --files match_stats.json state.json match_events.json match_cards.json
               exit 0
             fi
             # 2026-12-11 (parent): a lane that fails four times and exits 1 with no message costs hours - run 317 was

@@ -273,71 +273,17 @@ def owned_paths(argv):
 
 
 if __name__ == "__main__":
-    # The satellite layer is derived from channels_frequencies.json and then checked against it on every build
-    #. This runs before state.json is built, not after, because state.json records the sha256 of
-    # match_satellite_verified.json: a derive that ran after the hash would leave state.json one build stale and turn
-    # every --check red. A derive or a check that fails stops the build here rather than publishing a disagreement.
-    import subprocess
-    # the derive below is a cross-lane republish - it rebuilds the satellite lane's file
-    # from channels_frequencies.json because state.json records that file's sha256 and a stale copy would turn every
-    # other lane's --check red. That backstop stays. What it must not be is silent: when it changes another lane's
-    # file, the log says so, because a lane quietly republishing somebody else's output is a fact worth reading.
-    def _sha256(path):
-        import hashlib
-        try:
-            with open(path, "rb") as fh:
-                return hashlib.sha256(fh.read()).hexdigest()
-        except OSError:
-            return None
-    sat_path = os.path.join(ROOT, "match_satellite_verified.json")
-    sat_before = _sha256(sat_path)
-    # 2026-12-18 (parent 07:37 EET, run 50232344867): `--check` is a question, and a question that writes is a
-    # question that changes its own answer. That run ran `make_state.py` (derive, then state.json), then
-    # `make_state.py --check`, which ran the derive AGAIN - the derive stamps `generated_at` on every pass, so
-    # `match_satellite_verified.json`'s sha256 moved between the two calls and the check failed with
-    # `state.json does not match the files: match_satellite_verified.json`, `line 202 exited 1`, and the centre did
-    # not publish. The derive and the canon guard belong to the writing pass only.
     if "--check" not in sys.argv:
-        # 2026-12-12 (parent): the satellite guard is separated from the guards that stop the build. It judges channel
-        # rows, and every lane calls make_state - so its failure was stopping match_live and match_center as well, and the
-        # live feed published nothing for five hours while matches were being played. It runs here, it prints, and it is
-        # recorded; it does not decide whether the matches publish. Its own rows are refused and stamped by the derive
-        # step that writes match_satellite_verified.json, which is where a stale witness belongs.
-        _sat_guard = [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
-                      os.path.join(ROOT, "match_satellite_verified.json"),
-                      os.path.join(ROOT, "channels_frequencies.json")]
-        _sg = subprocess.run(_sat_guard, capture_output=True, text=True)
-        satellite_guard = 'CLEAN' if _sg.returncode == 0 else 'DRIFT'
-        if _sg.returncode != 0:
-            tail = ((_sg.stdout or '') + (_sg.stderr or '')).strip().splitlines()
-            print('satellite guard: DRIFT - channel rows only, the build continues')
-            for _line in tail[-6:]:
-                print('  ' + _line)
-        for cmd in ([sys.executable, os.path.join(ROOT, "scripts", "derive_match_satellite.py"),
-                     "--matches", os.path.join(ROOT, "match_channels.json"),
-                     "--frequencies", os.path.join(ROOT, "channels_frequencies.json"),
-                     "--channel-map", os.path.join(ROOT, "data", "channel_id_map.json"),
-                     # 2026-12-11 (parent): the channels pass's per-match answer replaces what the derive builds for
-                     # the fixtures it covers. This is the call every lane makes - the centre, the lineups and the stats
-                     # lane all rebuild this file - so the feed is passed here or a lane that rebuilds without it
-                     # silently drops the pass's channels and its witnesses on the next run.
-                     "--feed", os.path.join(ROOT, "pipeline", "channels_freq_feed.json"),
-                     "--out", os.path.join(ROOT, "match_satellite_verified.json")],
+        # Satellite verification is read as published. The channels owner calls
+        # derive_match_satellite.py separately; hashing a file must not rebuild it.
+        import subprocess
 
-                    # The canon table and the alias table must not contradict each other: one club on
-                    # two ids, two clubs on one id, or a merge that dropped the Arabic name of the club it merged. The
-                    # merge fix keeps the name, so this refuses only a genuine contradiction, and a contradiction is
-                    # worth stopping the build for rather than reporting on a dashboard.
-                    [sys.executable, os.path.join(ROOT, "scripts", "canon_writer_guard.py")]):
-            r = subprocess.run(cmd, capture_output=True, text=True)
-            if r.returncode != 0:
-                sys.stderr.write(((r.stdout or "") + (r.stderr or ""))[-2000:])
-                print("build refused: %s failed, nothing written" % os.path.basename(cmd[1]))
-                sys.exit(1)
-    sat_after = _sha256(sat_path)
-    if "--check" not in sys.argv and sat_before != sat_after and sat_after is not None:
-        print("CROSS-LANE REPUBLISH match_satellite_verified.json - channels_frequencies.json moved and the "
-              "satellite lane has not republished")
+        guard = os.path.join(ROOT, "scripts", "canon_writer_guard.py")
+        r = subprocess.run([sys.executable, guard], capture_output=True, text=True)
+        if r.returncode:
+            sys.stderr.write(((r.stdout or "") + (r.stderr or ""))[-2000:])
+            print("build refused: canon_writer_guard.py failed, nothing written")
+            sys.exit(1)
     new = build()
     sp = os.path.join(ROOT, "state.json")
     old = json.load(open(sp)) if os.path.exists(sp) else {}

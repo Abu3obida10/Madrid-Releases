@@ -1,0 +1,22 @@
+diff --git a/worker/madrid-live.deployed b/worker/madrid-live.deployed
+index d178d10..95adf01 100644
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -154,7 +154,7 @@ const XWU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys
+ const MLU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_live.json';
+ const CHU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json';
+ let XW=null,XWAt=0,XWErr=null,MLB=null,MLBAt=0,MLBErr=null,CHB=null,CHBAt=0,CHBErr=null;
+-async function __jget(url,now,ttl){ const r=await fetch(url+'?t='+Math.floor(now/2000),{headers:{'User-Agent':UA},signal:AbortSignal.timeout(4000)}); if(r.status!==200) throw new Error('http '+r.status); return await r.json(); }
++async function __jget(url,now,ttl){ const r=await fetch(url+'?t='+Math.floor(now/2000)+'&n='+Math.random().toString(36).slice(2),{headers:{'User-Agent':UA,'Cache-Control':'no-cache','Pragma':'no-cache'},cache:'no-store',signal:AbortSignal.timeout(4000)}); if(r.status!==200) throw new Error('http '+r.status); return await r.json(); }
+ async function xwalk(now){
+   // v117 (parent 2026-12-08 06:34Z): 6 hours was the memo on the ys->365 crosswalk, so a crosswalk rebuilt in the
+   // repo reached the worker up to six hours late. 30 minutes bounds that without fetching it on every request.
+@@ -2349,7 +2349,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
+   }
+   async refreshFx(now){
+     if(now-this.st.fxAt<300e3) return; this.st.fxAt=now; this.bump('fx');
+-    try{ const r=await fetch(MC+'?t='+now,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)}); const d=await r.json();
++    try{ const r=await fetch(MC+'?t='+now+'&n='+Math.random().toString(36).slice(2),{headers:{'User-Agent':UA,'Cache-Control':'no-cache','Pragma':'no-cache'},cache:'no-store',signal:AbortSignal.timeout(2000)}); const d=await r.json();
+       // Tolerant by design: a missing field must never throw and must never cost a whole cycle.
+       // A row with no match_key is unusable and is skipped; any other missing field becomes empty.
+       const rows=(d&&d.matches)||[]; const out=[]; let bad=0; const dropped=[];

@@ -26,6 +26,13 @@ Rules this module follows, all of them the parent's:
   * goal.com/ar wins. When the published row already names a channel and the guide names a different
     one, the published value stays the value the app reads and the disagreement is written onto the row
     with both values and both sources. The second source never overwrites the first silently.
+  * publishing is allowed, and it is the owner's decision, not this module's. Owner 2026-12-11: "استخدم كل
+    المصادر، مفيش أي شروط نهائي" - the program is private and runs on his own device, so a row this guide
+    alone names is published to the public Madrid-Releases repository like any other row. Measured
+    2026-12-18 on the published match_channels.json (generated_utc 2026-12-18T01:30:35Z, sha 6ac7c85e08):
+    1,425 of 1,902 pairs name live-feed.net/tv-guide as their only source, and that is allowed. The one
+    limit that stands is his too: no source behind a protection or a login. This guide answers a plain
+    GET (200, no interstitial, no cookie), which is why it is the one this module reads.
 
 This module writes `channel_listing_layer.json` (its own file). It never writes match_channels.json
 except through `apply_layer`, which the publisher calls inside refresh_channels.py - the same contract

@@ -173,6 +173,8 @@ for i in $(seq 1 $ATTEMPTS); do
   # `name_ar_source: missing`; `player_names_ar.json` records the source of every spelling it holds, so the
   # row can name it, and a spelling the map cannot name stops being printed instead of claiming nothing.
   python3 scripts/label_arabic_name_sources.py --write
+  # Satellite verification is published only by match-channels-file.
+  git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
   python3 scripts/make_state.py
   python3 scripts/make_state.py --check
   # 2026-12-11 (parent): make_state.py runs derive_match_satellite.py and writes
@@ -207,7 +209,6 @@ for i in $(seq 1 $ATTEMPTS); do
   fi
   git add health/write_attempts
   if [ -e data/lane_steps/refresh_lineups_gate.json ]; then git add data/lane_steps/refresh_lineups_gate.json; fi
-  if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
   # 2026-12-11: player_id_365.py --build --write writes data/player_ids_365.json and nothing staged it,
   # so the tree was dirty at the commit and push.sh refused every attempt - the same shape as the satellite
   # file above, found by running the lane's own writers one at a time and reading git status after each.

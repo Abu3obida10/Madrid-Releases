@@ -291,6 +291,11 @@ jobs:
         # 2026-12-17T08:51Z and its builder never called `strip_banned_residue.strip`, so nothing would have removed
         # one that came back. This reads the published file: 0 today, and a marker that returns is red with the row
         # it sits on.
+        # 2026-12-18 (parent 09:56 EET): nine rows in the served match_live.json said `scheduled` + `delayed` 717
+        # minutes after their kickoff while the centre carried all nine as `finished` with a score. The 210-minute
+        # window only spoke about the rows a run read, and these had left it hours earlier. live_scope now drops
+        # them with their keys recorded; this is the net under it.
+        scripts/guard_a_live_row_that_never_started.py
         scripts/guard_no_marker_for_a_rule_that_is_gone.py
         # 2026-12-18 (parent 08:55 EET, re-applied 09:10): the same rule in the two other files it reached and in
         # every served match document. Measured at 06:46Z: match_center.json 0 rows, match_stats.json 0 rows,

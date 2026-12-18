@@ -74,11 +74,11 @@ jobs:
             # this, state.json is behind the two maps at every tables commit, and refresh-live's post-push
             # verify fails on the tree it lands in - "state.json does not match the files:
             # league_table_map.json, team_name_map.json" - which took the whole channels lane down at 09:52Z.
+            # Satellite verification is published only by match-channels-file.
+            git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add team_name_map.json league_table_map.json state.json
-            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
-            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet -- ; then echo "no change"; exit 0; fi
             git commit -qm "tables: team_name_map and league_table_map refreshed"
             PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_table_maps' bash scripts/push.sh && exit 0

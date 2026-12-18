@@ -76,11 +76,11 @@ jobs:
               rc=0
               python3 scripts/stamp_cycle.py || rc=$?
             fi
+            # Satellite verification is published only by match-channels-file.
+            git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add cycle_stamp.json state.json
-            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
-            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
             head_sha=$(git rev-parse --short HEAD)
             if [ -s /tmp/stamp_commit_msg.txt ]; then

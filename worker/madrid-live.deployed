@@ -3354,11 +3354,18 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     this.deg('365scores',true); if(st.park365&&st.park365.n) st.park365={n:0};
     const lsj=await lsP; this.deg('livescore',!!lsj,lsj?null:'no payload'); const lsm=new Map(); try{ for(const sg of (lsj&&lsj.Stages)||[]) for(const ev of sg.Events||[]){ try{ lsm.set(nk5(ev.T1[0].Nm)+'|'+nk5(ev.T2[0].Nm),[Number(ev.Tr1||0),Number(ev.Tr2||0)]); }catch(_){} } }catch(_){}
     const t1=Date.now(); st.ok['365scores']={at:t1,ms:t1-now}; const s=(st.s365=st.s365||{}); st.s365log=st.s365log||[];
+      const __dynRev=(()=>{const r={};for(const [k,id] of Object.entries(st.dyn||{})) r[String(id)]=k;return r;})();
     for(const g of j.games){
       const live=g.statusGroup===3; let h=g.homeCompetitor.score, a=g.awayCompetitor.score; if(h==null||a==null) continue; let lsHit=false;
       // LiveScore forward move: only +1 goal for one side, only for a live mapped match, same home/away order. A later 365 retraction cancels it like any 365-only goal.
       if(live&&MAP365[g.id]&&typeof h==='number'&&typeof a==='number'){ const o=lsm.get(nk5(g.homeCompetitor.name)+'|'+nk5(g.awayCompetitor.name)); if(o&&((o[0]===h+1&&o[1]===a)||(o[1]===a+1&&o[0]===h))){ h=o[0]; a=o[1]; lsHit=true; } }
-      const id=g.id, mk=MAP365[id]; const prev=s[id]; if(mk){ const cm=(st.s365c=st.s365c||{}); const o=cm[id]; if(!o||o.c!==g.competitionId){ cm[id]={c:g.competitionId,n:g.competitionDisplayName||null}; } }
+      /* 2026-12-18 (parent 15:39 Cairo): the list path read only MAP365, which is filled from the pin's dyn map
+         at applyDyn time - and dyn is written after the list cycle in the tick order, so on a cold pass mk was
+         null for a row the pin had already verified, the whole if(mk) block was skipped, and nothing stamped
+         lastSeenAt. Measured on the served file of build 443: max_read_age_s 30 on all 7 live rows while
+         status365 was written by the same cycle. dyn is read here as the fallback, so a row the pin verified is
+         the row the list stamps. Same cycle, no extra request. */
+      const id=g.id, mk=MAP365[id]||__dynRev[String(id)]||null; const prev=s[id]; if(mk){ const cm=(st.s365c=st.s365c||{}); const o=cm[id]; if(!o||o.c!==g.competitionId){ cm[id]={c:g.competitionId,n:g.competitionDisplayName||null}; } }
       if(mk){ const f=st.fx.find(x=>x.key===mk); const sx=s365Status(g);
         if(f&&(live||g.statusGroup===4)&&!st.m[mk]){ st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[{source:'365:'+id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+id}],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; }
         const mm=st.m[mk]; if(mm&&sx&&(mm.status365!==sx||mm.status365_text!==(g.statusText||null))&&__statusFlipAllowed(mm,sx,t1)){ mm.status365=sx; mm.status365_text=g.statusText; mm.status365_at=new Date(t1).toISOString(); st.ver++; }

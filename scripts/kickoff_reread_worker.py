@@ -1072,8 +1072,10 @@ def main(argv=None):
     # corrections this worker applies to it are recorded here and applied by that lane's build. Without this the
     # move would live only in this lane's checkout: `refresh-kickoff-reread` stops staging the centre, and a
     # correction that nobody else can read is a correction that gets reverted by the next rebuild.
-    # Idempotent: `apply_centre` answers `absent` once the centre already carries the new key, so replaying the
-    # record is a no-op, and the list is bounded at the 500 most recent moves.
+    # The same patches are recorded for `match_stats.json` under `stats_moves`, because that file's owner
+    # (`refresh-stats`) replays them the same way - a correction moves a key in both files and neither of them is
+    # this lane's to publish. Idempotent: `apply_centre`/`apply_stats` answer `absent` once the file already carries
+    # the new key, so replaying the record is a no-op, and each list is bounded at the 500 most recent moves.
     moved_patches = []
     for c in (repaired + landed):
         for corr in (c.get('corrections') or []):
@@ -1081,9 +1083,10 @@ def main(argv=None):
                 moved_patches.append({'retired_key': corr.get('retired_key'), 'new_key': corr.get('new_key'),
                                       'row': corr.get('row') or {}, 'applied_at': now_z(now)})
     if moved_patches:
-        kept = [m for m in (state.get('centre_moves') or [])
-                if m.get('new_key') not in {p.get('new_key') for p in moved_patches}]
-        state['centre_moves'] = (kept + moved_patches)[-500:]
+        for field in ('centre_moves', 'stats_moves'):
+            kept = [m for m in (state.get(field) or [])
+                    if m.get('new_key') not in {p.get('new_key') for p in moved_patches}]
+            state[field] = (kept + moved_patches)[-500:]
     state['schema'] = 1
     state['last_run'] = now_z(now)
     state['counts'] = counts

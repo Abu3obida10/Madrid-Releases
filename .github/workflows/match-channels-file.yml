@@ -166,7 +166,12 @@ jobs:
           # Owner 2026-12-12 (parent): a channel the guide lists and the registry does not carry is registered
           # as `discovered` before the apply, so the pair it writes has an id and a platform that says `unknown`
           # instead of a null the build guard refuses. Idempotent: a second run adds nothing.
-          python3 scripts/lane_run_step.py --step register_discovered_channels -- python3 scripts/register_discovered_channels.py --write
+          # 2026-12-18 (parent 06:20 EET): `register_discovered_channels --write` moved to refresh-channels-frequencies.
+          # It writes channels_frequencies.json, which this lane does not build: run 50222159672 (#434, 04:12:10Z)
+          # built match_channels.json, passed every guard, and was refused at "State, commit, push" with
+          # "the tree is dirty before the push - uncommitted: M channels_frequencies.json". The registry has one
+          # owner and that lane rebuilds it hourly; a channel a card names and the registry does not carry is
+          # registered there, by the lane that owns the file.
           python3 scripts/lane_run_step.py --step channel_listing_apply -- python3 scripts/channel_listing_layer.py --apply
           python3 scripts/lane_run_step.py --step merge_channel_fill -- python3 scripts/merge_channel_fill.py --write
           # 2026-12-10: the ys lane writes a pair only when the row does not already carry the
@@ -282,7 +287,15 @@ jobs:
           # same shape as the scorers lane that was broken by it. It ships with the file it describes.
           # the step records go in the same commit as the file: check_lane_steps.py reads them from a fresh
           # checkout of main, so a record that stays in this runner is a record the guard cannot see.
-          git add -- match_channels.json match_satellite_verified.json channel_merge_log.json data/lane_steps
+          # 2026-12-18 (parent 06:20 EET): the listing layer is this lane's own output and it ships here.
+          # channel_listing_fetch writes pipeline/channel_listing_layer.json, pipeline/channel_listing_fetch_log.json
+          # and pipeline/channel_listing_state.json, and no other workflow calls that script (one call site). They
+          # were left unstaged, so the moment the fetch returns rows the tree is dirty and push.sh refuses:
+          # measured locally, `channel_listing_layer.py --fetch` leaves all three modified. refresh-channels-frequencies
+          # registers a discovered channel from this layer, so a layer that stays in the runner is a registration
+          # that reads yesterday's cards.
+          git add -- match_channels.json match_satellite_verified.json channel_merge_log.json data/lane_steps \
+            pipeline/channel_listing_layer.json pipeline/channel_listing_fetch_log.json pipeline/channel_listing_state.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # 2026-12-17 (parent 11:26 Cairo): the guard that says a merge log may not ship without the file it
           # describes runs here, in the lane that publishes both. Step one of the two the owner set: report on a

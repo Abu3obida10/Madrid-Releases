@@ -68,6 +68,12 @@ jobs:
             # It runs after the normaliser because it rebuilds the index itself, and it is idempotent: a row that
             # already carries a name is left alone, so the second run of this lane changes nothing.
             python3 scripts/give_a_row_the_name_its_ledger_states.py --write
+            # 2026-12-18 (parent 06:20 EET): a channel the TV guide lists and this registry does not carry is
+            # registered here, in the lane that owns channels_frequencies.json. It was a step of
+            # match-channels-file, which wrote this file it does not build and had its push refused for it
+            # (run 50222159672, 04:12:10Z). It reads pipeline/channel_listing_layer.json, which that lane publishes
+            # in the same commit as match_channels.json. Idempotent: a channel already in the registry adds nothing.
+            python3 scripts/register_discovered_channels.py --write
             # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
             # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
             # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.

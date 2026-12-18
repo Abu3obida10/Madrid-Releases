@@ -71,8 +71,23 @@ def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None, window_mi
     read = set(read_keys) if read_keys is not None else None
     kept, kept_upcoming, kept_unread, kept_in_window = [], 0, 0, 0
     import live_window as _lw
+    # 2026-12-18 (parent 09:56 EET): a row that never started had no rule that ever looked at it again. Measured on
+    # the served match_live.json: nine rows at `status: scheduled` + `status_note: delayed`, kickoff 2026-12-17T20:00Z,
+    # 716 minutes old, their `read_at_utc` frozen at 18:24-18:27Z - and the centre already carried all nine as
+    # `finished` with a score. The window rule below only speaks about the rows a run READ, and these had left the
+    # read window hours earlier, so nothing re-evaluated them: the app showed nine finished matches as "still to
+    # come", with no score. A row past its own window that still says it has not started is not a match on a screen.
+    out_of_window = []
     for r in rows:
         k = r.get('match_key')
+        _age = _lw.kickoff_age_min(r, now_utc or _now())
+        _status = str(r.get('status') or '').strip().lower()
+        if (window_min is not None and _age is not None and _age > window_min
+                and _status in ('scheduled', 'delayed', 'not_started', '')):
+            out_of_window.append({'match_key': k, 'status': _status, 'age_min': round(_age, 1),
+                                  'why': 'its kickoff passed more than %s minute(s) ago and the row still says it has '
+                                         'not started' % window_min})
+            continue
         if read is not None and k not in read:
             kept.append(r)
             kept_unread += 1
@@ -89,6 +104,14 @@ def drop_out_of_scope(live, centre_rows, now_utc=None, read_keys=None, window_mi
             r['window_min'] = window_min
             r['window_source'] = window_source or 'unknown'
     live['rows'] = kept
+    if out_of_window:
+        # the reason travels with the row that left, the way every other drop in this lane is recorded: a count with
+        # no keys is a number a reader cannot check.
+        live['rows_dropped_never_started'] = len(out_of_window)
+        live['rows_dropped_never_started_keys'] = out_of_window[-50:]
+    else:
+        live.pop('rows_dropped_never_started', None)
+        live.pop('rows_dropped_never_started_keys', None)
     return (len(kept) - kept_upcoming - kept_unread - kept_in_window, kept_upcoming, kept_unread, kept_in_window,
             len(rows) - len(kept))
 

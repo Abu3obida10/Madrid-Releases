@@ -2540,6 +2540,9 @@ def main():
         # single number this used to publish could not say which rule kept a row, and the rule that was missing kept
         # 78 not_started rows - including the 06:00 fixture the app was about to show - out of the file entirely.
         _kept_in, _kept_up, _kept_unread, _kept_window, _dropped = _scope
+        if live.get('rows_dropped_never_started'):
+            print('scope: %d row(s) dropped because their kickoff passed more than %s minute(s) ago and they still said '
+                  'they had not started' % (live['rows_dropped_never_started'], _window_min))
         live['rows_kept_in_scope'] = _kept_in
         live['rows_kept_upcoming'] = _kept_up
         live['rows_kept_unread'] = _kept_unread

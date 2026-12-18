@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""A row that never started leaves the live file once its own window has passed, and says why.
+
+Owner 2026-12-18 (parent 09:56 EET). Nine rows in the served `match_live.json` read `status: scheduled` with
+`status_note: delayed`, kickoff `2026-12-17T20:00Z`, **717 minutes old**, their `read_at_utc` frozen at 18:24-18:27Z -
+while the centre carried all nine as `finished` with a score. The rule `max_kick_min = 210` was correct and was not
+reaching them: `live_scope.drop_out_of_scope` applied it to the rows a run READ, and these had left the read window
+hours earlier, so nothing re-evaluated them.
+
+Two halves, and both are tested here: the scope drops the row and records its key, status and age; the guard fails a
+published file that still carries one.
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import guard_a_live_row_that_never_started as G  # noqa: E402
+import live_scope  # noqa: E402
+
+NOW = '2026-12-18T07:00:00Z'
+
+
+def _live():
+    return {'rows': [
+        {'match_key': '2026-12-17|20:00|ys:8687|ys:9752', 'status': 'scheduled', 'status_note': 'delayed',
+         'kickoff_utc': '2026-12-17T20:00:00Z', 'read_at_utc': '2026-12-17T18:26:55Z'},
+        {'match_key': '2026-12-18|13:00|ys:1|ys:2', 'status': 'scheduled',
+         'kickoff_utc': '2026-12-18T13:00:00Z', 'read_at_utc': '2026-12-18T06:50:00Z'},
+        {'match_key': '2026-12-17|18:00|ys:3|ys:4', 'status': 'finished',
+         'kickoff_utc': '2026-12-17T18:00:00Z', 'read_at_utc': '2026-12-17T18:10:00Z'},
+    ]}
+
+
+class ARowThatNeverStartedLeaves(unittest.TestCase):
+    def test_the_scope_drops_it_and_records_the_key_and_the_reason(self):
+        live = _live()
+        centre = [{'match_key': r['match_key']} for r in live['rows']]
+        live_scope.drop_out_of_scope(live, centre, NOW, read_keys=set(), window_min=210, window_source='test')
+        keys = [r['match_key'] for r in live['rows']]
+        self.assertNotIn('2026-12-17|20:00|ys:8687|ys:9752', keys)
+        self.assertIn('2026-12-18|13:00|ys:1|ys:2', keys, 'a fixture that has not kicked off yet was dropped')
+        self.assertIn('2026-12-17|18:00|ys:3|ys:4', keys, 'a finished row was dropped')
+        self.assertEqual(live['rows_dropped_never_started'], 1)
+        rec = live['rows_dropped_never_started_keys'][0]
+        self.assertEqual(rec['match_key'], '2026-12-17|20:00|ys:8687|ys:9752')
+        self.assertEqual(rec['status'], 'scheduled')
+        self.assertIn('has not started', rec['why'])
+
+    def test_the_guard_fails_a_file_that_still_carries_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'match_live.json')
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump(_live(), fh)
+            self.assertEqual(G.main([path, '--max-kick-min', '210']), 1)
+
+    def test_the_guard_passes_once_the_row_is_gone(self):
+        live = _live()
+        live['rows'] = [r for r in live['rows'] if r['status'] != 'scheduled' or '2026-12-17' not in r['match_key']]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'match_live.json')
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump(live, fh)
+            self.assertEqual(G.main([path, '--max-kick-min', '210']), 0)
+
+    def test_a_row_inside_the_window_is_not_touched_by_this_rule(self):
+        live = {'rows': [{'match_key': '2026-12-18|06:00|ys:5|ys:6', 'status': 'scheduled',
+                          'kickoff_utc': '2026-12-18T06:00:00Z'}]}
+        live_scope.drop_out_of_scope(live, [{'match_key': '2026-12-18|06:00|ys:5|ys:6'}], NOW,
+                                     read_keys=set(), window_min=210, window_source='test')
+        self.assertEqual(len(live['rows']), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

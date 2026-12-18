@@ -285,6 +285,49 @@ def registry_display_names():
 QUALITY_SUFFIX_RE = re.compile(r'\s+(?:FHD|UHD|HD|SD)$', re.I)
 
 
+CENTRE_NAMES_AR = os.path.join(ROOT, 'data', 'centre_channel_names_ar.json')
+_CENTRE_NAMES = {}
+
+
+def centre_names_ar():
+    """{label key: arabic name} from data/centre_channel_names_ar.json - the centre lane's own book of names.
+
+    Owner 2026-12-18 (parent 03:09 Cairo): the registry (`channels_frequencies.json`) belongs to the feed lane, and
+    two writers on one file is how a value gets overwritten. The names this lane has a published source for live in
+    its own file and are read FIRST: a name here is one a source printed, with that source beside it, and the
+    registry answers for everything else. Nothing in this file is a translation - `read_at_utc` and `source_url` are
+    the evidence, and an entry without both is not read.
+    """
+    global _CENTRE_NAMES
+    if _CENTRE_NAMES:
+        return _CENTRE_NAMES
+    out = {}
+    try:
+        with open(CENTRE_NAMES_AR, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        _CENTRE_NAMES = out
+        return out
+    for ch in doc.get('channels') or []:
+        name = str(ch.get('channel_ar') or '').strip()
+        if not name or not str(ch.get('source_url') or '').strip():
+            continue
+        label = str(ch.get('label') or '').strip()
+        if label:
+            out.setdefault(norm_channel(label), name)
+            out.setdefault(_name_key.key(label), name)
+        # an alias is a spelling of the name the source printed, so it answers with the base name and never with a
+        # numbered channel: «إيليفن سبورت» is Eleven's name, not Eleven Sports 1.
+        base = str(ch.get('base_ar') or name).strip()
+        for alias in ch.get('aliases') or []:
+            alias = str(alias or '').strip()
+            if alias:
+                out.setdefault(norm_channel(alias), base)
+                out.setdefault(_name_key.key(alias), base)
+    _CENTRE_NAMES = out
+    return out
+
+
 def registry_channel_name(name):
     """The registry's channel_ar for a name the registry resolves; the name unchanged when it does not.
 
@@ -294,6 +337,10 @@ def registry_channel_name(name):
     """
     if not name:
         return name
+    own = centre_names_ar()
+    hit = own.get(norm_channel(name)) or own.get(_name_key.key(name))
+    if hit:
+        return hit
     idx = registry_display_names()
     hit = idx.get(norm_channel(name)) or idx.get(_name_key.key(name))
     if hit:
@@ -9038,6 +9085,16 @@ def fill_the_display_name_from_the_primary(rows, stats=None):
             continue  # a real Arabic display name: nothing to settle
         primary = str(rec.get('channel_primary') or '').strip() or cur
         if not primary:
+            # Owner 2026-12-18 (parent 03:09): the row can carry a second broadcaster - `channel_alt` holds the
+            # Arabic one on the rows whose `channel_primary` is an international channel (Kayo Sports beside
+            # «إس تي سي تي في», DAZN 1 ITA beside «منصة شاشا», Eleven Sports 2 beside «ستارزبلاي»). A row that states
+            # a channel in Arabic on its own face and draws nothing is the same defect one field over.
+            for other in ('channel_alt', 'channel_app'):
+                cand = str(rec.get(other) or '').strip()
+                if cand and not re.search(r'[A-Za-z]', cand):
+                    primary = cand
+                    break
+        if not primary:
             continue
         # Parent 2026-12-18 01:38 Cairo: the order is the registry's Arabic name first, then a stated absence.
         # `channel_ar` is the field the card draws and it is an `_ar` field: a Latin spelling never goes in it
@@ -9047,6 +9104,32 @@ def fill_the_display_name_from_the_primary(rows, stats=None):
         # row kept no channel line for good. A name the registry can answer in Arabic is written; one it cannot
         # stays in `channel_name_unresolved` as the evidence, and the row says so in its state.
         arabic = registry_channel_name(primary) or primary
+        if re.search(r'[A-Za-z]', arabic):
+            # Owner 2026-12-18 (parent 03:09): before a row is called nameless, the other channel it carries is
+            # asked. `channel_alt` holds the Arabic broadcaster on the rows whose `channel_primary` is an
+            # international one - Kayo Sports beside «إس تي سي تي في», DAZN 1 ITA beside «منصة شاشا», Eleven Sports 2
+            # beside «ستارزبلاي» - and the card drew nothing while the row stated a channel in Arabic on its face.
+            for other in ('channel_alt', 'channel_app', 'channel_others'):
+                cand = rec.get(other)
+                if isinstance(cand, list):
+                    cand = next((c for c in cand if str(c or '').strip()), '')
+                cand = str(cand or '').strip()
+                if not cand:
+                    continue
+                alt_ar = registry_channel_name(cand) or cand
+                if re.search(r'[A-Za-z]', alt_ar):
+                    continue
+                rec['channel_ar'] = alt_ar
+                rec['channel_ar_source'] = 'alt_fallback'
+                rec.pop('channel_name_unresolved', None)
+                if str(rec.get('channel_state') or '').strip() == 'named_not_in_registry':
+                    rec['channel_state'] = 'announced'
+                arabic = None
+                break
+        if arabic is None:
+            # the other channel the row carries answered in Arabic; the card has its name and the row keeps its state
+            filled += 1
+            continue
         if re.search(r'[A-Za-z]', arabic):
             if not str(rec.get('channel_name_unresolved') or '').strip():
                 rec['channel_name_unresolved'] = arabic
@@ -9070,6 +9153,12 @@ def fill_the_display_name_from_the_primary(rows, stats=None):
         # 23:29:21Z centre said unresolved while holding an Arabic label).
         if not re.search(r'[A-Za-z]', str(rec.get('channel_name_unresolved') or '').strip()):
             rec.pop('channel_name_unresolved', None)
+        # 2026-12-18 (parent 03:09): and the state cannot keep saying the book has no name for it. Measured with the
+        # overlay in place: 17 rows would have held an Arabic channel_ar while still reading `named_not_in_registry`,
+        # which is the row contradicting its own field.
+        if str(rec.get('channel_state') or '').strip() == 'named_not_in_registry':
+            rec['channel_state'] = 'announced'
+            rec.pop('channel_state_note_ar', None)
         filled += 1
     # The return stays the count the caller and the tests already read; the rows that were left empty
     # with a stated name are reported through `stats` when the caller asks for them.

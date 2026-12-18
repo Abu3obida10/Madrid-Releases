@@ -5,13 +5,21 @@ Parent 2026-12-16 15:58 (Cairo): the number has to print in the log every day, n
 And the matcher must use a time key: the first pass matched by team names alone and reported 6 wrong rows, two of
 which were its own error - the same teams had played another fixture at another hour.
 
-Measured with this matcher on the served match_live.json: 276 finished rows carry score_source live-lane/365scores,
+Measured with this matcher on the served match_live.json on 2026-12-16: 276 finished rows carry score_source
+live-lane/365scores,
 168 matched a game within 90 minutes of their kickoff, 164 agree, 4 do not:
   2026-12-10|17:45|ys:9752|ys:7758  product 0-1  source 2-0  gameId 4828859
   2026-12-12|14:30|ys:9789|ys:8406  product 5-2  source 4-2  gameId 4755317
   2026-12-12|17:00|ys:9888|ys:7943  product 0-2  source 0-1  gameId 4732594
   2026-12-13|11:30|ys:8543|ys:8686  product 2-2  source 2-1  gameId 4732595
 The other 108 could not be matched by name and time at all - they are unknown, not clean, and never part of a ratio.
+
+Owner 2026-12-18 (parent 03:09): that measurement was taken against a file the app no longer reads -
+`match_live.json` was frozen at 1-2 on 23:01 while the screen draws `match_center.json`. A counter that compares a
+retired file reports on the retired file. The scope is the centre's own rows now, and a row a correction moved out of
+`live-lane/365scores` is still counted: the corrected Panathinaikos row carries `score.source: 365scores` with the
+live lane's number under `score.superseded`, and dropping it would take the row out of the counter silently and make
+the number fall for a reason that is not a fix.
 
 It runs once a day from a lane that already runs every 15 minutes, because a new lane with a cron is a lane with zero
 runs in its life (refresh-crosswalk.yml sat that way for its whole existence). The gate is the day's own state file,
@@ -54,14 +62,28 @@ def fetch_day(iso, timeout=25):
         return json.loads(r.read().decode('utf-8')).get('games') or []
 
 
+LIVE_LANE = 'live-lane/365scores'
+
+
 def rows_in_play_scope(root):
-    p = os.path.join(root, 'match_live.json')
+    """The rows whose score the live lane stated, read from the file the screen draws.
+
+    Owner 2026-12-18 (parent 03:09): this read `match_live.json`, which was frozen at 1-2 on 23:01 and is not served
+    to the app - a matcher pointed at a retired file counts a retired file. The scope is `match_center.json` and its
+    `matches`, and the lane's number is recognised both where it stands (`score.source`) and where a correction
+    replaced it (`score.superseded.source`): the corrected Panathinaikos row carries `365scores` on top and the live
+    lane's 1-2 underneath, and a filter that only looked at the first would drop it from the counter without saying so.
+    """
+    p = os.path.join(root, 'match_center.json')
     doc = json.load(open(p, encoding='utf8'))
     out = []
-    for r in doc.get('rows') or []:
+    for r in doc.get('matches') or []:
         if str(r.get('status')).lower() != 'finished':
             continue
-        if 'live-lane' not in str(r.get('score_source') or ''):
+        score = r.get('score') or {}
+        source = str(score.get('source') or '')
+        superseded = str((score.get('superseded') or {}).get('source') or '')
+        if LIVE_LANE not in source and LIVE_LANE not in superseded:
             continue
         out.append(r)
     return out

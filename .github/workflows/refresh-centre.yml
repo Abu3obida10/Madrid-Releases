@@ -684,6 +684,18 @@ jobs:
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/guard_no_new_refused_derived_values.py
 
+      - name: A field that carries a value carries no absent reason
+        # Owner 2026-12-18 (parent 02:11 Cairo): "لما الحقل يتملى، سبب الغياب يتمسح في نفس الكتابة ... وعدّاد: صف فيه
+        # قيمة وسبب غياب = 0، يفشل لو رجع." Measured on the served centre at 00:03:32Z: referee_ar filled on 363 rows
+        # with the reason still on 103, stadium_ar filled on 773 with the reason still on 76 - and every coverage
+        # counter that reads these fields counted a gap the file had already closed. This runs after the publish, so
+        # the number it prints is the number on main.
+        if: always()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/guard_no_absent_reason_with_a_value.py
+
       - name: A failed run says why in the repo, not only in a log nobody here can read
         # Owner 2026-12-17 (parent 22:05 Cairo): the closing number is "first failing run, read the reason from a file
         # in the repo, not from the log". This writes the tail of the job's own output - every step tees into it - with

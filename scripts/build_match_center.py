@@ -79,6 +79,8 @@ CENTER = os.path.join(ROOT, 'match_center.json')
 OUTCOME = os.path.join(ROOT, 'health', 'centre_build_outcome.json')
 # what this build refused and dropped, filled by derived_fields.drop_refused and carried into the outcome record
 DERIVED_REFUSED = {'this_run': 0, 'total': None, 'fields': []}
+# what this build cleared because the field carries a value (owner, 2026-12-18 02:11 Cairo), carried into the outcome
+ABSENT_REASON = {'cleared': 0, 'fields': {}, 'remaining': 0, 'remaining_keys': []}
 
 
 def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
@@ -87,7 +89,8 @@ def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
     # the same report that already speaks for the build - otherwise it is a bin that hides a defect instead of naming
     # it. `derived_refused` is this run's count, the running total and the field names, on every exit path.
     doc = {'at': now_utc(), 'outcome': kind, 'rows': rows, 'marker': marker, 'changed': changed, 'note': note,
-           'derived_refused': dict(DERIVED_REFUSED)}
+           'derived_refused': dict(DERIVED_REFUSED),
+           'absent_reason_with_a_value': dict(ABSENT_REASON)}
     try:
         os.makedirs(os.path.dirname(OUTCOME), exist_ok=True)
         with open(OUTCOME, 'w', encoding='utf-8') as fh:
@@ -8059,6 +8062,60 @@ def settle_absent_reasons(rows, quiet=False):
     return filled
 
 
+def rows_with_a_value_and_a_reason(rows):
+    """{field: [match_key, ...]} for every row whose field has a value AND the reason it was absent.
+
+    Owner 2026-12-18 (parent 02:11 Cairo): the two fields contradict each other on the served centre - `referee_ar`
+    filled on 363 rows with `referee_ar_absent_reason` still on 103 of them, `stadium_ar` filled on 773 with the reason
+    still on 76 - and every coverage counter that reads these fields counted a gap the file had already closed.
+    """
+    out = {}
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        for key in list(rec):
+            if not key.endswith('_absent_reason'):
+                continue
+            field = key[:-len('_absent_reason')]
+            if rec.get(field) in (None, '', [], {}):
+                continue
+            out.setdefault(field, []).append(rec.get('match_key'))
+    return out
+
+
+def clear_the_reason_the_value_answered(rows, quiet=False):
+    """A field that carries a value may not also carry the reason it was absent.
+
+    The reason is written by whichever pass found nothing and the value by a later pass that found it, and nothing
+    removed the reason - so the file said "no source has this referee" about a row whose referee is published. The
+    provenance is a different field and is already written (`referee_ar_provenance`, `stadium_ar_provenance`, each
+    with its own source and URL), so the stale reason is not a second meaning: it is the first meaning, left behind.
+    Where a value exists, the reason, the absent state and the absent note go in the same write.
+    """
+    cleared = {}
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        for key in [k for k in rec if k.endswith('_absent_reason')]:
+            field = key[:-len('_absent_reason')]
+            if rec.get(field) in (None, '', [], {}):
+                continue
+            rec.pop(key, None)
+            rec.pop(field + '_absent', None)
+            rec.pop(field + '_absent_note', None)
+            cleared[field] = cleared.get(field, 0) + 1
+    left = rows_with_a_value_and_a_reason(rows)
+    ABSENT_REASON.update(cleared=sum(cleared.values()), fields=dict(sorted(cleared.items())),
+                         remaining=sum(len(v) for v in left.values()),
+                         remaining_keys=sorted({k for v in left.values() for k in v})[:5])
+    if not quiet:
+        print('absent reasons: cleared %d reason(s) left on a field that carries a value%s · %d row(s) still carry both'
+              % (sum(cleared.values()),
+                 '' if not cleared else ' (' + ', '.join('%s %d' % kv for kv in sorted(cleared.items())) + ')',
+                 ABSENT_REASON['remaining']))
+    return cleared
+
+
 def _player_names(d):
     """Every name the details file gives a player, folded, for the guard that keeps a player out of the stadium."""
     out = set()
@@ -12430,6 +12487,9 @@ def main(argv=None):
                    writes=('date', 'kickoff_utc', 'match_key'))
     print('projected date: %d row(s) moved onto the date their channels row names | the rest kept their date'
           % _date_moved)
+    # Owner 2026-12-18 (parent 02:11 Cairo): last, so it covers every pass that filled a field or wrote a reason -
+    # including the refusals above, which can take a name off a row.
+    clear_the_reason_the_value_answered(doc.get('matches') or [])
     changed, marker = save_feed(CENTER, doc)
     record_build_outcome('wrote', rows=len(doc.get('matches') or []), marker=marker, changed=bool(changed))
     _glyph = arabic_fields.normalise_arabic_letters(doc)

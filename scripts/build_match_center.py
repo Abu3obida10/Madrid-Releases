@@ -7918,6 +7918,45 @@ ROUND_NAMED = 'named'
 ROUND_ABSENT_REMOVED = 'removed_unwitnessed'
 
 
+ROUND_SOURCE_EMPTY = ('not_read', 'no_source_id', 'no_data_at_source', 'latin_only', 'removed_unwitnessed')
+
+
+def settle_round_source(rec):
+    """Why this row's round cell says what it says, in one closed vocabulary - on every row, empty or not.
+
+    Measured on the served centre 2026-12-18T20:39:12Z (911 rows): `round_ar` was empty on 503 (55.2%), `round_source`
+    was present on 911, and it was null on all 503 empty rows and on 221 of the 408 filled ones. A field that exists
+    with a null value reads like a field that was measured and found empty; the owner's rule is that no row says a
+    source that is not its own, and a state has to be written rather than left silent.
+
+    A row that draws a round keeps the source it was read off (live, the frozen copy with its date, or the lane that
+    filled it). A row that draws none says which of the reasons stopped it: the page was never read (`not_read`), the
+    row carries no id to read a page by (`no_source_id`), the page was read and printed no round (`no_data_at_source`),
+    it printed one in Latin letters only (`latin_only`), or a round arrived with no page behind it and came off the
+    cell (`removed_unwitnessed`). `unrecorded` is kept for a round whose own provenance names nothing - it is the
+    honest name for that, not a value to fill with a guess.
+    """
+    if (rec.get('round_ar') or '').strip():
+        src = str(rec.get('round_source') or '').strip()
+        if src:
+            return src
+        prov = rec.get('round_ar_provenance') or {}
+        rec['round_source'] = str(prov.get('source') or '').strip() or 'unrecorded'
+        return rec['round_source']
+    state = str(rec.get('round_ar_absent') or '').strip()
+    if state == ROUND_ABSENT_REMOVED:
+        rec['round_source'] = 'removed_unwitnessed'
+    elif state == LATIN_ONLY:
+        rec['round_source'] = 'latin_only'
+    elif state == ROUND_PAGE_HAS_NONE:
+        rec['round_source'] = 'no_data_at_source'
+    elif not (rec.get('ys_match_id') or rec.get('ys_home_team_id') or rec.get('ys_away_team_id')):
+        rec['round_source'] = 'no_source_id'
+    else:
+        rec['round_source'] = ROUND_NOT_READ
+    return rec['round_source']
+
+
 def round_witnessed(rec):
     """A round is witnessed when the row says which page it was read off and when that read happened.
 
@@ -10102,6 +10141,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             rec['round_alt'] = {'value': _fg_here['stage'], 'source': 'filgoal_match_page',
                                 'source_url': _fg_here['source_url'], 'read_at_utc': _fg_here['read_at_utc']}
         settle_round_line(rec)
+        settle_round_source(rec)
         _stad_state = settle_stadium(
             rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page, v365_of(rec)) if isinstance(p, dict)],
             latin=stadium_latin_alternative(rec, dv_of(rec)))

@@ -357,6 +357,11 @@ jobs:
               # entries, aggregate fields and checked_at values survive this lane's push instead of being replaced
               python3 scripts/index_lineups_window.py --write
                 fi
+            # Owner 2026-12-18 (parent 02:42 Cairo): the FotMob ban is off (publish_guard.BANNED_HOSTS is empty since
+            # 2026-12-13) but the published documents still carry `not_permitted_source` where the scrub cut a url,
+            # with the path and host kept beside it. This puts them back from that record, in the lane that owns the
+            # files and before the commit, so the repair travels with the build instead of fighting it.
+            python3 scripts/restore_the_urls_the_ban_cut.py --write
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # Owner 2026-12-09 (parent): data/fotmob_id_fixes.json was written by the resolver every cycle and never

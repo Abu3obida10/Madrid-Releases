@@ -4274,6 +4274,27 @@ def mark_an_unverified_score_in_the_centre(rows):
             }
             rec['score_note_ar'] = 'النتيجة مش مؤكدة'
             marked += 1
+        elif state == 'contradicted':
+            # 2026-12-18 (parent 23:23 EET): the state and the sentence said two different things. Measured on
+            # 2026-12-18|13:00|ys:550433|ys:1787233: score_source_state `contradicted`, score_verification carrying
+            # 1-5 from the 365 game endpoint read at 20:01:52Z, and the reason below reading "the score on this row
+            # names no page it was read from" - which is not what happened. A contradiction names both values and
+            # the page that said the other one, or it is not a contradiction.
+            _v = rec.get('score_verification') if isinstance(rec.get('score_verification'), dict) else {}
+            _page_named = _v.get('source_url') or _v.get('source') or ''
+            rec['score_verified'] = False
+            rec['score_unproven'] = {
+                'state': 'contradicted',
+                'reason': ('this row says %s-%s and %s read at %s says %s-%s, so the two do not agree'
+                           % (rec.get('score_home'), rec.get('score_away'),
+                              _page_named or 'a source the row does not name', _v.get('read_at_utc') or 'no time',
+                              _v.get('home'), _v.get('away'))),
+                'by': {'source': _v.get('source'), 'source_url': _v.get('source_url'),
+                       'read_at_utc': _v.get('read_at_utc'),
+                       'home': _v.get('home'), 'away': _v.get('away')},
+            }
+            rec['score_note_ar'] = 'النتيجة مش مؤكدة'
+            marked += 1
         else:
             # 'unverified' and the missing annotation are the same fact about the row: nothing names the page the
             # number was read from. The 52 rows this rule was written for carried no annotation at all, so a test

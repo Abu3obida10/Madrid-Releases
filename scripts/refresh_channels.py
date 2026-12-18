@@ -10,6 +10,7 @@ import datetime as dt, difflib, html, json, os, random, re, sys, time, unicodeda
 import feed_stamp
 import channel_merge  # the merge owns the transponder attach; without the import the write below raises
 import name_corrections  # the Arabic name table, one owner for every lane that prints a name
+import elgoal_weekly  # the weekly table the centre also reads, so both files name one channel the same way
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two team ids print one name
 import os
@@ -799,6 +800,69 @@ def layer_exit_code(failures):
     return 0
 
 
+def apply_elgoal_weekly(feed, mod=None):
+    """Fill a fixture's channel from elgoal's weekly table, only where this file has none.
+
+    2026-12-18 (owner 17:35 Cairo, parent): the centre already reads this snapshot for the channel name
+    (`elgoal_weekly.apply` in build_match_center.py) and this file did not, so a channel the centre knew stayed
+    `not_listed` here and the app drew an empty channel box on a fixture that had one. Same source, same precedence:
+    the window reads above decide, and this only fills a row that has no channel at all. Nothing already published is
+    replaced, and a name the registry cannot resolve is counted, never written as a guess.
+    """
+    counts = {'state': 'read', 'snapshot_rows': 0, 'read_at_utc': '', 'matched': 0,
+              'channel_filled': 0, 'already_had_channel': 0, 'page_said_no_name': 0,
+              'channel_not_in_registry': 0, 'filled_keys': []}
+    mod = mod or elgoal_weekly
+    snapshot = mod.load()
+    if not snapshot:
+        counts['state'] = 'no snapshot'
+        return counts
+    rows = feed.get('matches') or []
+    counts['snapshot_rows'] = len(snapshot.get('rows') or [])
+    counts['read_at_utc'] = snapshot.get('read_at_utc') or ''
+    # this file names a fixture's teams `home_name_ar`/`away_name_ar` and the module matches on `home_ar`/`away_ar`,
+    # so it is handed the shape it reads instead of a second matcher that could disagree with the centre's.
+    shaped = [{'match_key': m.get('match_key'),
+               'home_ar': m.get('home_name_ar') or m.get('home'),
+               'away_ar': m.get('away_name_ar') or m.get('away'),
+               'kickoff_utc': m.get('kickoff_utc')} for m in rows]
+    by_key = mod.match(shaped, snapshot.get('rows') or [])
+    counts['matched'] = len(by_key)
+    for m in rows:
+        prow = by_key.get(m.get('match_key'))
+        if not prow:
+            continue
+        if (m.get('channel') or '').strip() or any((p.get('channel') or '').strip() for p in (m.get('pairs') or [])):
+            counts['already_had_channel'] += 1
+            continue
+        name = mod.stated(prow.get('channel_ar'))
+        if not name:
+            counts['page_said_no_name'] += 1
+            continue
+        rec = registry_channel(name)
+        if not rec:
+            counts['channel_not_in_registry'] += 1
+            print('elgoal weekly: channel not in the registry, no pair written: %s (%s)' % (name, m.get('match_key')))
+            continue
+        name_ar = rec.get('channel_ar') or name
+        src = 'elgoal.net weekly table (read %s)' % (counts['read_at_utc'] or 'unknown')
+        m.setdefault('pairs', []).append({
+            'channel': name_ar, 'channel_id': rec.get('channel_id'),
+            'channel_id_source': 'channels_frequencies.json registry',
+            'channel_kind': channel_kind_of(name_ar), 'channel_as_listed': name,
+            'commentator': None, 'sources': [src], 'platform': rec.get('platform'),
+            'tags': [{'origin': 'elgoal_weekly', 'source': src}], 'origin': 'elgoal_weekly',
+            'origin_set': ['elgoal_weekly'], 'source_label': src})
+        # the file's own invariant: `channel` mirrors the first pair's channel on every row that has one, so a pair
+        # added here sets it rather than leaving a row whose pairs and whose `channel` disagree.
+        if not (m.get('channel') or '').strip():
+            m['channel'] = name_ar
+        m.pop('channel_state', None)
+        counts['channel_filled'] += 1
+        counts['filled_keys'].append(m.get('match_key'))
+    return counts
+
+
 def main(argv):
     path = os.path.join(ROOT, 'match_channels.json')
     feed = json.load(open(path))
@@ -877,6 +941,21 @@ def main(argv):
     except Exception as e:  # the refresh still finishes and still writes; the run fails at the end, see the return
         _dl_error = e
         print('day layer not merged: %s: %s' % (type(e).__name__, e))
+    # 2026-12-18 (owner 17:35 Cairo, parent): the weekly table is a source for the channel NAME, applied after the
+    # window reads so it can only fill a row they left empty, and before `channel_state_of` below, which is the state
+    # the app reads. A source that fails here is named and fails the run: a channel that silently stops arriving is
+    # the defect this lane exists to remove.
+    _ew_error = None
+    try:
+        report['elgoal_weekly'] = apply_elgoal_weekly(feed)
+        _ew = report['elgoal_weekly']
+        print('elgoal weekly: %(state)s, %(snapshot_rows)d row(s) read %(read_at_utc)s, matched %(matched)d, '
+              'channel filled %(channel_filled)d, already had a channel %(already_had_channel)d, '
+              'page said no name %(page_said_no_name)d, not in the registry %(channel_not_in_registry)d'
+              % {k: (v if v is not None else '') for k, v in _ew.items()})
+    except Exception as e:  # the refresh still writes what it computed; the run fails at the end, see the return
+        _ew_error = e
+        print('elgoal weekly not applied: %s: %s' % (type(e).__name__, e))
     rights = load_rights()
     # Parent 2026-12-13 (04:10Z): every row carried the file's one `checked_at`, so 806 fixtures stated the same
     # instant and the state was spread over them as if they had all been read together - 269 of 411 rows inside the
@@ -1084,6 +1163,10 @@ def main(argv):
         print('::error::day layer not merged (%d rows in layer, 0 written) - %s: %s; source: %s'
               % (_dl_rows, type(_dl_error).__name__, _dl_error,
                  SOURCE_ERRORS[-1] if SOURCE_ERRORS else 'no source error recorded'))
+        return 1
+    if _ew_error is not None:
+        print('::error::elgoal weekly not applied (the channel name from pipeline/elgoal_weekly.json is missing from '
+              'this file) - %s: %s' % (type(_ew_error).__name__, _ew_error))
         return 1
     return layer_exit_code(LAYER_FAILURES)
 

@@ -194,6 +194,64 @@ def _buckets(rows):
                               +out['with_nothing'])==out['next_48h_total']
     return out
 
+def channel_name_disagreement(centre_rows, served_rows):
+    """The one fact the centre and match_channels.json both hold, counted in the two ways it can disagree.
+
+    2026-12-18 (owner 17:35 Cairo, parent): the centre reads elgoal's weekly table for a channel name and
+    match_channels.json did not, so a channel the centre named never reached the file the app reads. The two files
+    share 901 keys; on 9 of them the centre named a channel and the served file named none, and the source fix fills
+    7 of those 9 from the weekly table. The other 2 are fixtures whose page now says «يُعلن قريباً» while the centre
+    still carries a name read on 14 December - a disagreement the fill cannot close, and the counter says so instead
+    of reporting zero.
+    The two boxes are kept apart because they are two different facts:
+      * `missing_in_served` - the centre names a channel, the served file names none. This is the box the source fix
+        moves, and the one a viewer feels as an empty channel slot.
+      * `differs_when_both_name_one` - both name a channel and the pipeline's cross-script key still differs: either
+        one channel spelled two ways, or two different channels. It does not move with this fix, and a non-zero here
+        is not a defect until the pair is read.
+    A key only the served file names is counted apart in `only_in_served`: a row the centre dropped is not a
+    disagreement.
+    """
+    served = {}
+    for r in served_rows or []:
+        name = str(r.get('channel') or '')
+        if not name:
+            for p in r.get('pairs') or []:
+                if p.get('channel'):
+                    name = str(p['channel'])
+                    break
+        if not name:
+            for x in r.get('broadcasts') or []:
+                if x.get('channel'):
+                    name = str(x['channel'])
+                    break
+        served[str(r.get('match_key') or '')] = name
+    out = {'missing_in_served': 0, 'missing_keys': [], 'differs_when_both_name_one': 0, 'differs_keys': [],
+           'both_agree': 0, 'only_in_served': 0, 'compared': 0,
+           'rule': ('keys both files carry. missing_in_served: the centre names a channel and match_channels.json '
+                    'names none. differs_when_both_name_one: both name one and channel_key differs, which is one '
+                    'channel spelled two ways or two different channels. only_in_served: the served file names one '
+                    'and the centre names none, which is a row the centre dropped, not a disagreement')}
+    for r in centre_rows or []:
+        k = str(r.get('match_key') or '')
+        if k not in served:
+            continue
+        out['compared'] += 1
+        c = channel_key(r.get('channel_ar'))
+        s = channel_key(served[k])
+        if c and not s:
+            out['missing_in_served'] += 1
+            out['missing_keys'].append({'match_key': k, 'centre': r.get('channel_ar')})
+        elif c and s and c != s:
+            out['differs_when_both_name_one'] += 1
+            out['differs_keys'].append({'match_key': k, 'centre': r.get('channel_ar'), 'served': served[k]})
+        elif s and not c:
+            out['only_in_served'] += 1
+        else:
+            out['both_agree'] += 1
+    return out
+
+
 def main():
     t=now()
     mc=json.load(open(MC)); reg=json.load(open(REG))
@@ -1105,6 +1163,16 @@ def main():
         if _moved: print('bucket moves since the last build:',json.dumps(_moved,ensure_ascii=False)[:600])
     except Exception as _e:
         print('snapshot failed:',_e)
+    # 2026-12-18 (owner 17:35 Cairo, parent): the guard on the one fact the centre and the served file both hold.
+    # A file that cannot be read is `null`, never 0: zero is the healthy value and must not also mean "not measured".
+    try:
+        _mch_rows = json.load(open('/tmp/feed/match_channels.json', encoding='utf-8')).get('matches') or []
+        _chd = channel_name_disagreement(mc['matches'], _mch_rows)
+    except Exception as _e:
+        _chd = {'missing_in_served': None, 'missing_keys': [], 'differs_when_both_name_one': None,
+                'differs_keys': [], 'only_in_served': None, 'both_agree': None, 'compared': 0,
+                'error': '%s: %s' % (type(_e).__name__, _e),
+                'rule': 'not measured: /tmp/feed/match_channels.json could not be read'}
     counts={'stamp_moves_but_read_does_not':lane.get('stamp_moves_but_read_does_not'),
             'channel_pending_announcement':len(pend48),
             'channel_pending_announcement_all':len(pend_all),
@@ -1156,6 +1224,20 @@ def main():
                 'with_pending_announcement':'المصدر مقروء ومفيش ناقل لسه معلن، وله موعد إعادة قراية — مقفول مؤقتًا',
                 'with_failed_read':'القراية نفسها رجّعت خطأ (HTTP) — مش عارفين الناقل، ودي مش «مفيش قناة» — شغل: إصلاح القراية',
                 'with_nothing':'مفيش أي ناقل على أي مصدر قريته ومالوش موعد — شغل: إعادة قراية أو مصدر تاني'},
+            # 2026-12-18 (owner 17:35 Cairo, parent): two files, one fact, two ways to disagree. The centre reads
+            # elgoal's weekly table for a channel name and match_channels.json did not, so 9 fixtures carried a
+            # channel the viewer never saw; the source fix fills 7 of them and the 2 left are fixtures whose page now
+            # says «يُعلن قريباً» while the centre keeps a 14 December name. null means it could not be measured,
+            # which is not zero.
+            'channel_name_missing_in_served':_chd.get('missing_in_served'),
+            'channel_name_missing_in_served_keys':_chd.get('missing_keys'),
+            'channel_name_differs_when_both_name_one':_chd.get('differs_when_both_name_one'),
+            'channel_name_differs_keys':_chd.get('differs_keys'),
+            'channel_name_only_in_served':_chd.get('only_in_served'),
+            'channel_name_both_agree':_chd.get('both_agree'),
+            'channel_name_compared':_chd.get('compared'),
+            'channel_name_disagreement_rule':_chd.get('rule'),
+            'channel_name_disagreement_error':_chd.get('error'),
             'channel_no_registry_row':len(unresolved),
             'foreign_no_satellite':len(unresolved),
             'channels_claimed_available_without_satellite':sum(1 for r in rows for ch in r['channels'] if ch.get('access')=='satellite' and not ch.get('satellites')),

@@ -209,6 +209,28 @@ def _keep_the_rows_that_left(this_run, old_cleared, kept_rows, now, window_min=N
                 continue
             kept_out.append(c)
         out = kept_out
+    # 2026-12-18 (parent 18:54 EET): the last net. Run 50338551235 built a `cleared` of 1 row and the file that
+    # reached the push carried 0, so the content guard refused it with
+    # `data/quarantine.json (rows:cleared): base_rows 2, local_rows 0, missing 2` - and the centre, already 57 minutes
+    # old, stayed unpublished while six fixtures were in play. Whatever emptied the list, the rule this file already
+    # states is the one that must hold at the end: a row leaves only when its own fixture is past the guard's window.
+    # So a row that was published and is now missing comes back as `released`, unless the window says it may go.
+    present = {c.get('match_key') for c in out}
+    for key, old_row in (old_cleared or {}).items():
+        if key in present:
+            continue
+        age = _age_min(key, now)
+        if window_min is not None and age is not None and age >= window_min + PRUNE_MARGIN_MIN:
+            continue
+        back = dict(old_row)
+        back['state'] = 'released'
+        back.setdefault('released_at', _iso(now))
+        back.setdefault('released_because', RELEASED_BECAUSE)
+        back['restored_because'] = ('it was published and this build had dropped it while its fixture is still '
+                                    'inside the %s min window' % window_min)
+        out.append(back)
+        print('centre quarantine: %s was published and this build dropped it - put back as released (%s min from '
+              'kickoff, window %s)' % (key, age, window_min))
     out.sort(key=lambda c: c.get('match_key') or '')
     return out, pruned, counts
 

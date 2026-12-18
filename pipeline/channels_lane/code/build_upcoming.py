@@ -1190,6 +1190,18 @@ def main():
     except Exception: _mch_gen=''
     try: _los_read=json.load(open(_input('liveonsat_segments.json'))).get('read_at') or ''
     except Exception: _los_read=''
+    # 2026-12-18 (parent 15:16 EET): an old stamp on a source that is not due is not a late read. The transponder
+    # lists change in months, so their policy is one read every 4 h; writing the stamp alone made «inside its
+    # window» and «failed» look identical in `sources_read`. Each transponder entry now says whether it was due,
+    # and why - so a reader can tell «قديم لأنه مش مستحق» from «قديم لأنه فشل» without asking anyone.
+    _KOF_POLICY_H=4
+    def _due(stamp,hours):
+        if not stamp: return (True,'no read recorded')
+        try: age=(now()-pk(stamp)).total_seconds()/3600
+        except Exception: return (True,'stamp unreadable')
+        if age>=hours: return (True,'last read %.1f h ago, the policy is every %d h' % (age,hours))
+        return (False,'not due: last read %.1f h ago, the policy is every %d h, %.1f h remain' % (age,hours,hours-age))
+    _kof_due,_kof_due_note=_due(_kof_read,_KOF_POLICY_H)
     _srcs=[{'url':'https://live-feed.net/tv-guide','read_at_utc':lf_read,
             'what':'TV guide: match day cards with channel, commentator, satellite, frequency, polarity, symbol rate'},
            {'url':'https://liveonsat.com/2day.php','read_at_utc':_los_read,
@@ -1197,12 +1209,16 @@ def main():
            {'url':'https://www.ysscores.com/ar/match/<id>','read_at_utc':_ys_read,
             'what':'match page channel field per fixture'},
            {'url':'https://en.kingofsat.net/freqs.php?pos=<14 positions>','read_at_utc':_kof_read,
+            'due':_kof_due,'due_note':_kof_due_note,
             'what':'transponder listings: position, satellite, frequency, polarity, symbol rate, FEC, system. Transponder witness, not a channel-to-transponder mapping'},
            {'url':'https://www.bein.com/en/frequencies/','read_at_utc':_kof_read,
+            'due':_kof_due,'due_note':_kof_due_note,
             'what':"beIN's own frequencies page: transponder list per satellite, extra transponder witness"},
            {'url':'https://ask.thmanyah.com/en/what-are-the-thamanyah-satellite-channels','read_at_utc':_kof_read,
+            'due':_kof_due,'due_note':_kof_due_note,
             'what':'Thmanyah satellite channels and their transponders'},
            {'url':'https://www.lyngsat.com/Eutelsat-7-West-A.html','read_at_utc':_kof_read,
+            'due':_kof_due,'due_note':_kof_due_note,
             'what':'7W transponder table (curl 403, read in the browser)'},
            {'url':'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json','read_at_utc':reg.get('updated_at'),
             'what':'channel frequency registry (kingofsat ledger), second witness for tuning lines'},

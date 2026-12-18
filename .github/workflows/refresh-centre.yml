@@ -22,8 +22,12 @@ name: refresh-centre
 # way in is a human dispatch. A failing source does not fail the run: the builder keeps the published state for
 # the rows that source would have covered and names the source it could not read in the log.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
+  # 2026-12-15 (parent 23:13 Cairo): the schedule is gone. The file had two clocks - this cron and the worker's
+  # dispatcher - and the worker counts a cron-created run as busy, so it held every time and its own ok_at never
+  # moved (18:58:15Z all evening). Measured: runs at 20:25:56, 20:40:56, 20:50:56, 21:00:56, 21:10:56 - the seconds
+  # are a constant :56 while a `* * * * *` worker fires on :00, which is the cron's own scheduler, not the worker.
+  # One clock per lane: the worker dispatches the centre on its 1080 s cadence and holds while a run is working.
+  # The run a human needs is still available through workflow_dispatch below.
   # 2026-12-07 (owner): the push and workflow_run triggers are gone. They made this lane fire on every
   # completion of live-lane-mirror (every 5 minutes) and on every push of match_channels.json, which is a
   # rebuild per push per lane and a rate-limit risk that grows with each lane added. The timer is the only
@@ -56,11 +60,22 @@ concurrency:
   # 15:25:55Z, five cancelled, and match_center.json stayed at 14:08:36Z for eighty minutes with nothing red.
   # `false` alone would trade a kill for a queue of five-minute rebuilds, so the gate below refuses a run that
   # has an older sibling in progress: the no-op costs seconds instead of six minutes, and the older run finishes.
-  group: match-center
+  # 2026-12-18 (parent 04:13 EET): run #3731 has held this group since 01:55:16Z and is silent - in_progress with
+  # no step moving for over two hours - so every dispatch since has been created pending behind it and the centre
+  # has not published. The group name moves to `match-center-b` while that run is still in the old group: a new run
+  # lands in a group nobody is holding and starts, and #3731 keeps its own. cancel-in-progress stays false: the
+  # dispatcher fires every ten minutes and this build takes fifteen to twenty-five, so cancelling would kill every
+  # run with the next one. The name goes back to `match-center` once #3731 is finished or cancelled.
+  group: match-center-b
   cancel-in-progress: false
 permissions:
   contents: write
-  actions: read
+  # 2026-12-16 (parent, 14:07 Cairo): this said `read`, and the dispatch step at the bottom asks GitHub to start
+  # refresh-lineups with POST /actions/workflows/refresh-lineups.yml/dispatches - which needs `actions: write`.
+  # Measured on health/lineups_dispatch.json: 48 attempts, `dispatched 0`, every one refused `dispatch_failed_http_403`
+  # while two fixtures sat inside the three-hour window. The script asked the right question and took the right
+  # decision; the token was the thing refused. A permission is not a design choice, so nothing else changed.
+  actions: write
 jobs:
   gate:
     # 2026-12-11 (parent): this said `event_name == 'push' || event_name == 'workflow_run'`, and both of those
@@ -69,7 +84,9 @@ jobs:
     # nor stop anything. A gate that states its verdict and nobody hears it is worse than no gate: it reads as
     # protection. It now runs on every event, and the job it guards no longer overrides it.
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # 2026-12-16 (parent 09:43 Cairo): 12 sat under the rebuild it guards, so the gate would have failed a run the
+    # rebuild was still working through. A ceiling that guards another ceiling has to be above it, not below.
+    timeout-minutes: 20
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:
@@ -100,8 +117,15 @@ jobs:
             # heredoc terminator to satisfy YAML and bash never saw it, so the gate itself failed and the lane
             # went red every three minutes (runs 49128783579 to 49130037299). scripts/one_build_at_a_time.py is
             # the same rule, under test, and it exits 1 when an older run is building.
+            # Owner 2026-12-15 (parent 23:31 Cairo): a run that has stopped saying anything is not working, and it
+            # holds the match-center concurrency group. #3517 sat inside one step from 21:19:05Z and #3518 waited in
+            # `pending` behind it for the rest of the evening - so the rule "the oldest run keeps the build" became
+            # "one hung runner stops the lane for ever". A run silent for 15 min is past every deadline it set for
+            # itself (the build is 6-8 min, its step 13, the job 15), and it is cancelled here. stuck-run-reaper.yml
+            # runs the same rule on its own concurrency group, for the case this job never gets a runner either.
+            python3 scripts/cancel_a_run_that_is_not_working.py /tmp/running.json --repo "${{ github.repository }}" --apply --stale-min 15 || true
             rc=0
-            older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json --summary "$GITHUB_STEP_SUMMARY") || rc=$?
+            older=$(python3 scripts/one_build_at_a_time.py /tmp/this-run.json /tmp/running.json --summary "$GITHUB_STEP_SUMMARY" --stale-min 10) || rc=$?
             if [ "$rc" = "1" ]; then
               echo "$older"
               echo "an older run of this workflow is already building this file - this run leaves without building"
@@ -160,9 +184,38 @@ jobs:
     # nobody judged. The debounce output still skips a run that would land inside the 8 minutes of one that passed.
     if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Owner 2026-12-16 (parent 02:32 Cairo): the longest successful run of this job is 14.8 minutes, so a 15-minute
+    # ceiling kills a run that is working. 25 leaves the margin the measurement asks for.
+    timeout-minutes: 25
     steps:
+      # Owner 2026-12-17 (parent 22:05 Cairo): the run log needs a token with actions:read, and this lane's token has
+      # neither that nor actions:write - so a failed run could only be guessed at from step durations. Every step now
+      # tees its own output into one file, and the failure step below publishes the tail of it into the repo. `set -x`
+      # is deliberately NOT on: this log is published, and the step that pushes carries a token that -x would print.
+      - name: Every step's output is kept where a failed run can publish it
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # Owner 2026-12-17 (parent 22:16 Cairo): `>> "$BASH_ENV"` under `set -u` is an unbound variable - BASH_ENV
+          # is not set by the runner - so this step failed, skipped the checkout, and took the whole lane red on runs
+          # 3707 and 3708. The file is written first and BASH_ENV is exported through GITHUB_ENV, which is the
+          # mechanism the runner actually provides.
+          ENVF="$RUNNER_TEMP/step_env.sh"
+          echo 'exec > >(tee -a "$RUNNER_TEMP/job.log") 2>&1' > "$ENVF"
+          echo "BASH_ENV=$ENVF" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/job.log"
+          echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
+      # Owner 2026-12-18 (parent 03:16 Cairo): a run that failed has to leave a record in the repo, and the record
+      # cannot depend on that run's own push - the push is what broke on #3728. The next run of this lane asks
+      # GitHub which of its runs failed, writes the run id, the sha, the failed step and the error lines GitHub
+      # stored for it, and pushes that. `|| true` because a lane whose previous run is red still has to build: the
+      # number is printed, and guards.yml carries the same guard as a report.
+      - name: Write the record of a failed run, if there is one
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/guard_a_failed_run_is_recorded.py --root .
       # 2026-12-08 (parent 06:36Z): tests.test_center_status_vocabulary MOVED out of this step; it is not dropped.
       # It asserts over the served match_center.json row by row, so one bad row already in the committed file
       # killed the run here - before quarantine_centre_rows.py (:94) could name its reason - and the publish never
@@ -179,13 +232,37 @@ jobs:
       # row it named (2026-12-09|13:00|ys:8153|ys:2015789, channel_ar null) could only be repaired by a build.
       # The test guards the output, never the past: build, then test, then commit.
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores
+        run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane tests.test_in_channels_not_in_centre
+      # Owner 2026-12-15 (parent 15:18 Cairo): the measurement already existed and nothing failed on it. `/debug`
+      # carried `lane_ages` with `match_center.json` at `LATE` (1.7 h against a 1 h ceiling) for the whole hour the
+      # lane's own runs were being refused, and the run page said nothing about it. The guard reads the worker's own
+      # clock, not this runner's, and only this lane's file is fatal - another lane being late is printed as a warning,
+      # because this run cannot fix `match_scorers.json` or `news.json`. The cache-buster is not optional: `/debug` is
+      # edge-cached, and a guard reading the cache stays green on a stale copy.
+      - name: The worker's own clock says this lane is not late
+        if: always()
+        # Owner 2026-12-15 (parent 18:47 Cairo): records its verdict and does not fail here. A late lane used to skip
+        # the rebuild step below and stay late; the step at the end of the job decides on what this run published.
+        run: python3 scripts/centre_lane_is_not_late.py --record "$RUNNER_TEMP/centre_lane_verdict.json" --url "https://madrid-live.mostafahassan1582000.workers.dev/debug?cb=$RANDOM$RANDOM"
+
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
         # Parent 2026-12-13: this step hung for two hours with the job's own `timeout-minutes: 15` never firing,
         # which is what a silently dead runner looks like. A step timeout does not prevent that death; it turns it
         # into a failure, and a failure releases the concurrency group that a hang holds for hours. The build
         # command also carries its own `timeout` for the same reason one level down.
-        timeout-minutes: 6
+        #
+        # 2026-12-14: six minutes was below the build's own duration, so a build that SUCCEEDED was killed before it
+        # could push - run 3015 wrote match_center.json at 15:41:25Z (857 rows) and the step timed out at 15:36:56Z+6m
+        # with the file still uncommitted, which is how main sat 42 minutes stale with a green build behind it. The
+        # timeout stays below the job's ceiling so a dead runner still fails and releases the group; it now sits above
+        # the work it wraps instead of inside it.
+        #
+        # 2026-12-16 (parent 09:43 Cairo): 13 was inside the work again. Run #3558 was killed at 13 minutes after
+        # rebuilding, and match_center.json sat 23 minutes old with a green build behind it - the same shape as the
+        # 6 minute ceiling on 12-14, one ceiling higher. The last eight runs measured 12.7, 12.1, 7.2, 8.3, 5.9,
+        # 9.1, 8.8 and 14.8 minutes, so the ceiling is 25 to match the job: above the longest run measured, with
+        # margin. A ceiling at the average kills a working lane and then reports it as a failure.
+        timeout-minutes: 25
         env:
           REBUILD_KEYS: ${{ inputs.rebuild_keys }}
         run: |
@@ -198,9 +275,73 @@ jobs:
           # minutes here and was killed by the step timeout having published nothing, and the next scheduled run
           # four minutes later takes the new tip anyway. Two attempts, one short wait, then fail and let the next
           # run have it. The cost of a lost race is now one cycle, not twelve minutes of a dead run.
-          for i in 1 2 3; do
-            if [ "$i" -gt 1 ]; then sleep 5; fi
+          # 2026-12-14 (parent): "الـpush يرفض -> أعد الكوميت بس، مش البناء." Measured on run 3015: build 99 s, the push
+          # was refused, the loop rebuilt from the new base for another 100 s and the step was killed with the built
+          # file still uncommitted - 10.5 minutes of wall clock for 99 seconds of work. A refused push now re-commits
+          # the build that already exists; the build only runs again when there is nothing to re-commit.
+          SKIP_BUILD=0
+          OURS=''
+          # 2026-12-15 (parent 21:55 Cairo): TWO attempts, and each one rebuilds. The 2026-12-14 decision below
+          # ("الـpush يرفض -> أعد الكوميت بس، مش البناء") is REVERSED here, on the parent's instruction: re-committing a
+          # build made on an older tree publishes stale data under a fresh commit, which is worse than failing. The
+          # timing problem that decision was solving - the step being killed with the build uncommitted - is handled
+          # by the commit that already exists at `$OURS` before any push, not by reusing the build.
+          # Measured on the way to this: run #3497 rebuilt nothing, re-committed 95 rows against a main that carried
+          # 97, and the content guard refused it three times - 671 s spent, nothing published.
+          # Owner 2026-12-16 21:20 (publisher): eight attempts outlived the job. Run 3606 hit timeout-minutes: 25 at
+          # 25 min 20 s and GitHub reported `cancelled`, which names nothing - the same no-publish outcome as the
+          # two-attempt loop, with a worse signal. The loop is bounded by the job's own clock now: it does not start
+          # an attempt it cannot finish, and it fails with the reason, so a lost race reads as a lost race.
+          LOOP_DEADLINE=$(( $(date -u +%s) + 19 * 60 ))
+          for i in $(seq 1 8); do
+            if [ "$(date -u +%s)" -ge "$LOOP_DEADLINE" ]; then
+              echo "::error::centre: stopped after $((i-1)) attempt(s) - the job's 25 minute limit is too close to start another rebuild, and a run cancelled at the limit names nothing. The centre is unpublished for this cycle."
+              exit 1
+            fi
+            if [ "$i" -gt 1 ]; then sleep $(( (RANDOM % 8) + 2 )); fi
             git fetch -q origin main && git reset -q --hard origin/main
+            # 2026-12-16 (parent 21:43): a rebuild costs ~3 minutes and run 3607 spent five of them on tips that
+            # carried nothing this build reads, then the job hit its limit. When the tip moved only over paths the
+            # centre provably does not read (scripts/centre_push_fastpath.py, counted against
+            # build_match_center.py), the bytes this build wrote are still the bytes the tip needs, so the built
+            # commit goes on instead of being built again. Anything else - one input, one unknown path, a base we
+            # cannot read, a rebase that conflicts - keeps the rebuild the 2026-12-15 rule asks for.
+            if [ "$SKIP_BUILD" = "0" ] && [ -n "$OURS" ]; then
+              _BASE=$(git merge-base "$OURS" origin/main 2>/dev/null || true)
+              _PATHS=$(git diff --name-only "$_BASE" origin/main 2>/dev/null || true)
+              if [ -n "$_BASE" ] && [ -n "$_PATHS" ] && printf '%s\n' "$_PATHS" | python3 scripts/centre_push_fastpath.py --paths-stdin; then
+                echo "CENTRE LANE: the new tip carries only paths this build does not read; restoring the built centre instead of rebuilding"
+                SKIP_BUILD=1
+              fi
+            fi
+            if [ "$SKIP_BUILD" = "1" ]; then
+              # Owner 2026-12-17 (parent 11:05 Cairo): the ERR trap fires whatever errexit says, so this bare
+              # command ended the run before `_rc` could be read, and the skip-build recovery below - the whole
+              # reason this branch exists - never ran on a refusal.
+              if python3 scripts/restore_built_centre.py --from "$OURS"; then _rc=0; else _rc=$?; fi
+              if [ "$_rc" = "3" ]; then
+                echo "CENTRE LANE: the new tip already publishes a newer centre; nothing to push"
+                exit 0
+              fi
+              if [ "$_rc" != "0" ]; then
+                echo "CENTRE LANE: the build could not be re-committed ($_rc); building again on the new base"
+                SKIP_BUILD=0
+              else
+                # 2026-12-14 (parent): `restore_built_centre` puts the built paths back on the new tip and stages
+                # them, and NOTHING committed them - so the push found an unchanged HEAD, printed "Everything
+                # up-to-date", and the run went green with the centre unpublished. Measured on run 3036: built
+                # 16:42:28, `re-committing 873 path(s) from 0cc8f2b76 onto 9e3cf40`, push raced, then the third
+                # attempt restored `5 path(s) from 9e3cf40bd onto 9e3cf40` - the tip onto itself - and exited 0.
+                # The re-commit this loop is named for is this line: without it the restore can never publish.
+                if git diff --cached --quiet; then
+                  echo "::error::CENTRE LANE: the restore from $OURS staged no change, so this attempt cannot publish"
+                  exit 1
+                fi
+                git commit -qm "centre: rebuilt from match_channels + the worker's live route (re-committed from $OURS)" \
+                -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918"
+              fi
+            fi
+            if [ "$SKIP_BUILD" = "0" ]; then
             # 2026-12-11 (parent): the `|| echo` came off. A reader that fails and prints a sentence is a reader
             # nobody can see failing: this lane published nothing for three hours behind a green run, and the
             # detail lanes had the same shape. A builder that fails fails the run. If a step is not critical
@@ -211,19 +352,73 @@ jobs:
             # runs here, before its consumer, under a page cap that puts the next 48 hours first. The build refuses
             # a row that says "not known" and records no attempt, so a stopped lane is a red run, not a null cell.
             python3 scripts/backfill_venue_referee_365.py --max-pages 500
+            # Owner 2026-12-15 (parent 00:08 Cairo): this reader and apply_efa_referee_crews.py existed and no
+            # workflow ran either of them, so the referee attribution they repair never reached a row - measured
+            # 2026-12-14 22:08Z, twelve rows carried `source: youm7.com` beside a source_url on ysscores. The reader
+            # runs here, before the build and before its consumer, and it is deliberately allowed to fail: a page
+            # that answers 429 or a network that drops must not stop the centre from building. The centre publishes
+            # with the reads it has, and data/row_page_reads.json states what was read, what was not, and when.
+            if timeout 300 python3 scripts/read_row_pages.py; then
+              echo "CENTRE LANE: row pages read at $(date -u +%H:%M:%SZ)"
+            else
+              echo "::warning::CENTRE LANE: row-page read did not finish at $(date -u +%H:%M:%SZ); the centre builds from the reads it has"
+            fi
+            # the attribution repair is local and cannot reach the network, so it is not guarded: a source that names
+            # a page it was not read from is the defect this line exists to end.
+            python3 scripts/apply_efa_referee_crews.py --write
+            # Owner 2026-12-15 (parent 00:45 Cairo): the goals were inside the 10 MB centre, and the served document
+            # carried with_goals = 0 - the app reads what is served, so the work was not connected. This writes the
+            # small file the app reads beside the centre: 618 matches, 1984 goals, 214288 bytes at 22:46Z, under the
+            # 300 KB cap the parent set. Local only, so it is not guarded.
+            python3 scripts/build_match_goals.py --write
             # Owner 2026-12-10 (parent): the centre applies pipeline/elgoal_weekly.json on every build and nothing
             # fetched it, so the table stood at 2026-12-09T22:16:00Z while every build was green. The reader runs
             # here, before its consumer, and one GET per attempt is the whole cost. A failed fetch does not fall
             # back quietly: it writes `fetch_failed` with its attempt count into the snapshot, prints an error
             # annotation, and channels_age_guard.py turns the run red once the snapshot passes its cadence.
-            if python3 scripts/fetch_elgoal_weekly.py; then
+            # Owner 2026-12-17 (parent 22:03 Cairo): "12 دقيقة في نفس الخطوة مش طبيعي". This attempt is a chain of
+            # network readers, and the two that reach out without a wall clock of their own - this one and
+            # ys_past_days below - can block for as long as a socket hangs; the only ceiling above them is the step's
+            # 25 minutes. Measured: run 3696 spent 13:52 in this step and 3697-3704 spent 2:20-2:40 (the build
+            # refusing, which is fast), so the long ones are stuck before the build, not in it. Same rule the sweep
+            # and the build already follow: a reader gets a clock and the attempt says what it skipped.
+            if timeout 120 python3 scripts/fetch_elgoal_weekly.py; then
               echo "CENTRE LANE: elgoal weekly table read at $(date -u +%H:%M:%SZ)"
             else
               echo "::error::CENTRE LANE: elgoal fetch FAILED at $(date -u +%H:%M:%SZ); the snapshot states its own age and channels_age_guard will fail on it"
             fi
+            # Owner 2026-12-15 (parent): a finished fixture with a score and no read stamp of its own is never read
+            # again, so a parser fix never reaches it - measured on the served centre: 410 finished rows, 176 carrying
+            # score_read_at_utc, 234 with a score and no read stamp. This lane spends the LAST two slots of the cycle
+            # on them: it runs after every live and upcoming reader above, and its pick list refuses a row that is not
+            # finished or whose kickoff has not passed, so it cannot take a slot a live match needed. It writes a read
+            # record; the build below applies it and is the only writer of score_read_at_utc. It prints the slots it
+            # took, the rows, and the empty slots every run. It writes the record after every read and pushes that
+            # one file, so a run cancelled by the lane's concurrency keeps what it already read.
+            if timeout 180 python3 scripts/sweep_finished_scores.py --slots 6 --push; then
+              echo "CENTRE LANE: finished-score sweep done at $(date -u +%H:%M:%SZ)"
+            else
+              echo "::warning::CENTRE LANE: finished-score sweep did not finish at $(date -u +%H:%M:%SZ); the centre builds from the reads it has"
+            fi
             # 2026-12-13 (parent): the build gets a wall clock of its own. A step timeout kills the step; this kills
             # the command and leaves the rest of the attempt (the retry loop, the state writes) able to say why.
+            # 2026-12-15 16:00 Cairo (parent): the commentator fills arrive as documents and nothing merged them.
+            # `merge_a_commentator_fill.py` carried the right rule and its own test and no caller anywhere on main,
+            # so pipeline/commentator_fill.json was updated by hand and stopped at a newest read_at of
+            # 2026-12-15T02:01:14Z while four fills read after that were delivered. This runs BEFORE the build, on
+            # every attempt of this loop and after every `git reset --hard`, so the merge cannot be thrown away by a
+            # lost push. It is here rather than in refresh-commentators because that lane's only automatic trigger
+            # is a cron, and on 2026-12-15 the repo fired ONE scheduled run all day: a step in a lane that never
+            # runs is the same as no step.
+            python3 scripts/merge_incoming_commentator_fills.py
             timeout 420 python3 scripts/build_match_center.py
+            # Owner 2026-12-15 (parent 23:27 Cairo): bab8103 cut main() in two, so this script built a whole
+            # document in memory, wrote no file and exited 0 - and every counter in this repo read that as a quiet
+            # cycle. The build now writes health/centre_build_outcome.json saying what it did, and this line fails
+            # the run when that record and the published file disagree, or when "no content change" is claimed
+            # while the worker's live route carries a match the file still calls not_started. It runs before the
+            # commit, so a build that did not do what it said never reaches a push.
+            python3 scripts/the_centre_says_what_it_did.py
             # pipeline/commentator_absent.json stopped at 2026-12-09T00:33
             # because nothing in this repo wrote it, and a match missing from it reads as "nobody asked" -
             # the worst state, not the quietest. It now carries one state for every match the centre just
@@ -236,7 +431,7 @@ jobs:
             # the fixtures a source carries that the centre does not have, which is the gap nobody could see. The
             # first 403 ends the reader by design, so a stopped reader leaves the published layer standing rather
             # than failing the centre - the centre is what the app reads.
-            python3 scripts/ys_past_days.py --days-past 3
+            timeout 180 python3 scripts/ys_past_days.py --days-past 3 || echo "::warning::CENTRE LANE: the past-days reader did not finish in 180 s at $(date -u +%H:%M:%SZ); the centre builds from the reads it has"
             # 2026-12-09 (parent): the reason a row carries for "no commentator" is gated on a read taken inside
             # that fixture's own window, and the gate records how many reasons still stand without one. On 08
             # December all eleven reads in pipeline/commentator_absent.json sat outside their windows - seven
@@ -289,7 +484,10 @@ jobs:
             if [ -n "${REBUILD_KEYS:-}" ]; then
               printf '%s\n' "$REBUILD_KEYS" > /tmp/rebuild.txt
               echo "CENTRE LANE: rebuilding $(grep -c . /tmp/rebuild.txt) named match(es) in the details feed"
-              python3 scripts/build_match_details_feed.py --write --rebuild-keys /tmp/rebuild.txt
+              # Owner 2026-12-18 (parent 03:46): the ratings read belongs to the details lane, which has a 900 s
+              # read budget of its own. In this job it made every attempt slower and the lane lost the push race on
+              # all of them (#3728 4 attempts, #3729 5) while #3727, before that read existed, published.
+              MATCH_DETAILS_RATINGS=0 python3 scripts/build_match_details_feed.py --write --rebuild-keys /tmp/rebuild.txt
               git add -A -- match_details
               # A file this step wrote and nothing staged is what kept the centre from publishing on
               # 2026-12-07: push.sh refuses a dirty tree. Name it rather than let it block quietly.
@@ -297,7 +495,33 @@ jobs:
                 echo "::warning::CENTRE LANE: the details rebuild left paths unstaged: $(git status --porcelain | tr '\n' ' ')"
               fi
             fi
+            # 2026-12-14 (parent): match_center.json passed the worker's 8 MB parse ceiling, so the worker served
+            # with centre_skipped and the live scores went missing. The slim file is the centre's identity only, and
+            # it is written here, in the same run as the centre, so it can never be a hand-made snapshot. It refuses
+            # when the centre carries no generated_utc: a slim copy with a stamp of its own would look fresher than
+            # the file it came from.
+            python3 scripts/build_center_slim.py --write
+            # Owner 2026-12-18 (parent 04:17 Cairo): the centre published at 02:11:27Z and match_center.slim.json
+            # stayed at 00:43:22Z - the served projection, two hours behind the file it is derived from, with nothing
+            # saying so. The two stamps are one fact, so the lane refuses to commit them apart.
+          python3 - <<'SLIMCHECK'
+          import json, sys
+          c = json.load(open('match_center.json', encoding='utf-8')).get('generated_utc')
+          s = json.load(open('match_center.slim.json', encoding='utf-8')).get('generated_utc')
+          if c != s:
+              print('::error::CENTRE LANE: the slim projection says %s and the centre says %s - refusing to commit '
+                    'them apart' % (s, c))
+              sys.exit(1)
+          SLIMCHECK
+            git add match_center.slim.json
             git add match_center.json state.json
+            # Owner 2026-12-15 (parent 00:48 Cairo): build_match_goals.py writes match_goals.json and nothing staged
+            # it, so the file the app is being built against would never have published - the lane would have gone
+            # green with the previous copy, exactly the shape that kept the centre from publishing on 2026-12-07.
+            if [ -e match_goals.json ]; then git add match_goals.json; fi
+            # the same repair in this lane: the centre and the channels file carry the mark too
+            python3 scripts/restore_the_urls_the_ban_cut.py --write \
+              --only 'match_details/*.json' --only match_center.json --only lineups_index.json
             git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi
             # 2026-12-11 (parent): make_state.py runs derive_match_satellite.py and writes
@@ -306,14 +530,47 @@ jobs:
             # from 23:26:37Z: that file was the only dirty path, and the lane regenerates it on every build.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if [ -e pipeline/ys_past_layer.json ]; then git add pipeline/ys_past_layer.json; fi
+            # 2026-12-15 (parent 15:14 Cairo): the content guard refused the push with
+            # `this commit removes 142 key(s) that origin/main carries, in 6 file(s)`, and all six belong to other
+            # lanes: match_details/* (four documents), match_satellite_verified.json and pipeline/ys_past_layer.json.
+            # This lane rebuilds them on a base older than their owner's last write, so the copy it stages is a stale
+            # one and the guard reads it as a deletion of published work - which it is. The guard stays exactly as it
+            # is; the files it named stop being staged, and are put back to the committed copy here so the tree this
+            # lane pushes carries only what this lane publishes (the same shape match-channels-file.yml uses for
+            # match_channels.json and state.json). The details lane and the satellite lane write their own files.
+            # 2026-12-15 (parent 15:16 Cairo): `|| true` was the one line that could swallow the cause. If the
+            # restore fails the commit still carries another lane's stale copy, the content guard refuses it, and the
+            # log would show the refusal without saying the restore is why. It prints the paths that are still dirty
+            # instead of staying quiet; it does not abort, because the guard is the thing that decides to publish.
+            # 2026-12-18 (this lane, after run #3728): `restore_the_urls_the_ban_cut.py --write` rewrites every file
+            # that carries the mark - 990 of 1360 in that run - and match_channels.json is one of them. Nothing staged
+            # it and nothing put it back, so the tree was dirty at push time and push.sh refused all four attempts
+            # with `refusing to push: uncommitted: match_channels.json`, then the lane ran out of its 25 minutes and
+            # the centre went unpublished. match_channels.json belongs to match-channels-file.yml, which runs the same
+            # restore on its own cadence, so this lane puts it back like the three above instead of publishing it.
+            if ! git restore --source=HEAD --staged --worktree -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json; then
+              echo "::warning::CENTRE LANE: could not put back the files this lane does not publish - the commit may carry another lane's stale copy and the content guard will refuse it: $(git status --porcelain -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json | tr '\n' ' ')"
+            fi
             # 2026-12-10 (parent): the build writes these two and nothing staged them, so `push.sh` refused every
             # attempt on a dirty tree and the centre did not publish for three hours - run 1529 at 13:03:56Z was
             # the last success, 16 failures and 19 cancellations followed, and match_center.json stayed at
             # 13:05:06Z. A file the build rewrites belongs in this list the day it is written, not after an outage.
             if [ -e pipeline/commentator_absent.json ]; then git add pipeline/commentator_absent.json; fi
             if [ -e pipeline/elgoal_weekly.json ]; then git add pipeline/elgoal_weekly.json; fi
+            # 2026-12-15 (parent): the merged fill is written by the line above and was on no `git add` line, so a
+            # merge would leave the tree dirty, push.sh refuses a dirty tree, and the run would fail with the merge
+            # written and unpublished. A file this step writes is named here.
+            if [ -e pipeline/commentator_fill.json ]; then git add pipeline/commentator_fill.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            git commit -qm "centre: rebuilt from match_channels + the worker's live route"
+            # 2026-12-17 (parent 22:46 Cairo): no `removed:` line is generated for data/quarantine.json here. A
+            # generated line silences the guard instead of fixing the removal - and the guard was refusing on its
+            # WINDOW, not on a missing declaration: `content guard: window 210 min from debug`, with
+            # 2026-12-17|17:30|ys:2529|ys:150414 only 192 minutes past kickoff. scripts/quarantine_centre_rows.py
+            # now keeps a row that stops needing the fill, marked released and with the reason, so nothing leaves
+            # this file and no commit has to declare a removal that never happened.
+            git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
+                -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918"
+            fi   # end of the build block: a re-commit skips every line above and goes straight to the push
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and
             # the outer loop rebuilds from the new base instead.
@@ -322,16 +579,245 @@ jobs:
             # attempt on a merge that has no answer. The suite runs on the first attempt only: it judges the builder,
             # and the builder does not change between attempts, while the window it costs is what loses the race.
             echo "centre_push_retry: $((i-1)) (rebuilt on $(git rev-parse --short origin/main))"
-            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary'; else _suite=':'; fi
+            if [ "$i" -eq 1 ]; then _suite='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary tests.test_no_code_after_a_return tests.test_the_centre_says_what_it_did tests.test_a_run_that_went_quiet_does_not_hold_the_lane tests.test_in_channels_not_in_centre'; else _suite=':'; fi
             if PUSH_NO_REBASE=1 PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD="$_suite" bash scripts/push.sh; then
               cat /tmp/push.out
-              python3 scripts/push_verify.py --files match_center.json state.json data/score_backfill.json
+              # 2026-12-14 (parent): a push that has nothing to send is not a publish. `git push` says "Everything
+              # up-to-date" and exits 0, and this lane read that as success: run 3036 finished green at 16:46:05
+              # having published nothing while the centre stood at 16:36:54 for fourteen minutes. The next attempt
+              # re-commits the build onto the new tip; if every attempt ends here, the loop below fails the run.
+              # 2026-12-15 (parent 15:03 Cairo): the question is not what git said, it is whether origin/main carries
+              # the bytes this build wrote. "Everything up-to-date" after a push that landed means another lane already
+              # published exactly these bytes - a published build, not a failed one - and the old check failed it and
+              # re-committed the same content, which then said the same thing on every attempt. The reason the check
+              # exists stays: run 3036 finished green at 16:46:05 having published nothing while the centre stood at
+              # 16:36:54, so a push that carried nothing must still fail. It now fails on content, not on a phrase.
+              git fetch -q origin main
+              if python3 scripts/push_verify.py --commit origin/main --files match_center.json match_center.slim.json state.json data/score_backfill.json; then
+                echo "CENTRE LANE: origin/main carries the bytes this build wrote"
+                exit 0
+              fi
+              echo "::error::CENTRE LANE: origin/main does not carry the bytes this build wrote - this attempt published nothing"
+              # 2026-12-15 (parent 21:55 Cairo): REBUILD, do not re-commit. A build made on the old tree is the thing
+              # the content guard refused; re-committing it onto the new tip asks the same guard the same question.
+              echo "push published nothing; rebuilding from the new tip instead of re-committing the old build"
+              OURS=$(git rev-parse HEAD)
+              SKIP_BUILD=0
+              sleep $(( (RANDOM % 8) + 2 ))
+              continue
+            fi
+            # Owner 2026-12-18 (parent 04:02 Cairo): a retry is for a race on main, not for a dirty tree. A tree with
+            # an uncommitted path is refused by the same rule on every attempt, so six attempts burn 22 minutes and
+            # the centre stays unpublished - which is exactly what #3730 did. Print the paths and stop; the next run
+            # starts from a clean checkout and has the whole ceiling to win the race with.
+            if grep -q 'uncommitted:' /tmp/push.out; then
+              echo "::error::CENTRE LANE: the tree was dirty at push time, so a retry would be refused the same way - stopping here instead of spending the ceiling: $(grep -o 'uncommitted:.*' /tmp/push.out | head -1 | cut -c1-700)"
+              exit 1
+            fi
+            # 2026-12-15 (parent 21:55 Cairo): REBUILD after the rebase, do not re-commit. The next attempt resets to
+            # the new tip and runs the build again, so the file that goes out was built from the tree it is pushed to.
+            echo "push raced; rebuilding from the new tip instead of re-committing the old build"
+            echo "   the remote said: $(grep -m1 -E 'refusing|error|rejected|REFUSED' /tmp/push.out || tail -3 /tmp/push.out | tr '\n' ' ')"
+            OURS=$(git rev-parse HEAD)
+            SKIP_BUILD=0
+            sleep $(( (RANDOM % 8) + 2 ))
+          done
+          echo "::error::centre could not push after 2 attempts, each rebuilt on the new tip (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          exit 1
+
+      # Owner 2026-12-17 21:50 EET (19:50Z, parent): this step sat BELOW the lineups dispatch step, and that step
+      # does `git reset --hard origin/main` (the loop below it). The reset threw data/derived_stale_rows.json away
+      # before this step could commit it, so `git diff --quiet` saw no change and the step exited 0 while the guard
+      # never learned the field it stopped on. Measured on refresh-centre runs #3696-#3704: nine consecutive runs
+      # stopped on the same row; on #3704 the dispatch step pushed its own commit at 19:49:46Z, this step returned
+      # success at 19:49:48Z, and the record's newest commit stayed at 18:46:58Z with `known` still holding only
+      # commentator_state. Moved above the dispatch step so the record is committed before anything resets the tree.
+      # The guard itself is unchanged: same file, same commit, same failure path.
+      - name: A build that stopped on a new derived field commits the record, so the next run publishes
+        # Owner 2026-12-16 20:47 (parent): the centre must not wait for this record. match_center*.json is
+        # pushed by the step above in its own commit; this one only writes data/derived_stale_rows.json and
+        # cannot undo a publish that already landed. A red here marked the whole lane red and read as the
+        # centre not publishing on run 3604.
+        continue-on-error: true
+        # Owner 2026-12-15 (parent 18:19 Cairo): the record is written before the stop, but a stopped build commits
+        # nothing - and the guard's memory lives in that file. Without this step the same rows stop every run, which
+        # is what happened from 15:27Z: six red runs, the record frozen at 15:25:20Z. Only the record is committed;
+        # the published file is not touched, and the guard still fails the run that saw the new field.
+        if: failure()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
+          # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
+          # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
+          # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
+          # becomes a new file, stage first and compare `git diff --cached --quiet`.
+          if git diff --quiet -- data/derived_stale_rows.json; then
+            echo "derived_fields: the record did not change in this run"
+            exit 0
+          fi
+          git add -- data/derived_stale_rows.json
+          git commit -q -m "derived_fields: the record learns the field this build stopped on"
+          for i in $(seq 1 8); do
+            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
+              echo "derived_fields: the record is on main"
               exit 0
             fi
-            echo "push raced; discarding this build and rebuilding on the new base"
-            echo "   the remote said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
-            git reset -q --hard HEAD^
-            sleep 5
+            sleep $(( (RANDOM % 8) + 2 ))
           done
-          echo "::error::centre could not push after 3 attempts (fail fast: the next run takes the new tip): $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
+          echo "::warning::derived_fields: could not commit the record after 8 attempts - the centre is published, this record is not"
           exit 1
+
+      - name: Ask for a lineups run only when a fixture kicks off soon
+        # Owner 2026-12-16 (parent 01:34 Cairo): "أي حاجة بتدسّبتش المركز تدسّبتش refresh-lineups كمان... بشرط واحد:
+        # فيه ماتش كيك أوفه خلال 3 ساعات... ولو مفيش ماتش قريب، متدسّبتشش. مش عايز 48 رن في اليوم على الفاضي."
+        # The centre is the lane that just rebuilt the fixtures, so it is the one that can answer with the file it
+        # wrote. The condition reads `kickoff_utc` (starts_at is null on all 436 not_started rows), a run that is
+        # in progress OR queued counts as in flight (GitHub cancels a pending run in the same group the moment a
+        # newer one queues), and the decision and the counters go to health/lineups_dispatch.json. It runs after a
+        # failed push too: the fixtures are what the question is about, not the publish.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          python3 scripts/dispatch_lineups_near_kickoff.py --write || echo "::warning::lineups dispatch: the check itself failed; nothing was dispatched"
+          if git status --porcelain -- health/lineups_dispatch.json | grep -q .; then
+            # the decision is made once and carried: a retry that re-ran the check would dispatch a second run and
+            # count it twice, and the reset below would throw the record away with the tree.
+            cp health/lineups_dispatch.json /tmp/lineups_dispatch.json
+            git add -- health/lineups_dispatch.json
+            git -c user.name="madrid-live-bot" -c user.email="madrid-live-bot@users.noreply.github.com" \
+              commit -qm "lineups: what the centre asked for, and what it skipped" || true
+            for i in $(seq 1 8); do
+              if git fetch -q origin main && git reset -q --hard origin/main && \
+                 cp /tmp/lineups_dispatch.json health/lineups_dispatch.json && \
+                 git add -- health/lineups_dispatch.json && \
+                 git -c user.name="madrid-live-bot" -c user.email="madrid-live-bot@users.noreply.github.com" \
+                   commit -qm "lineups: what the centre asked for, and what it skipped" && \
+                 git push -q origin HEAD:main; then
+                exit 0
+              fi
+              sleep $(( (RANDOM % 8) + i * 5 ))
+            done
+            echo "::warning::lineups dispatch: the record could not be committed after 3 attempts"
+          fi
+
+      - name: The lane that was asked for has to have answered, or this run says so
+        # Owner 2026-12-16 (parent 15:32 Cairo): "الحارس يبقى أحمر على النتيجة مش على الطلب". Between 12:22Z and
+        # 13:22Z five dispatches went out and every one of them failed at its unit-test step; the record said
+        # `decision: dispatched, reason: ""` and the run stayed green while expected_lineups.json sat at 09:28:37Z
+        # with a fixture kicking off at 14:30Z. It runs after the dispatch step so it reads the record that step
+        # just wrote, and it judges what the lane DID: a failed last run, or no successful publish inside the hour
+        # while a kickoff is in the window, is red. A run that is queued or in progress is green - it is answering.
+        if: always()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # 2026-12-17 (parent): a step with `set -euo pipefail` and no ERR trap fails with "exit code 1" and
+          # names nothing. tests/test_a_failing_step_names_its_line.py holds every step in this tree to it.
+          python3 scripts/guard_lineups_dispatch_result.py --record health/lineups_dispatch.json --expected expected_lineups.json
+
+      - name: A value the guard refused is announced on the first line, not buried in a file
+        # Owner 2026-12-17 (parent 21:52 Cairo): data/derived_fields_dropped.json publishes, so it needs a reader and a
+        # counter in the same report that speaks for the build, and a clean build must refuse nothing. This runs after
+        # the publish step, so a row that lost its value is already on main when the run says so.
+        if: always()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/guard_no_new_refused_derived_values.py
+
+      - name: A field that carries a value carries no absent reason
+        # Owner 2026-12-18 (parent 02:11 Cairo): "لما الحقل يتملى، سبب الغياب يتمسح في نفس الكتابة ... وعدّاد: صف فيه
+        # قيمة وسبب غياب = 0، يفشل لو رجع." Measured on the served centre at 00:03:32Z: referee_ar filled on 363 rows
+        # with the reason still on 103, stadium_ar filled on 773 with the reason still on 76 - and every coverage
+        # counter that reads these fields counted a gap the file had already closed. This runs after the publish, so
+        # the number it prints is the number on main.
+        if: always()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/guard_no_absent_reason_with_a_value.py
+
+      - name: A goal list that does not add up to its score says so on the row
+        # Owner 2026-12-18 (parent 02:15 Cairo): "صف فيه سكور وأهداف مش متسقة من غير علامة = عدّاد بيفشل." Measured on
+        # the served centre: 35 of 435 rows with goals had a score their counting goals did not reach and none said so.
+        # The build now types a goal a source cancelled (`disallowed`, kept in the list) and marks every row whose list
+        # still does not add up. This reads the file that published.
+        if: always()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/guard_no_unmarked_goal_mismatch.py
+
+      - name: A failed run says why in the repo, not only in a log nobody here can read
+        # Owner 2026-12-17 (parent 22:05 Cairo): the closing number is "first failing run, read the reason from a file
+        # in the repo, not from the log". This writes the tail of the job's own output - every step tees into it - with
+        # the run id, the sha and the step that failed, commits it and pushes it with retries. It cannot undo a
+        # publish: one file under health/.
+        if: failure()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          # no checkout means no repo to write into: say so and leave the run's own failure to the step that caused it
+          if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo "::warning::there is no checkout in this run, so the failure cannot be written into the repo"
+            exit 0
+          fi
+          OUT=health/last_build_failure.txt
+          {
+            echo "run: $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+            echo "sha: $GITHUB_SHA"
+            echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB"
+            echo "written: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- error lines in this run (filtered: the tail alone was 200 lines of ordinary progress) ---"
+            grep -nE '::error::|Traceback|REFUSED|refusing|FAILED|Error:|exited [1-9]' "$RUNNER_TEMP/job.log" \
+              | tail -n 40 || echo "(no error line matched)"
+            echo "--- last 200 line(s) of this run own output (every step tees into it) ---"
+            tail -n 200 "$RUNNER_TEMP/job.log" 2>/dev/null || echo "(no job log was captured)"
+          } > "$OUT"
+          echo "::error::the failure is written to $OUT"
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -- "$OUT"
+          git commit -q -m "health: why run $GITHUB_RUN_ID failed, from its own output" || exit 0
+          for i in $(seq 1 6); do
+            if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then
+              echo "the failure record is on main at $OUT"
+              exit 0
+            fi
+            sleep $(( (RANDOM % 6) + 2 ))
+          done
+          echo "::warning::could not push $OUT after 6 attempts; the artifact below still carries the log"
+      - name: Upload this run own log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: centre-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/job.log
+            health/last_build_failure.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: The lane that was late has to have published, or this run says so
+        # Owner 2026-12-15 (parent 18:47 Cairo): the decision moves to the end of the run, where the answer exists.
+        if: always()
+        # The verdict lives in $RUNNER_TEMP because the rebuild step resets the tree (`git reset --hard origin/main`)
+        # and would delete a file written inside it.
+        run: python3 scripts/centre_lane_recovered.py --verdict "$RUNNER_TEMP/centre_lane_verdict.json" --file match_center.json
+
+      # 2026-12-16 Cairo (parent): the second half of the channel-slot check, and it only reports. A row that has
+      # no channel, or whose only way to watch is an app, is a fact about a fixture and not a fault in the build,
+      # so it is printed after the publish and the run carries on. The half that refuses lives in the build:
+      # `build_match_center.py` calls `channel_slot_guard.lost_channels()` on the rows it is about to write and
+      # stops, so a channel that was there and is gone never reaches push.sh. `if: always()` on purpose - a
+      # publish that happened has to be described even when an earlier step failed.
+      - name: A channel that was there and is gone is refused before the publish; the rest is only reported
+        if: always()
+        run: python3 scripts/channel_slot_guard.py

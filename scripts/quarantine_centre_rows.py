@@ -88,6 +88,9 @@ def _recount(doc):
 
 
 FIELD_ONLY = frozenset((checks.LATIN_CHANNEL, checks.PLATFORM_LABEL))
+# the platform, not a channel: the card prints the channel, so a row whose `channel_alt` holds this is the one thing
+# that is wrong with it.
+PLATFORM_NAME = 'ثمانية'
 
 
 def _fill_the_field(row, row_failures, src, family):
@@ -114,6 +117,19 @@ def _fill_the_field(row, row_failures, src, family):
         else:
             fixed['channel_ar'] = known
             fixed['channel_name_unresolved'] = None
+        fixed['channel_source'] = 'match_channels'
+    elif checks.PLATFORM_LABEL in tests and checks.LATIN_CHANNEL not in tests:
+        # Owner 2026-12-18 (parent 03:08): the platform label is the defect, not the row's channel. Measured on the
+        # published centre at 00:43:22Z: three rows (2026-12-04|12:40|ys:1699505|ys:1523706, 2026-12-05|12:15|
+        # ys:582749|ys:177356, 2026-12-05|14:40|ys:582739|ys:101911) carry `channel_alt: "ثمانية"` beside a correct
+        # `channel_ar: "ثمانية 1"`/`"ثمانية 2"`, and this branch emptied BOTH fields - so a row that knew its channel
+        # published with no channel and `channel_state: announced`, the one state the centre refuses to write. The
+        # offending field is dropped, the name the card reads stays.
+        if str(row.get('channel_alt') or '').strip() == PLATFORM_NAME:
+            fixed['channel_alt'] = None
+        else:
+            fixed['channel_ar'] = None
+            fixed['channel_name_unresolved'] = str(row.get('channel_ar') or '').strip() or None
         fixed['channel_source'] = 'match_channels'
     else:
         wanted = str(row.get('channel_ar') or row.get('channel_alt') or '').strip()

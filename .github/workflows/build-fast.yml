@@ -869,14 +869,23 @@ jobs:
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
-          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
-            --tests '*PlayerRoutesFrameTest*' \
-            -PardaVersionCode=$ARDA_VERSION_CODE \
-            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
-            -Dorg.gradle.internal.repository.max.retries=5 \
-            -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/reciters.log
-          code=${PIPESTATUS[0]}
+          # 2026-12-18 (parent 02:15 EET): ibtihalatRoute is a flake, and a flake is confirmed by repetition, not by
+          # one green pass. Three passes in one run: the step is red if any of them is.
+          code=0
+          : > /tmp/reciters.log
+          for pass in 1 2 3; do
+            echo "== pass $pass" >> /tmp/reciters.log
+            gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+              --tests '*PlayerRoutesFrameTest*' \
+              -PardaVersionCode=$ARDA_VERSION_CODE \
+              -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+              -Dorg.gradle.internal.repository.max.retries=5 \
+              -Dorg.gradle.internal.repository.initial.backoff=2000 \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee -a /tmp/reciters.log
+            pass_code=${PIPESTATUS[0]}
+            echo "pass $pass exit: $pass_code" >> /tmp/reciters.log
+            if [ "$pass_code" -ne 0 ]; then code=$pass_code; fi
+          done
           {
             echo "## the reciter frames"
             echo ""
@@ -1009,7 +1018,10 @@ jobs:
       - name: the home, drawn in its four layouts
         id: homeframes
         if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
+        # 2026-12-18 (parent 02:11 EET, after run 701): this step ended in `exit 0`, so the run that measured
+        # gap=0.0 and failed HomeLayoutSwitchTest reported a green step. A step that measures must be able to
+        # say no, so the exit code is the measurement and the step is not allowed to fail quietly.
+        continue-on-error: false
         timeout-minutes: 20
         run: |
           cd src
@@ -1035,7 +1047,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           ls -l launcher/build/screenshots/home-layout-*.png 2>/dev/null || true
-          exit 0
+          exit "$code"
 
       - name: the home frames, kept
         if: always()

@@ -8996,7 +8996,7 @@ def refuse_an_announced_channel_with_no_name(rows, now=None):
     return fixed
 
 
-def fill_the_display_name_from_the_primary(rows):
+def fill_the_display_name_from_the_primary(rows, stats=None):
     """A row that names its channel in `channel_primary` and has no display name gets that name, marked.
 
     Owner 2026-12-17 (parent 11:23 Cairo): nine rows on the published centre carried `channel_primary` and an empty
@@ -9052,7 +9052,11 @@ def fill_the_display_name_from_the_primary(rows):
         if not re.search(r'[A-Za-z]', str(rec.get('channel_name_unresolved') or '').strip()):
             rec.pop('channel_name_unresolved', None)
         filled += 1
-    return filled, named
+    # The return stays the count the caller and the tests already read; the rows that were left empty
+    # with a stated name are reported through `stats` when the caller asks for them.
+    if stats is not None:
+        stats['named'] = named
+    return filled
 
 
 def announced_with_no_channel(rows):
@@ -12603,7 +12607,9 @@ def main(argv=None):
     # and marked, so the screen shows the channel a person can watch instead of nothing. The mark is the whole point -
     # `primary_fallback` says this is the nearest name the row holds, not a name a registry confirmed, and the next
     # build replaces it the moment a real Arabic name arrives.
-    _filled, _named = fill_the_display_name_from_the_primary(doc.get('matches') or [])
+    _fill_stats = {}
+    _filled = fill_the_display_name_from_the_primary(doc.get('matches') or [], _fill_stats)
+    _named = _fill_stats.get('named', 0)
     print('channel_ar: %d row(s) took the name channel_primary already carried | %d row(s) left the slot empty '
           'because the name it holds has no Arabic spelling (channel_name_unresolved)' % (_filled, _named))
 

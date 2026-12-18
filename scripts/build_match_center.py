@@ -84,6 +84,8 @@ ABSENT_REASON = {'cleared': 0, 'fields': {}, 'remaining': 0, 'remaining_keys': [
 # goals this build typed `disallowed` from a source's own cancellation event, and rows whose list does not add up
 GOALS_CANCELLED = {'typed': 0, 'without_a_goal_row': 0}
 GOALS_MISMATCH = {'rows': 0, 'by_field': {}}
+# a source's own event word where a player's name belongs, refused before it reaches the card as a scorer
+SCORER_NAMES_REFUSED = {'labels': 0}
 
 
 def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
@@ -95,7 +97,8 @@ def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
            'derived_refused': dict(DERIVED_REFUSED),
            'absent_reason_with_a_value': dict(ABSENT_REASON),
            'goals_cancelled': dict(GOALS_CANCELLED),
-           'goals_mismatch': dict(GOALS_MISMATCH)}
+           'goals_mismatch': dict(GOALS_MISMATCH),
+           'scorer_names_refused': dict(SCORER_NAMES_REFUSED)}
     try:
         os.makedirs(os.path.dirname(OUTCOME), exist_ok=True)
         with open(OUTCOME, 'w', encoding='utf-8') as fh:
@@ -1532,6 +1535,25 @@ def apply_live(rec, lv, tick, now=None):
         rec['shootout_refused'] = lv['shootout_refused']
 
 
+# The tick's own words for a goal it took off: 365 answers a cancelled goal as eventType id 11, subTypeId 25, and
+# writes its event word where a player's name belongs - the athlete record behind the cancelled goal reads
+# name "الهدف الغي" with nameForURL "y.-ayari". Parent 2026-12-18 02:18 Cairo: a label is not a name, so a goal whose
+# only name is a label keeps player None instead of putting "the cancelled goal" on the card as a scorer.
+CANCELLED_GOAL_SUBTYPES = (25,)
+CANCELLED_GOAL_WORDS = ('الغي', 'الغى', 'ملغي', 'ملغى')
+
+
+def is_a_label_not_a_name(value):
+    """Whether a source put its own event word where a player's name belongs."""
+    text = str(value or '').strip()
+    if not text:
+        return False
+    folded = text.casefold()
+    if any(w in folded for w in CANCELLED_GOAL_WORDS):
+        return True
+    return folded in ('هدف', 'goal', 'var', 'penalty')
+
+
 def tick_scorers(tick):
     """Every goal the tick reports, named where the tick knows the name.
 
@@ -1550,8 +1572,12 @@ def tick_scorers(tick):
         side = 'away' if e.get('team') == 'away' else 'home'
         # the tick is the 365 game detail, which is the provenance match_scorers.json already publishes for the
         # entries it backfilled from the same feed - the same label, not a new one
-        out[side].append({'player': e.get('player_name') or None, 'minute': e.get('minute'),
-                          'player_script': name_script.script_of(e.get('player_name')),
+        name = e.get('player_name') or None
+        if name and is_a_label_not_a_name(name):
+            name = None
+            SCORER_NAMES_REFUSED['labels'] += 1
+        out[side].append({'player': name, 'minute': e.get('minute'),
+                          'player_script': name_script.script_of(name),
                           'type': 'goal', 'photo': e.get('player_photo'),
                           'state': 'live_ticks_365'})
     return out
@@ -1605,6 +1631,13 @@ def finalise_scorers(sc, label=''):
     second goal by the same player and is left alone.
     """
     for side in ('home', 'away'):
+        for e in (sc.get(side) or []):
+            if isinstance(e, dict) and e.get('player') and is_a_label_not_a_name(e.get('player')):
+                # whatever source chose this list, its event word is not a name: the row keeps the goal and loses
+                # the label, which is the rule this function already applies to a goal no source could name.
+                e['player_label_refused'] = str(e.get('player'))
+                e['player'] = None
+                SCORER_NAMES_REFUSED['labels'] += 1
         rows = [e for e in (sc.get(side) or []) if e.get('player')]
         kept, seen = [], set()
         for e in rows:
@@ -1939,8 +1972,31 @@ CANCEL_TOLERANCE_MIN = 5
 
 
 def cancelled_goals_of_tick(tick):
-    """The goals this tick says a source cancelled: the side, the minute the cancellation was seen, and why."""
+    """The goals this tick says a source cancelled: the side, the minute the cancellation was seen, and why.
+
+    The same cancellation arrives in two shapes on the same tick: a `goal_disallowed` event in `events` (with the
+    minute it was ruled) and a row in `vars` (sub_type_id 25, label "الهدف الغي", the player id). Measured on
+    2026-12-17|20:00|ys:10200|ys:10204: both present, minute 85, away. Either one alone is enough to type the goal,
+    so both are read.
+    """
     out = []
+    for v in ((tick or {}).get('vars') or []):
+        if not isinstance(v, dict):
+            continue
+        label = str(v.get('label') or '')
+        if str(v.get('sub_type_id')) not in tuple(str(x) for x in CANCELLED_GOAL_SUBTYPES) \
+                and not any(w in label for w in CANCELLED_GOAL_WORDS):
+            continue
+        team = str(v.get('team') or '').strip().lower()
+        if team not in ('home', 'away'):
+            continue
+        minute = v.get('minute')
+        if isinstance(minute, bool) or not isinstance(minute, (int, float)):
+            minute = None
+        out.append({'team': team, 'minute': None if minute is None else int(minute),
+                    'reason_ar': v.get('reason_ar'), 'reason_label': label,
+                    'seen_at': v.get('first_seen_utc') or v.get('seen_at_utc'),
+                    'sources': list(v.get('sources') or [])})
     for e in ((tick or {}).get('events') or []):
         if not isinstance(e, dict) or str(e.get('type')) != 'goal_disallowed':
             continue
@@ -1953,7 +2009,20 @@ def cancelled_goals_of_tick(tick):
         out.append({'team': team, 'minute': minute, 'reason_ar': e.get('reason_ar'),
                     'reason_label': e.get('reason_label'), 'seen_at': e.get('first_seen_utc'),
                     'sources': list(e.get('sources') or [])})
-    return out
+    # one cancellation, one entry: the same ruling arrives as an event AND as a vars row on the same tick, and
+    # counting it twice would report a second cancellation with no goal behind it.
+    merged = {}
+    for ev in out:
+        key = (ev['team'], ev['minute'])
+        if key not in merged:
+            merged[key] = dict(ev)
+            continue
+        for field in ('reason_ar', 'reason_label', 'seen_at'):
+            if not merged[key].get(field) and ev.get(field):
+                merged[key][field] = ev[field]
+        if not merged[key].get('sources') and ev.get('sources'):
+            merged[key]['sources'] = ev['sources']
+    return list(merged.values())
 
 
 def type_the_cancelled_goals(rec, tick):

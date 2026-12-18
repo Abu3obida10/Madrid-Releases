@@ -93,6 +93,38 @@ class ACancelledGoalKeepsItsPlace(unittest.TestCase):
         self.assertEqual(rec['scorers']['away'][1]['type'], 'goal')
 
 
+class ALabelIsNotAName(unittest.TestCase):
+    """365 writes its event word where a player's name belongs: name "الهدف الغي", nameForURL "y.-ayari"."""
+
+    def test_the_label_is_recognised(self):
+        for label in ('الهدف الغي', 'هدف ملغي', 'ملغى', 'VAR', 'goal', 'هدف', 'penalty'):
+            self.assertTrue(C.is_a_label_not_a_name(label), label)
+
+    def test_a_real_name_is_not_a_label(self):
+        for name in ('ياسين العياري', 'فاكوندو بيليستري', 'Y. Ayari', '', None):
+            self.assertFalse(C.is_a_label_not_a_name(name), name)
+
+    def test_a_tick_goal_named_with_the_label_publishes_no_name(self):
+        tick = {'events': [{'type': 'goal', 'minute': 83, 'team': 'away', 'player_name': 'الهدف الغي'}]}
+        out = C.tick_scorers(tick)
+        self.assertIsNone(out['away'][0]['player'], 'the label never reaches the card as a scorer')
+        self.assertEqual(out['away'][0]['minute'], 83)
+
+    def test_a_label_on_any_source_list_is_refused_before_the_card(self):
+        sc = {'home': [{'player': 'الهدف الغي', 'minute': 12, 'type': 'goal'}],
+              'away': [{'player': 'تشارالامبوس كوستولاس', 'minute': 32, 'type': 'goal'}]}
+        C.finalise_scorers(sc, label=KEY)
+        self.assertEqual([e['player'] for e in sc['home']], [], 'the label row is not printed as a scorer')
+        self.assertEqual([e['player'] for e in sc['away']], ['تشارالامبوس كوستولاس'])
+
+    def test_a_cancellation_that_arrives_only_in_vars_still_types_the_goal(self):
+        rec = row()
+        tick = {'events': [], 'vars': [{'seq': 16, 'minute': 85, 'team': 'away', 'label': 'الهدف الغي',
+                                        'reason_ar': 'Var', 'sub_type_id': 25, 'player_id': 67617930}]}
+        self.assertEqual(C.type_the_cancelled_goals(rec, tick), 1)
+        self.assertEqual(rec['scorers']['away'][1]['type'], 'disallowed')
+
+
 class AListThatDoesNotAddUpSaysSo(unittest.TestCase):
     def test_a_short_list_is_marked_with_both_numbers(self):
         rec = row(score=(1, 1))          # 83' still counted as a goal, so the list reads 1-2 against 1-1

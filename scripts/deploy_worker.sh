@@ -46,6 +46,18 @@ echo "deploy: $(wc -c < "$PAYLOAD") bytes, sha256 $(sha256sum "$PAYLOAD" | cut -
 # (version c455a47b, source api): GH_TOKEN and PUBLISH_KEY only, 118 s of a lane with no state until d40522ac. The
 # refusal is here, before the PUT, so a payload without them never becomes the live version at all.
 python3 "$ROOT/scripts/check_deploy_bindings.py" --payload "$PAYLOAD" || exit 1
+# Owner 2026-12-18 (parent 10:18 Cairo): «اربط البوابة بمسار النشر الأول - قبل أي نشر ... ولو خرجت 1 مفيش نشر. ده
+# مش تحسين، ده الشرط.» Measured the same morning: `tests/worker_harness.mjs` was named in worker/README.md as the gate
+# no payload passes without - and NOTHING called it. No workflow, no script, not this one, so no deploy had ever been
+# gated by it. It runs here, on the bytes about to be sent, and its exit code is this script's.
+if ! command -v node >/dev/null 2>&1; then
+  echo "deploy: node is not on this runner, so the payload gate cannot run - refusing rather than deploying unmeasured" >&2
+  exit 1
+fi
+node "$ROOT/tests/worker_harness.mjs" --payload "$PAYLOAD" || {
+  echo "deploy: the payload did not pass tests/worker_harness.mjs - nothing is sent" >&2
+  exit 1
+}
 if ! curl -sS -X PUT "$API" -H "Authorization: Bearer $TOKEN" \
       -H "Content-Type: multipart/form-data; boundary=$BOUNDARY" \
       --data-binary @"$PAYLOAD" -o /tmp/deploy_worker_put.json; then

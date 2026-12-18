@@ -316,6 +316,12 @@ jobs:
           # carried document never passes the build again, so the pass runs on the served files themselves:
           # the events lane id first, the photo path second, null with no source named when neither has one.
           python3 scripts/materialise_goal_player_ids.py --details-dir match_details --events match_events.json --write
+          # 2026-12-18 (parent 08:55 EET, re-applied 09:10 after a rebase took this line out): `BANNED_HOSTS` is
+          # empty, so a document that still says `not_permitted_source` describes a rule that was cancelled. The
+          # feed strips it at the write, but a carried document never passes the build again: measured on
+          # origin/main at 06:46Z, 124 of 1,375 documents carried it in 1,664 `stats.rows[].sources[]` entries.
+          # This pass reads the served files and turns the value into `source_url_state: absent_no_page_named`.
+          python3 scripts/clear_the_ban_marker_from_the_served_details.py --write
           # 2026-12-11 (parent 06:47): a feed that stopped rebuilding looks exactly like a feed with nothing to say.
           # This measures the age of the index the WORKER serves, not the one just written: the local file proves
           # something wrote it, the served one proves Mustafa can see it. Build mode warns past ninety minutes; the

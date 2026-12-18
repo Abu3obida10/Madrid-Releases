@@ -46,10 +46,12 @@ class ARowThatNeverStartedLeaves(unittest.TestCase):
         self.assertIn('2026-12-18|13:00|ys:1|ys:2', keys, 'a fixture that has not kicked off yet was dropped')
         self.assertIn('2026-12-17|18:00|ys:3|ys:4', keys, 'a finished row was dropped')
         self.assertEqual(live['rows_dropped_never_started'], 1)
+        self.assertEqual(live['rows_dropped_never_started_this_cycle'], 1)
         rec = live['rows_dropped_never_started_keys'][0]
         self.assertEqual(rec['match_key'], '2026-12-17|20:00|ys:8687|ys:9752')
         self.assertEqual(rec['status'], 'scheduled')
         self.assertIn('has not started', rec['why'])
+        self.assertEqual(rec['dropped_at'], NOW)
 
     def test_the_guard_fails_a_file_that_still_carries_one(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -117,6 +119,42 @@ class TheGuardNamesAMatchRowByItsMatch(unittest.TestCase):
         self.assertEqual(G.row_identity(row, 0, 'match_live.json'), 'match_key=2026-12-01|20:00|ys:1|ys:2')
         self.assertEqual(G.row_identity(row, 0, '/home/runner/work/x/match_live.json'),
                          'match_key=2026-12-01|20:00|ys:1|ys:2')
+
+
+
+
+class TheRecordIsALedger(unittest.TestCase):
+    """The drop record survives the cycle that made it, and it is bounded.
+
+    Owner 2026-12-18 (parent 10:40 EET): a key that appears only in the cycle that dropped it is gone by the time
+    anyone asks why a row disappeared, and a count that returns to zero when nothing was dropped reads as "no row was
+    ever removed". So the last 50 drops are carried forward with their age, reason and time, and the number beside
+    them is the size of that ledger - not this cycle's tally, which is published separately.
+    """
+
+    def _cycle(self, live, keys, now):
+        centre = [{'match_key': k} for k in keys]
+        live_scope.drop_rows_that_never_started(live, now, 210) if False else None
+        live_scope.drop_out_of_scope(live, centre, now, read_keys=set(), window_min=210, window_source='test')
+
+    def test_a_drop_is_still_recorded_on_a_later_cycle_that_drops_nothing(self):
+        live = {'rows': [{'match_key': '2026-12-17|20:00|ys:1|ys:2', 'status': 'scheduled',
+                          'kickoff_utc': '2026-12-17T20:00:00Z'}]}
+        self._cycle(live, ['2026-12-17|20:00|ys:1|ys:2'], NOW)
+        self.assertEqual(live['rows_dropped_never_started'], 1)
+        self._cycle(live, ['2026-12-18|13:00|ys:3|ys:4'], '2026-12-18T07:10:00Z')
+        self.assertEqual(live['rows_dropped_never_started'], 1, 'the ledger was wiped by a quiet cycle')
+        self.assertEqual(live['rows_dropped_never_started_this_cycle'], 0)
+        self.assertEqual(live['rows_dropped_never_started_keys'][0]['match_key'], '2026-12-17|20:00|ys:1|ys:2')
+
+    def test_the_ledger_keeps_at_most_fifty(self):
+        live = {'rows': []}
+        for i in range(60):
+            live['rows'].append({'match_key': '2026-12-17|20:%02d|ys:%d|ys:%d' % (i, i, i + 1),
+                                 'status': 'scheduled', 'kickoff_utc': '2026-12-17T20:00:00Z'})
+        self._cycle(live, [r['match_key'] for r in live['rows']], NOW)
+        self.assertEqual(len(live['rows_dropped_never_started_keys']), 50)
+        self.assertEqual(live['rows_dropped_never_started'], 50)
 
 
 if __name__ == '__main__':

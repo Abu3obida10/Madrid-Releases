@@ -52,11 +52,12 @@ jobs:
           PY
       # 2026-12-16 (parent 22:02 Cairo): no snapshot of this card goes to a public repository - not whole, not with a
       # field removed. The page says `use=reference` in robots.txt, and the card carries the transponder line of every
-      # channel it lists. The producer still reads the card and prints its numbers, so the source stays measurable, and
-      # it publishes nothing. The channels builder is not starved by that: build_kingofsat_channels.py prints
-      # `card_lines: {"card_lines_skipped": "card_stale"}` and writes the directory it owns. Publishing this card
-      # again needs the private route (the worker serving it behind a key), which is a separate decision.
-      - name: Read the card and publish nothing
+      # channel it lists. That decision stands: the card is not committed anywhere public. What changed on 2026-12-18
+      # (parent 02:39 Cairo) is where it does go - the worker's private route, behind a key, so a run that reads and
+      # publishes nothing stops being the state of this lane.
+      - name: Publish the card to the private route
+        env:
+          LIVEFEED_PUBLISH_KEY: ${{ secrets.LIVEFEED_PUBLISH_KEY }}
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
@@ -73,7 +74,8 @@ jobs:
           carriers = sum(1 for m in matches for c in m.get('channels') or [] if c.get('tp'))
           print('read_at %s (%.1f min ago) | matches %d | carriers with tp %d' %
                 (read_at, age_min, len(matches), carriers))
-          print('::warning::refresh-livefeed-card published nothing: this card is not committed to a public '
-                'repository (parent decision 2026-12-16 22:02 Cairo). The channels builder reports card_stale and '
-                'uses its own directory.')
           PY
+          # A 2xx is not success on its own: the script checks the acknowledgment's counts against the payload's and
+          # exits non-zero on a 409 (kept_generation/kept_counts are printed) or on any mismatch. No `|| true`, no
+          # `continue-on-error`: a short or empty snapshot must fail this run rather than pass quietly.
+          python3 scripts/publish_livefeed_snapshot.py

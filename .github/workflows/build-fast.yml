@@ -938,6 +938,40 @@ jobs:
           fi
           exit "$code"
 
+      - name: the home, drawn in its four layouts
+        id: homeframes
+        if: always() && steps.compile.outcome == 'success'
+        # 2026-12-18 (parent 02:11 EET, after run 701): this step ended in `exit 0`, so the run that measured
+        # gap=0.0 and failed HomeLayoutSwitchTest reported a green step. A step that measures must be able to
+        # say no, so the exit code is the measurement and the step is not allowed to fail quietly.
+        continue-on-error: false
+        timeout-minutes: 20
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*HomeLayoutSwitchTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/homeframes.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS" /tmp/homeframes.log)
+          {
+            echo "## the home, drawn in its four layouts"
+            echo ""
+            echo "exit: $code"
+            echo "frames: $shots"
+            echo ""
+            echo '```'
+            grep -E "HARNESS|FAILED|AssertionError|No tests found|^e: " /tmp/homeframes.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l launcher/build/screenshots/home-layout-*.png 2>/dev/null || true
+          exit "$code"
+
       - name: the reciter frames
         id: reciters
         # Reported, never gating, like the other two frame steps: a red run every time is a
@@ -1088,40 +1122,6 @@ jobs:
       # existed in the tree and no workflow named it (grep: 0). It draws CURRENT, A, B and C at 1920x1080 and saves
       # home-layout-<id>.png, and it asserts four distinct pixel digests, so a pick that never reaches the screen is
       # a failure here, not a matter of opinion. Reported, never gating: a frame that fails is a line in the log.
-      - name: the home, drawn in its four layouts
-        id: homeframes
-        if: always() && steps.compile.outcome == 'success'
-        # 2026-12-18 (parent 02:11 EET, after run 701): this step ended in `exit 0`, so the run that measured
-        # gap=0.0 and failed HomeLayoutSwitchTest reported a green step. A step that measures must be able to
-        # say no, so the exit code is the measurement and the step is not allowed to fail quietly.
-        continue-on-error: false
-        timeout-minutes: 20
-        run: |
-          cd src
-          export TREE_SHA=$(git rev-parse HEAD)
-          set +e
-          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
-            --tests '*HomeLayoutSwitchTest*' \
-            -PardaVersionCode=$ARDA_VERSION_CODE \
-            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
-            -Dorg.gradle.internal.repository.max.retries=5 \
-            -Dorg.gradle.internal.repository.initial.backoff=2000 \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/homeframes.log
-          code=${PIPESTATUS[0]}
-          shots=$(grep -c "HARNESS" /tmp/homeframes.log)
-          {
-            echo "## the home, drawn in its four layouts"
-            echo ""
-            echo "exit: $code"
-            echo "frames: $shots"
-            echo ""
-            echo '```'
-            grep -E "HARNESS|FAILED|AssertionError|No tests found|^e: " /tmp/homeframes.log | head -40 || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          ls -l launcher/build/screenshots/home-layout-*.png 2>/dev/null || true
-          exit "$code"
-
       - name: the home frames, kept
         if: always()
         uses: actions/upload-artifact@v4

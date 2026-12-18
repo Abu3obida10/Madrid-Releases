@@ -566,11 +566,34 @@ def parse_match_page(html):
             return None
         return c.get('name') or ((c.get('nameField') or {}).get('name')) or None
 
+    # Owner 2026-12-18 (parent 02:46): the ratings and the numbers beside the names are content on the screen, and a
+    # truthful reason is not a substitute for them. Both live on this same page and were read and thrown away:
+    # `lineup.homeTeam.rating` is the club rating (7.1 / 6.8 on the page read at 02:47Z) and every player carries
+    # `performance.rating` (7.35 for the first starter). Measured on that page: 22 starters + 16 subs, 38 ratings.
+    ratings = {'home': {}, 'away': {}}
+    team_rating = {}
+    for side, key in (('home', 'homeTeam'), ('away', 'awayTeam')):
+        team = (lineup.get(key) or {}) if isinstance(lineup, dict) else {}
+        if not isinstance(team, dict):
+            team = {}
+        if isinstance(team.get('rating'), (int, float)):
+            team_rating[side] = float(team['rating'])
+        for pl in list(team.get('starters') or []) + list(team.get('subs') or []):
+            if not isinstance(pl, dict):
+                continue
+            r = ((pl.get('performance') or {}).get('rating'))
+            if not isinstance(r, (int, float)):
+                continue
+            if pl.get('id'):
+                ratings[side]['id:%s' % pl['id']] = float(r)
+            if pl.get('name'):
+                ratings[side]['name:%s' % pl['name']] = float(r)
     return {'stadium': (stadium or {}).get('name') if isinstance(stadium, dict) else stadium,
             'referee': (referee.get('text') or None),
             # the page states which match it is about: its own kickoff. Kept so a read can be checked against the
             # fixture before a value from it is published (the unread-fixture attempt path)
             'kickoff_utc': ((box.get('Match Date') or {}).get('utcTime') or None),
+            'team_rating': team_rating, 'player_ratings': ratings,
             'coach_home': coach('homeTeam'), 'coach_away': coach('awayTeam')}
 
 
@@ -654,6 +677,65 @@ def match_page(fotmob_id, refresh=False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False)
+    return doc
+
+
+def ratings_wanted(doc):
+    """Whether this row still needs a page read for the club rating or the numbers beside the names."""
+    if not isinstance(doc.get('team_rating'), dict) or not doc.get('team_rating'):
+        return True
+    for side in ('home', 'away'):
+        for st in (((doc.get('players') or {}).get(side) or {}).get('stars') or []):
+            if isinstance(st, dict) and st.get('numbers') is None:
+                return True
+    return False
+
+
+def fill_the_ratings(doc, page):
+    """Put the club rating and the per-player numbers on the row from the page that states them.
+
+    Both are on the match page and nowhere else this build reads: the 365 game carries no rating, the team page
+    carries a season's average rather than this match's, and Sofascore answers 403 to every request from this host
+    (measured 2026-12-18T02:47Z, twice, on both its search and its events route). So the page is the read, and a row
+    whose page states no rating says so instead of publishing a zero or a guess.
+    """
+    if not isinstance(page, dict) or page.get('error'):
+        return doc
+    url, read = page.get('source_url'), page.get('read_at_utc')
+    if not url or not read:
+        return doc
+    absent = doc.setdefault('absent', {})
+    block = doc.get('team_rating')
+    if not isinstance(block, dict):
+        block = {}
+    tr = page.get('team_rating') or {}
+    for side in ('home', 'away'):
+        v = tr.get(side)
+        if isinstance(v, (int, float)):
+            block[side] = {'value': round(float(v), 2), 'source': S_FOTMOB_MATCH, 'source_url': url,
+                           'read_at_utc': read}
+    if block.get('home') or block.get('away'):
+        doc['team_rating'] = block
+        absent.pop('team_rating', None)
+        absent.pop('team_rating.value', None)
+    ratings = page.get('player_ratings') or {}
+    for side in ('home', 'away'):
+        have = ratings.get(side) or {}
+        blk = ((doc.get('players') or {}).get(side) or {})
+        stars = blk.get('stars') or []
+        for i, st in enumerate(stars):
+            if not isinstance(st, dict) or st.get('numbers') is not None:
+                continue
+            v = have.get('id:%s' % st.get('player_id')) if st.get('player_id') else None
+            if v is None:
+                v = have.get('name:%s' % (st.get('name_latin') or ''))
+            if not isinstance(v, (int, float)):
+                continue
+            st['numbers'] = round(float(v), 2)
+            st['numbers_source'] = pv(S_FOTMOB_MATCH, url, read)
+            absent.pop('players.%s.stars.%d.numbers' % (side, i), None)
+        if stars and all(isinstance(st, dict) and st.get('numbers') is not None for st in stars):
+            blk.pop('numbers_absent', None)
     return doc
 
 
@@ -11360,6 +11442,7 @@ def main():
             if not _pg_id:
                 _pg_id = str((lu or {}).get('fotmob_match_id') or '')
             _pg_needs = ((not doc.get('venue')) or (not doc.get('referee'))
+                         or ratings_wanted(doc)
                          or any(not coach_route_is_match_page(
                                 ((doc.get('coaches') or {}).get(side) or {}).get('source_kind'))
                                 for side in ('home', 'away')))
@@ -11367,6 +11450,7 @@ def main():
                 _page = match_page(_pg_id)
                 if not _page.get('error'):
                     fill_from_match_page(doc, _page)
+                    fill_the_ratings(doc, _page)
                 else:
                     # A read that failed used to leave no trace at all - the caller
                     # simply did not fill, so a refusal from the source looked exactly like a page that carried

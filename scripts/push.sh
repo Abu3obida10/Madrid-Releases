@@ -289,6 +289,22 @@ while : ; do
     echo "refusing to push: this commit would remove content origin/main already carries (named above)" >&2
     exit 5
   fi
+  # 2026-12-18 (parent 09:11 EET): a workflow file edited from a base older than origin/main deletes whatever the
+  # other lane added since, and the deletion looks like an ordinary edit. f196967da and 3315c3084 wrote
+  # refresh-match-details.yml and guards.yml from such a base, two lines the centre lane had added at 06:55Z left with
+  # them, the 07:04Z details cycle ran without them and 124 ban markers came back. Every workflow line the base
+  # carries and this tree does not has to be declared in the commit message (`removed: <path>: <line>`), or the push
+  # stops here. A guard that cannot read its base exits 2 and this reads that as WARN, never as a refusal.
+  if [ -f scripts/guard_workflow_lines_not_removed.py ]; then
+    wf_rc=0
+    python3 scripts/guard_workflow_lines_not_removed.py --base origin/main || wf_rc=$?
+    if [ "$wf_rc" = "1" ]; then
+      echo "refusing to push: a workflow line leaves this commit undeclared (named above)" >&2
+      exit 6
+    fi
+  else
+    echo "push: WARN - scripts/guard_workflow_lines_not_removed.py is not in this tree, so no workflow line was compared" >&2
+  fi
   # 2026-12-16 (parent 00:35 Cairo): the guard records the keys it let through inside the ceiling in
   # health/content_guard_unallowed.json, and it runs AFTER the lane made its commit - so the record can never ride
   # that commit unless it is added here. Left untracked it would be a dirty tree for the next run's

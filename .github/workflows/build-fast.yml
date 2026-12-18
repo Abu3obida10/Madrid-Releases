@@ -36,7 +36,22 @@ jobs:
 
       - name: read the source ref
         id: ref
-        run: echo "ref=$(tr -d '[:space:]' < ci/.ci/source-ref.txt)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          ref=$(tr -d '[:space:]' < ci/.ci/source-ref.txt)
+          # 2026-12-18 23:22 EET: this file held `7d6a0e5f` - eight characters - and actions/checkout
+          # read it as a branch name: `git fetch --depth=1 origin +refs/heads/7d6a0e5f*`, which cannot
+          # resolve, so the run died at the checkout and every step after it reported a missing
+          # screenshots directory. A short sha and a branch name look the same to the action; a full
+          # forty-character sha does not, and that is the only thing this file may hold.
+          case "$ref" in
+            *[!0-9a-f]*) echo "::error::.ci/source-ref.txt holds '$ref', which is not a sha: only [0-9a-f] allowed"; exit 1 ;;
+          esac
+          if [ "${#ref}" -ne 40 ]; then
+            echo "::error::.ci/source-ref.txt holds '$ref' (${#ref} characters): actions/checkout reads anything shorter than a full sha as a branch name, and the fetch fails before any step runs"
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: checkout the launcher tree
         uses: actions/checkout@v4

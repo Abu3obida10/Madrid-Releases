@@ -4755,6 +4755,52 @@ def apply_channel_state_export(rows, now=None):
     return counts, missing_stamp
 
 
+def annotate_score_state(rows, now=None):
+    """`score_state` on every row, in the worker's own vocabulary: null when the score is readable.
+
+    Owner 2026-12-18 (parent 21:19 EET). The app reads `score_state` (build 701, commit 59e67095) to say "النتيجة مش
+    مقروءة" instead of showing the kickoff time where the result belongs - and the centre published no such key at
+    all, so that screen code was dead on the home screen while the worker was already writing it on `live_ticks`
+    (`disputed` 4, `pin_unverified` 1).
+
+    The rule is the worker's, word for word, because two vocabularies for one fact in two files is how a contradiction
+    is born:
+      * null - the score is readable. The worker has no positive word for this and neither does this: a field that
+        says "fine" on 468 rows is a field every reader has to know the spelling of before it can answer anything.
+      * `score_unreadable` - no score, and the fixture kicked off more than 130 minutes ago. The worker's own word
+        for the same fact (`__retireUnknown`, 2026-12-18), so the two documents cannot disagree about it.
+    A row that has not kicked off is NOT unreadable: 441 of the 911 rows are `not_started`, they have no score because
+    the match has not begun, and calling that "unreadable" would be a lie on 441 rows.
+
+    `score_source_state` is a different question (is there a page behind the number) and is left exactly as it is.
+    """
+    if now is None:
+        now = dt.datetime.now(dt.timezone.utc)
+    counts = {'readable': 0, 'score_unreadable': 0}
+    for rec in rows:
+        home, away = rec.get('score_home'), rec.get('score_away')
+        if isinstance(home, int) and isinstance(away, int):
+            rec['score_state'] = None
+            counts['readable'] += 1
+            continue
+        ko = rec.get('kickoff_utc')
+        started = None
+        if ko:
+            try:
+                started = dt.datetime.fromisoformat(str(ko).replace('Z', '+00:00'))
+            except ValueError:
+                started = None
+        age_min = None if started is None else (now - started).total_seconds() / 60.0
+        if age_min is not None and age_min > 130:
+            rec['score_state'] = 'score_unreadable'
+            counts['score_unreadable'] += 1
+        else:
+            rec['score_state'] = None
+            counts['readable'] += 1
+    print('score_state: readable(null)=%d score_unreadable=%d' % (counts['readable'], counts['score_unreadable']))
+    return counts
+
+
 def annotate_score_source_state(rows):
     """score_source_state on every row: sourced | unverified | none.
 
@@ -9901,6 +9947,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     pass_order.ran('annotate_goals_state', reads_computed=('score',), writes=('goals_state',))
     annotate_score_verification(out)
     pass_order.ran('annotate_score_verification', reads_computed=('score',), writes=('score_verification',))
+    score_state_counts = annotate_score_state(out)
+    pass_order.ran('annotate_score_state', reads_computed=('score_home', 'score_away', 'kickoff_utc', 'status'),
+                   writes=('score_state',))
     score_source_counts = annotate_score_source_state(out)
     pass_order.ran('annotate_score_source_state',
                    reads_computed=('score', 'score_verification', 'score_read_url'),

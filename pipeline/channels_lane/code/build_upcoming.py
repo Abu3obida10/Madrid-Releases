@@ -1,7 +1,23 @@
 import json,re,unicodedata,datetime,os
 MC='/tmp/feed/match_center.json'; REG='/tmp/feed/channels_frequencies.json'
-LF='/tmp/feed/livefeed.json'; STATE=os.environ.get('FEED_STATE','/downloads/pipeline/feed/channel_reads.json')
-KOF='/tmp/feed/kof_transponders.json'
+# 2026-12-18 (parent 14:35 EET): every input below lives in the lane's published state
+# (`pipeline/channels_lane/state/` in the tree). Five of them were read from a hardcoded
+# `/downloads/pipeline/feed/` path - a path a runner does not have - so `sources_read` carried `null`/`""`
+# for live-feed, ysscores and kingofsat while the files sat in the tree. One resolver, one order: the
+# published state, then the old lane dir, then /tmp/feed.
+STATE_DIRS=[d for d in (os.environ.get('FEED_STATE_DIR') or '',
+                        'pipeline/channels_lane/state',
+                        '/downloads/pipeline/channels_lane/state',
+                        '/downloads/pipeline/feed',
+                        '/tmp/feed') if d]
+def _input(name):
+    for d in STATE_DIRS:
+        p=os.path.join(d,name)
+        if os.path.exists(p): return p
+    return os.path.join(STATE_DIRS[-1],name)
+LF=_input('livefeed.json')
+STATE=os.environ.get('FEED_STATE') or _input('channel_reads.json')
+KOF=_input('kof_transponders.json')
 # 2026-12-15 (parent 14:00 Cairo): this script runs in the lane now, not by hand on a box that happens to have
 # /downloads. Both write paths are overridable so a runner can keep them inside the workspace: an absolute path a
 # runner cannot create is a step that fails for a reason that has nothing to do with the data.
@@ -184,7 +200,7 @@ def main():
     lfraw=json.load(open(LF)) if os.path.exists(LF) else {}
     st=json.load(open(STATE)) if os.path.exists(STATE) else {}
     try:
-        YSRES=json.load(open('/downloads/pipeline/feed/ys_resolved.json'))
+        YSRES=json.load(open(_input('ys_resolved.json')))
     except Exception:
         YSRES={}
     kof=json.load(open(KOF)) if os.path.exists(KOF) else []
@@ -336,12 +352,12 @@ def main():
     # carrier for a fixture the Arabic sources leave blank, and it names them in Latin. A fixture is matched on the
     # two Latin club names (from its own ysscores page slug) and on the listing's time, which is US Pacific.
     try:
-        _los=json.load(open('/tmp/feed/liveonsat_segments.json'))
+        _los=json.load(open(_input('liveonsat_segments.json')))
     except Exception:
         _los={}
     los_segments=_los.get('segments') or []
     try:
-        _LATIN=json.load(open('/downloads/pipeline/feed/latin_names.json'))
+        _LATIN=json.load(open(_input('latin_names.json')))
     except Exception:
         _LATIN={}
     los_read=_los.get('read_at')
@@ -772,7 +788,7 @@ def main():
         #   read_attempted_at on the row      -> attempted_no_pair_stamp
         #   nothing anywhere                  -> no_read_time_anywhere
         try:
-            st=json.load(open('/downloads/pipeline/feed/channel_reads.json'))
+            st=json.load(open(STATE))
         except Exception:
             st={}
         read_with_channel={k for k,v in st.items() if isinstance(v,dict) and (v.get('channels') or [])}
@@ -1166,13 +1182,13 @@ def main():
             'policy_hours':'4 inside 48 h · 1.5 inside 12 h · 1 inside 3 h · 24 beyond 48 h'}
     _ys_read=max([v.get('read_at_utc','') for v in st.values()] or [''])
     _tr={}
-    try: _tr=json.load(open('/downloads/pipeline/feed/transponder_reads.json'))
+    try: _tr=json.load(open(_input('transponder_reads.json')))
     except Exception: pass
     _kof_read=_tr.get('read_at') or os.environ.get('KOF_READ_AT') or ''
     _mch=MC.replace('match_center','match_channels')
     try: _mch_gen=json.load(open(_mch)).get('updated_at') or ''
     except Exception: _mch_gen=''
-    try: _los_read=json.load(open('/tmp/feed/liveonsat_segments.json')).get('read_at') or ''
+    try: _los_read=json.load(open(_input('liveonsat_segments.json'))).get('read_at') or ''
     except Exception: _los_read=''
     _srcs=[{'url':'https://live-feed.net/tv-guide','read_at_utc':lf_read,
             'what':'TV guide: match day cards with channel, commentator, satellite, frequency, polarity, symbol rate'},

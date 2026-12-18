@@ -47,6 +47,10 @@ jobs:
         scripts/check_served.py
         scripts/publish_integrity.py --no-write
         scripts/check_served_matches_committed.py
+        # 2026-12-18 (parent 10:11 Cairo): the served centre carried 17.1 min while raw/main had moved on, and
+        # mc_fetch_last_ok_at said the fetch was fine - it records a request that answered, not content that
+        # moved. This reads the stamp on the body being served against the stamp on the committed file.
+        scripts/check_served_centre_is_not_older_than_the_repo.py
         # 2026-12-17 (parent): these three named the worker and ran on every push, which is the lane that spends
         # the budget it protects. They moved here, and each declares its cost in tests/test_worker_request_budget.py.
         scripts/guard_read_at.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet

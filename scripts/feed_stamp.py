@@ -136,6 +136,34 @@ def _git(directory, *args):
     return raw.decode("utf-8", "replace").strip()
 
 
+def code_sha_and_state(directory=None):
+    """The commit whose code is writing this file, and what that commit is worth to a reader.
+
+    Owner 2026-12-18 (parent 05:07 Cairo): four cases, and they are four different facts. The 04:07 change folded the
+    first two together and named no commit in either, which turned every lane that writes into a temporary test
+    repository red (6 failures in tests.test_feed_stamp, and every lane that runs Unit tests with it):
+      - no git at all: there is no commit, so the field is absent. `(None, None)`.
+      - a git repository with no remote: HEAD is the commit that wrote the file and it is real, it is just not
+        published anywhere. `(HEAD, 'unpublished_local')`.
+      - a git repository with a remote and HEAD on one of its branches: `(HEAD, 'on_a_remote_branch')`.
+      - a git repository with a remote but HEAD on none of them: the lane commits on the runner to rebuild and that
+        commit dies with the runner, so a reader could never look it up. `(None, 'unpublished_local')` - the case the
+        04:07 change was written for, kept.
+    """
+    directory = directory or os.path.dirname(os.path.abspath(__file__))
+    sha = _git(directory, "rev-parse", "HEAD")
+    if not sha or len(sha) != 40:
+        return None, None
+    refs = (_git(directory, "for-each-ref", "--format=%(refname)", "refs/remotes") or "").split()
+    if not refs:
+        return sha, 'unpublished_local'
+    for ref in refs:
+        if _git(directory, "merge-base", "--is-ancestor", sha, ref) is not None or \
+                _rev_ok(directory, sha, ref):
+            return sha, 'on_a_remote_branch'
+    return None, 'unpublished_local'
+
+
 def code_sha(directory=None):
     """The commit whose code is writing this file, or None when that commit is not in the repository.
 
@@ -445,15 +473,12 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
         raise ValueError(_refusal)
     stamp_fields = tuple(fields or STAMP_FIELDS)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-    sha = code_sha(os.path.dirname(os.path.abspath(path)))
-    if sha:
+    sha, sha_state = code_sha_and_state(os.path.dirname(os.path.abspath(path)))
+    if sha_state is not None:
+        # Owner 2026-12-18 (parent 05:07): the state and the sha are one fact, so they are written together - and
+        # when there is no git at all there is no sha to describe, so the field is absent rather than null.
         doc["built_from_sha"] = sha
-        doc["built_from_sha_state"] = 'on_a_remote_branch'
-    else:
-        # Owner 2026-12-18 (parent 04:07): a build whose commit is not in the repository says so, instead of naming
-        # a local commit that dies with the runner.
-        doc["built_from_sha"] = None
-        doc["built_from_sha_state"] = 'unpublished_local'
+        doc["built_from_sha_state"] = sha_state
     named = reapply_team_names(doc)
     if named is not None:
         # printed on every channels write, zero included: the first time a lane writes over a decided name has to

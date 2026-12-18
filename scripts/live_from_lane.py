@@ -2391,12 +2391,21 @@ def main():
                 print('paused: the stamp is out of date and this root has no copy of match_live.json - not writing the '
                       'repo file from here')
                 _restamped = False
-            if _added or _dropped or _reshaped or _restamped:
+            # 2026-12-18 (parent 09:27 EET): a paused cycle used to write only when a row was added, dropped,
+            # reshaped or a stamp moved - so on a quiet morning with nothing near kickoff the file was never written
+            # at all, and the served `match_live.json` read 23:01:16Z at 07:27Z while this lane had run every five
+            # minutes and succeeded. The file the app shows as live looked dead. A paused cycle now always writes
+            # the read clock (`read_at`), so `last_read_at` moves and a reader can tell "looked, nothing changed"
+            # from "nobody looked", and it carries the commentator names from `pipeline/commentator_fill.json` the
+            # same way the live path does. The marker still only moves when the rows move.
+            _names_paused = apply_the_commentator_names_the_fill_file_carries(_live, a.root)
+            if _added or _dropped or _reshaped or _restamped or _owns_file:
                 if _added or _dropped:
                     finish_rows(_live, a.root)
                 _live['updated_at'] = _now
-                chp, stp = save_feed(_p, _live, content=lane_guard.strip_reads)
-                print('paused: match_live preseeded | reshaped %d | changed %s | marker %s' % (_reshaped, chp, stp))
+                chp, stp = save_feed(_p, _live, content=lane_guard.strip_reads, read_at=_now)
+                print('paused: match_live preseeded | reshaped %d | names %d | changed %s | marker %s'
+                      % (_reshaped, _names_paused, chp, stp))
         except Exception as e:
             print('paused: preseed skipped:', e)
         return RC_PAUSED

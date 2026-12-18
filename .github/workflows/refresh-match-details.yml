@@ -336,6 +336,8 @@ jobs:
           # historically. 47 of the 68 matches in the next three days had no entry, so they read not_indexed: a
           # screen that says that for two thirds of today is the same as no lineup screen.
           python3 scripts/index_lineups_window.py --write
+          # Satellite verification is published only by match-channels-file.
+          git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           # 2026-12-07 (parent): four runs in a row lost the push race between 08:18Z and 12:35Z. This lane had no
@@ -390,6 +392,8 @@ jobs:
             # match_details_orphan/, which are not in its commit).
             python3 scripts/restore_the_urls_the_ban_cut.py --write \
               --only 'match_details/*.json' --only match_h2h.json --only lineups_index.json
+            # Satellite verification is published only by match-channels-file.
+            git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # Owner 2026-12-09 (parent): data/fotmob_id_fixes.json was written by the resolver every cycle and never
@@ -419,8 +423,6 @@ jobs:
             elif git ls-files --error-unmatch pipeline/rekey_details_log.json >/dev/null 2>&1; then
               git rm -q --cached pipeline/rekey_details_log.json
             fi
-            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
-            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # the blocks this cycle could not read are a record, and a record that stays in the runner says nothing.
             # Staged when the cycle wrote one; the removal is staged too, because a record left on main by an old run
             # reads as a failure that is still happening. Neither branch runs on a cycle that never had one.
@@ -451,6 +453,9 @@ jobs:
             # that archived a duplicate failed with `match_details_orphan/... was written by this run and is not in
             # the commit (untracked)` and the details lane has not published since 00:55Z. The archive is allowed by
             # glob here, with that reason; nothing else is.
+            # Keep other lanes' refusal records at HEAD; new records are runner-local.
+            git restore --source=HEAD --staged --worktree -- health/refused
+            git clean -fd -- health/refused
             python3 scripts/assert_nothing_written_is_left_unstaged.py --allow 'match_details_orphan/*'
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"

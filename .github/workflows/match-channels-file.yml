@@ -162,7 +162,7 @@ jobs:
           # called it. The fetch goes first so the layer is this run's read, and the apply goes after
           # refresh_channels because goal.com/ar wins: the layer only fills what that lane left empty.
           python3 scripts/lane_run_step.py --step channel_listing_fetch -- python3 scripts/channel_listing_layer.py --fetch
-          MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/lane_run_step.py --step refresh_channels -- python3 scripts/refresh_channels.py
+          PUBLISH_MATCH_SATELLITE=1 MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/lane_run_step.py --step refresh_channels -- python3 scripts/refresh_channels.py
           # Owner 2026-12-12 (parent): a channel the guide lists and the registry does not carry is registered
           # as `discovered` before the apply, so the pair it writes has an id and a platform that says `unknown`
           # instead of a null the build guard refuses. Idempotent: a second run adds nothing.

@@ -11,12 +11,14 @@
     "match_center.json": "the centre lane rebuilds the whole file. The commentator lane merged commentator_ar into it and the kickoff-reread lane moved a corrected key in it; both now record their change in their own file and the centre applies it (2026-12-18).",
     "match_stats.json": "the stats lane rebuilds the whole file. The kickoff-reread lane moved a corrected key in it; it now records the move under `stats_moves` and this lane replays it in build_match_stats.py.",
     "match_live.json": "the live lane rebuilds the file every cycle from live_ticks.json. The commentator lane used to merge commentator_ar into it and commit a copy it never rebuilt, which froze the file at 23:01:16Z for ten hours; it now writes pipeline/commentator_fill.json and the live lane applies the name in live_from_lane.py before its write (2026-12-18).",
-    "match_satellite_verified.json": "match-channels-file runs derive_match_satellite.py, which builds it. refresh-stats staged a copy it never built, so a commit made on a base older than the channels lane's publish carried a stale version and run 50242458086 (07:17:47Z) died rebasing with CONFLICT in this file; match_channels.json stood at 01:30:35Z. refresh-stats now leaves it to the restore-from-HEAD step (2026-12-18)."
+    "match_satellite_verified.json": "Only match-channels-file publishes the satellite derive. The shell-aware inventory found 12 other staging paths, including the lineups shell script; they now restore the satellite file and skip its derivation in make_state."
   },
   "unowned_debt": {
     "state.json": "eleven lanes stage it and every one of them runs make_state.py; nobody has been named the owner yet. A rebuild of state.json on a stale base is a rebase conflict on every cycle that meets another lane.",
     "lineups_index.json": "three lanes stage it (fetch-espn-summary, lineups-index-guard, refresh-match-details) and the builder has not been named.",
     "data/scope_dropped_channels.json": "kickoff-reread and refresh-channels both stage it.",
-    "ys_match_page.json": "link-ys-pages and read-ys-match-pages both stage it."
+    "ys_match_page.json": "link-ys-pages and read-ys-match-pages both stage it.",
+    "ys_365_crosswalk.json": "Shell-aware scan found live-lane-mirror and refresh-crosswalk staging this path; ownership cleanup is separate from satellite verification.",
+    "pipeline/commentator_fill.json": "Shell-aware scan found refresh-centre and refresh-commentators staging this path; ownership cleanup is separate from satellite verification."
   }
 }

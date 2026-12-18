@@ -143,6 +143,8 @@ jobs:
           # builder called here is the writer that froze it: this step was the only caller in the repo, it last ran
           # at 2026-12-07T23:42:59Z, and the file was served for 63.5 h afterwards. One writer, one group: this lane
           # keeps match_channels.json, refresh-favorites.yml keeps favorites_fixtures.json.
+          # Satellite verification is published only by match-channels-file.
+          git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           # Owner 2026-12-09 (parent): the comparison that decides "did this file change?" was made per commit, so a
@@ -165,7 +167,6 @@ jobs:
           git add channel_ys_layer.json data/scope_dropped_channels.json \
                   pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \
                   2>/dev/null || git add channel_ys_layer.json data/scope_dropped_channels.json
-          # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
           # 2026-12-18 (parent 07:09 EET): `state.json` is written by every lane that runs make_state.py, and
           # `health/write_attempts/*` by whichever lane ran last, so a rebase onto the moving main conflicts in
           # them instead of publishing (the centre lane lost five attempts to exactly this and stayed
@@ -174,7 +175,6 @@ jobs:
           if ! git restore --source=HEAD --staged --worktree -- state.json health/write_attempts; then
             echo "::warning::could not put back the shared files this lane does not publish - the commit may carry another lane's copy"
           fi
-          if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
           # lane stages a list rather than everything, and the list is how data/team_results_365.json

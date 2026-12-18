@@ -147,11 +147,11 @@ jobs:
             python3 -c 'import sys; old, new = sys.argv[1], sys.argv[2]; print("row delta: %+d" % (int(new) - int(old)) if old.isdigit() and new.isdigit() else "row delta: unknown (no previous build on main)")' "$OLD_ROWS" "$ROWS"
             # 2026-12-06 (owner): the manifest travels with the data. A kickoff_map push without a rebuilt
             # state.json leaves the manifest behind the file and fails the next lane's post-push verify.
+            # Satellite verification is published only by match-channels-file.
+            git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add kickoff_map.json kickoff_map.sha256 pipeline state.json
-            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
-            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then
               echo "nothing staged; not committing"
               exit 0

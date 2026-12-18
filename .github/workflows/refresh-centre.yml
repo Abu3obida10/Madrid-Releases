@@ -476,6 +476,8 @@ jobs:
             # 2026-12-08 (parent): sources.json, the one file the sources screen reads. A failure here never stops the
             # centre: the previous sources.json stands and the line below says so.
             python3 scripts/build_sources.py
+            # Satellite verification is published only by match-channels-file.
+            git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # the root files are few and named on purpose; everything under health/ and data/ is added whole.
@@ -544,7 +546,6 @@ jobs:
             # match_satellite_verified.json into the checkout, and says so in the log ("CROSS-LANE REPUBLISH").
             # Nothing staged it, so `push.sh` refused every attempt on a dirty tree and the centre did not publish
             # from 23:26:37Z: that file was the only dirty path, and the lane regenerates it on every build.
-            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if [ -e pipeline/ys_past_layer.json ]; then git add pipeline/ys_past_layer.json; fi
             # 2026-12-15 (parent 15:14 Cairo): the content guard refused the push with
             # `this commit removes 142 key(s) that origin/main carries, in 6 file(s)`, and all six belong to other

@@ -168,6 +168,8 @@ jobs:
         # already did: `git diff --cached --quiet` prints "no change" and exits 0.
         if: always()
         run: |
+          # Satellite verification is published only by match-channels-file.
+          git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
@@ -215,6 +217,8 @@ jobs:
                 if [ "${rc:-0}" -eq 3 ]; then LANE_RC=3; elif [ "${rc:-0}" -ne 0 ] && [ "${rc:-0}" -ne 2 ]; then exit "$rc"; fi
               fi
             fi
+            # Satellite verification is published only by match-channels-file.
+            git restore --source=HEAD --staged --worktree -- match_satellite_verified.json
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # named files, never -A: this lane publishes these three and must not sweep up another lane's work
@@ -229,8 +233,6 @@ jobs:
             # the crosswalk this lane now carries forward: staged here or the build above is thrown away
             if [ -e ys_365_crosswalk.json ]; then git add ys_365_crosswalk.json; fi
             git add scripts/
-            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
-            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             # 2026-12-15 (parent 15:42 Cairo): state.json and match_satellite_verified.json are staged only so
             # push.sh does not refuse an uncommitted tree. Neither is this lane's: make_state.py writes state.json in

@@ -52,17 +52,24 @@ def drop_rows_that_never_started(live, now_utc, window_min):
         status = str((r or {}).get('status') or '').strip().lower()
         if age is not None and age > window_min and status in ('scheduled', 'delayed', 'not_started', ''):
             dropped.append({'match_key': (r or {}).get('match_key'), 'status': status, 'age_min': round(age, 1),
+                            'dropped_at': now_utc,
                             'why': 'its kickoff passed more than %s minute(s) ago and the row still says it has not '
                                    'started' % window_min})
             continue
         kept.append(r)
     if dropped:
         live['rows'] = kept
-        live['rows_dropped_never_started'] = len(dropped)
-        live['rows_dropped_never_started_keys'] = dropped[-50:]
-    else:
-        live.pop('rows_dropped_never_started', None)
-        live.pop('rows_dropped_never_started_keys', None)
+    # Owner 2026-12-18 (parent 10:40 EET): the record is a LEDGER, not a per-cycle counter. A key that appears only in
+    # the cycle that dropped it is gone by the time anyone asks why a row disappeared - and a count that returns to
+    # zero when nothing was dropped reads as "no row was ever removed". So the last 50 drops are carried forward,
+    # each with the age, the reason and when it was dropped, and the number beside them is the size of that ledger.
+    ledger = [e for e in (live.get('rows_dropped_never_started_keys') or []) if isinstance(e, dict)]
+    seen = {e.get('match_key') for e in dropped}
+    ledger = [e for e in ledger if e.get('match_key') not in seen] + dropped
+    if ledger:
+        live['rows_dropped_never_started_keys'] = ledger[-50:]
+        live['rows_dropped_never_started'] = len(live['rows_dropped_never_started_keys'])
+    live['rows_dropped_never_started_this_cycle'] = len(dropped)
     return dropped
 
 

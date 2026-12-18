@@ -35,6 +35,7 @@ import feed_stamp
 import ar_text as ar  # the one Arabic fold: a comparison key and nothing else
 import competition_display  # one name per competition, one owner for the rule
 import declared_drops  # a shrink is allowed only where the manifest names every leaf it removes
+from standings_corrections import renamed_rows, verified_corrections
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for every lane
 import os
 import re
@@ -3847,8 +3848,29 @@ def write(path, doc, guard=True):
             print('REFUSING to write %s: %s' % (os.path.basename(path), _drops['reason']))
             record_refusal(path, doc, before, after, drops=_drops)
             return False
+        accounted = []
         if os.path.basename(path) == 'competition_standings.json':
+            # Parent 2026-12-18 (11:00 EET): a renamed team and a resolved diagnostic are not losses, and both are
+            # declared from the source read itself rather than written by hand. A declaration only counts for a leaf
+            # the guard actually named, and it is printed with the value it moved from and the instant it was read.
+            generated = renamed_rows(on_disk_raw, doc) + verified_corrections(on_disk_raw, doc)
+            wanted = [leaf['path'] for rec in generated if rec['kind'] == 'renamed' for leaf in rec['leaves']]
+            wanted += [rec['path'] for rec in generated if rec['kind'] == 'corrected']
+            accounted = [leaf for leaf in wanted if leaf in _drops['undeclared']]
+            for rec in generated:
+                print('declared: ' + json.dumps(rec, ensure_ascii=False, sort_keys=True))
+                if rec.get('unaccounted'):
+                    print('renamed but not fully accounted: %s %s -> %s id=%s, %d leaf/leaves: %s'
+                          % (rec.get('competition'), rec.get('old_name'), rec.get('new_name'),
+                             rec.get('source_competitor_id'), len(rec['unaccounted']),
+                             '; '.join('%s %s -> %s' % (leaf['path'].rsplit('/', 1)[-1],
+                                                        json.dumps(leaf['old_value'], ensure_ascii=False)[:40],
+                                                        json.dumps(leaf['new_value'], ensure_ascii=False)[:40])
+                                       for leaf in rec['unaccounted'][:5])))
+            keep = set(accounted)
+            _drops['undeclared'] = [leaf for leaf in _drops['undeclared'] if leaf not in keep]
             form_before, form_after, missing_forms = standings_form_losses(on_disk, doc, _drops['entries'])
+            missing_forms = [leaf for leaf in missing_forms if leaf not in keep]
             print('standings rows with form: %d -> %d; undeclared vanished form leaves: %d' %
                   (form_before, form_after, len(missing_forms)))
             propose_standings_removals(path, on_disk_raw, set(_drops['undeclared']) | set(missing_forms))
@@ -3895,7 +3917,8 @@ def write(path, doc, guard=True):
             if (data_after < data_before
                     and data_after + churn_leaves_allowed + churn_records_retired + conflicts_retired
                     + identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
-                    + _drops['declared_leaves'] < data_before):
+                    + _drops['declared_leaves']
+                    + (len(accounted) if not _drops['undeclared'] else 0) < data_before):
                 print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn, '
                       '%d by a retired churn record, %d by a retired conflict record'
                       % (data_before, data_after, churn_leaves_allowed, churn_records_retired,

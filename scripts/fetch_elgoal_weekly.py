@@ -72,6 +72,15 @@ def say_why_it_parsed_to_nothing(html, page_path=None):
                         resp.get('content_type') or 'not fetched',
                         raw_len, len(html or '')))
     sys.stderr.write('elgoal: block_markers=%s\n' % (', '.join(hit) if hit else 'none'))
+    # 2026-12-18 (parent 09:36 EET): a 20 byte answer from the runner against 227,854 bytes from a laptop is an
+    # environment fault, and the facts that tell them apart are the ones a short body carries: which server, which
+    # edge node, what the body starts with. The rule against logging the body was written to stop a page being
+    # copied into a log, not to stop a fault being diagnosable - so this prints only under a kilobyte, where there
+    # is no page to copy, and never for a body that parsed.
+    if (resp.get('bytes') or 0) < 1024:
+        sys.stderr.write('elgoal: short_body server=%s cf_ray=%s head=%r\n'
+                         % (resp.get('server') or 'none', resp.get('cf_ray') or 'none',
+                            (resp.get('head') or '')[:60]))
     sys.stderr.write('elgoal: recorded, not worked around - nothing here tries to pass a challenge\n')
 
 
@@ -87,10 +96,21 @@ def get(url, timeout=45):
         # and it must say it in facts, not by pasting the body. Recorded here because this is the only place the
         # response object exists.
         LAST_RESPONSE.clear()
-        LAST_RESPONSE['status'] = getattr(r, 'status', None)
-        LAST_RESPONSE['content_type'] = r.headers.get('Content-Type')
+        # 2026-12-18: `getattr(r, 'status', None)` was None on the runner's answer and the report said "not fetched"
+        # for a response that came back - the facts were lost exactly when they were needed. getcode() is the same
+        # number on every response object urllib returns.
+        LAST_RESPONSE['status'] = getattr(r, 'status', None) or (r.getcode() if hasattr(r, 'getcode') else None)
+        # a response object that carries no headers still has to be readable here - a test's stand-in and a
+        # hand-rolled transport both reach this line, and a guard that crashes on its own input reports nothing.
+        _h = getattr(r, 'headers', None) or {}
+        LAST_RESPONSE['content_type'] = _h.get('Content-Type')
+        LAST_RESPONSE['server'] = _h.get('Server')
+        LAST_RESPONSE['cf_ray'] = _h.get('CF-RAY')
         raw = r.read()
         LAST_RESPONSE['bytes'] = len(raw)
+        if len(raw) < 1024:
+            # a short body is not a page, so quoting its first line copies nothing a reader would miss
+            LAST_RESPONSE['head'] = raw.decode('utf-8', 'replace').replace('\n', ' ').replace('\r', ' ').strip()
     return raw.decode('utf-8', 'replace')
 
 

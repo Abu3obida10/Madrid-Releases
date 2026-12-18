@@ -66,6 +66,84 @@ class AFetchThatDoesNotHappen(unittest.TestCase):
                     self.assertEqual(1, F.main([]))
 
 
+class AShortBodySaysWhatItIs(unittest.TestCase):
+    """2026-12-18 (parent 09:36 EET): the runner got a 20 byte answer from elgoal at 00:19:57Z while the same code
+    read 227,854 bytes and 56 rows from a laptop at 07:34Z. The report said `http_status=not fetched` and nothing
+    else, so the one question worth asking - which server answered, from which edge, with what - had no answer.
+
+    The rule against logging the body was written to stop a page being copied into a log. Under a kilobyte there is
+    no page, and the facts that separate a block from a proxy from a truncated response are the ones it carries.
+    """
+
+    def test_a_short_body_records_its_headers_and_its_first_line(self):
+        class Resp:
+            status = 200
+            headers = {'Content-Type': 'text/plain', 'Server': 'cloudflare', 'CF-RAY': '8b1c2d3e4f5a6b7c-CAI'}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def getcode(self):
+                return 200
+
+            def read(self):
+                return b'Too Many Requests\r\n'
+
+        with mock.patch.object(F.urllib.request, 'urlopen', lambda req, timeout=None: Resp()):
+            html = F.get(F.SOURCE_URL)
+        self.assertEqual(html, 'Too Many Requests\r\n')
+        self.assertEqual(F.LAST_RESPONSE['server'], 'cloudflare')
+        self.assertEqual(F.LAST_RESPONSE['cf_ray'], '8b1c2d3e4f5a6b7c-CAI')
+        self.assertEqual(F.LAST_RESPONSE['bytes'], 19)
+        self.assertIn('Too Many Requests', F.LAST_RESPONSE['head'])
+
+    def test_the_report_prints_them(self):
+        import contextlib
+        import io as _io
+        F.LAST_RESPONSE.clear()
+        F.LAST_RESPONSE.update({'status': 200, 'content_type': 'text/plain', 'bytes': 19,
+                                'server': 'cloudflare', 'cf_ray': 'abc-CAI', 'head': 'Too Many Requests'})
+        err = _io.StringIO()
+        with contextlib.redirect_stderr(err):
+            F.say_why_it_parsed_to_nothing('Too Many Requests\r\n')
+        out = err.getvalue()
+        self.assertIn('short_body', out)
+        self.assertIn('server=cloudflare', out)
+        self.assertIn('cf_ray=abc-CAI', out)
+        self.assertIn('Too Many Requests', out)
+
+    def test_a_full_page_keeps_its_body_out_of_the_report(self):
+        import contextlib
+        import io as _io
+        F.LAST_RESPONSE.clear()
+        F.LAST_RESPONSE.update({'status': 200, 'content_type': 'text/html', 'bytes': 227854,
+                                'server': 'nginx', 'cf_ray': None, 'head': '<!doctype html>'})
+        err = _io.StringIO()
+        with contextlib.redirect_stderr(err):
+            F.say_why_it_parsed_to_nothing('<html>' + 'x' * 5000)
+        self.assertNotIn('short_body', err.getvalue(), 'a body that could be a page is not quoted')
+
+    def test_a_response_without_headers_is_still_readable(self):
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def getcode(self):
+                return 200
+
+            def read(self):
+                return b'ok'
+
+        with mock.patch.object(F.urllib.request, 'urlopen', lambda req, timeout=None: Resp()):
+            self.assertEqual('ok', F.get(F.SOURCE_URL))
+
+
 if __name__ == '__main__':
     unittest.main()
 

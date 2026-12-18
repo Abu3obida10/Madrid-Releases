@@ -35,3 +35,19 @@ class StandingsKeepsFormWhenTheReadOmitsIt(unittest.TestCase):
         self.assertEqual((1, 1, 2), (before, after, len(lost)))
         declared = [{'path': path} for path in lost]
         self.assertEqual((1, 1, []), B.standings_form_losses(old, new, declared))
+
+    def test_source_competitor_id_survives_a_display_name_change(self):
+        published = doc([{'name_ar': 'Old spelling', 'source_competitor_id': '6075',
+                          'form': ['W', 'D'], 'form_source': '365scores', 'read_at': OLD_AT}])
+        candidate = doc([{'name_ar': 'New spelling', 'source_competitor_id': '6075', 'read_at': NEW_AT}])
+        self.assertEqual(1, B.hold_shorter_forms(candidate, published))
+        self.assertEqual(['W', 'D'], table_row(candidate)['form'])
+        self.assertEqual((1, 1, []), B.standings_form_losses(published, candidate, []))
+        verdict = B.declared_drops.check('competition_standings.json', published, candidate, {'entries': []})
+        self.assertFalse(any('/form/' in p for p in verdict['undeclared']))
+
+    def test_same_spelling_but_different_source_competitor_is_not_the_same_row(self):
+        published = doc([{'name_ar': TEAM, 'source_competitor_id': '6075', 'form': ['W']}])
+        candidate = doc([{'name_ar': TEAM, 'source_competitor_id': '10778'}])
+        self.assertEqual(0, B.hold_shorter_forms(candidate, published))
+        self.assertEqual(1, len(B.standings_form_losses(published, candidate, [])[2]))

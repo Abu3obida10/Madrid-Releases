@@ -102,10 +102,10 @@ def load_manifest(out_path):
 IDENTITY = ('match_key', 'key', 'id', 'channel_id', 'channel', 'competition_ar', 'name_ar', 'player_ar')
 
 
-def _token(element, index):
+def _token(element, index, preferred=()):
     """How a row is named in a path: the id it carries, or its position when it carries none."""
     if isinstance(element, dict):
-        for field in IDENTITY:
+        for field in preferred + IDENTITY:
             v = element.get(field)
             if isinstance(v, (str, int)) and str(v).strip():
                 return '%s=%s' % (field, v)
@@ -116,7 +116,7 @@ def _is_token(segment):
     return segment.startswith('#') or ('=' in segment and not segment.endswith('.json'))
 
 
-def leaves(doc):
+def leaves(doc, *, standings_ids=False):
     """Every non-null leaf of a document as {identity path: value}.
 
     A path reads like the place a reader would point at, with the row named by its id rather than its position:
@@ -133,7 +133,10 @@ def leaves(doc):
                 walk(v, '%s/%s' % (prefix, k) if prefix else str(k))
         elif isinstance(o, list):
             for i, v in enumerate(o):
-                walk(v, '%s/%s' % (prefix, _token(v, i)) if prefix else _token(v, i))
+                preferred = ('source_competitor_id',) if (standings_ids and prefix.startswith('competitions/')
+                    and '/tables/' in prefix and prefix.endswith('/rows')) else ()
+                tok = _token(v, i, preferred)
+                walk(v, '%s/%s' % (prefix, tok) if prefix else tok)
         elif o is not None:
             out[prefix] = o
 
@@ -170,8 +173,9 @@ def check(out_path, on_disk, doc, manifest=None):
     refusal can print all of it at once.
     """
     manifest = manifest if manifest is not None else load_manifest(out_path)
-    before = leaves(on_disk or {})
-    after = leaves(doc or {})
+    standings_ids = os.path.basename(str(out_path)) == 'competition_standings.json'
+    before = leaves(on_disk or {}, standings_ids=standings_ids)
+    after = leaves(doc or {}, standings_ids=standings_ids)
     approved = rules()
 
     # A leaf is lost when the row that carried it no longer carries that field. The row is named by the id it

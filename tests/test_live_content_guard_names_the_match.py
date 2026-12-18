@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from scripts.guard_content_not_lost import compare
+from scripts.guard_content_not_lost import compare, row_identity
 
 LIVE = 'match_live.json'
 A = '2026-12-18|18:00|ys:101|ys:102'
@@ -29,3 +29,11 @@ class LiveContentGuardNamesTheMatch(unittest.TestCase):
     def test_channel_only_row_is_unnamed(self):
         out = compare(LIVE, document(row(A)), document({'channel_id': 'beinsports1'}))
         self.assertEqual(1, out['unnamed']['count'])
+
+    def test_absolute_and_relative_inputs_keep_the_right_registered_identity(self):
+        for path in ('match_live.json', '/checkout/match_live.json'):
+            self.assertEqual('match_key=' + A, row_identity(row(A), 0, path))
+        satellite = {'channel': 'TEST', 'satellite': 'Badr 8', 'position': '26.0E', 'frequency_mhz': 11786.0}
+        expected = 'channel=TEST|satellite=Badr 8|position=26.0E|frequency_mhz=11786.0'
+        for path in ('pipeline/kingofsat_channels.json', '/checkout/pipeline/kingofsat_channels.json'):
+            self.assertEqual(expected, row_identity(satellite, 0, path))

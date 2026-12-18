@@ -35,6 +35,7 @@ import feed_stamp
 import ar_text as ar  # the one Arabic fold: a comparison key and nothing else
 import competition_display  # one name per competition, one owner for the rule
 import declared_drops  # a shrink is allowed only where the manifest names every leaf it removes
+from standings_corrections import verified_corrections
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for every lane
 import os
 import re
@@ -3572,12 +3573,12 @@ def _tables_of_record(rec):
     one of them leaves all four and `declared_drops` names each path separately. A hold that only repaired `tables`
     would leave three undeclared paths behind and the file would still be refused.
     """
-    out = []
-    if isinstance(rec, dict):
-        out.append(rec.get('tables') or [])
-        for entry in (rec.get('merged_entries') or {}).values():
-            if isinstance(entry, dict):
-                out.append(entry.get('tables') or [])
+    if not isinstance(rec, dict):
+        return {}
+    out = {None: rec.get('tables') or []}
+    for name, entry in (rec.get('merged_entries') or {}).items():
+        if isinstance(entry, dict):
+            out[name] = entry.get('tables') or []
     return out
 
 
@@ -3605,7 +3606,9 @@ def hold_shorter_forms(doc, on_disk):
         old = old_comps.get(name)
         if not isinstance(rec, dict) or not isinstance(old, dict):
             continue
-        for new_tables, old_tables in zip(_tables_of_record(rec), _tables_of_record(old)):
+        old_by_entry = _tables_of_record(old)
+        for entry, new_tables in _tables_of_record(rec).items():
+            old_tables = old_by_entry.get(entry, [])
             by_name = {t.get('name_ar'): t for t in old_tables if isinstance(t, dict)}
             for table in new_tables:
                 if not isinstance(table, dict):
@@ -3614,10 +3617,21 @@ def hold_shorter_forms(doc, on_disk):
                 if not isinstance(prev_table, dict):
                     continue
                 prev_rows = {r.get('name_ar'): r for r in (prev_table.get('rows') or []) if isinstance(r, dict)}
+                prev_ids = {}
+                for prev in (prev_table.get('rows') or []):
+                    if isinstance(prev, dict) and prev.get('source_competitor_id'):
+                        ident = str(prev['source_competitor_id'])
+                        prev_ids[ident] = prev if ident not in prev_ids else None
                 for row in (table.get('rows') or []):
                     if not isinstance(row, dict):
                         continue
-                    before = prev_rows.get(row.get('name_ar'))
+                    ident = row.get('source_competitor_id')
+                    before = prev_ids.get(str(ident)) if ident else None
+                    if not before and str(ident) not in prev_ids:
+                        candidate = prev_rows.get(row.get('name_ar'))
+                        other = candidate.get('source_competitor_id') if candidate else None
+                        if not ident or not other or str(other) == str(ident):
+                            before = candidate
                     if not isinstance(before, dict):
                         continue
                     now, was = row.get('form'), before.get('form')
@@ -3673,7 +3687,7 @@ def standings_form_losses(on_disk, doc, approved):
     """Count identifiable standings rows with a form and require a declaration for vanished forms."""
     def forms(d):
         paths = {}
-        for path in declared_drops.leaves(d):
+        for path in declared_drops.leaves(d, standings_ids=True):
             if path.startswith('competitions/') and '/tables/' in path and '/rows/' in path and '/form/' in path:
                 owner = path.rsplit('/form/', 1)[0]
                 paths.setdefault(owner, []).append(path)
@@ -3687,7 +3701,7 @@ def standings_form_losses(on_disk, doc, approved):
 
 def propose_standings_removals(path, on_disk, undeclared):
     """Print exact proposed removals for review without creating a manifest or authorizing a removal."""
-    values = declared_drops.leaves(on_disk)
+    values = declared_drops.leaves(on_disk, standings_ids=True)
     for leaf in sorted(set(undeclared)):
         if '/form/' in leaf or leaf.endswith('/form_source'):
             reason = 'not carried by this build; absence does not prove removal from the source'
@@ -3847,7 +3861,16 @@ def write(path, doc, guard=True):
             print('REFUSING to write %s: %s' % (os.path.basename(path), _drops['reason']))
             record_refusal(path, doc, before, after, drops=_drops)
             return False
+        corrected = []
         if os.path.basename(path) == 'competition_standings.json':
+            corrected = verified_corrections(on_disk_raw, doc)
+            # A corrected diagnostic is accounted for only when the same path
+            # is actually absent, and never twice via a drop declaration.
+            corrected = [entry for entry in corrected if entry['path'] in _drops['undeclared']]
+            names = {entry['path'] for entry in corrected}
+            _drops['undeclared'] = [leaf for leaf in _drops['undeclared'] if leaf not in names]
+            for entry in corrected:
+                print('corrected: ' + json.dumps(entry, ensure_ascii=False, sort_keys=True))
             form_before, form_after, missing_forms = standings_form_losses(on_disk, doc, _drops['entries'])
             print('standings rows with form: %d -> %d; undeclared vanished form leaves: %d' %
                   (form_before, form_after, len(missing_forms)))
@@ -3895,7 +3918,8 @@ def write(path, doc, guard=True):
             if (data_after < data_before
                     and data_after + churn_leaves_allowed + churn_records_retired + conflicts_retired
                     + identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
-                    + _drops['declared_leaves'] < data_before):
+                    + _drops['declared_leaves']
+                    + (len(corrected) if not _drops['undeclared'] else 0) < data_before):
                 print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn, '
                       '%d by a retired churn record, %d by a retired conflict record'
                       % (data_before, data_after, churn_leaves_allowed, churn_records_retired,

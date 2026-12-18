@@ -840,6 +840,46 @@ jobs:
           fi
           exit "$code"
 
+      # Owner 2026-12-18 (parent 11:00 EET): the diagnostics screen has been in the launcher since build 516 and the
+      # test that draws it has never been named by a step - the owner asked about that screen four times and never saw
+      # it. A test written and never run is zero. This step draws the screen and runs its actions test in the same
+      # place, and draws the card for a channel name the registry cannot confirm, so both frames come from one run.
+      - name: the diagnostics screen, drawn
+        timeout-minutes: 10
+        id: diagnosticsframes
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*DiagnosticsScreenFrameTest*' \
+            --tests '*DiagnosticsActionsTest*' \
+            --tests '*CardChannelAsListedFrameTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/diagnosticsframes.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/diagnosticsframes.log)
+          {
+            echo "## the diagnostics screen"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "DiagnosticsScreenFrameTest|DiagnosticsActionsTest|CardChannelAsListedFrameTest|HARNESS screenshot|CARD_CHANNEL_AS_LISTED|FAILED|AssertionError|No tests found" /tmp/diagnosticsframes.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::the diagnostics frame step drew no frame - a step that draws nothing must not pass empty"
+            exit 1
+          fi
+          exit "$code"
+
       # Every picture this run has drawn so far, not one family's: the channel health frames, the six
       # accounts, the radio states. `boot-frame` below still carries the whole screenshots folder.
       - name: the frames this run has drawn so far, kept

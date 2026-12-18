@@ -106,32 +106,48 @@ def check(layer_path, limits_path, now=None):
             return False, ('%s: %d live row(s) and no data_as_of - a live window with no read clock is not fresh'
                            % (key, live_rows))
         stamp = root
+        stamp_field = 'data_as_of'
         fallback = ''
     else:
-        stamp = str(doc.get('source_read_at') or doc.get('generated_at') or '')
+        # 2026-12-18 (parent 11:37 Cairo): the message named `source_read_at` whatever the stamp really was - it read
+        # `source_read_at or generated_at`, and printed "its source was last read <generated_at>" with the age of that
+        # other field. A gate that prints a date and an age from two different fields is worse than a red one: it
+        # teaches people to skip red. The field the number came from is carried with it and printed beside it.
+        if str(doc.get('source_read_at') or '').strip():
+            stamp = str(doc['source_read_at'])
+            stamp_field = 'source_read_at'
+        elif str(doc.get('generated_at') or '').strip():
+            stamp = str(doc['generated_at'])
+            stamp_field = 'generated_at'
+        else:
+            stamp = ''
+            stamp_field = 'absent'
     if 'rows_live' not in doc and not stamp.strip() and isinstance(doc.get('competitions'), dict):
         # competition_standings.json: updated_at is a content stamp and does not move when nothing changed, so the
         # read time is the newest per-competition fetched_at (2026-12-08, parent: it sat dead for six hours behind a
         # green gate because the gate judged shape, not age).
         stamp = max((str(v.get('fetched_at') or '') for v in doc['competitions'].values() if isinstance(v, dict)),
                     default='')
+        stamp_field = 'competitions[].fetched_at' if stamp.strip() else stamp_field
     # `updated_at` is the last resort and says so in the message: it moves when the file is written, not when the
     # source was read, so it can make a lane that rebuilds stale data look young. It is never the primary stamp.
     if 'rows_live' not in doc:
         fallback = ''
     if 'rows_live' not in doc and not stamp.strip() and str(doc.get('updated_at') or '').strip():
         stamp = str(doc['updated_at'])
+        stamp_field = 'updated_at'
         fallback = (' [fallback stamp: updated_at, which moves when this file is written, not when its source was '
                     'read - the layer should write source_read_at]')
     try:
         at = dt.datetime.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
     except ValueError:
-        return False, '%s: no readable source_read_at (%r)%s' % (key, stamp, fallback)
+        return False, '%s: no readable stamp (%r from %s)%s' % (key, stamp, stamp_field, fallback)
     age = (now - at).total_seconds() / 3600.0
     if age > limit:
-        return False, ('%s: its source was last read %s, %.1f hours ago, over the %.1f hour limit - the lane is not '
-                       'reading its source%s' % (key, stamp, age, limit, fallback))
-    return True, '%s: source read %s, %.1f hours ago, inside the %.1f hour limit%s' % (key, stamp, age, limit, fallback)
+        return False, ('%s: its %s is %s, %.1f hours ago, over the %.1f hour limit - the lane is not reading its '
+                       'source%s' % (key, stamp_field, stamp, age, limit, fallback))
+    return True, '%s: %s is %s, %.1f hours ago, inside the %.1f hour limit%s' % (key, stamp_field, stamp, age, limit,
+                                                                                    fallback)
 
 
 def stalled_before_write(key, prev_stamp, now=None, limits_path=None):

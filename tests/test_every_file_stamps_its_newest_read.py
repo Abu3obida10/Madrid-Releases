@@ -79,9 +79,18 @@ class MatchChannels(unittest.TestCase):
         self.assertEqual(pub['last_read_at'], OLD_READ)
         self.assertEqual(pub['updated'], NEW_WRITE)
 
-    def test_the_apply_step_passes_the_layer_clock(self):
-        self.assertIn("feed_stamp.stamp_from_rows(pub, fallback=layer.get('last_read_at'))",
-                      source('ys_channel_layer.py'))
+    def test_the_apply_step_does_not_pass_the_layer_clock(self):
+        """2026-12-18 (parent 05:14 EET): the published file's clock is its own rows' newest read, or null.
+
+        This used to require `fallback=layer.get('last_read_at')` - the borrowing that made match_channels.json
+        carry 2026-12-16T19:54:30Z while the newest read stamp in its own rows was 2026-12-16T05:41:57Z, with 802
+        of 1254 rows carrying no read stamp at all (e95c1d697). The behaviour is held by
+        feed_stamp.stamp_from_rows answering null for a document with no stamped rows, and by
+        test_a_stamp_is_never_borrowed_from_another_file holding this same call site from the other side.
+        """
+        text = source('ys_channel_layer.py')
+        self.assertIn('feed_stamp.stamp_from_rows(pub)', text)
+        self.assertNotIn('stamp_from_rows(pub, fallback=', text)
 
 
 class MatchSatelliteVerified(unittest.TestCase):
@@ -92,9 +101,16 @@ class MatchSatelliteVerified(unittest.TestCase):
         feed_stamp.stamp_from_rows(doc, at=NEW_WRITE, fallback=OLD_READ)
         self.assertEqual(doc['last_read_at'], OLD_READ)
 
-    def test_the_builder_stamps_from_its_input(self):
-        self.assertIn("feed_stamp.stamp_from_rows(match_doc, rows_key='matches', fallback=mc.get('last_read_at'))",
-                      source('build_match_sat_verified.py'))
+    def test_the_builder_does_not_stamp_from_its_input(self):
+        """2026-12-18 (parent 05:14 EET): same rule at the second call site that used to borrow.
+
+        match_satellite_verified.json is built from match_channels.json's rows; its read clock is the newest read
+        stamp among its own rows, never `mc.get('last_read_at')`. Held by e95c1d697 and by
+        test_a_stamp_is_never_borrowed_from_another_file.test_the_satellite_verified_file_does_not_borrow_the_channels_clock.
+        """
+        text = source('build_match_sat_verified.py')
+        self.assertIn("feed_stamp.stamp_from_rows(match_doc, rows_key='matches')", text)
+        self.assertNotIn("rows_key='matches', fallback=", text)
 
 
 class MatchScorers(unittest.TestCase):
@@ -135,9 +151,18 @@ class TheGuardReadsTheReadClock(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
     def test_the_manifest_measures_the_read_clock_on_all_three_files(self):
+        """2026-12-18 (parent 05:14 EET): two read clocks and one writer clock, and each is named.
+
+        d27af2cdc moved match_satellite_verified.json onto `generated_at` "until its writer writes the read clock":
+        that file is built from match_channels.json's rows, so before e95c1d697 its `last_read_at` was another
+        file's clock and a guard measuring it measured the borrowing. The two files that read pages keep
+        `last_read_at`; the built file is measured on the stamp its own writer writes.
+        """
         text = source('assert_content_age.py')
-        for name in ('channel_ys_layer.json', 'match_channels.json', 'match_satellite_verified.json'):
+        for name in ('channel_ys_layer.json', 'match_channels.json'):
             self.assertIn("'file': '%s', 'key': 'last_read_at'" % name, text, name)
+        self.assertIn("'file': 'match_satellite_verified.json', 'key': 'generated_at'", text,
+                      'match_satellite_verified.json is measured on the stamp its writer writes')
 
 
 if __name__ == '__main__':

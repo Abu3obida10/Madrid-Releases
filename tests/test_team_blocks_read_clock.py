@@ -125,14 +125,28 @@ class TheReadClockWriter(unittest.TestCase):
 
 
 class TheLineupsGate(unittest.TestCase):
+    """2026-12-18 (parent 05:14 EET): the gate lives in scripts/lanes/refresh_lineups_main.sh now.
+
+    0d5f25b73 moved the lane's body out of the workflow because GitHub stops loading a step at 21,000 characters.
+    The gate itself did not change - `TEAMS_AGE` still reads `last_read_at` before `updated_at`, the budget is still
+    86400, and the read clock is still written inside the branch that rebuilt the pages. These tests follow the
+    text to the file that carries it, and the first one holds the workflow to still running that file, so the gate
+    cannot leave the lane without a red.
+    """
+
     def setUp(self):
-        self.text = text_of(WORKFLOW)
+        self.workflow = text_of(WORKFLOW)
+        self.text = text_of(os.path.join(ROOT, 'scripts', 'lanes', 'refresh_lineups_main.sh'))
 
     def line(self):
         for line in self.text.split('\n'):
             if line.strip().startswith('TEAMS_AGE='):
                 return line
-        self.fail('refresh-lineups.yml carries no TEAMS_AGE line')
+        self.fail('scripts/lanes/refresh_lineups_main.sh carries no TEAMS_AGE line')
+
+    def test_the_lane_runs_the_script_that_carries_the_gate(self):
+        self.assertIn('bash scripts/lanes/refresh_lineups_main.sh', self.workflow,
+                      'the workflow stopped running the script that carries the teams age gate')
 
     def test_the_age_it_measures_is_the_last_read_not_the_last_change(self):
         line = self.line()
@@ -145,7 +159,7 @@ class TheLineupsGate(unittest.TestCase):
         self.assertIn('python3 scripts/write_read_clock.py team_blocks_index.json', self.text)
         rebuild = self.text.index('--teams-only --write')
         write = self.text.index('scripts/write_read_clock.py team_blocks_index.json')
-        closing = self.text.index('\n          fi\n', write)
+        closing = self.text.index('\nfi\n', write)
         self.assertTrue(rebuild < write < closing,
                         'the clock is written in the branch that rebuilt the pages, and nowhere else')
 

@@ -585,6 +585,11 @@ jobs:
             # merge would leave the tree dirty, push.sh refuses a dirty tree, and the run would fail with the merge
             # written and unpublished. A file this step writes is named here.
             if [ -e pipeline/commentator_fill.json ]; then git add pipeline/commentator_fill.json; fi
+            # 2026-12-18 (parent 18:28 EET): the merge above marks each consumed fill in place. Nothing staged
+            # `pipeline/commentator_fills`, so the tree was dirty at push time and push.sh refused all four
+            # attempts with `uncommitted: pipeline/commentator_fills/cmt-fill-...json` - the centre stayed at
+            # 15:54:33Z with five fixtures in play. The inbox is this lane's to publish: it is the consumer.
+            if [ -d pipeline/commentator_fills ]; then git add -A -- pipeline/commentator_fills; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             # 2026-12-17 (parent 22:46 Cairo): no `removed:` line is generated for data/quarantine.json here. A
             # generated line silences the guard instead of fixing the removal - and the guard was refusing on its

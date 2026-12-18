@@ -17,6 +17,7 @@ Oldest first. Two fills for one fixture in one batch must land in the order they
 being applied last.
 """
 import argparse
+import datetime as dt
 import json
 import os
 import shutil
@@ -39,7 +40,13 @@ def main(argv=None):
     ap.add_argument('--into', default=os.path.join('pipeline', 'commentator_fill.json'))
     ap.add_argument('--done', default=None, help='where a consumed fill is moved; defaults to <inbox>/merged')
     a = ap.parse_args(argv)
-    done = a.done or os.path.join(a.inbox, 'merged')
+    # 2026-12-18 (parent 18:28 EET): a consumed fill was MOVED to `<inbox>/merged`, which in git is a deletion plus
+    # an untracked addition - so the centre lane's tree was dirty at push time and push.sh refused every attempt with
+    # `refusing to push: uncommitted: pipeline/commentator_fills/cmt-fill-...json`, four attempts, and the centre
+    # stayed at 15:54:33Z while five fixtures were in play. The inbox is tracked and this lane is the one that
+    # consumes it, so the fill is now marked in place: `consumed_at` + `merged_into`, staged by this lane. Nothing
+    # leaves the tree, so nothing has to be declared, and a fill cannot be merged twice because the mark is read.
+    done = a.done
     try:
         names = sorted(n for n in os.listdir(a.inbox) if n.endswith('.json'))
     except OSError:
@@ -48,13 +55,20 @@ def main(argv=None):
     if not names:
         print('commentator fills: inbox %s is empty, nothing to merge (0 fills)' % a.inbox)
         return 0
-    loaded = []
+    loaded, consumed = [], []
     for n in names:
         try:
             with open(os.path.join(a.inbox, n), encoding='utf-8') as fh:
-                loaded.append((fill_read_at(json.load(fh)), n))
+                doc = json.load(fh)
         except (OSError, ValueError) as e:
             print('::warning::commentator fills: %s could not be read (%s) - left in the inbox' % (n, e))
+            continue
+        if isinstance(doc, dict) and doc.get('consumed_at'):
+            consumed.append(n)
+            continue
+        loaded.append((fill_read_at(doc), n))
+    if consumed:
+        print('commentator fills: %d fill(s) already consumed, not merged again' % len(consumed))
     loaded.sort()
     try:
         with open(a.into, encoding='utf-8') as fh:
@@ -71,8 +85,14 @@ def main(argv=None):
         except (OSError, ValueError):
             continue
         current, counts = one.merge(current, incoming)
-        os.makedirs(done, exist_ok=True)
-        shutil.move(os.path.join(a.inbox, n), os.path.join(done, n))
+        incoming['consumed_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        incoming['merged_into'] = a.into
+        if done:
+            os.makedirs(done, exist_ok=True)
+            with open(os.path.join(done, n), 'w', encoding='utf-8') as fh:
+                json.dump(incoming, fh, ensure_ascii=False, indent=1)
+        with open(os.path.join(a.inbox, n), 'w', encoding='utf-8') as fh:
+            json.dump(incoming, fh, ensure_ascii=False, indent=1)
         merged += 1
         print('merged %s (read_at %s): added %d updated %d kept %d | rows %d named %d'
               % (n, stamp, counts['added'], counts['updated'], counts['kept'], counts['rows'], counts['named']))

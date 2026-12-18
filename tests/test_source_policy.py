@@ -166,10 +166,17 @@ class TheShippedPolicyHasNoBannedHost(unittest.TestCase):
         row = doc['matches'][0]
         self.assertEqual(out['unrestorable'], 1, 'the row was not counted as unrestorable')
         self.assertEqual(out['restored'], 0, 'a URL was built out of a placeholder')
-        self.assertEqual(row['source_url'], pg.NOT_PERMITTED_SOURCE,
-                         'the placeholder was replaced by a URL invented from a placeholder')
-        self.assertEqual(row.get('value_source_banned_host'), 'www.fotmob.com',
-                         'the evidence was deleted from a row it could not restore')
+        # 2026-12-18 (parent 09:42 EET): this asserted the placeholder stays on the row as evidence. The rule was
+        # reversed on 2026-12-15 11:40 (parent, in `restore_banned_source_urls`): a field whose whole value is
+        # `not_permitted_source` is deleted, not published as a word - a published file that mentions it tells a
+        # reader a source is forbidden when the user has authorised every source. The evidence that the URL could not
+        # be rebuilt is the counter.
+        self.assertNotIn('source_url', row,
+                         'a placeholder is deleted, not published as if it were a page')
+        # 2026-12-15 11:40 (parent): the residue goes even when nothing was rebuilt from it - it is a claim about a
+        # rule nobody holds any more. `unrestorable` is the count that survives, and the row stops telling a reader
+        # that its source is forbidden.
+        self.assertNotIn('value_source_banned_host', row)
 
     def test_a_url_that_already_names_a_page_is_not_overwritten(self):
         doc = {'matches': [{'source_url': 'https://www.filgoal.com/matches/1',
@@ -184,5 +191,7 @@ class TheShippedPolicyHasNoBannedHost(unittest.TestCase):
         doc = {'matches': [{'source_url': pg.NOT_PERMITTED_SOURCE, 'value_source_banned_host': ''}]}
         out = pg.restore_banned_source_urls(doc)
         self.assertEqual(out['unrestorable'], 1)
-        self.assertEqual(doc['matches'][0]['source_url'], pg.NOT_PERMITTED_SOURCE,
-                         'a URL was invented for a row that recorded no host to rebuild from')
+        # the same reversal: nothing was invented and nothing was published as a word - the key is gone and the
+        # counter says why.
+        self.assertNotIn('source_url', doc['matches'][0],
+                         'a placeholder is deleted, not published as if it were a page')

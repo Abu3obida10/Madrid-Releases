@@ -42,10 +42,16 @@ class TheListCarriesTheNameTheFieldCarries(unittest.TestCase):
         self.assertEqual(entry['source_url'], PAGE)
         self.assertEqual(entry['read_at'], WHEN)
 
-    def test_the_entry_says_it_was_derived_and_not_read_per_channel(self):
+    def test_the_entry_says_where_it_came_from(self):
+        """2026-12-18 (parent 09:42 EET): this asked for `derived_from_the_row` on the entry. That marker belonged to
+        a 2026-12-13 definition of `settle_commentators_from_the_name` that a second definition (2026-12-14, parent)
+        shadowed: the build ran the newer one, which says where the list came from on the ROW
+        (`commentators_from`) and leaves out a field it does not hold rather than publishing a null. Two functions
+        with one name is why the test and the code disagreed - the dead one is deleted."""
         rec = row(commentators=[])
         B.settle_commentators_from_the_name([rec])
-        self.assertTrue(rec['commentators'][0]['derived_from_the_row'])
+        self.assertEqual(rec['commentators_from'], 'commentator_ar')
+        self.assertNotIn('derived_from_the_row', rec['commentators'][0])
 
     def test_a_row_that_already_has_a_list_is_untouched(self):
         pairs = [{'channel_ar': 'StarzPlay', 'commentator_ar': NAME, 'source_url': PAGE, 'read_at': WHEN}]
@@ -63,8 +69,10 @@ class TheListCarriesTheNameTheFieldCarries(unittest.TestCase):
         self.assertEqual(B.settle_commentators_from_the_name([rec]), 1)
         entry = rec['commentators'][0]
         self.assertEqual(entry['commentator_ar'], NAME)
-        self.assertIsNone(entry['source_url'])
-        self.assertIsNone(entry['read_at'])
+        # 2026-12-14 (parent): a source this file does not hold is not a source it invents, and a null in its place
+        # reads as "there is a page and it is empty". The keys are absent, not None.
+        self.assertNotIn('source_url', entry)
+        self.assertNotIn('read_at', entry)
 
     def test_the_state_and_the_field_are_not_touched(self):
         rec = row(commentators=[], commentator_state='announced')

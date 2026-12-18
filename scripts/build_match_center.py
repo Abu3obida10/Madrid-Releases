@@ -5154,43 +5154,6 @@ def fill_commentator_from_pairs(rec):
     return 1
 
 
-def settle_commentators_from_the_name(rows):
-    """A row that carries a name carries it in `commentators[]` too, so the two fields cannot disagree about who is named.
-
-    2026-12-13: two served rows carried `commentator_ar` and an empty `commentators[]` - the list every detail
-    screen reads per channel. One name reached the card field from `match_channels.json`, the other from the elgoal
-    weekly overlay, and neither writer fills the list, so the row said one thing in the field the card prints and
-    nothing in the field the screen reads. `fill_commentator_from_pairs` already walks the other direction, from
-    the list to the field; this is the same order applied backwards, and it only ever runs on an empty list, so it
-    can never overwrite a per-channel pair a source printed.
-
-    The entry is built from the row's own provenance and marked `derived_from_the_row`, because it is one name the
-    row already asserts, not a channel breakdown anybody read.
-    """
-    written = 0
-    for rec in rows:
-        name = (rec.get('commentator_ar') or '').strip()
-        if not name or rec.get('commentators'):
-            continue
-        prov = rec.get('commentator_provenance') or {}
-        rec['commentators'] = [{
-            'channel_ar': rec.get('channel_ar'),
-            'commentator_ar': name,
-            'source_url': prov.get('source_url'),
-            'read_at': prov.get('read_at_utc'),
-            'derived_from_the_row': True,
-        }]
-        written += 1
-    if written:
-        print('commentators: %d row(s) carried a name and an empty list - the name is now in the list, marked '
-              'derived_from_the_row' % written)
-    return written
-
-
-COMMENTATOR_READ_FRESH_HOURS = 6
-COMMENTATOR_SAYS_NOBODY = ('not_announced_yet', 'not_listed', 'not_published_yet')
-
-
 def _as_utc_moment(value):
     """A clock reading as a datetime. `now_utc()` returns a string and callers pass it around, so both are read."""
     if isinstance(value, dt.datetime):

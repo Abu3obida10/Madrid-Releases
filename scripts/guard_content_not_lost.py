@@ -71,6 +71,11 @@ WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channe
                  # 2026-12-17 (parent): the two files the ceiling used to cover. The window is the rule here
                  # too - a row that cannot prove its fixture is over is refused even when it can be named.
                  'match_live.json', 'match_scorers.json',
+                 # 2026-12-18 (parent 08:26 EET): a row under `rows:failed` is a page nobody could reach, and
+                 # `scripts/read_row_pages.py` now keeps it as `state: read_ok` when the page answers instead of
+                 # deleting it - the same shape `quarantine.json` above uses. The row still has to leave one day,
+                 # and the day is the one its own match key names: the guard's window, not a declaration.
+                 'row_page_reads.json',
                  # 2026-12-17 (parent): a file of matches that leaves when a fixture is over. It was outside every
                  # list before - it had 'no allowance', so a future row leaving it was refused by the ceiling path
                  # rather than by the window. The window is the rule, so it belongs here.

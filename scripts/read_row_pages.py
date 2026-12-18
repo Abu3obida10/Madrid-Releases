@@ -114,24 +114,60 @@ def targets(centre, hours):
     return out
 
 
-def carry_failed_forward(previous, attempted_keys, this_cycle):
+def _kickoff(match_key):
+    """The kickoff a match key names, as a naive UTC-ish datetime, or None when the key does not carry one."""
+    import datetime as _dt
+    try:
+        d, t = str(match_key).split('|')[:2]
+        return _dt.datetime.strptime(d + ' ' + t, '%Y-%m-%d %H:%M')
+    except (ValueError, AttributeError):
+        return None
+
+
+def carry_failed_forward(previous, attempted_keys, this_cycle, read_keys=(), now=None):
     """A row whose page was not tried this cycle stays failed, and says it was not tried.
 
     Owner 2026-12-18 (parent 06:31 EET): run 50220890995 rebuilt this file while ysscores answered 500 site-wide, so
     nine rows that main carried under `failed` - every one of them a fixture of the day - simply were not attempted.
     The rebuild wrote `failed: []`, and the content guard refused the push with "9 removal(s) that no `removed:` line
     declares". The nine had not been fixed; they had stopped being mentioned, which is the same shape as every other
-    counter we fixed tonight. A row leaves `failed` when it is read and the read succeeds, and for no other reason.
+    counter we fixed tonight.
+
+    Owner 2026-12-18 (parent 08:26 EET): the same nine then left the file the other way - the next run read all nine
+    successfully (`read 9 of 9 · failed 0`) and the guard refused that too, because nothing declared them. A row that
+    was fixed is not a row that vanished, so it now STAYS: a page that answered this cycle turns its row into
+    `state: read_ok` with `read_ok_at_utc`, and the row leaves only when its own kickoff is more than a day behind -
+    the rule `data/quarantine.json` already uses, and the reason the guard's window list carries that file.
     """
+    import datetime as _dt
+    now = now or _dt.datetime.utcnow()
     seen = {str(r.get('match_key') or '') for r in this_cycle}
     kept = list(this_cycle)
     for row in previous or []:
         key = str(row.get('match_key') or '')
-        if not key or key in attempted_keys or key in seen:
+        if not key or key in seen:
             continue
+        if key in read_keys:
+            done = dict(row)
+            done.pop('not_retried_this_cycle', None)
+            done['state'] = 'read_ok'
+            done['read_ok_at_utc'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+            kept.append(done)
+            seen.add(key)
+            continue
+        if row.get('state') == 'read_ok':
+            k = _kickoff(key)
+            if k is not None and (now - k) > _dt.timedelta(hours=24):
+                continue          # read long ago and its fixture is over: the record has served its purpose
+            kept.append(dict(row))
+            seen.add(key)
+            continue
+        if key in attempted_keys:
+            continue              # it was tried again this cycle and failed; this_cycle carries the fresh row
         carried = dict(row)
         carried['last_attempt_at'] = row.get('read_at_utc') or row.get('last_attempt_at')
         carried['not_retried_this_cycle'] = True
+        carried['state'] = row.get('state') or 'failed'
         kept.append(carried)
         seen.add(key)
     return kept
@@ -174,14 +210,15 @@ def main(argv):
             text = _text(_get(url))
             consecutive_429 = 0
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, ValueError) as e:
-            failed.append({'match_key': key, 'source_url': url, 'error': str(e)[:120], 'read_at_utc': at})
+            failed.append({'match_key': key, 'source_url': url, 'error': str(e)[:120], 'read_at_utc': at,
+                           'state': 'failed'})
             if '429' in str(e):
                 consecutive_429 += 1
                 if consecutive_429 >= 3:
                     for rec2, url2 in todo[todo.index((rec, url)) + 1:]:
                         failed.append({'match_key': str(rec2.get('match_key') or ''), 'source_url': url2,
                                        'error': 'not read this cycle: the source refused three reads in a row',
-                                       'read_at_utc': at})
+                                       'read_at_utc': at, 'state': 'failed'})
                     break
                 time.sleep(20)
             continue
@@ -201,7 +238,7 @@ def main(argv):
         if a.pause:
             time.sleep(a.pause)
 
-    failed = carry_failed_forward(previous_failed, attempted, failed)
+    failed = carry_failed_forward(previous_failed, attempted, failed, read_keys=set(reads))
     doc = {
         'schema': SCHEMA,
         'note': ('The referee and the stadium each fixture\'s own page states, read from the `candidate_url` on the '

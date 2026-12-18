@@ -65,11 +65,20 @@ jobs:
             # and state.json (runs 165, 166, 167). A lane stages the files it builds, by name; the helper puts
             # back anything else and prints what it took out, and it fails the step if a foreign path is still
             # staged after the restore.
-            git add -- match_center.json match_live.json state.json \
+            # 2026-12-18 (parent 08:27 EET): `match_center.json` comes out of this lane. Two lanes committed it -
+            # the centre lane rebuilds the whole file and this one merged `commentator_ar` into it - so every
+            # rebase of a centre commit landed on a tip where the same line had changed: run 50236145431 printed
+            # `CONFLICT (content): Merge conflict in match_center.json` at 06:04 and again at 06:20, five attempts,
+            # and the centre did not publish. Measured on origin/main: the five commits before 03:56Z that touch
+            # match_center.json are all `live: commentator_ar refresh` (04:23, 05:00, 05:24, 06:01, 06:19), one line
+            # each. One writer: the centre lane. This lane's product is `pipeline/commentator_fill.json`, which
+            # `scripts/build_match_center.py:3616` reads and stamps as `commentator_fill.json:announced`, so the
+            # name still reaches the card - on the next centre run (~18 minutes) instead of the same minute.
+            git add -- match_live.json state.json \
                        pipeline/commentator_fill.json pipeline/commentator_backfill.json \
                        pipeline/commentator_urls.json
             python3 scripts/restore_what_this_lane_does_not_build.py --lane refresh-commentators \
-              --own match_center.json --own match_live.json --own state.json \
+              --own match_live.json --own state.json \
               --own pipeline/commentator_fill.json --own pipeline/commentator_backfill.json \
               --own pipeline/commentator_urls.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi

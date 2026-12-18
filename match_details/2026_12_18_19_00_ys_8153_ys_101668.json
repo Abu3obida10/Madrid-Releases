@@ -9,8 +9,8 @@
  "status": "live",
  "score": {
   "home": 3,
-  "away": 1,
-  "as_of": "2026-12-18T19:56:39.490Z",
+  "away": 2,
+  "as_of": "2026-12-18T20:14:35.629Z",
   "source": "unverified",
   "source_was": "live-lane/365scores",
   "side_basis": "match_key"
@@ -18,7 +18,7 @@
  "absent": {
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (445 row(s) in the file, updated_at 2026-12-18T20:07:07Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (445 row(s) in the file, updated_at 2026-12-18T20:24:24Z)",
   "stats": "probed_empty",
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
@@ -27,7 +27,7 @@
   "lineups_away": "no_page: expected_lineups.json carries this XI with no source_url, so it is not published",
   "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
   "lineups": "no_starters_stated",
-  "goals": "goals_fewer_than_score: the goal list on this row says 1-0 and the score says 3-1, so the list is dropped and the score stands; the fixture is read again next build"
+  "goals": "goals_more_than_score: the goal list on this row says 3-3 and the score says 3-2, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "round": {
   "value": "الجولة 3",
@@ -53,7 +53,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 186.9
+  "read_age_hours": 187.2
  },
  "coaches": {
   "home": {
@@ -890,13 +890,13 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-18T20:21:56Z",
+ "value_changed_at": "2026-12-18T20:41:38Z",
  "data_as_of": "2026-12-10T14:10:01Z",
  "data_as_of_absent": {
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-18T20:21:56Z",
+ "written_at": "2026-12-18T20:41:38Z",
  "absent_dropped": {
   "h2h.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) do not state h2h at all",
   "h2h.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) do not state h2h at all",
@@ -949,7 +949,13 @@
   "lineups": "single_page: both sides name the same source page (https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&gameId=4886676), so the two XIs are one page split in half and neither side can be trusted to be the team it is filed under",
   "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state lineups at all",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
-  "goals": "goals_fewer_than_score"
+  "goals": "goals_more_than_score",
+  "goals_stale_dropped": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state none of goals_stale_dropped, so the block is published without it",
+  "goals_stale_dropped.expected.away": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.expected.home": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.found.away": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.found.home": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.rule": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all"
  },
  "form": {
   "home": {
@@ -1350,7 +1356,7 @@
  },
  "absent_reason": {
   "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
-  "goals": "the goal list on this row says 1-0 and the score says 3-1, so the list is dropped and the score stands; the fixture is read again next build"
+  "goals": "the goal list on this row says 3-3 and the score says 3-2, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "lineups": {
   "predicted": {
@@ -1608,21 +1614,21 @@
  "goals_stale_dropped": {
   "expected": {
    "home": 3,
-   "away": 1
+   "away": 2
   },
   "found": {
-   "home": 1,
-   "away": 0
+   "home": 3,
+   "away": 3
   },
   "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  },
  "stopped": {
   "fields": [
-   "goals"
+   "goals_stale_dropped.found.away"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state it"
+   "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state it"
   }
  }
 }

@@ -17,7 +17,7 @@ def doc(name, form=('L', 'D', 'L', 'W', 'W'), at=OLD_AT, status='verified', poin
            'crest': 'https://imagecache.365scores.com/6075.png', 'crest_source': '365scores',
            'source_competitor_id': '6075', 'status': status, 'form': list(form),
            'form_source': '365scores', 'season': '2026/2027', 'read_at': at}
-    return {'competitions': {COMP: {
+    return {'generated_utc': at, 'competitions': {COMP: {
         'competition_id': '35', 'canonical_id': 'c365:35', 'source_url': SOURCE, 'fetched_at': at,
         'published_table': {'published_from': 'source_response', 'source_url': SOURCE, 'read_at': at},
         'tables': [{'name_ar': None, 'rows': [row]}]}}}

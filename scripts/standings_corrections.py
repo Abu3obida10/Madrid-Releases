@@ -153,14 +153,16 @@ def _fresh_read(old, new):
             or str(old.get('competition_id')) != str(new.get('competition_id'))):
         return False
     old_at, new_at = _instant(old.get('fetched_at')), _instant(new.get('fetched_at'))
-    published = new.get('published_table') or {}
-    # The published side is not required to name the standings response: a table that was published from
-    # `match_table.json` carries no `read_at` and no `source_url` at all (measured 2026-12-18 on الدوري الفرنسي), and
-    # demanding them there refused the one competition whose rows had moved. What proves freshness is this side: the
-    # competition's own standings URL was read, and the read is later than the read the published rows carry.
-    return bool(old_at and new_at and new_at > old_at
-                and published.get('published_from') == 'source_response'
-                and published.get('read_at') == new.get('fetched_at'))
+    # Neither side's `published_table` is asked to name the standings response. A table published from
+    # `match_table.json` carries no `read_at` and no `source_url` there (measured 2026-12-18 on الدوري الفرنسي), and a
+    # league entry carried over from disk keeps the old block while its rows are rebuilt - so requiring it refused
+    # the one competition whose rows had moved. The proof is the read itself: the competition's own standings URL
+    # was read after the read the published rows carry, and that read is from this run.
+    if not old_at or not new_at or new_at <= old_at:
+        return False
+    stamp = _instant(new.get('generated_utc')) or dt.datetime.utcnow()
+    age = (stamp.replace(tzinfo=None) - new_at.replace(tzinfo=None)).total_seconds()
+    return -300 <= age <= 3 * 3600
 
 
 def renamed_rows(before, after):

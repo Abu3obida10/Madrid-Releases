@@ -36,7 +36,10 @@ import urllib.request
 REPO = 'Abu3obida10/Madrid-Releases'
 API = 'https://api.github.com/repos/%s/commits?path=%%s&per_page=1' % REPO
 RAW = 'https://raw.githubusercontent.com/%s/%%s/%%s' % REPO
-STAMP_KEYS = ('generated_utc', 'generated_at_utc', 'updated', 'updated_at', 'built_utc', 'feed_built_utc')
+# 2026-12-18 (parent 16:15 Cairo): feed_built_utc first. On pipeline/channels_freq_feed.json generated_at_utc is
+# the CONTENT's stamp (match_center.json's own), so a lane that took it as the file's age read a frozen centre as
+# the age of the feed. Only that feed carries feed_built_utc, so every other file keeps the order it had.
+STAMP_KEYS = ('feed_built_utc', 'built_utc', 'generated_utc', 'generated_at_utc', 'updated', 'updated_at')
 UA = {'User-Agent': 'channels-lane-read'}
 
 

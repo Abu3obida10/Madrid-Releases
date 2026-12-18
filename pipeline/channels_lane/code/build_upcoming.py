@@ -1209,30 +1209,34 @@ def main():
         if age>=hours: return (True,'last read %.1f h ago, the policy is every %d h' % (age,hours))
         return (False,'not due: last read %.1f h ago, the policy is every %d h, %.1f h remain' % (age,hours,hours-age))
     _kof_due,_kof_due_note=_due(_kof_read,_KOF_POLICY_H)
-    _srcs=[{'url':'https://live-feed.net/tv-guide','read_at_utc':lf_read,
-            'what':'TV guide: match day cards with channel, commentator, satellite, frequency, polarity, symbol rate'},
-           {'url':'https://liveonsat.com/2day.php','read_at_utc':_los_read,
-            'what':'two-day listing: match with its foreign broadcasters (no MENA carriers, so its silence is weak evidence)'},
-           {'url':'https://www.ysscores.com/ar/match/<id>','read_at_utc':_ys_read,
-            'what':'match page channel field per fixture'},
-           {'url':'https://en.kingofsat.net/freqs.php?pos=<14 positions>','read_at_utc':_kof_read,
-            'due':_kof_due,'due_note':_kof_due_note,
-            'what':'transponder listings: position, satellite, frequency, polarity, symbol rate, FEC, system. Transponder witness, not a channel-to-transponder mapping'},
-           {'url':'https://www.bein.com/en/frequencies/','read_at_utc':_kof_read,
-            'due':_kof_due,'due_note':_kof_due_note,
-            'what':"beIN's own frequencies page: transponder list per satellite, extra transponder witness"},
-           {'url':'https://ask.thmanyah.com/en/what-are-the-thamanyah-satellite-channels','read_at_utc':_kof_read,
-            'due':_kof_due,'due_note':_kof_due_note,
-            'what':'Thmanyah satellite channels and their transponders'},
-           {'url':'https://www.lyngsat.com/Eutelsat-7-West-A.html','read_at_utc':_kof_read,
-            'due':_kof_due,'due_note':_kof_due_note,
-            'what':'7W transponder table (curl 403, read in the browser)'},
-           {'url':'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json','read_at_utc':reg.get('updated_at'),
-            'what':'channel frequency registry (kingofsat ledger), second witness for tuning lines'},
-           {'url':'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json','read_at_utc':mc.get('updated_at'),
-            'what':'fixture list for the 48h window'},
-           {'url':'https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json','read_at_utc':_mch_gen,
-            'what':'stored channel rows per match'}]
+    # 2026-12-18 (parent 16:15 Cairo): a source with no read time was published as an entry with an empty string -
+    # 7 of 10 on the served file - and an empty stamp is indistinguishable from a field nobody writes. Every source
+    # now carries exactly one of two facts: read_at_utc when a read happened, or read_failed with a reason when it
+    # did not. `kind:not_recorded` is the honest name for "this build has no read for it": it is not a network
+    # failure and must not be reported as one.
+    def _src(url,stamp,what,extra=None):
+        return source_entry(url,stamp,what,t,extra)
+    _kof_extra={'due':_kof_due,'due_note':_kof_due_note}
+    _srcs=[_src('https://live-feed.net/tv-guide',lf_read,
+            'TV guide: match day cards with channel, commentator, satellite, frequency, polarity, symbol rate'),
+           _src('https://liveonsat.com/2day.php',_los_read,
+            'two-day listing: match with its foreign broadcasters (no MENA carriers, so its silence is weak evidence)'),
+           _src('https://www.ysscores.com/ar/match/<id>',_ys_read,
+            'match page channel field per fixture'),
+           _src('https://en.kingofsat.net/freqs.php?pos=<14 positions>',_kof_read,
+            'transponder listings: position, satellite, frequency, polarity, symbol rate, FEC, system. Transponder witness, not a channel-to-transponder mapping',_kof_extra),
+           _src('https://www.bein.com/en/frequencies/',_kof_read,
+            "beIN's own frequencies page: transponder list per satellite, extra transponder witness",_kof_extra),
+           _src('https://ask.thmanyah.com/en/what-are-the-thamanyah-satellite-channels',_kof_read,
+            'Thmanyah satellite channels and their transponders',_kof_extra),
+           _src('https://www.lyngsat.com/Eutelsat-7-West-A.html',_kof_read,
+            '7W transponder table (curl 403, read in the browser)',_kof_extra),
+           _src('https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json',reg.get('updated_at'),
+            'channel frequency registry (kingofsat ledger), second witness for tuning lines'),
+           _src('https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json',mc.get('updated_at'),
+            'fixture list for the 48h window'),
+           _src('https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json',_mch_gen,
+            'stored channel rows per match')]
     _lr=max([s.get('read_at_utc') or '' for s in _srcs] or [''])
     # 2026-12-14 (parent 06:04 EET): a stamp that moves on content that did not move reads as fresh data. This
     # build ran every 30 minutes on a match_center.json frozen at 02:42:59Z and wrote a fresh-looking
@@ -1260,6 +1264,22 @@ def main():
           'counts':counts,'read_coverage':cov,'lane_freshness':lane,'registry_inventory':inventory,'matches':rows}
     open(OUT,'w',encoding='utf-8').write(json.dumps(feed,ensure_ascii=False,indent=1))
     print(json.dumps(counts,ensure_ascii=False,indent=1))
+def source_entry(url,stamp,what,now,extra=None):
+    """One row of sources_read: a read time, or a named reason there is none. Never an empty string.
+
+    Measured 2026-12-18 on the served pipeline/channels_freq_feed.json: 7 of 10 entries carried
+    `read_at_utc: ""`, and an empty stamp is indistinguishable from a field no code writes - so a freshness
+    guard over the channels lane had nothing to read and the file's own counter said 436 of 437 rows were
+    older than policy. `kind:not_recorded` is the honest name for "this build has no read for it"; it is not a
+    network failure and must never be published as one.
+    """
+    e={'url':url,'what':what}
+    if stamp: e['read_at_utc']=stamp
+    else: e['read_failed']={'because':'no read recorded by this build','kind':'not_recorded',
+                            'at_utc':now.strftime('%Y-%m-%dT%H:%M:%SZ')}
+    if extra: e.update(extra)
+    return e
+
 def coverage_absent(name,err,now):
     """A coverage field that could not be computed says so in its own vocabulary, never in an exception string.
 

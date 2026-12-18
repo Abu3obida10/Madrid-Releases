@@ -325,8 +325,10 @@ jobs:
               print('::error::the frequency feed carries no generated_at_utc - an input with no stamp cannot be '
                     'proven fresh or proven stale'); sys.exit(1)
           shutil.copyfile(src, dst)
-          print('frequency feed: %d matches, generated_at_utc %s, %d bytes'
-                % (len(doc['matches']), doc['generated_at_utc'], os.path.getsize(dst)))
+          # 2026-12-18 (parent 16:15 Cairo): generated_at_utc is the CONTENT's stamp on this feed; the build's own
+          # stamp is feed_built_utc. Both are printed, labelled, so nobody reads one as the other in a log.
+          print('frequency feed: %d matches, content stamp %s, built %s, %d bytes'
+                % (len(doc['matches']), doc['generated_at_utc'], doc.get('feed_built_utc'), os.path.getsize(dst)))
           PYEOF
           # the safety net: with the feed rebuilt, anything still stale is recorded and published, never a refusal -
           # a lane whose own outputs block it can never rebuild. Write faults still stop the run.

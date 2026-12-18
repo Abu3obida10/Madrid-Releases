@@ -1248,6 +1248,7 @@ def main():
         _window_min, _window_source = live_window.read_max_kick_min()
         _now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         kept, dropped, kept_inside = split_by_the_followed_list(out_matches, _centre, _now_iso, _window_min)
+        _scope_dropped = {m.get("match_key") for m in dropped if isinstance(m, dict)}
         out_of_scope = {"source": "match_center.json", "count": len(dropped), "state": "applied",
                         "followed_total": len(_centre), "rule": "a match not in the centre's followed list is "
                         "kept out of `matches` and listed here, never deleted - unless its fixture is inside the "
@@ -1404,6 +1405,40 @@ def main():
         "change_against_previous_build": stale_compared,
         "matches": out_matches,
     }
+
+    # Owner 2026-12-18 (parent 12:50 EET): a row the previous file carries, which is in the followed list, and for
+    # which this build derived nothing, is CARRIED and marked - never deleted silently. Measured on
+    # match-channels-file run 50275544914: 1035 rows written and match_key=2026-12-18|17:30|ys:205686|ys:205687, a
+    # Saudi-league fixture five hours away and inside the 34 followed competitions, was in neither `matches` nor
+    # `out_of_scope`; nothing in the log said why it left, and the content guard refused the push. A row the filter
+    # keeps out on purpose is still kept out: it has a stated reason in `out_of_scope`.
+    _scope_dropped = locals().get("_scope_dropped", set())
+    if args.out and os.path.exists(args.out):
+        try:
+            with open(args.out, encoding="utf-8") as f:
+                _previous_matches = json.load(f).get("matches") or []
+        except (OSError, ValueError):
+            _previous_matches = []
+        _have = {m.get("match_key") for m in out_matches}
+        _scoped = {m.get("match_key") for m in (out_of_scope.get("matches") or []) if isinstance(m, dict)}
+        _scoped = _scoped | _scope_dropped
+        _followed = set(_centre) if _centre else None
+        _carried_rows = []
+        for _row in _previous_matches:
+            _key = _row.get("match_key") if isinstance(_row, dict) else None
+            if not _key or _key in _have or _key in _scoped:
+                continue
+            if _followed is not None and _key not in _followed:
+                continue
+            _copy = dict(_row)
+            _copy["carried_not_derived"] = True
+            _copy["carried_reason"] = ("this build derived nothing for this row, it is not in the out_of_scope block, "
+                                       "and it is in the followed list, so the row the previous file carries is kept")
+            _carried_rows.append(_copy)
+        if _carried_rows:
+            print("carried %d row(s) this build derived nothing for: %s"
+                  % (len(_carried_rows), ", ".join(sorted(str(r["match_key"]) for r in _carried_rows)[:6])))
+            out_matches = out_matches + _carried_rows
 
     # Idempotent: a build that changes nothing but its own timestamp must leave the file
     # alone. Rewriting it every cycle turns every state check red without any fact having

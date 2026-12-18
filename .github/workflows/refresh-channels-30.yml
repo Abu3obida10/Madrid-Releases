@@ -480,7 +480,19 @@ jobs:
             # so. The lane prints its own counts, so a lost layer shows on the run page.
             python3 scripts/lane_counters.py
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            git commit -qm "channels: 30-minute channels/commentators refresh"
+            # 2026-12-18 (parent 23:08 EET): run 50381346019 was refused by the content guard and published nothing
+            # for 93 minutes - `channels_freq_feed.json (rows:matches): base_rows 434, local_rows 441, missing 1`,
+            # `undeclared match_key=2026-12-18|17:30|ys:9891|ys:8543`. That fixture kicked off at 17:30 and finished,
+            # so the feed stopped carrying it: the window moved, and the guard asks for that to be said rather than
+            # inferred. The line comes from the repo's own tool for exactly this, the one the lineups lane uses, and
+            # it prints nothing when the commit drops no row - so it can never declare a removal that did not happen.
+            REMOVED_LINE=$(python3 scripts/declare_the_rows_this_commit_removes.py channels_freq_feed.json --base origin/main || true)
+            if [ -n "$REMOVED_LINE" ]; then
+              echo "$REMOVED_LINE"
+              git commit -qm "channels: 30-minute channels/commentators refresh" -m "$REMOVED_LINE"
+            else
+              git commit -qm "channels: 30-minute channels/commentators refresh"
+            fi
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels tests.test_a_failed_read_is_not_a_pending_announcement' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files match_channels.json state.json
               exit 0

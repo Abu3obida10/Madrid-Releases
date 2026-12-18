@@ -12124,6 +12124,55 @@ def apply_the_kickoff_moves_the_reread_lane_recorded(doc):
     return int(out.get('moved') or 0)
 
 
+def _score_of(row):
+    return '%s-%s' % ((row or {}).get('score_home'), (row or {}).get('score_away'))
+
+
+def note_the_goals_that_left_the_list(doc, prev_doc):
+    """A goal that was published last cycle and is not in this one leaves a written record of leaving.
+
+    Owner 2026-12-18 (parent 17:26 Cairo): «`ys:10200|ys:10204`: 14:05Z فيه هدفين (62' و32')، ودلوقتي واحد (62')،
+    و`not_goals_removed` 1→2 من غير سطر يقول مين شال إيه. صف بيفقد هدف في صمت — ده أسوأ من صف بيقول مش متأكد.»
+    Measured on the served centre: that row carried two goals at 2026-12-18T14:05:45Z and one at 15:20:06Z, and the
+    only trace was `goals_not_goals_removed` going 1 -> 2. Nothing said which goal left, when, or on what score.
+
+    The record is per row, because a goal is a thing on a row: the side, the minute, the player, the type it carried,
+    the stamp of the file it was published in, and the score before and after. Nothing here decides whether the goal
+    was wrong to leave - it says that it left, which is what a reader (and the next cycle) needs to know.
+    """
+    prev_rows = {}
+    for row in ((prev_doc or {}).get('matches') or []):
+        if isinstance(row, dict) and row.get('match_key'):
+            prev_rows[str(row['match_key'])] = row
+    if not prev_rows:
+        return {'rows': 0, 'goals': 0}
+    stamp = (prev_doc or {}).get('generated_utc')
+    at = now_utc()
+    rows = goals = 0
+    for rec in (doc.get('matches') or []):
+        old = prev_rows.get(str(rec.get('match_key')))
+        if not old:
+            continue
+        gone = []
+        for side in ('home', 'away'):
+            before = ((old.get('scorers') or {}).get(side) or []) if isinstance(old.get('scorers'), dict) else []
+            after = ((rec.get('scorers') or {}).get(side) or []) if isinstance(rec.get('scorers'), dict) else []
+            have = {(g.get('minute'), str(g.get('player') or '')) for g in after if isinstance(g, dict)}
+            for g in before:
+                if not isinstance(g, dict) or (g.get('minute'), str(g.get('player') or '')) in have:
+                    continue
+                gone.append({'side': side, 'minute': g.get('minute'), 'player': g.get('player'),
+                             'was_type': g.get('type'), 'was_state': g.get('state'),
+                             'seen_in': stamp, 'removed_at': at,
+                             'score_before': _score_of(old), 'score_now': _score_of(rec)})
+        if not gone:
+            continue
+        rec.setdefault('goals_removed_since_previous', []).extend(gone)
+        rows += 1
+        goals += len(gone)
+    return {'rows': rows, 'goals': goals}
+
+
 def main(argv=None):
     # The attempt record lives in one module because sixteen guards write it now. This builder called it without
     # importing it, so the call at the end of main raised NameError and the file was never written: at 237c11d33 a
@@ -12919,6 +12968,16 @@ def main(argv=None):
     _moved = apply_the_kickoff_moves_the_reread_lane_recorded(doc)
     if _moved:
         print('kickoff moves from the reread lane: %d row(s) re-keyed from its record' % _moved)
+    # Owner 2026-12-18 (parent 17:26 Cairo): the goals a row lost since the last published cycle, and the count of
+    # cancellations this build typed against a goal row. Both are written here, after every pass has shaped the rows
+    # and before the write, so the numbers describe the file that is about to be published.
+    _left = note_the_goals_that_left_the_list(doc, prev_doc)
+    _counts = doc.setdefault('counts', {})
+    _counts['goals_cancelled'] = dict(GOALS_CANCELLED)
+    _counts['goals_removed_since_previous'] = _left['goals']
+    if _left['goals']:
+        print('goals that left a row since the previous cycle: %d on %d row(s) - each one recorded with its side, '
+              'minute, player and the stamp it was published in' % (_left['goals'], _left['rows']))
     changed, marker = save_feed(CENTER, doc)
     record_build_outcome('wrote', rows=len(doc.get('matches') or []), marker=marker, changed=bool(changed))
     _glyph = arabic_fields.normalise_arabic_letters(doc)

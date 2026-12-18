@@ -62,7 +62,9 @@ jobs:
             # in the lane that owns the catalogue, so the id map can never be older than the file it is built from.
             # --probe: a published crest url the catalogue disagrees with is LOADED before it is kept, and a
             # dead one is replaced by the catalogue's. What matters is that the logo draws, not its host.
-            python3 scripts/build_crests_by_id.py --probe --write
+            # 2026-12-18 (parent 08:54 Cairo): the builder's --out default is a scratch path now, so the lane names
+            # the file it publishes instead of relying on a default inside the repository.
+            python3 scripts/build_crests_by_id.py --probe --write --out crests_by_id.json
             # 2026-12-15 (parent 22:09 Cairo): `git diff` does not see an untracked file, so a gate written as
             # `git diff --quiet -- <file>` BEFORE `git add` says "no change" on the first write and the step exits 0 with
             # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.

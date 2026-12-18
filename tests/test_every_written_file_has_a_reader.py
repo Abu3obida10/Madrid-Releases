@@ -66,7 +66,13 @@ class TheReport(unittest.TestCase):
                 continue
             self.assertTrue(sources, name)
             for source in sources:
-                self.assertIn('Real-TV', source, name)
+                # 2026-12-18 (parent 08:54 Cairo): this demanded the string `Real-TV` in every line - the name of the
+                # directory the app tree happened to be checked out as when the map was generated, not a fact about
+                # the app. The map was regenerated from a tree named `launcher/`, so every line was right and the test
+                # was red. What the docstring promises is what is asked now: the line names the Kotlin file it was
+                # found in, and the line number inside it.
+                self.assertRegex(source, r'\.kt:\d+ ', '%s: the source names no Kotlin file and line' % name)
+                self.assertIn(name, source, '%s: the line does not quote the file name it reads' % name)
 
     def test_the_published_files_the_app_reads_have_a_consumer(self):
         files = G.build_report()

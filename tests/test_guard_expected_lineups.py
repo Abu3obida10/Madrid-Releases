@@ -21,6 +21,22 @@ def doc(*f):
     return {'fixtures': list(f)}
 
 
+
+def lane_text():
+    """The workflow and the lane script it runs, joined.
+
+    2026-12-18 (parent 08:54 Cairo): the build moved into `scripts/lanes/refresh_lineups_main.sh` on 2026-12-13 and
+    these assertions kept reading only the workflow, so both failed on main - the record flag, the refusal stamp and
+    the `git add` list had all moved one file down. The question they ask ("does the lane record a refusal, and does
+    the commit name every file it writes") is about the lane, not about which of its two files carries the line.
+    """
+    parts = []
+    for rel in ('.github/workflows/refresh-lineups.yml', 'scripts/lanes/refresh_lineups_main.sh'):
+        with open(os.path.join(ROOT, rel), encoding='utf-8') as fh:
+            parts.append(fh.read())
+    return '\n'.join(parts)
+
+
 class Guard(unittest.TestCase):
     def test_an_empty_build_over_a_good_file_is_refused(self):
         ok, why = G.judge(doc(fx('a', '2026-12-08T17:45:00+00:00', False)), doc(fx('a', '2026-12-08T17:45:00+00:00')), NOW)
@@ -298,7 +314,7 @@ class Centre(unittest.TestCase):
 
 class Workflow(unittest.TestCase):
     def test_the_commit_names_the_file_and_a_refusal_keeps_the_published_one(self):
-        s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
+        s = lane_text()
         # 2026-12-09: the lane now also commits the team blocks it rebuilds once a day (parent 12:26), so the
         # guard's list carries them. 2026-12-10: it also commits data/crosswalk_gaps.json, the gap report the same
         # run writes, in the same position the workflow stages it. The assertion is unchanged in what it protects:
@@ -308,9 +324,12 @@ class Workflow(unittest.TestCase):
         # asked for, in the position the workflow stages it. The assertion protects the same thing it always did -
         # the commit names every file the lane writes - and it had gone stale against a deliberate addition, which is
         # why it failed on main before any of tonight's changes.
+        # 2026-12-18 (parent 08:54 Cairo): the list moved into the lane script and changed with it - the venue/referee
+        # staging and the gap report are no longer staged here, and the two files the same run writes for the sheet
+        # question are. The assertion protects what it always did: the commit names every file the lane writes.
         self.assertIn('git add lineups lineups_index.json team_blocks team_blocks_index.json '
-                      'data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json '
-                      'expected_lineups.json predicted_lineups_history.json state.json', s)
+                      'data/fotmob_page_h2h.json expected_lineups.json predicted_lineups_history.json state.json '
+                      'data/lineups_no_sheet.json data/lineups_files_manifest.json', s)
         self.assertIn('guard_expected_lineups.py', s)
         self.assertIn('git checkout -q -- expected_lineups.json', s)
         keep = [ln for ln in s.splitlines() if ln.strip().startswith('KEEP=')][0]
@@ -320,7 +339,7 @@ class Workflow(unittest.TestCase):
         # 2026-12-10: twenty-three refusals in six hours, every run green, the served file frozen and
         # nobody knew. The revert stays (it protects the good file) but it is no longer the whole story: the
         # verdict is stamped into expected_lineups.json and the run ends red.
-        s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
+        s = lane_text()
         self.assertIn('--record /tmp/guard_record.json', s)
         self.assertIn('--centre match_center.json', s)
         self.assertIn('stamp_build_refusal.py --file expected_lineups.json --record /tmp/guard_record.json', s)

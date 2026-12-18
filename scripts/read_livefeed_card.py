@@ -133,14 +133,19 @@ def attach_tokens(channels, row_html):
         dom.append((token.group(1) if token else None, beams))
     i = 0
     for ch in channels:
-        ch['token'] = None
-        ch['beam'] = None
+        # 2026-12-18 (parent 08:54 Cairo): this wrote `token`/`beam` as None and filled them in the loop below - a
+        # clear followed by a fill, which reads as "a value was taken away". Nothing is taken away here: the row is
+        # built in this pass. The two values are computed first and assigned once, so what the row carries is the
+        # answer and not a blank that was later overwritten.
+        token = beam = None
         for j in range(i, len(dom)):
             if ch['tp'] in dom[j][1]:
-                ch['token'] = dom[j][0]
-                ch['beam'] = dom[j][1][ch['tp']]
+                token = dom[j][0]
+                beam = dom[j][1][ch['tp']]
                 i = j + 1
                 break
+        ch['token'] = token
+        ch['beam'] = beam
 
 
 def resolve_names(channels, names):
@@ -153,8 +158,12 @@ def resolve_names(channels, names):
             ch['channel'] = name
             ch.pop('channel_name_unresolved', None)
         else:
+            # 2026-12-18 (parent 08:54 Cairo): an empty channel said only "unresolved", not why. The row records the
+            # reason beside the empty field, so a reader does not have to open this function to learn it.
             ch['channel'] = None
             ch['channel_name_unresolved'] = True
+            ch['channel_unresolved_reason'] = ('no name in livefeed_names.json for the page token %r' % token
+                                               if token else 'the row carried no data-chm token')
             ch['channel_name_seen'] = ch.get('channel_name_seen')
 
 

@@ -149,6 +149,9 @@ def restate_states(doc):
             continue
         f['state'] = shape
         if shape == 'both':
+            # 2026-12-18 (parent 08:54 Cairo): this cleared `reason_ar` and wrote nothing beside it, so a reader could
+            # not tell "no reason" from "a reason was taken away". The value that was there is recorded first.
+            f['reason_ar_cleared'] = f.get('reason_ar')
             f['reason_ar'] = None
         fixed.append((f.get('match_key'), was, shape))
     return fixed

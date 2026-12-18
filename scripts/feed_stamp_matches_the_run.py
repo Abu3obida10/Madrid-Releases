@@ -147,9 +147,11 @@ def main(argv=None):
         with open(a.file, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as exc:
-        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
-        print('WARN CHANNELS LANE: the feed cannot be read (%s), so its stamp is not judged this run' % exc)
-        return 0
+        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block.
+        # 2026-12-18 (parent 08:54 Cairo): «مدخل مش مقروء = 3 + ::error::، مش WARN و0» - a step that passes because it
+        # could not read the file it exists to judge says the feed is fine without looking at it.
+        print('::error::CHANNELS LANE: the feed cannot be read (%s), so its stamp is not judged this run' % exc)
+        return 3
     if a.pin:
         pinned = pin_stamp(a.pin_file, doc)
         print('feed stamp pinned at the start of the run: feed_built_utc %s -> %s' % (pinned, a.pin_file))

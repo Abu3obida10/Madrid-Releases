@@ -106,6 +106,34 @@ class H2HPublishesNoMarkerForAGoneRule(unittest.TestCase):
         self.assertNotIn('generated_utc', written)
 
 
+class TheWriterIsDeterministic(unittest.TestCase):
+    """Two writes from the same document differ only in the clocks.
+
+    Owner 2026-12-18 (parent 08:54 Cairo): «بنيت الملف مرتين من نفس المدخلات وقارنت البايتات؟» Measured on the real
+    builder, twice, same inputs and the same page cache: the bytes differ, and the only differences are the three
+    write stamps (`generated_utc`, `updated_at`, `names_applied_at`) and `read_at_utc` on the 19 fixtures whose page
+    file was re-read in between. With those four clocks dropped the body is byte-identical. This pins that: a
+    comparison of two builds has to drop them, and this is the list it drops.
+    """
+
+    CLOCKS = ('generated_utc', 'updated_at', 'names_applied_at', 'read_at_utc')
+
+    def body(self, doc):
+        def norm(node):
+            if isinstance(node, dict):
+                return {k: norm(v) for k, v in node.items() if k not in self.CLOCKS}
+            if isinstance(node, list):
+                return [norm(v) for v in node]
+            return node
+        return json.dumps(norm(doc), ensure_ascii=False, sort_keys=True)
+
+    def test_two_writes_of_the_same_document_have_the_same_body(self):
+        first = write_it(a_doc())
+        second = write_it(a_doc())
+        self.assertEqual(self.body(first), self.body(second),
+                         'the writer is not deterministic: two builds of the same document differ beyond the clocks')
+
+
 class TheGuardIsRedOnAMarker(unittest.TestCase):
     def run_guard(self, doc):
         with tempfile.TemporaryDirectory() as tmp:

@@ -28,6 +28,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import tempfile
 import sys
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -166,7 +167,10 @@ def main(argv=None):
     ap.add_argument('--probe', action='store_true',
                     help='load every published crest url the catalogue disagrees with, and replace the dead ones')
     ap.add_argument('--source', default=SOURCE)
-    ap.add_argument('--out', default=OUT)
+    # 2026-12-18 (parent 08:54 Cairo): an output flag defaulted to a path inside the repository, so a caller who
+    # named nothing dirtied the tree. The scratch default is the rule; refresh-team-crests.yml names the file it
+    # publishes.
+    ap.add_argument('--out', default=os.path.join(tempfile.gettempdir(), 'crests_by_id.json'))
     a = ap.parse_args(argv)
     if not os.path.exists(a.source):
         print('crests_by_id: %s is not here - nothing to generate from, the published file stands' % a.source)

@@ -66,16 +66,16 @@ def main(argv=None):
         with open(STEPS, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): the steps file is this guard's input. A guard whose input is missing warns and returns;
-        # it does not stop the lane it is supposed to be watching.
-        print('WARN dispatch steps: cannot read %s (%s) - the drift is unchecked this run' % (STEPS, e))
-        return 0
+        # 2026-12-18 (parent 08:54 Cairo): «مدخل مش مقروء = 3 + ::error::، مش WARN و0. الفرق إنهم خطوات مش حراس مش
+        # مبرر.» A step that says "fine" while it read nothing lies the same way a guard does.
+        print('::error::dispatch steps: cannot read %s (%s) - the drift is unchecked this run' % (STEPS, e))
+        return 3
     steps = {s['id']: s for s in doc.get('steps') or [] if s.get('id')}
     print('dispatch steps: %d step(s) in the file, %d looked at' % (len(steps), len(doc.get('steps') or [])))
     if not token:
-        print('WARN dispatch steps: no GITHUB_TOKEN, so the file cannot be compared with GitHub - the drift is '
+        print('::error::dispatch steps: no GITHUB_TOKEN, so the file cannot be compared with GitHub - the drift is '
               'unchecked this run')
-        return 0
+        return 3
     live = live_workflows(token)
     drift = []
     for name in sorted(set(live) - set(steps)):

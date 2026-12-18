@@ -7,9 +7,9 @@ This file used to hold the opposite rule (2026-12-17: "warns and continues, exit
 The sweep that reversed it found eleven such sites in nine guards inside `main()` plus four more in guard-named scripts;
 every one of them prints `::error::` and exits 3 now, and these tests hold that.
 
-Two entries here are LANE STEPS rather than guards (`dispatch_steps_agree.py`, `feed_stamp_matches_the_run.py`): they
-are not named as guards and they still warn and continue, deliberately, so the lane that carries them keeps running.
-They are pinned as they are, and they are named in the report as the open question rather than quietly changed.
+`dispatch_steps_agree.py` and `feed_stamp_matches_the_run.py` are lane steps rather than guards, and they were the two
+left warn-and-continue when this file was written. Owner 2026-12-18 (parent 08:54 Cairo): «الفرق إنهم خطوات مش حراس مش
+مبرر» - they exit 3 now too, and their tests moved with them.
 """
 import contextlib
 import io
@@ -64,34 +64,12 @@ def call_plain(module, args=(), patch=(), call=None):
     return rc, buf.getvalue()
 
 
-class TheGuardWarnsAndContinues(unittest.TestCase):
-    """The two lane steps that are not guards: they warn and the lane continues."""
-
-    def assert_warned(self, rc, out, guard):
-        self.assertEqual(0, rc, '%s stopped the run on an input it could not read\n%s' % (guard, out[-400:]))
-        self.assertIn('WARN', out, '%s said nothing about the input it could not read\n%s' % (guard, out[-400:]))
-
-    def test_dispatch_steps_agree_without_the_steps_file(self):
-        import dispatch_steps_agree as G
-        rc, out = call_argv(G, [], [('STEPS', '/nonexistent/steps.json')])
-        self.assert_warned(rc, out, 'dispatch_steps_agree')
-
-    def test_feed_stamp_matches_the_run_without_the_feed(self):
-        rc, out = run_script('feed_stamp_matches_the_run.py', '--file', '/nonexistent/match_channels.json')
-        self.assert_warned(rc, out, 'feed_stamp_matches_the_run')
-
-
 class TheGuardSaysNotMeasured(unittest.TestCase):
     """Every guard that cannot read its input: exit 3 and an `::error::` line, never a 0."""
 
     def assert_not_measured(self, rc, out, guard):
         self.assertEqual(3, rc, '%s did not say NOT MEASURED on an input it could not read\n%s' % (guard, out[-400:]))
         self.assertIn('::error::', out, '%s said nothing about the input it could not read\n%s' % (guard, out[-400:]))
-
-    def assert_warned(self, rc, out, guard):
-        # the two lane steps below are not guards: their contract is that the lane keeps running
-        self.assertEqual(0, rc, '%s stopped the run on an input it could not read\n%s' % (guard, out[-400:]))
-        self.assertIn('WARN', out, '%s said nothing about the input it could not read\n%s' % (guard, out[-400:]))
 
     def test_check_generated_utc_without_the_reader_list(self):
         import check_generated_utc as G
@@ -106,7 +84,7 @@ class TheGuardSaysNotMeasured(unittest.TestCase):
     def test_dispatch_steps_agree_without_the_steps_file(self):
         import dispatch_steps_agree as G
         rc, out = call_argv(G, [], [('STEPS', '/nonexistent/steps.json')])
-        self.assert_warned(rc, out, 'dispatch_steps_agree')
+        self.assert_not_measured(rc, out, 'dispatch_steps_agree')
 
     def test_check_every_written_file_has_a_reader_with_an_unreadable_ratchet(self):
         import check_every_written_file_has_a_reader as G
@@ -139,7 +117,7 @@ class TheGuardSaysNotMeasured(unittest.TestCase):
 
     def test_feed_stamp_matches_the_run_without_the_feed(self):
         rc, out = run_script('feed_stamp_matches_the_run.py', '--file', '/nonexistent/match_channels.json')
-        self.assert_warned(rc, out, 'feed_stamp_matches_the_run')
+        self.assert_not_measured(rc, out, 'feed_stamp_matches_the_run')
 
     def test_guard_crosswalk_is_fresh_without_its_file(self):
         import guard_crosswalk_is_fresh as G

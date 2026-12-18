@@ -78,6 +78,13 @@ class TheBuildChain(unittest.TestCase):
             'scripts/check_read_windows.py',
             'scripts/field_set_guard.py',
             'scripts/publish_guard.py',
+            # 2026-12-18 (parent 08:54 Cairo): three more guards open a write path and were not named here. Two write
+            # only under a flag the caller passes (`--json-out`, `--record-unserved`), the third writes the day-state
+            # file that gates its own second run of the day. The test asks "is every guard that can write named", so
+            # they are named - with which kind each one is, so a reader does not have to open them.
+            'scripts/assert_content_age.py',                      # --json-out only: the caller names the file
+            'scripts/file_manifest_guard.py',                     # --record-unserved only: the caller names the file
+            'scripts/check_live_scores_against_the_source.py',    # its own day-state file, which gates the second run
             'scripts/push_guard.py',
             'scripts/stage_guard.py',                             # --snapshot only: the tree it compares against
         })

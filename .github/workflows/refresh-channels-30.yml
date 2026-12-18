@@ -246,14 +246,30 @@ jobs:
           for f in match_center.json channels_frequencies.json match_channels.json; do
             cp -f "$f" "/tmp/feed/$f"
           done
-          for f in livefeed.json kof_transponders.json; do
-            [ -f "$f" ] && cp -f "$f" "/tmp/feed/$f" || true
-          done
-          # both write paths are env-overridable: a runner has no /downloads, and a step that dies creating one is a
-          # step that failed for a reason that has nothing to do with the feed
+          # 2026-12-18 (parent 14:35 EET): every input this build needs is published under
+          # `pipeline/channels_lane/state/`, and this step looked for them in the repo root and in
+          # `pipeline/feed/` - paths that hold nothing. Measured on the feed built 11:33:36Z: `sources_read`
+          # carried `live-feed.net: null`, `liveonsat: ""`, `ysscores: ""`, `kingofsat: ""` while the four pages
+          # answered 200 and the five state files sat in the tree. One path now, and it is the published one;
+          # the older locations stay as a fallback for a tree that predates the move. A missing input is said
+          # out loud here, because a build without it writes `read_at_utc: null` and reads as «the source said
+          # nothing» when the truth is «nobody asked».
           export FEED_OUT="${RUNNER_TEMP}/channels_freq_feed.json"
           export FEED_STATE="${RUNNER_TEMP}/channel_reads.json"
-          [ -f pipeline/feed/channel_reads.json ] && cp -f pipeline/feed/channel_reads.json "$FEED_STATE" || true
+          for f in livefeed.json kof_transponders.json transponder_reads.json liveonsat_segments.json channel_reads.json; do
+            src="pipeline/channels_lane/state/$f"
+            [ -f "$src" ] || src="pipeline/feed/$f"
+            [ -f "$src" ] || src="$f"
+            if [ ! -f "$src" ]; then
+              echo "::warning::the build has no $f - the feed will be written without that source and its read_at_utc will be empty"
+            elif [ "$f" = "channel_reads.json" ]; then
+              cp -f "$src" "$FEED_STATE"
+              echo "input from the published state: $f ($src)"
+            else
+              cp -f "$src" "/tmp/feed/$f"
+              echo "input from the published state: $f ($src)"
+            fi
+          done
           if ! python3 pipeline/channels_lane/code/build_upcoming.py; then
             echo "::error::build_upcoming.py failed; the layer would read a feed this run did not build"
             exit 1

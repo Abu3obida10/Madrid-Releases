@@ -588,10 +588,18 @@ jobs:
               sleep $(( (RANDOM % 8) + 2 ))
               continue
             fi
+            # Owner 2026-12-18 (parent 04:02 Cairo): a retry is for a race on main, not for a dirty tree. A tree with
+            # an uncommitted path is refused by the same rule on every attempt, so six attempts burn 22 minutes and
+            # the centre stays unpublished - which is exactly what #3730 did. Print the paths and stop; the next run
+            # starts from a clean checkout and has the whole ceiling to win the race with.
+            if grep -q 'uncommitted:' /tmp/push.out; then
+              echo "::error::CENTRE LANE: the tree was dirty at push time, so a retry would be refused the same way - stopping here instead of spending the ceiling: $(grep -o 'uncommitted:.*' /tmp/push.out | head -1 | cut -c1-700)"
+              exit 1
+            fi
             # 2026-12-15 (parent 21:55 Cairo): REBUILD after the rebase, do not re-commit. The next attempt resets to
             # the new tip and runs the build again, so the file that goes out was built from the tree it is pushed to.
             echo "push raced; rebuilding from the new tip instead of re-committing the old build"
-            echo "   the remote said: $(tail -3 /tmp/push.out | tr '\n' ' ')"
+            echo "   the remote said: $(grep -m1 -E 'refusing|error|rejected|REFUSED' /tmp/push.out || tail -3 /tmp/push.out | tr '\n' ' ')"
             OURS=$(git rev-parse HEAD)
             SKIP_BUILD=0
             sleep $(( (RANDOM % 8) + 2 ))

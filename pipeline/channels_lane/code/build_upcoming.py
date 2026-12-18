@@ -1139,7 +1139,10 @@ def main():
             'next_48h_with_any_broadcaster':'%d/%d'%(sum(1 for r in rows if r.get('hours_to_kickoff') is not None and 0<r['hours_to_kickoff']<=48 and (r.get('channels') or r.get('channel_status')=='foreign_only')),n48),
             # renamed in meaning: a match with an Arabic channel on an app is not «an Arabic channel on a satellite».
             # c48 counted any channel; this counts the verified tuning line, and the name says so.
-            'next_48h_arabic_channel_any':c48,
+            # 2026-12-18 (parent 16:20 Cairo): next_48h_arabic_channel_any held c48 - the count of fixtures with ANY
+            # channel - under a name that promises an Arabic channel on a satellite. It is the same number as
+            # next_48h_any_channel above, and the name is what made 43 read as an achievement. Removed; the strict
+            # count lives in next_48h_buckets.with_arabic_satellite_freq.
             'next_48h_foreign_only':sum(1 for r in rows if r.get('hours_to_kickoff') is not None and 0<r['hours_to_kickoff']<=48 and r.get('channel_status')=='foreign_only'),
             'text_escape_fixed':_esc[0],
             'next_48h_buckets':_buckets(rows),'channel_name_variants':len(variants_left),

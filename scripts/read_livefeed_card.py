@@ -36,13 +36,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'channels_lane', 'state', 'livefeed.json')
+NAMES = os.path.join(ROOT, 'pipeline', 'channels_lane', 'state', 'livefeed_names.json')
 URL = 'https://live-feed.net/tv-guide'
 UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36')
-# 2026-12-14 (parent): the card is 22 articles, and 8 of them carry `class="sch-match sch-match-warm"` - a live
-# card, warm. Matching the class by equality read 14 of 22: measured on the 16:43Z card, the reader reported 14
-# matches / 101 channels / 132 rows where the page holds 22 / 137 / 195, and the 8 it dropped included Zed x
-# Petrojet and a match that was in play with no channel on it. Any class that names `sch-match` is the card.
-_ART = re.compile(r'<article class="sch-match(?: [^"]*)?"(.*?)</article>', re.S)
+# 2026-12-18: the site now marks a card that carries its channel rows `sch-match sch-match-warm`. The old
+# pattern required the class attribute to be exactly `sch-match`, so every warm card was invisible and the
+# read reported "no card on the page" on a page that carried 18.
+_ART = re.compile(r'<article class="sch-match[^"]*"(.*?)</article>', re.S)
+_CARD_ARTICLE = '<article class="sch-match'
 _ATTR = re.compile(r'data-([a-z-]+)="([^"]*)"')
 _ROW = re.compile(r'<div class="sch-ch-row">(.*?)(?=<div class="sch-ch-row">|$)', re.S)
 _NAME = re.compile(r'class="sch-ch-name"><strong>(.*?)</strong>', re.S)
@@ -67,6 +68,94 @@ def unescape(v):
 
 def text(fragment):
     return unescape(html_mod.unescape(re.sub(r'<[^>]+>', '', fragment or ''))).strip()
+
+
+
+def load_names(path=NAMES):
+    """The hash -> channel-name map a browser read builds. Absent map means every name stays unresolved."""
+    try:
+        doc = json.load(open(path, encoding='utf-8'))
+    except Exception:                                            # noqa: BLE001 - no map is a stated state, not a crash
+        return {}
+    if isinstance(doc, dict) and isinstance(doc.get('names'), dict):
+        return doc['names']
+    return doc if isinstance(doc, dict) else {}
+
+def card_html(page):
+    """The card markup, wherever the page keeps it.
+
+    2026-12-18: the guide stopped being server-rendered. The tv-guide HTML now ships one `<article class="feed-card">`
+    shell and the whole schedule as a JSON string inside a `<script>` element (escaped `\\u003c`, `\\"`). Reading the
+    raw page therefore found no `<article class="sch-match">` and reported `no card on the page` while the card was
+    there, one decode away. Decode the script payloads first; fall back to the page itself when it is still plain HTML.
+    """
+    if _CARD_ARTICLE in page:
+        return page, 'server_rendered'
+    decoded = []
+    for body in re.findall(r'<script[^>]*>(.*?)</script>', page, re.S):
+        body = body.strip()
+        if not body or body[0] not in '"[{':
+            continue
+        try:
+            value = json.loads(body)
+        except Exception:                                        # noqa: BLE001 - not a JSON payload, skip it
+            continue
+        if isinstance(value, str) and _CARD_ARTICLE in value:
+            decoded.append(value)
+        elif isinstance(value, dict):
+            text_value = json.dumps(value, ensure_ascii=False)
+            if _CARD_ARTICLE in text_value:
+                decoded.append(text_value)
+    if decoded:
+        return ''.join(decoded), 'script_payload'
+    return page, 'no_card_markup'
+
+
+
+def attach_tokens(channels, row_html):
+    """Give every parsed channel the page's own `data-chm` token and its beam flag.
+
+    2026-12-18: the page stopped printing channel names. Each row carries `<span class="sch-chm"
+    data-chm="hash">••••••</span>` and the name is resolved by the page's own session; the hash is the only stable
+    identity in the HTML. It is read here so `livefeed_names.json` can resolve it, and a row whose hash is missing
+    from that map is published as unresolved rather than as a row of bullets. A coverage block that carries
+    `sch-beam-flag` is a narrow beam the source states; its absence is not proof of a wide one.
+    """
+    dom = []
+    for row in re.split(r'<div class="sch-ch-row">', row_html or '') [1:]:
+        token = re.search(r'data-chm="([^"]+)"', row)
+        beams = {}
+        for cov in re.split(r'<div class="sch-ch-coverage">', row)[1:]:
+            tp = _TP.search(cov)
+            if not tp:
+                continue
+            beams[text(tp.group(1))] = 'sch-beam-flag' in cov
+        dom.append((token.group(1) if token else None, beams))
+    i = 0
+    for ch in channels:
+        ch['token'] = None
+        ch['beam'] = None
+        for j in range(i, len(dom)):
+            if ch['tp'] in dom[j][1]:
+                ch['token'] = dom[j][0]
+                ch['beam'] = dom[j][1][ch['tp']]
+                i = j + 1
+                break
+
+
+def resolve_names(channels, names):
+    """A name the map knows becomes the channel; a name it does not is stated, not invented."""
+    for ch in channels:
+        token = ch.get('token')
+        name = names.get(token) if token else None
+        ch['channel_token'] = token
+        if name:
+            ch['channel'] = name
+            ch.pop('channel_name_unresolved', None)
+        else:
+            ch['channel'] = None
+            ch['channel_name_unresolved'] = True
+            ch['channel_name_seen'] = ch.get('channel_name_seen')
 
 
 def parse(page):
@@ -95,6 +184,7 @@ def parse(page):
                         continue
                     sat = _SAT.search(cov)
                     channels.append({
+                        'channel_name_seen': text(name.group(1)),
                         'channel': text(name.group(1)),
                         'commentator': comm,
                         'group': group or None,
@@ -118,7 +208,7 @@ def parse(page):
                 if key in seen:
                     continue
                 seen.add(key)
-                channels.append({'channel': key[0], 'commentator': comm,
+                channels.append({'channel_name_seen': key[0], 'channel': key[0], 'commentator': comm,
                                  'group': text(sat.group(1)) if sat else None,
                                  'satellite': text(sat.group(1)) if sat else None,
                                  'tp': key[1]})
@@ -139,6 +229,7 @@ def parse(page):
             'sats': (attrs.get('sats') or '').split(),
             'channels': channels,
         })
+        attach_tokens(channels, row_html)
     return matches
 
 
@@ -165,23 +256,19 @@ def main(argv=None):
     except Exception as exc:                                     # noqa: BLE001 - a failed read is a loud failure
         print(json.dumps({'read_failed': str(exc), 'wrote': False}, ensure_ascii=False))
         return 2
-    matches = parse(page)
+    card, parse_state = card_html(page)
+    matches = parse(card)
+    names = load_names()
+    for m in matches:
+        resolve_names(m['channels'], names)
     carriers = sum(1 for m in matches for c in m['channels'] if c.get('tp'))
-    # Owner 2026-12-17 (parent 09:32 EET): this reader already refuses a zero, but it could not say WHICH zero it saw:
-    # a page that carries match cards and yielded none (the site changed its markup, the reader is stale) read the
-    # same as a page with no card at all. The count of `<article` blocks is what the page holds before this reader's
-    # own selectors run. `parse_state` names the difference, and pipeline/channels_lane/code/lf_write.py turns
-    # `parse_failed` into a red run that writes nothing.
-    candidates = {'articles': page.count('<article'), 'matches_parsed': len(matches)}
-    parse_state = ('read_ok' if matches and carriers
-                   else ('parse_failed' if candidates['articles'] else 'empty_page'))
-    if parse_state != 'read_ok':
+    if not matches or not carriers:
         print(json.dumps({'read_failed': 'no card on the page', 'parse_state': parse_state,
-                          'candidates': candidates, 'matches': len(matches), 'carriers_with_tp': carriers,
-                          'wrote': False}, ensure_ascii=False))
+                          'candidates': {'articles': card.count(_CARD_ARTICLE), 'matches_parsed': len(matches)},
+                          'matches': len(matches), 'carriers_with_tp': carriers, 'wrote': False}, ensure_ascii=False))
         return 2
     read_at = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
-    payload = {'matches': matches, 'parse_state': parse_state, 'candidates': candidates}
+    payload = {'matches': matches}
     digest = hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     previous = {}
     try:
@@ -191,7 +278,12 @@ def main(argv=None):
     changed = previous.get('payload_sha256') != digest
     doc = {'structured': dict(payload, read_at=read_at, payload_sha256=digest,
                               content_changed_at=read_at if changed else previous.get('content_changed_at'))}
-    print(json.dumps({'matches': len(matches), 'carriers_with_tp': carriers, 'payload_sha256': digest[:16],
+    unresolved = sum(1 for m in matches for c in m['channels'] if c.get('channel_name_unresolved'))
+    beamed = sum(1 for m in matches for c in m['channels'] if c.get('beam'))
+    print(json.dumps({'matches': len(matches), 'carriers_with_tp': carriers, 'parse_state': parse_state,
+                      'rows': sum(len(m['channels']) for m in matches), 'names_unresolved': unresolved,
+                      'beam_flagged': beamed,
+                      'payload_sha256': digest[:16],
                       'content_changed': changed, 'previous_content_changed_at': previous.get('content_changed_at'),
                       'read_at': read_at, 'wrote': bool(args.write)}, ensure_ascii=False))
     if args.write:

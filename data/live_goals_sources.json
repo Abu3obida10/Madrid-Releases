@@ -1,6 +1,6 @@
 {
  "schema": "live-goals-sources/1",
- "generated_at": "2026-12-18T18:00:46Z",
+ "generated_at": "2026-12-18T18:04:17Z",
  "note": "goals read off the ysscores and FilGoal match pages for the fixtures in play. Keyed by our match_key so the worker can merge them without any join of its own. first_seen_utc is the earliest time a run of this reader saw that goal on that source, carried forward across runs: it is the only honest way to measure how late a source was. A page that fails is recorded with its status and contributes nothing; a goal is never carried forward on the strength of a page that did not answer.",
  "matches": {
   "2026-12-18|17:30|ys:9891|ys:8543": {
@@ -13,7 +13,7 @@
    "filgoal": {
     "filgoal_match_id": "374256",
     "url": "https://www.filgoal.com/matches/374256",
-    "read_at_utc": "2026-12-18T18:00:49Z",
+    "read_at_utc": "2026-12-18T18:04:20Z",
     "status": "ok",
     "goals": [],
     "rejected": [],
@@ -41,7 +41,7 @@
    "filgoal": {
     "filgoal_match_id": "380580",
     "url": "https://www.filgoal.com/matches/380580",
-    "read_at_utc": "2026-12-18T18:00:54Z",
+    "read_at_utc": "2026-12-18T18:04:26Z",
     "status": "ok",
     "goals": [],
     "rejected": [],
@@ -72,6 +72,16 @@
   "2026-12-18|16:40|ys:101713|ys:101718": {
    "ys_match_id": null,
    "kickoff_utc": "2026-12-18T16:40:00Z",
+   "status": "live",
+   "unreadable": {
+    "ys": "no_ys_match_id",
+    "filgoal": "no_page"
+   },
+   "first_seen": {}
+  },
+  "2026-12-18|16:00|ys:1872755|ys:157194": {
+   "ys_match_id": null,
+   "kickoff_utc": "2026-12-18T16:00:00Z",
    "status": "live",
    "unreadable": {
     "ys": "no_ys_match_id",
@@ -117,7 +127,8 @@
    "first_seen": {
     "filgoal:home:12:أحمد سامي": "2026-12-18T16:13:25Z",
     "filgoal:away:30:أحمد مختار": "2026-12-18T16:32:40Z"
-   }
+   },
+   "carried_forward": "fixture not read this run"
   },
   "2026-12-18|16:00|ys:316399|ys:319205": {
    "ys_match_id": null,
@@ -127,17 +138,8 @@
     "ys": "no_ys_match_id",
     "filgoal": "no_page"
    },
-   "first_seen": {}
-  },
-  "2026-12-18|16:00|ys:1872755|ys:157194": {
-   "ys_match_id": null,
-   "kickoff_utc": "2026-12-18T16:00:00Z",
-   "status": "live",
-   "unreadable": {
-    "ys": "no_ys_match_id",
-    "filgoal": "no_page"
-   },
-   "first_seen": {}
+   "first_seen": {},
+   "carried_forward": "fixture not read this run"
   },
   "2026-12-18|15:00|ys:1410910|ys:1702613": {
    "ys_match_id": null,
@@ -2718,13 +2720,13 @@
   }
  },
  "counts": {
-  "fixtures_in_play": 9,
+  "fixtures_in_play": 7,
   "ys_read": 0,
   "ys_ok": 0,
-  "fg_read": 3,
-  "fg_ok": 3,
+  "fg_read": 2,
+  "fg_ok": 2,
   "goals_ys": 0,
-  "goals_fg": 2,
+  "goals_fg": 0,
   "stopped": null,
   "fg_listing": 45
  }

@@ -510,8 +510,14 @@ jobs:
             # restore fails the commit still carries another lane's stale copy, the content guard refuses it, and the
             # log would show the refusal without saying the restore is why. It prints the paths that are still dirty
             # instead of staying quiet; it does not abort, because the guard is the thing that decides to publish.
-            if ! git restore --source=HEAD --staged --worktree -- match_details match_satellite_verified.json pipeline/ys_past_layer.json; then
-              echo "::warning::CENTRE LANE: could not put back the files this lane does not publish - the commit may carry another lane's stale copy and the content guard will refuse it: $(git status --porcelain -- match_details match_satellite_verified.json pipeline/ys_past_layer.json | tr '\n' ' ')"
+            # 2026-12-18 (this lane, after run #3728): `restore_the_urls_the_ban_cut.py --write` rewrites every file
+            # that carries the mark - 990 of 1360 in that run - and match_channels.json is one of them. Nothing staged
+            # it and nothing put it back, so the tree was dirty at push time and push.sh refused all four attempts
+            # with `refusing to push: uncommitted: match_channels.json`, then the lane ran out of its 25 minutes and
+            # the centre went unpublished. match_channels.json belongs to match-channels-file.yml, which runs the same
+            # restore on its own cadence, so this lane puts it back like the three above instead of publishing it.
+            if ! git restore --source=HEAD --staged --worktree -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json; then
+              echo "::warning::CENTRE LANE: could not put back the files this lane does not publish - the commit may carry another lane's stale copy and the content guard will refuse it: $(git status --porcelain -- match_details match_satellite_verified.json pipeline/ys_past_layer.json match_channels.json | tr '\n' ' ')"
             fi
             # 2026-12-10 (parent): the build writes these two and nothing staged them, so `push.sh` refused every
             # attempt on a dirty tree and the centre did not publish for three hours - run 1529 at 13:03:56Z was

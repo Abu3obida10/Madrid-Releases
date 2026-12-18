@@ -62,8 +62,14 @@ class DeclarationFormat(unittest.TestCase):
         import tempfile
         import os
         import json as J
+        # 2026-12-18 (parent 09:42 EET): this chdir'd into the temporary directory and never came back, so the
+        # `with` block deleted the directory the process was standing in and every later test that asked for the
+        # working directory got FileNotFoundError. Thirty-eight tests failed in the full run and passed alone; this
+        # line was the whole cause.
+        here = os.getcwd()
         with tempfile.TemporaryDirectory() as d:
             os.chdir(d)
+            self.addCleanup(os.chdir, here)
             J.dump({'fixtures': [row('a', '2026-12-14T00:00:00Z'), row('b', '2026-12-14T00:00:00Z')]},
                    open('expected_lineups.json', 'w'))
             os.makedirs('scripts', exist_ok=True)

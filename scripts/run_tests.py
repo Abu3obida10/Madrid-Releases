@@ -221,6 +221,56 @@ def known():
     return out
 
 
+def _safe_cwd():
+    """The working directory, or None when the process is standing in a directory that no longer exists."""
+    try:
+        return os.getcwd()
+    except OSError:
+        return None
+
+
+class CwdKeepingSuite(unittest.TestSuite):
+    """Runs every test from the same working directory, and names the module that moved it.
+
+    2026-12-18 (parent 09:42 EET): 38 of the 114 new failures were not failures at all - they passed alone and only
+    broke inside the full run. `tests/test_aged_out_lineups.py` did `os.chdir(tempdir)` inside a
+    `TemporaryDirectory` and never came back, so the block deleted the directory the process was standing in and
+    every later `os.getcwd()` raised FileNotFoundError. One line poisoned thirty-eight tests, and the number that
+    came out read as thirty-eight defects.
+
+    A module that moves the process is a fact worth printing - it is the same shape as a leaked temp dir - but it
+    must not be allowed to decide what the next module reports. So each test runs from the directory the run
+    started in, and the module that moved it is counted by name.
+    """
+
+    def run(self, result, debug=False):
+        start = _safe_cwd()
+        for test in self._tests:
+            before = _safe_cwd()
+            if start is not None and before != start:
+                try:
+                    os.chdir(start)
+                except OSError:
+                    pass
+            test(result)
+            after = _safe_cwd()
+            if after != start:
+                ident = test.id() if hasattr(test, 'id') else ''
+                parts = ident.split('.')
+                module = (parts[1] if len(parts) > 1 and parts[0] == 'tests'
+                          else getattr(test, '__class__', type(test)).__module__.split('.')[-1])
+                leaks = getattr(result, 'cwd_moved', None)
+                if leaks is None:
+                    leaks = result.cwd_moved = {}
+                leaks[module] = leaks.get(module, 0) + 1
+                if start is not None:
+                    try:
+                        os.chdir(start)
+                    except OSError:
+                        pass
+        return result
+
+
 class Collect(unittest.TestResult):
     """Failures and errors kept apart: a failure may be known, an error never is.
 
@@ -353,7 +403,7 @@ def main(argv):
     temp_before = _temp_dirs()
     judge_temp = not argv
     loader = unittest.TestLoader()
-    suite = unittest.TestSuite()
+    suite = CwdKeepingSuite()
     # Pipeline parent 2026-12-10: a module that collects nothing is not a pass. Nineteen tests in three files were
     # written as module-level functions, so the loader took none of them and the run printed `0 passed, 0 failed,
     # 0 errors` - a number that reads as green and covers nothing. The total hid it because the sum stayed
@@ -440,6 +490,14 @@ def main(argv):
                 print('  leak  %-58s %d' % (module, len(result.temp_by_module[module])))
         else:
             print('temp dirs a module left behind: 0 modules, 0 dirs')
+    moved = getattr(result, 'cwd_moved', None)
+    if moved:
+        print('working directory moved by: %d module(s) - each was put back before the next test ran'
+              % len(moved))
+        for module in sorted(moved, key=lambda m: (-moved[m], m)):
+            print('  moved %-58s %d test(s)' % (module, moved[module]))
+    else:
+        print('working directory moved by: 0 modules')
         # Pipeline parent 2026-12-10: the count was measured and then left on the machine, so every run added to a
         # pile that reached 31,129 and once killed a run at 70,650 with OSError: Too many links. Counting a leak is
         # not cleaning it. The dirs this run created are removed here; the ceiling below still judges what the run

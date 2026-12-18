@@ -5154,6 +5154,13 @@ def fill_commentator_from_pairs(rec):
     return 1
 
 
+# 2026-12-18: these two constants sat between the two definitions of `settle_commentators_from_the_name`, and
+# deleting the shadowed one took them with it - thirteen tests in two modules went from passing to NameError. They
+# belong to the reader below, not to the function that was removed.
+COMMENTATOR_READ_FRESH_HOURS = 6
+COMMENTATOR_SAYS_NOBODY = ('not_announced_yet', 'not_listed', 'not_published_yet')
+
+
 def _as_utc_moment(value):
     """A clock reading as a datetime. `now_utc()` returns a string and callers pass it around, so both are read."""
     if isinstance(value, dt.datetime):

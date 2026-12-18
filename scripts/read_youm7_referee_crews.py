@@ -132,6 +132,50 @@ def story_date(href):
     return '%s-%02d-%02d' % (m.group(1), int(m.group(2)), int(m.group(3)))
 
 
+def carry_forward(previous, found, days_read):
+    """A crew this pass did not re-find stays, unless a successful read covered its day and named none.
+
+    Owner 2026-12-18 (parent 07:10 EET). A pass that found nothing wrote `crew: []` over the two crews already
+    published for 2026-12-15 - محمد عباس قابيل (المقاولون العرب × مودرن سبورت) and عبد الرحمن صالح (إنبي × طلائع
+    الجيش) - and the counters moved from `stories_listed 278 · read 9 · found 2 · written 2` to
+    `262 · 4 · 0 · 0`. The page listed fewer stories that morning; that is a fact about the page, not about the
+    appointments it printed yesterday.
+
+    The rule is the one the whole night is built on: a read that found nothing is not evidence that nothing is
+    there. A row leaves only when a read that SUCCEEDED covered its own article day and named no crew for that
+    fixture. A row whose day this pass never read is carried unchanged, with its own `read_at_utc`, and says so
+    with `not_retried_this_cycle: true` - the mark `scripts/read_row_pages.py` uses for the same fact.
+
+    `days_read` holds the article dates of the stories this pass fetched and parsed. A story that failed to
+    fetch contributes no day, so a failed read can never be what removes a crew.
+    """
+    found_keys = {(r.get('article_date_cairo'), frozenset((r.get('home_ar'), r.get('away_ar')))) for r in found}
+    carried = []
+    for r in previous or []:
+        if not isinstance(r, dict):
+            continue
+        key = (r.get('article_date_cairo'), frozenset((r.get('home_ar'), r.get('away_ar'))))
+        if key in found_keys:
+            continue                       # this cycle read the day and printed it again; the fresh row wins
+        if r.get('article_date_cairo') in days_read:
+            continue                       # the source was read for that day and named no crew for this fixture
+        row = dict(r)
+        row['not_retried_this_cycle'] = True
+        carried.append(row)
+    return carried + list(found)
+
+
+def previous_rows():
+    """The crews the published file carries now, or nothing when it is absent or unreadable."""
+    try:
+        with open(OUT, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    rows = doc.get('crew') if isinstance(doc, dict) else None
+    return [r for r in (rows or []) if isinstance(r, dict)]
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--pages', type=int, default=6)
@@ -143,6 +187,7 @@ def main(argv):
     del REFUSED[:]
     read = kept = 0
     rows = []
+    days_read = set()
     for href, title in listed:
         if not any(w in title for w in ('حكم', 'حكام', 'تحكيم')):
             continue
@@ -153,6 +198,8 @@ def main(argv):
             continue
         read += 1
         date = story_date(href)
+        if date:
+            days_read.add(date)
         for name, home, away in crews_in(body):
             kept += 1
             # the story's date is the day it was printed, which is the night before the match it names; the
@@ -172,6 +219,10 @@ def main(argv):
         seen.add(k)
         uniq.append(r)
 
+    before = previous_rows()
+    crew = carry_forward(before, uniq, days_read)
+    carried = sum(1 for r in crew if r.get('not_retried_this_cycle'))
+
     doc = {
         'schema': SCHEMA,
         'note': ('The referee crews a public Arabic newspaper printed for a matchday, one row per fixture, in the '
@@ -182,13 +233,15 @@ def main(argv):
         'source': 'https://www.youm7.com/Section/أخبار-الرياضة/298/1',
         'read_at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'counts': {'stories_listed': len(listed), 'stories_read': read, 'charges_found': kept,
-                   'rows_written': len(uniq)},
-        'crew': uniq,
+                   'rows_written': len(crew), 'rows_carried': carried, 'rows_before': len(before),
+                   'days_read': sorted(days_read)},
+        'crew': crew,
     }
     with open(OUT, 'w', encoding='utf-8') as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
         fh.write('\n')
-    print('stories read: %d · charges found: %d · rows written: %d' % (read, kept, len(uniq)))
+    print('stories read: %d · charges found: %d · rows written: %d · carried: %d of %d published'
+          % (read, kept, len(crew), carried, len(before)))
     print('wrote', OUT)
     return 0
 

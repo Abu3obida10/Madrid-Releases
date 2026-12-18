@@ -12038,6 +12038,38 @@ def shape_the_rows(doc):
     return count
 
 
+KICKOFF_MOVE_RECORD = os.path.join(ROOT, 'data', 'kickoff_reread_worker.json')
+
+
+def apply_the_kickoff_moves_the_reread_lane_recorded(doc):
+    """Apply the kickoff corrections `refresh-kickoff-reread` recorded, because it no longer publishes this file.
+
+    Owner 2026-12-18 (parent 08:39 EET). That lane moved a corrected kickoff's key on `match_center.json` and
+    `match_stats.json` and committed them, which made three writers of one whole-file rebuild and a rebase conflict
+    on every cycle that met it (`CONFLICT (content): Merge conflict in match_center.json`, run 50236145431). The
+    correction is not lost by taking it out: the worker now records every move it applies in
+    `data/kickoff_reread_worker.json` under `centre_moves`, and this build replays them with the same
+    `apply_centre` the worker used - same fields copied, same retired key kept on `rejected_legacy_keys`.
+
+    A record for a move this centre already carries answers `absent` and changes nothing, so replaying the whole
+    list every cycle is a no-op rather than a repeated move.
+    """
+    try:
+        with open(KICKOFF_MOVE_RECORD, encoding='utf-8') as fh:
+            record = json.load(fh)
+    except (OSError, ValueError):
+        return 0
+    moves = record.get('centre_moves') if isinstance(record, dict) else None
+    if not moves:
+        return 0
+    try:
+        from apply_match_channels_patch import apply_centre
+    except ImportError:
+        return 0
+    out = apply_centre(doc, {'corrections': moves})
+    return int(out.get('moved') or 0)
+
+
 def main(argv=None):
     # The attempt record lives in one module because sixteen guards write it now. This builder called it without
     # importing it, so the call at the end of main raised NameError and the file was never written: at 237c11d33 a
@@ -12824,6 +12856,15 @@ def main(argv=None):
     # Owner 2026-12-18 (parent 02:11 Cairo): last, so it covers every pass that filled a field or wrote a reason -
     # including the refusals above, which can take a name off a row.
     clear_the_reason_the_value_answered(doc.get('matches') or [])
+    # 2026-12-18 (parent 08:39 EET): `refresh-kickoff-reread` was the third writer of this file - it moved a
+    # corrected kickoff's key on the row the app clicks through - and a second writer of a whole-file rebuild is a
+    # rebase conflict on every cycle that meets it. The centre is the only writer now, so the corrections it applied
+    # are read from the record that lane publishes instead: `data/kickoff_reread_worker.json` `centre_moves`.
+    # Applied last, before the write, because the move changes the row's own key. Idempotent: once the row carries
+    # the new key the same record answers `absent` and changes nothing.
+    _moved = apply_the_kickoff_moves_the_reread_lane_recorded(doc)
+    if _moved:
+        print('kickoff moves from the reread lane: %d row(s) re-keyed from its record' % _moved)
     changed, marker = save_feed(CENTER, doc)
     record_build_outcome('wrote', rows=len(doc.get('matches') or []), marker=marker, changed=bool(changed))
     _glyph = arabic_fields.normalise_arabic_letters(doc)

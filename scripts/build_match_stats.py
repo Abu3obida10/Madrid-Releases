@@ -1545,6 +1545,35 @@ EMPTY_STATS_REASON = {
 }
 
 
+KICKOFF_MOVE_RECORD = os.path.join(ROOT, 'data', 'kickoff_reread_worker.json')
+
+
+def apply_the_kickoff_moves_the_reread_lane_recorded(doc):
+    """Apply the kickoff corrections `refresh-kickoff-reread` recorded for this file.
+
+    Owner 2026-12-18 (parent 08:40 EET). That lane moved a corrected kickoff's key in `match_stats.json` and
+    committed the whole file, so a stats rebuild and a reread correction were two writers of one file. This lane
+    owns the file, so it applies the move: `scripts/kickoff_reread_worker.py` records every move under `stats_moves`
+    in `data/kickoff_reread_worker.json`, and `apply_stats` is the function the worker itself used - it moves the
+    row's key and repoints `key_map`, so a stats row is not orphaned. A move this file already carries answers
+    `absent`, so replaying the record every cycle is a no-op.
+    """
+    try:
+        with open(KICKOFF_MOVE_RECORD, encoding='utf-8') as fh:
+            record = json.load(fh)
+    except (OSError, ValueError):
+        return 0
+    moves = record.get('stats_moves') if isinstance(record, dict) else None
+    if not moves:
+        return 0
+    try:
+        from apply_match_channels_patch import apply_stats
+    except ImportError:
+        return 0
+    out = apply_stats(doc, {'corrections': moves})
+    return int(out.get('moved') or 0)
+
+
 def main():
     # 2026-12-11 (parent): the guards in this builder call the one attempt record, and it was called without being
     # imported - NameError on both refusal paths and on the line before save_feed, so match_stats.json could not be
@@ -2844,6 +2873,14 @@ def main():
     _residue = strip_banned_residue.strip(doc)
     print('banned residue: %d row(s) reading %s had %d field(s) removed, %d row(s) naming a page left alone'
           % (_residue['rows'], publish_guard.NOT_PERMITTED_SOURCE, _residue['fields'], _residue['untouched']))
+    # 2026-12-18 (parent 08:40 EET): `refresh-kickoff-reread` used to move a corrected kickoff's key in this file
+    # too, which made two writers of one whole-file rebuild. The owner of this file is this lane, so the move is
+    # read from the record that lane publishes - `data/kickoff_reread_worker.json` `stats_moves` - and applied here,
+    # last, with the same `apply_stats` the worker used (it repoints `key_map` as well, so a stats row is not
+    # orphaned). Idempotent: a move this file already carries answers `absent` and changes nothing.
+    _stats_moved = apply_the_kickoff_moves_the_reread_lane_recorded(doc)
+    if _stats_moved:
+        print('kickoff moves from the reread lane: %d stats row(s) re-keyed from its record' % _stats_moved)
     doc['last_read_at'] = now_z()
     _changed, _marker = save_feed(out_path, doc,
                                   content=lambda d: {k: v for k, v in d.items() if k != 'last_read_at'})

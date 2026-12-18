@@ -144,8 +144,33 @@ def check(layer_path, limits_path, now=None):
         return False, '%s: no readable stamp (%r from %s)%s' % (key, stamp, stamp_field, fallback)
     age = (now - at).total_seconds() / 3600.0
     if age > limit:
-        return False, ('%s: its %s is %s, %.1f hours ago, over the %.1f hour limit - the lane is not reading its '
-                       'source%s' % (key, stamp_field, stamp, age, limit, fallback))
+        # Owner 2026-12-18 (parent 15:04 EET): an old stamp has more than one cause, and this line used to name only
+        # one of them. Measured today: competition_standings.json sat at 09:39:01Z for 3.7 hours while the build was
+        # reading its source every cycle and the content guard refused the write, so the served bytes never changed.
+        # The gate said "the lane is not reading its source" and sent two hours of work at the read, which was fine.
+        # The attempt record is on the file itself: when it says refused, the write is what stopped, and the refusal
+        # is what to print.
+        attempt = doc.get('write_attempt') if isinstance(doc.get('write_attempt'), dict) else {}
+        refused = bool(attempt.get('refused'))
+        if refused:
+            why = ''
+            refusals = attempt.get('refusals')
+            if isinstance(refusals, list) and refusals:
+                last = refusals[-1]
+                if isinstance(last, dict):
+                    why = str(last.get('reason') or last.get('message') or '')
+                else:
+                    why = str(last)
+            elif attempt.get('reason'):
+                why = str(attempt['reason'])
+            return False, ('%s: its %s is %s, %.1f hours ago, over the %.1f hour limit - and the last write was '
+                           'REFUSED at %s, so the served file is the file from before that refusal. The lane may be '
+                           'reading its source; what stopped is the write. Refusal: %s%s'
+                           % (key, stamp_field, stamp, age, limit, attempt.get('at') or 'unknown', why or 'not recorded',
+                              fallback))
+        return False, ('%s: its %s is %s, %.1f hours ago, over the %.1f hour limit - no refused write is recorded on '
+                       'the file, so the lane is not reading its source%s' % (key, stamp_field, stamp, age, limit,
+                                                                              fallback))
     return True, '%s: %s is %s, %.1f hours ago, inside the %.1f hour limit%s' % (key, stamp_field, stamp, age, limit,
                                                                                     fallback)
 

@@ -3674,11 +3674,20 @@ def apply_announced_commentators(rows, path=None):
             doc = json.load(fh)
     except (OSError, ValueError):
         return 0
-    said, absence_for = {}, {}
+    said, absence_for, channel_said = {}, {}, {}
     for r in doc.get('rows') or []:
         key = str(r.get('match_key') or '').strip()
         if not key:
             continue
+        # 2026-12-18 (parent 17:58 Cairo): the batch names the carrier as well as the commentator, and the centre
+        # takes the channel line from match_channels.json only. Measured on 2026-12-20|16:00|ys:101745|ys:102049:
+        # the fill carried primary.channel_ar «بي إن سبورت 2» and match_channels.json carried channel_ar null, so
+        # a channel the source printed was lost between two files. The name comes from the page, not from a guess,
+        # so it fills an empty slot and never replaces a value the channels lane wrote.
+        _p = r.get('primary') if isinstance(r.get('primary'), dict) else {}
+        _ch = str(_p.get('channel_ar') or r.get('channel_ar') or '').strip()
+        if _ch:
+            channel_said[key] = _ch
         name = str(r.get('commentator_ar') or '').strip()
         if str(r.get('state') or '') == 'announced' and name:
             said[key] = name
@@ -3691,6 +3700,11 @@ def apply_announced_commentators(rows, path=None):
     filled = stated = cleared = held = verdicts = 0
     for rec in rows:
         key = str(rec.get('match_key') or '')
+        _fill_ch = channel_said.get(key)
+        if _fill_ch and not str(rec.get('channel_ar') or '').strip():
+            rec['channel_ar'] = _fill_ch
+            rec['channel_source'] = 'commentator_fill.json:primary'
+            filled += 1
         name = said.get(key)
         if name:
             if str(rec.get('commentator_ar') or '').strip() != name:

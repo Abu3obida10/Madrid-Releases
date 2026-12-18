@@ -366,6 +366,46 @@ def _same_fixture_new_kickoff(key, local_rows):
     return hits[0] if len(hits) == 1 else None
 
 
+def left_with_the_centre(key, base_doc):
+    """True when the published centre no longer names this fixture AND it is newer than the file that had it.
+
+    2026-12-18 (parent 13:30 EET): five rows keyed `2026-12-18|11:00|...` were refused as losses. They had kicked
+    off an hour earlier, and the centre (`generated_utc 11:02:08Z`) did not carry them at all: they left with the
+    centre, which is the authority. The guard's window rule said a row inside 210 minutes may not leave, and that
+    rule fought the source of truth.
+
+    The freshness condition is what keeps this from becoming a back door: the centre is built every ~15 minutes and
+    this file every ~50, so between them a row can be in the file and not yet in the centre. An older centre is not
+    evidence that the fixture is gone - it has not looked yet - so the row stays a loss and the guard still refuses.
+    """
+    centre = _centre_document()
+    if not centre:
+        return False
+    centre_at = centre.get('generated_utc') or centre.get('generated_at')
+    base_at = (base_doc or {}).get('generated_at') if isinstance(base_doc, dict) else None
+    if not centre_at or not base_at or str(centre_at) <= str(base_at):
+        return False
+    raw = _raw_key(key)
+    for row in centre.get('matches') or []:
+        if isinstance(row, dict) and row.get('match_key') == raw:
+            return False
+    return True
+
+
+_CENTRE = {}
+
+
+def _centre_document():
+    """The centre this checkout carries, read once. A missing or unreadable centre is no evidence either way."""
+    if 'doc' not in _CENTRE:
+        try:
+            with open('match_center.json', encoding='utf-8') as f:
+                _CENTRE['doc'] = json.load(f)
+        except (OSError, ValueError):
+            _CENTRE['doc'] = None
+    return _CENTRE['doc']
+
+
 def compare(path, base_text, local_text):
     """{kind, missing, removed_rows} - what this commit drops from one file."""
     out = {'path': path, 'kind': None, 'missing': [], 'counts': {}}
@@ -399,13 +439,17 @@ def compare(path, base_text, local_text):
             # the two apart in the counts so a reader sees `rekeyed_rows` next to `missing_rows`.
             rekeyed = {}
             still = []
+            with_centre = []
             for k in gone:
                 new_key = rekey_target(k, brows.get(k), lrows)
                 if new_key:
                     rekeyed[_raw_key(k)] = _raw_key(new_key)
+                elif left_with_the_centre(k, base_doc):
+                    with_centre.append(k)
                 else:
                     still.append(k)
             out['rekeyed'] = rekeyed
+            out['left_with_the_centre'] = with_centre
             out['missing'] = sorted(still)
             # Parent 2026-12-16 15:09 (Cairo): a refusal that says "2" and not which two cannot be acted on. The
             # keys were already in out['missing']; the line a reader sees printed the counts only, so run
@@ -413,8 +457,10 @@ def compare(path, base_text, local_text):
             # five of them, and the rest counted - so the next refusal can be answered instead of re-run.
             out['counts'] = {'base_rows': len(brows), 'local_rows': len(lrows),
                              'missing_rows': len(still), 'rekeyed_rows': len(rekeyed),
+                             'left_with_the_centre_rows': len(with_centre),
                              'missing_keys': sorted(still)[:5],
-                             'rekeyed_keys': {k: rekeyed[k] for k in sorted(rekeyed)[:5]}}
+                             'rekeyed_keys': {k: rekeyed[k] for k in sorted(rekeyed)[:5]},
+                             'left_with_the_centre_keys': sorted(with_centre)[:5]}
             # Owner 2026-12-17 (parent 08:19 EET): counted on the LOCAL list only. The union of base and local keys
             # made the line read `284 of 239 row(s)` - a number larger than the list it describes, a counter claiming
             # something impossible. The question is how many rows of THIS build cannot be named.

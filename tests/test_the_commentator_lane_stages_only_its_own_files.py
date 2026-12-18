@@ -21,8 +21,12 @@ LANE = 'refresh-commentators'
 
 # What this lane's own builders write: commentator_job.py applies commentator_ar into the two served files, prep
 # writes the url queue, the job writes the fill and backfill, make_state.py writes state.json.
+# 2026-12-18 (parent 08:27 EET): `match_center.json` came out of this list. Two lanes committed the centre and
+# every rebase of a centre commit conflicted on the same line (`CONFLICT (content): Merge conflict in
+# match_center.json`, run 50236145431 at 06:04 and 06:20, five attempts, nothing published). One writer: the centre
+# lane. The name this lane finds still reaches the card through `pipeline/commentator_fill.json`, which
+# `scripts/build_match_center.py:3616` reads and stamps as `commentator_fill.json:announced`.
 OWN = (
-    'match_center.json',
     'match_live.json',
     'state.json',
     'pipeline/commentator_fill.json',

@@ -325,8 +325,16 @@ jobs:
             # 2026-12-18 (parent 07:09 EET): state.json describes what is committed, but sixteen lanes write it and
             # every rebase onto main conflicts in it. It goes back to HEAD with the write attempts instead of
             # being published by this lane.
-            if ! git restore --source=HEAD --staged --worktree -- state.json health/write_attempts; then
-              echo "::warning::could not put back state.json and health/write_attempts"
+            # 2026-12-18 (parent 09:55 Cairo): the push was refused every cycle today with
+            # `refusing to push: uncommitted: match_satellite_verified.json` - a file this lane neither writes nor
+            # owns (the satellite lane derives it). push.sh refuses a tree with uncommitted changes because no sha
+            # describes what would be pushed, so one foreign file held the standings and the scorers off main from
+            # 11:08Z on 17 December. `health/refused/` is this build's own record of a refused document and it was
+            # the second name in the same message on the first attempt; it is printed in the log, and it does not
+            # belong in a commit that publishes two competition files. Both go back to HEAD with state.json.
+            if ! git restore --source=HEAD --staged --worktree -- state.json health/write_attempts \
+                    match_satellite_verified.json health/refused; then
+              echo "::warning::could not put back state.json, health/write_attempts, match_satellite_verified.json and health/refused"
             fi
             if git diff --cached --quiet; then
               # 2026-12-11 (parent): "nothing staged" is not "nothing to publish". After a lost rebase the reset

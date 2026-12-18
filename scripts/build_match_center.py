@@ -4767,9 +4767,9 @@ def annotate_score_state(rows, now=None):
     is born:
       * null - the score is readable. The worker has no positive word for this and neither does this: a field that
         says "fine" on 468 rows is a field every reader has to know the spelling of before it can answer anything.
-      * `score_unreadable` - no score, the fixture kicked off more than 130 minutes ago, and it is inside the
-        worker's seven-day ceiling. Past seven days the row says nothing: the worker has dropped it by then, and a
-        warning on a fixture from last week is noise on a row that should be quiet.
+      * `score_unreadable` - no score, and the fixture kicked off more than 130 minutes ago. No upper bound: a row
+        that says nothing reads on the screen as the kickoff time in the result slot, which is a lie about a match
+        that has finished.
     A row that has not kicked off is NOT unreadable: 441 of the 911 rows are `not_started`, they have no score because
     the match has not begun, and calling that "unreadable" would be a lie on 441 rows.
 
@@ -4792,11 +4792,12 @@ def annotate_score_state(rows, now=None):
             except ValueError:
                 started = None
         age_min = None if started is None else (now - started).total_seconds() / 60.0
-        # Owner 2026-12-18 (parent 21:22 EET): the mark has the worker's own ceiling. The worker drops a row seven
-        # days after its kickoff (`__retireUnknown`); the centre keeps the row, so it says nothing instead. Measured
-        # on the first publish that carried this field: the only two rows that would have been marked were finished
-        # fixtures from 2026-12-10, eight days old - a warning on an old row is noise on a row that should be quiet.
-        if age_min is not None and 130 < age_min <= 7 * 24 * 60:
+        # Owner 2026-12-18 (parent 21:22 EET, withdrawn 21:22:50): a seven-day ceiling was the wrong call and it is
+        # not here. A `null` row is not a quiet row - the screen shows the kickoff time where the result belongs - so
+        # the ceiling did not silence an old fixture, it made the screen lie about one that has finished. "النتيجة مش
+        # مقروءة" on a fixture from 2026-12-10 is true, and true beats tidy. No upper bound: past 130 minutes with no
+        # score, the row says so however old it is.
+        if age_min is not None and age_min > 130:
             rec['score_state'] = 'score_unreadable'
             counts['score_unreadable'] += 1
         else:

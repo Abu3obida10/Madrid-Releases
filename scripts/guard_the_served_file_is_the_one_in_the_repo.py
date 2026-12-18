@@ -9,7 +9,7 @@ Owner 2026-12-18 (parent 11:14 Cairo): one threshold for every file is wrong. `m
 minutes, so a fixed ten minutes marks a normal state red, and a fixed twenty would go green on a real delay the day
 the cadence changes. The line is measured from the file's own writes in `origin/main`:
 
-    threshold = min(60, max(10, 2 x cadence))
+    threshold = min(60, max(10, 2.5 x cadence))
 
 and the cadence is the median gap between its last writes. Two conditions stop that from becoming a way to excuse a
 stale file:
@@ -18,6 +18,12 @@ stale file:
     twelve-hour line is a dead file that reads green;
   * a cadence that slowed down is red on its own, because the slowing is the defect. The line follows the cadence
     only while the cadence is steady.
+
+Owner 2026-12-18 (parent 15:17 Cairo): `2 x cadence` calls one missed cycle a stop, because a file written every
+18 minutes is 36 minutes old the moment it misses one write and its line is 36.2. `news.json` measured 47.8 minutes
+on a 18.1-minute cadence: one and a half cycles, not a stopped lane. The line is `2.5 x cadence` - still under the
+60 cap, still red on a real stop, and a single missed cycle stops being red. A file past 90 minutes is a stop
+whatever its cadence says, and that is the number to look at when the line looks generous.
 
 Owner 2026-12-18 (parent 13:15 Cairo), three corrections that matter more than the line itself:
 
@@ -123,10 +129,10 @@ def slowed_down(gaps):
 
 
 def line_for(cadence, max_minutes=MIN_LINE_MINUTES):
-    """min(60, max(10, 2 x cadence)) - the cap and the floor are what keep it honest."""
+    """min(60, max(10, 2.5 x cadence)) - the cap and the floor are what keep it honest."""
     if cadence is None:
         return max_minutes, 'cadence not measured: the floor applies'
-    return min(MAX_LINE_MINUTES, max(max_minutes, round(2 * cadence, 1))), 'max(10, 2 x %.1f), capped at 60' % cadence
+    return min(MAX_LINE_MINUTES, max(max_minutes, round(2.5 * cadence, 1))), 'max(10, 2.5 x %.1f), capped at 60' % cadence
 
 
 LIVE_FILES = ('match_live.json', 'live_ticks.json')
@@ -258,7 +264,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--files', default=','.join(FILES))
     ap.add_argument('--max-minutes', type=int, default=MIN_LINE_MINUTES,
-                    help='the floor of the line; the line is max(floor, 2 x cadence), capped at 60')
+                    help='the floor of the line; the line is max(floor, 2.5 x cadence), capped at 60')
     ap.add_argument('--writes', type=int, default=10, help='how many of the file\'s own writes the cadence is read from')
     ap.add_argument('--state', default=None,
                     help='json file the previous run wrote: a slowdown is red only when the previous run saw it too')
@@ -303,7 +309,7 @@ def main(argv=None):
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))
     else:
-        print('verdict %s · %d file(s) · line = max(%d, 2 x cadence), capped at %d'
+        print('verdict %s · %d file(s) · line = max(%d, 2.5 x cadence), capped at %d'
               % (out['verdict'], out['files'], a.max_minutes, MAX_LINE_MINUTES))
         print('%-26s %-20s %-20s %6s %8s %7s %7s %6s  %-8s %s'
               % ('file', 'repo', 'served', 'diff', 'cadence', 'line', 'age', 'live', 'verdict', 'slowdown'))

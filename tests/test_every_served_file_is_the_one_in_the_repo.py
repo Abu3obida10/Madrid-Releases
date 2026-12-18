@@ -2,7 +2,7 @@
 
 Owner 2026-12-18 (parent 11:14 Cairo): one fixed threshold is wrong. `match_live.json` is written every few minutes,
 so ten minutes marks a normal state red and twenty would go green the day the cadence changes. The line is
-`min(60, max(10, 2 x cadence))`, the cadence is the median gap between the file's own last writes in `origin/main`,
+`min(60, max(10, 2.5 x cadence))`, the cadence is the median gap between the file's own last writes in `origin/main`,
 and the cap and the slowdown rule are what stop it from becoming a way to excuse a stale file.
 
 Measured on the real writes of `match_live.json` (11:12:07, 11:01:24, 10:55:38, 10:45:55, 10:40:36, 10:31:32,
@@ -27,8 +27,9 @@ def commits_at(stamps):
 
 
 class TheLineFollowsTheCadence(unittest.TestCase):
-    def test_the_line_is_twice_the_cadence_and_never_below_ten(self):
-        self.assertEqual(G.line_for(6.9)[0], 13.8)
+    def test_the_line_is_two_and_a_half_cadences_and_never_below_ten(self):
+        self.assertEqual(G.line_for(6.9)[0], 17.2, '2.5 x 6.9 = 17.25, rounded to one decimal')
+        self.assertEqual(G.line_for(18.1)[0], 45.2, 'news.json at 18.1 minutes: a missed cycle is 36.2, inside the line')
         self.assertEqual(G.line_for(2.0)[0], 10, 'a fast file is held to the floor, not to four minutes')
         self.assertEqual(G.line_for(None)[0], 10)
 
@@ -43,7 +44,7 @@ class TheLineFollowsTheCadence(unittest.TestCase):
                           {'generated_utc': '2026-12-18T11:01:18Z'}, commits_at(times),
                           now=dt.datetime(2026, 12, 18, 11, 14, tzinfo=dt.timezone.utc))
         self.assertEqual(r['cadence_minutes'], 6.9)
-        self.assertEqual(r['line_minutes'], 13.8)
+        self.assertEqual(r['line_minutes'], 17.2)
         self.assertEqual(r['verdict'], 'green', '10.7 minutes is inside this file\'s own line')
 
     def test_a_delay_past_its_own_line_is_red(self):

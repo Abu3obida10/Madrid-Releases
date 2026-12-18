@@ -1,0 +1,134 @@
+diff --git a/worker/madrid-live.deployed b/worker/madrid-live.deployed
+index 3d4132e..2d660f3 100644
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -909,6 +909,26 @@ let FAVK=null; function isFav(f){ if(f&&f.comp&&FAV_NOT_COMP.includes(String(f.c
+   if(ids.some(id=>FAV_IDS.has(id))) return true;
+   FAVK=FAVK||new Set(FAV.map(key)); return FAVK.has(x.home)||FAVK.has(x.away); }
+ const TICK=1000, PRE=15*60e3, POST=3*3600e3, MAXAGE=20*60e3;
++/* 2026-12-18 (parent 12:50 Cairo): the alarm budget. 10 s for 24 h is 86,400 alarms - 86.4% of the 100,000 a day
++   the free plan gives this Durable Object (alarm invocations count as requests), and error 1027 stops the live lane
++   outright rather than slowing it. So the gap widens as the day's count approaches the cap, and a followed club's
++   live match keeps its 1 s whatever the day has spent: the owner's speed requirement is not the thing to trade.
++   `alarms_today` is the counter the rule reads, published on /debug so the number is seen and not inferred.
++   Measured before writing it: 17 Dec spent 8,089 alarms (8.1% of the day), 16 Dec 2,985. */
++const ALARM_CAP_DAY=100000, ALARM_SOFT=0.60, ALARM_HARD=0.85, ALARM_IDLE_HB=15*60e3;
++function __alarmBudget(used,favLive,active,idle,koNext,nowMs){
++  const now=nowMs||Date.now();
++  const pct=Math.max(0,Number(used)||0)/ALARM_CAP_DAY;
++  let ms;
++  if(idle) ms=Math.min(ALARM_IDLE_HB,(koNext?Math.max(5000,koNext-30*60e3-now):ALARM_IDLE_HB));
++  else if(active) ms=10000;
++  else ms=(koNext?Math.min(600000,Math.max(5000,koNext-now)):600000);
++  if(favLive) ms=TICK;
++  else if(pct>=ALARM_HARD) ms=Math.max(ms,30000);
++  else if(pct>=ALARM_SOFT) ms=Math.max(ms,20000);
++  return {ms:ms, pct:pct, throttled: pct>=ALARM_SOFT ? 'alarm_budget' : null};
++}
++
+ /* 2026-12-15 (owner via main, 00:45 Cairo): measured 2026-12-14 - the tick ran nineteen awaits in series and a tick
+    that took 20 s stretched the read interval to 20 s (six of nineteen reads 20-21 s apart, mean 13.7 s against
+    LiveScore's 5 s). The required steps now run first and are never skipped; everything after them is optional and
+@@ -1145,7 +1165,7 @@ export class Hub{
+          the other set of rows. */
+       pace_live_n:this.st.liveN??null,
+       runs_since_write:this.st.rsw||null,
+-      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
++      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarms_today:(this.st.alarmsToday==null?null:this.st.alarmsToday),alarm_budget:this.st.alarmThrottled||null,dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
+        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
+        rows back, and that trade has to be visible before a match, not after. */
+@@ -1221,7 +1241,7 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
+       not scored yet was published 0-0 as a finished result - `m.h` is null, and `null - 0` is a number. A match with
+       no score is published with no score: the goals stay null and score_state says why. 0-0 is a result, and this
+       row does not have one. */ hg=null; ag=null; scoreSource=null; scoreState='no_score_from_source'; }
+-    else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__claimOf(m,now,k).status,claim_demoted:__claimOf(m,now,k).demoted,claim_demoted_age_min:__claimOf(m,now,k).age_min??null,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st);
++    else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__claimOf(m,now,k).status,claim_demoted:__claimOf(m,now,k).demoted,claim_demoted_age_min:__claimOf(m,now,k).age_min??null,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:((now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE')||(String(m.status365||m.status||'').toUpperCase()==='FT'&&mlConf(m,(lastLive(m)&&lastLive(m).sources)||[])==='disputed'),stale_reason:(String(m.status365||m.status||'').toUpperCase()==='FT'&&mlConf(m,(lastLive(m)&&lastLive(m).sources)||[])==='disputed')?'ft_sources_disagree':(((now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE')?'live_source_quiet':null),pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st);
+       /* Owner 2026-12-14 (parent 21:35 Cairo): player and player_name are one name in two fields - measured on the
+          served file, a 61' goal carried player:null with the name in player_name, so an app reading player drew a
+          goal with no name. Filled here, once, on the copy the row serves. */
+@@ -1443,7 +1463,11 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
+       __g.dropped_late_delayed=__dropLateDelayed(ms,now);
+       const __ret=__retireUnknown(ms,now,'FT');
+       __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published_live_ticks=__ret.unknown_published; __g.unknown_published_match_live=(this.st.retiredMl&&this.st.retiredMl.unknown_published)||0;
+-      if(__ret.unknown_published){ __g.ok=false; this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
++      /* 2026-12-18 (parent 13:30 Cairo): these three were computed and thrown away - a row that leaves the
++         served file in silence had a counter that nobody could read. They go to state here, with the instant
++         they describe, and /debug publishes them by name. */
++      this.st.ltRet={finished_from_unknown:__ret.finished,dropped_no_score:__ret.dropped,unknown_published:__ret.unknown_published,at:now};
++      if(__ret.unknown_unexplained){ __g.ok=false; this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_unexplained+' row(s) of live_ticks with no score_state'}); }
+       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;
+       const __sig=__g.keys.join(',');
+       if((__g.read_stale_n||__g.unread_n)&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
+@@ -1894,7 +1918,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
+       this.st.kickGuardN=__kn;
+       const __retMl=__retireUnknown(rows,now,'finished');
+       this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published};
+-      if(__retMl.unknown_published) this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_published+' row(s) of match_live'}); }
++      if(__retMl.unknown_unexplained) this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_unexplained+' row(s) of match_live with no score_state'}); }
+     const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
+     const stale_ms=lastOk?now-lastOk:null;
+     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
+@@ -2450,7 +2474,9 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
+       st.statusFixFt=__ft; st.statusFixSilent=__sil;
+     }catch(e){ st.err.push({build:BUILD,t:now,ch:'status',e:'status cleanup '+String(e).slice(0,40)}); }
+     if(!(st.fx&&st.fx.length)) await this.refreshFx(now);
+-    for(const k of Object.keys(st.m)) if(st.m[k].off&&now-(st.m[k].firstT||now)>3*3600e3){ delete st.m[k]; if(st.off) delete st.off[k]; st.ver++; }
++    /* 2026-12-18 (parent 13:30 Cairo): the same window as a scoreless UNKNOWN row - seven days from the row's
++       own clock, not three hours. A row that went off is still a row the launcher saw. */
++    for(const k of Object.keys(st.m)) if(st.m[k].off&&now-(st.m[k].firstT||now)>7*24*3600e3){ delete st.m[k]; if(st.off) delete st.off[k]; st.ver++; }
+     /* 2026-12-14 (parent 14:44 Cairo): a match being played keeps the worker awake. `active` used to mean "a
+        fixture sits inside its kickoff window", and the two live rows of 12:15Z and 12:20Z were not in the fixture
+        list at all - so active read false with two matches in play, the alarm fell to the ten-minute idle branch,
+@@ -2585,11 +2611,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
+          slower: inside a favourite's window the alarm stays 1 s, which is what poll365's 5 s gap needs. The chosen delay
+          and the reason are published as alarm_ms and fav_live so the number is read from the route, not assumed. */
+       const __favLive=(st.fx||[]).some(f=>{ try{ return isFav(f)&&now>=f.ko-PRE&&now<=f.ko+POST; }catch(e){ return false; } });
+-      const __activeMs=__favLive?TICK:10000;
++      /* 2026-12-18 (parent 12:50 Cairo): the delay is the budget's answer, not three inline numbers. */
++      const __alarmsToday=(((st.req||{})[day()]||{}).alarms)||0;
++      const __budget=__alarmBudget(__alarmsToday,__favLive,st.active,__idle,__nko);
++      const __activeMs=__budget.ms;
+       const __delay=__idle
+-        ? Math.min(Date.now()+IDLE_HB,(__koNext?Math.max(Date.now()+5000,__koNext-30*60e3):Date.now()+IDLE_HB))
+-        : (st.active?Math.max(Date.now()+1000,Math.min(now+__activeMs,(st.l365||0)+(st.gap||10000))):(__nko?Math.min(Date.now()+600000,Math.max(Date.now()+5000,__nko)):Date.now()+600000));
+-      st.alarmMs=Math.round(__delay-Date.now()); st.favLive=__favLive;
++        ? Math.min(Date.now()+__budget.ms,(__koNext?Math.max(Date.now()+5000,__koNext-30*60e3):Date.now()+__budget.ms))
++        : (st.active?Math.max(Date.now()+1000,Math.min(now+__activeMs,(st.l365||0)+(st.gap||10000))):(__nko?Math.min(Date.now()+Math.max(600000,__budget.ms),Math.max(Date.now()+5000,__nko)):Date.now()+Math.max(600000,__budget.ms)));
++      st.alarmMs=Math.round(__delay-Date.now()); st.favLive=__favLive; st.alarmThrottled=__budget.throttled; st.alarmsToday=__alarmsToday;
+       /* 2026-12-15 (owner via main, 00:15 Cairo): measured on 2026-12-14 - six of nineteen reads came 20-21 s apart
+          while the rest came 10 s apart, mean 13.7 s against LiveScore's 5 s. The delay is min(now+gap, l365+gap) and
+          l365 is stamped at the 365 read, so a tick that takes 20 s cannot be followed by an alarm before it ends: the
+@@ -3650,7 +3679,7 @@ function __dropLateDelayed(rows,now){
+ }
+ 
+ function __retireUnknown(rows,now,doneWord){
+-  let finished=0,dropped=0;
++  let finished=0,dropped=0,kept=0;
+   const keys=Array.isArray(rows)?null:Object.keys(rows||{});
+   const list=Array.isArray(rows)?rows:(keys||[]).map(k=>rows[k]);
+   const dropIdx=[];
+@@ -3660,11 +3689,21 @@ function __retireUnknown(rows,now,doneWord){
+     if(typeof r.home_goals==='number'&&typeof r.away_goals==='number'){
+       r.stale_status_was=(r.status||r.match_status); r.status=doneWord; if('match_status' in r) r.match_status=doneWord;
+       r.score_stale=true; r.status_source='out_of_live_with_score'; finished++;
+-    } else { dropIdx.push(i); dropped++; } }
++    } else {
++      /* 2026-12-18 (parent 13:30 Cairo): a row with no readable score is not a row to delete in the same cycle -
++         it is a row that says so. Measured on live_history/2026-12-17.jsonl: 8 keys ended that day as `unknown`
++         and left no trace at all. It now stays with `score_state: "score_unreadable"` and is removed once seven
++         days have passed since its kickoff. Both call sites (live_ticks and match_live) go through here, so the
++         two documents cannot disagree about which rows are kept. */
++      const __ko=Date.parse(r.kickoff_utc||'');
++      if(isFinite(__ko)&&(now-__ko)>7*24*3600e3){ dropIdx.push(i); dropped++; }
++      else { r.score_state='score_unreadable'; r.score_unreadable_since=(r.score_unreadable_since||now); kept++; }
++    } }
+   if(keys){ for(const i of dropIdx) delete rows[keys[i]]; }
+   else { for(const i of dropIdx.slice().reverse()) rows.splice(i,1); }
+   const after=Array.isArray(rows)?rows:(Object.keys(rows||{}).map(k=>rows[k]));
+-  return {finished,dropped,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length};
++  return {finished,dropped,kept,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length,
++    unknown_unexplained:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN'&&!(r&&r.score_state)).length};
+ }
+ /* 2026-12-14 (parent 04:14 Cairo, a rule for every field that describes "old"): "read and old" and "never read" are
+    two different problems with two different answers, and a field that says `stale` about a row nobody has read is

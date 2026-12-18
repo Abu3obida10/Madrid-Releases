@@ -329,14 +329,14 @@ def stale_of_row(row, quiet_s=None, now=None):
     built as coverage 'score_only' carries a claim and no evidence, so it is exposed by construction. Everything else
     is settled and says so.
 
-    NOT the same as the worker's staleFlag(), measured 2026-12-18 01:01Z on 2026-12-17|18:00|ys:494050|ys:9867
-    (Andorra x Tenerife, FT 1-1, shootout 1-3): the worker published `stale: false, stale_reason: null` for a row
-    whose own `confidence.score` is `disputed`, because its staleFlag() has no branch for a finished row at all - it
-    is one expression, `(now-lastSeenAt) > 180e3 && status === 'LIVE'`. This writer adds the branch below
-    (`ft_sources_disagree`), so the mirror and the route the app reads disagree about the same row at the same
-    moment. A docstring that claimed "same branches, same order, same reasons and same words" was false and is what
-    let the gate go blind to it: the gate reads the mirror, the screen reads the worker. The branch belongs in the
-    worker (worker/madrid-live.deployed, staleFlag) and until it is there this file is the stricter of the two.
+    The same branches as the worker's staleFlag(), measured 2026-12-18 01:01Z on 2026-12-17|18:00|ys:494050|ys:9867
+    (Andorra x Tenerife, FT 1-1, shootout 1-3): the worker used to publish `stale: false, stale_reason: null` for a
+    row whose own `confidence.score` is `disputed`, because its staleFlag() had no branch for a finished row at all -
+    one expression, `(now-lastSeenAt) > 180e3 && status === 'LIVE'`. The branch was added to the worker on
+    2026-12-18 (worker/madrid-live.deployed, the row's `stale`/`stale_reason`), so both routes now name the same
+    row `ft_sources_disagree`. A docstring that claimed "same branches, same order, same reasons and same words"
+    before the branch existed is what let the gate go blind to the difference: the gate reads the mirror, the
+    screen reads the worker. A guard that compares the two routes and names any difference is still owed.
     """
     st = str(row.get('status') or '').upper()
     tx = str(row.get('status_text') or '').strip().lower()

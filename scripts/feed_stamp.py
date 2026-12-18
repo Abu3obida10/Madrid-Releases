@@ -127,20 +127,49 @@ def body(doc):
             if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS + WRITER_FIELDS + ATTEMPT_FIELDS}
 
 
+def _git(directory, *args):
+    try:
+        raw = subprocess.check_output(["git", "-C", directory] + list(args),
+                                      stderr=subprocess.DEVNULL, timeout=10)
+    except (subprocess.CalledProcessError, OSError, subprocess.TimeoutExpired):
+        return None
+    return raw.decode("utf-8", "replace").strip()
+
+
 def code_sha(directory=None):
-    """The commit whose code is writing this file, or None when git cannot answer.
+    """The commit whose code is writing this file, or None when that commit is not in the repository.
 
     Owner 2026-12-09 (parent): a lane builds on the tip it checked out and then pushes onto a newer one, so a served
     file could name a run whose head was not the code that wrote it - the news verdict changed on 2026-12-09 with no
     code change visible in the main it was read from. Read from the tree the writer is running in, never guessed.
+
+    Owner 2026-12-18 (parent 04:07 Cairo): and it has to be a commit that EXISTS. The published match_center.json at
+    02:04Z named `4c6baf23c940799baa289f29aae63d987fde4851`, which is on no branch in origin - the lane commits on
+    the runner to rebuild, and that commit dies with the runner. A sha nobody can resolve is worse than none: a reader
+    that compares against it compares against nothing. HEAD is returned only when it is already in a remote branch,
+    which is the only case where it names something a reader can look up.
     """
-    try:
-        raw = subprocess.check_output(["git", "-C", directory or os.path.dirname(os.path.abspath(__file__)),
-                                       "rev-parse", "HEAD"], stderr=subprocess.DEVNULL, timeout=10)
-    except (subprocess.CalledProcessError, OSError, subprocess.TimeoutExpired):
+    directory = directory or os.path.dirname(os.path.abspath(__file__))
+    sha = _git(directory, "rev-parse", "HEAD")
+    if not sha or len(sha) != 40:
         return None
-    sha = raw.decode("utf-8", "replace").strip()
-    return sha if len(sha) == 40 else None
+    # `merge-base --is-ancestor HEAD origin/main` answers 0 when HEAD is on main; any other remote ref will do too.
+    refs = (_git(directory, "for-each-ref", "--format=%(refname)", "refs/remotes") or "").split()
+    for ref in refs:
+        if _git(directory, "merge-base", "--is-ancestor", sha, ref) is not None or \
+                _rev_ok(directory, sha, ref):
+            return sha
+    return None
+
+
+def _rev_ok(directory, sha, ref):
+    """Whether `sha` is an ancestor of `ref`; `merge-base --is-ancestor` says so by exiting 0, not by printing."""
+    try:
+        done = subprocess.run(["git", "-C", directory, "merge-base", "--is-ancestor", sha, ref],
+                              capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
 
 
 def stamp_gate(before, after, content=None):
@@ -419,8 +448,12 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     sha = code_sha(os.path.dirname(os.path.abspath(path)))
     if sha:
         doc["built_from_sha"] = sha
+        doc["built_from_sha_state"] = 'on_a_remote_branch'
     else:
-        doc.pop("built_from_sha", None)
+        # Owner 2026-12-18 (parent 04:07): a build whose commit is not in the repository says so, instead of naming
+        # a local commit that dies with the runner.
+        doc["built_from_sha"] = None
+        doc["built_from_sha_state"] = 'unpublished_local'
     named = reapply_team_names(doc)
     if named is not None:
         # printed on every channels write, zero included: the first time a lane writes over a decided name has to

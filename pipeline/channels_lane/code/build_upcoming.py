@@ -1250,7 +1250,11 @@ def main():
           'content_inputs_utc':_content_inputs,
           'last_read_at':_lr,
           'last_read_note':'last_read_at is the newest witness read behind this file. generated_at_utc and content_generated_utc are the stamp of the content (match_center.json), not of this run: feed_built_utc is when this run wrote the file. A build over a frozen centre keeps the same content stamp, which is the point.',
-          'rules':{'main_metric':'channel_of_next_48h counts fixtures kicking off within 48 hours that carry at least one channel',
+          'rules':{'main_metric':'channel_of_next_48h counts fixtures kicking off within 48 hours that carry an Arabic channel on a '
+                             'satellite whose frequency is witnessed twice - the strict count. The looser count of fixtures with '
+                             'any channel at all is next_48h_any_channel, and the two are never the same fact (2026-12-18: this '
+                             'rule said "at least one channel" while the value was the strict count, so the file described one '
+                             'number and carried another)',
                    'absence':'a fixture with no channel carries channel_absent with a reason and a time, never an empty field; a read that failed is its own reason (read_failed, with its http code), never channel_not_announced_yet'},
           'sources_read':_srcs,
           'counts':counts,'read_coverage':cov,'lane_freshness':lane,'registry_inventory':inventory,'matches':rows}

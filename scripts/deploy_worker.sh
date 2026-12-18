@@ -40,6 +40,12 @@ if [ -z "$BOUNDARY" ]; then
 fi
 
 echo "deploy: $(wc -c < "$PAYLOAD") bytes, sha256 $(sha256sum "$PAYLOAD" | cut -d' ' -f1)"
+
+# The bindings the lane runs on are read from the payload that is about to be sent, not remembered from a dashboard:
+# a version uploaded without HUB or LIVE publishes a worker with no schedule and no KV. Measured 2026-12-17T03:22:26Z
+# (version c455a47b, source api): GH_TOKEN and PUBLISH_KEY only, 118 s of a lane with no state until d40522ac. The
+# refusal is here, before the PUT, so a payload without them never becomes the live version at all.
+python3 "$ROOT/scripts/check_deploy_bindings.py" --payload "$PAYLOAD" || exit 1
 if ! curl -sS -X PUT "$API" -H "Authorization: Bearer $TOKEN" \
       -H "Content-Type: multipart/form-data; boundary=$BOUNDARY" \
       --data-binary @"$PAYLOAD" -o /tmp/deploy_worker_put.json; then

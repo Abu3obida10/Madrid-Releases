@@ -130,6 +130,12 @@ class Registry(unittest.TestCase):
                                  # spacecraft, each named as the source that carries the channel names it. One
                                  # spelling each, which is the rule this test is for.
                                  'Thor 6', 'Astra 1P', 'Hellas Sat 3', 'Al Yah 1', 'Hot Bird 13G', 'Türksat 4A',
+                                 # 2026-12-18 (parent 05:31 EET): `Astra 1N`, named by one line the directory gives as
+                                 # `skysportaustria5 [{'position': '19.2E', 'satellite': 'Astra 1N', 'frequency':
+                                 # 12383.2, 'polarity': 'H'}]` - 19.2E is where Astra 1N sits, and 12,383.2 MHz H
+                                 # is inside the Ku band the file covers, so the line is consistent and it is the
+                                 # roster that is short. Run 50216604396, step 4, refused to push on it.
+                                 'Astra 1N',
                                  # 2026-12-15: these two were already in the file and missing from this roster, which
                                  # is what this test was failing on before this round touched anything.
                                  'Eutelsat 16D', 'Hispasat 30W-5',

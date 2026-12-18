@@ -219,6 +219,14 @@ SPECS = {
         # السبب الجذري." Two rows were published 0-1 and 1-1 while the centre had 2-1 and 3-2, and nothing in the
         # gate compared the two files, so the wrong score passed everything. The centre carries the corrections.
         "score_vs_centre": True,
+        # The app reads /live_ticks.json from the worker, not the mirror in this tree, and the two do not always say
+        # the same thing: measured 2026-12-18 01:01Z on 2026-12-17|18:00|ys:494050|ys:9867, the mirror said
+        # `stale: true, stale_reason: ft_sources_disagree` and the route said `stale: false, stale_reason: null`
+        # for the same row at the same moment. A gate that reads only the mirror is blind to what reaches the
+        # screen, so the served document is read here and compared with the row this file publishes.
+        "served_ticks_url": os.environ.get(
+            "LIVE_TICKS_URL",
+            "https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.json"),
         # "ده مش تأخير، ده إعلان غلط عن علم." A row whose own confidence block says
         # the score is disputed, published as FT with that score, is the lane shipping a number it has already told us
         # not to trust - Aston Villa v PSG on 2026-12-09 carried 3-2 that way against a 1-1 the club's own report
@@ -758,6 +766,9 @@ KICKOFF_PASSED_ONLY = frozenset({
 })
 
 FAILING_CHECKS = frozenset({
+    # The app reads the worker's route, not the mirror this gate reads: a row this file calls disputed and the route
+    # serves as settled reaches the screen with a score the lane itself does not trust.
+    "the_served_ticks_do_not_carry_the_mirror_reason",
     # The channels file's scope: its rows inside the centre, its keys against the centre's keys, and the
     # coverage on the rows that stayed. Added after the 11:07:42Z rebuild dropped 367 rows and the gate said
     # nothing - the drop was a decision, but nothing in the tree recorded it as one.
@@ -875,6 +886,7 @@ REPORTING_CHECKS = frozenset({
     "finished_but_not_over",
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
+    "served_ticks_not_compared", "served_ticks_row_missing",
     "lane_read_before_the_source_settled",
     "disputed_score_published",
     "stale_flag_lies", "metric_above_target", "metric_ratcheted",
@@ -4517,6 +4529,66 @@ def centre_score_is_verified(centre_row):
     return str(sc.get("source") or "").lower() in VERIFIED_CENTRE_SOURCES
 
 
+def check_served_ticks_carry_the_mirror_reason(res, rows, spec, ctx=None):
+    """A row this file calls disputed, published by the worker as settled.
+
+    Owner 2026-12-18 03:02 Cairo: "the gate has to measure what reaches the user, not what is in the repo." The
+    served route is the file the app reads. When this file marks a finished row's score disputed - its own
+    `confidence.score` - and the served row for the same key says `stale: false` with no reason, the user is being
+    shown a number the lane itself does not trust, and every check here that reads only the mirror passes it.
+
+    The network is not the subject of this check. A route that cannot be read is recorded as not compared and the
+    gate carries on: a publish must not stop because a host was slow, and a comparison that never ran must never
+    read as a pass.
+    """
+    url = str(spec.get("served_ticks_url") or "")
+    if not url:
+        return
+    if (ctx or {}).get("no_http"):
+        add_warning(res, "served_ticks_not_compared", 1,
+                    "the served route was not read on this run (--no-http), so the mirror's reasons were not "
+                    "compared with what the app is served", [])
+        return
+    try:
+        with urllib.request.urlopen(url, timeout=10) as fh:
+            served = json.loads(fh.read().decode("utf-8", "replace"))
+    except Exception as exc:  # noqa: BLE001 - any failure to read is "not compared", never a pass
+        add_warning(res, "served_ticks_not_compared", 1,
+                    "the served live_ticks could not be read (%s), so the mirror's reasons were not compared with "
+                    "what the app is served" % str(exc)[:80], [])
+        return
+    served_rows = served.get("matches") if isinstance(served, dict) else None
+    if not isinstance(served_rows, dict):
+        add_warning(res, "served_ticks_not_compared", 1,
+                    "the served live_ticks carries no matches object, so nothing was compared", [])
+        return
+    differs, missing = [], []
+    for k, row in rows:
+        if str(row.get("status") or "").strip().upper() not in ("FT", "FINISHED"):
+            continue
+        if str(((row.get("confidence") or {}).get("score")) or "").strip().lower() != "disputed":
+            continue
+        srow = served_rows.get(str(k))
+        if not isinstance(srow, dict):
+            missing.append(str(k))
+            continue
+        if srow.get("stale") is True and srow.get("stale_reason"):
+            continue
+        differs.append("%s (mirror stale %s %r, served stale %s %r)"
+                       % (k, row.get("stale"), row.get("stale_reason"), srow.get("stale"),
+                          srow.get("stale_reason")))
+    res["metrics"]["served_ticks_carry_the_mirror_reason"] = {
+        "count": len(differs), "total": len(differs) + len(missing) + 0, "missing_from_served": len(missing)}
+    if differs:
+        add_error(res, "the_served_ticks_do_not_carry_the_mirror_reason", len(differs),
+                  "%d finished row(s) this file marks disputed are served to the app as settled: %s"
+                  % (len(differs), "; ".join(differs[:6])), differs[:50], blocking=True)
+    if missing:
+        add_warning(res, "served_ticks_row_missing", len(missing),
+                    "%d row(s) this file publishes are not in the served document, so their reason could not be "
+                    "compared: %s" % (len(missing), ", ".join(missing[:6])), missing[:50])
+
+
 def check_live_score_vs_centre(res, rows, spec, ctx=None):
     """A live_ticks row whose score disagrees with the centre's score for the same fixture.
 
@@ -4923,6 +4995,8 @@ def validate_file(name, path, spec, ctx):
         if spec.get("score_vs_centre"):
             ctx["centre_by_key"] = centre_by_key(path)
             check_live_score_vs_centre(res, rows, spec, ctx)
+        if spec.get("served_ticks_url"):
+            check_served_ticks_carry_the_mirror_reason(res, rows, spec, ctx)
         if spec.get("disputed_score_path"):
             check_disputed_score_published(res, rows, spec, ctx)
         if spec.get("stale_field"):

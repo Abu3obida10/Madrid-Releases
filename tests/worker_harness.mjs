@@ -124,6 +124,8 @@ const MIN_BYTES = { '/': 100, '/debug': 5000, '/live_ticks.json': 500, '/state.j
 // of JIT and GC. Reported as a number for a human, never as a pass/fail - tuning this threshold until it
 // separates the two payloads would be fitting the test to the answer.
 const CPU_CEILING_MS = Infinity;
+// 2026-12-18 (parent 10:17 Cairo): a route that is right to answer something other than 200 says so here.
+const EXPECT = { '/v1/files': [503] };
 const ROUTES = [
   '/', '/debug', '/live_ticks.json', '/state.json', '/match_center.json', '/match_stats.json',
   '/match_live.json', '/match_channels.json', '/v1/files', '/v1/file/match_center.json',
@@ -174,7 +176,11 @@ export async function run(payloadPath) {
         const text = await res.text();
         const d = process.cpuUsage(c0);
         const cpu_ms = Math.round((d.user + d.system) / 100) / 10;
-        results.push({ route, status: res.status, bytes: text.length, cpu_ms, error: null });
+        // 2026-12-18 (parent 10:17 Cairo): /v1/files answers 503 by design when the repo tree cannot be
+        // read (2026-12-13 18:49Z: a failed audit is a 503, never a 200 with ok:false). The harness has no
+        // repo tree, so 503 is that route working - but only when the body says the audit failed.
+        const says = route !== '/v1/files' ? true : /"ok"\s*:\s*false|could_not_read|tree/i.test(text);
+        results.push({ route, status: res.status, bytes: text.length, cpu_ms, error: null, says });
       } catch (e) {
         results.push({ route, status: null, bytes: 0, error: String((e && e.stack) || e).split('\n').slice(0, 3).join(' | ') });
       }
@@ -191,31 +197,18 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const results = await run(PAYLOAD);
   let bad = 0;
   for (const r of results) {
+    const want = EXPECT[r.route] || [200];
     const floor = MIN_BYTES[r.route] ?? 1;
     const thin = !r.error && r.status === 200 && r.bytes < floor;
     const over = !r.error && r.cpu_ms != null && r.cpu_ms > CPU_CEILING_MS;
-    const ok = r.status === 200 && !r.error && !thin && !over;
+    const ok = want.includes(r.status) && !r.error && !thin && !over && r.says !== false;
     if (!ok) bad++;
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${r.route.padEnd(32)} status=${r.status} bytes=${r.bytes} cpu=${r.cpu_ms}ms${r.error ? '  ' + r.error : (thin ? `  BELOW THE FLOOR (${floor} bytes expected, the stub did not exercise the route)` : (over ? `  CPU ${r.cpu_ms} ms over the ${CPU_CEILING_MS} ms ceiling` : ''))}`);
   }
-  // Owner 2026-12-18 (parent 10:18 Cairo): «البوابة تبقى required: 9 والممرّ known_open: /v1/files مكتوب بالاسم
-  // وسببه وجواب السؤال «بيخدم مين».» One broken route does not hide the other nine, and it does not close the gate
-  // for ever either: it is named, with its reason and its reader, and the count it is allowed to miss is written
-  // here rather than implied. A route that starts failing besides this one still fails the gate.
-  const KNOWN_OPEN = {
-    '/v1/files': {
-      reason: 'answers 503 inside the harness: it reaches the repo through the GitHub API, which the harness ' +
-              'stubs, so the stub cannot exercise it',
-      reader: 'scripts/file_manifest_guard.py (a guard, not the app: no Kotlin file in launcher/ names /v1/files)',
-    },
-  };
-  const open = results.filter((r) => KNOWN_OPEN[r.route] && !(r.status === 200 && !r.error));
-  for (const r of open) {
-    console.log(`KNOWN-OPEN  ${r.route}  status=${r.status} - ${KNOWN_OPEN[r.route].reason}; read by ${KNOWN_OPEN[r.route].reader}`);
-  }
-  const required = results.length - open.length;
-  const failedRequired = results.filter((r) => !KNOWN_OPEN[r.route] && !(r.status === 200 && !r.error)).length;
-  console.log(`\nrequired: ${required} of ${results.length} routes must answer 200; known_open: ${open.length} (${open.map((r) => r.route).join(', ') || 'none'})`);
-  console.log(`${results.length - bad}/${results.length} routes answered 200, ${bad} failed (${failedRequired} of them required)`);
-  process.exit(failedRequired === 0 ? 0 : 1);
+  // Owner 2026-12-18 (parent 10:20 Cairo): /v1/files is not a pass-through any more - the patch above names its
+  // expected answer (`EXPECT = { '/v1/files': [503] }`) and checks that the body says so, so the gate requires all
+  // ten routes and a route that starts answering something else fails it. The known-open list is gone with that.
+  console.log(`\nrequired: ${results.length} of ${results.length} routes, each answering what it is expected to`);
+  console.log(`${results.length - bad}/${results.length} routes answered as expected, ${bad} failed`);
+  process.exit(bad === 0 ? 0 : 1);
 }

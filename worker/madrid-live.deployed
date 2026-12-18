@@ -154,7 +154,7 @@ const XWU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys
 const MLU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_live.json';
 const CHU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json';
 let XW=null,XWAt=0,XWErr=null,MLB=null,MLBAt=0,MLBErr=null,CHB=null,CHBAt=0,CHBErr=null;
-async function __jget(url,now,ttl){ const r=await fetch(url+'?t='+Math.floor(now/2000),{headers:{'User-Agent':UA},signal:AbortSignal.timeout(4000)}); if(r.status!==200) throw new Error('http '+r.status); return await r.json(); }
+async function __jget(url,now,ttl){ const r=await fetch(url+'?t='+Math.floor(now/2000)+'&n='+Math.random().toString(36).slice(2),{headers:{'User-Agent':UA,'Cache-Control':'no-cache','Pragma':'no-cache'},cache:'no-store',signal:AbortSignal.timeout(4000)}); if(r.status!==200) throw new Error('http '+r.status); return await r.json(); }
 async function xwalk(now){
   // v117 (parent 2026-12-08 06:34Z): 6 hours was the memo on the ys->365 crosswalk, so a crosswalk rebuilt in the
   // repo reached the worker up to six hours late. 30 minutes bounds that without fetching it on every request.
@@ -740,8 +740,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-17T18:13Z#3639a20d#aa269e7be#a-short-file-index-is-a-stated-shortage';
-const BUILD_CODE='3639a20d';
+const BUILD='2026-12-18T08:19Z#4a8bd310#532420c36#a-short-file-index-is-a-stated-shortage';
+const BUILD_CODE='4a8bd310';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1108,7 +1108,7 @@ export class Hub{
    reached the reader is cache age, which is now visible instead of being mistaken for a wrong clock. */
       debug_built_at:new Date().toISOString(),
       status_contradicts_kickoff:(this.st&&this.st.contraKick)||0,
-      mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,mc_fetch_attempts:MCATTEMPTS,mc_fetch_note:MCLASTERR,idle_inputs:__idleInputs(this.st)(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,feed_freshness:__ff,
+      mc_file_generated_utc:(MCB&&MCB.generated_utc)||null,mc_served_vs_file_s:((MCB&&MCB.generated_utc&&MCBAt&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((MCBAt-Date.parse(MCB.generated_utc))/1000):null),mc_fetch_ok_vs_file_s:((MCB&&MCB.generated_utc&&MCFETCH_OK_AT&&isFinite(Date.parse(MCB.generated_utc))&&isFinite(Date.parse(MCFETCH_OK_AT)))?Math.round((Date.parse(MCFETCH_OK_AT)-Date.parse(MCB.generated_utc))/1000):null),mc_served_age_s:((MCB&&MCB.generated_utc&&isFinite(Date.parse(MCB.generated_utc)))?Math.round((Date.now()-Date.parse(MCB.generated_utc))/1000):null),mc_served_at:MCBAt?new Date(MCBAt).toISOString():null,mc_fetch_failures:MCFETCH_FAIL,mc_fetch_last_ok_at:MCFETCH_OK_AT,mc_fetch_last_fail_at:MCFETCH_FAIL_AT,mc_fetch_last_error:MCFETCH_ERR,mc_fetch_attempts:MCATTEMPTS,mc_fetch_note:MCLASTERR,idle_inputs:__idleInputs(this.st)(),centre_skipped:(__KB&&__KB.centre_skipped)||null,centre_source:(__KB&&__KB.centre_source)||null,mc_bytes:(__KB&&__KB.centre_bytes)||null,pub:this.st.pubHash||null,alerted_ids_seen:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,xw_gen:XWAt?new Date(XWAt).toISOString():null,xw_n:XW?Object.keys(XW).length:0,xw_err:XWErr||null,map_log:this.st.mapLog||null,feed_freshness:__ff,
       pin_age_s:(()=>{const t=this.st.pinLog&&this.st.pinLog.t?Date.parse(this.st.pinLog.t):NaN;return isFinite(t)?Math.round((Date.now()-t)/1000):null;})(),
       pin_ran_n:this.st.pinRanN||0,
       pin_skip_reason:(()=>{const k=this.st.pinSkip; if(!k||!k.at) return 'not_called';
@@ -2349,7 +2349,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   }
   async refreshFx(now){
     if(now-this.st.fxAt<300e3) return; this.st.fxAt=now; this.bump('fx');
-    try{ const r=await fetch(MC+'?t='+now,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)}); const d=await r.json();
+    try{ const r=await fetch(MC+'?t='+now+'&n='+Math.random().toString(36).slice(2),{headers:{'User-Agent':UA,'Cache-Control':'no-cache','Pragma':'no-cache'},cache:'no-store',signal:AbortSignal.timeout(2000)}); const d=await r.json();
       // Tolerant by design: a missing field must never throw and must never cost a whole cycle.
       // A row with no match_key is unusable and is skipped; any other missing field becomes empty.
       const rows=(d&&d.matches)||[]; const out=[]; let bad=0; const dropped=[];

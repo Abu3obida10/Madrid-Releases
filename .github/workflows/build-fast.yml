@@ -903,7 +903,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: frames-all
-          path: src/launcher/build/screenshots/*.png
+          # The semantics dump is written beside every frame by the harness, and it is the
+          # only thing that can name what a frame is showing. Uploading the png alone left
+          # a frame with an Arabic-Indic number on it and no way to say which composable
+          # drew it, from the artifact alone. Both, or the frame is only half the evidence.
+          path: |
+            src/launcher/build/screenshots/*.png
+            src/launcher/build/screenshots/*.txt
           if-no-files-found: warn
 
       # Parent 2026-12-16 19:01 Cairo: the subtitle resume test has never run in CI. Its four tests

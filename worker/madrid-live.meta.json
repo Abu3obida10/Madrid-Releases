@@ -4,8 +4,8 @@
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
  "taken_at_utc": "2026-12-16T17:02:32Z",
  "note": "2026-12-16T11:04Z: __GHT is filled from env in the fetch and scheduled handlers as well as in the DO constructor. The audit's tree call runs in the fetch handler; an isolate whose DO had not been constructed yet sent no Authorization, hit GitHub's unauthenticated limit (60/h per egress IP) and answered /v1/files 503 github_rate_limited while the listing under it was complete. Measured before: 12:49 503; after: 200 with audit_ok true. Nothing else in the worker changed.",
- "sha256": "3980de18a75a3c82929b939a6e2dd2d5267994b39043dc3cf36df889c6a22c0e",
- "bytes": 520154,
+ "sha256": "c73eda33957f97a0400c6ae53c9f72cfcec5cf483ff81f06d7de038dc26366f8",
+ "bytes": 521824,
  "modules": [
   {
    "name": "sources.js",
@@ -13,7 +13,7 @@
   },
   {
    "name": "worker.js",
-   "sha256": "d628a6a2fa6d424ce19b0fb5dafe2cc07902a1a95ab071c35600b822a309a50a"
+   "sha256": "c8c48d650e10827d7bbff3e41f122ffb3dab50ef3550d99c74d50988a872f27d"
   },
   {
    "name": "detail.js",
@@ -37,6 +37,13 @@
   }
  ],
  "superseded": [
+  {
+   "sha256": "3980de18a75a3c82929b939a6e2dd2d5267994b39043dc3cf36df889c6a22c0e",
+   "bytes": 520154,
+   "recorded_at_utc": "2026-12-16T17:02:32Z",
+   "build": "2026-12-18T12:40Z#6c091661#08e449e0e1#a-short-file-index-is-a-stated-shortage",
+   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+  },
   {
    "sha256": "757bce339fe1f438a33869c354040d3ceb2f9e6345e2e2927958ce9e901f835d",
    "bytes": 519664,
@@ -674,7 +681,7 @@
  ],
  "deployment_source": "api",
  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-18T12:40Z#6c091661#08e449e0e1#a-short-file-index-is-a-stated-shortage",
+ "build": "2026-12-18T13:07Z#5bb2063e#6150f37a10#a-short-file-index-is-a-stated-shortage",
  "deployed_at_utc": "2026-12-16T17:02:32Z",
  "etag": "559caca3421b8b1b0fdd3034a1c6f6ef1929f0ec9eb2fe3c72fcb0050be2b7d8",
  "version_id": "b9e97e69-ba2c-45b1-a3f6-9f2e3c259143",

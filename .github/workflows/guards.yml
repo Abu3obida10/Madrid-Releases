@@ -292,6 +292,11 @@ jobs:
         # one that came back. This reads the published file: 0 today, and a marker that returns is red with the row
         # it sits on.
         scripts/guard_no_marker_for_a_rule_that_is_gone.py
+        # 2026-12-18 (parent 08:55 EET, re-applied 09:10): the same rule in the two other files it reached and in
+        # every served match document. Measured at 06:46Z: match_center.json 0 rows, match_stats.json 0 rows,
+        # match_details 124 of 1,375 documents carrying the placeholder in 1,664 `stats.rows[].sources[]` entries.
+        scripts/guard_no_marker_for_a_rule_that_is_gone.py match_center.json match_stats.json
+        scripts/guard_no_marker_for_a_rule_that_is_gone.py match_details/*.json
         # 2026-12-18 (parent 08:08 Cairo): `guard_callers.py` reported `scripts/check_deploy_bindings.py` as a guard
         # that is neither run nor explained. It is called - `scripts/deploy_worker.sh:48`, on the payload about to be
         # sent, before the PUT - but this lane never deploys, so it never ran here and the finding stayed open. The

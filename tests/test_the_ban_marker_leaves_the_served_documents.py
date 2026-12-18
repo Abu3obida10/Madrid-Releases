@@ -65,5 +65,30 @@ class TheMarkerBecomesAState(unittest.TestCase):
             self.assertEqual(G.main([path]), 0)
 
 
+
+
+class TheLaneAndTheGuardAreWired(unittest.TestCase):
+    """A pass nobody runs, and a guard nobody calls, are the two ways this comes back.
+
+    Owner 2026-12-18 (parent 09:10 EET): the first version of this fix landed at 06:55Z and both workflow lines were
+    gone from main by 07:12Z - two commits rewrote those files from a base that did not carry them. The marker came
+    back into 124 documents on the 07:04Z details cycle, which ran the workflow as it was. So the wiring is asserted
+    here: a rewrite that drops the line fails the suite instead of quietly re-opening the hole.
+    """
+
+    def test_the_details_lane_runs_the_pass(self):
+        path = os.path.join(ROOT, '.github', 'workflows', 'refresh-match-details.yml')
+        with open(path, encoding='utf-8') as fh:
+            body = '\n'.join(ln for ln in fh.read().splitlines() if not ln.strip().startswith('#'))
+        self.assertIn('scripts/clear_the_ban_marker_from_the_served_details.py --write', body)
+
+    def test_the_guards_lane_checks_the_centre_the_stats_and_the_documents(self):
+        path = os.path.join(ROOT, '.github', 'workflows', 'guards.yml')
+        with open(path, encoding='utf-8') as fh:
+            body = '\n'.join(ln for ln in fh.read().splitlines() if not ln.strip().startswith('#'))
+        self.assertIn('guard_no_marker_for_a_rule_that_is_gone.py match_center.json match_stats.json', body)
+        self.assertIn('guard_no_marker_for_a_rule_that_is_gone.py match_details/*.json', body)
+
+
 if __name__ == '__main__':
     unittest.main()

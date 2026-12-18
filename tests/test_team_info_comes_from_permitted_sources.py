@@ -45,8 +45,13 @@ class TheBlock(unittest.TestCase):
         self.assertNotIn('assists_leader', b['home'])
 
     def test_the_rating_is_a_named_absence_not_a_number(self):
+        # Owner 2026-12-18 (parent 15:11 EET): this asserted `not_permitted_source`, and the block has said
+        # `not_read: no source this build reads states a club rating` since the sentence was written
+        # (build_match_details_feed.py:6562, build_match_stats.py:2935). The two are different facts - `not_read` is
+        # "no source says it", `not_permitted_source` is "a source says it and this lane may not use it" - and the
+        # code is right about which one happens here.
         b = self.f.team_numbers_block(self._doc(), {})
-        self.assertIn('not_permitted_source', b['absent_global']['team_rating'])
+        self.assertIn('not_read', b['absent_global']['team_rating'])
         self.assertNotIn('team_rating', b['home'])
 
     def test_no_block_at_all_when_nothing_is_known(self):
@@ -118,8 +123,9 @@ class TheStatsBlock(unittest.TestCase):
         self.assertNotIn('away', b)
 
     def test_the_rating_is_always_a_named_absence(self):
+        # the stats builder's copy of the same sentence (build_match_stats.py:2935), same reason as TheBlock's above
         b = self.st.team_numbers_block(self._row(), self._centre(), None)
-        self.assertIn('not_permitted_source', b['absent_global']['team_rating'])
+        self.assertIn('not_read', b['absent_global']['team_rating'])
 
     def test_the_competition_list_is_named_as_a_competition_list(self):
         doc = {'competitions': {'دوري أبطال أوروبا': {'scorers': [

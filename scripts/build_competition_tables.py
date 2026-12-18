@@ -3395,7 +3395,7 @@ def data_leaves_only(paths, churn_pairs=(), on_disk=None):
     _no_conflict_basis = on_disk is not None and not (on_disk or {}).get('row_conflicts')
     return [p for p in (paths or [])
             if not BOOKKEEPING_LEAF.search(p or '')
-            and not (_no_conflict_basis and str(p or '').startswith('/row_conflicts/'))
+            and not (_no_conflict_basis and str(p or '').lstrip('/').startswith('row_conflicts/'))
             and not _left_with_a_churned_row(p, churn_pairs, on_disk)]
 
 

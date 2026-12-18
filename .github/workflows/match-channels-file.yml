@@ -256,15 +256,17 @@ jobs:
           # fc5e832a... at describes_updated_at 17:38:15Z against a served file of e1b97e10... at 18:09:47Z -
           # the served file had moved twice and no commit recorded either move. The owner's rule: a log that
           # describes the file ships in the same commit as that file, and the writer records the move.
+          # 2026-12-18 02:08 EET (parent): the twelve data/lane_steps/*.json came out of this list. Every step of
+          # this lane writes its record through lane_run_step.py, and `git checkout --` put the committed record
+          # back over the fresh one before the commit - so the record on main never moved. Measured: this lane
+          # published match_channels.json at 00:02:55Z on 2026-12-18, and data/lane_steps/backfill_pair_pages.json
+          # on main still read ran_at 2026-12-17T04:01:55Z. refresh-channels-30 calls check_lane_steps.py as its
+          # last step and reads those files from its checkout, so it failed every cycle with "the newest step
+          # record is 19.59 hour(s) old" on a lane that had in fact run the step twenty minutes earlier. The
+          # records are this lane's own output, like match_satellite_verified.json below: they ship with it.
           SHARED='channel_ys_layer.json data/channel_input_stale.json
-            data/lane_steps/apply_kickoff_contract.json data/lane_steps/build_broadcasts.json
-            data/lane_steps/channel_merge.json data/lane_steps/channels_side_order.json
-            data/lane_steps/merge_channel_fill.json data/lane_steps/merge_log_last_writer.json
-            data/lane_steps/one_spelling_last.json data/lane_steps/refresh_channels.json
             data/scope_dropped_channels.json health/write_attempts/match_satellite_verified.json
             pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/lineup_candidates.json
-            data/lane_steps/backfill_pair_pages.json data/lane_steps/channel_listing_apply.json
-            data/lane_steps/channel_listing_fetch.json data/lane_steps/register_discovered_channels.json
             pipeline/channels_notes.json
             state.json'
           # 2026-12-17 (parent 15:04 Cairo): the push was refused on 59 runs in a row with
@@ -278,7 +280,9 @@ jobs:
           # (derive_match_satellite.py:1398, called from refresh_channels.py:920, workflow line 165) and the app
           # reads it (archived_files.py:91). Checking it out threw away this lane's own output every cycle - the
           # same shape as the scorers lane that was broken by it. It ships with the file it describes.
-          git add -- match_channels.json match_satellite_verified.json channel_merge_log.json
+          # the step records go in the same commit as the file: check_lane_steps.py reads them from a fresh
+          # checkout of main, so a record that stays in this runner is a record the guard cannot see.
+          git add -- match_channels.json match_satellite_verified.json channel_merge_log.json data/lane_steps
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # 2026-12-17 (parent 11:26 Cairo): the guard that says a merge log may not ship without the file it
           # describes runs here, in the lane that publishes both. Step one of the two the owner set: report on a

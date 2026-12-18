@@ -34,6 +34,7 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import publish_guard  # noqa: E402  the decision this pass is downstream of
+import restore_a_drop_the_policy_no_longer_justifies as restore  # noqa: E402  the other half of the same decision
 
 PLACEHOLDER = publish_guard.NOT_PERMITTED_SOURCE
 RESIDUE_KEYS = publish_guard.BANNED_RESIDUE
@@ -43,9 +44,22 @@ SOURCE_STATE = 'source_state'
 SOURCE_NOT_NAMED = 'not_named'
 
 
-def clear(doc):
-    """Rewrite every entry that carries the placeholder. Returns the counts this document answers with."""
-    out = {'entries': 0, 'residue': 0}
+def clear(doc, colours=None):
+    """Rewrite every entry that carries the placeholder. Returns the counts this document answers with.
+
+    Owner 2026-12-18 (parent 15:48 Cairo): the placeholder is one half of the old ban. The other half is a
+    `<field>_dropped` record that says the value was removed because its host was forbidden - a field that is still
+    missing and a reason that describes a cancelled rule. Deleting the record would leave the field missing with no
+    reason at all, so the record is read and the value is put back; a record that cannot be put back keeps its place
+    and says so. `restore_a_drop_the_policy_no_longer_justifies` owns that decision and its reasons.
+    """
+    out = {'entries': 0, 'residue': 0, 'drops': 0, 'colour': 0, 'photo': 0, 'restore_failed': 0, 'unrecorded': 0,
+           'already_failed': 0}
+    dropped = restore.restore(doc, colours)
+    out.update({'colour': dropped['colour'], 'photo': dropped['photo'],
+                'restore_failed': dropped['failed'], 'unrecorded': dropped['unrecorded'],
+                'already_failed': dropped['already_failed'],
+                'drops': dropped['colour'] + dropped['photo'] + dropped['failed']})
 
     def walk(node):
         if isinstance(node, dict):
@@ -85,7 +99,8 @@ def main(argv=None):
               % len(publish_guard.BANNED_HOSTS))
         return 0
     files = sorted(glob.glob(os.path.join(a.dir, '*.json')))
-    docs = entries = residue = 0
+    colours = restore.profiles()
+    docs = entries = residue = drops = colour = photo = failed = unrecorded = already = 0
     for path in files:
         try:
             with open(path, encoding='utf-8') as fh:
@@ -93,18 +108,30 @@ def main(argv=None):
         except (OSError, ValueError) as e:
             print('::error::could not read %s (%r)' % (path, e))
             continue
-        counts = clear(doc)
-        if not (counts['entries'] or counts['residue']):
+        counts = clear(doc, colours)
+        if not (counts['entries'] or counts['residue'] or counts['drops']):
             continue
         docs += 1
         entries += counts['entries']
         residue += counts['residue']
+        drops += counts['drops']
+        colour += counts['colour']
+        photo += counts['photo']
+        failed += counts['restore_failed']
+        unrecorded += counts['unrecorded']
+        already += counts['already_failed']
         if a.write:
             with open(path, 'w', encoding='utf-8') as fh:
                 json.dump(doc, fh, ensure_ascii=False, indent=1)
                 fh.write('\n')
     print('ban marker: %d document(s) of %d, %d entries carrying the placeholder, %d residue key(s)%s'
           % (docs, len(files), entries, residue, ' - rewritten' if a.write else ' - dry run'))
+    print('drops a cancelled rule made: %d record(s) - %d colour and %d photo put back, %d could not be put back '
+          'and now say %s, %d record(s) carried no reason and now say %s%s'
+          % (drops, colour, photo, failed, restore.REASON_A_CANCELLED_RULE, unrecorded, restore.REASON_NOT_RECORDED,
+             ' - rewritten' if a.write else ' - dry run'))
+    print('already measured: %d record(s) say %s with restore: failed and are left exactly as they are'
+          % (already, restore.REASON_A_CANCELLED_RULE))
     return 0
 
 

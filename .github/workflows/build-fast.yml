@@ -68,7 +68,7 @@ jobs:
         run: |
           published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
-          floor=$(tr -dc '0-9' < ci/.ci/version-floor.txt 2>/dev/null || true)
+          floor=$(tr -dc '0-9' < .ci/version-floor.txt 2>/dev/null || true)
           if [ -z "$floor" ]; then floor=0; fi
           base=$((545 + GITHUB_RUN_NUMBER))
           code=$((published + 1))

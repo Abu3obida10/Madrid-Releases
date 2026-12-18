@@ -188,10 +188,21 @@ SPECS = {
         "enum_paths": ["confidence", "covered_by"],
         "kickoff_fields": [],
         "key_has_kickoff": True,
-        # The clock only exists while the match is being played. A row outlives its clock: the lane keeps
-        # every fixture it has seen and strips the minute at FT (worker 2026-12-06T18:00Z, minute_at kept as
-        # the evidence it was ticking). Coverage of `minute` is therefore asked of these rows only, and the
-        # finished rows are counted and reported beside them. See check_in_play_clock.
+        # The clock only exists while the match is being played. A row outlives its clock: the lane strips the
+        # minute at FT and keeps the minute_at it was ticking (worker 2026-12-06T18:00Z). What a row becomes is
+        # two rules in the payload (worker/madrid-live.deployed, __retireUnknown and the off-list expiry):
+        #   * UNKNOWN is never published. A row whose status is UNKNOWN becomes FT when it carries a numeric
+        #     home_goals/away_goals (score_stale true, status_source out_of_live_with_score); UNKNOWN with no
+        #     numeric score is dropped from the published document in the same pass. That pass edits the copy
+        #     the request serves, so the lane's own store still holds the row.
+        #   * a row the lane marked off-list (m.off, set by offList when a goal post names a fixture the centre
+        #     does not carry) is not published by default (`?off_list=1` is the only way to see it) and leaves
+        #     the store three hours after its first sighting (`delete st.m[k]`).
+        # Everything else the lane has seen stays in the file: 415 rows were published on 2026-12-16T03:32Z,
+        # all FT and 409 of them with a numeric score, and by 20:12Z the file carried 19 - no rule above removes
+        # a row like that, so the 396 went with the lane's state, not with a deletion (see the note on
+        # records_dropped below). Coverage of `minute` is asked of these rows only, and the finished rows are
+        # counted and reported beside them. See check_in_play_clock.
         "in_play": ("LIVE", "HT"),
         # The worker maps 365scores statusGroup 4 to FT whatever statusText says, so a
         # suspended match is published as finished with the score it had when play stopped (two rows on 2026-12-09:
@@ -418,7 +429,7 @@ SPECS.update({
     # The file is deleted from the tree (206df83, 2026-12-13). The spec stays: a schema says how to check a
     # file if it arrives, and `required: []` says it is not required - removing the entry would lose the
     # capability, not clean a promise. If the file comes back it is checked like any other.
-    "ys_cards.json": {"records": "rows", "required": []},
+    "ys_cards.json": {"records": "rows", "required": [], "required_present": False},
     "ys_lineups_history.json": {"records": "rows", "required": []},
     "ys_match_page.json": {"records": "pages", "required": []},
 })
@@ -864,6 +875,7 @@ REPORTING_CHECKS = frozenset({
     "finished_but_not_over",
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
+    "lane_read_before_the_source_settled",
     "disputed_score_published",
     "stale_flag_lies", "metric_above_target", "metric_ratcheted",
     # The worker payload against its own meta. Reported, not blocking, for its
@@ -4530,7 +4542,7 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
         add_warning(res, "live_score_not_compared", 1,
                     "match_center.json was not readable, so no live score was compared with the centre", [])
         return
-    compared, skipped, differs, unverified = 0, 0, {}, {}
+    compared, skipped, differs, unverified, settled = 0, 0, {}, {}, {}
     for k, row in rows:
         c = centre.get(str(k))
         sc = (c or {}).get("score") or {}
@@ -4544,7 +4556,16 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
             continue
         line = "live %d-%d, centre %d-%d" % (h, a, ch, ca)
         if centre_score_is_verified(c):
-            differs[str(k)] = line
+            # Owner 2026-12-18 02:47 Cairo: a final row stops being read the moment the source closes it, so a
+            # final row whose score disagrees with the centre's verified read is the lane having read before the
+            # source settled, not a live score going out wrong. The centre's score is the one that stands; the
+            # row is recorded with its reason and is not counted as a defect. Measured case: 2026-12-17|20:00|
+            # ys:10200|ys:10204 Panathinaikos x Brighton, lane 1-2 at its last read 21:54:24Z, centre 1-1
+            # verified against 365scores game 4828834 at 00:16Z, and 365 itself says 1-1.
+            if str(row.get("status") or "").strip().upper() in ("FT", "FINISHED"):
+                settled[str(k)] = line
+            else:
+                differs[str(k)] = line
         else:
             unverified[str(k)] = line + ", centre source %s" % ((sc.get("source") or "unstated"),)
     file_time = file_time_of(ctx)
@@ -4555,7 +4576,14 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
                                               "live": len(live),
                                               "history": len(history), "no_age": len(no_age),
                                               "compared": compared, "not_compared": skipped,
-                                              "centre_unverified": len(unverified)}
+                                              "centre_unverified": len(unverified),
+                                              "settled_final": len(settled)}
+    if settled:
+        add_warning(res, "lane_read_before_the_source_settled", len(settled),
+                    "%d final row(s) carry a score the centre's verified read does not have; the centre's score "
+                    "stands and the row is recorded, not counted: %s"
+                    % (len(settled), "; ".join("%s (%s)" % (k, settled[k]) for k in sorted(settled)[:6])),
+                    ["%s (%s)" % (k, settled[k]) for k in sorted(settled)[:50]])
     if live:
         add_error(res, "live_score_not_centre_score", len(live),
                   "%d row(s) live now carry a score the centre's verified read does not have: %s"

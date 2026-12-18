@@ -208,7 +208,59 @@ jobs:
           export TREE_SHA=$(git rev-parse HEAD)
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*BootSmokeTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      # 2026-12-18 (parent 08:25 EET): its own step, not a second --tests on the line above. Two filters in one
+      # command answer "No tests found for given includes" and name neither test, so a failure names which of the
+      # two failed instead of sending everyone to the log. This one is the locale guard: it fails when a format
+      # call in the app carries no locale, which prints Arabic-Indic digits on the owner's ar-EG box.
+      - name: the app prints Latin digits on an Arabic box
+        id: locale_guard
+        timeout-minutes: 15
+        if: always() && steps.compile.outcome == 'success'
+        run: |
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
             --tests '*NoLocaleLessFormattingTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      # 2026-12-18 (parent 09:34 EET): the back stack's own test, on its own step like the two above. The test has
+      # seven stops (BackStackOrderTest:71-91) and the drawer is a back level in the tree (BackRule.kt:67-74 raises it,
+      # :94-98 pops one, HomeScreen.kt:2211-2217 lifts the section instead of clearing it) - but no log has ever shown
+      # it passing, and "it is in the tree" is not the same claim as "it ran".
+      - name: the back stack keeps every stop
+        id: back_stack
+        timeout-minutes: 15
+        if: always() && steps.compile.outcome == 'success'
+        run: |
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*BackStackOrderTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m"
+
+      # 2026-12-18 (parent 08:38 EET): the channel line's own test, also on its own step. It asserts the case nobody
+      # could show in a frame - a row whose channel_ar is null and whose channel_as_listed carries the name - and it
+      # has sat in the tree since b1d02ce while no workflow named it, so it was never run once.
+      - name: the channel line says what the row lists
+        id: channel_line
+        timeout-minutes: 15
+        if: always() && steps.compile.outcome == 'success'
+        run: |
+          cd src
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*PublishedChannelLineTest' \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -222,7 +274,12 @@ jobs:
       # needs this step to have succeeded.
       - name: assembleRelease, unsigned
         id: build
-        if: always() && steps.compile.outcome == 'success' && steps.boot.outcome == 'success'
+        # 2026-12-18 (parent 09:08 EET): the APK does not depend on a test. Build 709 compiled, the app-opens step
+        # failed, and this step was skipped, so a run with a working compiler produced no APK at all - the
+        # deliverable is the APK and a red test is a reason not to hand it out, not a reason not to build it. The
+        # condition is the compiler and nothing else; the test steps still colour the run red, and delivery is
+        # decided after the run, not here.
+        if: always() && steps.compile.outcome == 'success'
         run: |
           set -o pipefail
           cd src
@@ -458,6 +515,11 @@ jobs:
           exit "$code"
 
       - name: the favourites frame, kept
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -471,6 +533,11 @@ jobs:
       # inside = 3x31, a kickoff time on the upcoming card, and the finished card's word where it is
       # actually drawn - MatchCard, not the favourites screen, which never reads stateLabel.
       - name: the favourites batch asserts
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: favasserts
         if: always() && steps.compile.outcome == 'success'
         run: |
@@ -506,6 +573,11 @@ jobs:
       # saves the frame, so a change to the player is judged on pixels like every other screen.
       # A skip here is a written one (Assume, with the reason), never a silent pass.
       - name: the player screen opens and draws itself
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: player
         if: always() && steps.compile.outcome == 'success'
         # Reported, never gating. PlayerView draws a SurfaceView, and a SurfaceView does not
@@ -542,6 +614,11 @@ jobs:
       # The frame this run drew, before anything is signed or sent. A visual change is judged
       # on the pixels, not on a number in a report.
       - name: the channels screen, drawn
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: channels
         # Reported, never gating, for the same reason the player step is: a red run every
         # time is a run nobody reads. This screen is ordinary Compose, so Robolectric can
@@ -577,6 +654,11 @@ jobs:
       # say «قبل 12د · متأخر» with the score in grey and no «مباشر», and the not-started card must
       # carry neither. The frames are the evidence; they are attached to the run.
       - name: the stale card frames
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: stalecard
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -608,6 +690,11 @@ jobs:
       # Parent 2026-12-16 15:46 Cairo: add the step, and make it prove it ran - a step that exits 0
       # after drawing nothing is the failure this repository keeps repeating.
       - name: the channel health frame
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: channelhealth
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -644,6 +731,11 @@ jobs:
       # the run: the artifact used to be uploaded after the APK, so a build that stopped on size
       # took the pictures down with it.
       - name: the channel health frame, kept
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -656,6 +748,11 @@ jobs:
       # fixture, asserts six before it draws, and saves `iptv-accounts-six`. It has been in the tree
       # since 673 and no step ran it, so the screen the owner saw with one account was never drawn.
       - name: the six accounts frame
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: sixaccounts
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -689,6 +786,11 @@ jobs:
           exit "$code"
 
       - name: the six accounts frame, kept
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -701,6 +803,11 @@ jobs:
       # state at 1920x1080 and at 2300x1080. The radio screen is one of the eight the owner rejected
       # as "empty", so the picture is the first thing that has to exist.
       - name: the radio frames
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: radioframes
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -736,6 +843,11 @@ jobs:
       # Every picture this run has drawn so far, not one family's: the channel health frames, the six
       # accounts, the radio states. `boot-frame` below still carries the whole screenshots folder.
       - name: the frames this run has drawn so far, kept
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -748,6 +860,11 @@ jobs:
       # only thing missing was a step. `--tests` filters the run, not the compile: the whole test
       # source set still compiles, so a broken harness turns this step red while the apk keeps going.
       - name: the subtitle resume test
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: resume
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -781,6 +898,11 @@ jobs:
       # first and says so in the summary instead of failing on "No tests found". The day the class
       # lands, the same step draws the frame with no edit here.
       - name: the pitch names frame
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: pitchnames
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -829,6 +951,11 @@ jobs:
       # counts (t+0 must be 1, t+6/t+16/t+60 must be 0) and the two frames that show the banner is
       # not sitting on top of the match cards.
       - name: the banner counts and its frames
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: bannerframes
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -867,6 +994,11 @@ jobs:
       # paper can be four on his screen, and only the picture says which. `iptv-b1/b2/b3` are the
       # account home in its three styles, `iptv-a1/a2/a3` the accounts list.
       - name: the iptv account frames
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: iptvaccounts
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -904,6 +1036,11 @@ jobs:
       # tick and no row - the card kept its kickoff time while the match was 2-1 in the 45th. The four
       # frames here are the tab and its live card; `allmatches-live` is the one that answers it.
       - name: the all matches frames
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: allmatches
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: false
@@ -940,6 +1077,11 @@ jobs:
           exit "$code"
 
       - name: the home, drawn in its four layouts
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: homeframes
         if: always() && steps.compile.outcome == 'success'
         # 2026-12-18 (parent 02:11 EET, after run 701): this step ended in `exit 0`, so the run that measured
@@ -974,6 +1116,11 @@ jobs:
           exit "$code"
 
       - name: the reciter frames
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: reciters
         # Reported, never gating, like the other two frame steps: a red run every time is a
         # run nobody reads.
@@ -1006,6 +1153,11 @@ jobs:
           exit "$code"
 
       - name: the channel matcher tests
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: channeltests
         # Gating since 682 (Main 2026-12-17 03:22): the step used to end in `exit 0` with
         # `continue-on-error: true`, so three red tests reported a green step and a green run
@@ -1038,6 +1190,11 @@ jobs:
           exit "$code"
 
       - name: the HDMI chips answer when the device publishes no input
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: hdmi
         # `HdmiHeaderTest` existed and nothing ran it: a guard nobody runs is a comment.
         # Main 2026-12-17 03:22. Gating on purpose - the chips are on the owner's screen.
@@ -1075,6 +1232,11 @@ jobs:
       # feed/fixture problem, not a patch problem, so it no longer gates the seven patches here - it is
       # tracked as its own item. A patch is not to be reported unproven because of a fixture that moved.
       - name: the seven patches, drawn
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: sevendrawn
         # Main 2026-12-17 09:26: 688 carries seven patches and nothing is called done without a
         # frame. One step runs every frame test that can show one of them: the standings table,
@@ -1124,6 +1286,11 @@ jobs:
       # home-layout-<id>.png, and it asserts four distinct pixel digests, so a pick that never reaches the screen is
       # a failure here, not a matter of opinion. Reported, never gating: a frame that fails is a line in the log.
       - name: the home frames, kept
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -1138,6 +1305,11 @@ jobs:
       # measured, so this draws the screen the same way the home is drawn. Reported, never gating: a frame that
       # fails is a line in the log, and LineupsFrameTest asserts nothing about which fixture is reachable.
       - name: the lineups, drawn
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: lineupsframes
         if: always() && steps.compile.outcome == 'success'
         continue-on-error: true
@@ -1169,6 +1341,11 @@ jobs:
           exit 0
 
       - name: the lineups frames, kept
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -1178,6 +1355,11 @@ jobs:
           overwrite: true
 
       - name: the settings survive one file
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: prefs
         # 684: the five settings files became one (performance lane). The migration test was
         # written and reviewed by the lane, never executed - it has no Gradle and no SDK - so
@@ -1210,6 +1392,11 @@ jobs:
           exit "$code"
 
       - name: the match detail frames
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         id: matchframes
         # Reported, never gating, like the other frame steps.
         if: always() && steps.compile.outcome == 'success'
@@ -1253,6 +1440,11 @@ jobs:
           exit "$code"
 
       - name: the frame this build drew
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -1266,6 +1458,11 @@ jobs:
       # frames -> publish -> apk + frame, in that order, out of one run.
 
       - name: what this run produced
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
+        timeout-minutes: 10
         if: always()
         run: |
           {

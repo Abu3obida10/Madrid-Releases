@@ -3362,7 +3362,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       if(mk){ const f=st.fx.find(x=>x.key===mk); const sx=s365Status(g);
         if(f&&(live||g.statusGroup===4)&&!st.m[mk]){ st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[{source:'365:'+id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+id}],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; }
         const mm=st.m[mk]; if(mm&&sx&&(mm.status365!==sx||mm.status365_text!==(g.statusText||null))&&__statusFlipAllowed(mm,sx,t1)){ mm.status365=sx; mm.status365_text=g.statusText; mm.status365_at=new Date(t1).toISOString(); st.ver++; }
-        if(mm){ const lv=(sx==='LIVE'||sx==='HT'); const mn=(lv&&typeof g.gameTime==='number')?Math.floor(g.gameTime):null; const mt=lv?(g.gameTimeDisplay||null):null;
+        /* 2026-12-18 (parent 15:32 Cairo): the list read is a read. apply365 stamps lastSeenAt, but it is only
+           reached when the score changes, so a row read every 11 s carried a 30-40 s read age. Measured on the
+           served live_ticks.json: 7 live rows, all mapped, read_at_utc 30-40 s old while status365/minute were
+           written by the same list cycle. No extra request, no ver bump. */
+        if(mm){ mm.lastSeenAt=t1; const lv=(sx==='LIVE'||sx==='HT'); const mn=(lv&&typeof g.gameTime==='number')?Math.floor(g.gameTime):null; const mt=lv?(g.gameTimeDisplay||null):null;
           if(mm.minute!==mn||mm.minute_text!==mt){ mm.minute=mn; mm.minute_text=mt; mm.minute_at=new Date(t1).toISOString(); st.ver++; } } }
       if(!prev){ if(live||mk) s[id]={h,a,live,n:g.homeCompetitor.name+' v '+g.awayCompetitor.name}; if(!live&&!mk) delete s[id]; continue; }
       if(prev.h!==h||prev.a!==a){

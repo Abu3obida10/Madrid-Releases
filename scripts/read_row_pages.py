@@ -114,6 +114,29 @@ def targets(centre, hours):
     return out
 
 
+def carry_failed_forward(previous, attempted_keys, this_cycle):
+    """A row whose page was not tried this cycle stays failed, and says it was not tried.
+
+    Owner 2026-12-18 (parent 06:31 EET): run 50220890995 rebuilt this file while ysscores answered 500 site-wide, so
+    nine rows that main carried under `failed` - every one of them a fixture of the day - simply were not attempted.
+    The rebuild wrote `failed: []`, and the content guard refused the push with "9 removal(s) that no `removed:` line
+    declares". The nine had not been fixed; they had stopped being mentioned, which is the same shape as every other
+    counter we fixed tonight. A row leaves `failed` when it is read and the read succeeds, and for no other reason.
+    """
+    seen = {str(r.get('match_key') or '') for r in this_cycle}
+    kept = list(this_cycle)
+    for row in previous or []:
+        key = str(row.get('match_key') or '')
+        if not key or key in attempted_keys or key in seen:
+            continue
+        carried = dict(row)
+        carried['last_attempt_at'] = row.get('read_at_utc') or row.get('last_attempt_at')
+        carried['not_retried_this_cycle'] = True
+        kept.append(carried)
+        seen.add(key)
+    return kept
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=0)
@@ -132,13 +155,20 @@ def main(argv):
     todo = todo[:a.max_pages]
     print('rows with a page of their own and a gap: %d (next %dh)' % (len(todo), a.hours))
 
-    reads, failed = {}, []
+    previous_failed = []
+    try:
+        with open(OUT, encoding='utf-8') as fh:
+            previous_failed = (json.load(fh) or {}).get('failed') or []
+    except (OSError, ValueError):
+        previous_failed = []
+    reads, failed, attempted = {}, [], set()
     # 2026-12-14 24:00: the source answered 429 after ~25 pages in one pass. A lane that keeps knocking after a
     # refusal is a lane that gets the whole site closed to it, so three refusals in a row stop the pass and the
     # rest are recorded as not read this cycle rather than as "the page had nothing".
     consecutive_429 = 0
     for rec, url in todo:
         key = str(rec.get('match_key') or '')
+        attempted.add(key)
         at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         try:
             text = _text(_get(url))
@@ -171,6 +201,7 @@ def main(argv):
         if a.pause:
             time.sleep(a.pause)
 
+    failed = carry_failed_forward(previous_failed, attempted, failed)
     doc = {
         'schema': SCHEMA,
         'note': ('The referee and the stadium each fixture\'s own page states, read from the `candidate_url` on the '

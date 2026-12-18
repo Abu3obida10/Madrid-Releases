@@ -39,7 +39,7 @@ MIRROR_FIELDS = ("generated_at",)
 #   last_read_utc   the read clock, as the live lane's header carries it
 SERVE_FIELDS = ("served_at_utc", "age_s", "stale_ms", "lane_state", "last_read_utc")
 #   built_from_sha  the revision whose code produced these bytes
-WRITER_FIELDS = ("built_from_sha",)
+WRITER_FIELDS = ("built_from_sha", "built_from_sha_state")
 #   guard           the document-level list of rows a guard held this cycle
 GUARD_FIELDS = ("guard",)
 #   heartbeat_at    the writer's own pulse, not a read of the source

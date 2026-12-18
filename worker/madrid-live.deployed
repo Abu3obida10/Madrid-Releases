@@ -3354,7 +3354,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     this.deg('365scores',true); if(st.park365&&st.park365.n) st.park365={n:0};
     const lsj=await lsP; this.deg('livescore',!!lsj,lsj?null:'no payload'); const lsm=new Map(); try{ for(const sg of (lsj&&lsj.Stages)||[]) for(const ev of sg.Events||[]){ try{ lsm.set(nk5(ev.T1[0].Nm)+'|'+nk5(ev.T2[0].Nm),[Number(ev.Tr1||0),Number(ev.Tr2||0)]); }catch(_){} } }catch(_){}
     const t1=Date.now(); st.ok['365scores']={at:t1,ms:t1-now}; const s=(st.s365=st.s365||{}); st.s365log=st.s365log||[];
-      const __dynRev=(()=>{const r={};for(const [k,id] of Object.entries(st.dyn||{})) r[String(id)]=k;return r;})();
+      /* 2026-12-18 (parent 15:47 Cairo): dyn is written by the name vote, and the vote rejects pairs that are
+         right (measured: 4789396 rejected with sum 0.25, second 0, on a fixture that is ours), so on this lane
+         dyn stayed empty and the fallback searched an empty map. pinEv carries the game id for the rows the pin
+         did resolve - 6 of the 7 live rows - so it is read here too. dyn is applied second so a name-voted
+         mapping still wins over a pin verdict. */
+      const __dynRev=(()=>{const r={};for(const [k,pe] of Object.entries(st.pinEv||{})){const g=pe&&pe.game;if(g!=null)r[String(g)]=k;}for(const [k,id] of Object.entries(st.dyn||{})) r[String(id)]=k;return r;})();
     for(const g of j.games){
       const live=g.statusGroup===3; let h=g.homeCompetitor.score, a=g.awayCompetitor.score; if(h==null||a==null) continue; let lsHit=false;
       // LiveScore forward move: only +1 goal for one side, only for a live mapped match, same home/away order. A later 365 retraction cancels it like any 365-only goal.

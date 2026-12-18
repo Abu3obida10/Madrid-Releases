@@ -186,12 +186,18 @@ def row_identity(row, index, path=None):
     """
     if not isinstance(row, dict):
         return 'row#%d' % index
-    fields = IDENTITY_BY_FILE.get(path or '')
+    # 2026-12-18 (parent 10:27 EET): the map is keyed by the served name and the guard is not always called with it -
+    # the live lane passes an absolute path, so `IDENTITY_BY_FILE.get(path)` missed and the generic order ran, which
+    # names a match row by its `channel_id` first. Measured on run 50256068078: the nine rows the lane legitimately
+    # dropped were reported as `channel_id=beinsports1#22` and the like, a key no kickoff can be read from, so the
+    # window could not prove they were over and the push was refused. The basename is what the map is keyed by.
+    _served = os.path.basename(str(path or ''))
+    fields = IDENTITY_BY_FILE.get(_served)
     if fields:
         parts = ['%s=%s' % (f, row[f]) for f in fields if row.get(f) not in (None, '')]
         if len(parts) == len(fields):
             return '|'.join(parts)
-        if path == 'match_live.json':
+        if _served == 'match_live.json':
             return 'row#%d (missing required match_key)' % index
     for field in IDENTITY:
         if row.get(field):

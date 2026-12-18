@@ -294,10 +294,11 @@ def recompute_counts(doc):
     counts['none'] = sum(1 for f in fixtures if f.get('state') == 'none')
     counts['sides_confirmed'] = sum(1 for s in sides if s.get('status') == 'confirmed')
     counts['sides_predicted'] = sum(1 for s in sides if s.get('status') == 'predicted')
-    by_source = counts.get('by_source') or {}
-    for s in sides:
-        by_source[s.get('source') or 'unknown'] = by_source.get(s.get('source') or 'unknown', 0) + 1
-    counts['by_source'] = by_source
+    # the file's `by_source` is the builder's own shape - sides, starters and sides with a line per source - so this
+    # asks the builder instead of adding one to a dict. Measured 2026-12-18: the old line did `+ 1` on that dict and
+    # every `--write` run died with "TypeError: unsupported operand type(s) for +: 'dict' and 'int'", which is why the
+    # 700 sides still carrying a unit-square pitch were never rewritten.
+    counts['by_source'] = bx.by_source_counts(sides)
     counts['competitions'] = bx.competition_counts(fixtures, doc.get('unmapped') or [])
     return counts
 

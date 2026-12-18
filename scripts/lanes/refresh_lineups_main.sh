@@ -55,6 +55,12 @@ python3 scripts/player_id_365.py --build --write || echo 'player_id_365: the cro
 # 400 so the wider window does not meet a ceiling nobody can see. If the cycle runs past its 45
 # minutes because of the extra reads, the window goes back to five days.
 python3 scripts/build_expected_lineups.py --days 7 --limit 400 --out expected_lineups.json | tee /tmp/lineups_build.log
+# 2026-12-18 (parent 18:37 Cairo): "708 من 1008 جهة بترسم ملعب غلط - الإحداثيات 0..1 والمحورين مقلوبين." The
+# conversion lives in pitch_coords.normalise and every writer calls it, but a shard is written once and read for ever,
+# so the 700 sides written before it kept their unit square. This rewrites them from their own structure - which axis
+# carries the formation's rows decides the transpose - and is a no-op on every shard already on the card's pitch.
+# Measured on the tree of 2026-12-18: converted 699 sides in 350 files, and the guard went from failing 708 to 10.
+python3 scripts/normalise_shard_coordinates.py --write | tee /tmp/coords_normalise.log
 # 2026-12-13 (parent): the predicted XI is built beside this lane and read by nobody - the screen
 # reads expected_lineups.json only. The merge runs after the builder, in the same cycle, because
 # predicted_lineups_history.json is generated here and is not a committed file.

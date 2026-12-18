@@ -1,13 +1,13 @@
 {
  "schema": 1,
  "build": "v109",
- "source_read_utc": "2026-12-18T14:58:36.722Z",
+ "source_read_utc": "2026-12-18T15:00:31.651Z",
  "source_read_ok": true,
- "served_at_utc": "2026-12-18T14:58:50Z",
- "stale_ms": 14000,
+ "served_at_utc": "2026-12-18T15:00:46Z",
+ "stale_ms": 15000,
  "served_from": "live",
- "age_s": 14,
- "last_poll_utc": "2026-12-18T14:58:36.722Z",
+ "age_s": 15,
+ "last_poll_utc": "2026-12-18T15:00:31.651Z",
  "paused": false,
  "idle": false,
  "source_degraded": [
@@ -40,7 +40,7 @@
   "disabled": true,
   "disabled_reason": "egress_challenged",
   "blocked": false,
-  "detail_reads_this_hour": 570,
+  "detail_reads_this_hour": 3,
   "egress": "worker",
   "note": "ys page reads only; the score and status path never reads ysPause"
  },
@@ -53,19 +53,19 @@
   "UNKNOWN"
  ],
  "superseded": {
-  "at": "2026-12-18T14:58:44.042Z",
+  "at": "2026-12-18T15:00:39.086Z",
   "n": 0,
   "rows": []
  },
  "runs_since_write": {
   "live-lane-mirror": {
-   "stamp": "2026-12-18T14:37:26Z",
-   "runs_at_change": 4893,
+   "stamp": "2026-12-18T14:52:41Z",
+   "runs_at_change": 4897,
    "runs_since_write": 0,
-   "changed_at": 1797605104894,
-   "at": 1797605104894,
+   "changed_at": 1797606009315,
+   "at": 1797606009315,
    "file": "mirror:live_ticks.json",
-   "newest_run": 4893,
+   "newest_run": 4897,
    "hours": 0.1,
    "state": "ok",
    "err_at": 1797563951322
@@ -85,11 +85,11 @@
   "refresh-stats": {
    "stamp": "2026-12-18T14:53:43Z",
    "runs_at_change": 1495,
-   "runs_since_write": 0,
+   "runs_since_write": 1,
    "changed_at": 1797605824935,
-   "at": 1797605824935,
+   "at": 1797606009315,
    "file": "match_stats.json",
-   "newest_run": 1495,
+   "newest_run": 1496,
    "hours": 0.1,
    "state": "ok",
    "err_at": 1797601975556
@@ -131,23 +131,23 @@
   }
  },
  "read_states": {
-  "at": "2026-12-18T14:58:50.610Z",
+  "at": "2026-12-18T15:00:46.854Z",
   "counts": {
    "read": 48,
    "read_stale": 0,
-   "never_read": 7,
+   "never_read": 1,
    "no_instant": 0,
    "should_have_been_read": 4
   },
   "rule": "never_read = no read on the row at all - no instant and no age; read = it carries one (an instant, or the publisher's own count of seconds since one); read_stale = it carries one older than READ_WINDOW_MIN (10 min) and was claiming LIVE or HT, so it was demoted for it. A finished row whose last read is old is `read`, not stale: it claims nothing current. no_instant counts rows that carry an age and no instant, so a read a reader cannot date is named instead of passing as a dated one. Counted on the rows this document publishes, from the same function that writes `read_state` on each row. should_have_been_read counts the rows that were owed a read and did not get one - a row in play past the window, a finished row never read after its own whistle, a score-only row still claiming a number - so the number answers \"how many rows should have been read and were not\" rather than \"how many rows are old\"."
  },
  "status_refused": {
-  "at": "2026-12-18T14:58:44.042Z",
+  "at": "2026-12-18T15:00:39.086Z",
   "n": 0,
   "rows": []
  },
  "status_demoted": {
-  "at": "2026-12-18T14:58:44.042Z",
+  "at": "2026-12-18T15:00:39.086Z",
   "n": 0,
   "rows": []
  },
@@ -157,12 +157,12 @@
   "past_gate": 0,
   "read_within_10m": 3,
   "no_read_at_all": 0,
-  "at": "2026-12-18T14:58:44.042Z"
+  "at": "2026-12-18T15:00:39.086Z"
  },
  "contra_kick": {
   "n": 1,
   "keys": [
-   "2026-12-18|15:25|ys:101714|ys:479157 LIVE ko+26m"
+   "2026-12-18|15:25|ys:101714|ys:479157 LIVE ko+24m"
   ]
  },
  "matches": {
@@ -653,7 +653,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -677,7 +677,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 167505,
+   "score_read_age_s": 167621,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T16:30:14.299Z",
@@ -891,7 +891,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2791,
+    "read_age_min": 2793,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -1134,13 +1134,13 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 167466,
+   "score_read_age_s": 167581,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T16:30:54.636Z",
@@ -1201,7 +1201,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2791,
+    "read_age_min": 2793,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -1667,7 +1667,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -1691,7 +1691,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 166639,
+   "score_read_age_s": 166755,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T16:44:46.187Z",
@@ -1880,7 +1880,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2777,
+    "read_age_min": 2779,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -2535,13 +2535,13 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 163937,
+   "score_read_age_s": 164052,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T17:10:51.200Z",
@@ -2817,7 +2817,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2732,
+    "read_age_min": 2734,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -3148,13 +3148,13 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 164953,
+   "score_read_age_s": 165068,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T17:12:54.359Z",
@@ -3333,7 +3333,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2749,
+    "read_age_min": 2751,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -3707,7 +3707,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -3834,7 +3834,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 158793,
+   "score_read_age_s": 158908,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T18:55:41.004Z",
@@ -4049,7 +4049,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2646,
+    "read_age_min": 2648,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -4432,7 +4432,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -4513,7 +4513,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 154908,
+   "score_read_age_s": 155023,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T20:01:02.074Z",
@@ -4721,7 +4721,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2581,
+    "read_age_min": 2583,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -5300,7 +5300,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -5564,7 +5564,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 153680,
+   "score_read_age_s": 153795,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T20:06:27.751Z",
@@ -5802,7 +5802,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2561,
+    "read_age_min": 2563,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -6373,7 +6373,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -6553,7 +6553,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 155160,
+   "score_read_age_s": 155275,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T19:56:13.525Z",
@@ -6808,7 +6808,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2586,
+    "read_age_min": 2588,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -7268,7 +7268,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -7413,7 +7413,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 155160,
+   "score_read_age_s": 155275,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T19:56:13.525Z",
@@ -7648,7 +7648,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2586,
+    "read_age_min": 2588,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -8058,7 +8058,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -8203,7 +8203,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 155061,
+   "score_read_age_s": 155176,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T19:57:36.263Z",
@@ -8411,7 +8411,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2584,
+    "read_age_min": 2586,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -8864,7 +8864,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -8975,7 +8975,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 149708,
+   "score_read_age_s": 149823,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T21:27:01.714Z",
@@ -9221,7 +9221,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2495,
+    "read_age_min": 2497,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -9734,7 +9734,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -10000,7 +10000,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 148254,
+   "score_read_age_s": 148369,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T21:50:14.843Z",
@@ -10194,7 +10194,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2471,
+    "read_age_min": 2472,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -10899,7 +10899,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -11081,7 +11081,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 146753,
+   "score_read_age_s": 146869,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T23:16:18.331Z",
@@ -11319,7 +11319,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2445,
+    "read_age_min": 2447,
     "as_of": null
    },
    "stale_reason": "ft_sources_disagree",
@@ -12167,7 +12167,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -12556,7 +12556,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 147969,
+   "score_read_age_s": 148084,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T21:55:58.542Z",
@@ -12802,7 +12802,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2466,
+    "read_age_min": 2468,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -13336,7 +13336,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -13481,7 +13481,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 148029,
+   "score_read_age_s": 148144,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T21:55:04.564Z",
@@ -13737,7 +13737,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2467,
+    "read_age_min": 2469,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -14089,7 +14089,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -14248,7 +14248,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 147800,
+   "score_read_age_s": 147915,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-16T21:58:50.133Z",
@@ -14443,7 +14443,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2463,
+    "read_age_min": 2465,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -15194,7 +15194,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 149135,
+   "score_read_age_s": 149250,
    "score_is_current": true,
    "last_known_score": {
     "home": 2,
@@ -15209,7 +15209,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 2485,
+    "read_age_min": 2487,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -15265,7 +15265,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -15304,7 +15304,7 @@
    },
    "status_stale": false,
    "score_source_state": "unverified",
-   "score_read_age_s": 87836,
+   "score_read_age_s": 87951,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T14:37:52.077Z",
@@ -15317,7 +15317,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1464,
+    "read_age_min": 1465,
     "as_of": null
    },
    "stale_reason": "ft_sources_disagree",
@@ -15404,7 +15404,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -15425,7 +15425,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 88038,
+   "score_read_age_s": 88153,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T14:34:47.929Z",
@@ -15438,7 +15438,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1467,
+    "read_age_min": 1469,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -15494,7 +15494,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -15515,7 +15515,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 88008,
+   "score_read_age_s": 88123,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T14:35:21.361Z",
@@ -15528,7 +15528,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1466,
+    "read_age_min": 1468,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -16081,7 +16081,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -16226,7 +16226,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 75380,
+   "score_read_age_s": 75495,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T16:44:50.403Z",
@@ -16463,7 +16463,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1256,
+    "read_age_min": 1258,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -16519,7 +16519,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -16540,7 +16540,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 85963,
+   "score_read_age_s": 86078,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T15:08:11.392Z",
@@ -16553,7 +16553,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1432,
+    "read_age_min": 1434,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -16636,7 +16636,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -16688,7 +16688,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 76832,
+   "score_read_age_s": 76947,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T17:41:36.327Z",
@@ -16701,7 +16701,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1280,
+    "read_age_min": 1282,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -17012,7 +17012,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -17088,7 +17088,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 75384,
+   "score_read_age_s": 75499,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T18:02:19.317Z",
@@ -17249,7 +17249,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1256,
+    "read_age_min": 1258,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -17984,7 +17984,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -18234,7 +18234,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 66223,
+   "score_read_age_s": 66338,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T20:48:53.054Z",
@@ -18556,7 +18556,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1103,
+    "read_age_min": 1105,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -19312,7 +19312,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -19426,7 +19426,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 65588,
+   "score_read_age_s": 65703,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T20:49:27.319Z",
@@ -19748,7 +19748,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1093,
+    "read_age_min": 1095,
     "as_of": null
    },
    "stale_reason": "ft_sources_disagree",
@@ -20162,7 +20162,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -20254,7 +20254,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 65186,
+   "score_read_age_s": 65301,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T20:55:31.210Z",
@@ -20463,7 +20463,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1086,
+    "read_age_min": 1088,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -21002,7 +21002,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -21338,7 +21338,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61650,
+   "score_read_age_s": 61765,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:54:55.868Z",
@@ -21573,7 +21573,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1027,
+    "read_age_min": 1029,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -22227,7 +22227,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -22572,7 +22572,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61052,
+   "score_read_age_s": 61167,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:53:42.823Z",
@@ -22807,7 +22807,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1017,
+    "read_age_min": 1019,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -23199,7 +23199,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -23220,7 +23220,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61491,
+   "score_read_age_s": 61606,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:57:04.674Z",
@@ -23447,7 +23447,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1024,
+    "read_age_min": 1026,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -24037,7 +24037,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -24165,7 +24165,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61469,
+   "score_read_age_s": 61584,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:57:27.675Z",
@@ -24452,7 +24452,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1024,
+    "read_age_min": 1026,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -24879,13 +24879,13 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61211,
+   "score_read_age_s": 61326,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T23:02:03.761Z",
@@ -25110,7 +25110,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1020,
+    "read_age_min": 1022,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -25662,7 +25662,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -25863,7 +25863,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61459,
+   "score_read_age_s": 61574,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:57:39.694Z",
@@ -26090,7 +26090,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1024,
+    "read_age_min": 1026,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -26591,7 +26591,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -26668,7 +26668,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61587,
+   "score_read_age_s": 61702,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:55:27.837Z",
@@ -26933,7 +26933,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1026,
+    "read_age_min": 1028,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -27547,7 +27547,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -27764,7 +27764,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61052,
+   "score_read_age_s": 61167,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:58:21.689Z",
@@ -28013,7 +28013,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1017,
+    "read_age_min": 1019,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -28618,7 +28618,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -28642,7 +28642,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61052,
+   "score_read_age_s": 61167,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:53:52.851Z",
@@ -28857,7 +28857,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1017,
+    "read_age_min": 1019,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -29254,7 +29254,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -29416,7 +29416,7 @@
    },
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61501,
+   "score_read_age_s": 61616,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:56:53.305Z",
@@ -29588,7 +29588,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1025,
+    "read_age_min": 1027,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -30022,7 +30022,7 @@
     "feed_has_game": false,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "stale_pin",
@@ -30046,7 +30046,7 @@
    "shootout_conflict": null,
    "status_stale": false,
    "score_source_state": null,
-   "score_read_age_s": 61576,
+   "score_read_age_s": 61691,
    "score_is_current": true,
    "coverage": "full",
    "updated_detail_utc": "2026-12-17T21:55:38.112Z",
@@ -30240,7 +30240,7 @@
     "state": "finished",
     "ar": "نتيجة نهائية",
     "reason": null,
-    "read_age_min": 1026,
+    "read_age_min": 1028,
     "as_of": null
    },
    "stale_reason": "ft_agreed"
@@ -30250,7 +30250,7 @@
    "minute": null,
    "minute_text": null,
    "minute_at": "2026-12-18T14:34:25.317Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": null,
    "status": "FT",
    "claim_demoted": false,
@@ -30322,7 +30322,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -30415,7 +30415,7 @@
    "minute": null,
    "minute_text": null,
    "minute_at": "2026-12-18T14:31:11.196Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": null,
    "status": "FT",
    "claim_demoted": false,
@@ -30513,7 +30513,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -30636,7 +30636,7 @@
    "minute": null,
    "minute_text": null,
    "minute_at": "2026-12-18T14:37:15.999Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": null,
    "status": "FT",
    "claim_demoted": false,
@@ -30768,7 +30768,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -30891,7 +30891,7 @@
    "minute": null,
    "minute_text": null,
    "minute_at": "2026-12-18T14:40:42.250Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": null,
    "status": "FT",
    "claim_demoted": false,
@@ -31015,7 +31015,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -31150,7 +31150,7 @@
    "minute": null,
    "minute_text": null,
    "minute_at": "2026-12-18T14:33:11.906Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": null,
    "status": "FT",
    "claim_demoted": false,
@@ -31195,7 +31195,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -31239,7 +31239,7 @@
    "minute": null,
    "minute_text": null,
    "minute_at": "2026-12-18T14:53:53.630Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": null,
    "status": "FT",
    "claim_demoted": false,
@@ -31707,7 +31707,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -31725,7 +31725,7 @@
      "away": 4
     },
     "source_name": "365_score",
-    "source_read_at": "2026-12-18T14:58:36.722Z"
+    "source_read_at": "2026-12-18T15:00:31.651Z"
    },
    "goals": [
     {
@@ -32211,7 +32211,7 @@
    "minute": 90,
    "minute_text": "90'",
    "minute_at": "2026-12-18T14:55:44.006Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": "2nd Half",
    "status": "LIVE",
    "claim_demoted": false,
@@ -32361,7 +32361,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -32524,7 +32524,7 @@
    "score_read_age_s": 7,
    "score_is_current": true,
    "coverage": "full",
-   "updated_detail_utc": "2026-12-18T14:58:36.722Z",
+   "updated_detail_utc": "2026-12-18T15:00:19.319Z",
    "cards": [],
    "subs": [],
    "vars": [],
@@ -32542,15 +32542,15 @@
    "held_events": 0,
    "minute": null,
    "minute_text": null,
-   "minute_at": "2026-12-18T14:58:36.722Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "minute_at": "2026-12-18T15:00:31.651Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": null,
    "status": "NOT_STARTED",
    "claim_demoted": false,
    "claim_demoted_age_min": null,
    "status_source": "365scores",
    "score_365_folded": {
-    "home": 1,
+    "home": 2,
     "away": 1,
     "includes": null,
     "note": "raw 365scores score field; it folds shootout kicks in, so it is not the match score"
@@ -32561,11 +32561,11 @@
     "telegram": "not_seen_yet",
     "365scores": "seen"
    },
-   "home_goals": 1,
+   "home_goals": 2,
    "away_goals": 1,
    "score_source": "365_score",
    "score_state": null,
-   "last_event_seq": 2,
+   "last_event_seq": 3,
    "events": [
     {
      "seq": 1,
@@ -32606,6 +32606,26 @@
      "name_state": "pending",
      "assist_name": null,
      "name_missing_reason": "source_has_no_name"
+    },
+    {
+     "seq": 3,
+     "type": "goal",
+     "minute": 33,
+     "team": "home",
+     "player": null,
+     "id": "365/4884308",
+     "sources": [
+      "365"
+     ],
+     "first_seen_utc": "2026-12-18T14:59:19.465Z",
+     "post_time_utc": null,
+     "note": null,
+     "minute_source": "365_game_detail",
+     "player_name": null,
+     "player_photo": null,
+     "name_state": "pending",
+     "assist_name": null,
+     "name_missing_reason": "source_has_no_name"
     }
    ],
    "confidence": {
@@ -32630,6 +32650,12 @@
      "first_seen_utc": "2026-12-18T14:35:35.645Z",
      "post_time_utc": null,
      "post": "365/4884308"
+    },
+    {
+     "source": "365:4884308",
+     "first_seen_utc": "2026-12-18T14:59:19.465Z",
+     "post_time_utc": null,
+     "post": "365/4884308"
     }
    ],
    "stale": false,
@@ -32641,7 +32667,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -32705,19 +32731,49 @@
      "first_seen_utc": "2026-12-18T14:35:35.645Z",
      "from_spine": true,
      "capped_by_score": false
+    },
+    {
+     "seq": 3,
+     "team": "home",
+     "minute": 33,
+     "type": "goal",
+     "goal_type": "normal",
+     "penalty": false,
+     "own_goal": false,
+     "unparsed_markers": [],
+     "counts_in_score": true,
+     "name": null,
+     "name_source": null,
+     "name_first_seen_utc": null,
+     "name_sources": [],
+     "source_count": 0,
+     "state": "unnamed",
+     "name_disputed": false,
+     "conflicts": [],
+     "names_by_source": {},
+     "minute_by_source": {
+      "365": 33
+     },
+     "minute_spread": 0,
+     "assist": null,
+     "photo": null,
+     "minute_source": "365_game_detail",
+     "first_seen_utc": "2026-12-18T14:59:19.465Z",
+     "from_spine": true,
+     "capped_by_score": false
     }
    ],
-   "goals_unnamed": 2,
+   "goals_unnamed": 3,
    "goals_disputed": 0,
    "name_links": [],
    "goals_meta": {
     "held": 0,
     "extra_goals": 0,
     "score_from_sources": {
-     "home": 1,
+     "home": 2,
      "away": 1
     },
-    "unnamed": 2,
+    "unnamed": 3,
     "disputed": 0,
     "sources_seen": []
    },
@@ -32726,7 +32782,7 @@
    "score_read_age_s": 7,
    "score_is_current": true,
    "coverage": "full",
-   "updated_detail_utc": "2026-12-18T14:58:36.722Z",
+   "updated_detail_utc": "2026-12-18T15:00:19.319Z",
    "cards": [],
    "subs": [],
    "vars": [],
@@ -32743,10 +32799,10 @@
   },
   "2026-12-18|14:45|ys:205686|ys:205687": {
    "held_events": 0,
-   "minute": 14,
-   "minute_text": "14'",
-   "minute_at": "2026-12-18T14:58:36.722Z",
-   "read_at_utc": "2026-12-18T14:58:36.722Z",
+   "minute": 16,
+   "minute_text": "15'",
+   "minute_at": "2026-12-18T15:00:31.651Z",
+   "read_at_utc": "2026-12-18T15:00:31.651Z",
    "status_text": "1st Half",
    "status": "LIVE",
    "claim_demoted": false,
@@ -32780,7 +32836,25 @@
      "sources": [
       "365"
      ],
-     "first_seen_utc": "2026-12-18T14:58:36.722Z",
+     "first_seen_utc": "2026-12-18T15:00:19.319Z",
+     "post_time_utc": null,
+     "note": "365_detail",
+     "minute_source": "365_detail",
+     "name_source": "365_members",
+     "name_state": "matched",
+     "state": "confirmed"
+    },
+    {
+     "seq": 1000003,
+     "type": "yellow_card",
+     "minute": 15,
+     "team": "home",
+     "player": "فارس الغامدي",
+     "player_photo": "https://imagecache.365scores.com/image/upload/v12/Athletes/219836",
+     "sources": [
+      "365"
+     ],
+     "first_seen_utc": "2026-12-18T15:00:19.319Z",
      "post_time_utc": null,
      "note": "365_detail",
      "minute_source": "365_detail",
@@ -32810,7 +32884,7 @@
     "feed_has_game": true,
     "pool": 663,
     "verdict_at": "2026-12-18T14:56:54.934Z",
-    "verdict_age_s": 109,
+    "verdict_age_s": 224,
     "stale": false
    },
    "pin_confidence": "both",
@@ -32831,8 +32905,8 @@
    },
    "livescore": {
     "status": "LIVE",
-    "minute": 13,
-    "status_word": "13'",
+    "minute": 16,
+    "status_word": "16'",
     "score": [
      0,
      0
@@ -32852,7 +32926,7 @@
    "score_read_age_s": 7,
    "score_is_current": true,
    "coverage": "full",
-   "updated_detail_utc": "2026-12-18T14:58:36.722Z",
+   "updated_detail_utc": "2026-12-18T15:00:19.319Z",
    "cards": [
     {
      "seq": 2,
@@ -32862,6 +32936,16 @@
      "player_id": 15922159,
      "player_name": "خايمي سيواني",
      "player_photo": "https://imagecache.365scores.com/image/upload/v46/Athletes/69154",
+     "name_state": "matched"
+    },
+    {
+     "seq": 3,
+     "minute": 15,
+     "team": "home",
+     "type": "yellow",
+     "player_id": 72469715,
+     "player_name": "فارس الغامدي",
+     "player_photo": "https://imagecache.365scores.com/image/upload/v12/Athletes/219836",
      "name_state": "matched"
     }
    ],
@@ -32877,256 +32961,6 @@
    },
    "stale_reason": "live_fresh"
   },
-  "2026-12-18|13:00|ys:102070|ys:61224503": {
-   "held_events": 0,
-   "minute": null,
-   "minute_text": null,
-   "minute_at": null,
-   "status_text": "Delayed",
-   "status": "DELAYED",
-   "status_source": "schedule",
-   "delayed": true,
-   "kickoff_utc": "2026-12-18T13:00:00.000Z",
-   "delayed_since_utc": "2026-12-18T13:05:00.000Z",
-   "minutes_past_kickoff": 118,
-   "score_365_folded": null,
-   "score_365_state": "absent",
-   "shootout": null,
-   "score_source": null,
-   "covered_by": {
-    "telegram": "not_seen_yet",
-    "365scores": "not_mapped_or_not_live"
-   },
-   "home_goals": null,
-   "away_goals": null,
-   "last_event_seq": 0,
-   "events": [],
-   "confidence": {
-    "score": "none",
-    "baseline": "schedule"
-   },
-   "seen_by": [],
-   "coverage": "score_only",
-   "status_stale": false,
-   "score_source_state": null,
-   "score_read_age_s": null,
-   "score_is_current": false,
-   "no_centre_source": "not_in_centre_scope_unverified",
-   "live_read_age_min": null,
-   "kickoff_age_min": 119,
-   "read_stale": null,
-   "unread": true,
-   "stale_source": "no_read_yet",
-   "read_state": "never_read",
-   "score_known": false,
-   "availability": {
-    "state": "not_available",
-    "ar": "مش متاحة",
-    "reason": "no_read_clock",
-    "read_age_min": null
-   },
-   "stale_reason": "never_read"
-  },
-  "2026-12-18|13:00|ys:102080|ys:102083": {
-   "held_events": 0,
-   "minute": null,
-   "minute_text": null,
-   "minute_at": null,
-   "status_text": "Delayed",
-   "status": "DELAYED",
-   "status_source": "schedule",
-   "delayed": true,
-   "kickoff_utc": "2026-12-18T13:00:00.000Z",
-   "delayed_since_utc": "2026-12-18T13:05:00.000Z",
-   "minutes_past_kickoff": 118,
-   "score_365_folded": null,
-   "score_365_state": "absent",
-   "shootout": null,
-   "score_source": null,
-   "covered_by": {
-    "telegram": "not_seen_yet",
-    "365scores": "not_mapped_or_not_live"
-   },
-   "home_goals": null,
-   "away_goals": null,
-   "last_event_seq": 0,
-   "events": [],
-   "confidence": {
-    "score": "none",
-    "baseline": "schedule"
-   },
-   "seen_by": [],
-   "coverage": "score_only",
-   "status_stale": false,
-   "score_source_state": null,
-   "score_read_age_s": null,
-   "score_is_current": false,
-   "no_centre_source": "not_in_centre_scope_unverified",
-   "live_read_age_min": null,
-   "kickoff_age_min": 119,
-   "read_stale": null,
-   "unread": true,
-   "stale_source": "no_read_yet",
-   "read_state": "never_read",
-   "score_known": false,
-   "availability": {
-    "state": "not_available",
-    "ar": "مش متاحة",
-    "reason": "no_read_clock",
-    "read_age_min": null
-   },
-   "stale_reason": "never_read"
-  },
-  "2026-12-18|13:00|ys:102071|ys:9293991": {
-   "held_events": 0,
-   "minute": null,
-   "minute_text": null,
-   "minute_at": null,
-   "status_text": "Delayed",
-   "status": "DELAYED",
-   "status_source": "schedule",
-   "delayed": true,
-   "kickoff_utc": "2026-12-18T13:00:00.000Z",
-   "delayed_since_utc": "2026-12-18T13:05:00.000Z",
-   "minutes_past_kickoff": 118,
-   "score_365_folded": null,
-   "score_365_state": "absent",
-   "shootout": null,
-   "score_source": null,
-   "covered_by": {
-    "telegram": "not_seen_yet",
-    "365scores": "not_mapped_or_not_live"
-   },
-   "home_goals": null,
-   "away_goals": null,
-   "last_event_seq": 0,
-   "events": [],
-   "confidence": {
-    "score": "none",
-    "baseline": "schedule"
-   },
-   "seen_by": [],
-   "coverage": "score_only",
-   "status_stale": false,
-   "score_source_state": null,
-   "score_read_age_s": null,
-   "score_is_current": false,
-   "no_centre_source": "not_in_centre_scope_unverified",
-   "live_read_age_min": null,
-   "kickoff_age_min": 119,
-   "read_stale": null,
-   "unread": true,
-   "stale_source": "no_read_yet",
-   "read_state": "never_read",
-   "score_known": false,
-   "availability": {
-    "state": "not_available",
-    "ar": "مش متاحة",
-    "reason": "no_read_clock",
-    "read_age_min": null
-   },
-   "stale_reason": "never_read"
-  },
-  "2026-12-18|13:00|ys:102072|ys:102077": {
-   "held_events": 0,
-   "minute": null,
-   "minute_text": null,
-   "minute_at": null,
-   "status_text": "Delayed",
-   "status": "DELAYED",
-   "status_source": "schedule",
-   "delayed": true,
-   "kickoff_utc": "2026-12-18T13:00:00.000Z",
-   "delayed_since_utc": "2026-12-18T13:05:00.000Z",
-   "minutes_past_kickoff": 118,
-   "score_365_folded": null,
-   "score_365_state": "absent",
-   "shootout": null,
-   "score_source": null,
-   "covered_by": {
-    "telegram": "not_seen_yet",
-    "365scores": "not_mapped_or_not_live"
-   },
-   "home_goals": null,
-   "away_goals": null,
-   "last_event_seq": 0,
-   "events": [],
-   "confidence": {
-    "score": "none",
-    "baseline": "schedule"
-   },
-   "seen_by": [],
-   "coverage": "score_only",
-   "status_stale": false,
-   "score_source_state": null,
-   "score_read_age_s": null,
-   "score_is_current": false,
-   "no_centre_source": "not_in_centre_scope_unverified",
-   "live_read_age_min": null,
-   "kickoff_age_min": 119,
-   "read_stale": null,
-   "unread": true,
-   "stale_source": "no_read_yet",
-   "read_state": "never_read",
-   "score_known": false,
-   "availability": {
-    "state": "not_available",
-    "ar": "مش متاحة",
-    "reason": "no_read_clock",
-    "read_age_min": null
-   },
-   "stale_reason": "never_read"
-  },
-  "2026-12-18|13:00|ys:22112216|ys:102074": {
-   "held_events": 0,
-   "minute": null,
-   "minute_text": null,
-   "minute_at": null,
-   "status_text": "Delayed",
-   "status": "DELAYED",
-   "status_source": "schedule",
-   "delayed": true,
-   "kickoff_utc": "2026-12-18T13:00:00.000Z",
-   "delayed_since_utc": "2026-12-18T13:05:00.000Z",
-   "minutes_past_kickoff": 118,
-   "score_365_folded": null,
-   "score_365_state": "absent",
-   "shootout": null,
-   "score_source": null,
-   "covered_by": {
-    "telegram": "not_seen_yet",
-    "365scores": "not_mapped_or_not_live"
-   },
-   "home_goals": null,
-   "away_goals": null,
-   "last_event_seq": 0,
-   "events": [],
-   "confidence": {
-    "score": "none",
-    "baseline": "schedule"
-   },
-   "seen_by": [],
-   "coverage": "score_only",
-   "status_stale": false,
-   "score_source_state": null,
-   "score_read_age_s": null,
-   "score_is_current": false,
-   "no_centre_source": "not_in_centre_scope_unverified",
-   "live_read_age_min": null,
-   "kickoff_age_min": 119,
-   "read_stale": null,
-   "unread": true,
-   "stale_source": "no_read_yet",
-   "read_state": "never_read",
-   "score_known": false,
-   "availability": {
-    "state": "not_available",
-    "ar": "مش متاحة",
-    "reason": "no_read_clock",
-    "read_age_min": null
-   },
-   "stale_reason": "never_read"
-  },
   "2026-12-18|13:30|ys:102203|ys:1576550": {
    "held_events": 0,
    "minute": null,
@@ -33138,7 +32972,7 @@
    "delayed": true,
    "kickoff_utc": "2026-12-18T13:30:00.000Z",
    "delayed_since_utc": "2026-12-18T13:35:00.000Z",
-   "minutes_past_kickoff": 88,
+   "minutes_past_kickoff": 90,
    "score_365_folded": null,
    "score_365_state": "absent",
    "shootout": null,
@@ -33163,57 +32997,7 @@
    "score_is_current": false,
    "no_centre_source": "not_in_centre_scope_unverified",
    "live_read_age_min": null,
-   "kickoff_age_min": 89,
-   "read_stale": null,
-   "unread": true,
-   "stale_source": "no_read_yet",
-   "read_state": "never_read",
-   "score_known": false,
-   "availability": {
-    "state": "not_available",
-    "ar": "مش متاحة",
-    "reason": "no_read_clock",
-    "read_age_min": null
-   },
-   "stale_reason": "never_read"
-  },
-  "2026-12-18|13:00|ys:63735681|ys:94635679": {
-   "held_events": 0,
-   "minute": null,
-   "minute_text": null,
-   "minute_at": null,
-   "status_text": "Delayed",
-   "status": "DELAYED",
-   "status_source": "schedule",
-   "delayed": true,
-   "kickoff_utc": "2026-12-18T13:00:00.000Z",
-   "delayed_since_utc": "2026-12-18T13:05:00.000Z",
-   "minutes_past_kickoff": 118,
-   "score_365_folded": null,
-   "score_365_state": "absent",
-   "shootout": null,
-   "score_source": null,
-   "covered_by": {
-    "telegram": "not_seen_yet",
-    "365scores": "not_mapped_or_not_live"
-   },
-   "home_goals": null,
-   "away_goals": null,
-   "last_event_seq": 0,
-   "events": [],
-   "confidence": {
-    "score": "none",
-    "baseline": "schedule"
-   },
-   "seen_by": [],
-   "coverage": "score_only",
-   "status_stale": false,
-   "score_source_state": null,
-   "score_read_age_s": null,
-   "score_is_current": false,
-   "no_centre_source": "not_in_centre_scope_unverified",
-   "live_read_age_min": null,
-   "kickoff_age_min": 119,
+   "kickoff_age_min": 91,
    "read_stale": null,
    "unread": true,
    "stale_source": "no_read_yet",
@@ -33229,13 +33013,13 @@
   }
  },
  "ticks_keys": {
-  "total": 55,
+  "total": 49,
   "translated": 0,
   "collided": 0,
-  "untranslated": 55,
+  "untranslated": 49,
   "map_n": 307,
   "legacy_n": 447,
-  "bridges_at": "2026-12-18T14:57:59.415Z",
+  "bridges_at": "2026-12-18T15:00:38.833Z",
   "bridge_error": null,
   "sample_applied": [],
   "sample_collided": [],
@@ -33244,12 +33028,12 @@
  },
  "carried_rows": 2,
  "carried_without_reason": 0,
- "source_age_s": 14,
+ "source_age_s": 15,
  "lane_state": "live",
- "built_from_sha": "a1b76186b9cea8824fa7a003b71c2a1a2cb86dee",
+ "built_from_sha": "041d0d3c21639a04b452797d4fe0a29545d1cbe6",
  "built_from_sha_state": "on_a_remote_branch",
- "updated": "2026-12-18T14:58:50Z",
- "updated_at": "2026-12-18T14:58:50Z",
- "content_updated_at": "2026-12-18T14:58:50Z",
- "generated_utc": "2026-12-18T14:58:50Z"
+ "updated": "2026-12-18T15:00:46Z",
+ "updated_at": "2026-12-18T15:00:46Z",
+ "content_updated_at": "2026-12-18T15:00:46Z",
+ "generated_utc": "2026-12-18T15:00:46Z"
 }

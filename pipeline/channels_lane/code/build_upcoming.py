@@ -620,8 +620,27 @@ def main():
                                        'note_ar':'مفيش صفحة ماتش على ysscores ولا live-feed للماتش ده'}
             else:
                 row['channel_status']='channel_not_announced_yet'
-                row['announce_by']=(ko-datetime.timedelta(days=3)).strftime('%Y-%m-%dT%H:%M:%SZ')
-                row['note_ar']='المصادر بتعلن القناة قريب من الماتش؛ القراية هتبدأ من announce_by'
+                # Owner 2026-12-18 (parent 12:24 EET): a row whose read window has already opened was still carrying
+                # the window's opening time as its retry date, so it advertised a date that had passed - measured on
+                # refresh-channels-30 run 50269240656: 62 rows said «تتعاد القراية 2026-12-17T16:00Z» while their
+                # matches were 54 hours away, and the guard stopped the run because nothing would ever honour that
+                # date. Before the window opens the row says when reading starts; once it has opened the row owes a
+                # retry time in the future, and says that the page was not read rather than that nothing is known.
+                _window=ko-datetime.timedelta(days=3)
+                if _window>t:
+                    row['announce_by']=_window.strftime('%Y-%m-%dT%H:%M:%SZ')
+                    row['note_ar']='المصادر بتعلن القناة قريب من الماتش؛ القراية هتبدأ من announce_by'
+                else:
+                    _retry=t+datetime.timedelta(minutes=30)
+                    row['announce_by']=_retry.strftime('%Y-%m-%dT%H:%M:%SZ')
+                    row['channel_absent']={'reason':'not_announced_yet','read_at_utc':None,'url':None,
+                                           'next_recheck_at':_retry.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                           'last_recheck_at':None,
+                                           'note_ar':'نافذة القراية اتفتحت ومحدش قرا الصفحة — القراية هتتعاد %s'
+                                                     % _retry.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                           'recheck_rule':'the read window opened and the page was not read; the '
+                                                          'next cycle reads it again'}
+                    row['note_ar']='نافذة القراية اتفتحت ومحدش قرا الصفحة؛ القراية هتتعاد %s' % row['announce_by']
         # the absolute read behind this row's state: one name, one meaning, and it never expires
         if row['channel_status']=='announced':
             _rs=[((c.get('source') or {}).get('read_at_utc') or '') for c in channels]

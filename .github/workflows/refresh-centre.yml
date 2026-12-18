@@ -200,6 +200,16 @@ jobs:
           : > "$RUNNER_TEMP/job.log"
           echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
+      # Owner 2026-12-18 (parent 03:16 Cairo): a run that failed has to leave a record in the repo, and the record
+      # cannot depend on that run's own push - the push is what broke on #3728. The next run of this lane asks
+      # GitHub which of its runs failed, writes the run id, the sha, the failed step and the error lines GitHub
+      # stored for it, and pushes that. `|| true` because a lane whose previous run is red still has to build: the
+      # number is printed, and guards.yml carries the same guard as a report.
+      - name: Write the record of a failed run, if there is one
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/guard_a_failed_run_is_recorded.py --root .
       # 2026-12-08 (parent 06:36Z): tests.test_center_status_vocabulary MOVED out of this step; it is not dropped.
       # It asserts over the served match_center.json row by row, so one bad row already in the committed file
       # killed the run here - before quarantine_centre_rows.py (:94) could name its reason - and the publish never

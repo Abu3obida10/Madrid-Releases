@@ -83,6 +83,13 @@ jobs:
           : > "$RUNNER_TEMP/job.log"
           echo "job log: $RUNNER_TEMP/job.log (sha $GITHUB_SHA, run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
       - uses: actions/checkout@v4
+      # Owner 2026-12-18 (parent 03:16 Cairo): the record of a failed run is written by the next run, from GitHub's
+      # own answer - not by the failing run, whose push is what broke. Same guard as the centre lane.
+      - name: Write the record of a failed run, if there is one
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/guard_a_failed_run_is_recorded.py --root .
       # Owner 2026-12-17 22:11 EET (parent): this workflow took whatever python ubuntu-latest ships - 3.12 - and never
       # said so. The same build command completed to the end on a clean clone on 3.10 and wrote match_h2h.json (462
       # matches) while this lane failed on 3.12, so the version is pinned to the one the build was proved on rather

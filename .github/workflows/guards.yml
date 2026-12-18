@@ -233,6 +233,11 @@ jobs:
         scripts/no_generated_name_guard.py
         scripts/stats_guard.py
         scripts/guard_regressions.py
+        # 2026-12-18 (parent 03:16 Cairo): a run that fails must leave a record here, written from GitHub's own
+        # answer rather than its log. Measured that night: refresh-centre #3728 failed and health/last_build_failure
+        # still named a run from 20:42, because the failing run wrote its record and could not push it - the push
+        # is what was broken. This line asks the run list; a failure with no record is written and reported.
+        scripts/guard_a_failed_run_is_recorded.py
         # 2026-12-17 (parent 11:05 Cairo): a guard on the SHAPE, not on the file. `set +e` does not disarm
         # `trap ... ERR`, so a bare command inside a `set +e` block ends the run at its own exit code and the line
         # that reads `$?` never runs. Measured on main: 32 workflows carry an exiting ERR trap, 10 carry `set +e`,

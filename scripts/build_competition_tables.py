@@ -863,6 +863,12 @@ def build_standings(only):
                     'never flattened; rows are never dropped for a missing display field; `display_ar` on every '
                     'entry is the name to show (scripts/competition_display.py), the key is the name to match'),
            'competitions': {}}
+    # Owner 2026-12-18 (parent 14:56 EET): counted here, at the read, not read back from the file afterwards.
+    # `fetched_at` has sat at 2026-12-18T09:39:01Z for three hours while all fourteen steps of this lane reported
+    # success: the reads were failing and the failure was a value on a row, so nothing said so. Zero successful
+    # reads is a fact with no judgement in it, and publishing nothing is the only honest outcome for it. A partial
+    # read still publishes - a row with `unreachable_reason` is work that happened.
+    successes = 0
     for name, cid, expect, why in LINK:
         if only and name not in only:
             continue
@@ -954,6 +960,7 @@ def build_standings(only):
         rec['tables'] = tables
         rec['row_count'] = sum(t['row_count'] for t in tables)
         rec['fetched_at'] = stamp()
+        successes += 1
         if reason:
             rec['reason'] = reason
         if excluded:
@@ -976,6 +983,11 @@ def build_standings(only):
                                               'source_url': None, 'tables': [],
                                               'attempted': False, 'attempted_at': None})
     keep_last_table(doc, prev)
+    # Owner 2026-12-18 (parent 14:56 EET): zero successful reads is the one state with no judgement in it. The lane
+    # that published a table it had not read reported success on all fourteen steps for three hours; this is what
+    # stops that, and it stops only that - twenty of thirty-four reads still publish, and the fourteen say why.
+    if successes == 0:
+        sys.exit('the lane read nothing from its source; publishing nothing is the only honest outcome')
     return doc
 
 

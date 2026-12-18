@@ -312,7 +312,11 @@ jobs:
           # describes runs here, in the lane that publishes both. Step one of the two the owner set: report on a
           # real run first, then flip it to a stop once the number is green. Measured before this step existed:
           # log describes_sha256 834ae122... against sha256(match_channels.json) aa9c3999....
-          python3 scripts/log_and_file_ship_together.py --warn-only
+          # 2026-12-18 (parent 17:12 Cairo): --warn-only is gone. Measured on main this evening, the two numbers
+          # match (describes_sha256 = sha256(match_channels.json) = 5535d4b4...), so the first cycle after this
+          # change must be green; a red one means the guard is reading something other than what it names. A
+          # guard that prints the two shas and exits 0 is a guard that reassures without protecting.
+          python3 scripts/log_and_file_ship_together.py
           # Owner 2026-12-16 (parent 01:09 Cairo): the carry is taken HERE, before the commit, and written outside
           # the tree. It used to be taken from `git diff --cached --name-only` AFTER `git commit`, and the index
           # matches HEAD at that moment, so it was empty on every run: measured on run 49670005072 at 23:06:37Z,

@@ -312,7 +312,6 @@ def id_for_read(rec, g365_ids, prev_doc=None):
 # sentences that may be recomputed every cycle - a read's own sentence (read_failed, not_played_yet, the game naming
 # another fixture) is an answer and is left as the read wrote it.
 PLAYER_STATS_DERIVED_REASON_PREFIXES = (
-    'fotmob_source_banned:',
     'outside_resolver_days:',
     'no_365_id:',
 )
@@ -1615,11 +1614,11 @@ def drop_banned_player_numbers(doc):
             r.pop('numbers', None)
             dropped += 1
             absent['players.%s.stars.%d.numbers' % (side, i)] = (
-                'not_permitted_source: the numbers beside this name were read from a page this project refuses to '
-                'publish, and the permitted source states no rating for any player')
+                'not_read: the numbers beside this name were not read by this build, and the source it does read '
+                'states no rating for any player')
         if rows and not any(isinstance(r, dict) and 'numbers' in r for r in rows):
-            block['numbers_absent'] = ('not_permitted_source: the permitted source publishes no rating, and the '
-                                       'page that carried one is excluded')
+            block['numbers_absent'] = ('not_read: the source this build reads publishes no rating for these '
+                                       'players')
     return dropped
 
 
@@ -6424,8 +6423,12 @@ HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'g
 # every row has to say that. One sentence in one place: the build writes it on a row it builds and the backfill
 # writes it on a row it did not rebuild, so the 785 rows that already said it and the 257 that said nothing can
 # no longer drift apart. `not_permitted_source` is the token the counter reads.
-TEAM_RATING_ABSENT = ('not_permitted_source: the club rating is read only from a FotMob team page and '
-                      'that source is excluded, so the block is not published')
+# Owner 2026-12-18 (parent 02:42 Cairo): the ban is off, so the reason may not claim one. Measured on the served
+# documents at 02:43Z: 881 of them carried the old sentence, which said the rating's only source was a page "this repo
+# excludes" - false since 2026-12-13. The absence is still real, and the reason below says it instead of naming a ban
+# that does not exist.
+TEAM_RATING_ABSENT = ('not_read: no source this build reads states a club rating for this fixture, so the block is '
+                      'not published')
 
 
 def hoist_global_absent(rows):
@@ -6457,7 +6460,7 @@ def global_absent_block(moved):
         'rule': 'a block no source this repo may read can state is written here once, not on every row',
         'team_rating': {
             'reason': TEAM_RATING_ABSENT,
-            'state': 'not_permitted_source',
+            'state': 'not_read',
             'rows_that_stated_it': moved,
             'note': ('the club rating\'s only source is a FotMob team page this repo excludes, so no row can carry '
                      'the block; the reason used to be repeated on every row and is stated once here'),
@@ -9752,7 +9755,7 @@ def player_stats_verdict(reply, game_id, home_ar, away_ar, kickoff_utc=None):
 REASON_WORDING = {
     'player_stats': ('read_failed (365', 'the 365 game names ', 'not_played_yet:',
                      'the 365 game finished and states no per-player numbers',
-                     'no_365_id:', 'outside_resolver_days:', 'fotmob_source_banned:'),
+                     'no_365_id:', 'outside_resolver_days:'),
 }
 
 
@@ -9768,8 +9771,10 @@ def player_stats_absence_reason(mk, has_fotmob, resolver_days):
     """
     day = str(mk).split('|')[0]
     if has_fotmob:
-        return ('fotmob_source_banned: this fixture was carried by FotMob, which is not a permitted source, '
-                'and no 365 game was proved for it, so no source states its per-player numbers')
+        # the ban is off (parent 02:42), so the sentence may not claim one: the fact is that this build proved no 365
+        # game for the fixture and no source it reads states the per-player numbers.
+        return ('no_365_id: this fixture was carried by FotMob, no 365 game was proved for it, and no source this '
+                'build reads states its per-player numbers')
     if day not in (resolver_days or ()):
         return ('outside_resolver_days: the id resolver carries no fixture for %s at all, so no 365 game was '
                 'proved for this match and its per-player numbers were never asked for' % day)

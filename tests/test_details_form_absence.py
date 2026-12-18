@@ -89,7 +89,7 @@ class BackfillTest(unittest.TestCase):
         """Two literals for one fact is how the 257 and the 785 drifted apart in the first place."""
         import inspect
         src = inspect.getsource(b)
-        self.assertEqual(1, src.count('the club rating is read only from a FotMob team page'),
+        self.assertEqual(1, src.count('no source this build reads states a club rating'),
                          'the club-rating sentence is written more than once in the builder')
 
 
@@ -202,7 +202,10 @@ class VocabularyTest(unittest.TestCase):
                           'a row losing a value to %r would be frozen as a defect' % token)
 
     def test_the_sentence_the_build_writes_is_read_by_the_counter(self):
-        self.assertEqual('checked_absent', b.field_state(False, b.TEAM_RATING_ABSENT))
+        # 2026-12-18 (parent 02:42): the ban is off, so the sentence no longer says a source refused - it says this
+        # build never asks for the block. The counter reads that as `not_probed`: coverage, not a defect, and not a
+        # refusal that does not exist.
+        self.assertEqual('not_probed', b.field_state(False, b.TEAM_RATING_ABSENT))
 
 
 class HasMapTest(unittest.TestCase):

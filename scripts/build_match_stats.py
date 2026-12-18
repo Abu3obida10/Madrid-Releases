@@ -2862,8 +2862,10 @@ def main():
 KEY_PAIR = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(?:NA|\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
 
 
-TEAM_RATING_ABSENT = ('not_permitted_source: the club rating is read only from a FotMob team page and that '
-                       'source is excluded, so the block publishes no rating rather than a zero or a guess')
+# Owner 2026-12-18 (parent 02:42 Cairo): the ban is off, so the sentence may not claim one. Kept identical to
+# `build_match_details_feed.TEAM_RATING_ABSENT` - two spellings of one fact is how the 257 and the 785 drifted apart.
+TEAM_RATING_ABSENT = ('not_read: no source this build reads states a club rating for this fixture, so the block is '
+                      'not published')
 
 
 def _ids_from_key(match_key):

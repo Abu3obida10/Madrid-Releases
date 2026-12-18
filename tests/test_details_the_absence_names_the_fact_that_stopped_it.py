@@ -19,10 +19,13 @@ MK = '2026-12-05|17:00|ys:1|ys:2'
 
 
 class EachFactGetsItsOwnSentence(unittest.TestCase):
-    def test_a_fotmob_fixture_names_the_banned_source_first(self):
+    def test_a_fotmob_fixture_says_no_365_game_was_proved(self):
+        # Owner 2026-12-18 (parent 02:42): the ban is off, so the sentence may not claim one. The fact it states is
+        # that this build proved no 365 game for the fixture and reads no source that states the numbers.
         why = feed.player_stats_absence_reason(MK, True, set())
-        self.assertTrue(why.startswith('fotmob_source_banned:'), why)
-        self.assertIn('not a permitted source', why)
+        self.assertTrue(why.startswith('no_365_id:'), why)
+        self.assertNotIn('not a permitted source', why)
+        self.assertNotIn('fotmob_source_banned', why)
         self.assertNotIn('outside_resolver_days', why)
 
     def test_a_day_the_resolver_never_carried_says_so(self):
@@ -35,11 +38,12 @@ class EachFactGetsItsOwnSentence(unittest.TestCase):
         self.assertTrue(why.startswith('no_365_id:'), why)
 
     def test_the_fotmob_sentence_wins_over_the_day_split(self):
-        # a banned source is the reason whether or not the resolver also never looked at the day
+        # a fixture carried by FotMob is named as such whether or not the resolver also never looked at the day
         self.assertTrue(feed.player_stats_absence_reason(MK, True, {'2026-12-05'}).startswith(
-            'fotmob_source_banned:'))
+            'no_365_id:'))
+        self.assertIn('carried by FotMob', feed.player_stats_absence_reason(MK, True, set()))
         self.assertTrue(feed.player_stats_absence_reason(MK, True, set()).startswith(
-            'fotmob_source_banned:'))
+            'no_365_id:'))
 
     def test_all_three_are_current_wording(self):
         for why in (feed.player_stats_absence_reason(MK, True, set()),

@@ -4,8 +4,8 @@
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
   "channels": 403,
-  "lines": 267,
-  "with_frequency": 207,
+  "lines": 269,
+  "with_frequency": 209,
   "app_only": 8,
   "terrestrial": 3,
   "in_our_data": 16,
@@ -15,9 +15,9 @@
   "verified_in_round_rule": "true only for status confirmed/broadcaster_confirmed with two or more independent sources and no unresolved conflict",
   "counts_note": "2026-12-11: +3 channels (saudisport1/2/3) read from KingOfSat 26E on 2026-12-11, status recorded, channel_ar left null because that source carries no Arabic name. channels 77->80, lines 111->114, with_frequency 60->63; names/name_keys 178->181 counts the three added spellings. 2026-12-12: +206 discovered rows, kind=discovered and platform=unknown, from the TV guide listing; they carry no line, no source_count and no verification, so lines/with_frequency/app_only/terrestrial are unchanged by them and `discovered` is counted on its own. channels 81 -> 287. 2026-12-13: recounted against the file itself - channels 287->288, with_frequency 68->68, discovered 206->207, with_two_sources 53->72, lines 121, app_only 8, terrestrial 6. The block had drifted: one discovered row was added without the count moving, and with_two_sources was never recounted after the 2026-12-07 line work. 2026-12-15: dazn2por given its one line (Hispasat 30W-5 30.0W 12398.8 H 27500, KingOfSat pos-30W read 2026-12-15T03:01:05Z), kind discovered->tv, source_count 0->1; discovered 199->198, tv 144->145, lines 197->198, with_frequency 145->146. The line carries the owner's reservation in its sources: the directory lists `DAZN 2 HD` with no country and 30.0W serves both Portugal and Spain, so the line is the transponder and not a claim about which feed it is. 2026-12-15 (re-cut on 4ea2ca5c0 after the hourly lane reverted the first apply): +3 channels, each with the page that proves its transponder - rtldeutschland (19.2E 10832.3 H 22000 2/3, directory lists `RTL HD`), skysportnews (19.2E 12305.2 H 27500 9/10, directory lists `Sky Sport News HD Germany`) and sporttv3 (30.0W 12360.3 H 27500 3/4, directory lists `Sport TV 3 HD`). `premiersports1uk` gained the explicit alias `Premier Sports 1` with `aliases_note` saying the link is inferred from the fixtures. `Solo Calcio` (card: 13.0E 11179) is NOT added: KingOfSat lists no such channel on any position read. channels 357->360, lines 198->201, with_frequency 146->149, tv 145->148.",
   "search_names_note": "2026-12-11: search_names on 22 channel rows carries the 38 spellings the audience types (SSC, الكأس, ثمانية, beIN, MBC Action) for channels the files name differently. It is a search aid on the row, not a second id: the channel_id is still the only identity.",
-  "discovered": 184,
+  "discovered": 182,
   "both": 3,
-  "tv": 205,
+  "tv": 207,
   "satellite": 0,
   "app": 8,
   "counts_derived": "every number in this block is computed from `channels` when the file is written (build_kingofsat_channels.recount); a key that could not be computed was removed",
@@ -7294,19 +7294,46 @@
   {
    "channel_id": "magentasport5",
    "channel_ar": "Magenta Sport 5",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Hot Bird 13F",
+     "position": "13.0E",
+     "frequency": 11938.4,
+     "polarity": "H",
+     "symbol_rate": 30000,
+     "fec": "5/6",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Hot Bird 13F 22 11938.4 H Magenta Sport 5 (directory row \"Magenta Sport 5\", read 2026-12-18T13:03:49Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-13.0E",
+     "read_at_utc": "2026-12-18T13:03:49Z",
+     "country": "Greece",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "Irdeto 2",
+     "verified_in_round": false,
+     "verification": "directory_only",
+     "frequency_tune_kind": "absent",
+     "frequency_tune_absent_reason": "the rebuild produced this line and the previous file carried no line for it, so nothing here is carried and no tune value is stated"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-18T12:05:15Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "magentasport5"
+   "name_key": "magentasport5",
+   "freq_from_directory": true
   },
   {
    "channel_id": "magentasport6",
@@ -9812,19 +9839,46 @@
   {
    "channel_id": "sat1",
    "channel_ar": "SAT.1",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Astra 1P",
+     "position": "19.2E",
+     "frequency": 11464.25,
+     "polarity": "H",
+     "symbol_rate": 22000,
+     "fec": "2/3",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Astra 1P 14 11464.25 H Sat 1 HD (directory row \"Sat 1 HD\", read 2026-12-18T13:03:48Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-19.2E",
+     "read_at_utc": "2026-12-18T13:03:48Z",
+     "country": "Germany",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "MarlinNagravision 3VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only",
+     "frequency_tune_kind": "absent",
+     "frequency_tune_absent_reason": "the rebuild produced this line and the previous file carried no line for it, so nothing here is carried and no tune value is stated"
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-18T12:05:15Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "sat1"
+   "name_key": "sat1",
+   "freq_from_directory": true
   },
   {
    "channel_id": "saudisport1",
@@ -14933,7 +14987,7 @@
   "applied_at": "2026-12-14T11:44:55Z",
   "channels": []
  },
- "built_from_sha": "f46fc2c6de49204b5570b8235a1397e19cd02203",
+ "built_from_sha": "a3a5e2b03d365eaac9f740ae77759c970b9042da",
  "rows_added": [
   {
    "channel_id": "beinsportsxtra4",
@@ -15591,7 +15645,7 @@
   "منصهشاشا": "shasha",
   "يوتيوبالاتحادالبحريني": "youtube-itihad"
  },
- "last_read_at": "2026-12-18T12:04:40Z",
+ "last_read_at": "2026-12-18T13:04:00Z",
  "counts_note": "2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 6->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it.",
  "sat_review": {
   "reviewed_at": "2026-12-13T03:35:51Z",
@@ -15667,11 +15721,11 @@
   "patch_id": "arabic_names_and_duplicate_lines_20261214",
   "entries": 127
  },
- "generated_at": "2026-12-18T12:05:23Z",
+ "generated_at": "2026-12-18T13:04:21Z",
  "card_lines": {
   "skipped": "card_stale",
   "card_read_at": "2026-12-16T09:54:44.735Z",
-  "age_hours": 50.17,
+  "age_hours": 51.16,
   "max_age_h": 1.0
  },
  "frequency_lines_dropped_log": [
@@ -16554,11 +16608,51 @@
    "dropped_read_at_reason": null,
    "reason": "primary_line: kept is the primary line",
    "decided_at_utc": "2026-12-18T07:08:47Z"
+  },
+  {
+   "channel_id": "sat1",
+   "channel_ar": "SAT.1",
+   "position": "19.2E",
+   "kept": {
+    "satellite": "Astra 1P",
+    "position": "19.2E",
+    "frequency": 11464.25,
+    "polarity": "H",
+    "symbol_rate": 22000,
+    "fec": "2/3",
+    "status": "recorded",
+    "primary_line": true,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Astra 1P 14 11464.25 H Sat 1 HD (directory row \"Sat 1 HD\", read 2026-12-18T13:03:48Z)"
+    ]
+   },
+   "dropped": {
+    "satellite": "Astra 1N",
+    "position": "19.2E",
+    "frequency": 12545.4,
+    "polarity": "H",
+    "symbol_rate": 22000,
+    "fec": "5/6",
+    "status": "recorded",
+    "primary_line": false,
+    "role": null,
+    "freq_source": "directory",
+    "source_count": 1,
+    "sources": [
+     "KingOfSat Astra 1N 11 12545.4 H Sat 1 (directory row \"Sat 1\", read 2026-12-18T13:03:48Z)"
+    ]
+   },
+   "dropped_read_at": "2026-12-18T13:03:48",
+   "dropped_read_at_reason": null,
+   "reason": "primary_line: kept is the primary line",
+   "decided_at_utc": "2026-12-18T13:04:08Z"
   }
  ],
  "built_from_sha_state": "on_a_remote_branch",
- "updated": "2026-12-18T12:05:23Z",
- "updated_at": "2026-12-18T12:05:23Z",
- "content_updated_at": "2026-12-18T12:05:23Z",
- "generated_utc": "2026-12-18T12:05:23Z"
+ "updated": "2026-12-18T13:04:21Z",
+ "updated_at": "2026-12-18T13:04:21Z",
+ "content_updated_at": "2026-12-18T13:04:21Z",
+ "generated_utc": "2026-12-18T13:04:21Z"
 }

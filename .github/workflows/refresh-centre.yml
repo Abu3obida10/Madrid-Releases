@@ -478,7 +478,10 @@ jobs:
             if [ -n "${REBUILD_KEYS:-}" ]; then
               printf '%s\n' "$REBUILD_KEYS" > /tmp/rebuild.txt
               echo "CENTRE LANE: rebuilding $(grep -c . /tmp/rebuild.txt) named match(es) in the details feed"
-              python3 scripts/build_match_details_feed.py --write --rebuild-keys /tmp/rebuild.txt
+              # Owner 2026-12-18 (parent 03:46): the ratings read belongs to the details lane, which has a 900 s
+              # read budget of its own. In this job it made every attempt slower and the lane lost the push race on
+              # all of them (#3728 4 attempts, #3729 5) while #3727, before that read existed, published.
+              MATCH_DETAILS_RATINGS=0 python3 scripts/build_match_details_feed.py --write --rebuild-keys /tmp/rebuild.txt
               git add -A -- match_details
               # A file this step wrote and nothing staged is what kept the centre from publishing on
               # 2026-12-07: push.sh refuses a dirty tree. Name it rather than let it block quietly.

@@ -681,7 +681,15 @@ def match_page(fotmob_id, refresh=False):
 
 
 def ratings_wanted(doc):
-    """Whether this row still needs a page read for the club rating or the numbers beside the names."""
+    """Whether this row still needs a page read for the club rating or the numbers beside the names.
+
+    Owner 2026-12-18 (parent 03:46): the centre lane runs this builder inside its own job, whose ceiling is 25
+    minutes, and it lost the push race on every attempt once these reads were added - #3728 stopped after 4 attempts,
+    #3729 after 5, while #3727 (before this read) published. A page read per finished row is the details lane's work,
+    with its own 900 s read budget; the centre lane says MATCH_DETAILS_RATINGS=0 and keeps its rebuild short.
+    """
+    if os.environ.get('MATCH_DETAILS_RATINGS') == '0':
+        return False
     if not isinstance(doc.get('team_rating'), dict) or not doc.get('team_rating'):
         return True
     for side in ('home', 'away'):

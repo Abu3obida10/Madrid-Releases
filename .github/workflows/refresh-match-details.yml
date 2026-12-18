@@ -410,6 +410,17 @@ jobs:
             # the one committed line per archived duplicate: the archive itself is gitignored, so this file is the
             # only durable answer to "what was removed this cycle".
             if [ -e data/resolved_duplicates.log ]; then git add data/resolved_duplicates.log; fi
+            # 2026-12-18 (parent 05:34 EET, run 50213198023): the guard above writes a record for every failed run
+            # that had none, and this list never staged `health/failures` - so the next run wrote six more records
+            # that stayed untracked, the assert below refused them by name (`... was written by this run and is not
+            # in the commit (untracked)`), and the details lane has not published since 02:59Z. Measured on
+            # origin/main at 03:35Z: `health/failures` held 7 records and all 7 were there only because the centre
+            # lane's `git add -A -- data health` carried them - a lane committing another lane's records is not a
+            # staging list. This lane writes them, so this lane stages them, and the run's own failure tail with
+            # them.
+            if [ -d health/failures ]; then git add -A -- health/failures; fi
+            if [ -f health/last_build_failure.txt ]; then git add health/last_build_failure.txt; fi
+            if [ -f health/last_build_failure_details.txt ]; then git add health/last_build_failure_details.txt; fi
             # Pipeline parent 2026-12-11: the list above is written by hand, so what survives a run is what its
             # author remembered - and data/team_results_365.json was forgotten for days. This asks git what the run
             # changed instead of trusting the list: a path this lane wrote and did not stage fails the run by name.
@@ -485,7 +496,13 @@ jobs:
           echo "::error::the failure is written to $OUT"
           git config user.name "madrid-details-bot"
           git config user.email "madrid-details-bot@users.noreply.github.com"
+          # 2026-12-18 (parent 05:34 EET): the run that writes this tail is the run that just failed, so the
+          # records the guard wrote in it are still untracked - and the rebase below refuses a tree whose
+          # untracked files the incoming commit adds, which is how run 50213198023 spent its 6 attempts and pushed
+          # nothing. They are staged here, with the tail, so the rebase finds no untracked file in its way.
           git add -- "$OUT"
+          if [ -d health/failures ]; then git add -A -- health/failures; fi
+          if [ -f health/last_build_failure.txt ]; then git add health/last_build_failure.txt; fi
           git commit -q -m "health: why details run $GITHUB_RUN_ID failed, from its own output" || exit 0
           for i in $(seq 1 6); do
             if git pull --rebase --quiet origin main && git push --quiet origin HEAD:main; then

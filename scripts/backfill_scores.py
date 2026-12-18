@@ -89,6 +89,47 @@ def now_utc():
     return dt.datetime.now(dt.timezone.utc)
 
 
+def carry_the_skipped_rows_that_stopped_being_skipped(out_path, skipped, filled, now):
+    """A row that was skipped and is no longer skipped stays in the file, with what happened to it.
+
+    Owner 2026-12-18 (parent 11:13 EET). `skipped_rows` was this run's list and nothing else, so a row skipped
+    yesterday and filled today simply disappeared - and the content guard refused the centre's push with
+    `data/score_backfill.json (rows:skipped_rows): missing_rows 1, undeclared match_key=2026-12-18|17:30|ys:205686|ys:205687`,
+    because that fixture has not kicked off yet, so the window could not prove it was over. The row had not been
+    lost; it had stopped being a question, and the file had no way to say so.
+
+    A previous row that is not in this run's list is carried: `state: filled` with the score it got when this run
+    filled it, or `state: no_longer_open` with the time it was last seen. A row whose kickoff is more than 48 hours
+    behind is not carried - its fixture is over, and that is the one thing the guard's window lets leave.
+    """
+    try:
+        with open(out_path, encoding='utf-8') as fh:
+            previous = (json.load(fh) or {}).get('skipped_rows') or []
+    except (OSError, ValueError):
+        previous = []
+    here = {r.get('match_key') for r in skipped}
+    carried = []
+    for row in previous:
+        key = (row or {}).get('match_key')
+        if not key or key in here:
+            continue
+        ko = parse_iso(row.get('kickoff_utc'))
+        now_aware = now if now.tzinfo is not None else now.replace(tzinfo=dt.timezone.utc)
+        if ko is not None and (now_aware - ko).total_seconds() / 60.0 > 48 * 60:
+            continue
+        kept = dict(row)
+        if key in filled:
+            kept['state'] = 'filled'
+            kept['filled_at'] = iso(now)
+            score = (filled[key] or {}).get('score') or {}
+            kept['score'] = {k: score.get(k) for k in ('home', 'away')}
+        else:
+            kept['state'] = 'no_longer_open'
+            kept['last_seen_at'] = iso(now)
+        carried.append(kept)
+    return skipped + carried
+
+
 def iso(t):
     return t.strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -1038,7 +1079,7 @@ def main(argv=None):
                       'open_by_reason': _tally(open_rows, 'reason_codes'),
                       'pages_read': pages, 'days_read': len(days),
                       'cache_replays': cache_replays},
-           'skipped_rows': skipped,
+           'skipped_rows': carry_the_skipped_rows_that_stopped_being_skipped(a.out, skipped, filled, now),
            'stopped_sources': stopped}
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

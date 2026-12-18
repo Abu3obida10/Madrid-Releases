@@ -9,8 +9,8 @@
  "status": "live",
  "score": {
   "home": 0,
-  "away": 2,
-  "as_of": "2026-12-18T20:14:35.629Z",
+  "away": 3,
+  "as_of": "2026-12-18T20:38:57.990Z",
   "source": "unverified",
   "side_basis": "match_key",
   "source_was": "live-lane/365scores"
@@ -19,7 +19,7 @@
   "venue.city": "not_stated_by_sources: the source gives a country id and code, not the city",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state first_read at all",
   "venue.name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (445 row(s) in the file, updated_at 2026-12-18T20:24:24Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (445 row(s) in the file, updated_at 2026-12-18T20:40:58Z)",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
@@ -32,7 +32,8 @@
   "first_read": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state none of first_read, so the block is published without it",
   "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
   "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
-  "lineups": "no_starters_stated"
+  "lineups": "no_starters_stated",
+  "goals": "goals_fewer_than_score: the goal list on this row says 0-2 and the score says 0-3, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -585,7 +586,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-18T20:41:38Z",
+ "written_at": "2026-12-18T21:00:02Z",
  "round": {
   "value": "الجولة 16",
   "source": "365scores game endpoint",
@@ -673,7 +674,7 @@
   "referee.name_ar_absent_reason": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state referee but not this value, so the block is published without it",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "stats": "not_played",
-  "goals": "no_goals_in_a_0_0"
+  "goals": "goals_fewer_than_score"
  },
  "coaches": {
   "home": {
@@ -755,7 +756,7 @@
    "name_ar_source_url": "https://www.fotmob.com/teams/8636/overview"
   }
  },
- "value_changed_at": "2026-12-18T20:41:38Z",
+ "value_changed_at": "2026-12-18T21:00:02Z",
  "name_language_fixes": {
   "moved": [
    "venue.name_ar"
@@ -1190,7 +1191,6 @@
  "data_as_of": "2026-12-08T14:24:32Z",
  "data_as_of_absent": {
   "form": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
@@ -1280,7 +1280,8 @@
   ]
  },
  "absent_reason": {
-  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
+  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
+  "goals": "the goal list on this row says 0-2 and the score says 0-3, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "lineups": {
   "predicted": {
@@ -1963,41 +1964,15 @@
    "checked_at_utc": "2026-12-18T20:04:14Z"
   }
  },
- "goals": [
-  {
-   "minute": 15,
-   "team": "away",
-   "player_ar": "فرانشيسكو بيو إسبوزيتو",
-   "player_script": "ar",
-   "assist_script": "ar",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/132144",
-   "type": "goal",
-   "assist_ar": "لاوتارو مارتينيز",
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/365scores",
-   "player_id": "132144",
-   "player_id_source": "365sports photo path"
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 0,
+   "away": 3
   },
-  {
-   "minute": 17,
-   "team": "away",
-   "player_ar": "نيكولو باريلا",
-   "player_script": "ar",
-   "assist_script": "ar",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v47/Athletes/10935",
-   "type": "goal",
-   "assist_ar": "فيديريكو ديماركو",
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/365scores",
-   "player_id": "10935",
-   "player_id_source": "365sports photo path"
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "score_at_validation": "0-2"
+  "found": {
+   "home": 0,
+   "away": 2
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

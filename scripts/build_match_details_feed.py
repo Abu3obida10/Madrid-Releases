@@ -7326,6 +7326,11 @@ SOURCE_ANSWER_TOKENS = frozenset({
     'source_read_none_named_one',
     'no_source', 'probed_empty', 'not_played', 'no_meetings', 'insufficient_history', 'not_in_match_stats',
     'no_standings_for_competition', 'team_not_in_the_table', 'not_permitted_source', 'source_not_permitted',
+    # 2026-12-18 (parent 02:46): two words the writers already write and this list never read, so the counter filed
+    # them as `missing` - the one state that reads as a defect of ours. Measured on match_details/index.json at
+    # 00:46Z: referee counted 113 missing, and 86 of them carried `not_published` and 3 `not_stated_by_sources` -
+    # both are the source answering "the page does not carry this", which is `checked_absent`, not a hole.
+    'not_published', 'not_stated_by_sources',
     'no_fotmob_team_id', 'no_team_page', 'no_goals_in_a_0_0', 'goals_missing', 'goals_published_in_centre',
     'scored_match_without_goal_list', 'goals_fewer_than_score', 'source_does_not_cover',
     'no_block_for_home_side', 'no_block_for_away_side', 'photo_without_a_name', 'cited_page_is_another_match',

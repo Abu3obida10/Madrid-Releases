@@ -335,7 +335,35 @@ def rekey_target(key, base_row, local_rows):
         mine = row.get('legacy_keys') if isinstance(row, dict) else None
         if isinstance(mine, list) and raw in mine:
             return new_identity
+    hit = _same_fixture_new_kickoff(raw, local_rows)
+    if hit:
+        return hit
     return None
+
+
+def _same_fixture_new_kickoff(key, local_rows):
+    """The key this fixture now carries when only its kickoff moved, or None.
+
+    2026-12-18 (parent 13:08 EET): `2026-12-18|17:30|ys:205686|ys:205687` was refused in three files at once -
+    match_satellite_verified.json, pipeline/channels_freq_feed.json and data/kickoff_reread_queue.json - while the
+    centre carried the same two teams at `2026-12-18|14:45|...`. The fixture never left: its kickoff moved, every
+    lane that walks the centre re-keyed it, and this guard called the old key a loss. A row that moved is not a row
+    that was lost, and putting the old one back would publish the match at a time it no longer has.
+
+    Exactly one local key may share the date and both team ids; two would make the answer a guess.
+    """
+    parts = str(key).split('|')
+    if len(parts) != 4 or not parts[2].startswith('ys:') or not parts[3].startswith('ys:'):
+        return None
+    date, teams = parts[0], {parts[2], parts[3]}
+    hits = []
+    for new_identity, _row in local_rows.items():
+        other = str(_raw_key(new_identity)).split('|')
+        if len(other) != 4 or other[0] != date:
+            continue
+        if {other[2], other[3]} == teams:
+            hits.append(new_identity)
+    return hits[0] if len(hits) == 1 else None
 
 
 def compare(path, base_text, local_text):

@@ -150,6 +150,33 @@ else
       fi
     fi
   fi
+  # Owner 2026-12-18 (parent 13:17 EET): "which tests reach this file" is the wrong question for a shared module.
+  # guard_content_not_lost.py is reached by 1298 of 1298 test modules, so the selection WAS the whole suite and the
+  # gate became the blocker - three pushes cut at 108 s with nothing wrong in them. The right question is which test
+  # NAMES the file. Over 50 modules the selection narrows to those; at zero it runs the first 50 and says so, rather
+  # than falling back to the whole suite or stopping. The full suite lives in CI (build-fast, after the APK).
+  _sel_mods=${SUITE_CMD#python3 scripts/run_tests.py}
+  _sel_n=$(printf '%s' "$_sel_mods" | wc -w)
+  if [ "${_sel_n:-0}" -gt 50 ]; then
+    _stems=$(printf '%s' "$changed" | tr ' ' '\n' | sed -e 's#.*/##' -e 's#\.py$##' | grep -v '^$' | sort -u)
+    _narrow=''
+    for _m in $_sel_mods; do
+      for _s in $_stems; do
+        case "$_m" in *"$_s"*) _narrow="$_narrow $_m"; break;; esac
+      done
+    done
+    _narrow_n=$(printf '%s' "$_narrow" | wc -w)
+    if [ "${_narrow_n:-0}" -gt 0 ]; then
+      echo "narrowed: $_sel_n reach $(printf '%s' "$_stems" | tr '\n' ' '); running $_narrow_n whose name carries one" >&2
+      SUITE_CMD="python3 scripts/run_tests.py$_narrow"
+      why="the tests that name a changed file ($_narrow_n module(s)); $_sel_n reach them"
+    else
+      _first50=$(printf '%s' "$_sel_mods" | tr ' ' '\n' | grep -v '^$' | head -50 | tr '\n' ' ')
+      echo "narrowed: $_sel_n reach $(printf '%s' "$_stems" | tr '\n' ' ') and none names one; running the first 50" >&2
+      SUITE_CMD="python3 scripts/run_tests.py $_first50"
+      why="the first 50 of the $_sel_n that reach the changed files; none of their names carries one"
+    fi
+  fi
   echo "push guard: suite = $why" >&2
   status=0
   bash -c "$LINT_CMD" || status=$?
@@ -159,7 +186,9 @@ else
   fi
   status=0
   if [ -n "$SUITE_CMD" ]; then
+    _suite_started=$(date +%s)
     bash -c "$SUITE_CMD" || status=$?
+    echo "push guard: the selected tests took $(( $(date +%s) - _suite_started ))s" >&2
     if [ "$status" -ne 0 ]; then
       echo "refusing to push: the suite failed (exit $status)" >&2
       exit 2

@@ -238,3 +238,9 @@ tests.test_one_limit_per_file_from_its_cadence.OneLimitFromTheCadence.test_a_ver
 # registry's data, not this lane's change. Recorded, not covered; they come off when the data is settled.
 tests.test_channel_listing_layer.RegistryIdentityTests.test_a_bare_platform_label_resolves_to_nothing_and_says_why
 tests.test_channel_listing_layer.RegistryIdentityTests.test_the_registry_folds_every_name_to_exactly_one_channel
+
+# 2026-12-18 (parent 12:50 EET): red on main before this lane touched anything - reproduced on a clean
+# checkout with the derive unmodified. It asserts every published match is in the followed list, and the
+# question it collides with (a row the previous file carries, inside the followed list, that a rebuild
+# derives nothing for) is open. Named here so it stops being a silent red, not edited to look green.
+tests.test_derive_satellite_scope.OutOfScope.test_a_publishing_build_names_what_it_keeps_out

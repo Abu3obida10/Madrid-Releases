@@ -839,16 +839,21 @@ def main():
             rows, dropped = rows_of({'matches': [_page_row(r) for r in page_h2h[key].get('last5') or []]},
                                     ar_names, comps)
             # 2026-12-17 (parent 11:53 Cairo): this site copied `source_url` alone, so a page file that had already
-            # been scrubbed arrived here as `not_permitted_source` with nothing naming the host - 226 served rows.
-            # The marker is copied beside the value, never one without the other.
-            built[key] = publish_guard.carry_banned_marker({'match_key': key, 'ys_match_id': None,
+            # been scrubbed arrived here as `not_permitted_source` with nothing naming the host - 226 served rows -
+            # and the marker was copied beside the value so the row could explain itself.
+            # 2026-12-18 (parent 08:08 Cairo): the marker is the defect now. `publish_guard.BANNED_HOSTS` is empty,
+            # so a row that says a source was forbidden describes a cancelled decision; `ready_to_publish` strips it
+            # at the write and `guard_no_marker_for_a_rule_that_is_gone.py` refuses it on the file. Nothing is
+            # carried: the row takes the page's `source_url`, and `say_what_the_source_url_is` says which of the two
+            # it is. `publish_guard.carry_banned_marker` was removed with this line.
+            built[key] = {'match_key': key, 'ys_match_id': None,
                           'state': 'ok' if rows else 'no_rows',
                           'finished_matches': len(page_h2h[key].get('last5') or []),
                           'kept': len(rows), 'dropped': len(dropped), 'dropped_detail': dropped[:10],
                           'matches': rows, 'matches_total': len(rows),
                           'split': split_of(rows, str(rec.get('home_team_id') or '')) if rows else None,
                           'source': S, 'source_url': page_h2h[key].get('source_url'),
-                          'read_at_utc': page_h2h[key].get('read_at_utc'), 'read': 'page_file'}, page_h2h[key])
+                          'read_at_utc': page_h2h[key].get('read_at_utc'), 'read': 'page_file'}
             counts['ok' if rows else 'no_rows'] += 1
             counts['rows'] += len(rows)
             counts['page_file'] = counts.get('page_file', 0) + 1

@@ -501,22 +501,3 @@ def main():
 if __name__ == '__main__':
     import sys
     sys.exit(main())
-
-
-def carry_banned_marker(dst, src):
-    """Copy a scrubbed reference's marker beside the value it belongs to.
-
-    2026-12-17 (parent 11:53 Cairo): measured on the served `match_h2h.json`, 226 rows published
-    `source_url: not_permitted_source` with `value_source_banned_host: None`. The reference had been scrubbed in the
-    page file, and the build copied `source_url` alone - so the row arrived saying "this source is not permitted" and
-    naming no host. A value and the marker that explains it travel together, or the marker means nothing.
-
-    Copies only fields the source actually has: an absent marker stays absent rather than becoming a null that reads
-    like a measured answer.
-    """
-    if not isinstance(dst, dict) or not isinstance(src, dict):
-        return dst
-    for key in ('value_source_banned_host', 'value_source_banned_was'):
-        if src.get(key) is not None:
-            dst[key] = src[key]
-    return dst

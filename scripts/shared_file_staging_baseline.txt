@@ -1,0 +1,24 @@
+# Workflows that still stage a file another lane writes. This is a debt, not a design.
+#
+# state.json is written by every lane that runs make_state.py and health/write_attempts/* by whichever lane ran last.
+# A lane that stages them commits another lane's work, and every rebase onto the moving main conflicts in them
+# instead of publishing: the centre lane lost five attempts to `CONFLICT (content): Merge conflict in state.json` and
+# stayed unpublished for 78 minutes on 2026-12-18.
+#
+# tests/test_a_shared_file_is_not_staged_by_a_lane.py reads this file as a ratchet: a workflow that is not listed and
+# stages one of the two fails the suite, and a listed workflow that has been fixed fails it too, until its line is
+# removed. The list may only shrink.
+#
+# owner 2026-12-18 (parent 07:13 EET): the sixteen below are fixed tomorrow, line by line, not tonight.
+cycle-stamp.yml                        state.json
+kickoff-map.yml                        state.json
+live-lane-mirror.yml                   state.json health/write_attempts
+mirror-alerts.yml                      state.json
+refresh-channels-30.yml                state.json health/write_attempts
+refresh-commentators.yml               state.json
+refresh-favorites.yml                  state.json
+refresh-league-scorers-eg.yml          state.json
+refresh-match-scorers.yml              state.json health/write_attempts
+refresh-stats.yml                      state.json health/write_attempts
+refresh-table-maps.yml                 state.json
+refresh-team-numbers.yml               state.json

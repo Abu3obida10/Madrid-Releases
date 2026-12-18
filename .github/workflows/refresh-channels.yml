@@ -162,10 +162,18 @@ jobs:
           # lanes committing one generated file lost the rebase eight times in a row on the file they were rebuilding.
           # What this lane reads reaches the file through the layer files it does publish.
           git checkout -- match_channels.json
-          git add state.json channel_ys_layer.json data/scope_dropped_channels.json \
+          git add channel_ys_layer.json data/scope_dropped_channels.json \
                   pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \
-                  2>/dev/null || git add state.json channel_ys_layer.json data/scope_dropped_channels.json
+                  2>/dev/null || git add channel_ys_layer.json data/scope_dropped_channels.json
           # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+          # 2026-12-18 (parent 07:09 EET): `state.json` is written by every lane that runs make_state.py, and
+          # `health/write_attempts/*` by whichever lane ran last, so a rebase onto the moving main conflicts in
+          # them instead of publishing (the centre lane lost five attempts to exactly this and stayed
+          # unpublished for 78 minutes). A lane publishes what it builds; these two are put back to HEAD here
+          # and are in no `git add` of this file.
+          if ! git restore --source=HEAD --staged --worktree -- state.json health/write_attempts; then
+            echo "::warning::could not put back the shared files this lane does not publish - the commit may carry another lane's copy"
+          fi
           if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This

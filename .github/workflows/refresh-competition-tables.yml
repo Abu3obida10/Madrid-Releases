@@ -319,9 +319,15 @@ jobs:
             for _f in data/coach_photos.json health/player_names_ar.json; do
               if [ -f "$_f" ]; then git add -- "$_f"; fi
             done
-            if [ -d health/write_attempts ]; then git add -- health/write_attempts; fi
+            # health/write_attempts is put back to HEAD below: it is one record per lane attempt, written by
+            # whichever lane ran last, and a commit that carries it conflicts on every rebase.
             python3 scripts/make_state.py
-            git add -- state.json
+            # 2026-12-18 (parent 07:09 EET): state.json describes what is committed, but sixteen lanes write it and
+            # every rebase onto main conflicts in it. It goes back to HEAD with the write attempts instead of
+            # being published by this lane.
+            if ! git restore --source=HEAD --staged --worktree -- state.json health/write_attempts; then
+              echo "::warning::could not put back state.json and health/write_attempts"
+            fi
             if git diff --cached --quiet; then
               # 2026-12-11 (parent): "nothing staged" is not "nothing to publish". After a lost rebase the reset
               # drops every built file this job did not copy back, nothing is staged, and this branch reported

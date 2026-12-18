@@ -386,7 +386,12 @@ jobs:
             # and read by the builder in this same job, and it was not in this list - so no cycle ever committed it,
             # every cycle re-fetched 51 competition plus up to 256 club requests, and a partial run could not be
             # detected because there was no previous full copy to compare it with.
-            git add health/write_attempts data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json data/team_results_365.json
+            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json data/team_results_365.json
+            # 2026-12-18 (parent 07:09 EET): health/write_attempts and state.json are written by every lane and
+            # conflict on every rebase; they are put back to HEAD here and are in no `git add` of this file.
+            if ! git restore --source=HEAD --staged --worktree -- state.json health/write_attempts; then
+              echo "::warning::could not put back the shared files this lane does not publish"
+            fi
             # Owner 2026-12-13 (parent): `git add` of a path nothing created fails the step, and this file is
             # written only by a run that renamed a detail file - so a cycle with no renames died after the build
             # finished, every cycle. Staged when the run wrote one; the removal is staged too, because a record
@@ -439,7 +444,7 @@ jobs:
             # wrote. Any other conflicted path still sends this loop back to rebuild on the new tip (exit 4).
             if timeout 900 env PUSH_NO_REBASE=1 PUSH_CMD='timeout 180 git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_a_match_that_has_not_started_has_no_goals tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason tests.test_team_results_365' bash scripts/push.sh > "$last" 2>&1; then
               cat "$last"
-              python3 scripts/push_verify.py --files data/filgoal_match_pages.json match_details/index.json state.json
+              python3 scripts/push_verify.py --files data/filgoal_match_pages.json match_details/index.json
               # Owner 2026-12-08 (parent): publish first, then prove the run did what it exists to do - the run is
               # red if the push does not carry the bytes the builder wrote, or if the builder produced nothing.
               # It is NOT red because the rebuild produced the same bytes as last time: that leaves generated_at

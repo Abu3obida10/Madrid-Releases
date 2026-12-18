@@ -1081,14 +1081,11 @@ jobs:
         # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
         # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
         # its own timeout instead of the whole run's.
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
         timeout-minutes: 10
-        id: homeframes
-        if: always() && steps.compile.outcome == 'success'
-        # 2026-12-18 (parent 02:11 EET, after run 701): this step ended in `exit 0`, so the run that measured
-        # gap=0.0 and failed HomeLayoutSwitchTest reported a green step. A step that measures must be able to
-        # say no, so the exit code is the measurement and the step is not allowed to fail quietly.
-        continue-on-error: false
-        timeout-minutes: 20
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
@@ -1309,11 +1306,11 @@ jobs:
         # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
         # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
         # its own timeout instead of the whole run's.
+        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
+        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
+        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
+        # its own timeout instead of the whole run's.
         timeout-minutes: 10
-        id: lineupsframes
-        if: always() && steps.compile.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 20
         run: |
           cd src
           export TREE_SHA=$(git rev-parse HEAD)

@@ -41,6 +41,8 @@ import os
 import re
 import sys
 import time
+import socket
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -363,6 +365,23 @@ def stamp():
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 
+class SourceUnreachable(Exception):
+    """The read failed for a reason that belongs to the network or the source, never to this code.
+
+    Owner 2026-12-18 (parent 14:55 EET): the read was wrapped in `except Exception`, so a NameError or a TypeError
+    inside this file was recorded as `status='unreachable'` on every competition and the lane published a table it
+    had not read, green. A broken program and an unreachable source are two different facts and only one of them is
+    the source's. Everything that is not a network or decode failure is raised as itself.
+    """
+    def __init__(self, reason, cause=None):
+        super().__init__(reason)
+        self.reason = reason
+        self.cause = cause
+
+
+NETWORK_ERRORS = (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, socket.timeout, OSError)
+
+
 def get(url, tries=3):
     last = None
     for i in range(tries):
@@ -370,11 +389,19 @@ def get(url, tries=3):
             req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar',
                                                        'Accept': 'application/json'})
             with urllib.request.urlopen(req, timeout=30) as r:
-                return json.loads(r.read().decode('utf-8', 'replace'))
-        except Exception as e:
+                body = r.read().decode('utf-8', 'replace')
+        except NETWORK_ERRORS as e:
             last = e
             time.sleep(2 + 2 * i)
-    raise last
+            continue
+        try:
+            return json.loads(body)
+        except ValueError as e:
+            # a body that is not JSON is the source's answer too - a challenge page, a truncated read - and it is
+            # named rather than retried as if it were a slow socket
+            last = e
+            break
+    raise SourceUnreachable('%s: %s' % (type(last).__name__, last), last)
 
 
 def num(v):
@@ -860,10 +887,13 @@ def build_standings(only):
         rec['attempted_at'] = stamp()
         try:
             d = get(STANDINGS % cid)
-        except Exception as e:
-            rec.update({'status': 'unreachable', 'reason': 'GET failed: %r' % (e,)})
+        except SourceUnreachable as e:
+            # the reason travels with the row: `unreachable` on its own is a state, not a fact, and a row that says
+            # only that cannot be told from a row nobody looked at
+            rec.update({'status': 'unreachable', 'reason': 'GET failed: %s' % e.reason,
+                        'unreachable_reason': e.reason})
             store_competition(doc, name, rec, prev)
-            print('  %-32s GET FAILED %r' % (name, e))
+            print('  %-32s GET FAILED %s' % (name, e.reason))
             continue
         comp_block = (d.get('competitions') or [{}])[0]
         got = (comp_block.get('name') or '')

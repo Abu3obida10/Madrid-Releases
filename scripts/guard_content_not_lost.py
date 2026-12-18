@@ -161,17 +161,35 @@ IDENTITY_ADDED = {'ys_id': '2026-12-16', 'source': '2026-12-16', 'version': '202
 # stable across a rebuild, which `row#<index>` is not: the same index is a different fixture as soon as one row
 # leaves the list.
 NATURAL_IDENTITY = ('date', 'cairo_time', 'kickoff_utc', 'home_ar', 'away_ar', 'home', 'away')
+# 2026-12-18 (parent 09:00 EET): a file whose rows are a satellite directory listing names a row by where the row is
+# ON THE SATELLITE, not by a field some other file invented. pipeline/kingofsat_channels.json carries none of
+# IDENTITY - its rows are channel, country, encryption, fec, frequency_mhz, packages, polarity, position, satellite,
+# standard, symbol_rate_ksps - so the guard refused the frequencies lane at the push (run 50242460784, 06:50:34Z)
+# and channels_frequencies.json could not be published. Measured on the file at that commit: `channel` alone names
+# 6,069 of 7,913 rows (1,232 names repeat), and channel+satellite+position+frequency_mhz names 7,628 with 238 keys
+# carrying more than one row - the source itself lists some rows twice (TEST on Badr 8 8 / 26.0E / 11786.0 / V
+# appears twice, identical). That is not a key that is wrong; it is a list that may hold the same row twice, so the
+# comparison counts rows per key instead of asking whether the key exists. A key that loses one of its two rows
+# still fails; a key whose second row changes a field that is not part of the key passes.
+IDENTITY_BY_FILE = {
+    'pipeline/kingofsat_channels.json': ('channel', 'satellite', 'position', 'frequency_mhz'),
+}
 
 
-def row_identity(row, index):
+def row_identity(row, index, path=None):
     """The row's own name, in the order that is stable across a rebuild.
 
-    An explicit identity field first; then the natural keys that name the fixture; then, only when the row carries
-    nothing that names it, its position - and the position is labelled as a position so a reader knows the guard
-    could not name it.
+    A file's registered composite first (IDENTITY_BY_FILE); then an explicit identity field; then the natural keys
+    that name the fixture; then, only when the row carries nothing that names it, its position - and the position is
+    labelled as a position so a reader knows the guard could not name it.
     """
     if not isinstance(row, dict):
         return 'row#%d' % index
+    fields = IDENTITY_BY_FILE.get(path or '')
+    if fields:
+        parts = ['%s=%s' % (f, row[f]) for f in fields if row.get(f) not in (None, '')]
+        if len(parts) == len(fields):
+            return '|'.join(parts)
     for field in IDENTITY:
         if row.get(field):
             return '%s=%s' % (field, row[field])
@@ -200,16 +218,29 @@ def unnamed_of(index):
     return len(bad), sorted(first)[:10] if isinstance(first, dict) else []
 
 
-def _index_rows(rows):
+def _index_rows(rows, path=None):
+    """{name: row}, and a name that repeats is numbered rather than dropped.
+
+    2026-12-18 (parent 09:00 EET): `setdefault` threw the second row of a repeated name away, so a file that lists
+    one row twice was indexed as one row and the guard could not tell a list that lost a row from a list that always
+    had one. A repeated name is kept as `<name>#2`, `<name>#3`: the count is what the comparison reads, and a row
+    that leaves the list takes its number with it.
+    """
     out = {}
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             continue
-        out.setdefault(row_identity(row, i), row)
+        name = row_identity(row, i, path)
+        if name in out:
+            n = 2
+            while '%s#%d' % (name, n) in out:
+                n += 1
+            name = '%s#%d' % (name, n)
+        out[name] = row
     return out
 
 
-def rows_of(doc):
+def rows_of(doc, path=None):
     """(list name, {identity: row}) for a JSON document, or (None, None) when it holds no row list.
 
     2026-12-16 (parent 12:01 Cairo): the five names in ROW_LISTS were the hole. A file whose rows sit under any other
@@ -224,14 +255,14 @@ def rows_of(doc):
     for key in ROW_LISTS:
         rows = doc.get(key)
         if isinstance(rows, list) and rows:
-            return key, _index_rows(rows)
+            return key, _index_rows(rows, path)
     best = None
     for key, rows in doc.items():
         if isinstance(rows, list) and len(rows) >= 2 and all(isinstance(r, dict) for r in rows):
             if best is None or len(rows) > len(doc[best]):
                 best = key
     if best is not None:
-        return best, _index_rows(doc[best])
+        return best, _index_rows(doc[best], path)
     return None, None
 
 
@@ -311,8 +342,8 @@ def compare(path, base_text, local_text):
         local_doc = None
 
     if base_doc is not None and local_doc is not None:
-        bkey, brows = rows_of(base_doc)
-        lkey, lrows = rows_of(local_doc)
+        bkey, brows = rows_of(base_doc, path)
+        lkey, lrows = rows_of(local_doc, path)
         if bkey and not lkey:
             # 2026-12-15 (parent 19:48 Cairo): a row list that is present and EMPTY was read as "no row list here",
             # so the file fell through to a top-level key comparison where `matches` still matched and a file that

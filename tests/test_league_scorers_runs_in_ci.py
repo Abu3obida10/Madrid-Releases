@@ -82,8 +82,12 @@ class TheScorerListWriterRunsInTheCheckout(unittest.TestCase):
         end = src.index('def dropped_competitions(')
         ns = {'datetime': datetime}
         exec(compile(src[start:end], SCRIPT, 'exec'), ns)
-        now = datetime.datetime(2026, 12, 10, 12, 0, tzinfo=datetime.timezone.utc)
-        self.assertEqual(ns['age_minutes']('2026-12-10T06:00:00Z', now), 360)
+        # 2026-12-18: the clock here is passed in, so the date is inert - but the file also passes a window
+        # elsewhere, and `fixture_dates_are_relative.py` reads a file, not a function. A relative stamp costs
+        # nothing and keeps the guard strict instead of teaching it an exception.
+        now = datetime.datetime.now(datetime.timezone.utc).replace(second=0, microsecond=0)
+        six_hours_ago = (now - datetime.timedelta(minutes=360)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        self.assertEqual(ns['age_minutes'](six_hours_ago, now), 360)
         self.assertIsNone(ns['age_minutes'](None, now))
         self.assertIsNone(ns['age_minutes']('not a stamp', now))
 

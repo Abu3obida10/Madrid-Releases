@@ -689,6 +689,13 @@ def rekey_unknown(rec):
     # split. The row now states the same thing in the fields the rule reads, instead of the rule being widened.
     rec['kickoff_time_unknown'] = True
     rec['kickoff_state'] = 'not_announced'
+    # Owner 2026-12-18 (parent 13:19 Cairo): «ولو المصدر بيقول «الموعد لم يعلن» — ده سبب مسمّى، ويتكتب. ولو المصدر
+    # عنده وقت ونحن مش قادرين نقراه — ده عيبنا، ويتصلح.» The row said `not_announced` and named nothing that said so.
+    # `kickoff_source` carries the reader's own words for this row, or `no_source_states_a_time` when nothing did - the
+    # difference between "the page has no time" and "we could not read the time it has" is the difference between a
+    # closed item and ours.
+    rec['kickoff_source'] = (rec.get('kickoff_source') or rec.get('kickoff_read_from')
+                             or rec.get('source') or 'no_source_states_a_time')
     return rec['match_key']
 
 

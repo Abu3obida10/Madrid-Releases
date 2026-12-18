@@ -124,6 +124,11 @@ def leaves(doc):
     inserted above another does not move it.
     """
     out = {}
+    # Owner 2026-12-18 (parent 14:17 EET): `published_table/diff` is a field the builder derives from the table it
+    # just wrote, not content the source carried. Counted as content, it refuses a build for losing a number it will
+    # recompute next cycle - a guard blocking itself. Measured on competition_standings.json: three of the four
+    # undeclared leaves in the refusal were `published_table/diff/#0..#2`.
+    GENERATED = ('/published_table/diff/',)
 
     def walk(o, prefix, top=False):
         if isinstance(o, dict):
@@ -135,6 +140,8 @@ def leaves(doc):
             for i, v in enumerate(o):
                 walk(v, '%s/%s' % (prefix, _token(v, i)) if prefix else _token(v, i))
         elif o is not None:
+            if any(g in '/%s/' % prefix for g in GENERATED):
+                return
             out[prefix] = o
 
     walk(doc, '', top=True)

@@ -279,14 +279,17 @@ def main(argv=None):
     try:
         absent = json.load(open(a.absent, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
-        print('WARN commentator_absent.json cannot be read (%s); the gate cannot judge what would publish this run' % e)
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» The 2026-12-17 note here said the opposite - unreadable
+        # warns and returns 0 - and a green that measured nothing is what that produced. 3 is "not measured":
+        # neither a pass nor a finding.
+        print('::error::commentator_absent.json cannot be read (%s); the gate cannot judge what would publish this run' % e)
+        return 3
     try:
         centre = json.load(open(a.centre, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        print('WARN match_center.json cannot be read (%s); the gate cannot judge what would publish this run' % e)
-        return 0
+        print('::error::match_center.json cannot be read (%s); the gate cannot judge what would publish this run' % e)
+        return 3
     summary, failures = audit(absent, centre)
     wall = (parse(a.now) or dt.datetime.now(dt.timezone.utc)) if a.now else dt.datetime.now(dt.timezone.utc)
     if wall.tzinfo is None:

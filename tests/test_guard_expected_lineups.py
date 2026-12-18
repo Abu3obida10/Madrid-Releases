@@ -209,10 +209,12 @@ class Record(unittest.TestCase):
                                '--built', os.path.join(d, 'missing.json'), '--published', os.path.join(d, 'nope.json'),
                                '--record', r], capture_output=True, text=True)
         # Owner 2026-12-17 (parent): the build this guard reads is its INPUT. A guard that cannot open its input has
-        # judged nothing, so it says so in the record and in a WARN, and it does not stop the run - this assertion used
-        # to demand returncode 1, which is the shape of defect the rule ends.
-        self.assertEqual(proc.returncode, 0, 'an unreadable input must not stop the run')
-        self.assertIn('WARN', proc.stdout + proc.stderr, 'and it must say so')
+        # judged nothing, so it says so in the record - it does not claim a finding.
+        # Owner 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس ... يتصلح لـ3 مع ::error::.» The
+        # 2026-12-17 answer was 0 with a WARN, which read as a pass; NOT MEASURED is 3, and the record still carries
+        # the verdict so nothing reads as judged.
+        self.assertEqual(proc.returncode, 3, 'an input it could not open is not a pass')
+        self.assertIn('::error::', proc.stdout + proc.stderr, 'and it must say so as an error line')
         with open(r, encoding='utf-8') as f:
             rec = json.load(f)
         self.assertFalse(rec['ok'], 'the record still carries the verdict, so nothing reads as judged')

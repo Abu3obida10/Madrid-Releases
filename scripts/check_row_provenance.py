@@ -294,19 +294,21 @@ def main():
     try:
         base = json.load(open(BASELINE, encoding='utf-8'))
     except (IOError, OSError, ValueError) as exc:
-        # 2026-12-17 (parent): the baseline is this guard's input, not its subject. Missing or unreadable, it warns and
-        # leaves the judgement alone instead of stopping the lane.
-        print('WARN ROW PROVENANCE: cannot read the baseline %s: %r - nothing is judged this run' % (BASELINE, exc))
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» The 2026-12-17 note here said the opposite - unreadable
+        # warns and returns 0 - and a green that measured nothing is what that produced. 3 is "not measured":
+        # neither a pass nor a finding.
+        print('::error::ROW PROVENANCE: cannot read the baseline %s: %r - nothing is judged this run' % (BASELINE, exc))
+        return 3
     files = base.get('files') or {}
     fails = []
     try:
         check_file(os.path.join(a.root, CHANNELS), CHANNEL_RULES, files.get(CHANNELS) or {}, fails)
         check_file(os.path.join(a.root, CENTER), CENTER_RULES, files.get(CENTER) or {}, fails)
     except (IOError, OSError, ValueError) as exc:
-        # the same rule for the files it judges: unreadable is unmeasured, and unmeasured is not a block
-        print('WARN ROW PROVENANCE: cannot read a published file: %r - nothing is judged this run' % (exc,))
-        return 0
+        # the same rule for the files it judges: unreadable is unmeasured, and unmeasured is not a pass
+        print('::error::ROW PROVENANCE: cannot read a published file: %r - nothing is judged this run' % (exc,))
+        return 3
     if fails:
         print()
         print('ROW PROVENANCE: blocked - %d finding(s)' % len(fails))

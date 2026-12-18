@@ -81,9 +81,12 @@ def main():
         with open(PUBLISHED, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
-        print('WARN expected rows: cannot read %s: %s - no row is judged this run' % (PUBLISHED, e))
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» The 2026-12-17 note here said the opposite - unreadable
+        # warns and returns 0 - and a green that measured nothing is what that produced. 3 is "not measured":
+        # neither a pass nor a finding.
+        print('::error::expected rows: cannot read %s: %s - no row is judged this run' % (PUBLISHED, e))
+        return 3
     checked, bad = problems(doc)
     stamp = doc.get('generated_at')
     if bad:

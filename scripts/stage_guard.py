@@ -159,12 +159,15 @@ def main():
             return check_commit(a.check_commit)
         ap.print_help()
         return 2
-    except Exception as exc:                                  # noqa: BLE001 - fail open, loudly
-        print('stage_guard: INTERNAL ERROR, this is not a finding, the lane continues: %s: %s'
+    except Exception as exc:                                  # noqa: BLE001 - a crash is reported, not raised
+        # 2026-12-18 (parent 08:38 Cairo): this said "fail open, loudly" and returned 0 - an internal error read as a
+        # pass, which is the shape he named («حارس بيرجع 0 لما ميقدرش يقيس»). It is not a finding either, so it exits 3:
+        # NOT MEASURED, with the error on the line.
+        print('::error::stage_guard: INTERNAL ERROR, this is not a finding and not a pass: %s: %s'
               % (type(exc).__name__, exc))
         if not os.path.exists(SNAPSHOT) and (a.check or a.check_commit):
             print('stage_guard: no snapshot at %s. The lane must take one after checkout.' % SNAPSHOT)
-        return 0
+        return 3
 
 
 if __name__ == '__main__':

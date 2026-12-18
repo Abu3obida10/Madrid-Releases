@@ -191,9 +191,12 @@ def main(argv=None):
         with open(path, encoding='utf8') as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
-        print('WARN live_lane_guard cannot read live_ticks.json (%s) - no tick is judged this run' % e)
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» The 2026-12-17 note here said the opposite - unreadable
+        # warns and returns 0 - and a green that measured nothing is what that produced. 3 is "not measured":
+        # neither a pass nor a finding.
+        print('::error::live_lane_guard cannot read live_ticks.json (%s) - no tick is judged this run' % e)
+        return 3
     playing = in_play(root)
     ok, msg = verdict(age_seconds(path), bool(playing))
     if playing:

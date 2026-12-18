@@ -90,13 +90,17 @@ class StageGuardTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn('not built on current origin/main', r.stdout)
 
-    def test_a_guard_error_does_not_stop_the_lane(self):
+    def test_a_guard_error_is_not_measured_not_a_pass(self):
+        # Owner 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس ... يتصلح لـ3 مع ::error::.»
+        # This asserted exit 0 with "INTERNAL ERROR" in the log - a crash read as a pass. It is still not a finding:
+        # it exits 3, NOT MEASURED, and says both things on the line.
         if os.path.exists(self.snap):
             os.unlink(self.snap)
         r = self.guard('--check')
-        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.returncode, 3, r.stdout)
+        self.assertIn('::error::', r.stdout)
         self.assertIn('INTERNAL ERROR', r.stdout)
-        self.assertIn('not a finding', r.stdout)
+        self.assertIn('not a finding and not a pass', r.stdout)
 
     def test_hook_is_installed_and_runs_the_index_check(self):
         self.assertEqual(self.guard('--snapshot').returncode, 0)

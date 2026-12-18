@@ -23,9 +23,10 @@ def main(root=ROOT, now=None):
     try:
         doc = json.load(open(path, encoding='utf8'))
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
-        print('WARN NOT A PASS: %s cannot be read (%s), so its age is unknown this run' % (FILE, e))
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» 3 is NOT MEASURED: not a pass, not a finding.
+        print('::error::NOT A PASS: %s cannot be read (%s), so its age is unknown this run' % (FILE, e))
+        return 3
     raw = str(doc.get('generated_at') or '')
     try:
         at = dt.datetime.strptime(raw[:19], '%Y-%m-%dT%H:%M:%S')

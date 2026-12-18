@@ -43,10 +43,12 @@ def main(argv=None):
     try:
         readers = json.load(open(APP_READERS, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): the reader list is this guard's input. Without it there is nothing to judge, and a
-        # guard that stops the lane because its own input is missing stops work it cannot see.
-        print('WARN app readers unreadable: %s (%s) - no file is judged this run' % (APP_READERS, e))
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» The 2026-12-17 note here said the opposite - unreadable
+        # warns and returns 0 - and a green that measured nothing is what that produced. 3 is "not measured":
+        # neither a pass nor a finding.
+        print('::error::app readers unreadable: %s (%s) - no file is judged this run' % (APP_READERS, e))
+        return 3
     names = sorted(n for n in readers if not n.startswith('_') and n.endswith('.json'))
     missing_file, missing_stamp, bad_shape, ok, millis = [], [], [], 0, []
     for name in names:

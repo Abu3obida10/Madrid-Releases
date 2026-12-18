@@ -62,7 +62,10 @@ def test_the_six_day_old_file_on_main_is_red():
 
 
 def test_a_missing_crosswalk_is_red_not_green():
-    assert G.main(tempfile.mkdtemp(), now=dt.datetime(2026, 12, 16, 14, 30)) == 2
+    # This demanded 2 and the guard returned 0 - a missing crosswalk read as a pass, which is the defect the test was
+    # written for and why it was red on main. Owner 2026-12-18 (parent 08:38 Cairo): a file that is not there is NOT
+    # MEASURED, which is 3 («ملف مش موجود ... يتصلح لـ3 مع ::error::»). Not green either way, and the reason is printed.
+    assert G.main(tempfile.mkdtemp(), now=dt.datetime(2026, 12, 16, 14, 30)) == 3
 
 
 if __name__ == '__main__':

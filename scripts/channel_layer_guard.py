@@ -77,10 +77,12 @@ def main(argv):
     try:
         doc = json.load(open(path, encoding='utf-8'))
     except OSError as e:
-        # 2026-12-17 (parent): the layer this guard reads is its input. Unreadable, it warns and returns: a guard that
-        # stops the lane because it cannot see its own input stops work it never judged.
-        print('WARN CHANNELS LANE STALE: %s could not be read (%s) - the layer is not judged this run' % (path, e))
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» The 2026-12-17 note here said the opposite - unreadable
+        # warns and returns 0 - and a green that measured nothing is what that produced. 3 is "not measured":
+        # neither a pass nor a finding.
+        print('::error::CHANNELS LANE STALE: %s could not be read (%s) - the layer is not judged this run' % (path, e))
+        return 3
     rows = len(doc.get('matches') or [])
     stamp_s, stamp_source, fell_back = newest_read(doc)
     try:

@@ -148,8 +148,9 @@ def main(argv=None):
         with open(args.file, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as e:
-        print('::warning::row_says_what_it_carries: cannot read %s (%s)' % (args.file, e))
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): a guard that could not open the file it judges exited 0 here.
+        print('::error::row_says_what_it_carries: cannot read %s (%s) - no row is judged this run' % (args.file, e))
+        return 3
     # a duplicated player is named and does not stop the publish: the row still says what it carries, and eleven
     # names with one of them twice is ten men on a pitch the screen can still draw. A field that LIES stops the
     # push; a pool that picked the same man twice is a defect to fix, not a reason to freeze every other fixture.

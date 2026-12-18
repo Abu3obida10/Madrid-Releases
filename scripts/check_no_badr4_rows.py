@@ -29,9 +29,10 @@ def main(argv=None):
     try:
         doc = json.load(open(CENTRE, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
-        print('WARN match_center.json unreadable (%s) - no row is judged this run' % e)
-        return 0
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس (قراية فشلت، ملف مش موجود،
+        # API 403). كل واحد منهم يتصلح لـ3 مع ::error::.» 3 is NOT MEASURED: not a pass, not a finding.
+        print('::error::match_center.json unreadable (%s) - no row is judged this run' % e)
+        return 3
     rows = doc.get('matches') or []
     satellite_fields = 0
     badr_any = 0

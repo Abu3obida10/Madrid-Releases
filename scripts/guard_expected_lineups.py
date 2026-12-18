@@ -290,16 +290,17 @@ def main():
     try:
         built = json.load(open(a.built, encoding='utf-8'))
     except (OSError, ValueError) as e:
-        # 2026-12-17 (parent): the built file is this guard's input. Unreadable, it says so and leaves the run alone -
-        # the record still says what happened, and nothing is refused on a file the guard could not open.
-        print('WARN guard: built file unreadable (%s) - no row is judged this run' % e)
+        # 2026-12-17 (parent): the built file is this guard's input, and nothing is refused on a file it could not open.
+        # 2026-12-18 (parent 08:38 Cairo): «أي حارس بيرجع 0 لما ميقدرش يقيس ... يتصلح لـ3 مع ::error::.» The record is
+        # still written - it says what happened - and the exit code says NOT MEASURED instead of passing.
+        print('::error::guard: built file unreadable (%s) - no row is judged this run' % e)
         if a.record:
             write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': False, 'at': stamp(now), 'kept': 0,
                                     'expected': 0, 'comparable': 0, 'not_read_this_cycle': 0, 'lost': [],
                                     'lost_by_cause': {}, 'not_in_centre': 0, 'centre_in_window': None,
                                     'centre_in_window_prev': None, 'excluded': [],
                                     'reasons': ['built file unreadable: %s' % e]})
-        return 0
+        return 3
     try:
         published = json.load(open(a.published, encoding='utf-8'))
     except (OSError, ValueError):

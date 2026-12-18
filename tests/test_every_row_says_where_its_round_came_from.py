@@ -25,6 +25,9 @@ def main():
         ({'round_ar': None, 'round_ar_absent': b.LATIN_ONLY}, 'latin_only'),
         ({'round_ar': None, 'round_ar_absent': b.ROUND_PAGE_HAS_NONE}, 'no_data_at_source'),
         ({'round_ar': None, 'ys_match_id': '12345'}, 'not_read'),
+        # the ids usually live in the match key, not in their own fields: 489 rows were written
+        # `no_source_id` on 2026-12-18 23:09 while every one of them carried ys:<id>|ys:<id> in its key
+        ({'round_ar': None, 'match_key': '2026-12-05|15:00|ys:8493|ys:10262'}, 'not_read'),
         ({'round_ar': None}, 'no_source_id'),
     ]
     for rec, want in cases:

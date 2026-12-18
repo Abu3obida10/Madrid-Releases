@@ -7921,6 +7921,19 @@ ROUND_ABSENT_REMOVED = 'removed_unwitnessed'
 ROUND_SOURCE_EMPTY = ('not_read', 'no_source_id', 'no_data_at_source', 'latin_only', 'removed_unwitnessed')
 
 
+def _has_a_source_id(rec):
+    """Whether this row carries an id a page can be read by: its own field, or the two ids in its match key.
+
+    Measured 2026-12-18 23:09 EET on the centre this pass had just published: 489 rows were written `no_source_id`
+    and all 489 carried `ys:<id>|ys:<id>` in their own match_key - the check read `ys_match_id`/`ys_home_team_id`,
+    which most rows do not carry as fields. A row whose key names two ysscores ids has an id to read by; the honest
+    state for it is `not_read`, not a reason that is not true.
+    """
+    if rec.get('ys_match_id') or rec.get('ys_home_team_id') or rec.get('ys_away_team_id'):
+        return True
+    return bool(re.search(r'ys:\d+', str(rec.get('match_key') or '')))
+
+
 def settle_round_source(rec):
     """Why this row's round cell says what it says, in one closed vocabulary - on every row, empty or not.
 
@@ -7950,7 +7963,7 @@ def settle_round_source(rec):
         rec['round_source'] = 'latin_only'
     elif state == ROUND_PAGE_HAS_NONE:
         rec['round_source'] = 'no_data_at_source'
-    elif not (rec.get('ys_match_id') or rec.get('ys_home_team_id') or rec.get('ys_away_team_id')):
+    elif not _has_a_source_id(rec):
         rec['round_source'] = 'no_source_id'
     else:
         rec['round_source'] = ROUND_NOT_READ

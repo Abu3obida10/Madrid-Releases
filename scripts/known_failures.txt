@@ -222,3 +222,11 @@ tests.test_score_read_guard.TheGoalsSayWhichKindOfAbsence.test_a_short_list_is_n
 # for each. A line here is a pointer to a defect, never a cover for one.
 tests.test_the_live_history_recorder_reads_every_file.test_a_cycle_with_nothing_in_play_writes_no_file  # 2026-12-18, red on clean main f83479f06, cause unknown
 tests.test_the_live_score_history_is_kept.test_nothing_in_play_writes_nothing_and_does_not_fail  # 2026-12-18, red on clean main f83479f06, cause unknown
+
+# Owner 2026-12-18 (this lane, parent 01:53 EET): the entry below fails on a clean origin/main with none of our
+# patches in the tree - measured by checking out 61b2bb386 and running the module on its own, 2026-12-18 02:19 EET.
+# The reason is in the verdict line, not guessed: the test pins `now` to 2026-12-16T10:00:00Z, and match_channels.json
+# now carries the stamp 2026-12-18T00:02:34Z, so `check()` answers FUTURE - "stamp is ahead of now" - and `ok` is
+# False. The test rotted against the data it measures; the fix belongs to whoever owns that test. Recorded, not
+# covered, and it comes off this list when it passes.
+tests.test_one_limit_per_file_from_its_cadence.OneLimitFromTheCadence.test_a_verdict_says_which_limit_it_was_measured_against

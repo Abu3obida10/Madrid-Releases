@@ -30,6 +30,15 @@ import publish_guard  # noqa: E402  BANNED_HOSTS is the decision this guard asks
 RESIDUE_KEYS = publish_guard.BANNED_RESIDUE  # one list: the three keys the write is supposed to clear
 PLACEHOLDER = publish_guard.NOT_PERMITTED_SOURCE
 PLACEHOLDER_VALUE = PLACEHOLDER + ' (as a value)'
+# the word a `reason` carries while it describes the cancelled rule: the record that says the value was dropped
+# because its host was forbidden. `policy_changed_source_allowed` is not in this list on purpose - it is a true
+# sentence about today (the rule changed and the value could not be put back), not a claim that a ban exists, so it
+# is counted as `restore: failed` and printed with every run instead of colouring the lane red for a second defect
+REASONS_OF_A_CANCELLED_RULE = ('banned_domain',)
+# a record that says a value was dropped and does not say why is counted too, as its own number: it is a gap in the
+# document, not a marker of the cancelled rule, and a guard that fails on both would keep the lane red for the
+# second defect while the first is the one it was written for
+REASONS_THAT_SAY_NOTHING = ('unrecorded', '', None)
 
 
 def markers(doc):
@@ -48,6 +57,12 @@ def markers(doc):
                     out.setdefault(key, []).append(path or '/')
                 if isinstance(value, str) and value == PLACEHOLDER:
                     out.setdefault(PLACEHOLDER_VALUE, []).append(here)
+                # Owner 2026-12-18 (parent 15:48 Cairo): «الحارس يعدّ القيمة كمان مش المفتاح بس. `banned_domain` كقيمة
+                # جوه `reason` لازم يبان. عدّاد بيقول ٠ و٢٤٣ مستند شايلين الكلمة هو أسوأ من مفيش عدّاد.» Measured on
+                # origin/main at 00e51a0: 474 `<field>_dropped` records carried `reason: banned_domain` as a VALUE
+                # while this walk found nothing, because it asked for the key `banned_domain` and never for the word.
+                if key == 'reason' and value in REASONS_OF_A_CANCELLED_RULE:
+                    out.setdefault(str(value), []).append(path or '/')
                 walk(value, here)
         elif isinstance(node, list):
             for index, value in enumerate(node):
@@ -55,6 +70,57 @@ def markers(doc):
 
     walk(doc, '')
     return out
+
+
+def records_without_a_reason(doc):
+    """How many `<field>_dropped` records say a value was dropped and never say why.
+
+    Owner 2026-12-18 (parent 15:48 Cairo): «١٦٢ من ٦٣٦ عندهم `reason: null`. سجل بيقول اتشال من غير ما يقول ليه هو سجل
+    مالهوش قيمة.» Measured on origin/main at 00e51a0: 162 of 636. Counted here and printed with every run, and it is
+    deliberately not what this guard fails on: the red belongs to the marker of a cancelled rule, and a guard that
+    also fails on a missing reason keeps the lane red for a defect it was not written to catch. The number is in the
+    output so it cannot go quiet.
+    """
+    count = 0
+
+    def walk(node):
+        nonlocal count
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key.endswith('_dropped') and isinstance(value, dict) and value.get('dropped'):
+                    if value.get('reason') in REASONS_THAT_SAY_NOTHING:
+                        count += 1
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(doc)
+    return count
+
+
+def records_that_could_not_be_put_back(doc):
+    """How many records say the policy changed and the value still is not there.
+
+    Counted and printed, not failed on: the row is telling the truth - the rule changed and the page it came from
+    cannot be rebuilt from what the record kept. It is the size of the remaining work, and a number that only appears
+    when it is zero is not a measurement.
+    """
+    count = 0
+
+    def walk(node):
+        nonlocal count
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key.endswith('_dropped') and isinstance(value, dict) and value.get('restore') == 'failed':
+                    count += 1
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(doc)
+    return count
 
 
 def match_key_at(doc, path):
@@ -92,8 +158,10 @@ def main(argv=None):
         found = markers(doc or {})
         total = sum(len(v) for v in found.values())
         detail = ', '.join('%s %d' % (k, len(v)) for k, v in sorted(found.items())) or 'none'
-        print('%s: %d marker(s) of a rule that is gone on %d fixture row(s) (%s)'
-              % (path, total, rows, detail))
+        print('%s: %d marker(s) of a rule that is gone on %d fixture row(s) (%s); %d dropped-field record(s) with '
+              'no reason; %d record(s) say the policy changed and the value could not be put back'
+              % (path, total, rows, detail, records_without_a_reason(doc or {}),
+                 records_that_could_not_be_put_back(doc or {})))
         if not total:
             continue
         for key, places in sorted(found.items()):

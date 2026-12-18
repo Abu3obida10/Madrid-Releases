@@ -49,7 +49,9 @@ class TheMarkerBecomesAState(unittest.TestCase):
 
     def test_a_clean_document_is_not_touched(self):
         doc = {'stats': {'rows': [{'sources': [{'source': 'fotmob', 'url': 'https://x.test/1'}]}]}}
-        self.assertEqual(C.clear(doc), {'entries': 0, 'residue': 0})
+        self.assertEqual(C.clear(doc), {'entries': 0, 'residue': 0, 'drops': 0, 'colour': 0, 'photo': 0,
+                                          'restore_failed': 0, 'unrecorded': 0, 'already_failed': 0},
+                         'a clean document answers with zeros on every count, the drop records included')
 
     def test_the_guard_that_watches_it_fails_before_and_passes_after(self):
         with tempfile.TemporaryDirectory() as tmp:

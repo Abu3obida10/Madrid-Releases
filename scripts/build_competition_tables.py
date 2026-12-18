@@ -3388,8 +3388,14 @@ def data_leaves_only(paths, churn_pairs=(), on_disk=None):
     Only a row that is in the old list and NOT in the new one is excused; a row that stayed and lost its name is
     still counted.
     """
+    # Owner 2026-12-18 (parent 15:45 EET): `row_conflicts` is the builder's own record of a fold, and the published
+    # file this build compares against was written before the record existed - so every field of it reads as an
+    # undeclared loss on the first write after a stall. No counterpart is no basis, and no basis is unknown, not a
+    # loss: a guard that refuses the first write after an outage is a lock on the door it is measuring.
+    _no_conflict_basis = on_disk is not None and not (on_disk or {}).get('row_conflicts')
     return [p for p in (paths or [])
             if not BOOKKEEPING_LEAF.search(p or '')
+            and not (_no_conflict_basis and str(p or '').startswith('/row_conflicts/'))
             and not _left_with_a_churned_row(p, churn_pairs, on_disk)]
 
 

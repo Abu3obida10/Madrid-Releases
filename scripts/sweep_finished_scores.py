@@ -47,6 +47,11 @@ C365 = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21'
 GAME = 'https://webws.365scores.com/web/game/?' + C365 + '&gameId=%s'
 PAUSE_S = 0.4
 SLOTS = 6
+# 2026-12-18 (parent 11:30 EET): a row read once and stamped is not taken again for at least 24 hours. Measured on
+# the last 120 sweeper runs: one row was re-read eighteen times and three more nine times, while eleven rows with a
+# score sat with no clock at all. Re-reading a stamped row every cycle is requests spent on nothing, and on a public
+# endpoint it is also how an address gets noticed.
+REST_H = 24
 
 
 def load(path):
@@ -71,7 +76,7 @@ def has_score(row):
     return isinstance(row.get('score_home'), int) and isinstance(row.get('score_away'), int)
 
 
-def pick(centre, ids, slots=SLOTS, now=None):
+def pick(centre, ids, slots=SLOTS, now=None, rest_hours=REST_H):
     """(rows to read, refused, queue length) - the last two slots of the cycle, never a live one.
 
     `refused` counts the rows a live or upcoming read owns: a row that is not finished, or whose kickoff has not
@@ -80,7 +85,7 @@ def pick(centre, ids, slots=SLOTS, now=None):
     the user is watching.
     """
     now = now if now is not None else time.time()
-    unstamped, stamped, refused = [], [], 0
+    unstamped, stamped, refused, no_id, resting = [], [], 0, 0, 0
     for row in centre.get('matches') or []:
         key = str(row.get('match_key') or '')
         if not key or not has_score(row):
@@ -94,16 +99,27 @@ def pick(centre, ids, slots=SLOTS, now=None):
             continue
         gid = (ids.get(key) or {}).get('game_365_id')
         if not gid:
+            # 2026-12-18 (parent 11:30 EET): this was a silent `continue`, and it is why the sweeper re-read one row
+            # eighteen times while eleven rows sat with no clock. Ten of those eleven have no game id in
+            # data/fixture_365_ids.json, so they never entered the queue at all - the unstamped list was empty and the
+            # six slots went to rows that were already stamped. A row this lane cannot read is a fact the run has to
+            # say out loud, or the queue looks healthy while it is blind.
+            no_id += 1
             continue
         stamp = _instant(row.get('score_read_at_utc'))
         if stamp is None:
             unstamped.append((ko, key, gid))
+        elif rest_hours and (now - stamp) < rest_hours * 3600:
+            # a row read a moment ago is not due again; re-reading it spends a request and teaches nothing
+            resting += 1
         else:
             stamped.append((stamp, key, gid))
     unstamped.sort()
     stamped.sort()
+    # an unstamped row is not 'earlier' than a stamped one, it is a different kind of work: it has no clock to sort
+    # by, and the first read gives it one. They go first, and a stamped row only fills a slot nothing else wants.
     queue = unstamped + stamped
-    return queue[:slots], refused, len(queue)
+    return queue[:slots], refused, len(queue), no_id, resting
 
 
 def _write_record(path, reads, failed, counts):
@@ -149,13 +165,21 @@ def main(argv):
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
     ap.add_argument('--ids', default=os.path.join(ROOT, 'data', 'fixture_365_ids.json'))
+    # 2026-12-18 (parent 11:30 EET): "a row read once and stamped is not taken again for at least 24 hours".
+    ap.add_argument('--rest-hours', type=float, default=REST_H)
     a = ap.parse_args(argv)
 
     centre = load(a.centre)
     ids = (load(a.ids) or {}).get('fixtures') or {}
-    todo, refused, queue_len = pick(centre, ids, a.slots)
+    todo, refused, queue_len, no_id, resting = pick(centre, ids, a.slots, rest_hours=a.rest_hours)
     print('queue: %d finished row(s) due | slots taken: %d of %d | empty slots: %d | live or upcoming rows refused: %d'
           % (queue_len, len(todo), a.slots, a.slots - len(todo), refused))
+    if no_id:
+        print('WARN %d finished row(s) with a score and no clock cannot be swept: no game_365_id in the id map'
+              % no_id)
+    if resting:
+        print('resting: %d stamped row(s) read inside the last %d h, not due again'
+              % (resting, a.rest_hours))
     print('rows: %s' % (', '.join(k for _t, k, _g in todo) or 'none'))
     if a.dry_run:
         return 0

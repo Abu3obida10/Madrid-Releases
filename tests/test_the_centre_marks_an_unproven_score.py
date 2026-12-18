@@ -83,6 +83,26 @@ class UnprovenScore(unittest.TestCase):
         # a second name for one rule is how the two drift apart; the old one is removed, not aliased
         self.assertFalse(hasattr(b, 'drop_an_unverified_score_from_the_centre'))
 
+    def test_the_stamp_names_the_reader(self):
+        """2026-12-18 (parent 11:30 EET): `score_read_at_utc` said when a row was read and never who read it, so the
+        only question worth asking about the sweeper could not be answered from the file. Measured on the centre:
+        128 of 451 stamped rows traced to one record, 37 to the other, and 286 to neither, because both records are
+        overwritten every run. The row names its reader in the same write that stamps the clock."""
+        rec = {'match_key': 'k', 'score_home': 1, 'score_away': 2}
+        page = {'source_url': 'https://webws.365scores.com/web/game/?gameId=1', 'read_at_utc': '2026-12-18T09:00:00Z',
+                'page_id': '1', 'score_home': 1, 'score_away': 2}
+        self.assertTrue(b.name_the_page_a_lane_score_was_read_from(rec, page, 'sweep'))
+        self.assertEqual(rec['score_read_from'], 'sweep')
+        self.assertEqual(rec['score_read_at_utc'], '2026-12-18T09:00:00Z')
+
+    def test_a_reader_that_is_not_named_leaves_no_field(self):
+        # the caller that does not say who read it does not get an invented name
+        rec = {'match_key': 'k', 'score_home': 1, 'score_away': 2}
+        page = {'source_url': 'https://x', 'read_at_utc': '2026-12-18T09:00:00Z', 'page_id': '1',
+                'score_home': 1, 'score_away': 2}
+        self.assertTrue(b.name_the_page_a_lane_score_was_read_from(rec, page))
+        self.assertNotIn('score_read_from', rec)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -6801,7 +6801,7 @@ def load_score_sweep_pages():
     return out
 
 
-def name_the_page_a_lane_score_was_read_from(rec, page):
+def name_the_page_a_lane_score_was_read_from(rec, page, read_from=None):
     """score_read_url on a row whose number the 365scores game page states as well.
 
     Owner 2026-12-13 (parent), (ج): a score the live lane folded from a tick names no page, so the centre published
@@ -6825,6 +6825,12 @@ def name_the_page_a_lane_score_was_read_from(rec, page):
     rec['score_read_url'] = page.get('source_url')
     rec['score_read_at_utc'] = page.get('read_at_utc')
     rec['score_read_url_source'] = 'webws.365scores.com/web/game (game %s)' % page.get('page_id')
+    # 2026-12-18 (parent 11:30 EET): the stamp said WHEN the row was read and never WHO read it, so the only question
+    # worth asking about the sweeper - is it doing anything - could not be answered from the file. 128 of 451 stamped
+    # rows were traceable to one record and 37 to the other, and the other 286 to neither, because both records are
+    # overwritten every run. The reader is named on the row now, in the same write that stamps the clock.
+    if read_from:
+        rec['score_read_from'] = read_from
     return True
 
 
@@ -9014,7 +9020,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _v365 = v365_of(rec)
         if _v365:
             _s365, _r365, _l365 = apply_365_page(rec, _v365)
-            if name_the_page_a_lane_score_was_read_from(rec, _v365):
+            if name_the_page_a_lane_score_was_read_from(rec, _v365, 'v365'):
                 score_proof[0] += 1
             v365_counts[0] += _s365
             v365_counts[1] += _r365
@@ -9023,7 +9029,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         # the sweeper's two reads a cycle: the stamp lands on the row that was read, which is the number the owner
         # measures. Nothing else in this file writes score_read_at_utc for a finished row.
         _sw = sweep_of(rec)
-        if _sw and name_the_page_a_lane_score_was_read_from(rec, _sw):
+        if _sw and name_the_page_a_lane_score_was_read_from(rec, _sw, 'sweep'):
             sweep_stamped[0] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)
@@ -9089,7 +9095,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _v365 = v365_of(rec)
         if _v365:
             _s365, _r365, _l365 = apply_365_page(rec, _v365)
-            if name_the_page_a_lane_score_was_read_from(rec, _v365):
+            if name_the_page_a_lane_score_was_read_from(rec, _v365, 'v365'):
                 score_proof[0] += 1
             v365_counts[0] += _s365
             v365_counts[1] += _r365
@@ -9098,7 +9104,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         # the sweeper's two reads a cycle: the stamp lands on the row that was read, which is the number the owner
         # measures. Nothing else in this file writes score_read_at_utc for a finished row.
         _sw = sweep_of(rec)
-        if _sw and name_the_page_a_lane_score_was_read_from(rec, _sw):
+        if _sw and name_the_page_a_lane_score_was_read_from(rec, _sw, 'sweep'):
             sweep_stamped[0] += 1
         apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)

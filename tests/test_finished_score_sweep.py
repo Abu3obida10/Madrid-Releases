@@ -53,7 +53,7 @@ class TheSweepTakesTheLastTwoSlots(unittest.TestCase):
         c = centre(row('live|1', '2026-12-15T11:30:00Z', status='live'),
                    row('ahead|2', '2026-12-15T18:00:00Z', status='not_started'),
                    row('done|3', '2026-12-02T10:00:00Z'))
-        picked, refused, queue_len = S.pick(c, ids_for('live|1', 'ahead|2', 'done|3'), 2, NOW)
+        picked, refused, queue_len, _no_id, _resting = S.pick(c, ids_for('live|1', 'ahead|2', 'done|3'), 2, NOW)
         self.assertEqual(['done|3'], [k for _t, k, _g in picked],
                          'a live or upcoming fixture is a slot this lane may not take')
         self.assertEqual(2, refused, 'the rows it refused are counted, not silently dropped')
@@ -61,18 +61,18 @@ class TheSweepTakesTheLastTwoSlots(unittest.TestCase):
 
     def test_two_slots_and_the_empty_one_is_reported(self):
         c = centre(*[row('done|%d' % i, '2026-12-0%dT10:00:00Z' % (i + 1)) for i in range(5)])
-        picked, _r, queue_len = S.pick(c, ids_for(*['done|%d' % i for i in range(5)]), 2, NOW)
+        picked, _r, queue_len, _no_id, _resting = S.pick(c, ids_for(*['done|%d' % i for i in range(5)]), 2, NOW)
         self.assertEqual(2, len(picked), 'two slots a cycle, never more')
         self.assertEqual(5, queue_len, 'the queue length is the whole backlog, not the slots')
 
         one = centre(row('done|1', '2026-12-02T10:00:00Z'))
-        picked, _r, _q = S.pick(one, ids_for('done|1'), 2, NOW)
+        picked, _r, _q, _no_id, _resting = S.pick(one, ids_for('done|1'), 2, NOW)
         self.assertEqual(1, len(picked))
         self.assertEqual(1, 2 - len(picked), 'an empty slot is counted so a stalled lane is visible')
 
     def test_a_row_with_no_game_id_is_not_picked(self):
         c = centre(row('done|1', '2026-12-02T10:00:00Z'))
-        picked, _r, _q = S.pick(c, {}, 2, NOW)
+        picked, _r, _q, _no_id, _resting = S.pick(c, {}, 2, NOW)
         self.assertEqual([], picked, 'a row with nothing to read is not a read')
 
     def test_the_run_prints_the_slots_it_took(self):
@@ -161,7 +161,7 @@ class TheOrderIsKickoffForTheUnstampedAndReadForTheStamped(unittest.TestCase):
     def test_an_unstamped_row_comes_before_a_stamped_one(self):
         c = centre(row('stamped|old', '2026-11-20T10:00:00Z', stamp='2026-12-14T10:00:00Z'),
                    row('unstamped|new', '2026-12-10T10:00:00Z'))
-        picked, _r, _q = S.pick(c, ids_for('stamped|old', 'unstamped|new'), 1, NOW)
+        picked, _r, _q, _no_id, _resting = S.pick(c, ids_for('stamped|old', 'unstamped|new'), 1, NOW)
         self.assertEqual('unstamped|new', picked[0][1],
                          'a row with no clock is the worst state: it has no read to be ordered by')
 
@@ -170,8 +170,31 @@ class TheOrderIsKickoffForTheUnstampedAndReadForTheStamped(unittest.TestCase):
                    row('s2', '2026-11-02T10:00:00Z', stamp='2026-12-10T10:00:00Z'),
                    row('u1', '2026-12-05T10:00:00Z'),
                    row('u2', '2026-12-01T10:00:00Z'))
-        picked, _r, _q = S.pick(c, ids_for('s1', 's2', 'u1', 'u2'), 4, NOW)
+        picked, _r, _q, _no_id, _resting = S.pick(c, ids_for('s1', 's2', 'u1', 'u2'), 4, NOW)
         self.assertEqual(['u2', 'u1', 's2', 's1'], [k for _t, k, _g in picked])
+
+    def test_a_row_read_a_moment_ago_rests_for_a_day(self):
+        """2026-12-18 (parent 11:30 EET): one row was re-read eighteen times in 120 runs. A stamped row read inside
+        24 hours is not due again - re-reading it spends a request and teaches nothing."""
+        c = centre(row('just|read', '2026-12-15T10:00:00Z', stamp='2026-12-17T23:00:00Z'))
+        picked, _r, _q, _no_id, resting = S.pick(c, ids_for('just|read'), 1, NOW)
+        self.assertEqual([], picked)
+        self.assertEqual(1, resting)
+
+    def test_a_row_read_before_the_rest_window_is_due_again(self):
+        # NOW is 2026-12-15T12:00, so this stamp is five days old - past the rest window
+        c = centre(row('long|ago', '2026-12-10T10:00:00Z', stamp='2026-12-10T10:00:00Z'))
+        picked, _r, _q, _no_id, _resting = S.pick(c, ids_for('long|ago'), 1, NOW)
+        self.assertEqual(['long|ago'], [k for _t, k, _g in picked])
+
+    def test_a_row_with_no_game_id_is_counted_not_silently_skipped(self):
+        """The eleven rows with a score and no clock could not be swept at all: ten of them have no game id in
+        data/fixture_365_ids.json, and this was a silent `continue`, so the queue looked healthy while the six slots
+        went to rows that were already stamped."""
+        c = centre(row('no|id', '2026-12-10T10:00:00Z'))
+        picked, _r, _q, no_id, _resting = S.pick(c, {}, 1, NOW)
+        self.assertEqual([], picked)
+        self.assertEqual(1, no_id)
 
 
 class TheStampLandsOnTheCentreRow(unittest.TestCase):

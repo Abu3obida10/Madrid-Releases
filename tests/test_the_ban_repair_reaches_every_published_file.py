@@ -34,6 +34,22 @@ class TheSweepCoversTheTree(unittest.TestCase):
         for p in r.paths():
             self.assertNotEqual('match_channels.json', os.path.basename(p))
 
+    def test_only_names_exactly_what_the_lane_commits(self):
+        # refresh-centre 50202102582 refused the push with `uncommitted: match_stats.json match_details_orphan/...`:
+        # the sweep rewrote files the lane may not commit.
+        got = {os.path.basename(p) for p in r.paths(only=['match_stats.json'])}
+        self.assertEqual({'match_stats.json'}, got)
+
+    def test_the_default_is_the_files_this_script_always_covered(self):
+        got = {os.path.basename(p) for p in r.paths()}
+        self.assertIn('match_center.json', got)
+        self.assertNotIn('match_stats.json', got)
+        self.assertNotIn('schedule_merge_dec4_7.json', got)
+
+    def test_all_is_the_whole_sweep(self):
+        got = {os.path.basename(p) for p in r.paths(everything=True)}
+        self.assertIn('match_stats.json', got)
+
     def test_health_is_not_rewritten(self):
         for p in r.paths():
             self.assertNotIn('/health/', p.replace(os.sep, '/'), 'a record of a past build is not a served value')

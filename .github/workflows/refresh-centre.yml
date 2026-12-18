@@ -502,7 +502,8 @@ jobs:
             # green with the previous copy, exactly the shape that kept the centre from publishing on 2026-12-07.
             if [ -e match_goals.json ]; then git add match_goals.json; fi
             # the same repair in this lane: the centre and the channels file carry the mark too
-            python3 scripts/restore_the_urls_the_ban_cut.py --write
+            python3 scripts/restore_the_urls_the_ban_cut.py --write \
+              --only 'match_details/*.json' --only match_center.json --only lineups_index.json
             git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi
             # 2026-12-11 (parent): make_state.py runs derive_match_satellite.py and writes

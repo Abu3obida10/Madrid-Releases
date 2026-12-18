@@ -134,14 +134,30 @@ def restore_the_h2h_pages(doc, counts):
     return done
 
 
-def paths():
+def paths(only=None, everything=False):
+    """The files this run may touch: what the lane stages, or the whole sweep on an explicit request.
+
+    Owner 2026-12-18 (parent 04:02): the sweep ran in two lanes and rewrote files those lanes do not stage -
+    refresh-centre 50202102582 refused the push with `uncommitted: match_details_orphan/... match_stats.json
+    pipeline/mc_live3.json schedule_merge_dec4_7.json`, and the run before it the same way with match_channels.json.
+    A repair that edits a file its lane may not commit does not repair anything; it stops the lane. So the default is
+    the files this script has always covered (plus match_details/), a lane names what it stages with `--only`, and
+    the full sweep is `--all`, for a run whose caller commits everything.
+    """
     out = []
+    if only:
+        for name in only:
+            for p in sorted(glob.glob(os.path.join(ROOT, name))) or [os.path.join(ROOT, name)]:
+                if os.path.exists(p) and os.path.basename(p) not in NOT_OURS:
+                    out.append(p)
+        return sorted(set(out))
     for name in FILES:
         p = os.path.join(ROOT, name)
-        if os.path.exists(p):
+        if os.path.exists(p) and os.path.basename(p) not in NOT_OURS:
             out.append(p)
     seen = set(out)
-    for pattern in SWEEP:
+    patterns = SWEEP if everything else ('match_details/*.json',)
+    for pattern in patterns:
         for p in sorted(glob.glob(os.path.join(ROOT, pattern))):
             if p not in seen and os.path.basename(p) not in NOT_OURS:
                 seen.add(p)
@@ -152,9 +168,12 @@ def paths():
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
+    ap.add_argument('--only', action='append', default=None,
+                    help='a path this run may touch (repeatable); the files the caller commits')
+    ap.add_argument('--all', action='store_true', help='the whole sweep, for a caller that commits everything')
     args = ap.parse_args(argv)
     counts = {'restored': 0, 'retired_sentences': 0, 'left_alone': 0, 'files': 0, 'changed_files': 0}
-    for path in paths():
+    for path in paths(only=args.only, everything=args.all):
         try:
             with open(path, encoding='utf-8') as fh:
                 doc = json.load(fh)

@@ -368,7 +368,11 @@ jobs:
             # 2026-12-13) but the published documents still carry `not_permitted_source` where the scrub cut a url,
             # with the path and host kept beside it. This puts them back from that record, in the lane that owns the
             # files and before the commit, so the repair travels with the build instead of fighting it.
-            python3 scripts/restore_the_urls_the_ban_cut.py --write
+            # --only: the files this lane stages. A repair that edits a file the lane may not commit stops the lane
+            # instead of repairing it (refresh-centre 50202102582 refused the push on match_stats.json and
+            # match_details_orphan/, which are not in its commit).
+            python3 scripts/restore_the_urls_the_ban_cut.py --write \
+              --only 'match_details/*.json' --only match_h2h.json --only lineups_index.json
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # Owner 2026-12-09 (parent): data/fotmob_id_fixes.json was written by the resolver every cycle and never

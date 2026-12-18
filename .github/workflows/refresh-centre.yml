@@ -696,6 +696,17 @@ jobs:
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           python3 scripts/guard_no_absent_reason_with_a_value.py
 
+      - name: A goal list that does not add up to its score says so on the row
+        # Owner 2026-12-18 (parent 02:15 Cairo): "صف فيه سكور وأهداف مش متسقة من غير علامة = عدّاد بيفشل." Measured on
+        # the served centre: 35 of 435 rows with goals had a score their counting goals did not reach and none said so.
+        # The build now types a goal a source cancelled (`disallowed`, kept in the list) and marks every row whose list
+        # still does not add up. This reads the file that published.
+        if: always()
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          python3 scripts/guard_no_unmarked_goal_mismatch.py
+
       - name: A failed run says why in the repo, not only in a log nobody here can read
         # Owner 2026-12-17 (parent 22:05 Cairo): the closing number is "first failing run, read the reason from a file
         # in the repo, not from the log". This writes the tail of the job's own output - every step tees into it - with

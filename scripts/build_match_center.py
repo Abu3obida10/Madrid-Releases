@@ -81,6 +81,9 @@ OUTCOME = os.path.join(ROOT, 'health', 'centre_build_outcome.json')
 DERIVED_REFUSED = {'this_run': 0, 'total': None, 'fields': []}
 # what this build cleared because the field carries a value (owner, 2026-12-18 02:11 Cairo), carried into the outcome
 ABSENT_REASON = {'cleared': 0, 'fields': {}, 'remaining': 0, 'remaining_keys': []}
+# goals this build typed `disallowed` from a source's own cancellation event, and rows whose list does not add up
+GOALS_CANCELLED = {'typed': 0, 'without_a_goal_row': 0}
+GOALS_MISMATCH = {'rows': 0, 'by_field': {}}
 
 
 def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
@@ -90,7 +93,9 @@ def record_build_outcome(kind, rows=None, marker=None, changed=None, note=None):
     # it. `derived_refused` is this run's count, the running total and the field names, on every exit path.
     doc = {'at': now_utc(), 'outcome': kind, 'rows': rows, 'marker': marker, 'changed': changed, 'note': note,
            'derived_refused': dict(DERIVED_REFUSED),
-           'absent_reason_with_a_value': dict(ABSENT_REASON)}
+           'absent_reason_with_a_value': dict(ABSENT_REASON),
+           'goals_cancelled': dict(GOALS_CANCELLED),
+           'goals_mismatch': dict(GOALS_MISMATCH)}
     try:
         os.makedirs(os.path.dirname(OUTCOME), exist_ok=True)
         with open(OUTCOME, 'w', encoding='utf-8') as fh:
@@ -1930,6 +1935,111 @@ def mark_absent_goals(rec, sc_row):
     return len(sides) + len(short)
 
 
+CANCEL_TOLERANCE_MIN = 5
+
+
+def cancelled_goals_of_tick(tick):
+    """The goals this tick says a source cancelled: the side, the minute the cancellation was seen, and why."""
+    out = []
+    for e in ((tick or {}).get('events') or []):
+        if not isinstance(e, dict) or str(e.get('type')) != 'goal_disallowed':
+            continue
+        team = str(e.get('team') or '').strip().lower()
+        if team not in ('home', 'away'):
+            continue
+        minute = e.get('minute')
+        if isinstance(minute, bool) or not isinstance(minute, int):
+            minute = None
+        out.append({'team': team, 'minute': minute, 'reason_ar': e.get('reason_ar'),
+                    'reason_label': e.get('reason_label'), 'seen_at': e.get('first_seen_utc'),
+                    'sources': list(e.get('sources') or [])})
+    return out
+
+
+def type_the_cancelled_goals(rec, tick):
+    """A goal a source cancelled keeps its place in the list and carries its real type.
+
+    Owner 2026-12-18 (parent 02:15 Cairo): the centre published 2026-12-17|20:00|ys:10200|ys:10204 as 1-2 with three
+    goals while the source's own page reads 1-1 with two events, and the tick carried `goal_disallowed` at 85' for the
+    83' goal (`reason_ar: Var`). The event was in the tick and the list never used it, so the third goal looked like a
+    goal that counted. A cancelled goal is a thing somebody saw: it stays in the list, typed `disallowed`, carrying the
+    event that cancelled it - and the count that feeds the score leaves it out, which `counts_as_a_goal` already does.
+    The cancellation lands a minute or two after the goal (83' goal, 85' ruling), so the match is the latest goal on
+    that side at or before the event within CANCEL_TOLERANCE_MIN.
+    """
+    events = cancelled_goals_of_tick(tick)
+    if not events or not isinstance(rec.get('scorers'), dict):
+        return 0
+    typed = 0
+    for ev in events:
+        if ev['minute'] is None:
+            continue
+        best = None
+        for e in (rec['scorers'].get(ev['team']) or []):
+            if not isinstance(e, dict) or str(e.get('type')) in ('disallowed', 'penalty_missed'):
+                continue
+            m = e.get('minute')
+            if not isinstance(m, int) or isinstance(m, bool):
+                continue
+            if 0 <= ev['minute'] - m <= CANCEL_TOLERANCE_MIN and (best is None or m > best.get('minute')):
+                best = e
+        if best is None:
+            rec.setdefault('goals_cancelled_without_a_goal', []).append(dict(ev))
+            GOALS_CANCELLED['without_a_goal_row'] += 1
+            continue
+        best['type'] = 'disallowed'
+        best['disallowed_basis'] = {'event': 'goal_disallowed', 'event_minute': ev['minute'],
+                                    'goal_minute': best.get('minute'), 'reason_ar': ev['reason_ar'],
+                                    'reason_label': ev['reason_label'], 'seen_at': ev['seen_at'],
+                                    'sources': ev['sources']}
+        typed += 1
+    GOALS_CANCELLED['typed'] += typed
+    return typed
+
+
+def counting_goals_of(rec):
+    """The goals that count towards the score: everything the row lists except a cancelled or missed one."""
+    scorers = rec.get('scorers') or {}
+    return {side: len([e for e in (scorers.get(side) or []) if counts_as_a_goal(e)])
+            for side in ('home', 'away')}
+
+
+def mark_the_goal_lists_that_do_not_add_up(rows):
+    """A row whose goal list does not add up to its score says so on itself.
+
+    Owner 2026-12-18 (parent 02:15 Cairo): "صف فيه سكور وأهداف مش متسقة من غير علامة = عدّاد بيفشل." Measured on the
+    served centre (2026-12-18T00:03:32Z): 35 of the 435 rows that carry goals had a score their counting goals did not
+    reach, and none of them said so. A list may legitimately be short - a partial read, a page that names two of five -
+    but a reader must not have to subtract two numbers to find out, and a counter cannot count what nothing marks.
+    """
+    marked = {}
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        score = rec.get('score') or {}
+        home, away = score.get('home'), score.get('away')
+        if home is None or away is None:
+            continue
+        scorers = rec.get('scorers') or {}
+        if not (scorers.get('home') or scorers.get('away')):
+            continue
+        counted = counting_goals_of(rec)
+        if (counted['home'], counted['away']) == (home, away):
+            rec.pop('goals_mismatch', None)
+            continue
+        rec['goals_mismatch'] = {
+            'score': [home, away], 'counting_goals': [counted['home'], counted['away']],
+            'short_by': [home - counted['home'], away - counted['away']],
+            'why': ('the goal list this row carries does not add up to its score. The score is what the card shows; '
+                    'the list is what was read, and a cancelled goal is typed disallowed rather than removed')}
+        key = 'short' if (home > counted['home'] or away > counted['away']) else 'over'
+        marked[key] = marked.get(key, 0) + 1
+    GOALS_MISMATCH.update(rows=sum(marked.values()), by_field=dict(sorted(marked.items())))
+    print('goal lists: %d row(s) carry a score their counting goals do not reach (%s) - each one marked goals_mismatch'
+          % (sum(marked.values()), ', '.join('%s %d' % kv for kv in sorted(marked.items())) or 'none'))
+    return sum(marked.values())
+
+
 def apply_scorers(rec, sc_row, tick):
     """The named goals never go backwards.
 
@@ -1967,6 +2077,9 @@ def apply_scorers(rec, sc_row, tick):
                 for e in (rec['scorers'].get(side) or []):
                     if isinstance(e, dict) and not e.get('state'):
                         e['state'] = 'carried_from_previous_centre'
+    # Owner 2026-12-18 (parent 02:15 Cairo): last, so it covers the list whichever source chose it - the file, the
+    # tick, or the previous centre. A cancelled goal is typed here and never removed.
+    type_the_cancelled_goals(rec, tick)
 
 
 def key_has_time(match_key):
@@ -10151,6 +10264,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         doc.pop('no_team_id', None)
     # Owner 2026-12-13: every absent field carries a reason, written last so it covers every path that set a
     # state - the referee line, the stadium line, and the rows carried from the published file.
+    mark_the_goal_lists_that_do_not_add_up(out)
     settle_absent_reasons(out)
     doc['schema'] = prev_doc.get('schema') or 4
     doc['block'] = prev_doc.get('block') or 'match_center'

@@ -38,7 +38,52 @@ def _when(value):
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.timezone.utc)
 
 
-def verdict(doc, run_started, status):
+def pin_stamp(path, doc):
+    """Record the stamp the feed carried when this run started, so a stamp that moves under the run is visible."""
+    stamp = None
+    for key in STAMP_KEYS:
+        stamp = doc.get(key)
+        if stamp:
+            break
+    try:
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'pinned_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                       'feed_built_utc': stamp}, fh, ensure_ascii=False, indent=1)
+    except OSError as exc:
+        print('WARN CHANNELS LANE: the start-of-run pin could not be written (%s)' % exc)
+        return None
+    return stamp
+
+
+def read_pin(path):
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return (json.load(fh) or {}).get('feed_built_utc')
+    except (OSError, ValueError):
+        return None
+
+
+def steps_written_in_this_run(directory, started):
+    """{name: {ran_at, ok}} for the lane's own step records written inside this run's window."""
+    out = {}
+    if not directory or not os.path.isdir(directory) or started is None:
+        return out
+    for name in sorted(os.listdir(directory)):
+        if not name.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(directory, name), encoding='utf-8') as fh:
+                doc = json.load(fh) or {}
+        except (OSError, ValueError):
+            continue
+        when = _when(doc.get('ran_at') or doc.get('last_run_at'))
+        if when is not None and when >= started:
+            out[name] = {'ran_at': doc.get('ran_at') or doc.get('last_run_at'), 'ok': doc.get('ok')}
+    return out
+
+
+def verdict(doc, run_started, status, pin=None, lane_steps=None):
     """(ok, message). `ok` False means this file carries a build from a run that did not finish."""
     stamp = None
     for key in STAMP_KEYS:
@@ -57,10 +102,29 @@ def verdict(doc, run_started, status):
     if status == 'success':
         return True, 'run success; feed_built_utc %s' % stamp
     if moved:
+        # Parent 2026-12-18 03:38 Cairo: another lane writes pipeline/channels_freq_feed.json too, so a stamp that
+        # moved during this run is not by itself this lane's build. The pin is the value the feed carried when this
+        # run started; the step records say whether this lane built inside the window. Only the combination - the
+        # stamp moved AND this lane's own step recorded a run in the window - is the defect this guard exists for.
+        pinned = _when(pin)
+        ours = {k: v for k, v in (lane_steps or {}).items() if v.get('ok') is not False}
+        if pinned is None:
+            # no pin: the run did not record what the feed carried when it started, so nothing here can tell this
+            # lane's build from another writer's. The strict rule stands, which is the behaviour this guard shipped
+            # with - the relaxation below is only for a run that pinned its starting stamp.
+            return False, ('the run finished %s and feed_built_utc moved inside it (%s, run started %s): the '
+                           'published feed is a build this lane did not finish'
+                           % (status, stamp, run_started))
+        if pinned == when:
+            return True, ('run %s; the feed carries the same stamp it carried when this run started (%s), so this '
+                          'run published nothing of it' % (status, stamp))
+        if not ours:
+            return True, ('run %s and feed_built_utc moved inside it (%s, run started %s), but no step of this lane '
+                          'recorded a run in the window: the feed was rebuilt by another writer and this lane did '
+                          'not publish it' % (status, stamp, run_started))
         return False, ('the run finished %s and feed_built_utc moved inside it (%s, run started %s): the published '
-                       'feed is a build this lane did not finish' % (status, stamp, run_started))
-    return True, ('run %s, but the feed still carries the build it had before this run started (%s < %s)'
-                  % (status, stamp, run_started))
+                       'feed is a build this lane did not finish (steps written in the window: %s)'
+                       % (status, stamp, run_started, ', '.join(sorted(ours)) or 'none'))
 
 
 def main(argv=None):
@@ -69,6 +133,10 @@ def main(argv=None):
     ap.add_argument('--run-started', default=os.environ.get('RUN_STARTED_UTC') or '')
     ap.add_argument('--status', default=os.environ.get('JOB_STATUS') or '')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--pin', action='store_true',
+                    help='write the feed stamp this run started with, then exit (the first step of the run)')
+    ap.add_argument('--pin-file', default=os.path.join('/tmp', 'feed_stamp_pin.json'))
+    ap.add_argument('--lane-steps', default=os.path.join(ROOT, 'data', 'lane_steps'))
     a = ap.parse_args(argv)
     try:
         with open(a.file, encoding='utf-8') as fh:
@@ -77,7 +145,13 @@ def main(argv=None):
         # 2026-12-17 (parent): unreadable is unmeasured, and unmeasured is not a block - it warns and returns.
         print('WARN CHANNELS LANE: the feed cannot be read (%s), so its stamp is not judged this run' % exc)
         return 0
-    ok, message = verdict(doc, a.run_started, a.status)
+    if a.pin:
+        pinned = pin_stamp(a.pin_file, doc)
+        print('feed stamp pinned at the start of the run: feed_built_utc %s -> %s' % (pinned, a.pin_file))
+        return 0
+    started = _when(a.run_started)
+    ok, message = verdict(doc, a.run_started, a.status, pin=read_pin(a.pin_file),
+                          lane_steps=steps_written_in_this_run(a.lane_steps, started))
     if a.json:
         print(json.dumps({'ok': ok, 'status': a.status, 'run_started': a.run_started, 'message': message}))
     if not ok:

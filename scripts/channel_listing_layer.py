@@ -743,6 +743,46 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
     return layer, stats
 
 
+def rows_from_the_card(page, page_url=SOURCE_URL, read_at=None):
+    """The guide's cards as this layer's rows, read by the reader that owns the card.
+
+    Parent 2026-12-18 03:38 Cairo: the guide stopped being server-rendered. The card is now a JSON string inside a
+    `<script>` element (escaped `\\u003c` and `\\"`), and a card that carries its channel rows is
+    `class="sch-match sch-match-warm"`, so this module's own `parse` found no `<article class="sch-match">` at all
+    and the lane failed with "no match cards parsed" on a page that carried 18. `scripts/read_livefeed_card.py`
+    already decodes the payload and resolves the masked channel names through `livefeed_names.json`; this function
+    maps its output onto the row shape `build_layer` reads, so the page has one parser and not two.
+    """
+    import read_livefeed_card as card_reader
+    card, parse_state = card_reader.card_html(page)
+    matches = card_reader.parse(card)
+    names = card_reader.load_names()
+    bodies = card_reader._ART.findall(card)
+    rows = []
+    for i, m in enumerate(matches):
+        channels = m.get('channels') or []
+        card_reader.resolve_names(channels, names)
+        icon = ''
+        if i < len(bodies):
+            icon = dict(card_reader._ATTR.findall(bodies[i])).get('league-icon') or ''
+        rows.append({
+            'league_en': m.get('competition'),
+            'league_ar': m.get('competition_ar'),
+            'sport': 'football' if (not icon or '/football/' in icon) else 'other',
+            'server_date': m.get('server_date'),
+            'server_time': m.get('server_time'),
+            'next_day': m.get('server_next_day'),
+            'home_en': m.get('home'), 'home_ar': m.get('home_ar'),
+            'away_en': m.get('away'), 'away_ar': m.get('away_ar'),
+            'channels': [{'name': c.get('channel'), 'commentator': c.get('commentator'), 'country': None,
+                          'transponders': [c.get('tp')] if c.get('tp') else [],
+                          'token': c.get('token'), 'channel_name_unresolved': bool(c.get('channel_name_unresolved'))}
+                         for c in channels],
+            'page_url': page_url, 'read_at': read_at, 'parse_state': parse_state,
+        })
+    return rows, parse_state
+
+
 def fetch(args=None):
     """One GET of the guide, then write the layer. `--page` replays a saved page instead (no network)."""
     args = args or {}
@@ -760,9 +800,13 @@ def fetch(args=None):
         page = get(SOURCE_URL)
         page_url = SOURCE_URL
         read_at = stamp(t0)
-    rows = parse(page, page_url=page_url, read_at=read_at)
-    if not rows:
-        print('no match cards parsed from %s - layer unchanged' % page_url)
+    rows, parse_state = rows_from_the_card(page, page_url=page_url, read_at=read_at)
+    carriers = sum(1 for r in rows for c in (r.get('channels') or []) if c.get('transponders'))
+    if not rows or not carriers:
+        # Parent 2026-12-18 03:38 Cairo: an empty read is a failure, not a quiet cycle. The old line printed
+        # "layer unchanged" and returned 2 on a page that had 18 cards, and the sentence read like a calm no-op.
+        print('no match cards parsed from %s (parse_state %s, rows %d, carriers %d) - layer unchanged, and an '
+              'empty read is a failure not a quiet cycle' % (page_url, parse_state, len(rows), carriers))
         return 2
     _prev = (load(LAYER, {}) or {})
     layer, stats = build_layer(rows, pub['matches'],

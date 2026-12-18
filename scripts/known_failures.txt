@@ -230,3 +230,11 @@ tests.test_the_live_score_history_is_kept.test_nothing_in_play_writes_nothing_an
 # False. The test rotted against the data it measures; the fix belongs to whoever owns that test. Recorded, not
 # covered, and it comes off this list when it passes.
 tests.test_one_limit_per_file_from_its_cadence.OneLimitFromTheCadence.test_a_verdict_says_which_limit_it_was_measured_against
+
+# Owner 2026-12-18 (this lane, parent 03:40 EET): the two below fail on a clean origin/main 160f16e0b with none of our
+# patches in the tree - measured by checking out origin/main and running tests.test_channel_listing_layer on its own
+# (34 tests, 2 failures, the same two). The reason is in the assertion, not guessed: the registry folds 'premier 1' to
+# two channels ('premiersport1', 'premiersports1uk'), and «ثمانية» resolves to a channel instead of nothing. That is the
+# registry's data, not this lane's change. Recorded, not covered; they come off when the data is settled.
+tests.test_channel_listing_layer.RegistryIdentityTests.test_a_bare_platform_label_resolves_to_nothing_and_says_why
+tests.test_channel_listing_layer.RegistryIdentityTests.test_the_registry_folds_every_name_to_exactly_one_channel

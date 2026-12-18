@@ -52,6 +52,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Pin the feed stamp this run started with
+        # 2026-12-18 03:38 EET (parent): another lane writes pipeline/channels_freq_feed.json, so the stamp this
+        # guard compares against can move under a run that published nothing of it. The value the feed carries now is
+        # written to /tmp and handed to the guard at the end of the run; a run that never pinned keeps the strict
+        # rule it shipped with.
+        run: python3 scripts/feed_stamp_matches_the_run.py --pin
       - name: Run clock
         # 2026-12-16 (parent): the freshness guard (`scripts/check_lane_steps.py`) measures its input from the
         # instant this run STARTED, not from the instant it finished. Without this line the guard falls back to

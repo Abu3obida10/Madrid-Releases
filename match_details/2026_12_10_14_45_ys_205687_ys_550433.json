@@ -10,7 +10,7 @@
  "absent": {
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (442 row(s) in the file, updated_at 2026-12-18T17:05:57Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (443 row(s) in the file, updated_at 2026-12-18T17:32:58Z)",
   "venue.city": "probed_empty",
   "venue_365": "not_stated_by_sources: the 365 game names الفيصلي x الخليج, not this fixture",
   "player_stats": "the 365 game finished and states no per-player numbers for this match",
@@ -26,7 +26,7 @@
  "index_only": true,
  "no_read_reason_code": "no_page_for_fixture",
  "no_read_reason": "the source publishes no page for this fixture: no page on its own day list names either club",
- "value_changed_at": "2026-12-18T17:26:59Z",
+ "value_changed_at": "2026-12-18T17:52:21Z",
  "h2h": {
   "matches": [
    {
@@ -84,7 +84,7 @@
   "source_url": "https://www.fotmob.com/match/1000021490",
   "read_at_utc": "2026-12-10T23:24:00Z"
  },
- "written_at": "2026-12-18T17:26:59Z",
+ "written_at": "2026-12-18T17:52:21Z",
  "shadowed_by": "2026-12-10|05:45|ys:205687|ys:550433",
  "shadowed_reason": "the centre keys this fixture on 2026-12-10 as 2026-12-10|05:45|ys:205687|ys:550433 (2026-12-10T05:45:00Z) and this file says 2026-12-10T14:45:00Z: the centre is the time authority, so this file is not the served row; both times are recorded here and neither is invented",
  "data_as_of": "2026-12-09T22:12:44Z",
@@ -241,15 +241,6 @@
     "avg_age": 27.8,
     "market_value_total": 8087152
    },
-   "next_match": {
-    "date": "2026-12-18T17:30:00.000Z",
-    "competition": "Saudi Pro League",
-    "home": "Al-Taawoun",
-    "away": "Al-Faisaly",
-    "is_home": false,
-    "match_url": "https://www.fotmob.com/matches/al-taawoun-vs-al-faisaly/12vd5rc2#1000021503",
-    "read_at_utc": "2026-12-10T14:45:44Z"
-   },
    "crest": "https://images.fotmob.com/image_resources/logo/teamlogo/205687.png",
    "name_gate": "same_name",
    "provenance": {
@@ -294,11 +285,6 @@
      "read_at_utc": "2026-12-10T14:45:44Z"
     },
     "squad": {
-     "source": "team_blocks/<team id>.json (FotMob team page)",
-     "source_url": "https://www.fotmob.com/teams/205687/overview",
-     "read_at_utc": "2026-12-10T14:45:44Z"
-    },
-    "next_match": {
      "source": "team_blocks/<team id>.json (FotMob team page)",
      "source_url": "https://www.fotmob.com/teams/205687/overview",
      "read_at_utc": "2026-12-10T14:45:44Z"
@@ -424,7 +410,8 @@
     "derived": true
    },
    "city_ar": "المجمعة",
-   "city_ar_source": "source"
+   "city_ar_source": "source",
+   "next_match_absent": "kickoff_passed"
   },
   "away": {
    "name_latin": "Al Khaleej",
@@ -1204,7 +1191,13 @@
   "teams.away.next_match.date": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.home": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.is_home": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
-  "teams.away.next_match.match_url": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it"
+  "teams.away.next_match.match_url": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.away": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.competition": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.date": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.home": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.is_home": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.match_url": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it"
  },
  "round": {
   "value": "الجولة 15",
@@ -1964,11 +1957,13 @@
  "score_at_validation": "3-1",
  "stopped": {
   "fields": [
-   "stats.rows_unverified"
+   "stats.rows_unverified",
+   "teams.home.next_match.is_home"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "stats.rows_unverified": "this build rebuilt stats and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
+   "stats.rows_unverified": "this build rebuilt stats and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+   "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
   }
  }
 }

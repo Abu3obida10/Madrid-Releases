@@ -757,6 +757,12 @@ def main():
     pend_all=[r for r in rows if (r.get('channel_absent') or {}).get('reason')=='not_announced_yet']
     # channel vs commentator read coverage (channel_read_at_utc is not written by any lane; pairs carry the evidence)
     cov={}
+    # 2026-12-18 (parent 16:13 Cairo): a published data field carried a Python exception string - the file was
+    # built where /downloads/pipeline/feed/ did not exist, open(...,'w') raised FileNotFoundError, and `cov` was
+    # replaced by `{'error': str(e)}`. The reader of this field got a traceback instead of coverage numbers, on
+    # raw/main, with nothing to say the numbers were absent. A missing input is `absent` with the name of the
+    # thing that is missing and the time it was looked for; the traceback belongs in the log.
+    pf='/downloads/pipeline/feed/mch_counters.json'
     try:
         mf=json.load(open('/tmp/feed/match_channels.json'))
         mrows=mf['matches']
@@ -764,7 +770,6 @@ def main():
         pairs_ch=sum(1 for p in pairs if p.get('read_time') or p.get('checked_at'))
         rows_com=sum(1 for r in mrows if r.get('commentator_read_at_utc'))
         prev={}
-        pf='/downloads/pipeline/feed/mch_counters.json'
         if os.path.exists(pf): prev=json.load(open(pf))
         cov={'rows_read_for_commentator_total':rows_com,'rows_read_for_channel_total':pairs_ch,
              'pairs_total':len(pairs),
@@ -824,10 +829,12 @@ def main():
         cov['blind_spot_read_time_in_source_text']=b['read_time_from_text']
         cov['blind_spot_no_read_time_anywhere']=b['no_read_time_anywhere']
         cov['announced_rows_without_any_read_stamp_note']='the counter never stands alone: its buckets are computed from the same file it counts, in one order, mutually exclusive, so a change in a bucket moves the total; a value from a bulk table is not a page read, and an undated table is not a dated one'
+        os.makedirs(os.path.dirname(pf),exist_ok=True)
         json.dump({'rows_read_for_commentator_total':rows_com,'rows_read_for_channel_total':pairs_ch,
                    'at_utc':t.strftime('%Y-%m-%dT%H:%M:%SZ')},open(pf,'w'))
     except Exception as e:
-        cov={'error':str(e)}
+        cov=coverage_absent(os.path.basename(pf),e,t)
+        print('read_coverage absent: %r'%(e,),file=sys.stderr)
     # 2026-12-12 (parent): a literal \uXXXX in a published string reaches the screen as garbage. Nothing leaves
     # this build with an escape sequence or a lone surrogate in it; anything found is fixed here and counted.
     _esc=[0]
@@ -1249,5 +1256,18 @@ def main():
           'counts':counts,'read_coverage':cov,'lane_freshness':lane,'registry_inventory':inventory,'matches':rows}
     open(OUT,'w',encoding='utf-8').write(json.dumps(feed,ensure_ascii=False,indent=1))
     print(json.dumps(counts,ensure_ascii=False,indent=1))
+def coverage_absent(name,err,now):
+    """A coverage field that could not be computed says so in its own vocabulary, never in an exception string.
+
+    Measured 2026-12-18: pipeline/channels_freq_feed.json on main carried
+    read_coverage: {"error": "[Errno 2] No such file or directory: '/downloads/pipeline/feed/mch_counters.json'"}
+    - a published data field holding a traceback. `state` says absent, `missing` names the input, `because` is the
+    exception class (not its text), and `at_utc` is when it was looked for, so a reader can tell "no numbers yet"
+    from "numbers are zero".
+    """
+    return {'state':'absent','missing':name,'because':type(err).__name__,
+            'at_utc':now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'note':'the coverage numbers were not computed this build; the reason is in the run log, not in this field'}
+
 if __name__=='__main__':
     main()

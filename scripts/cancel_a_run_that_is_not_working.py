@@ -22,6 +22,7 @@ cancelled and every decision is printed, which is what the tests use.
 import argparse
 import datetime as dt
 import json
+import os
 import subprocess
 import sys
 
@@ -67,7 +68,11 @@ def cancel(run_id, repo):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('runs_json')
-    ap.add_argument('--repo', default=None, help='OWNER/NAME, required with --apply')
+    # 2026-12-18 (parent 03:16): the runner always states the repo in GITHUB_REPOSITORY, and a run that expanded
+    # `${{ github.repository }}` to an empty string made `--apply` a no-op that printed "nothing cancelled" - the
+    # reaper read as protection while cancelling nothing. The env is the fallback, and it is the same value.
+    ap.add_argument('--repo', default=os.environ.get('GITHUB_REPOSITORY') or None,
+                    help='OWNER/NAME, required with --apply (defaults to GITHUB_REPOSITORY)')
     ap.add_argument('--stale-min', type=int, default=STALE_MIN)
     ap.add_argument('--apply', action='store_true')
     args = ap.parse_args(argv)

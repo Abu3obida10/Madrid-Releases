@@ -125,6 +125,11 @@ def verdict(doc, run_started, status, pin=None, lane_steps=None):
         return False, ('the run finished %s and feed_built_utc moved inside it (%s, run started %s): the published '
                        'feed is a build this lane did not finish (steps written in the window: %s)'
                        % (status, stamp, run_started, ', '.join(sorted(ours)) or 'none'))
+    # 2026-12-18 (this lane): the pin rewrite dropped the branch for a run that failed and left the stamp alone, so
+    # verdict() fell off the end and returned None - the caller unpacks (ok, msg) and died on it. A failed run that
+    # published nothing is not a defect: the feed is still the build it already was.
+    return True, ('run %s and feed_built_utc %s was written before this run started (%s), so this run published no '
+                  'feed of its own' % (status, stamp, run_started))
 
 
 def main(argv=None):

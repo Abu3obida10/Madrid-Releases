@@ -23,10 +23,10 @@ class TheSweepCoversTheTree(unittest.TestCase):
         for pattern in ('*.json', 'match_details/*.json', 'match_details_orphan/*.json', 'pipeline/*.json'):
             self.assertIn(pattern, r.SWEEP)
 
-    def test_the_paths_found_include_the_two_biggest(self):
-        found = {os.path.basename(p) for p in r.paths()}
-        self.assertIn('match_stats.json', found)
-        self.assertIn('match_h2h.json', found)
+    def test_the_sweep_can_reach_the_two_biggest(self):
+        # the default is what a lane commits; the two files that carried the most are reached by --all or --only
+        self.assertIn('match_stats.json', {os.path.basename(p) for p in r.paths(everything=True)})
+        self.assertIn('match_h2h.json', {os.path.basename(p) for p in r.paths(only=['match_h2h.json'])})
 
     def test_another_lane_s_file_is_not_rewritten(self):
         # refresh-match-details run 50197796067 failed on exactly this: the sweep rewrote match_channels.json and the

@@ -42,9 +42,20 @@ def fetch_round_ok(path=None):
     last = rounds[-1]
     if last.get('first_error'):
         return False, 'the last round errored: %s' % last['first_error']
+    # 2026-12-18 (parent 23:26 EET): a round that asked nothing and a round that asked and read nothing are two
+    # facts, and this guard read them as one. Measured on match-channels-file #473:
+    # `pages=0 ok=0 refused=0 first_error=None` - nothing was due, the round requested no page, and the marker was
+    # refused as if the source had failed. `pages_requested` says how many GETs the round attempted: zero requested
+    # means the round had nothing to do and the marker may move on what the lane built; anything requested with
+    # nothing read is the lie this guard exists for.
+    requested = last.get('pages_requested')
     if not (last.get('pages') or 0):
-        return False, 'the last round read no page'
-    return True, 'round %s read %s page(s)' % (last.get('at'), last.get('pages'))
+        if requested == 0:
+            return True, ('round %s requested no page - nothing was due, so it is not a failed read'
+                          % last.get('at'))
+        return False, ('the last round requested %s page(s) and read none' % requested
+                       if requested else 'the last round read no page')
+    return True, 'round %s read %s of %s page(s)' % (last.get('at'), last.get('pages'), requested if requested else '?')
 
 
 def main(argv):

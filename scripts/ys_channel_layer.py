@@ -628,6 +628,12 @@ def fetch(args):
             continue
         if got:
             time.sleep(gap)
+        # 2026-12-18 (parent 23:26 EET): `pages` counted the GETs that came back, so a round that asked nothing and a
+        # round that asked and was refused both read `pages=0`. Measured on match-channels-file #473:
+        # `pages=0 ok=0 refused=0 first_error=None` - the round selected no page because nothing was due, and the
+        # stamp guard refused the marker as if the source had failed. `requested` counts the GETs this round
+        # attempted, so the two states are two numbers.
+        LAST_FETCH['requested'] = (LAST_FETCH.get('requested') or 0) + 1
         try:
             page = get(url)
         except Exception as e:
@@ -785,6 +791,7 @@ def round_entry(last_fetch, max_pages, statuses, at=None):
     ok = sum(1 for x in statuses if x == 200)
     refused = [x for x in statuses if x != 200]
     return {'at': at or stamp(), 'pages': (last_fetch or {}).get('pages') or 0,
+            'pages_requested': (last_fetch or {}).get('requested') or 0,
             'rows_added': (last_fetch or {}).get('added') or 0, 'max_pages': max_pages,
             'first_error': (last_fetch or {}).get('first_error'),
             'page_statuses': statuses[-40:], 'pages_ok': ok, 'pages_refused': len(refused),
@@ -811,7 +818,7 @@ def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
         print('ys fetch round skipped: last round %.0f min ago (gap %d min)' % (age_min, gap_min))
         return 0
     global LAST_FETCH
-    LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
+    LAST_FETCH = {'pages': 0, 'requested': 0, 'added': 0, 'first_error': None}
     _REFUSED['count'] = 0
     try:
         fetch({'--max-pages': str(max_pages), '--verify-existing': True})
@@ -829,8 +836,8 @@ def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
     state['schema'] = 1
     state['last_round_at'] = entry['at']
     write(FETCH_STATE, state)
-    print('ys fetch round %s: pages=%d ok=%d refused=%d %s rows_added=%d first_error=%s'
-          % (entry['at'], entry['pages'], entry['pages_ok'], entry['pages_refused'],
+    print('ys fetch round %s: pages_requested=%d pages=%d ok=%d refused=%d %s rows_added=%d first_error=%s'
+          % (entry['at'], entry['pages_requested'], entry['pages'], entry['pages_ok'], entry['pages_refused'],
              ','.join(entry['refused_codes']) or '-', entry['rows_added'], entry['first_error']))
     return 0
 

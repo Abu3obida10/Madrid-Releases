@@ -387,6 +387,16 @@ jobs:
               # 49853072706: the content guard refused the same three removals on attempt 1 and on attempt 12, and
               # the run spent eleven minutes and eleven pushes on an answer that could not change - and the log read
               # like a network problem. A `non-fast-forward` is the only reason to try again.
+              # 2026-12-18 (parent 23:26 EET): a dirty tree at the rebase is not a content refusal, and the check
+              # below called it one. Measured on run #473: the push was rejected, the rebase failed with "cannot
+              # rebase: You have unstaged changes", and the lane printed "refused on its content" - a reader sent to
+              # the content would find nothing there. The tree is named first, with the paths, and the run stops:
+              # staging the lane's own outputs is the fix, not another attempt.
+              if grep -qE "cannot rebase|You have unstaged changes|working tree has uncommitted changes" /tmp/push.out 2>/dev/null; then
+                echo "::error::match-channels-file: the push did not happen because the working tree was not clean when the rebase ran - this run wrote files the lane does not stage. Nothing about the content was refused."
+                git status --porcelain | head -20
+                exit 1
+              fi
               if grep -qE "content guard: REFUSED|refusing to push:|REFUSED: platform" /tmp/push.out 2>/dev/null; then
                 echo "::error::match-channels-file: this build is refused on its content, not on a race - retrying cannot change the answer, so the lane stops here and names the refusal above"
                 exit 1

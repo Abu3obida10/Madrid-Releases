@@ -20,7 +20,14 @@ concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
   # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
   # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
-  group: match-channels
+  # Owner 2026-12-18 (parent 11:43 EET): its own group. It shared `match-channels` with match-channels-file, which
+  # enters that group from a cron, from this lane's own completion and from manual dispatches - so the queue churned
+  # and this lane's runs were dropped while still pending, twice in five minutes (09:25:56Z and 09:30:57Z, both
+  # `cancelled` with no step recorded). A lane that is cancelled before its first step is a lane nobody can see
+  # failing, and the feed it builds stayed at 03:49:13Z while the centre moved to 09:26:23Z. The two-groups risk
+  # recorded on 2026-12-13 was a rebase lost on a stale tree; that cause is gone as of the same day's
+  # "lanes build the main that exists when they start" step, which resets to origin/main before building.
+  group: refresh-channels-feed
   # Owner 2026-12-07 21:10Z: the group is one file with one writer, so a newer run supersedes an older one
   # instead of queueing behind it. A run stuck in the retry loop used to block every other channel writer for
   # its whole 45-minute window and published nothing; with this, the next run takes the group and the dead one

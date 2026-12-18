@@ -19,7 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
-import feed_stamp  # noqa: E402
+import feed_stamp
+import stamp_fields  # noqa: E402
 
 ALL = feed_stamp.STAMP_FIELDS + feed_stamp.MIRROR_FIELDS
 
@@ -52,7 +53,17 @@ class OneClockReadMovesEveryStamp(unittest.TestCase):
     def test_the_default_is_still_the_marker_only(self):
         # every other writer in the repo asks for the marker and nothing else; widening the default would move a
         # mirror in files that never asked for one
-        self.assertEqual(feed_stamp.STAMP_FIELDS, ('updated', 'updated_at'))
+        # 2026-12-18 (parent 09:25 Cairo): the expectation here was two names and the default has been four since
+        # 2026-12-13 - `content_updated_at` (the name a gate compares, set by the same call to the same instant) and
+        # `generated_utc` (the clock the app measures a file's age by) joined WRITE_STAMPS in stamp_fields.py, which
+        # is the one definition this module binds. The test asserted the list it remembered instead of the decision
+        # that changed it, so it was red on main. What it protects is unchanged: the default is the writer's own
+        # stamp names and nothing wider - the nine-name definition is not the default.
+        self.assertEqual(feed_stamp.STAMP_FIELDS,
+                         ('updated', 'updated_at', 'content_updated_at', 'generated_utc'))
+        self.assertNotEqual(feed_stamp.STAMP_FIELDS, stamp_fields.STAMP_FIELDS,
+                            'the whole definition became the default: every writer would move a read clock it never '
+                            'asked for')
 
 
 if __name__ == '__main__':

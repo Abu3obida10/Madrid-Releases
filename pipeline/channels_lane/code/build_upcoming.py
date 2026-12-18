@@ -1,4 +1,4 @@
-import json,re,unicodedata,datetime,os
+import json,re,unicodedata,datetime,os,sys
 MC='/tmp/feed/match_center.json'; REG='/tmp/feed/channels_frequencies.json'
 # 2026-12-18 (parent 14:35 EET): every input below lives in the lane's published state
 # (`pipeline/channels_lane/state/` in the tree). Five of them were read from a hardcoded
@@ -820,7 +820,11 @@ def main():
     # replaced by `{'error': str(e)}`. The reader of this field got a traceback instead of coverage numbers, on
     # raw/main, with nothing to say the numbers were absent. A missing input is `absent` with the name of the
     # thing that is missing and the time it was looked for; the traceback belongs in the log.
-    pf='/downloads/pipeline/feed/mch_counters.json'
+    # 2026-12-18 (parent 19:49 EET): this path was still the hardcoded /downloads one. On a runner it raised
+    # PermissionError: [Errno 13] '/downloads', and the handler that records the absence called sys.stderr with
+    # no `sys` imported, so the NameError replaced the reason the run failed. The counters are written beside the
+    # lane's own state, the same directory the readers write, and a runner can always create it.
+    pf=os.path.join(os.environ.get('FEED_STATE_DIR') or 'pipeline/channels_lane/state','mch_counters.json')
     try:
         mf=json.load(open('/tmp/feed/match_channels.json'))
         mrows=mf['matches']

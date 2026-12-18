@@ -125,7 +125,13 @@ def row_finished(row):
     return False
 
 
-ROW_LISTS = ('channels', 'matches', 'rows', 'items', 'entries')
+ROW_LISTS = ('channels', 'matches', 'rows', 'items', 'entries', 'cleared')
+# 2026-12-18 (parent 19:04 EET): `cleared` is a row list - the rows data/quarantine.json holds for fixtures it
+# filled and then released. It was not one of the known names, so it was found by the fallback, and the fallback
+# only accepts a list of two or more objects. Measured on run 50338551235: the build's file carried one row
+# (`2026-12-20|19:00|ys:101628|ys:102106`, released, its fixture 50 hours away) and the guard read that file as
+# having NO row list at all - `local_rows: 0` - so both base rows were reported missing, including one the file
+# still carried. A single-row list is compared as rows now, by its own names, whatever the file is called.
 # Owner 2026-12-17 (parent 08:19 EET): `id_365` is the field that names a team row in data/team_results_365.json -
 # measured on refresh-match-details #637: `284 of 239 row(s) carry none of ...` for that file, so every removal in it
 # was refused as unnameable and the lane could not push for 30 hours. match_h2h, the venue, the referee and the coach

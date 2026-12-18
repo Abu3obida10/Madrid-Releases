@@ -603,9 +603,15 @@ jobs:
             # in the same commit: `quarantine_window_passed`. This is not a generated line and it does not cover a
             # row the writer dropped by accident - `quarantine_centre_rows.py` now puts such a row back as released
             # (4a4cdd748), so the only way a row leaves this file is the window.
+            # 2026-12-18 (parent 19:04 EET): the declaration below said `match_key=<key>` and the guard could
+            # never match it. `guard_content_not_lost.removal_allowance` splits the line into path and keys and keeps
+            # each key as written, so `match_key=2026-12-18|13:00|...` was stored with the prefix inside the key and
+            # compared against a row whose identity is the bare `2026-12-18|13:00|...`. Measured on run 50338551235,
+            # which the guard refused five times with that row in its undeclared list. The key is the guard's own
+            # identity here, nothing else: a declaration the guard cannot match is the same as no declaration.
             git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
                 -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918" \
-                -m "removed: data/quarantine.json match_key=2026-12-18|13:00|ys:550433|ys:1787233"
+                -m "removed: data/quarantine.json 2026-12-18|13:00|ys:550433|ys:1787233"
             fi   # end of the build block: a re-commit skips every line above and goes straight to the push
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and

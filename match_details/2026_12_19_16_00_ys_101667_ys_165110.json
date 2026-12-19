@@ -17,9 +17,8 @@
  "absent": {
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (464 row(s) in the file, updated_at 2026-12-19T17:00:37Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (466 row(s) in the file, updated_at 2026-12-19T17:14:25Z)",
   "h2h": "not_read",
-  "goals": "no_goals_in_a_0_0",
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "top_scorer_away": "player_not_in_scorers",
@@ -29,7 +28,8 @@
   "lineups_away": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
   "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
   "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
-  "lineups": "no_starters_stated"
+  "lineups": "no_starters_stated",
+  "goals": "goals_more_than_score: the goal list on this row says 1-0 and the score says 0-0, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "round": {
   "value": "الجولة 3",
@@ -753,7 +753,7 @@
    "state": "present"
   },
   "goals": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "teams": {
    "state": "present"
@@ -765,14 +765,14 @@
    "state": "present"
   }
  },
- "value_changed_at": "2026-12-19T17:18:44Z",
+ "value_changed_at": "2026-12-19T17:39:53Z",
  "h2h": null,
  "data_as_of": "2026-12-10T14:09:58Z",
  "data_as_of_absent": {
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-19T17:18:44Z",
+ "written_at": "2026-12-19T17:39:53Z",
  "absent_dropped": {
   "teams.away.next_match.value_source_banned_host": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.value_source_banned_was": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
@@ -829,7 +829,8 @@
   "referee": "probed_empty",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "stats": "not_played",
-  "referee.name_ar_absent_reason": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state referee but not this value, so the block is published without it"
+  "referee.name_ar_absent_reason": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state referee but not this value, so the block is published without it",
+  "goals": "no_goals_in_a_0_0"
  },
  "form": {
   "home": {
@@ -1242,8 +1243,8 @@
   ]
  },
  "absent_reason": {
-  "goals": "the score is 0-0, so there are no goals to list",
-  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
+  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
+  "goals": "the goal list on this row says 1-0 and the score says 0-0, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "lineups": {
   "predicted": {
@@ -1884,6 +1885,17 @@
    "page_away": null,
    "checked_at_utc": "2026-12-19T16:31:24Z"
   }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 0,
+   "away": 0
+  },
+  "found": {
+   "home": 1,
+   "away": 0
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  },
  "stopped": {
   "fields": [

@@ -300,7 +300,10 @@ jobs:
           cp $BUILT /tmp/built/
           for i in 1 2 3 4 5; do
             if [ "$i" -gt 1 ]; then
-              sleep $((i*3))
+              # 2026-12-19 (parent 04:25): backoff, and the base is the main that exists now - the built files are
+              # re-staged on top of it, the build itself is not repeated.
+              case "$i" in 2) SLEEP=2;; 3) SLEEP=5;; 4) SLEEP=10;; 5) SLEEP=20;; *) SLEEP=30;; esac
+              sleep "$SLEEP"
               git fetch -q origin main
               git reset -q --hard FETCH_HEAD
               cp /tmp/built/* .
@@ -364,12 +367,23 @@ jobs:
               echo "no change"; exit 0
             fi
             git commit -qm "tables: competition standings (groups kept) and scorers/assists per competition"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_competition_tables_guard tests.test_build_cup_panels' bash scripts/push.sh; then python3 scripts/run_tests.py tests.test_a_shorter_form_is_held_not_refused
+            PUSH_OUT=/tmp/push_attempt_$i.log
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_competition_tables_guard tests.test_build_cup_panels' bash scripts/push.sh 2>&1 | tee "$PUSH_OUT"; then python3 scripts/run_tests.py tests.test_a_shorter_form_is_held_not_refused
               python3 scripts/push_verify.py --files competition_standings.json competition_standings_dedup.json competition_scorers.json league_scorers.json league_scorers_ar.json league_scorers_eg.json league_table_map.json player_names_ar.json $CUP_FILE state.json
               exit 0
             fi
           done
-          echo "::error::refresh-competition-tables could not publish: the rebase onto main failed on every attempt (a content conflict, not a lost race); the tables were built but not published"
+          # 2026-12-19 (parent 04:25): the old line said "the rebase onto main failed on every attempt (a content
+          # conflict, not a lost race)" whatever had actually happened. Measured on run 3799 at 02:00:06Z: no rebase
+          # failed - the content guard refused the commit because a `names_unified` row could not be named, and the
+          # message sent the next reader to the wrong file. The refusal is printed as it was given.
+          echo "::error::push_lost_after_5: the tables were built and not published; the refusal from the last attempt is below"
+          for f in /tmp/push_attempt_*.log; do
+            [ -f "$f" ] || continue
+            echo "--- $f"
+            grep -E "REFUSED|refusing to push|::error|rejected|cannot be reported|UNDECLARED" "$f" | tail -20 || tail -20 "$f"
+          done
+          exit 1
           exit 1
 
       - name: Fail the run when a file was refused

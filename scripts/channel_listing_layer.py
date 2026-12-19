@@ -669,8 +669,36 @@ def carry_scope(out_of_scope, previous, matches, at):
     return out_of_scope + arrived, stats
 
 
+def carry_the_rows_the_page_went_quiet_about(layer_rows, matches, previous_rows, at):
+    """A published row the page did not name this cycle is carried, and says so.
+
+    Owner 2026-12-19 (parent 06:25/06:29 EET): 2026-12-19|19:00|ys:149599|ys:102199 was published in
+    pipeline/channel_listing_layer.json and the next cycle did not name it, so the layer dropped it and the content
+    guard refused the push (base_rows 23 -> local_rows 22, `undeclared match_key`). Every run of match-channels-file
+    was refused on that one row and match_channels.json stood at 02:22:15Z for 2.5 hours.
+
+    The decision: carry it, with the carry written on the row. The centre is the judge of whether a match exists;
+    the page is only a source for its channel. So a row is carried only while its match is still in the centre, and
+    it carries `carried_from_previous_publish` (the read it was published on) and `source_silent_since` (the last
+    time the page named it). A row whose match has left the centre is not carried - that is a real removal.
+    """
+    have = {r.get('match_key') for r in layer_rows}
+    centre_keys = {m.get('match_key') for m in (matches or [])}
+    carried = []
+    for old_row in (previous_rows or []):
+        key = old_row.get('match_key')
+        if not key or key in have or key not in centre_keys:
+            continue
+        rec = dict(old_row)
+        rec['carried_from_previous_publish'] = old_row.get('carried_from_previous_publish') or old_row.get('read_at')
+        rec['source_silent_since'] = old_row.get('source_silent_since') or old_row.get('read_at')
+        rec['carried_at'] = at
+        carried.append(rec)
+    return carried
+
+
 def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLERANCE_MIN, previous=None,
-                at=None):
+                at=None, previous_rows=None):
     """{layer, stats}: one layer row per confidently mapped match, one out_of_scope row per read the centre has
     no fixture for, one dropped entry per row the join refused.
 
@@ -726,11 +754,18 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
             'was_state': m.get('channel_state'),
         }
         layer_rows.append(rec)
+    _at = at or stamp()
+    carried_rows = carry_the_rows_the_page_went_quiet_about(layer_rows, matches, previous_rows, _at)
+    if carried_rows:
+        layer_rows.extend(carried_rows)
+        print('carried from the previous publish: %d row(s) the page did not name this cycle, still in the centre '
+              '(%s)' % (len(carried_rows), ', '.join(r.get('match_key') or '?' for r in carried_rows)))
     layer_rows.sort(key=lambda x: (x.get('kickoff_utc') or '', x.get('match_key') or ''))
-    out_of_scope, scope_stats = carry_scope(out_of_scope, previous, matches, at or stamp())
+    out_of_scope, scope_stats = carry_scope(out_of_scope, previous, matches, _at)
     stats = {'page_rows': len(rows), 'football_rows': len(football),
              'rows_with_channel': sum(1 for r in football if r['channels']),
              'mapped': len(layer_rows),
+             'carried_from_previous_publish': len(carried_rows),
              'mapped_with_channel': sum(1 for r in layer_rows if r.get('channel')),
              'dropped': len(dropped),
              'out_of_scope': len(out_of_scope),
@@ -819,7 +854,8 @@ def fetch(args=None):
     layer, stats = build_layer(rows, pub['matches'],
                                site_offset=int(args.get('--site-offset', SITE_UTC_OFFSET)),
                                tolerance=int(args.get('--tolerance', KICK_TOLERANCE_MIN)),
-                               previous=(_prev.get('out_of_scope') or []) + (_prev.get('entered_scope') or []))
+                               previous=(_prev.get('out_of_scope') or []) + (_prev.get('entered_scope') or []),
+                               previous_rows=_prev.get('matches') or [])
     layer.update(page_meta(page))
     layer['updated'] = stamp()
     if '--dry-run' in args:
@@ -882,7 +918,8 @@ def maybe_fetch_in_cycle(max_pages=1, gap_min=30):
             raise ValueError('no match cards parsed from %s' % SOURCE_URL)
         _prev = (load(LAYER, {}) or {})
         layer, stats = build_layer(rows, pub['matches'],
-                                   previous=(_prev.get('out_of_scope') or []) + (_prev.get('entered_scope') or []))
+                                   previous=(_prev.get('out_of_scope') or []) + (_prev.get('entered_scope') or []),
+                               previous_rows=_prev.get('matches') or [])
         layer.update(page_meta(page))
         layer['updated'] = stamp()
         write(LAYER, layer)

@@ -848,26 +848,10 @@ jobs:
           fi
           exit "$code"
 
-      # Every picture this run has drawn so far, not one family's: the channel health frames, the six
-      # accounts, the radio states. `boot-frame` below still carries the whole screenshots folder.
-      - name: the frames this run has drawn so far, kept
-        # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio
-        # frames took 3.0 minutes; in 709 they ran past 24 and the run went red on a step that has nothing
-        # to do with the APK. The APK is published before every one of these steps, so a hung frame is now
-        # its own timeout instead of the whole run's.
-        timeout-minutes: 10
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: frames-all
-          # The semantics dump is written beside every frame by the harness, and it is the
-          # only thing that can name what a frame is showing. Uploading the png alone left
-          # a frame with an Arabic-Indic number on it and no way to say which composable
-          # drew it, from the artifact alone. Both, or the frame is only half the evidence.
-          path: |
-            src/launcher/build/screenshots/*.png
-            src/launcher/build/screenshots/*.txt
-          if-no-files-found: warn
+      # 2026-12-19 (parent 14:57 EET): the frames artifact moved to the end of the run and now
+      # carries the whole folder. It used to be uploaded here, before the home, the match and the
+      # reciter frames were drawn, so most of what a run drew was in no artifact at all - and its
+      # guard counted a step's log lines, never the folder it uploaded.
 
       # Parent 2026-12-16 19:01 Cairo: the subtitle resume test has never run in CI. Its four tests
       # passed on one agent's machine with a JUnit stub, and ResumableFile.kt is in this tree, so the
@@ -1458,6 +1442,123 @@ jobs:
             exit 1
           fi
           exit "$code"
+
+      # Parent 2026-12-19 (14:57 EET): two frame classes have been in the tree and no step has ever
+      # named them, so the IPTV section's first screen and its three doors were drawn in nobody's
+      # run. `IptvDesignsFramesTest` saves the door designs, `IptvFirstScreenRenderTest` saves
+      # `iptv-first-screen`; both read the shipped playlist, not a copy of it.
+      - name: the iptv design frames
+        timeout-minutes: 20
+        id: iptvdesigns
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*IptvDesignsFramesTest*' \
+            --tests '*IptvFirstScreenRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/iptvdesigns.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/iptvdesigns.log)
+          {
+            echo "## the iptv design frames"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "IptvDesignsFramesTest|IptvFirstScreenRenderTest|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/iptvdesigns.log | head -30 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::the iptv design step ran and drew no frame - a step that draws nothing must not pass empty"
+            exit 1
+          fi
+          exit "$code"
+
+      # Parent 2026-12-19 (14:57 EET): the strip's band is measured from its own line now
+      # (`tickerBand()` in Bars.kt), and this is the check that says so: ink inside the band with
+      # air on both sides. On 707 the band was a written 45dp and the ink sat on its last row.
+      - name: the strip's band, measured
+        timeout-minutes: 10
+        id: tickerband
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*TickerBarRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/tickerband.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## the strip's band"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "TickerBarRenderTest|HARNESS ticker-band|FAILED|AssertionError|No tests found" /tmp/tickerband.log | head -30 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      # Every picture this run drew, in one artifact, and the check that the artifact is the same
+      # list the harness recorded. 2026-12-19 (parent 14:57 EET): the old upload took a list of
+      # globs and its guard counted a step's log lines, so a frame could be drawn and be in no
+      # artifact - the Qur'an, the match details and the radio were, and the run stayed green.
+      - name: the frames this run drew, all of them, kept
+        timeout-minutes: 10
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-all
+          # The whole folder, not a list of names: the semantics dump is written beside every
+          # frame by the harness, and it is the only thing that can name what a frame shows.
+          path: src/launcher/build/screenshots/
+          if-no-files-found: error
+
+      - name: every frame the harness recorded is in the upload
+        if: always()
+        run: |
+          set -euo pipefail
+          cd src/launcher/build/screenshots
+          if [ ! -f drawn.txt ]; then
+            echo "::error::no drawn.txt in the screenshots folder - the harness recorded nothing, so nothing in this artifact can be checked"
+            exit 1
+          fi
+          missing=0
+          while IFS= read -r name; do
+            name=$(printf '%s' "$name" | tr -d '[:space:]')
+            [ -z "$name" ] && continue
+            if [ ! -f "$name" ]; then
+              echo "::error::drawn but not in the uploaded folder: $name"
+              missing=$((missing + 1))
+            fi
+          done < drawn.txt
+          drawn=$(grep -c . drawn.txt || true)
+          present=$(ls -1 *.png 2>/dev/null | wc -l)
+          {
+            echo "### the frames"
+            echo "- names in drawn.txt: $drawn"
+            echo "- png in the folder: $present"
+            echo "- drawn and missing from the folder: $missing"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "drawn.txt names $drawn; the folder holds $present png; missing $missing"
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::$missing frame(s) were drawn and are not in the uploaded folder - see the names above"
+            exit 1
+          fi
 
       - name: the frame this build drew
         # 2026-12-18 (parent 09:10 EET): a frame step that hangs must not eat the job. In 707 the radio

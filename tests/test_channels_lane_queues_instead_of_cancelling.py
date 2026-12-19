@@ -15,7 +15,9 @@ class Concurrency(unittest.TestCase):
         with open(os.path.join(ROOT, '.github', 'workflows', 'refresh-channels-30.yml'), encoding='utf-8') as fh:
             text = fh.read()
         block = text.split('\nconcurrency:')[1].split('\npermissions:')[0]
-        self.assertIn('group: match-channels', block)
+        # 2026-12-19 (parent 10:25 EET): the group was renamed to `refresh-channels-feed` when this lane got its own
+        # group; the guard is about QUEUEING, not about the group's name, so it follows the workflow.
+        self.assertIn('group: refresh-channels-feed', block)
         live = [ln.strip() for ln in block.splitlines() if re.match(r'\s*cancel-in-progress:', ln)]
         self.assertEqual(live, ['cancel-in-progress: false'])
 

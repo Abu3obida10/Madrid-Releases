@@ -85,7 +85,16 @@ WINDOW_SCOPED = ('kickoff_reread_queue.json', 'channels_freq_feed.json', 'channe
 # run did - so a key leaving it is allowed. It is not allowed SILENTLY: the key is named in the guard's own output and
 # in health/content_guard_allowed.json, because `file_moved` leaving is itself information. A guard that lets a log
 # lose a line without saying which line has stopped keeping a record and started losing one.
-LOG_FILES = ('channel_merge_log.json',)
+# 2026-12-19 (parent 22:32 EET, option B, and 23:06 after it was measured): `data/row_page_reads.json` is a record
+# of page reads - which page was fetched, what came back, and when - not content a reader is shown. Its `failed`
+# list is the pages that did not answer; a page that answers later leaves that list, which is the list working.
+# Run 3933 declared those three rows in its commit message and was still refused: the declared path removes a row
+# from the undeclared stop but not from the window stop, and a page-read row has no status and no score, so it can
+# never prove its fixture is over. The declaration was accepted and then the same three rows were refused with a
+# message saying the commit does not declare them - the guard contradicting itself in two consecutive lines.
+# A log is the category this guard already has for exactly this: the loss is named here and in health/, and the
+# file publishes. Nothing about the window rule for content files changes.
+LOG_FILES = ('channel_merge_log.json', 'row_page_reads.json')
 
 # 2026-12-16 (parent 00:35 Cairo): a guard that stops the file for one row freezes every row in it. One row,
 # 2027-01-07|20:00|ys:10260|ys:10261, held three lanes tonight: the scorers, the lineups and match_satellite_verified

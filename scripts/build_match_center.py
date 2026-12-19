@@ -2241,6 +2241,101 @@ def mark_the_goal_lists_that_do_not_add_up(rows):
     return sum(marked.values())
 
 
+def fill_the_goal_list_from_the_other_sources(rows, sources=None):
+    """A goal ysscores or FilGoal prints is a real event: when the row's list is short, add it and say who named it.
+
+    Owner 2026-12-19 (parent 18:47 Cairo): "املأ الـ48 من أحداث حقيقية من ys/filgoal" and "مفيش هدف بيتولّد من رقم".
+    Measured on the served centre (2026-12-19T16:44:58Z): 48 rows carry a score their counting goals do not reach;
+    13 of them have a page in data/live_goals_sources.json and 35 have none. So this fills what a page prints and
+    says nothing about the rest - the row keeps goals_state incomplete and its goals_missing count.
+
+    Two rules, both measured rather than assumed:
+      * only goals a page prints are added, and each carries `state` naming the page it came from;
+      * never more than the row is short - a page that prints five goals against a 1-4 score does not raise the score.
+    """
+    if sources is None:
+        path = os.path.join(ROOT, 'data', 'live_goals_sources.json')
+        try:
+            sources = (json.load(open(path, encoding='utf-8')).get('matches') or {})
+        except Exception:
+            sources = {}
+    counts = {'added': 0, 'rows_filled': 0, 'rows_still_short': 0, 'no_source_page': 0, 'source_printed_none': 0}
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        gm = rec.get('goals_mismatch') or {}
+        score = gm.get('score') or [None, None]
+        counted = gm.get('counting_goals') or [None, None]
+        if None in score or None in counted:
+            continue
+        gap = {'home': max(0, (score[0] or 0) - (counted[0] or 0)),
+               'away': max(0, (score[1] or 0) - (counted[1] or 0))}
+        if not (gap['home'] or gap['away']):
+            continue
+        src = sources.get(rec.get('match_key')) or {}
+        if not src:
+            counts['no_source_page'] += 1
+            continue
+        scorers = rec.setdefault('scorers', {})
+        added_here = 0
+        for side in ('home', 'away'):
+            need = gap[side]
+            if not need:
+                continue
+            have = scorers.get(side) or []
+            for page_name, page_key in (('ys_page', 'ys'), ('filgoal_page', 'filgoal')):
+                page = src.get(page_key) or {}
+                goals = page.get('goals') or []
+                if not goals:
+                    continue
+                for g in sorted((g for g in goals if isinstance(g, dict) and g.get('side') == side),
+                                key=lambda g: (g.get('minute') or 0)):
+                    if need <= 0:
+                        break
+                    player = (g.get('player') or '').strip()
+                    if not player:
+                        continue
+                    minute = g.get('minute')
+                    same = False
+                    for e in have:
+                        if not isinstance(e, dict):
+                            continue
+                        if (e.get('player') or '').strip() == player:
+                            same = True
+                            break
+                        if minute is not None and e.get('minute') is not None and abs(int(e['minute']) - int(minute)) <= 1:
+                            same = True
+                            break
+                    if same:
+                        continue
+                    entry = {'player': player, 'minute': minute, 'type': 'goal',
+                             'state': 'named_by_' + page_name, 'source_url': page.get('url'),
+                             'source_event_id': g.get('event_id')}
+                    if g.get('photo'):
+                        entry['photo'] = g.get('photo')
+                    if g.get('assist'):
+                        entry['assist'] = g.get('assist')
+                    have.append(entry)
+                    need -= 1
+                    added_here += 1
+            scorers[side] = have
+        if added_here:
+            counts['added'] += added_here
+            rec['goals_filled_from_pages'] = added_here
+            counted_now = counting_goals_of(rec)
+            if (counted_now['home'], counted_now['away']) == (score[0] or 0, score[1] or 0):
+                counts['rows_filled'] += 1
+            else:
+                counts['rows_still_short'] += 1
+        else:
+            counts['source_printed_none'] += 1
+    print('goal lists filled from the pages: %d goal(s) added | rows the page closed %d | rows still short %d | '
+          'rows whose page printed none %d | rows with no source page %d'
+          % (counts['added'], counts['rows_filled'], counts['rows_still_short'],
+             counts['source_printed_none'], counts['no_source_page']))
+    return counts
+
+
 def apply_scorers(rec, sc_row, tick):
     """The named goals never go backwards.
 
@@ -10796,6 +10891,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         doc.pop('no_team_id', None)
     # Owner 2026-12-13: every absent field carries a reason, written last so it covers every path that set a
     # state - the referee line, the stadium line, and the rows carried from the published file.
+    fill_the_goal_list_from_the_other_sources(out)
     mark_the_goal_lists_that_do_not_add_up(out)
     settle_absent_reasons(out)
     doc['schema'] = prev_doc.get('schema') or 4

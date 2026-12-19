@@ -233,6 +233,15 @@ jobs:
           # earlier, so the guard that compares the log against origin/main after the push could only pass on the
           # cycles where those writers changed nothing. Measured on run 220 at 23:27Z: the guard never ran because
           # check_lane_steps refused the run first - it expects this step and this lane never recorded it.
+      # 2026-12-19 (parent 18:35 EET): run #515 proved that moving this ahead of the withhold step was not enough -
+      # 91bec75b9500b224 in the commit against 3b1ff0e16921ffdb in the log. The digest is re-stamped at the END of the
+      # step below (`merge_log_last_writer`), and that step also moves the file's freshness marker, so it is the last
+      # writer of match_channels.json. The mark has to run before it or the log describes bytes that no longer exist.
+      # So: build -> mark -> freshness marker and restamp -> withhold -> push.
+      - name: Mark the rows whose fixture the centre says is over
+        if: steps.gate.outputs.fresh == 'yes'
+        run: python3 scripts/mark_finished_matches.py --write
+
       - name: Say when the file was last looked at
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-11 (parent 11:50Z): this step killed the publish, twice, and the file it protects was already
@@ -249,15 +258,6 @@ jobs:
           # main: log 834ae122... against the file's aa9c3999.... The restamp is the last writer of that field and
           # it now runs after every step that writes match_channels.json, so it describes the committed bytes.
           python3 scripts/lane_run_step.py --step merge_log_last_writer -- python3 scripts/merge_log_describes_the_last_writer.py --write --after "channel_merge,channels_side_order,apply_kickoff_contract,one_spelling_last,stamp_feed_freshness"
-      # 2026-12-19 (parent 18:22 EET): this step moves ahead of the withhold step, and that is the fix for run #514.
-      # Marking writes match_channels.json, and the merge log records the file's digest in the step below - so a mark
-      # written after it left the log describing cea164859585f1a4 while the file on disk was 11694b6a9339ccd7, and the
-      # lane refused to publish a file that was not the one it described. The proof of "over" belongs to the file this
-      # lane builds, so it is written before anything records what that file is.
-      - name: Mark the rows whose fixture the centre says is over
-        if: steps.gate.outputs.fresh == 'yes'
-        run: python3 scripts/mark_finished_matches.py --write
-
       - name: A file whose mandatory step failed is not published
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-16 (parent 22:00 EET): run 49878999098 recorded `channel_merge` exit 1 at 19:27:23Z, and the push

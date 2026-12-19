@@ -99,6 +99,30 @@ def report(problems, warn_only=False):
     return 1, '::error::CHANNELS LANE: ' + body
 
 
+def describe_the_difference(log_doc, file_path, file_sha):
+    """What the log and the file disagree about, in the fields both of them carry."""
+    said = []
+    described = (log_doc or {}).get('describes_sha256')
+    said.append('log describes_sha256=%s, file is %s' % (str(described)[:16], str(file_sha)[:16]))
+    try:
+        with open(file_path, encoding='utf-8') as fh:
+            body = json.load(fh)
+    except (OSError, ValueError) as e:
+        return '; '.join(said + ['the file could not be read (%s), so nothing else can be compared' % e])
+    channels = body.get('channels') if isinstance(body, dict) else None
+    if isinstance(channels, list):
+        said.append('the file carries %d channel(s), the log says %s'
+                    % (len(channels), (log_doc or {}).get('describes_matches')))
+    updated = body.get('updated_at') if isinstance(body, dict) else None
+    if updated:
+        said.append("the file's updated_at is %s, the log says %s"
+                    % (updated, (log_doc or {}).get('describes_updated_at')))
+    if (log_doc or {}).get('restamped_after'):
+        said.append('the log was last re-stamped after: %s at %s'
+                    % (log_doc.get('restamped_after'), log_doc.get('restamped_at')))
+    return 'what differs: ' + '; '.join(said)
+
+
 def main():
     try:
         with open(LOG, encoding='utf-8') as fh:
@@ -128,6 +152,11 @@ def main():
               % built[:16])
         file_sha = built
     problems = check(log_doc, staged_paths(), file_sha, discarded=discarded)
+    if problems:
+        # Owner 2026-12-19 (parent 18:35 EET): a refusal that says "not the same" and not "what is different" is the
+        # same defect as the guard that refused four keys without naming them. The log keeps what it can compare -
+        # the number of channels and the file's own updated_at - so those are printed against the file on disk.
+        print(describe_the_difference(log_doc, FILE, file_sha))
     code, line = report(problems, warn_only_from(argv))
     if line:
         print(line)

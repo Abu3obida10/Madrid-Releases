@@ -333,6 +333,14 @@ jobs:
             for _f in data/coach_photos.json health/player_names_ar.json; do
               if [ -f "$_f" ]; then git add -- "$_f"; fi
             done
+            # Owner 2026-12-19 (parent 15:38 EET): runs 3849-3853 all failed on
+            # `refusing to push: uncommitted: team_blocks/10188.json ...`, so competition_standings.json stood at
+            # 04:00:22Z for 9.6 hours and the table on the screen showed yesterday's positions. This lane writes
+            # those team blocks and did not stage them. They are staged by name, taken from git status, so nothing
+            # outside team_blocks/ rides in on this and `-A` stays out.
+            for _f in $(git status --porcelain -- team_blocks | awk '{print $2}'); do
+              if [ -f "$_f" ]; then git add -- "$_f"; fi
+            done
             # health/write_attempts is put back to HEAD below: it is one record per lane attempt, written by
             # whichever lane ran last, and a commit that carries it conflicts on every rebase.
             python3 scripts/make_state.py

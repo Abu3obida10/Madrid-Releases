@@ -103,34 +103,23 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            # The emulator action runs this script with /usr/bin/sh, not bash, and `set -o pipefail` is a bash-ism:
-            # run 50508670342 printed `/usr/bin/sh: 1: set: Illegal option -o pipefail` and exited 2 before a single
-            # adb line ran - which is why the first run had no frame either. dash-safe from here: no pipefail.
+            # The emulator action hands this script to /usr/bin/sh one LINE at a time: a backslash continuation is a
+            # syntax error ("end of file unexpected (expecting \")\") and `set -o pipefail` is a bash-ism it does not
+            # know. Both were measured here - run 50508670342 died on pipefail and run 50508991050 died on the
+            # continuation - and in both the script stopped before the screenshot, while the run stayed green.
+            # So: dash only, one command per line, and every compound written as a single-line if/then/fi.
             set -eu
             mkdir -p out
             adb shell wm size 1920x1080
             adb shell wm density 160
             adb install -r "$SHOT_APK"
             adb logcat -c
-            start=$(adb shell am start -W -n "$PACKAGE/$PLAYER_ACTIVITY" \
-              --es com.uobidah.madridlauncher.iptv2.URL "$STREAM_URL" \
-              --es com.uobidah.madridlauncher.iptv2.NAME "Player frame" \
-              --ez com.uobidah.madridlauncher.iptv2.LIVE true 2>&1 || true)
+            start=$(adb shell am start -W -n "$PACKAGE/$PLAYER_ACTIVITY" --es com.uobidah.madridlauncher.iptv2.URL "$STREAM_URL" --es com.uobidah.madridlauncher.iptv2.NAME "Player frame" --ez com.uobidah.madridlauncher.iptv2.LIVE true 2>&1 || true)
             echo "$start" | tee out/am-start.txt
-            if echo "$start" | grep -qi 'Error\|Permission Denial'; then
-              echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(echo "$start" | tr '\n' ' ' | cut -c1-200)"
-              adb shell dumpsys window | head -40 > out/window.txt || true
-              exit 1
-            fi
+            if echo "$start" | grep -qi 'Error\|Permission Denial'; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(echo "$start" | tr '\n' ' ' | cut -c1-200)"; adb shell dumpsys window | head -40 > out/window.txt || true; exit 1; fi
             sleep 25
             adb exec-out screencap -p > out/player-frame.png
-            # Owner 2026-12-19 (parent 18:03 EET): run 50508250921 reported every step green with no frame at all -
-            # no png, no lit line, and a report that said `line: ` and nothing else. A step that could not photograph
-            # the screen is not a pass.
-            if [ ! -s out/player-frame.png ]; then
-              echo "PLAYER-FRAME lit=n/a reason=no_frame"
-              exit 1
-            fi
+            if [ ! -s out/player-frame.png ]; then echo "PLAYER-FRAME lit=n/a reason=no_frame"; exit 1; fi
             adb shell dumpsys media.player > out/media-player.txt 2>/dev/null || true
             adb logcat -d > out/player.logcat.txt || true
             python3 scripts/player_frame_lit.py out/player-frame.png | tee out/lit.txt

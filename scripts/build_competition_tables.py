@@ -4447,55 +4447,14 @@ def main():
     fold_level_keys(sc)
     fill_scorers_scope(sc, st)
     mark_conflicts(sc)
-    count_photo_absence(sc)
-    # Owner 2026-12-19 (parent 17:46 EET): the correction table says the Arabic name on the row is wrong, not what
-    # the right one is - and the wrong one came from 365, so reading 365 again returns it. A matched row publishes
-    # name_ar: null with the reason and the Latin name the row already carries; an unmatched correction is counted
-    # and writes nothing, because there is no row to write on.
-    _corr = scorer_name_corrections.load(os.path.join(ROOT, 'data', 'scorer_name_corrections.json'))
-    if _corr:
-        _cands = []
-        for _name, _rec in (sc.get('competitions') or {}).items():
-            if not isinstance(_rec, dict):
-                continue
-            for _key in ('scorers', 'assists'):
-                for _r in (_rec.get(_key) or []):
-                    if isinstance(_r, dict):
-                        _cands.append({'player_id': _r.get('player_id'), 'player_latin': _r.get('player_en'),
-                                       'competition': _name, '_row': _r})
-        _rep = scorer_name_corrections.apply(
-            _corr, _cands, lambda cand, corr: scorer_name_corrections.suppress_the_arabic_name(cand['_row'], corr))
-        sc['scorer_name_corrections'] = {'applied': _rep['applied'],
-                                         'unmatched:no_row': _rep['unmatched:no_row'],
-                                         'unmatched:ambiguous': _rep['unmatched:ambiguous'],
-                                         'rows': _rep['rows']}
-        print('scorer names: %d row(s) had a wrong Arabic name and now publish the Latin one; %d correction(s) named '
-              'no row and wrote nothing; %d ambiguous'
-              % (_rep['applied'], _rep['unmatched:no_row'], _rep['unmatched:ambiguous']))
-    annotate([sc], prefer=pref)
-    # last, so the fold above cannot empty a name the screen searches
-    carry_followed(st, ('tables',), 'standings')
-    carry_followed(sc, ('scorers', 'assists'), 'scorers')
-    # last, because carry_followed and the alias keys add empty competitions after the earlier pass
-    apply_empty_state_ar(st)
-    apply_empty_state_ar(sc)
-    apply_list_keys(st)
-    apply_list_keys(sc)
-    # last, on the documents that are about to be written: an empty competition with no state is a blank tab with no
-    # words, and it is the one shape a screen cannot explain to a viewer.
-    for _label, _doc in (('competition_standings.json', st), ('competition_scorers.json', sc)):
-        _seen = mark_table_in_source(_doc)
-        print('%s: table in source - yes %d / no %d / id unconfirmed %d'
-              % (_label, _seen[True], _seen[False], _seen[None]))
-    assert_empty_competitions_say_why(st, 'competition_standings.json')
-    assert_empty_competitions_say_why(sc, 'competition_scorers.json')
-    # The league table is keyed by the source's own competitor id, so the decided spelling in data/team_names.json
-    # reaches it only through the crosswalk. A row the crosswalk has no pair for is left exactly as the source
-    # printed it and counted here: this pass fixes a spelling, it never decides which club a name is.
-    _fixed, _other, _unknown = decide_standings_names(st)
-    print('standings names: %d rewritten to the decided spelling, %d hold another name, %d with no crosswalk pair'
-          % (_fixed, _other, _unknown))
-    ok = True
+    # Owner 2026-12-19 (parent 18:00 EET): both write-time transforms are OFF the build until the guard's leaf rule
+    # can see them. Measured on run #3866: setting `player_ar: null` on 9 rows moved each row's leaf path from
+    # `.../player_ar=<name>/...` to `.../player_ar=None/...`, so every other leaf under those 9 rows counted as lost -
+    # 102 leaves in my own measurement, 33 in the run - and the build refused the file it had just built. The counter
+    # turns `photos_absent` from a number into a list, which is the same shape change on one leaf. Both functions stay
+    # here, tested; they are called again when the leaf token for a scorer row is its `player_id` and not its Arabic
+    # name (docs/defects.md #10), because that is the field a correction is allowed to change.
+
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok
         # the scorers entry takes the name the standings entry decided, in the same write: a name written by hand

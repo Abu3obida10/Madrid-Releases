@@ -50,9 +50,17 @@ def drop_rows_that_never_started(live, now_utc, window_min):
     for r in (live.get('rows') or []):
         age = _lw.kickoff_age_min(r, now_utc)
         status = str((r or {}).get('status') or '').strip().lower()
-        if age is not None and age > window_min and status in ('scheduled', 'delayed', 'not_started', ''):
-            dropped.append({'match_key': (r or {}).get('match_key'), 'status': status, 'age_min': round(age, 1),
-                            'dropped_at': now_utc,
+        note = str((r or {}).get('status_note') or '').strip().lower()
+        never_started = status in ('scheduled', 'delayed', 'not_started', '')
+        # Owner 2026-12-19 (parent 16:34 Cairo): a delayed row that stopped being read is aged to `unknown` at 180
+        # minutes by `live_from_lane.age_a_delayed_row_past_its_window`, which runs after this drop and before this
+        # window could ever see it still saying `scheduled`. It is the same row this rule exists for - no source, no
+        # result, past its window - so the aged state is named here instead of letting the row live in the file for
+        # ever. A row that is `unknown` for any other reason (no page was reachable) is not this rule's business.
+        aged_past_the_delayed_window = status == 'unknown' and note == 'delayed_window_passed'
+        if age is not None and age > window_min and (never_started or aged_past_the_delayed_window):
+            dropped.append({'match_key': (r or {}).get('match_key'), 'status': status, 'status_note': note or None,
+                            'age_min': round(age, 1), 'dropped_at': now_utc,
                             'why': 'its kickoff passed more than %s minute(s) ago and the row still says it has not '
                                    'started' % window_min})
             continue

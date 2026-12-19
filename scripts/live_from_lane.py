@@ -2212,6 +2212,54 @@ def stamp_tick_availability(lane, now_iso):
     return lane
 
 
+def age_a_delayed_row_past_its_window(live, now_iso):
+    """A delayed row's word expires on the clock, not on the next read.
+
+    Owner 2026-12-19 (parent 16:34 Cairo). Measured on the served `match_live.json` at 14:20Z: five rows last read
+    at 12:31Z still said `scheduled` / `delayed` 199 minutes after their kickoff, past the 180-minute window in which
+    that word can be true. The window was only ever tested inside `apply_lane`, on a row being read, and those rows
+    had stopped being read - so a reader saw the state at 12:31Z beside a file stamped 14:20Z. A row that is not
+    being read still ages: this pass advances it, says the value came from the file's clock and not from a source,
+    and counts what it moved.
+    """
+    now = _fresh_parse(now_iso)
+    aged = []
+    for r in (live.get('rows') or []):
+        if not isinstance(r, dict):
+            continue
+        if str(r.get('status') or '') != 'scheduled' or str(r.get('status_note') or '') != 'delayed':
+            continue
+        if not delayed_window_passed(r, now_iso):
+            continue
+        ko = _fresh_parse(r.get('kickoff_utc'))
+        if ko is None or now is None:
+            continue
+        passed_min = int((now - ko).total_seconds() // 60)
+        read_at = r.get('read_at_utc')
+        before = json.dumps(row_content(r), sort_keys=True)
+        r['status'] = 'unknown'
+        r['minute'] = None
+        r['minute_text'] = None
+        r['status_note'] = 'delayed_window_passed'
+        r['status_reason'] = DELAYED_PASSED_REASON
+        marks = [m for m in (r.get('derived_markers') or []) if m.get('type') != 'delayed_window_passed']
+        marks.append({'type': 'delayed_window_passed', 'derived_from': 'file_clock',
+                      'source_status': 'DELAYED', 'source_minute': None, 'source_text': None,
+                      'observed_utc': now_iso,
+                      'note': ('derived by this mirror from the file clock: the row was last read at %s, %d minutes '
+                               'after its kickoff, and no read since has contradicted the delayed word'
+                               % (read_at, passed_min))})
+        r['derived_markers'] = marks
+        stamp_change(r, before, now_iso)
+        aged.append({'match_key': r.get('match_key'), 'kickoff_utc': r.get('kickoff_utc'),
+                     'read_at_utc': read_at, 'passed_min': passed_min, 'at_utc': now_iso})
+    live['rows_aged_past_the_delayed_window'] = len(aged)
+    if aged:
+        print('aged %d delayed row(s) past the %d-minute window: %s'
+              % (len(aged), DELAYED_MAX_MINUTES, ', '.join(str(a['match_key']) for a in aged[:5])))
+    return live
+
+
 def stamp_availability(live, now_iso):
     """Write `data_as_of` and one availability per row: a live window expires in 60 minutes, a result does not.
 
@@ -2221,6 +2269,10 @@ def stamp_availability(live, now_iso):
     `stale_after_h` of 24, so nothing in it could tell a reader which numbers were current and which were history.
     """
     now = _fresh_parse(now_iso)
+    # Owner 2026-12-19 (parent 16:34 Cairo): before anything is measured, the rows that stopped being read are
+    # brought up to the file's own clock. A state that is only corrected at read time is a state that freezes
+    # when the reads stop, and this stamp is the one place every path writes.
+    age_a_delayed_row_past_its_window(live, now_iso)
     rows = live.get('rows') or []
     newest = None
     for r in rows:

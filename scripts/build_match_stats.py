@@ -2129,6 +2129,17 @@ def main():
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['stats_absent']['reason']))
         else:
+            # Owner 2026-12-19 (parent 13:39 EET): a row with no fotmob_match_id carried `http 404` as its reason.
+            # A page cannot answer 404 for a match that has no id - the row never had a page to fetch. The reason
+            # claimed a fetch that could not happen, and it read as absence at the source when it is our own gap.
+            if not entry.get('fotmob_match_id'):
+                move_state(entry, old, 'no_fotmob_id')
+                entry['reason'] = ('no_fotmob_id: this row carries no fotmob match id, so no page was fetched for '
+                                   'it and no 404 was ever received')
+                entry['retry_after_utc'] = (NOW_DT + datetime.timedelta(hours=NO_STATS_RETRY_HOURS)
+                                            ).strftime('%Y-%m-%dT%H:%M:%SZ')
+                print('STATS %s | %s | no rows | %s' % (entry['match_key'], entry['state'], entry['reason']))
+                continue
             move_state(entry, old, 'fotmob_unreadable')
             entry['reason'] = (how if body is None else 'no stats from either source')
             entry['retry_after_utc'] = (NOW_DT + datetime.timedelta(hours=NO_STATS_RETRY_HOURS)

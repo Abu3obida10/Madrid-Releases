@@ -73,9 +73,15 @@ jobs:
               'created_at': run.get('created_at'),
               'updated_at': run.get('updated_at'),
               'html_url': run.get('html_url'),
-              'dispatch_found': (run.get('event') == 'workflow_dispatch'),
+              # 2026-12-19 (parent 16:39 EET): this was `dispatch_found`, and the name answered a question the
+              # expression cannot: `event == 'workflow_dispatch'` says what KIND of event started the run, not WHO
+              # sent it. A worker, a person and another workflow all produce the same value, so the old name put a
+              # claim of authorship on a field that only knows the event type. `event_is_dispatch` says what it
+              # measures; who dispatched a run is in its own log, not here.
+              'event_is_dispatch': (run.get('event') == 'workflow_dispatch'),
               'note': ('one record per lane, overwritten by the newest run: a lane whose record stops moving is a '
-                       'lane that stopped being called, and dispatch_found says whether the worker called it'),
+                       'lane that stopped being called; event_is_dispatch says the run was started by a dispatch, '
+                       'not who sent it'),
           }
           os.makedirs('data/lane_runs', exist_ok=True)
           path = os.path.join('data', 'lane_runs', name + '.json')

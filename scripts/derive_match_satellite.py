@@ -610,7 +610,22 @@ def feed_broadcasts(fm, feed_read_at=None, registry_lines=None, registry_read_at
 CARRY_MAX_MIN = 150
 
 
-def carry_in_play_rows(keys, published_doc, now_utc, max_min=None):
+def refuse_a_carried_row_that_claims_now(carried, build_stamp):
+    """Owner's rule (parent, 2026-12-19 16:35 EET): a carried row is not a verified row.
+
+    `last_verified_utc` exists to show how old the verification is. A value equal to the build stamp shows zero age
+    for something nobody looked at in this build, so the whole file is refused rather than published with a field
+    that hides what it exists to show. Raises SystemExit; returns None when every carried row is honestly older.
+    """
+    not_older = [r for r in carried or [] if str(r.get("last_verified_utc") or "") >= str(build_stamp)]
+    if not_older:
+        raise SystemExit(
+            "refused: %d carried row(s) carry last_verified_utc >= the build stamp %s (first: %s); a carried row is "
+            "not a verified row and the field must not say it was read at build time"
+            % (len(not_older), build_stamp, not_older[0].get("match_key")))
+
+
+def carry_in_play_rows(keys, published_doc, now_utc, max_min=None, published_stamp=None):
     """(rows_to_carry, keys_that_stay_empty) for fixtures that started and are still inside the carry window.
 
     Owner 2026-12-19 (parent 16:07 EET): a row whose fixture has kicked off and is still being played keeps its
@@ -622,7 +637,7 @@ def carry_in_play_rows(keys, published_doc, now_utc, max_min=None):
     max_min = CARRY_MAX_MIN if max_min is None else max_min
     published_doc = published_doc or {}
     published = {m.get("match_key"): m for m in (published_doc.get("matches") or []) if isinstance(m, dict)}
-    published_at = published_doc.get("generated_at") or published_doc.get("generated_utc") \
+    published_at = published_stamp or published_doc.get("generated_at") or published_doc.get("generated_utc") \
         or published_doc.get("last_read_at")
     verified = None
     if published_at:
@@ -678,6 +693,12 @@ def main():
     args = ap.parse_args()
 
     matches_in = load(args.matches)
+    # Owner 2026-12-19 (parent 16:35 EET): the stamp of the file this build REPLACES, taken the moment it is
+    # loaded. A carried row's `last_verified_utc` is this number: the last time anyone verified that row, not the
+    # moment this build ran. Read later it can be the build's own stamp, and a carried row then says «verified
+    # now» about something nobody looked at - the same shape as a counter that measures itself.
+    published_stamp_before_this_build = (matches_in.get("generated_at") or matches_in.get("generated_utc")
+                                        or matches_in.get("last_read_at"))
     freq = load(args.frequencies)
     name_map = {}
     map_unresolved = {}
@@ -1237,7 +1258,12 @@ def main():
     # it is over»: the guard was right, and this build had nothing to say about them because their channel is still
     # pending. A carried row leaves at kickoff + CARRY_MAX_MIN, the ceiling the owner set; a row still carried six
     # hours in would be a dead row pretending to be live.
-    _carried, _left_empty = carry_in_play_rows(_still_empty, matches_in, _now_utc)
+    _carried, _left_empty = carry_in_play_rows(_still_empty, matches_in, _now_utc,
+                                              published_stamp=published_stamp_before_this_build)
+    # Owner's rule (parent, 2026-12-19 16:35 EET): `last_verified_utc` must be <= the build stamp, and equal means the
+    # field is hiding the age it exists to show. A carried row is not a verified row, so a stamp that is not strictly
+    # older than this build refuses the whole file rather than publishing «verified now» about something nobody read.
+    refuse_a_carried_row_that_claims_now(_carried, stamp)
     if _carried:
         print("carried %d row(s) whose fixture is inside the live window though this build found no broadcast: %s"
               % (len(_carried), ", ".join(sorted(r["match_key"] for r in _carried)[:6])))

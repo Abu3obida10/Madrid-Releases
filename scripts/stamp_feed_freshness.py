@@ -27,6 +27,11 @@ import feed_stamp
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEEDS = ('match_channels.json',)
 SOURCE = 'channels_freq_feed.json'
+# Owner 2026-12-19 (parent 16:35 EET): the lane writes its feed in `pipeline/` and only some builds also leave a copy
+# at the repo root. Reading the root alone found nothing and published `channels_lane_stale: true` on a file minutes
+# old - a false alarm is worse than a missing field, because whoever reads it believes it. Both places are searched,
+# and the one that answered is named in `source_path` so the reading can be checked.
+SOURCE_CANDIDATES = ('channels_freq_feed.json', os.path.join('pipeline', 'channels_freq_feed.json'))
 STALE_AFTER_MIN = 20
 UNUSABLE_AFTER_MIN = 6 * 60
 
@@ -73,21 +78,35 @@ def staleness(now, source_generated_utc):
     }
 
 
+def read_source(path=None):
+    """(build stamp, repo-relative path that answered) for the channels lane feed, or (None, None).
+
+    A path given explicitly is the only one read; otherwise every candidate is tried in order and the first that
+    carries a stamp wins, so the answer says which file it came from.
+    """
+    candidates = (path,) if path else [os.path.join(ROOT, rel) for rel in SOURCE_CANDIDATES]
+    for candidate in candidates:
+        try:
+            with open(candidate, encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        for key in ('content_generated_utc', 'generated_at_utc', 'generated_utc', 'feed_built_utc'):
+            value = doc.get(key)
+            if isinstance(value, str) and value.strip():
+                try:
+                    rel = os.path.relpath(candidate, ROOT).replace(os.sep, '/')
+                except ValueError:
+                    rel = candidate
+                return value, rel
+    return None, None
+
+
 def source_generated_utc(path=None):
     """The newest build stamp of the channels lane this repo carries, or None."""
-    path = path or os.path.join(ROOT, SOURCE)
-    try:
-        with open(path, encoding='utf-8') as f:
-            doc = json.load(f)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(doc, dict):
-        return None
-    for key in ('content_generated_utc', 'generated_at_utc', 'generated_utc', 'feed_built_utc'):
-        value = doc.get(key)
-        if isinstance(value, str) and value.strip():
-            return value
-    return None
+    return read_source(path)[0]
 
 
 def stamp(path, checked_at=None, source_stamp=None, now=None):
@@ -97,8 +116,12 @@ def stamp(path, checked_at=None, source_stamp=None, now=None):
     when = now or datetime.datetime.now(datetime.timezone.utc)
     doc['checked_at'] = checked_at or feed_stamp.now_z()
     if source_stamp is None:
-        source_stamp = source_generated_utc()
-    doc.update(staleness(when, source_stamp))
+        source_stamp, source_path = read_source()
+    else:
+        source_path = None
+    block = staleness(when, source_stamp)
+    block['source_path'] = source_path
+    doc.update(block)
     return feed_stamp.save_feed(path, doc, scope=feed_stamp.scope_for(path, 'stamp_feed_freshness'))
 
 

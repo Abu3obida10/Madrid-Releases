@@ -1,8 +1,12 @@
 name: refresh-channels-30
 # Owner 2026-12-06: channels and commentators every ~30 minutes (his newest number; it supersedes 15).
-# 2026-12-12 (parent): the cadence is hourly now, and the clock is madrid-centre-dispatch, not this file - the file
-# carries no schedule of its own. The tick moved from every 30 minutes to every 60 in that worker's dueAt() because a
-# 26-minute lane under a 30-minute tick queues behind itself; three of the last four runs were cancelled or timed out.
+# 2026-12-12 (parent): the cadence is hourly now, and the clock is madrid-centre-dispatch. The tick moved from every
+# 30 minutes to every 60 in that worker's dueAt() because a 26-minute lane under a 30-minute tick queues behind itself;
+# three of the last four runs were cancelled or timed out.
+# 2026-12-19 (parent 16:39 EET): the cron comes back, because one clock is one point of failure - the dispatcher is
+# the only caller this lane has had since 2026-12-08, and when it stalled the channels stood still for 2.6 hours.
+# The two clocks are independent: GitHub fires the cron, the worker fires its own tick, and `cancel-in-progress:
+# false` on this lane's own group makes the second one wait instead of killing the first.
 # The file keeps the name `refresh-channels-30`: the dispatcher, the docs and the guards name this file, not the rate.
 # This workflow runs the channels step only. refresh-live keeps its hourly schedule for cards and stadiums.
 # It shares refresh-live's concurrency group, so there is never a second writer on match_channels.json.
@@ -15,6 +19,13 @@ on:
   # the dispatcher's 13-minute run cancelled it mid-work (`cancel-in-progress: true`), which is 8 cancelled runs in
   # 29.5 h and the work paid for twice. madrid-centre-dispatch fires this lane at :00 and :30 every hour (20 dispatch
   # runs in the same window, 18 success), so the timer below is a request that was already being ignored.
+  # 2026-12-19 (parent 16:39 EET): restored. Removed on 2026-12-08 04:15Z after a measurement - 26 scheduled runs
+  # in 29.5 h, median gap 64 min, 13 of 26 succeeded, 8 cancelled by the dispatcher's runs - and the cause of that
+  # measurement was `cancel-in-progress: true`, which the 2026-12-09 and 2026-12-10 notes above changed to `false`.
+  # With the queue in place the cron is a second line, not a competitor: a scheduled run that lands inside a
+  # dispatcher run waits for it and publishes afterwards.
+  schedule:
+    - cron: '5,35 * * * *'
   workflow_dispatch:
 concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file

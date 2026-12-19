@@ -9,8 +9,8 @@
  "status": "live",
  "score": {
   "home": 1,
-  "away": 2,
-  "as_of": "2026-12-19T13:45:53.404Z",
+  "away": 4,
+  "as_of": "2026-12-19T14:09:01.594Z",
   "source": "unverified",
   "source_was": "live-lane/365scores",
   "side_basis": "match_key",
@@ -20,7 +20,7 @@
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state first_read at all",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (451 row(s) in the file, updated_at 2026-12-19T13:56:56Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (451 row(s) in the file, updated_at 2026-12-19T14:12:35Z)",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
@@ -44,10 +44,11 @@
   "player_stats.home.rows[13].name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "player_stats.home.rows[11].name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "goals[1].player_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under player_latin and no Arabic spelling is invented",
-  "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
   "player_stats.away.rows[12].name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
-  "lineups": "no_starters_stated",
-  "goals": "goals_more_than_score: the goal list on this row says 1-3 and the score says 1-2, so the list is dropped and the score stands; the fixture is read again next build"
+  "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
+  "player_stats.away.rows[13].name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
+  "player_stats.home.rows[14].name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
+  "lineups": "no_starters_stated"
  },
  "first_read": {
   "reads": [
@@ -567,7 +568,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-19T14:10:50Z",
+ "written_at": "2026-12-19T14:29:17Z",
  "round": {
   "value": "الجولة 22",
   "source": "365scores game endpoint",
@@ -739,7 +740,7 @@
    "name_ar_source_url": "https://www.fotmob.com/teams/8344/overview"
   }
  },
- "value_changed_at": "2026-12-19T14:10:50Z",
+ "value_changed_at": "2026-12-19T14:29:17Z",
  "h2h": {
   "matches": [
    {
@@ -1185,6 +1186,7 @@
  },
  "data_as_of": "2026-12-08T14:24:34Z",
  "data_as_of_absent": {
+  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
@@ -1353,8 +1355,7 @@
   ]
  },
  "absent_reason": {
-  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
-  "goals": "the goal list on this row says 1-3 and the score says 1-2, so the list is dropped and the score stands; the fixture is read again next build"
+  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
  },
  "lineups": {
   "predicted": {
@@ -1830,6 +1831,32 @@
     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
     "served": null,
     "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
+   },
+   {
+    "key": "yellow_cards",
+    "label_ar": "البطاقات الصفراء",
+    "home": 1,
+    "away": 2,
+    "state": "conflict",
+    "sources": [
+     {
+      "source": "FotMob",
+      "url": "https://www.fotmob.com/match/5837007",
+      "read_at_utc": "2026-12-19T14:09:59Z",
+      "home": 1,
+      "away": 2
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/5837007/x",
+      "read_at_utc": "2026-12-19T14:09:59Z",
+      "home": 2,
+      "away": 2
+     }
+    ],
+    "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
+    "served": null,
+    "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
    }
   ]
  },
@@ -1857,15 +1884,98 @@
  ],
  "stopped": {
   "fields": [
-   "goals_stale_dropped.found.home",
    "stats.rows_unverified"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "goals_stale_dropped.found.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (lineup file, 365 page, probe page) do not state it",
    "stats.rows_unverified": "this build rebuilt stats and had no value at this path; the sources read this cycle (lineup file, 365 page, probe page) do not state it"
   }
  },
+ "goals": [
+  {
+   "minute": 13,
+   "team": "away",
+   "player_ar": "روبين كولويل",
+   "player_script": "ar",
+   "assist_script": null,
+   "player_photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/89045",
+   "type": "goal",
+   "assist_ar": null,
+   "name_missing_reason": null,
+   "source_urls": [],
+   "source": "live-lane/365scores",
+   "player_id": "89045",
+   "player_id_source": "365sports photo path"
+  },
+  {
+   "minute": 45,
+   "team": "home",
+   "player_ar": null,
+   "player_script": "latin",
+   "assist_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/127555",
+   "type": "goal",
+   "assist_ar": "تومي هورفات",
+   "name_missing_reason": null,
+   "source_urls": [],
+   "source": "live-lane/365scores",
+   "player_latin": "Dominic Ballard",
+   "player_id": "127555",
+   "player_id_source": "365sports photo path"
+  },
+  {
+   "minute": 55,
+   "team": "away",
+   "player_ar": "جاك مويلان",
+   "player_script": "ar",
+   "assist_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
+   "type": "goal",
+   "assist_ar": "سيان آشفورد",
+   "name_missing_reason": null,
+   "source_urls": [],
+   "source": "live-lane/365scores",
+   "merged_from": 2,
+   "player_id": "133695",
+   "player_id_source": "365sports photo path"
+  },
+  {
+   "minute": 55,
+   "team": "away",
+   "player_ar": "جاك مويلان",
+   "player_script": "ar",
+   "assist_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
+   "type": "goal",
+   "assist_ar": "سيان آشفورد",
+   "name_missing_reason": null,
+   "source_urls": [],
+   "source": "live-lane/365scores",
+   "merged_from": 2,
+   "player_id": "133695",
+   "player_id_source": "365sports photo path"
+  },
+  {
+   "minute": 60,
+   "team": "away",
+   "player_ar": "دايفيد تورنبول",
+   "player_script": "ar",
+   "assist_script": "ar",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/49353",
+   "type": "goal",
+   "assist_ar": "كريس يلوك",
+   "name_missing_reason": null,
+   "source_urls": [],
+   "source": "live-lane/365scores",
+   "player_id": "49353",
+   "player_id_source": "365sports photo path"
+  }
+ ],
+ "goals_witness": {
+  "state": "none",
+  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ },
+ "score_at_validation": "1-4",
  "goals_stale_dropped": {
   "expected": {
    "home": 1,

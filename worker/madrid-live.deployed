@@ -764,8 +764,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T15:18:05Z#53a6e111#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#focus-cycle-5s';
-const BUILD_CODE='53a6e111';
+const BUILD='2026-12-19T15:21:49Z#bb9ae412#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#focus-guard-2s#tick-busy';
+const BUILD_CODE='bb9ae412';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1091,10 +1091,19 @@ export class Hub{
       const __tn=Date.now(); const __tage=__tn-(this.st.lastTickAt||0);
       const __TH={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
       if(!this.st.running) return new Response(JSON.stringify({ok:true,tick:false,why:'stopped',age_ms:__tage}),{headers:__TH});
-      if(__tage<=3000) return new Response(JSON.stringify({ok:true,tick:false,why:'fresh',age_ms:__tage}),{headers:__TH});
-      this.st.lastTickAt=__tn;
+      /* 2026-12-19 (parent 19:21 Cairo): with a screen on, the guard is 2 s instead of 3 - the row on it should be
+         seconds old, not tens of seconds. The tick itself takes about 3.9 s, so a 2 s guard alone would start a
+         second tick on top of a running one; `tickBusy` is set before the first await and cleared in finally, and a
+         caller that finds it set is told `busy` instead of piling on. Without a screen the guard is exactly what it
+         was (3 s). */
+      if(this.st.tickBusy) return new Response(JSON.stringify({ok:true,tick:false,why:'busy',age_ms:__tage}),{headers:__TH});
+      const __fxOn=!!(this.st.focus&&(Date.now()-(this.st.focus.at||0))<90000);
+      const __guard=__fxOn?2000:3000;
+      if(__tage<=__guard) return new Response(JSON.stringify({ok:true,tick:false,why:'fresh',age_ms:__tage,guard_ms:__guard}),{headers:__TH});
+      this.st.lastTickAt=__tn; this.st.tickBusy=1;
       let __terr=null;
       try{ await this.runTick('tick'); }catch(e){ __terr=String((e&&e.message)||e).slice(0,120); this.st.err.push({build:BUILD,t:__tn,ch:'tick',e:'poll '+__terr}); }
+      finally{ this.st.tickBusy=0; }
       return new Response(JSON.stringify({ok:true,tick:true,age_ms:__tage,took_ms:Date.now()-__tn,error:__terr}),{headers:__TH});
     }
     if(u.pathname==='/ramp'){ const on=u.searchParams.get('on')==='1'; this.st.ramp={on,chs:RAMP,since:Date.now(),tmo:0,n429:0,polls:0}; await this.save(); return new Response(JSON.stringify(this.st.ramp)); }
@@ -3072,7 +3081,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        With a focus list the cycle is 5 s, and that cycle carries only the focus rows and the favourites: the rest is
        deferred and counted, which is the trade the parent chose over raising the hourly ceiling. */
     const __fxKeys=(st.focus&&(Date.now()-(st.focus.at||0))<90000)?(st.focus.keys||[]):[];
-    const __cycleGap=__fxKeys.length?Math.min(gap,5000):gap;
+    const __cycleGap=__fxKeys.length?Math.min(gap,3000):gap;
     if(t-(st.ld||0)<__cycleGap){ __dskip('gate'); return; }
     /* 2026-12-13 (parent 05:56Z): a hard ceiling, so a day with fifteen live rows cannot walk past the budget. One
        line when it trips, and nothing retries until the hour turns. */

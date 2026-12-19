@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T18:52Z#2489c924#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#ft-correction-slot#disallowed-scope';
-const BUILD_CODE='2489c924';
+const BUILD='2026-12-19T18:52Z#27cdb9d4#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals';
+const BUILD_CODE='27cdb9d4';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1346,7 +1346,21 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
             { const __gs=new Set(), __gd=[];
               for(const __g of (__mg.goals||[])){ if(!__g) continue; const __mk=(__g.minute==null||__g.minute==='')?null:(String(__g.team)+'|'+String(__g.minute));
                 if(__mk&&__gs.has(__mk)) continue; if(__mk) __gs.add(__mk); __gd.push(__g); }
-              ms[k].goals=__gd; ms[k].goals_deduped={before:(__mg.goals||[]).length,after:__gd.length,rule:'one entry per team + minute; a goal with no minute is never merged'}; } ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; /* 2026-12-19 (parent 18:42 Cairo): this returned null in the field, and the reason was scope, not data: ticks()
+              ms[k].goals=__gd; ms[k].goals_deduped={before:(__mg.goals||[]).length,after:__gd.length,rule:'one entry per team + minute; a goal with no minute is never merged'}; }
+            /* 2026-12-19 (parent 18:44 Cairo): an empty list is not a zero. Six finished rows (2026-12-17/18) carry a
+               score of 0-2, 3-0, 2-1 and an EMPTY goal list, and an empty list reads as "no goals" when the fact is
+               "we do not know". The row says which it is now: unavailable (finished, no goal events ever read) with
+               its reason, partial with the number of goals the score has and the list does not, complete, or pending
+               while the match is still being played. missing_goals = (home+away) - the entries that count. */
+            { const __cnt=(ms[k].goals||[]).filter(g=>g&&g.counts_in_score!==false).length;
+              const __sc=(typeof ms[k].home_goals==='number'&&typeof ms[k].away_goals==='number')?(ms[k].home_goals+ms[k].away_goals):null;
+              const __fin=String(ms[k].status||'').toUpperCase()==='FT';
+              if(__sc===null){ ms[k].goals_state='unknown'; ms[k].goals_state_reason='no_score'; }
+              else if(__cnt===0&&__fin){ ms[k].goals_state='unavailable';
+                const __rt=Date.parse(ms[k].read_at_utc||''); ms[k].goals_state_reason=(isFinite(__rt)&&(now-__rt)>3600e3)?'read_ended_before_events':'no_goal_events_read'; }
+              else if(__cnt===0){ ms[k].goals_state='pending'; ms[k].goals_state_reason='match_in_play'; }
+              else if(__cnt<__sc){ ms[k].goals_state='partial'; ms[k].missing_goals=__sc-__cnt; }
+              else { ms[k].goals_state='complete'; } } ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; /* 2026-12-19 (parent 18:42 Cairo): this returned null in the field, and the reason was scope, not data: ticks()
               has no `st` (it reads this.st), so the first line threw and the catch wrote null - a measured-looking
               field that measured nothing. The disallowed goals live on the detail row (dt.det[k].vars, the same array
               the published `vars` is built from) plus any event the merge already rejected. */

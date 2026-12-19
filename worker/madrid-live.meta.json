@@ -2,15 +2,15 @@
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-19T17:09:31Z",
- "note": "2026-12-19T19:09 Cairo: (1) supersede picks the row that was read with a score - a row that was not read never beats one that was; both read with different scores -> both say disputed, neither is dropped; a dropped row carries superseded_by/superseded_at/superseded_reason. (2) stale is computed for every unfinished state, not LIVE only, and read_age_s is on the row for every state. Measured after deploy: 0 unfinished rows with stale false and read_age_s>180 (12 unfinished, all 2 s). (3) detail_skips carries the keys (detail_skip_keys) and the skip has its own name; detail_skip_last carries the key. (4) the three parent patches from 15:33Z are merged into the source: hub13 sole writer, deterministic cap order by first_seen_utc+id, /start and /stop behind PUBLISH_KEY and hub13 only. Open: the 16:00/17:00 duplicate - st.m holds the LIVE 16:00 row and the served document shows the 17:00 schedule row from st.fx; the supersede pass now names 16:00 the winner but the document still serves the schedule row.",
- "sha256": "ff5323fe2e1603899597da34985f4d89cb62e4d3dcd566c2e99ac54e55b28463",
- "bytes": 580160,
+ "taken_at_utc": "2026-12-19T17:15:43Z",
+ "note": "2026-12-19T19:15 Cairo: (1) a schedule row (st.fx) never replaces a live row that was read - the fixture identity is the source pair, not the kickoff hour; blocked rows are named in /debug.fx_blocked. (2) stale holds on the served document: recomputed after the retire pass, unfinished 180 s, FT 1800 s, UNKNOWN exempt; read_age_s on every row. (3) supersede picks the read row, disputes instead of dropping, and a dropped row carries superseded_by/at/reason. (4) detail_skips carries keys. (5) the three parent patches merged: hub13 sole writer, deterministic cap order, /start and /stop behind PUBLISH_KEY and hub13. Measured on build 5bb6f591 at 17:17:12Z, 116 rows: schedule rows with a live twin 0; FT rows read >1800 s ago with stale false 0; unfinished rows read >180 s ago with stale false 0.",
+ "sha256": "1e57b83fa3117217821ef4eca6eef2af1ab0ba39a47f726395011137667ce5db",
+ "bytes": 583332,
  "modules": [
   {
    "name": "worker.js",
-   "sha256": "f2984eaaef2fe9296e67604883728f85400e3a26c4917b69b09b8a9dc7739237",
-   "bytes": 523974
+   "sha256": "01c20969dd0cabbdeb81aaa5fd2b94f4c492e1f5a9b171b72beb3c7669fb76e8",
+   "bytes": 527146
   },
   {
    "name": "detail.js",
@@ -107,13 +107,13 @@
  ],
  "deployment_source": "api",
  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-19T17:09:31Z#68448c68#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#supersede-read-wins#stale-any-unfinished#detail-skip-keys",
+ "build": "2026-12-19T17:15:43Z#5bb6f591#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#stale-after-retire",
  "deployed_at_utc": "2026-12-19T14:45:27Z",
  "etag": null,
- "version_id": "30b66591-4d01-48f1-9b33-f33d730ae154",
+ "version_id": "f8d3a237-51fc-4ed6-a9b5-f1b228782f9c",
  "version": 475,
  "live_ticks_build": "v109",
- "deployment_id": "042dcf94-2dc3-488d-a950-364ab8b54fc0",
+ "deployment_id": "759d03fe-9d07-4400-91cc-1c539a4eeae6",
  "build_tag_rule": "the tag is <UTC>#<code sha8>#<commit>#<change name>, and code sha8 is the first eight hex digits of sha256 over every module body in the payload, in shipping order, with the BUILD and BUILD_CODE lines normalised out and CRLF folded to LF. It is the code alone: the BUILD line and the metadata part are not in it, so re-stamping the same code keeps the number and a changed byte of code moves it. scripts/worker_code_sha.py is the one definition; both stampers call it.",
  "code_sha_rule": "modules only, see BUILD_TAG_RULE"
 }

@@ -763,3 +763,28 @@ The defect is the gap between what is published and what the repo says is publis
 payload while every reader in the repo still asks for the old name, and the only signal is a counter that reads zero.
 The fix belongs where the rename happened, not in the gate - but the gate's message should say "the field is absent
 under this name", which is a measurement, rather than "39 rows lost it", which is a claim about the rows.
+
+## #9 A tracked file two lanes write in the same window: `health/content_guard_allowed.json`
+
+Found 2026-12-19. `health/content_guard_allowed.json` is tracked in this repo and `scripts/guard_content_not_lost.py`
+rewrites it **after** the lane has committed, by design - its own comment says so: "the lane stages its files, asserts
+nothing is left unstaged, commits, and only then calls this guard, so the file is written after the commit and can
+never ride it". That leaves every lane with an unstaged tracked file at push time. While one lane is retrying, another
+lane commits its own copy of the same file:
+
+```
+live-lane-mirror run 50504104583 (15:19:42Z)  wrote its copy of the record, push rejected (main had moved)
+another lane's commit 87c6f81f79 (15:19:46Z)  committed its own copy of health/content_guard_allowed.json
+retry 15:19:5xZ                               rebase: error: cannot rebase: You have unstaged changes
+```
+
+Seven runs failed in a row from 14:49Z to 15:19Z on that, with the build green each time: 74 tests, content guard
+passed. `match_live.json` stood at `generated_utc 14:46:26Z` with twelve rows still publishing `live`, so the screen
+said "live" over 36-minute-old reads.
+
+This is not a `push.sh` defect and `push.sh` is not the right fix, though it now carries the tree (`2ed50672a1`) so a
+collision no longer costs a run. The defect is two writers on one tracked file: a per-run record that every lane
+appends to cannot live in the tree as a single committed file. Either it goes outside the tree (a workflow artifact,
+like `/tmp/push-receipts`), or it is written once per lane under its own name (`health/content_guard_allowed/<lane>.json`)
+so two lanes never write the same path. Until one of those is done, every lane keeps a tracked file dirty at push time
+and the only thing standing between it and a blocked run is the rebase rescue.

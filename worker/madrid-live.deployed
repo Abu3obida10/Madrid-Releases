@@ -1,16 +1,10 @@
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="metadata"
 Content-Type: application/json
 
 {"main_module": "worker.js", "compatibility_date": "2025-01-01", "compatibility_flags": [], "bindings": [{"type": "durable_object_namespace", "name": "HUB", "class_name": "Hub", "namespace_id": "c95d9d8a64dc4c2caae1dc7d0b524727"}, {"type": "kv_namespace", "name": "LIVE", "namespace_id": "040c4b4098394f60b60b56fba944bacb"}]}
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="sources.js"; filename="sources.js"
-Content-Type: application/javascript+module
-
-export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="worker.js"; filename="worker.js"
-Content-Type: application/javascript+module
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
+Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,attribute2,norm,sim,classifyNews} from './parse.js';
 import { rssIngest } from './rss.js';
@@ -508,7 +502,7 @@ function __detailGap(liveN,favLive){
      is 10 x live rows: 20 s at two rows, 30 s at three. */
   return 10000;
 }
-function __pinGate(rows,pinEv){
+function __pinGate(rows,pinEv,now){ now=now||Date.now();
   const dropped=[];
   for(const k of Object.keys(rows||{})){ const r=rows[k]; if(!r||typeof r!=='object') continue;
     const pe=(pinEv||{})[k]; if(!pe||pe.ok==='verified') continue;
@@ -536,7 +530,16 @@ function __pinGate(rows,pinEv){
       r.score_provisional_since=r.score_provisional_since||now;
       r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had,published_from:'goals_meta',confidence:'low'};
     } else {
-      if(had&&Number.isFinite(Number(__hadH))&&Number.isFinite(Number(__hadA))){
+      const __srcOk=(__gs&&Number.isFinite(Number(__gs.home))&&Number.isFinite(Number(__gs.away)));
+      if(__srcOk){
+        /* Owner 2026-12-18 (parent 15:21 Cairo): «السكور من المصدر بوسم» - a live row 37 minutes in with no result is
+           an empty screen, and the source score was in hand and thrown away. The window is `score_provisional_since`. */
+        r.home_goals=Number(__gs.home); r.away_goals=Number(__gs.away);
+        r.score_source='goals_meta'; r.score_confidence='low'; r.score_state='pin_unverified';
+        r.score_provisional=true; r.score_provisional_reason=__provReason;
+        r.score_provisional_since=r.score_provisional_since||now;
+        r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had,published_from:'goals_meta',marked:'provisional'};
+      } else if(had&&Number.isFinite(Number(__hadH))&&Number.isFinite(Number(__hadA))){
         r.home_goals=Number(__hadH); r.away_goals=Number(__hadA);
         r.score_source=r.score_source||'carried'; r.score_confidence='low'; r.score_state='pin_unverified';
         r.score_provisional=true; r.score_provisional_reason=__provReason;
@@ -756,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-18T12:37Z#fbaedcca#4f048e7a59#a-short-file-index-is-a-stated-shortage';
-const BUILD_CODE='fbaedcca';
+const BUILD='2026-12-18T23:45EET#poll-tick#mcage#retire-says-its-own-word#fav-why-says-why#compact#goal-attr-v3-fuzzy#ys-safari-ua';
+const BUILD_CODE='8ce3037d';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -918,6 +921,30 @@ const FAV_IDS=new Set(['101745']);   // الأهلي المصري (Al Ahly SC), 
    the owner does not follow. A name is not an identity when two clubs share it. Kept as a list of leagues, not
    of clubs, so a favourite playing a Syrian side is still a favourite. */
 const FAV_NOT_COMP=['الدوري السوري الممتاز','الدوري السوري'];
+/* 2026-12-18 (parent 22:00 Cairo): fav_why was a fact about the read window, not about play. It listed the
+   favourites inside kickoff-15min..kickoff+3h and said nothing when the list was empty, so an empty list could mean
+   "no favourite is playing", "a favourite is playing but the window did not cover it", or "the calculation never
+   ran" - and the three are not the same fact. The silence was the defect. This returns at least one reason every
+   time it runs, and the caller stamps fav_why_at so a stale answer is visible instead of implied. In play is the
+   same test the alarm uses (status365/status in LIVE, HT, 1H, 2H, ET, P) on a tracked row that is not off. The
+   favourite fixture list is summarised as a count plus the next kickoff, so the field stays readable in /debug. */
+function __favState(st,now){
+  const fx=(st&&st.fx)||[]; const M=(st&&st.m)||{};
+  let favs=[];
+  try{ favs=fx.filter(f=>isFav(f)); }catch(e){ return {favLive:false,why:[{why:'fav_calc_failed',detail:String(e).slice(0,60),at:now}],at:now,favs_n:0,playing_n:0,in_window_n:0}; }
+  const playing=f=>{ const m=M[f.key]||{}; if(m.off) return false; return ['LIVE','HT','1H','2H','ET','P'].includes(String(m.status365||m.status||'').toUpperCase()); };
+  const win=f=>{ try{ return now>=f.ko-PRE&&now<=f.ko+POST; }catch(e){ return false; } };
+  const row=(f,why)=>({why,key:f.key,home:f.har||f.home||null,away:f.aar||f.away||null,ko:(f.ko?new Date(f.ko).toISOString():null),comp:f.comp||null,in_read_window:win(f),in_play:playing(f)});
+  const inPlay=favs.filter(playing); const inWin=inPlay.filter(win);
+  const nx=favs.filter(f=>f.ko&&f.ko>=now-3*3600e3).sort((x,y)=>x.ko-y.ko)[0]||null;
+  const next=nx?{key:nx.key,ko:new Date(nx.ko).toISOString(),home:nx.har||nx.home||null,away:nx.aar||nx.away||null}:null;
+  let why=[];
+  if(!favs.length) why.push({why:'no_favourite_in_fixture_list',detail:'no followed club in the fixture list at all',at:now,next:null});
+  else if(!inPlay.length) why.push({why:'no_favourite_in_play',detail:'none of the followed clubs is playing',at:now,favs_n:favs.length,next});
+  else if(inWin.length) why=inWin.map(f=>row(f,'favourite_in_play'));
+  else why=inPlay.map(f=>row(f,'favourite_playing_outside_read_window'));
+  return {favLive:inWin.length>0,why,at:now,favs_n:favs.length,playing_n:inPlay.length,in_window_n:inWin.length};
+}
 function isFavK(st,k){ const f=st.fx.find(x=>x.key===k); return f?(isFav(f)?1:0):0; }
 let FAVK=null; function isFav(f){ if(f&&f.comp&&FAV_NOT_COMP.includes(String(f.comp))) return false;
   const x=f.f||f;
@@ -1033,6 +1060,23 @@ export class Hub{
     await this.load(); await this.loadDet(); this.applyDyn(); const u=new URL(req.url);
     if(u.pathname==='/start'){ this.st.running=true; await this.s.storage.setAlarm(Date.now()+500); await this.save(); return new Response('started'); }
     if(u.pathname==='/stop'){ this.st.running=false; await this.s.storage.deleteAlarm(); await this.save(); return new Response('stopped'); }
+    /* 2026-12-18 (owner via main, 15:10 Cairo): a tick on demand, driven by the app's own poll.
+       Measured 15:10 EET: seven matches live, newest read 157 s old, alarm_ms 6093 with the platform holding the
+       alarm 5.8 s out, and the ticks still 30-40 s apart - the alarm is set and is not fired. The poll answered from
+       stored state and started no tick, so the screen only got fresher when an alarm happened to fire. This route
+       runs the same body alarm() runs. The 3 s guard is INSIDE it and the claim (lastTickAt) is written before the
+       first await, so two callers that both saw a stale tick still produce one tick. Not a public route: the worker's
+       own fetch handler answers /tick with 404 and only the internal call from it reaches this. */
+    if(u.pathname==='/tick'){
+      const __tn=Date.now(); const __tage=__tn-(this.st.lastTickAt||0);
+      const __TH={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
+      if(!this.st.running) return new Response(JSON.stringify({ok:true,tick:false,why:'stopped',age_ms:__tage}),{headers:__TH});
+      if(__tage<=3000) return new Response(JSON.stringify({ok:true,tick:false,why:'fresh',age_ms:__tage}),{headers:__TH});
+      this.st.lastTickAt=__tn;
+      let __terr=null;
+      try{ await this.runTick('tick'); }catch(e){ __terr=String((e&&e.message)||e).slice(0,120); this.st.err.push({build:BUILD,t:__tn,ch:'tick',e:'poll '+__terr}); }
+      return new Response(JSON.stringify({ok:true,tick:true,age_ms:__tage,took_ms:Date.now()-__tn,error:__terr}),{headers:__TH});
+    }
     if(u.pathname==='/ramp'){ const on=u.searchParams.get('on')==='1'; this.st.ramp={on,chs:RAMP,since:Date.now(),tmo:0,n429:0,polls:0}; await this.save(); return new Response(JSON.stringify(this.st.ramp)); }
     if(u.pathname==='/uac'){ return new Response(JSON.stringify(this.st.uac||{since:null,n:0,ua:{},paths:{}}),{headers:{'content-type':'application/json','cache-control':'no-store'}}); }
     if(u.pathname==='/selfheal'){ const st=this.st; const force=u.searchParams.get('force')==='1'; const gap=st.active?1000:600000; let did=null; let al=null; try{ al=await this.s.storage.getAlarm(); }catch(e){}
@@ -1068,7 +1112,7 @@ export class Hub{
       // The bridges are read once per 120 s and never block a tick: an empty cache serves the worker's own keys.
       await __keyBridges();
       const etag='"'+this.st.ver+'t'+(oq?'o':'')+(u.searchParams.get('detail')==='1'?'d':'')+'k'+__KB.map_n+'.'+__KB.legacy_n+'"';
-      if(req.headers.get('if-none-match')===etag) return new Response(null,{status:304,headers:{...H,etag}});
+      if(req.headers.get('if-none-match')===etag) return new Response(null,{status:304,headers:{...H,etag,'x-tick-at':String(this.st.lastTickAt||0)}});
       // 2026-12-13 (parent 01:03): this route answered 1101 instead of an answer. A throw here is now the route's
       // own problem to report, not the isolate's problem to die of: the body says what threw and the status stays 200.
       try{
@@ -1084,11 +1128,11 @@ export class Hub{
   this.st.err=(this.st.err||[]).filter(x=>x&&x.ch!=='score_gate'); this.st.err.push({build:BUILD,t:Date.now(),ch:'score_gate',e:__e.slice(0,220)}); }
 
         if(__KB&&__KB.centre_skipped) __lt.centre_skipped=__KB.centre_skipped;
-        return new Response(JSON.stringify(__lt),{headers:{...H,etag}});
+        return new Response(JSON.stringify(__lt),{headers:{...H,etag,'x-tick-at':String(this.st.lastTickAt||0)}});
       }catch(e){
         const __m=String((e&&e.stack)||(e&&e.message)||e).slice(0,300);
         this.st.err.push({build:BUILD,t:Date.now(),ch:'live_ticks',e:__m.slice(0,60)});
-        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,idle_inputs:__idleInputs(this.st)(),ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks'}});
+        return new Response(JSON.stringify({ok:false,degraded:true,error:__m,idle_inputs:__idleInputs(this.st)(),ticks_keys:(()=>{try{const __d=__translateTicks(this.ticks(false,false));return (__d&&__d.ticks_keys)||__TK||null;}catch(e){return {error:String((e&&e.message)||e).slice(0,120)};}})(),ticks_keys:(this.st&&this.st.tk)?Object.keys(this.st.tk).length:null}),{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-degraded':'live_ticks','x-tick-at':String(this.st.lastTickAt||0)}});
       }
     }
     /* Owner 2026-12-14 (parent 16:56 Cairo): the app reads the score every 1.5 s and the events every 300 s,
@@ -1167,7 +1211,7 @@ mc_content_age_at_fetch_s:((MCB&&MCB.generated_utc&&MCBAt&&isFinite(Date.parse(M
          the other set of rows. */
       pace_live_n:this.st.liveN??null,
       runs_since_write:this.st.rsw||null,
-      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,fav_live:this.st.favLive===true,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,lt_ret:this.st.ltRet||null,goal_attr:this.st.goalAttr||null,fav_live:this.st.favLive===true,fav_why_at:(this.st.favWhyAt?new Date(this.st.favWhyAt).toISOString():null),fav_why_age_s:(this.st.favWhyAt?Math.round((Date.now()-this.st.favWhyAt)/1000):null),fav_why_n:((this.st.favWhy||[]).length),pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -1356,7 +1400,8 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
       if(!__pe||typeof __pe!=='object') continue; const __vt=__pe.verdict_at?Date.parse(__pe.verdict_at):NaN;
       __r.pin_evidence=Object.assign({},__pe,{verdict_age_s:isFinite(__vt)?Math.round((now-__vt)/1000):null,
         stale:(!isFinite(__vt))?true:((now-__vt)>5*60e3)}); }
-    { const __pd=__pinGate(ms,this.st.pinEv||{}); if(__pd.length){ this.st.pinGateN=__pd.length; this.st.pinGateAt=new Date(now).toISOString(); } /* Owner 2026-12-18 (parent 15:06 Cairo): «لو الرقم ده دايمًا كبير، فالمشكلة في التثبيت مش في النافذة» - the count is published so the provisional window is judged on a number. */ this.st.pubProv=Object.values(ms||{}).filter(r=>r&&r.score_provisional===true).length; }
+    { const __pd=__pinGate(ms,this.st.pinEv||{},now); if(__pd.length){ this.st.pinGateN=__pd.length; this.st.pinGateAt=new Date(now).toISOString(); } /* Owner 2026-12-18 (parent 15:06 Cairo): «لو الرقم ده دايمًا كبير، فالمشكلة في التثبيت مش في النافذة» - the count is published so the provisional window is judged on a number. */ this.st.pubProv=Object.values(ms||{}).filter(r=>r&&r.score_provisional===true).length; }
+    this.st.pubProv=Object.values(ms||{}).filter(r=>r&&r.score_provisional===true).length;
     /* 2026-12-14 (parent 14:30 Cairo): the app reads `score_source_state`, not `score_state`. A row that says
        why it has no score in a field the screen never reads is an empty slot with no reason - the worst of
        both. Both names carry the same value until the app is updated; the mirror is one string per row. */
@@ -1464,8 +1509,8 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
          matches both spellings: this worker has written UNKNOWN and unknown. */
       __g.dropped_late_delayed=__dropLateDelayed(ms,now);
       const __ret=__retireUnknown(ms,now,'FT');
-      __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published_live_ticks=__ret.unknown_published; this.st.ltRet={finished_from_unknown:__ret.finished,dropped_no_score:__ret.dropped,unknown_published:__ret.unknown_published,at:now}; __g.unknown_published_match_live=(this.st.retiredMl&&this.st.retiredMl.unknown_published)||0;
-      if(__ret.unknown_published){ __g.ok=false; this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__ret.unknown_published+' row(s) of live_ticks'}); }
+      __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published_live_ticks=__ret.unknown_published; this.st.ltRet={finished_from_unknown:__ret.finished,dropped_no_score:__ret.dropped,unknown_published:__ret.unknown_published,kept:__ret.kept,unknown_unexplained:__ret.unknown_unexplained,at:now}; __g.unknown_published_match_live=(this.st.retiredMl&&this.st.retiredMl.unknown_published)||0;
+      if(__ret.unknown_unexplained){ __g.ok=false; this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published with no score_state on '+__ret.unknown_unexplained+' row(s) of live_ticks'}); }
       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;
       const __sig=__g.keys.join(',');
       if((__g.read_stale_n||__g.unread_n)&&this.st.tickGuardSig!==__sig){ this.st.tickGuardSig=__sig;
@@ -1563,7 +1608,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const url='https://www.ysscores.com/ar/match/'+target.id+'/';
     st.ysPace=now+10000;
     try{
-      const res=await fetch(url,{headers:{'User-Agent':UA},redirect:'follow',signal:AbortSignal.timeout(8000)});
+      const res=await fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15'},redirect:'follow',signal:AbortSignal.timeout(8000)});
       if(res.status===429){ st.ysBlock=0; st.ysPause=now+600000; st.err.push({build:BUILD,t:now,ch:'ys_url',e:'429 on '+target.id+', paused 10 min'}); return; }
       // 2026-12-07 (parent 20:12Z): ysscores answers 403 to a request from the worker's own egress, so the page can
       // never be checked from here. That is not a verdict on the id, and nothing is cached.
@@ -1914,9 +1959,17 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         __r.status_text=KICKOFF_AGE_UNKNOWN_TEXT;
         __kn++; }
       this.st.kickGuardN=__kn;
+      /* Owner 2026-12-18 (parent 15:23 Cairo): the provisional mark was set on the live_ticks rows and this document
+         never carried it - the two collections are built separately, so the screen that reads match_live saw a live
+         match with no result while the row's own state said `pin_unverified`. The mark travels with the key. */
+      try{ const __msrc=(typeof ms!=='undefined'&&ms)||null;
+        if(__msrc){ for(const __k of Object.keys(rows||{})){ const __p=__msrc[__k];
+          if(__p&&__p.score_provisional===true){ const __t=rows[__k];
+            __t.score_provisional=true; __t.score_provisional_reason=__p.score_provisional_reason||null;
+            __t.score_provisional_since=__p.score_provisional_since||null; } } } }catch(e){}
       const __retMl=__retireUnknown(rows,now,'finished');
-      this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published,dropped_keys:(__retMl.dropped_keys||[]).slice(-20)};
-      if(__retMl.unknown_published) this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published on '+__retMl.unknown_published+' row(s) of match_live'}); }
+      this.st.retiredMl={finished:__retMl.finished,dropped:__retMl.dropped,unknown_published:__retMl.unknown_published,kept:__retMl.kept,unknown_unexplained:__retMl.unknown_unexplained,dropped_keys:(__retMl.dropped_keys||[]).slice(-20)};
+      if(__retMl.unknown_unexplained) this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published with no score_state on '+__retMl.unknown_unexplained+' row(s) of match_live'}); }
     const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
     const stale_ms=lastOk?now-lastOk:null;
     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
@@ -1945,7 +1998,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // performance.now() so the number is real sub-millisecond work, not Date.now() rounding to zero
     const total=Math.round(((typeof performance!=='undefined'?performance.now():Date.now())-t0)*10)/10;
     body=body.replace('"derive_ms":-1','"derive_ms":'+total);
-    return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*','x-derived':'worker-request-time','x-derive-ms':String(total),'x-overlay-touched':String(touched),'x-overlay-added':String(added)}});
+    return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*','x-derived':'worker-request-time','x-derive-ms':String(total),'x-overlay-touched':String(touched),'x-overlay-added':String(added),'x-tick-at':String(this.st.lastTickAt||0)}});
   }
   newsOut(){ const st=this.st, WANT=60, MAXAGE=12*3600e3, now=Date.now(); const pool=(st.news||[]).filter(x=>{ const t=Date.parse(x.post_time_utc||''); return isFinite(t)&&now-t<=MAXAGE; }).sort((a,b)=>(Date.parse(b.post_time_utc||0)||0)-(Date.parse(a.post_time_utc||0)||0)); const out=[], cnt={}, ids=new Set(); const fill=(cap)=>{ for(const it of pool){ if(out.length>=WANT) break; if(ids.has(it.id)) continue; const c=it.channel||''; if((cnt[c]||0)>=cap) continue; cnt[c]=(cnt[c]||0)+1; ids.add(it.id); out.push(it); } }; fill(5); if(out.length<30) fill(8); if(out.length<20) fill(1e9); let ba=st.newsAt||0; if(!ba){ for(const x of (st.news||[])){ const t=Date.parse(x.first_seen_utc||''); if(isFinite(t)&&t>ba) ba=t; } } const built=ba?new Date(ba).toISOString():null; return {schema:1,generated_utc:built||new Date().toISOString(),built_at:built,read_at:new Date().toISOString(),items:out}; }
   /* Owner 2026-12-14 (parent 22:51 Cairo): the crosswalk is one fetched file, memoised 30 minutes in module memory,
@@ -1996,10 +2049,6 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // 4828867 (Saportalo v Red Star) for Trabzonspor v Yablonec and published 0-1 on a match that ended 2-0.
       // The crosswalk the id path already uses is fetched here so a pin can be checked by team id before it is
       // written. It is cached 30 minutes by xwalk(), so this costs a request, not a request per fixture.
-      /* 2026-12-18 (parent 15:59 Cairo): `at` was the pin run's clock, not the fetch's, so every pin run renewed the
-         30-minute cache without fetching: measured xw_gen 13:50:45Z while the file on main had carried 420 pairs since
-         13:36Z, and the worker still held 419. XWAt is the time of the last successful fetch - written by xwalk only
-         after a 200 - so the age is the age of the data, not the age of the last read. */
       const xw=await xwalk(now); if(xw&&Object.keys(xw).length){ st.xw={at:XWAt||now,m:xw}; }
       /* Owner 2026-12-14 (parent 22:48 Cairo): the hand-written MAP365 no longer feeds the pin audit. It is 101 entries
          typed by hand, nothing ever checked them, and a wrong one is how Trabzonspor v Yablonec came to publish
@@ -2439,8 +2488,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     try{ await fn(); }catch(e){ st.err.push({build:BUILD,t:now,ch:'tick',e:name+' '+String(e).slice(0,60)}); }
     return true;
   }
-  async alarm(){
-    await this.load(); await this.loadDet(); const st=this.st; const now=Date.now(); try{ if(!st.running) return; this.bump('alarms'); st.lastTickAt=now;
+  async runTick(__src){
+    await this.load(); await this.loadDet(); const st=this.st; const now=Date.now(); try{ if(!st.running) return; this.bump(__src==='tick'?'ticks':'alarms'); st.lastTickAt=now;
     try{ await this.dispatchDue(now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'dispatch',e:'wrap '+String(e).slice(0,40)}); }
     /* 2026-12-13 (owner 03:49Z): a tracked row kept `status: LIVE` after the source said the match was over. 309 rows
        carried LIVE beside status365 FT, two of them for five days and ten hours, and the live counter read 2 when
@@ -2610,7 +2659,8 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          the cadence the app itself uses for them - and idle keeps the 15 min heartbeat. Nothing about his own match gets
          slower: inside a favourite's window the alarm stays 1 s, which is what poll365's 5 s gap needs. The chosen delay
          and the reason are published as alarm_ms and fav_live so the number is read from the route, not assumed. */
-      const __favLive=(st.fx||[]).some(f=>{ try{ return isFav(f)&&now>=f.ko-PRE&&now<=f.ko+POST; }catch(e){ return false; } });
+      const __favA=__favState(st,now); const __favLive=__favA.favLive;
+      st.favWhy=__favA.why; st.favWhyAt=__favA.at; st.favLive=__favLive;
       const __activeMs=__favLive?TICK:10000;
       const __delay=__idle
         ? Math.min(Date.now()+IDLE_HB,(__koNext?Math.max(Date.now()+5000,__koNext-30*60e3):Date.now()+IDLE_HB))
@@ -2630,6 +2680,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       try{ await this.save(); }catch(e){ this.st.err.push({build:BUILD,t:Date.now(),ch:'tick',e:'save tick_ms '+String(e).slice(0,40)}); }
       await this.s.storage.setAlarm(__delay); }
   }
+
+  /* 2026-12-18 (owner via main, 15:10 Cairo): alarm() is the platform's entry point and stays exactly what it was -
+     the body it used to hold is runTick, so /tick runs the same tick and the alarm stays the safety net for a screen
+     nobody is watching. It is still set on every tick, and it still fires on its own when it does. */
+  async alarm(){ return this.runTick('alarm'); }
 
   // ---- v6: derived files the app already parses (ys_lineups.json, match_alerts.json) ----
   // Built from state the Hub holds and written into the LIVE KV namespace in the same record shape
@@ -3302,9 +3357,9 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // paid for on a quiet afternoon. LiveScore rides in the same cycle as a second source, so both stay staggered.
     /* 2026-12-14 (parent 14:45 Cairo): fav_live went true five hours before the Al Ahly kickoff and the ladder is
        built on it, so the fixture that made it true has to be nameable instead of inferred. */
-    const __favList=(st.fx||[]).filter(f=>isFav(f) && now>=f.ko-PRE && now<=f.ko+POST);
-    const favLive = __favList.length>0;
-    st.favWhy=__favList.map(f=>({key:f.key,ko:new Date(f.ko).toISOString(),home:f.har||f.home||null,away:f.aar||f.away||null,comp:f.comp||null}));
+    const __fav=__favState(st,now);
+    const favLive = __fav.favLive;
+    st.favWhy=__fav.why; st.favWhyAt=__fav.at; st.favLive=favLive;
     // 2026-12-07 (parent 18:00Z): 3 s favourite in play, 10 s any other live match, 10-minute backup tick when
     // nothing is live - polling stops, the alarm does not.
     // v115 (parent 2026-12-08 06:24Z, approved): 1 s for a favourite in play. Measured cost, not guessed:
@@ -3316,10 +3371,6 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // (fast lane opens 19:45Z). Nothing is live at the time of the upload (active false, 175 ticks all FT), so the
     // change ships unmeasured by design and must be read on that match, not before.
     const gapPrev = st.gap;
-    /* 2026-12-18 (parent 15:59 Cairo): the favourite lane goes to 3 s, everything else stays at 10 s. Cost read off
-       the recorded size (248,101 B a fetch): 10 s is 360 fetches/h and 89 MB/h, 3 s is 1,200/h and 298 MB/h, and the
-       window is the favourite's 3 h 15 m rather than the day. 2 s was refused for tonight: 1,800 fetches/h is 5x what
-       the source sees from us, so 3 s is the measurement, and 2 s waits for what 3 s proves. */
     const gap = favLive ? 3000 : (inWin ? 10000 : 600000); st.gap=gap;
     // v115: the overrun detector compared every cycle to a fixed 5200 ms, but the design gap is 10,000 ms for any
     // live match that is not a favourite - so every normal cycle counted as late. Measured before this change:
@@ -3368,35 +3419,20 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     this.deg('365scores',true); if(st.park365&&st.park365.n) st.park365={n:0};
     const lsj=await lsP; this.deg('livescore',!!lsj,lsj?null:'no payload'); const lsm=new Map(); try{ for(const sg of (lsj&&lsj.Stages)||[]) for(const ev of sg.Events||[]){ try{ lsm.set(nk5(ev.T1[0].Nm)+'|'+nk5(ev.T2[0].Nm),[Number(ev.Tr1||0),Number(ev.Tr2||0)]); }catch(_){} } }catch(_){}
     const t1=Date.now(); st.ok['365scores']={at:t1,ms:t1-now}; const s=(st.s365=st.s365||{}); st.s365log=st.s365log||[];
-    /* 2026-12-18 (parent 15:51 Cairo): two counters on the list path, because the stamp arrives once per ~20 s
-       while the list is read every ~10.4 s and nothing said whether mk is empty on the missing cycles or the stamp
-       is skipped after mk resolves. Rolling 60 s window; window_ms says how much of it was observed. */
+    /* 2026-12-18 (parent 15:39 Cairo): the list path read only MAP365, which is filled from the pin's dyn map
+       later in the cycle - so a row whose pin is verified was still skipped here and its read stamp never moved.
+       The reverse of the same map is the fallback, built once per read. */
+    const __dynRev=(()=>{const r={};for(const [k,pe] of Object.entries(st.pinEv||{})){const g=pe&&pe.game;if(g!=null)r[String(g)]=k;}for(const [k,id] of Object.entries(st.dyn||{})) r[String(id)]=k;return r;})();
     { const __W=st.lst; if(!__W||t1-__W.w>=60e3){ st.lst={w:t1,c:0,mk:0,st:0,prev:__W?{calls:__W.c,mk_resolved:__W.mk,stamp_written:__W.st,window_ms:t1-__W.w}:null}; } }
-      /* 2026-12-18 (parent 15:47 Cairo): dyn is written by the name vote, and the vote rejects pairs that are
-         right (measured: 4789396 rejected with sum 0.25, second 0, on a fixture that is ours), so on this lane
-         dyn stayed empty and the fallback searched an empty map. pinEv carries the game id for the rows the pin
-         did resolve - 6 of the 7 live rows - so it is read here too. dyn is applied second so a name-voted
-         mapping still wins over a pin verdict. */
-      const __dynRev=(()=>{const r={};for(const [k,pe] of Object.entries(st.pinEv||{})){const g=pe&&pe.game;if(g!=null)r[String(g)]=k;}for(const [k,id] of Object.entries(st.dyn||{})) r[String(id)]=k;return r;})();
     for(const g of j.games){
       const live=g.statusGroup===3; let h=g.homeCompetitor.score, a=g.awayCompetitor.score; if(h==null||a==null) continue; let lsHit=false;
       // LiveScore forward move: only +1 goal for one side, only for a live mapped match, same home/away order. A later 365 retraction cancels it like any 365-only goal.
       if(live&&MAP365[g.id]&&typeof h==='number'&&typeof a==='number'){ const o=lsm.get(nk5(g.homeCompetitor.name)+'|'+nk5(g.awayCompetitor.name)); if(o&&((o[0]===h+1&&o[1]===a)||(o[1]===a+1&&o[0]===h))){ h=o[0]; a=o[1]; lsHit=true; } }
-      /* 2026-12-18 (parent 15:39 Cairo): the list path read only MAP365, which is filled from the pin's dyn map
-         at applyDyn time - and dyn is written after the list cycle in the tick order, so on a cold pass mk was
-         null for a row the pin had already verified, the whole if(mk) block was skipped, and nothing stamped
-         lastSeenAt. Measured on the served file of build 443: max_read_age_s 30 on all 7 live rows while
-         status365 was written by the same cycle. dyn is read here as the fallback, so a row the pin verified is
-         the row the list stamps. Same cycle, no extra request. */
       const __L=st.lst; if(__L) __L.c++;
       const id=g.id, mk=MAP365[id]||__dynRev[String(id)]||null; const prev=s[id]; if(__L&&mk) __L.mk++; if(mk){ const cm=(st.s365c=st.s365c||{}); const o=cm[id]; if(!o||o.c!==g.competitionId){ cm[id]={c:g.competitionId,n:g.competitionDisplayName||null}; } }
       if(mk){ const f=st.fx.find(x=>x.key===mk); const sx=s365Status(g);
         if(f&&(live||g.statusGroup===4)&&!st.m[mk]){ st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[{source:'365:'+id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+id}],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; }
         const mm=st.m[mk]; if(mm&&sx&&(mm.status365!==sx||mm.status365_text!==(g.statusText||null))&&__statusFlipAllowed(mm,sx,t1)){ mm.status365=sx; mm.status365_text=g.statusText; mm.status365_at=new Date(t1).toISOString(); st.ver++; }
-        /* 2026-12-18 (parent 15:32 Cairo): the list read is a read. apply365 stamps lastSeenAt, but it is only
-           reached when the score changes, so a row read every 11 s carried a 30-40 s read age. Measured on the
-           served live_ticks.json: 7 live rows, all mapped, read_at_utc 30-40 s old while status365/minute were
-           written by the same list cycle. No extra request, no ver bump. */
         if(mm){ mm.lastSeenAt=t1; if(__L) __L.st++; const lv=(sx==='LIVE'||sx==='HT'); const mn=(lv&&typeof g.gameTime==='number')?Math.floor(g.gameTime):null; const mt=lv?(g.gameTimeDisplay||null):null;
           if(mm.minute!==mn||mm.minute_text!==mt){ mm.minute=mn; mm.minute_text=mt; mm.minute_at=new Date(t1).toISOString(); st.ver++; } } }
       if(!prev){ if(live||mk) s[id]={h,a,live,n:g.homeCompetitor.name+' v '+g.awayCompetitor.name}; if(!live&&!mk) delete s[id]; continue; }
@@ -3447,6 +3483,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     if(!r.team||!r.opp){ const _t=String(p.text||''); st.tgnt=st.tgnt||{n:0,goal_word:0,score:0}; st.tgnt.n++; if(/هدف|أهداف|goal/i.test(_t)) st.tgnt.goal_word++; if(/\d\s*[-–]\s*\d/.test(_t)) st.tgnt.score++; return this.park(c,p,'no-team-names'); }
     const fx=act.length?act.map(f=>({key:f.key,home:f.home,away:f.away,f})):[]; 
     const A2=attribute2(r.team,r.opp,fx); const a=A2.match;
+    /* 2026-12-19 (owner via main, 23:30 Cairo): a goal the fuzzy pass attributed is counted on its own and never
+       folded into exact. It matches with one edit of slack, and a wrong attribution puts a goal on the wrong team's
+       screen, so it has to be visible as its own number. */
+    if(!st.goalAttr||st.goalAttr.v!==3) st.goalAttr={v:3,exact:0,lookalike:0,no_match_in_centre:0,name_unmatched:0,out_of_window:0,ambiguous:0,at:null,last:null};
+    if(a){ if(a.via==='containment_fuzzy'){ st.goalAttr.lookalike++; st.goalAttr.at=Date.now();
+        st.goalAttr.last={kind:'attributed_lookalike',source_names:[String(r.team),String(r.opp)],match_key:(a.f&&a.f.key)||null,centre_names:[(a.f&&a.f.home)||null,(a.f&&a.f.away)||null],side:a.side||null,channel:c.handle,post_time_utc:new Date(p.t).toISOString(),at:new Date().toISOString()}; }
+      else { st.goalAttr.exact++; } }
     if(a&&a.via==='containment'){
       (st.glog||(st.glog=[])).push({ch:c.handle,id:p.id,kind:'attribution',via:'containment',
         event_names:[r.team,r.opp],matched:{home:a.f.home,away:a.f.away},match_key:a.f.key,
@@ -3454,8 +3497,36 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       st.ver++;
     }
     if(a&&!isFav(a.f)){ st.tgnf=st.tgnf||{nonfav_applied:0}; st.tgnf.nonfav_applied++; } // 2026-12-12 (parent): favourites-only gate removed; counter measures non-fav goals that now apply
-    if(!a){ (st.err||(st.err=[])).push({build:BUILD,t:Date.now(),ch:c.handle,
-      e:'goal not attributed ('+A2.why+'): "'+String(r.team)+'" v "'+String(r.opp)+'" matched '+A2.cands+' fixture(s) in the centre'});
+    if(!a){
+      /* 2026-12-19: park first, always. A classification that throws must not cost the goal its retry - the
+         ReferenceError of 22:20 threw after counting and before park() and eight goals were lost that way. */
+      try{
+      /* 2026-12-18 (parent 22:05 Cairo, corrected 22:20): two facts were being counted as one failure, and the
+         split has to come from the project's own resolver, not from a second looser matcher. Ask attribute2
+         against the WHOLE centre: if it finds the fixture there, the centre carries it and the failure was the
+         play window, which is not a defect. If it finds nothing anywhere, the centre does not carry the match,
+         which is also not a defect (measured today: 84 of 100 score changes from 365scores have no centre row,
+         most in competitions the centre does not publish). The defect is the remaining case: the resolver had
+         candidates inside the window and matched none of them - the names disagree. Counted in state and never
+         reset per cycle. */
+      const __allFx=((MCB&&Array.isArray(MCB.matches))?MCB.matches:[]).map(x=>({key:x.match_key,home:x.home_ar,away:x.away_ar,f:x}));
+      let __anywhere=null; try{ __anywhere=attribute2(r.team,r.opp,__allFx); }catch(e){ __anywhere={match:null,why:'lookup_failed:'+String(e).slice(0,40),cands:-1}; }
+      const __ga=st.goalAttr;
+      const __look=(A2.cands>0||(__anywhere&&__anywhere.match))?null:__goalLookalike(r.team,r.opp,new Date(p.t).toISOString().slice(0,10));
+      let __kind;
+      if(A2.cands>0){ __kind='name_unmatched'; __ga.name_unmatched++; }
+      else if(__anywhere&&__anywhere.match){ __kind='out_of_window'; __ga.out_of_window++; }
+      else if(__look&&__look.ambiguous){ __kind='ambiguous'; __ga.ambiguous++; }
+      else if(__look){ __kind='name_unmatched'; __ga.name_unmatched++; }
+      else { __kind='no_match_in_centre'; __ga.no_match_in_centre++; }
+      __ga.at=Date.now();
+      __ga.last={kind:__kind,source_names:[String(r.team),String(r.opp)],window_cands:A2.cands,window_why:A2.why,
+        window_names:(typeof fx!=='undefined'&&fx?fx.slice(0,8).map(f=>[f.home,f.away]):null),
+        centre_match:(__anywhere&&__anywhere.match&&__anywhere.match.f)?{key:__anywhere.match.f.key||null,home:__anywhere.match.f.home||null,away:__anywhere.match.f.away||null,via:__anywhere.why||null}:null,
+        centre_cands:(__anywhere&&__anywhere.cands!=null)?__anywhere.cands:null,lookalike:__look||null,
+        channel:c.handle,post_time_utc:new Date(p.t).toISOString(),at:new Date().toISOString()};
+
+      }catch(e){ (st.err||(st.err=[])).push({build:BUILD,t:Date.now(),ch:c.handle,e:'goal_attr classify failed: '+String(e).slice(0,60)}); }
       return this.park(c,p,'not-attributed:'+A2.why); }
     this.apply(c,p,t1,r,a);
   }
@@ -3638,7 +3709,14 @@ export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_
   // 2026-12-09 (parent 02:55Z): TEMPORARY proof route for the self-heal guard. Locked by env.PUBLISH_KEY in
   // the x-heal-key header; without it this answers exactly like any unknown path. Removed in the next deploy.
   if(url.pathname==='/selfheal'){ if(req.headers.get('x-heal-key')!==env.PUBLISH_KEY) return new Response(JSON.stringify({ok:false,error:'not_found',service:'madrid-live',path:'/selfheal'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store'}}); const __fo=url.searchParams.get('force')==='1'?'?force=1':''; const __r=await env.HUB.get(env.HUB.idFromName('hub13')).fetch('https://do/selfheal'+__fo); const __b=await __r.text(); return new Response(__b,{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}}); }
-  if(url.pathname==='/v1/ua'){ let __du={since:null,n:0,ua:{},paths:{},error:'do_unavailable'}; try{ const __ur=await env.HUB.get(env.HUB.idFromName('hub13')).fetch('https://do/uac'); __du=await __ur.json(); }catch(e){} return new Response(JSON.stringify({scope:'durable_object',caveat:'counts only requests forwarded to the DO; anything answered from the worker cache never reaches it',do:__du,isolate:{since:__UAC.since,n:__UAC.n,ua:__UAC.ua,paths:__UAC.p,ips:__UAC.ips}}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}}); } if (!__rlOk(_rip)) return new Response(JSON.stringify({ ok: false, error: "rate_limited", limit: 300, window: "60s" }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "60", "access-control-allow-origin": "*" } }); const _lr=await liveRoutes(req,env,url); if(_lr) return _lr; const hn=url.searchParams.get('h')||'hub13'; const id=env.HUB.idFromName(hn);
+  if(url.pathname==='/v1/ua'){ let __du={since:null,n:0,ua:{},paths:{},error:'do_unavailable'}; try{ const __ur=await env.HUB.get(env.HUB.idFromName('hub13')).fetch('https://do/uac'); __du=await __ur.json(); }catch(e){} return new Response(JSON.stringify({scope:'durable_object',caveat:'counts only requests forwarded to the DO; anything answered from the worker cache never reaches it',do:__du,isolate:{since:__UAC.since,n:__UAC.n,ua:__UAC.ua,paths:__UAC.p,ips:__UAC.ips}}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}}); } if (!__rlOk(_rip)) return new Response(JSON.stringify({ ok: false, error: "rate_limited", limit: 300, window: "60s" }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "60", "access-control-allow-origin": "*" } }); /* 2026-12-18 (owner via main, 15:10 Cairo): the app's own poll is the clock. The age of the DO's last tick rides
+  a header (x-tick-at) on the two documents the screen reads - /live_ticks.json and match_live.json (derived_ml) - so
+  reading it costs no extra request when the tick is fresh. Older than 3 s: start a tick in ctx.waitUntil, AFTER the
+  answer is on its way, because a tick is 0.7 s on average and 3.9 s at worst and a poll that waited for it would
+  make the screen slower, not faster. The alarm is untouched and still the net for a screen nobody is watching. */
+  const __tickIfStale=(r)=>{ try{ const __v=(r&&r.headers)?r.headers.get('x-tick-at'):null; const __a=__v?Number(__v):0; if(__a>0&&(Date.now()-__a)>3000){ const __tid=env.HUB.idFromName(url.searchParams.get('h')||'hub13'); ctx.waitUntil(env.HUB.get(__tid).fetch('https://do/tick').then(function(x){return x.text();}).catch(function(){})); } }catch(e){} return r; };
+  const _lr=__tickIfStale(await liveRoutes(req,env,url)); if(_lr) return _lr;
+  if(url.pathname==='/tick') return new Response(JSON.stringify({ok:false,error:'not_found',service:'madrid-live',path:'/tick'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store'}}); const hn=url.searchParams.get('h')||'hub13'; const id=env.HUB.idFromName(hn);
   if(!__healT||Date.now()-__healT>60000){ __healT=Date.now(); try{ ctx.waitUntil(env.HUB.get(id).fetch('https://do/selfheal').then(function(r){return r.text();}).catch(function(){})); }catch(e){} }
     /* Owner 2026-12-14 (parent 15:55 Cairo): live_digest.json is out of the cacheable set. Measured on the route:
      three requests 2 s apart returned one generated_utc, and cache-busted requests returned a new one every
@@ -3646,11 +3724,12 @@ export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_
      every 8 s while everything upstream thought it was 1.5 s. live_ticks.json stays: the app reads it on a
      300 s floor, so 8 s at the edge costs it nothing. */
   const cacheable=req.method==='GET'&&url.pathname==='/live_ticks.json';
-  if(!cacheable) return env.HUB.get(id).fetch(req);
+  if(!cacheable) return __tickIfStale(await env.HUB.get(id).fetch(req));
   const cache=caches.default; const ck=new Request(url.toString(),{method:'GET'});
   let r=await cache.match(ck);
   if(!r){ const o=await env.HUB.get(id).fetch(req); if(o.status!==200) return o; const body=await o.text(); const h=new Headers(o.headers); h.set('cache-control','public, max-age=8'); h.set('x-live-data','live, max 8s old at edge');
     r=new Response(body,{status:200,headers:h}); ctx.waitUntil(cache.put(ck,r.clone())); }
+  __tickIfStale(r);
   const et=r.headers.get('etag'); if(et&&req.headers.get('if-none-match')===et) return new Response(null,{status:304,headers:r.headers});
   return r; } };
 
@@ -3701,7 +3780,7 @@ function __dropLateDelayed(rows,now){
 }
 
 function __retireUnknown(rows,now,doneWord){
-  let finished=0,dropped=0;
+  let finished=0,dropped=0,kept=0;
   const keys=Array.isArray(rows)?null:Object.keys(rows||{});
   const list=Array.isArray(rows)?rows:(keys||[]).map(k=>rows[k]);
   const dropIdx=[];
@@ -3711,14 +3790,34 @@ function __retireUnknown(rows,now,doneWord){
     if(typeof r.home_goals==='number'&&typeof r.away_goals==='number'){
       r.stale_status_was=(r.status||r.match_status); r.status=doneWord; if('match_status' in r) r.match_status=doneWord;
       r.score_stale=true; r.status_source='out_of_live_with_score'; finished++;
-    } else { dropIdx.push(i); dropped++; } }
+    } else {
+      /* 2026-12-18 (parent 21:10 Cairo): a row with no readable score is not a row to delete in the same cycle -
+         it is a row that says so. Measured on live_history/2026-12-17.jsonl: 8 keys ended that day as unknown and
+         left no trace at all. It stays now, and it carries a word the screen already understands: past
+         kickoff+130 minutes the match is over, so the row goes out as the done word with score_unreadable, and the
+         app draws the full-time label with no score instead of calling a played match "not started". Inside the 130
+         minutes it stays UNKNOWN - a live match with no known score is the smaller problem, and the live path
+         refreshes it anyway. Removed once seven days have passed since its kickoff. Both call sites (live_ticks and
+         match_live) come through here, so the two documents cannot disagree about which rows are kept. */
+      const __rk=keys?keys[i]:((r.match_key||r.key)||null);
+      const __ko0=Date.parse(r.kickoff_utc||r.kickoff||'');
+      const __ka=isFinite(__ko0)?Math.max(0,(now-__ko0)/60000):mlKickAgeMin(__rk,now);
+      if(__ka!=null&&__ka>7*24*60){ dropIdx.push(i); dropped++; }
+      else {
+        r.score_state='score_unreadable'; r.score_unreadable_since=(r.score_unreadable_since||now); kept++;
+        if(__ka!=null&&__ka>=130){
+          r.stale_status_was=(r.status||r.match_status); r.status=doneWord; if('match_status' in r) r.match_status=doneWord;
+          r.score_unreadable=true; r.score_stale=true; r.status_source='out_of_live_no_score'; finished++;
+        }
+      }
+    } }
   /* Owner 2026-12-18 (parent 14:37 Cairo): «الرقم لوحده بيسأل سؤال ومش بيجاوب عليه» - 8 rows left match_live and
      nothing said which. The keys go with the count, capped by the caller so the state cannot grow with them. */
   const __droppedKeys=dropIdx.map(i=>keys?keys[i]:(list[i]&&(list[i].match_key||list[i].key))||null).filter(Boolean);
   if(keys){ for(const i of dropIdx) delete rows[keys[i]]; }
   else { for(const i of dropIdx.slice().reverse()) rows.splice(i,1); }
   const after=Array.isArray(rows)?rows:(Object.keys(rows||{}).map(k=>rows[k]));
-  return {finished,dropped,dropped_keys:__droppedKeys,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length};
+  return {finished,dropped,kept,dropped_keys:__droppedKeys,unknown_unexplained:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN'&&!(r&&r.score_state)).length,unknown_published:after.filter(r=>String((r&&(r.status||r.match_status))||'').toUpperCase()==='UNKNOWN').length};
 }
 /* 2026-12-14 (parent 04:14 Cairo, a rule for every field that describes "old"): "read and old" and "never read" are
    two different problems with two different answers, and a field that says `stale` about a row nobody has read is
@@ -3907,6 +4006,49 @@ function __centreKeys(){
     for(const k of (Array.isArray(r.legacy_keys)?r.legacy_keys:[])) if(k) __CK_SET.add(k);
   }
   return __CK_SET;
+}
+/* 2026-12-18 (parent 22:20 Cairo): the token-overlap helper written for this at 22:15 was retired the same night.
+   Tested against the live centre it called "ريال مدريد v برشلونة" a match for "برشلونة v أتلتيكو مدريد" (one shared
+   word: مدريد) and "مانشستر يونايتد v ليفربول" for "ليفربول v ليدز يونايتد" (one shared word: يونايتد). A counter
+   built on that would have produced exactly the misleading number this task exists to prevent, so the split now
+   comes from the project's own resolver (attribute2) asked against the whole centre instead. */
+/* 2026-12-18 (parent 23:35 Cairo): the first eight goals the new counter classified came back all
+   no_match_in_centre, including the one case known to be a name defect - the centre carries "الترجي v بترو اتليتكو"
+   and the source wrote "الترجي الرياضي التونسي v بترو اتلتيكو لواندا". Asking the resolver about the centre cannot
+   tell those apart, because the resolver is the thing that fails in both. This is the looser question, asked only
+   after the resolver has failed: is there a centre row for the same day where BOTH sides share a distinctive word?
+   Distinctive means three letters or more after normalising, minus a short list of words that two different clubs
+   share (مدريد، يونايتد، الرياضي...), and words count as equal when one is a prefix of the other or they differ by
+   one letter. Checked against the live centre on 18 Dec it finds الترجي v بترو اتليتكو and returns null for
+   "ريال مدريد v برشلونة" against "برشلونة v أتلتيكو مدريد" and for "مانشستر يونايتد v ليفربول" against
+   "ليفربول v ليدز يونايتد" - the two false positives the retired helper produced. */
+function __goalLookalike(home,away,day){
+  const rows=(MCB&&Array.isArray(MCB.matches))?MCB.matches:[];
+  const GEN=new Set(['مدريد','يونايتد','الرياضي','الرياضيه','الاتحاد','النادي','كلوب','سيتي','الاول','الثاني']);
+  const nk=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f]/g,'').replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064A').replace(/[^\u0621-\u064A\s]/g,' ').replace(/\s+/g,' ').trim();
+  const lev=(a,b)=>{ if(a===b) return 0; const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+    let prev=Array.from({length:n+1},(_,j)=>j), cur=new Array(n+1);
+    for(let i=1;i<=m;i++){ cur[0]=i; for(let j=1;j<=n;j++){ const c=a[i-1]===b[j-1]?0:1; cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+c); } const tt=prev; prev=cur; cur=tt; }
+    return prev[n]; };
+  const tokEq=(x,y)=>{ if(x===y) return true; const mn=Math.min(x.length,y.length), mx=Math.max(x.length,y.length);
+    if(mn<3) return false; if(x.startsWith(y)||y.startsWith(x)) return true; return (mx>=5&&lev(x,y)<=1); };
+  const hits=(a,b)=>{ const A2=nk(a).split(' ').filter(x=>x.length>2&&!GEN.has(x)), B2=nk(b).split(' ').filter(x=>x.length>2&&!GEN.has(x));
+    let h=0; for(const x of A2) for(const y of B2) if(tokEq(x,y)){ h++; break; } return h; };
+  const d0=Date.parse(String(day||'')+'T00:00:00Z');
+  const cands=[];
+  for(const r of rows){ const rh=r.home_ar||'', ra=r.away_ar||''; if(!rh||!ra) continue;
+    const k=String(r.match_key||''); const dk=Date.parse(k.slice(0,10)+'T00:00:00Z');
+    const dist=(isFinite(d0)&&isFinite(dk))?Math.abs(dk-d0)/86400e3:0;
+    if(dist>1) continue;
+    const sc=Math.max(hits(home,rh)+hits(away,ra), hits(home,ra)+hits(away,rh));
+    const score=sc*10-dist;
+    if(sc>=2) cands.push({home:rh,away:ra,match_key:r.match_key||null,hits:sc,day_distance:dist,score});
+  }
+  /* 2026-12-19 (owner via main): more than one row for the same day sharing a distinctive word is not a match to
+     pick from - the most similar one is a guess, and a guess here puts a goal on the wrong team's screen. */
+  if(!cands.length) return null;
+  if(cands.length>1){ cands.sort((x,y)=>y.score-x.score); return {ambiguous:true,candidates:cands.slice(0,4)}; }
+  return cands[0];
 }
 function __liveCentreReason(k,keys){
   if(!keys.size) return 'centre_unavailable';
@@ -5064,9 +5206,8 @@ function __lvLineupKey(n) {
   return n.replace(/^lineups\/(\d{4})-(\d{2})-(\d{2})_/, "lineups/$1_$2_$3_");
 }
 Hub.__lvLineupKey = __lvLineupKey;
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="detail.js"; filename="detail.js"
-Content-Type: application/javascript+module
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
+Content-Disposition: form-data; name="detail.js"
 
 // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
 // No network, no state. worker.js owns scheduling and storage.
@@ -5169,9 +5310,8 @@ export function resolveGoals(evs, rows) {
 export function compactRows(scorers) {
   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
 }
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="goals_merge.js"; filename="goals_merge.js"
-Content-Type: application/javascript+module
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
+Content-Disposition: form-data; name="goals_merge.js"
 
 // goals_merge.js - one goal list assembled from every source that names a goal.
 //
@@ -5635,9 +5775,8 @@ export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now()
   return out;
 }
 
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="livescore.js"; filename="livescore.js"
-Content-Type: application/javascript+module
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
+Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
 // Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
@@ -5758,9 +5897,8 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="parse.js"; filename="parse.js"
-Content-Type: application/javascript+module
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
+Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
   s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
@@ -5810,6 +5948,9 @@ export function key(s){
   return s.trim();
 }
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+/* 2026-12-19 (owner via main): one transposition counts as one edit, which is what a centre spelling of a name
+   needs - "اتليتكو" against "اتلتيكو" is the same word typed in a different order. */
+function dl(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const d=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}return d[m][n];}
 export function sim(a,b){
   if(!a||!b) return 0; if(a===b) return 1;
   const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
@@ -5843,6 +5984,26 @@ export function attribute2(team, opp, fx, thr=0.85) {
     return { match: { s: 0, f: hits[0].f, side: hits[0].side, via: 'containment' }, why: 'containment',
              names: [team, opp], cands: 1 };
   }
+  /* 2026-12-19 (owner via main, 23:30 Cairo): the containment pass needs every word of the shorter name to appear
+     verbatim in the longer one, so a centre spelling one letter away loses the whole fixture - "بترو اتليتكو"
+     against "بترو اتلتيكو لواندا" matched nothing and the goal was dropped. This pass compares words with one edit
+     of slack (or a prefix), still requires every word of the shorter side to find a partner, and still refuses to
+     answer when more than one fixture qualifies. A goal attributed this way is counted apart from one the original
+     passes attributed: it is the kind of match that can be wrong, so it has to be visible on its own. */
+  const near = (x, y) => { if (x === y) return true; const mn = Math.min(x.length, y.length), mx = Math.max(x.length, y.length);
+    if (mn < 3) return false; if (x.startsWith(y) || y.startsWith(x)) return true; return mx >= 5 && dl(x, y) <= 1; };
+  const coversNear = (a, b) => { const A = tok(a), B = tok(b); if (!A.length || !B.length) return false;
+    const [sh, lo] = A.length <= B.length ? [A, B] : [B, A];
+    return sh.every(t => lo.some(u => near(t, u))); };
+  const hits2 = [];
+  for (const f of fx) { const s1 = coversNear(team, f.home) && coversNear(opp, f.away);
+    const s2 = coversNear(team, f.away) && coversNear(opp, f.home);
+    if (s1 || s2) hits2.push({ f: f, side: s1 ? 'home' : 'away' }); }
+  if (hits2.length === 1) {
+    return { match: { s: 0, f: hits2[0].f, side: hits2[0].side, via: 'containment_fuzzy' }, why: 'containment_fuzzy',
+             names: [team, opp], cands: 1 };
+  }
+  if (hits2.length > 1) return { match: null, why: 'ambiguous_fuzzy', names: [team, opp], cands: hits2.length };
   return { match: null, why: hits.length ? 'ambiguous' : 'no-candidate', names: [team, opp], cands: hits.length };
 }
 
@@ -5870,9 +6031,8 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190
-Content-Disposition: form-data; name="rss.js"; filename="rss.js"
-Content-Type: application/javascript+module
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
+Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
 // Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
@@ -5942,4 +6102,8 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---a76cab6a8ddb53e3888d7baeb991025efaf9de4043456d61050964a35190--
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
+Content-Disposition: form-data; name="sources.js"
+
+export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}]};
+--a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25--

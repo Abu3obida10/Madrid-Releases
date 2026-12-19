@@ -293,11 +293,19 @@ def main():
         bt_read=None
     byid={c['channel_id']:c for c in reg['channels']}
     idx_ar={}; idx_lat={}
+    # 2026-12-19 (parent 05:33 EET): `lat_base` drops every Arabic letter, so an Arabic-only name folds to the EMPTY
+    # key - and `setdefault('')` kept whichever row reached it first. Measured on this centre: `idx_lat['']` was
+    # `abudhabisports`, so «الكويت الرياضية 1» - a name no Arabic index carried - resolved to Abu Dhabi Sports 1,
+    # was handed Abu Dhabi's transponders, and then disappeared inside the dedupe because the row already carried
+    # that id. A source named a channel and the lane published a different one. An empty key is not a key.
     for c in reg['channels']:
         for nm in [c.get('channel_ar')]+(c.get('aliases_ar') or []):
             if nm:
-                idx_ar.setdefault(norm_ar(nm),c); idx_lat.setdefault(lat_base(nm),c)
-        idx_lat.setdefault(lat_base(c['channel_id']),c)
+                _a=norm_ar(nm); _l=lat_base(nm)
+                if _a: idx_ar.setdefault(_a,c)
+                if _l: idx_lat.setdefault(_l,c)
+        _lid=lat_base(c['channel_id'])
+        if _lid: idx_lat.setdefault(_lid,c)
     # 2026-12-19 (parent 04:33 EET): the fold that crosses the two scripts already existed in this file
     # (`channel_key`), but `resolve()` never called it - so «Thmanyah 3 HD» from live-feed and «ثمانية 3» in the
     # registry were two different channels, and the القادسية × الأهلي row looked like it rested on a single witness
@@ -356,6 +364,21 @@ def main():
         if hit is not None: return hit
         _ids=key_ids(name)
         if len(_ids)==1: return byid.get(next(iter(_ids)))
+        # 2026-12-19 (parent 05:33 EET): «الكويت الرياضية 1» on one source and «الكويت الرياضية» on the other. The
+        # registry decides this, not a rule about digits: a trailing number is an IDENTITY when the registry carries
+        # the numbered channel (`beIN Sports 1` -> `beinsports1`), and it is a feed number when the registry carries
+        # no such row and the base name resolves to one channel. Nothing is stripped from the displayed name - the
+        # entry takes the registry's name like every other resolved channel.
+        _m2=re.match(r'^(.*?)\s+(\d{1,2})$', str(name).strip())
+        if _m2:
+            _base, _num = _m2.group(1), _m2.group(2)
+            _bids=key_ids(_base)
+            if not _bids:
+                _bhit=idx_ar.get(norm_ar(_base)) or idx_lat.get(lat_base(_base))
+                _bids={_bhit['channel_id']} if _bhit else set()
+            _bkey=channel_key(_base)
+            if len(_bids)==1 and _bkey and (_bkey+_num) not in idx_key:
+                return byid.get(next(iter(_bids)))
         return None
     def kind_of(name,c):
         if name in PLATFORMS: return 'platform_not_satellite'

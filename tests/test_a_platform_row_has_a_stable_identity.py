@@ -46,6 +46,21 @@ class APlatformRowHasAStableIdentity(unittest.TestCase):
         self.assertEqual(unidentified, [])
         self.assertEqual(kept, {('2026-12-19|14:00|ys:1|ys:2', 'platform:starzplay'): 'Starz Play'})
 
+    def test_a_placeholder_platform_mints_no_identity(self):
+        """`unknown` is what a source writes when it does not know the platform: it is not one, and it mints nothing.
+
+        Run #490 published five rows carrying `channel_id: platform:unknown` / `platform:bein`, and
+        tests.test_channel_id_registry went red on both - a channel id must be a registry key or null.
+        """
+        self.assertEqual(C.platform_identity('unknown'), '')
+        self.assertEqual(C.platform_identity('none'), '')
+        self.assertEqual(C.channel_identity('TV 3', None, 'unknown'), '')
+
+    def test_a_satellite_channel_with_a_platform_tag_keeps_no_minted_id(self):
+        """«بي إن سبورت HD» carries `platform=beIN` and is a satellite channel: the platform is a tag, not its id."""
+        self.assertFalse(C.looks_like_a_platform_name('بي إن سبورت HD'))
+        self.assertEqual(C.platform_identity('beIN'), 'platform:bein')
+
     def test_the_refusal_line_still_fires_for_an_unidentified_entry(self):
         line = C.platform_refusal(1, 0, 0, unidentified=[('k', 'منصة جديدة', '')])
         self.assertIn('carry a platform and no identity', line)

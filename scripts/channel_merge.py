@@ -2092,6 +2092,9 @@ PLATFORM_IDENTITY_SLUGS = {
 # A row whose own name says it is a platform must carry the platform string that gives it an identity. Without one
 # there is nothing stable to count it by, so it is refused rather than silently dropped (owner 2026-12-19 10:45).
 PLATFORM_NAME_MARKERS = ('تطبيق', 'منصة')
+# `unknown` is a placeholder the sources write when they do not know the platform. It is not a platform, so it mints
+# no identity: `platform:unknown` reached `channel_id` on four rows and turned two registry tests red (2026-12-19).
+PLATFORM_PLACEHOLDERS = {'unknown', 'none', 'null', 'n/a', '-', '?'}
 
 
 def looks_like_a_platform_name(name):
@@ -2110,7 +2113,7 @@ def platform_identity(platform):
     registry's own string and does not move when a source changes how it spells the Arabic name.
     """
     s = str(platform or '').strip().lower()
-    if not s:
+    if not s or s in PLATFORM_PLACEHOLDERS:
         return ''
     if s in PLATFORM_IDENTITY_SLUGS:
         return 'platform:%s' % PLATFORM_IDENTITY_SLUGS[s]
@@ -2961,8 +2964,11 @@ def main():
             # 2026-12-19 (parent 10:45 EET): a platform row is a row and it carries its own identity, so the guard
             # that requires one keeps its absolute rule instead of being given an exemption for platforms.
             for _b in merged:
-                if _b.get('platform') and not _b.get('channel_id'):
-                    _b['channel_id'] = platform_identity(_b['platform'])
+                # only a row whose own name says it is a platform gets a minted identity. A satellite channel that
+                # carries a platform tag (`platform=bein` on «بي إن سبورت HD») keeps its registry id or nothing.
+                if (_b.get('platform') and not _b.get('channel_id')
+                        and looks_like_a_platform_name(_b.get('channel'))):
+                    _b['channel_id'] = platform_identity(_b['platform']) or None
             r['broadcasts'] = merged
         elif r.get('broadcasts'):
             # No lane named anything for this row. An absent record is not evidence that the channel is gone, so

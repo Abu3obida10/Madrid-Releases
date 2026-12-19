@@ -20,6 +20,13 @@
   "rc": 1,
   "verdict_message": "FAIL     check_centre_channels_are_in_the_channel_file: 6 row(s): a channel is published on a row the channel file says has none"
  },
+ "scripts/check_count_is_read.py": {
+  "cause": "build_center_slim.check_the_written_file returns a count and nothing stops on it",
+  "measured": true,
+  "owner": "agent-01M9XSAZ223GNJR6CCFPE6P5GC (centre lane)",
+  "rc": 1,
+  "verdict_message": "::error:: check_count_is_read: build_center_slim.check_the_written_file returns a count and nothing stops on it"
+ },
  "scripts/check_every_written_file_has_a_reader.py --ratchet": {
   "cause": "health/content_guard_allowed.json and health/channels_platform_lost.json are published and nothing reads them, and neither is in the recorded baseline",
   "measured": true,
@@ -55,12 +62,12 @@
   "rc": 1,
   "verdict_message": "::error::row provenance: match_channels.json: 9 row(s) fail identity with no line in the baseline; match_center.json: 93 row(s) fail record_value with no line in the baseline; match_center.json: the b"
  },
- "scripts/check_update_manifest.py": {
-  "cause": "the apk branch carries no build, so the manifest has nothing to compare against",
+ "scripts/guard_a_failed_run_is_recorded.py": {
+  "cause": "2 failed run(s) had no record",
   "measured": true,
-  "owner": "release lane",
+  "owner": "agent-01M94AT8DYNVR8VJ006H81AKCG (publisher lane)",
   "rc": 1,
-  "verdict_message": "GONE     check_update_manifest: apk_branch_carries_a_build is recorded in /tmp/wt_pub/scripts/check_update_manifest.baseline but this run did not count it"
+  "verdict_message": "::error::2 failed run(s) had no record; written now into health/last_build_failure.txt"
  },
  "scripts/guard_duplicate_name.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet": {
   "cause": "two team names gained a repeat that the baseline does not record",
@@ -68,6 +75,20 @@
   "owner": "names lane",
   "rc": 1,
   "verdict_message": "GREW     duplicate-name guard: 2 name(s) gained a repeat and are not in the baseline:"
+ },
+ "scripts/guard_no_marker_for_a_rule_that_is_gone.py match_center.json match_stats.json": {
+  "cause": "match_stats.json carries 7 marker(s) while publish_guard.BANNED_HOSTS is empty - a marker that describes a cancelled decision is a marker that lies",
+  "measured": true,
+  "owner": "agent-01M94AT8DYNVR8VJ006H81AKCG (publisher lane)",
+  "rc": 1,
+  "verdict_message": "::error::marker guard: match_stats.json carries 7 marker(s) while publish_guard.BANNED_HOSTS is empty"
+ },
+ "scripts/guard_no_marker_for_a_rule_that_is_gone.py match_details/*.json": {
+  "cause": "match_details/*.json could not be read (FileNotFoundError) - a file that cannot be checked is not a pass",
+  "measured": true,
+  "owner": "agent-01M94AT8DYNVR8VJ006H81AKCG (publisher lane)",
+  "rc": 1,
+  "verdict_message": "::error::marker guard: match_details/*.json could not be read (FileNotFoundError(2, 'No such file or directory'))"
  },
  "scripts/guards_gated_behind_a_flag.py": {
   "cause": "five guards sit behind a flag that is off or dead",
@@ -83,12 +104,12 @@
   "rc": 1,
   "verdict_message": "GREW     lineup_coords_guard: coords_axis 668, recorded 515 in /tmp/wt_pub/scripts/lineup_coords_guard.baseline"
  },
- "scripts/orphan_details_guard.py": {
-  "cause": "one served row is a duplicate of another and the baseline records zero",
+ "scripts/served_readers_guard.py": {
+  "cause": "UNRECORDED 58 served file(s) have no reader record yet; the table grows as each is read",
   "measured": true,
-  "owner": "details lane",
+  "owner": "agent-01M9MYZD0C5RPCFXV4M59TP58M (screens lane)",
   "rc": 1,
-  "verdict_message": "GREW     orphan_details_guard: duplicate_of_served 1, recorded 0 in /tmp/wt_pub/scripts/orphan_details_guard.baseline"
+  "verdict_message": "UNRECORDED 58 served file(s) have no reader record yet; the table grows as each is read"
  },
  "scripts/workflow_lane_guard.py": {
   "cause": "it cannot be measured here: it asks the API for run history and this lane had no token when the line was written",

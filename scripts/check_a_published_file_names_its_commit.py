@@ -12,6 +12,13 @@ on_a_remote_branch.
 
 A file with no `built_from_sha_state` at all is not judged here (that is the separate question of a file that predates
 the field); a file that carries `unpublished_local` is refused by name.
+
+Owner 2026-12-19 (parent 22:27 EET): the rule was "a published file must carry built_from_sha", and it closed three
+lanes over five files whose writers have not been taught to write it yet - match_center.slim.json, match_goals.json,
+sources.json, channel_merge_log.json, match_h2h.json - while the centre served 82 minutes stale. The guard protects
+against a WRONG commit, not against a missing one, so a missing field is now counted and printed and the run passes;
+a field that is present and names `unpublished_local` still refuses. When every writer carries the field, the missing
+branch becomes a refusal again in a commit of its own.
 """
 import argparse
 import json
@@ -83,13 +90,15 @@ def main(argv=None):
         if state == BAD:
             bad.append(name)
     if nameless:
-        print('::error::published provenance: %d published file(s) at HEAD name no commit that built them (no '
-              'built_from_sha), so a served copy of one cannot be told from the code that wrote it: %s'
+        # Counted, not refused (2026-12-19 22:27 EET): the writers that do not carry the field yet are listed by name
+        # so the count can be watched down to zero, and the run passes on the files that do carry it.
+        print('published provenance: %d published file(s) at HEAD name no commit that built them (no '
+              'built_from_sha) - counted, not refused: %s'
               % (len(nameless), ', '.join(sorted(nameless))))
     if bad:
         print('::error::published provenance: %d file(s) at HEAD carry built_from_sha_state %r, so nothing ties them to '
               'a commit: %s' % (len(bad), BAD, ', '.join(sorted(bad))))
-    if bad or nameless:
+    if bad:
         return 1
     print('published provenance: %d file(s) carry a built_from_sha and a state, none of them %r' % (judged, BAD))
     return 0

@@ -1,0 +1,154 @@
+name: player-frame
+
+# فريم من سطح المشغل نفسه — الحاجة الوحيدة اللي مفيش صورة ليها.
+#
+# `SurfaceView` مش بيترسم في Robolectric، فكل الفريمات اللي البيلد طلّعها كانت الشاشات
+# حوالين المشغل. الشغل هنا على محاكي حقيقي (نفس نمط `screens.yml`): بياخد أحدث APK منشور
+# من فرع `apk`، بيركّبه، بيفتح `TvPlayerActivity` على بث اختبار عام، بيستنى الصورة،
+# بياخد سكرين 1920x1080 بـ`adb exec-out screencap`، وبيحسب نسبة اللي مضيان في وسط الشاشة.
+#
+# بيطبع سطر واحد في كل تشغيل:
+#   PLAYER-FRAME lit=0.4123 size=1920x1080 path=out/player-frame.png
+# والفشل ليه سبب مكتوب: `stream_unreachable` أو `activity_not_started` أو `black_surface`.
+#
+# مفيش أي حساب أو اشتراك بتاع صاحب الجهاز هنا: البث بث اختبار عام.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/player-frame.yml'
+      - 'scripts/player_frame_lit.py'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: player-frame
+  cancel-in-progress: true
+
+jobs:
+  frame:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      PACKAGE: com.uobidah.madridlauncher
+      PLAYER_ACTIVITY: com.uobidah.madridlauncher.iptv2.TvPlayerActivity
+      # بث اختبار عام (Mux). مش حساب حد، ومفيش فيه أي كريدنشال.
+      STREAM_URL: https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The stream answers
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -r 0-1 --max-time 20 "$STREAM_URL" || echo 000)
+          echo "stream http: $code"
+          if [ "$code" != "200" ] && [ "$code" != "206" ]; then
+            echo "PLAYER-FRAME lit=n/a reason=stream_unreachable url=$STREAM_URL http=$code"
+            exit 1
+          fi
+
+      - name: Prepare a screenshot build of the newest published APK
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
+          mkdir -p work out
+          git fetch -q --filter=blob:none --depth 1 origin apk
+          name=$(git ls-tree -r --name-only FETCH_HEAD | grep -E '^arda-v[0-9.]+-[0-9]+-[0-9a-f]+\.apk$' | sort -V | tail -1)
+          echo "published apk: $name"
+          curl -sSfL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/apk/$name" -o work/original.apk
+          echo "source_apk=$name" >> "$GITHUB_ENV"
+          echo "source_sha256=$(sha256sum work/original.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+          bt=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          cp work/original.apk work/stripped.apk
+          zip -q -d work/stripped.apk "lib/*" "META-INF/*"
+          "$bt/zipalign" -f -p 4 work/stripped.apk work/aligned.apk
+          keytool -genkeypair -keystore work/shot.jks -storepass shotpass -keypass shotpass \
+            -alias shot -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=emulator-screenshot'
+          "$bt/apksigner" sign --ks work/shot.jks --ks-pass pass:shotpass --key-pass pass:shotpass \
+            --out work/screenshot.apk work/aligned.apk
+          echo "SHOT_APK=$PWD/work/screenshot.apk" >> "$GITHUB_ENV"
+
+      - name: Boot the emulator, open the player, photograph its surface
+        id: shot
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          cores: 2
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -uo pipefail
+            mkdir -p out
+            adb shell wm size 1920x1080
+            adb shell wm density 160
+            adb install -r "$SHOT_APK"
+            adb logcat -c
+            start=$(adb shell am start -W -n "$PACKAGE/$PLAYER_ACTIVITY" \
+              --es com.uobidah.madridlauncher.iptv2.URL "$STREAM_URL" \
+              --es com.uobidah.madridlauncher.iptv2.NAME "Player frame" \
+              --ez com.uobidah.madridlauncher.iptv2.LIVE true 2>&1 || true)
+            echo "$start" | tee out/am-start.txt
+            if echo "$start" | grep -qi 'Error\|Permission Denial'; then
+              echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(echo "$start" | tr '\n' ' ' | cut -c1-200)"
+              adb shell dumpsys window | head -40 > out/window.txt || true
+              exit 1
+            fi
+            sleep 25
+            adb exec-out screencap -p > out/player-frame.png
+            adb shell dumpsys media.player > out/media-player.txt 2>/dev/null || true
+            adb logcat -d > out/player.logcat.txt || true
+            python3 scripts/player_frame_lit.py out/player-frame.png | tee out/lit.txt
+
+      - name: Publish the frame and the reason
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          repo="$RUNNER_TEMP/frame"
+          rm -rf "$repo"
+          if ! git clone -q --depth 1 -b player-frame "$url" "$repo" 2>/dev/null; then
+            mkdir -p "$repo"
+            git -C "$repo" init -q -b player-frame
+            git -C "$repo" remote add origin "$url"
+          fi
+          git -C "$repo" config user.name "arda-player-bot"
+          git -C "$repo" config user.email "arda-player-bot@users.noreply.github.com"
+          stamp=$(date -u +%Y%m%dT%H%MZ)
+          short=$(git rev-parse --short=7 HEAD)
+          dest="$repo/${stamp}-${short}"
+          mkdir -p "$dest"
+          cp out/player-frame.png "$dest"/ 2>/dev/null || true
+          cp out/lit.txt out/am-start.txt out/player.logcat.txt out/media-player.txt "$dest"/ 2>/dev/null || true
+          {
+            echo "run: ${GITHUB_RUN_ID}"
+            echo "source: THE EMULATOR, NOT THE OWNER'S TELEVISION"
+            echo "apk published: ${source_apk:-unknown}"
+            echo "apk sha256: ${source_sha256:-unknown}"
+            echo "stream: ${STREAM_URL}"
+            echo "line: $(cat out/lit.txt 2>/dev/null | head -1)"
+          } > "$dest/report.txt"
+          cat "$dest/report.txt"
+          echo "$(date -u +%Y-%m-%dT%H:%MZ) $short $(cat out/lit.txt 2>/dev/null | head -1)" >> "$repo/history.log"
+          cd "$repo"
+          git add -A
+          git commit -qm "player frame for ${short}" || { echo "nothing to commit"; exit 0; }
+          git push -q origin player-frame

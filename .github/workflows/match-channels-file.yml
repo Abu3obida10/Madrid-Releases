@@ -357,9 +357,21 @@ jobs:
           # refused runs 50082623160 and 50097657505, and every run of this lane between them, while
           # match_channels.json stayed at 04:48:39Z. The re-send commit below always had commas and always
           # parsed; only this first one did not.
-          git commit -qm "channels: the served file, built in its own lane" \
-            -m "removed: match_satellite_verified.json match_key=2026-12-20|14:00|ys:8472|ys:9826,match_key=2026-12-31|15:10|ys:1523706|ys:101911,match_key=2027-01-07|20:00|ys:10260|ys:10261" \
-            -m "Owner 2026-12-16 20:17 (parent): broadcasts is empty on these three rows in match_channels.json, so the satellite entry they still carry on origin/main is derived from an older build, not a channel that left. The channel is still on the row (channel + channel_provenance from channel_registry); ys:8472 has no channel at all, only expected_broadcaster. Declared by name, no pattern, and the guard ceiling is 3."
+          # Owner 2026-12-19 (parent 14:57 EET): the `removed:` line was a fixed list of three keys written on
+          # 2026-12-16, and this lane rebuilds a working set - rows for fixtures near now - so the rows it drops
+          # change every time the window rolls. Run 50489180097 was refused with «4 removal(s) that no `removed:`
+          # line declares» for the four 2026-12-19|12:30 rows that had just kicked off: the guard was right and
+          # the declaration could not name them. It is generated now, by the same tool the channels lane uses.
+          REMOVED_LINES=""
+          for f in match_satellite_verified.json match_channels.json; do
+            line=$(python3 scripts/declare_the_rows_this_commit_removes.py "$f" --base origin/main 2>/dev/null || true)
+            [ -n "$line" ] && REMOVED_LINES="${REMOVED_LINES}${line}"$'\n'
+          done
+          if [ -n "$REMOVED_LINES" ]; then
+            git commit -qm "channels: the served file, built in its own lane" -m "$REMOVED_LINES"
+          else
+            git commit -qm "channels: the served file, built in its own lane"
+          fi
           # 2026-12-11 (parent): the merge log and the file it describes are compared after the push, reading
           # origin/main, because before the push the local file is by definition the one being sent and the
           # comparison means nothing. A cycle that reported changes: 1 and whose file is not on main is the
@@ -453,9 +465,21 @@ jobs:
               echo "::error::match-channels-file: nothing is staged and origin/main does not carry this run's build - the build is unpublished and this attempt cannot publish it"
               exit 1
             fi
-            git commit -qm "channels: the served file, built in its own lane" \
-            -m "removed: match_satellite_verified.json match_key=2026-12-20|14:00|ys:8472|ys:9826,match_key=2026-12-31|15:10|ys:1523706|ys:101911,match_key=2027-01-07|20:00|ys:10260|ys:10261" \
-            -m "Owner 2026-12-16 20:17 (parent): broadcasts is empty on these three rows in match_channels.json, so the satellite entry they still carry on origin/main is derived from an older build, not a channel that left. The channel is still on the row (channel + channel_provenance from channel_registry); ys:8472 has no channel at all, only expected_broadcaster. Declared by name, no pattern, and the guard ceiling is 3."
+            # Owner 2026-12-19 (parent 14:57 EET): the `removed:` line was a fixed list of three keys written on
+          # 2026-12-16, and this lane rebuilds a working set - rows for fixtures near now - so the rows it drops
+          # change every time the window rolls. Run 50489180097 was refused with «4 removal(s) that no `removed:`
+          # line declares» for the four 2026-12-19|12:30 rows that had just kicked off: the guard was right and
+          # the declaration could not name them. It is generated now, by the same tool the channels lane uses.
+          REMOVED_LINES=""
+          for f in match_satellite_verified.json match_channels.json; do
+            line=$(python3 scripts/declare_the_rows_this_commit_removes.py "$f" --base origin/main 2>/dev/null || true)
+            [ -n "$line" ] && REMOVED_LINES="${REMOVED_LINES}${line}"$'\n'
+          done
+          if [ -n "$REMOVED_LINES" ]; then
+            git commit -qm "channels: the served file, built in its own lane" -m "$REMOVED_LINES"
+          else
+            git commit -qm "channels: the served file, built in its own lane"
+          fi
             echo "attempt $i of 12: re-sent the built file on top of $(git rev-parse --short origin/main)"
           done
           echo "::error::match-channels-file could not push after 12 attempts"

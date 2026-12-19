@@ -42,6 +42,8 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 OUT = 'data/live_goals_sources.json'
 MATCH_LIVE = 'match_live.json'
 FG_PAGES = 'data/filgoal_match_pages.json'
+YS_PAGES = 'ys_match_page.json'
+YS_LIST = 'https://www.ysscores.com/ar/fixtures'
 CHALLENGE = re.compile(r'Just a moment|challenges\.cloudflare\.com|cf-mitigated', re.I)
 
 NOTE = ('goals read off the ysscores and FilGoal match pages for the fixtures in play. Keyed by our match_key so the '
@@ -148,6 +150,33 @@ def in_play(row, now):
     return -10 <= mins <= 150
 
 
+def ys_pair_of_key(match_key):
+    """The two ysscores TEAM ids a match_key carries in its ys: slots, or None when the key is not that shape.
+
+    The live lane keys its fixtures this way (2026-12-19|15:00|ys:8678|ys:8669), and the fixtures listing prints the
+    same two team ids on the same anchor as the match url, so the pair is an exact join - no name folding, no
+    kickoff guessing, nothing that can land on the wrong fixture.
+    """
+    parts = [p[3:] for p in str(match_key or '').split('|') if p.startswith('ys:')]
+    return (parts[0], parts[1]) if len(parts) == 2 else None
+
+
+def discover_ys_ids(pause):
+    """(home_team_id, away_team_id) -> ys match id, from the fixtures page the live lane reads.
+
+    One GET per run, only when a fixture in play has no id from either the live row or the page store - normally no
+    request at all. Measured 2026-12-19 15:46Z from this box: 200, 114 pair anchors, and every one of today's
+    in-play fixtures that the live file published without an id was in it.
+    """
+    body, status = get(YS_LIST, pause)
+    if not body:
+        return {}, status
+    out = {}
+    for m in re.finditer(r'href="(https://www\.ysscores\.com/ar/match/(\d+)/[^"]+)"[^>]*?home_link="[^"]*?/team/(\d+)/[^"]*"[^>]*?away_link="[^"]*?/team/(\d+)/[^"]*"', body, re.S):
+        out.setdefault((m.group(3), m.group(4)), m.group(2))
+    return out, status
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--max-fixtures', type=int, default=12)
@@ -167,22 +196,59 @@ def main(argv=None):
     rows.sort(key=lambda r: str(r.get('kickoff_utc') or ''), reverse=True)
     rows = rows[:args.max_fixtures]
     fg_pages = (load(os.path.join(root, FG_PAGES), {}) or {}).get('matches') or {}
+    # 2026-12-19 (parent 17:42 Cairo): measured on data/live_goals_sources.json of 2026-12-17T14:40:36Z - ys_read 0,
+    # ys_ok 0, goals_ys 0, and 39 of 43 rows carrying `no_ys_match_id` because the live lane had published those rows
+    # with no id at all. The lane was not broken: it never called ysscores, because the only place it looked for the
+    # page id was the live row. ys_match_page.json already holds that id keyed by our own match_key (806 pages, 770
+    # with `for_match_key`, refreshed every 12 hours by read-ys-match-pages), and 26 of those 39 rows are in it. So a
+    # row without an id asks the page store before it gives up, and a run that still cannot read ys says why in
+    # counts.ys_unreadable instead of publishing a zero with no reason beside it.
+    ys_page_by_key = {}
+    for _pid, _page in ((load(os.path.join(root, YS_PAGES), {}) or {}).get('pages') or {}).items():
+        _k = _page.get('for_match_key')
+        if _k and _k not in ys_page_by_key:
+            ys_page_by_key[_k] = str(_pid)
+    ys_listing = None
     fg_listing = None
     prev = (load(os.path.join(root, OUT), {}) or {}).get('matches') or {}
 
     doc = {'schema': 'live-goals-sources/1', 'generated_at': now_utc(), 'note': NOTE, 'matches': {}}
     counts = {'fixtures_in_play': len(rows), 'ys_read': 0, 'ys_ok': 0, 'fg_read': 0, 'fg_ok': 0,
-              'goals_ys': 0, 'goals_fg': 0, 'stopped': None}
+              'goals_ys': 0, 'goals_fg': 0, 'stopped': None,
+              'ys_id_from_live_row': 0, 'ys_id_from_page_map': 0, 'ys_id_from_fixtures': 0,
+              'ys_no_id': 0, 'ys_unreadable': {}}
     stopped = None
     for row in rows:
         mk = row['match_key']
-        entry = {'ys_match_id': row.get('ys_match_id'), 'kickoff_utc': row.get('kickoff_utc'),
+        ys_id = row.get('ys_match_id')
+        ys_id_from = 'live_row' if ys_id else None
+        if not ys_id:
+            for _k in [mk] + list(row.get('legacy_keys') or []):
+                if _k and _k in ys_page_by_key:
+                    ys_id, ys_id_from = ys_page_by_key[_k], 'page_map'
+                    break
+        if not ys_id and not args.offline and not stopped and not args.no_discover:
+            if ys_listing is None:
+                try:
+                    ys_listing, _ys_st = discover_ys_ids(args.pause)
+                except Stopped as e:
+                    stopped = str(e)
+                    ys_listing = {}
+                counts['ys_listing'] = len(ys_listing)
+            _pair = ys_pair_of_key(mk)
+            if _pair and _pair in ys_listing:
+                ys_id, ys_id_from = ys_listing[_pair], 'fixtures_listing'
+        if ys_id:
+            counts[{'live_row': 'ys_id_from_live_row', 'page_map': 'ys_id_from_page_map'}.get(ys_id_from, 'ys_id_from_fixtures')] += 1
+        else:
+            counts['ys_no_id'] += 1
+        entry = {'ys_match_id': ys_id, 'ys_match_id_from': ys_id_from, 'kickoff_utc': row.get('kickoff_utc'),
                  'status': row.get('status'), 'unreadable': {}}
         prev_mk = prev.get(mk) or {}
         first = dict(prev_mk.get('first_seen') or {})
 
-        ys_url = row.get('source_url') or ('https://www.ysscores.com/ar/match/%s/x' % row.get('ys_match_id'))
-        if row.get('ys_match_id') and not args.offline and not stopped:
+        ys_url = row.get('source_url') or ('https://www.ysscores.com/ar/match/%s/x' % ys_id)
+        if ys_id and not args.offline and not stopped:
             counts['ys_read'] += 1
             try:
                 body, status = get(ys_url, args.pause)
@@ -207,7 +273,7 @@ def main(argv=None):
                 counts['goals_ys'] += len(gl)
             else:
                 entry['unreadable']['ys'] = status
-        elif not row.get('ys_match_id'):
+        elif not ys_id:
             entry['unreadable']['ys'] = 'no_ys_match_id'
 
         page = None
@@ -270,6 +336,16 @@ def main(argv=None):
         entry['carried_forward'] = 'fixture not read this run'
         doc['matches'][mk] = entry
     counts['stopped'] = stopped
+    # a zero with no reason beside it is what the owner called a silent zero (2026-12-19): every ys that was not read
+    # this run is counted under the reason the entry carries, so `ys_read 0` can never stand alone in the file again
+    _why = {}
+    for _mk, _e in doc['matches'].items():
+        if _e.get('carried_forward'):
+            continue
+        _r = (_e.get('unreadable') or {}).get('ys')
+        if _r:
+            _why[_r] = _why.get(_r, 0) + 1
+    counts['ys_unreadable'] = _why
     doc['counts'] = counts
     if not args.dry_run:
         path = os.path.join(root, OUT)

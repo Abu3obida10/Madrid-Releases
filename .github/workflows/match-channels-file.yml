@@ -422,7 +422,18 @@ jobs:
                 exit 1
               fi
               if grep -qE "content guard: REFUSED|refusing to push:|REFUSED: platform" /tmp/push.out 2>/dev/null; then
-                echo "::error::match-channels-file: this build is refused on its content, not on a race - retrying cannot change the answer, so the lane stops here and names the refusal above"
+                # Owner 2026-12-19 (parent 14:42 EET): «names the refusal above» named it inside the runner and nowhere
+                # else. Run 50488118268 stopped here and left no file: no health/failures trace, no guard name, no value.
+                # The refusal is written to health/refusals/<run>.txt and pushed on its own, before the run ends.
+                python3 scripts/write_the_content_refusal.py --from /tmp/push.out --out "$RUNNER_TEMP/content_refusal.txt" || true
+                echo "::error::match-channels-file: this build is refused on its content, not on a race - the refusal is written to health/refusals/$GITHUB_RUN_ID.txt"
+                git fetch -q origin main && git reset -q --hard origin/main || true
+                mkdir -p health/refusals && cp "$RUNNER_TEMP/content_refusal.txt" "health/refusals/$GITHUB_RUN_ID.txt" 2>/dev/null || true
+                if [ -s "health/refusals/$GITHUB_RUN_ID.txt" ]; then
+                  git add -- "health/refusals/$GITHUB_RUN_ID.txt"
+                  git -c user.name=instinct -c user.email=instinct@localhost commit -qm "health: the content refusal that stopped run $GITHUB_RUN_ID" || true
+                  for j in 1 2 3; do git pull -q --rebase origin main || true; git push -q origin HEAD:main && break || sleep $((j*3)); done
+                fi
                 exit 1
               fi
               echo "::warning::match-channels-file: push attempt $i of 12 failed: $(tail -2 /tmp/push.err | tr '\n' ' ')"

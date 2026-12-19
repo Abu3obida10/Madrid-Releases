@@ -171,3 +171,55 @@ libraries that other guards import, not scripts; run bare they only prove they i
 `--built` and `--published` and exits 2 without them.
 
 The pattern in `guard_callers.py` is widened to `^guard_[a-z_]+\.py$` in the same change, and the file exits 0.
+
+
+## `guards.yml` is information, not a gate - and these are the guards that are the only guard for something
+
+Measured 2026-12-19 on b0fd80566. The lane holds 71 guard lines. Nothing in the repo reads its result: no workflow
+triggers on it, no script reads "guards report", and the lane's own header says "This lane is a REPORT, not the gate".
+The header also names the gate it points at - `guards-tests.yml` - and that file exists in neither this repo nor the
+private source repo, so the sentence points at nothing.
+
+The rule from here: a guard that protects a published file belongs in the lane that writes that file, where a red
+stops the publish. A guard that protects a shape or a contract belongs in a gate. A guard that stays in `guards.yml`
+is a number somebody reads, and this table is the record of which ones are still only that.
+
+**29 of the 71 are the only guard for at least one file they name** (a static read of each guard's own file
+references; a baseline file counts as a file, so this is an upper bound rather than a defect count). Each of them is
+information until it moves:
+
+| guard | the file it is the only guard for |
+|---|---|
+| `assert_content_age.py` | `extra.json` |
+| `canon_writer_guard.py` | `club_name_aliases.json` |
+| `check_a_build_does_not_write_the_tree.py` | `satellite_coverage.json` |
+| `check_a_status_that_says_ok_says_when.py` | `match_scorers_status.json` |
+| `check_centre_channels_are_in_the_channel_file.py` | `channel_early_reads.json` |
+| `check_every_lineup_file_is_indexed.py` | `2026_11_29_01_30_ys_867280_ys_1427963.json`, `lineup_shards_out_of_scope.json` |
+| `check_every_written_file_has_a_reader.py` | `orphans_baseline.json`, `prayer_times.json`, `predicted_lineups_history.json` |
+| `check_layer_freshness.py` | `ys_day_layer.json` |
+| `check_no_livefeed_card_snapshot.py` | `livefeed.json`, `livefeed_card_snapshot_baseline.json` |
+| `check_provenance.py` | `provenance.json` |
+| `check_read_windows.py` | `commentator_absent.json`, `commentator_reads.json` |
+| `check_row_provenance.py` | `match_satellite_baseline.json`, `row_provenance_baseline.json` |
+| `check_update_manifest.py` | `files.json` |
+| `guard_a_backfill_entry_that_never_became_a_row.py` | `stats_backfill.json` |
+| `guard_a_row_says_what_it_carries.py` | `other.json` |
+| `guard_announced_needs_a_name.py` | `announced_name_baseline.json` |
+| `guard_channel_state_describes_the_channel.py` | `channel_state_baseline.json` |
+| `guard_content_not_lost.py` | `channel_listing_layer.json`, `channel_merge_log.json`, `content_guard_allowed.json` |
+| `guard_duplicate_name.py` | `arabic_names_by_id.json`, `duplicate_name_baseline.json` |
+| `guard_lineups_are_not_frozen.py` | `lineups_freeze.json` |
+| `guard_lineups_dispatch_result.py` | `lineups_dispatch.json` |
+| `guard_no_new_refused_derived_values.py` | `derived_fields_dropped.json` |
+| `guard_regressions.py` | `b.json` |
+| `guards_gated_behind_a_flag.py` | `guards_report_modes.json` |
+| `lane_failure_guard.py` | `refresh_lineups_gate.json` |
+| `publish_guard.py` | `dispatch_steps.json` |
+| `scope_record_guard.py` | `scope_dropped_channels.json` |
+| `served_readers_guard.py` | `served_readers_evidence.json` |
+| `state_contract_guard.py` | `state_contract.json` |
+
+Three were moved out on the same day, because each had gone red on its first real run:
+`guard_latin_digits` to `refresh-news-ticker.yml` (it stops the push), `guard_commentator_attempts` to
+`refresh-commentators.yml`, and `guard_the_served_file_is_the_one_in_the_repo` to `freshness-gate.yml`.

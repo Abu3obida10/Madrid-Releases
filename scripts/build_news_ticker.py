@@ -6432,7 +6432,14 @@ def main(argv):
     if '--write' in args:
         # the app measures this file's age by generated_utc; this writer does not go through save_feed (2026-12-13)
         from stamp_fields import generated_now
+        import arabic_digits
         doc['generated_utc'] = generated_now()
+        # Owner 2026-12-19 (parent 20:32 EET): "إزاي التلات حقول دول عاشوا بعد التحويل العام؟" This writer does not go
+        # through save_feed (see the line above), so the conversion that lives there never ran on this file - and
+        # `title_ar` is source text that arrives with Arabic-Indic digits in it. Measured that evening: 3 fields
+        # survived, sources_summary.line_ar, sources_summary.not_carried_line_ar and items[].title_ar. The conversion
+        # is called here, on the document, before the bytes are written.
+        doc = arabic_digits.to_latin(doc)
         with open(OUT, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
             f.write('\n')

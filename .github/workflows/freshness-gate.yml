@@ -37,3 +37,7 @@ jobs:
         run: python3 -m unittest tests.test_freshness_gate -v
       - name: every published file's declared life field
         run: python3 scripts/freshness_gate.py
+      # 2026-12-19: moved out of guards.yml. It compares the served file with the repo's copy and measures each one
+      # against its declared line - the same question this lane asks hourly, so this is where its red is a verdict.
+      - name: The served file is the one in the repo, and it is inside its line
+        run: python3 scripts/guard_the_served_file_is_the_one_in_the_repo.py

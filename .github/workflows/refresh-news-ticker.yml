@@ -201,6 +201,12 @@ jobs:
           # skipped it) from one that started and died before reporting. Both used to read the same sentence.
           NEWS_TESTS_OUTCOME: ${{ steps.unit_tests.outcome }}
         run: python3 scripts/write_news_status.py --write
+      # 2026-12-19: this guard lived only in guards.yml, which is a report nobody reads (870 runs, zero successes).
+      # A number on the owner's screen is read as a number, so it is written in Latin digits - and this is the lane
+      # that writes news.json. Measured red on the day it was moved here: 3 fields in news.json carried Arabic-Indic
+      # digits. The fix is scripts/sweep_latin_digits.py --write; until it runs, this lane stops before the push.
+      - name: No Arabic-Indic digits in what this lane writes
+        run: python3 scripts/guard_latin_digits.py
       - name: State, check, commit, push
         id: publish
         if: always()

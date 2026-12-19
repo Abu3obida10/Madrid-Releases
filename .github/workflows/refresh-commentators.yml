@@ -40,6 +40,11 @@ jobs:
       # that closed two days earlier, while nothing in the repo wrote it at all.
       - name: Merge the fill into the channels file
         run: python3 scripts/merge_channel_fill.py --write
+      # 2026-12-19: moved out of guards.yml, where a red is one line among many and nothing stops. A fixture nobody
+      # opened a page for is this lane's own gap, so the lane is where it has to be read. Measured red on the day it
+      # moved: never_attempted grew from 0 to 133.
+      - name: No fixture left without an attempt
+        run: python3 scripts/guard_commentator_attempts.py
       - name: Commit and push
         run: |
           head -c 3000 /tmp/commentator_run.json || true

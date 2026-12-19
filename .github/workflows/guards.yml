@@ -381,11 +381,8 @@ jobs:
         # measured rc=0 in 0.3s
         scripts/guard_workflow_lines_not_removed.py
         # measured rc=1 in 1.1s. RED on purpose: never_attempted grew 0 -> 133, a fixture nobody opened a page for
-        scripts/guard_commentator_attempts.py
         # measured rc=1 in 3.7s. RED on purpose: 3 fields in news.json carry Arabic-Indic digits (sweep_latin_digits.py --write is the fix)
-        scripts/guard_latin_digits.py
         # measured rc=1 in 12.2s. RED on purpose: competition_standings.json is 150.1 min old past a 60 min line, competition_scorers.json 126.7 min past 55 (its lane has stopped)
-        scripts/guard_the_served_file_is_the_one_in_the_repo.py
       # The guards that cannot run bare, each with the reason. A line here without a reason fails guard_callers,
       # and every line is printed at the top of the run so the log says what did not run, not only what did.
       SKIP: |
@@ -406,6 +403,9 @@ jobs:
         scripts/guard_verdict.py  # a library, not a script: the one three-state answer (OK 0, FAILED 1, UNMEASURED 2) that check_served_matches_committed, check_update_manifest and file_manifest_guard import
         scripts/guard_expected_lineups.py  # takes --built and --published, two file paths; run bare it exits 2 and measures nothing
         scripts/guard_set_gate.py  # runs as its own step in this lane, with --lane .github/workflows/guards.yml --baseline scripts/guards_baseline.json; a bare line here would run it without either argument
+        scripts/guard_latin_digits.py  # moved 2026-12-19 to refresh-news-ticker.yml, the lane that writes news.json: it stops the push there instead of adding a line to a report. Red on the day it moved (3 fields in news.json)
+        scripts/guard_commentator_attempts.py  # moved 2026-12-19 to refresh-commentators.yml, the lane that owns the gap it counts (never_attempted 0 -> 133 on the day it moved)
+        scripts/guard_the_served_file_is_the_one_in_the_repo.py  # moved 2026-12-19 to freshness-gate.yml, the hourly gate that asks the same question of every published file
     steps:
       - uses: actions/checkout@v4
         with:

@@ -347,6 +347,11 @@ jobs:
         # 2026-12-11: a field that was published yesterday and is gone today is a regression the shape guards cannot
         # see - they judge the file as it is, not against the file it replaced. This compares the two.
         scripts/field_set_guard.py --current match_center.json --previous-rev HEAD~1 --path match_center.json
+        # Owner 2026-12-19 (parent): every red recorded in scripts/guards_baseline.json carries a sentence saying
+        # what is wrong and the lane that owns it. A name with no reason is a postponement, and this lane is the
+        # one place that can refuse it - the same family as known_failures.txt, where 96 of 104 entries had no
+        # cause written until today.
+        scripts/check_known_reds_name_their_cause.py
         # 2026-12-18 (parent 08:26 Cairo): the 2026-12-16 rule stopped the commits, not the snapshot - the card the
         # lane committed at 09:54Z that morning is still in the tree, transponder line and all. A comment cannot
         # fail, so this reads the tree for the card by shape (structured.matches[].channels[].tp) and by name, and
@@ -410,6 +415,7 @@ jobs:
         scripts/guard_latin_digits.py  # moved 2026-12-19 to refresh-news-ticker.yml, the lane that writes news.json: it stops the push there instead of adding a line to a report. Red on the day it moved (3 fields in news.json)
         scripts/guard_commentator_attempts.py  # moved 2026-12-19 to refresh-commentators.yml, the lane that owns the gap it counts (never_attempted 0 -> 133 on the day it moved)
         scripts/guard_the_served_file_is_the_one_in_the_repo.py  # moved 2026-12-19 to freshness-gate.yml, the hourly gate that asks the same question of every published file
+        scripts/check_served_centre_is_not_older_than_the_repo.py  # the served centre against the committed one: reads the worker's /debug stamp and match_center.json's generated_utc and fails when the served body is more than 5 min older (owner 2026-12-18 10:11 Cairo, the 17-minute gap). Written that day with no caller and no test - 2026-12-19 it got both, and exit 3 when it cannot measure
     steps:
       - uses: actions/checkout@v4
         with:
@@ -475,7 +481,12 @@ jobs:
             # the run page answers "how many, and who" before anyone scrolls.
             n=$(wc -l < /tmp/guards-failed.txt)
             names=$(cut -f1 /tmp/guards-failed.txt | paste -sd', ' -)
-            echo "::error::$n guard(s) failed: $names"
+            # Owner 2026-12-19 (parent): this line was `::error::`, and a run that collected twelve reds the
+            # baseline already records read as a failed run in the UI on every pass. The verdict belongs to
+            # guard_set_gate below - it knows which reds are recorded and which are new - and an annotation is
+            # not a verdict. The count and the names stay, so the run page still answers "how many, and who"
+            # before anyone scrolls; they just stop colouring a clean run red.
+            echo "::warning::$n guard(s) are red: $names (the verdict is guard_set_gate's, below)"
             echo "### $n guard(s) failed: $names"
             cat /tmp/guards-failed.txt
             {

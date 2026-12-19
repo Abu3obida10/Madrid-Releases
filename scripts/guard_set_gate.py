@@ -140,7 +140,11 @@ def main(argv=None):
         print('::error:: guard_set_gate: %s could not be measured here (rc=%d) and is not in the baseline - %s'
               % (line, rc, first))
     for line in lowered:
-        print('LOWER    guard_set_gate: %s is green now and the baseline records rc=%s - take the line out'
+        # Owner 2026-12-19 (parent): this used to be a plain LOWER line, and `lowered` was one of the three
+        # conditions that failed the run - so a tree that got BETTER stayed red, and the lane that was supposed to
+        # reward a fixed guard punished it. A recorded red that goes green is good news with a chore attached: the
+        # line comes out of the baseline. It is a warning now, and the run's verdict is `new_red` alone.
+        print('::warning::LOWER guard_set_gate: %s is green now and the baseline records rc=%s - take the line out'
               % (line, known[line].get('rc')))
     for line, rc, first in unmeasured:
         print('UNMEASURED guard_set_gate: %s (rc=%d here) - %s' % (line, rc, first))
@@ -158,7 +162,7 @@ def main(argv=None):
         print('guard_set_gate: baseline rewritten at %s with %d recorded red' % (a.baseline, len(out)))
         return 0
 
-    if new_red or unrecorded_unmeasured or lowered:
+    if new_red or unrecorded_unmeasured:
         return 1
     return 0
 

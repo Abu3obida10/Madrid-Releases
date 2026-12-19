@@ -67,6 +67,17 @@ class TheGateItself(unittest.TestCase):
         rc, out = run('--lane', path, '--baseline', base)
         self.assertEqual(1, rc, 'an unrecorded red must stay a refusal:\n' + out)
 
+    # (b') a recorded red that goes green: good news with a chore, never a failed run
+    def test_a_recorded_line_that_goes_green_warns_and_does_not_fail(self):
+        path = lane(["-c 'print(1)'"])          # this line passes now
+        base = os.path.join(tempfile.mkdtemp(), 'b.json')
+        with open(base, 'w') as fh:
+            json.dump({"-c 'print(1)'": {'rc': 1, 'verdict_message': 'was red', 'measured': True}}, fh)
+        rc, out = run('--lane', path, '--baseline', base)
+        self.assertEqual(0, rc, 'a tree that got better must not be red:\n' + out)
+        self.assertIn('LOWER', out)
+        self.assertIn('::warning::', out)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -42,6 +42,12 @@ import lane_cadence  # noqa: E402 - one place for a lane's cadence and the limit
 # The feed is the tightest because it describes the next 48 hours; the registry and the centre move when a fixture
 # or a channel changes, so they get a day. A file added to the layer's inputs belongs here - the point of the guard
 # is that a new input cannot arrive without a limit.
+# The one decision that is not a verdict about the data: the guard could not read the published copy it was
+# asked to measure, so it has no opinion on the content. Everything else - a missing file, an unparseable
+# file, a wrong schema, a missing stamp, a future stamp, a broken stamp pair - is a refusal: those files
+# were read (or their absence is the write fault the lane has to see), and they are wrong.
+UNMEASURED = {'published_copy_unreadable'}
+
 DEFAULT_MANIFEST = [
     {'file': 'pipeline/channels_freq_feed.json', 'key': 'generated_at_utc', 'max_age_h': 6,
      'schema': 'channels-freq-feed/2'},
@@ -264,6 +270,7 @@ def main(argv=None):
         return 1
 
     bad = []
+    unmeasured = []
     records = []
     for entry in entries:
         ok, line, rec = check(entry, now)
@@ -292,7 +299,15 @@ def main(argv=None):
         print(line)
         records.append(rec)
         if not ok:
-            bad.append(line)
+            # Owner 2026-12-19 (via parent): one case is not a verdict about the data - the published
+            # copy could not be read at all, so nothing was measured. It exits 3 and the lane decides.
+            # Every other decision stays a refusal: a file that is missing or unparseable is a write
+            # fault (tests/test_assert_content_age_record_stale.py pins the missing one), and a wrong
+            # schema, a missing stamp, a future stamp or a broken pair were all read and are wrong.
+            if rec.get('decision') in UNMEASURED:
+                unmeasured.append(line)
+            else:
+                bad.append(line)
     summary = {'generated_at': (now.strftime('%Y-%m-%dT%H:%M:%SZ')), 'record_stale': bool(args.record_stale),
                'inputs': records, 'input_stale_n': sum(1 for r in records if r.get('input_stale')),
                'refused_n': len(bad), 'rule': 'a stale input is data getting old; a write fault is a fault. '
@@ -314,6 +329,11 @@ def main(argv=None):
         print('REFUSED: %d file(s) a build may not read from. A build that reads an old file publishes an old '
               'number, and nothing downstream can tell the difference.' % len(bad))
         return 1
+    if unmeasured:
+        print('NOT MEASURED: %d file(s) this guard could not read, so it has no verdict on them. A guard '
+              'that cannot measure does not pass and does not blame the data either: exit 3, and the '
+              'caller decides whether an unmeasured input is worth stopping for.' % len(unmeasured))
+        return 3
     if summary['input_stale_n']:
         print('RECORDED: %d stale input(s); the build may run and must publish input_stale.' % summary['input_stale_n'])
     return 0

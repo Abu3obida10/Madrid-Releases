@@ -1,66 +1,99 @@
 {
  "scripts/centre_guard.py": {
+  "cause": "the centre build publishes two centre-only rows its own baseline records as zero",
   "measured": true,
+  "owner": "centre lane",
   "rc": 1,
   "verdict_message": "GREW     centre_guard: centre_only 2, recorded 0 in /tmp/wt_pub/scripts/centre_guard.baseline"
  },
- "scripts/check_centre_channels_are_in_the_channel_file.py": {
+ "scripts/check_a_refusal_is_called.py": {
+  "cause": "derived_fields.stop_on_new is registered as a refusal and nothing calls it, so a refusal the registry promises can never happen",
   "measured": true,
+  "owner": "details lane",
+  "rc": 1,
+  "verdict_message": "check_a_refusal_is_called: derived_fields.stop_on_new is in the registry and has no call site"
+ },
+ "scripts/check_centre_channels_are_in_the_channel_file.py": {
+  "cause": "six rows carry a channel the channel file says that row does not have",
+  "measured": true,
+  "owner": "channels lane",
   "rc": 1,
   "verdict_message": "FAIL     check_centre_channels_are_in_the_channel_file: 6 row(s): a channel is published on a row the channel file says has none"
  },
  "scripts/check_every_written_file_has_a_reader.py --ratchet": {
+  "cause": "health/content_guard_allowed.json and health/channels_platform_lost.json are published and nothing reads them, and neither is in the recorded baseline",
   "measured": true,
+  "owner": "guards and channels lanes",
   "rc": 1,
   "verdict_message": "::error::health/centre_build_outcome.json is published and nothing reads it, and it is not in the recorded baseline"
  },
  "scripts/check_generated_utc.py --enforce": {
+  "cause": "player_names_ar.json is read by the app and carries no generated_utc, so the screen cannot measure its age",
   "measured": true,
+  "owner": "names lane",
   "rc": 1,
   "verdict_message": "::error::player_names_ar.json is read by the app and carries no generated_utc, so the screen cannot measure its age"
  },
  "scripts/check_layer_freshness.py --all": {
+  "cause": "competition_standings.json competitions[].fetched_at is 9.3 hours old against a 3 hour limit, and no refused write is recorded on the file",
   "measured": true,
+  "owner": "publisher lane",
   "rc": 1,
   "verdict_message": "::error::competition_standings.json: its source was last read 2026-12-16T16:43:50Z, 16.9 hours ago, over the 3.0 hour limit - the lane is not reading its source"
  },
  "scripts/check_provenance.py": {
+  "cause": "the served provenance says versionCode 294 while the file it describes says 292",
   "measured": true,
+  "owner": "release lane",
   "rc": 1,
   "verdict_message": "::error::provenance says versionCode 294, the file says 684"
  },
  "scripts/check_row_provenance.py": {
+  "cause": "match_channels.json 9 rows fail identity and match_center.json 139 rows fail record_value, none with a baseline line; the baseline also still accepts 3 rows that no longer fail",
   "measured": true,
+  "owner": "channels and centre lanes",
   "rc": 1,
   "verdict_message": "::error::row provenance: match_channels.json: 9 row(s) fail identity with no line in the baseline; match_center.json: 93 row(s) fail record_value with no line in the baseline; match_center.json: the b"
  },
  "scripts/check_update_manifest.py": {
+  "cause": "the apk branch carries no build, so the manifest has nothing to compare against",
   "measured": true,
+  "owner": "release lane",
   "rc": 1,
   "verdict_message": "GONE     check_update_manifest: apk_branch_carries_a_build is recorded in /tmp/wt_pub/scripts/check_update_manifest.baseline but this run did not count it"
  },
  "scripts/guard_duplicate_name.py --base-url https://madrid-live.mostafahassan1582000.workers.dev --ratchet": {
+  "cause": "two team names gained a repeat that the baseline does not record",
   "measured": true,
+  "owner": "names lane",
   "rc": 1,
   "verdict_message": "GREW     duplicate-name guard: 2 name(s) gained a repeat and are not in the baseline:"
  },
  "scripts/guards_gated_behind_a_flag.py": {
+  "cause": "five guards sit behind a flag that is off or dead",
   "measured": true,
+  "owner": "guards lane",
   "rc": 1,
   "verdict_message": "FAIL     guards_gated_behind_a_flag: 5 flag(s) off or dead"
  },
  "scripts/lineup_coords_guard.py": {
+  "cause": "coords_axis is 668 where the baseline records 515",
   "measured": true,
+  "owner": "lineups lane",
   "rc": 1,
   "verdict_message": "GREW     lineup_coords_guard: coords_axis 668, recorded 515 in /tmp/wt_pub/scripts/lineup_coords_guard.baseline"
  },
  "scripts/orphan_details_guard.py": {
+  "cause": "one served row is a duplicate of another and the baseline records zero",
   "measured": true,
+  "owner": "details lane",
   "rc": 1,
   "verdict_message": "GREW     orphan_details_guard: duplicate_of_served 1, recorded 0 in /tmp/wt_pub/scripts/orphan_details_guard.baseline"
  },
  "scripts/workflow_lane_guard.py": {
+  "cause": "it cannot be measured here: it asks the API for run history and this lane had no token when the line was written",
   "measured": false,
+  "owner": "guards lane",
   "rc": 2,
   "verdict_message": ""
  }

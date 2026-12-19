@@ -1,0 +1,106 @@
+--3c088ab2b693ae19127d3d165e8cfe8a8620f4ad453ae7dfe9b2daa4da86f7a2
+Content-Disposition: form-data; name="metadata"
+Content-Type: application/json
+
+{"main_module": "worker.js", "compatibility_flags": [], "keep_bindings": ["secret_text"], "bindings": [{"type": "kv_namespace", "name": "LIVE", "namespace_id": "040c4b4098394f60b60b56fba944bacb"}]}
+--3c088ab2b693ae19127d3d165e8cfe8a8620f4ad453ae7dfe9b2daa4da86f7a2
+Content-Disposition: form-data; name="worker.js"
+
+
+const BUILD='2026-12-19T06:26Z#livefeed-3-match-drop-needs-row-or-channel-drop';
+const SNAP='livefeed:snapshot';
+const LEDGER='livefeed:ledger';
+const H={'content-type':'application/json; charset=utf-8','cache-control':'private, no-store','access-control-allow-origin':'*','access-control-allow-headers':'x-publish-key, x-livefeed-key, content-type','access-control-allow-methods':'GET, POST, OPTIONS'};
+const J=(o,s)=>new Response(JSON.stringify(o),{status:s,headers:H});
+/* 2026-12-19 (owner via main, 02:25 Cairo): a payload with a null or non-object match used to throw here and the
+   whole handler answered 500/1101 - the guard crashed on the exact shape it exists to refuse. Counting is now
+   tolerant and the refusal is explicit. */
+function counts(matches){
+  const list=Array.isArray(matches)?matches:[];
+  let rows=0,unresolved=0,beam=0; const ids=new Set();
+  for(const m of list){ if(!m||typeof m!=='object') continue;
+    const chs=Array.isArray(m.channels)?m.channels:[];
+    for(const c of chs){ if(!c||typeof c!=='object') continue;
+      rows++;
+      if(c.channel_name_unresolved) unresolved++;
+      if(c.beam===true) beam++;
+      const id=c.channel||c.channel_token; if(id) ids.add(id);
+    }
+  }
+  return {matches:list.length,rows:rows,unresolved:unresolved,beam:beam,channels:ids.size};
+}
+export default {
+  async fetch(req, env){
+   /* 2026-12-19 (owner via main): a thrown handler is a refusal, not a 500. Nothing is published when this fires,
+      so the caller keeps the card it had - but it has to hear that as a 409 with the reason, not as 1101. */
+   try{
+    const u=new URL(req.url);
+    if(req.method==='OPTIONS') return new Response(null,{status:204,headers:H});
+    if(u.pathname==='/'||u.pathname==='') return J({ok:true,service:'madrid-live-feed',build:BUILD,ts:new Date().toISOString()},200);
+    if(u.pathname!=='/v1/livefeed/schedule') return J({ok:false,error:'not_found',service:'madrid-live-feed'},404);
+    if(!env.LIVE) return J({ok:false,error:'kv_unbound',service:'madrid-live-feed'},503);
+    if(req.method==='POST'){
+      if(!env.PUBLISH_KEY || req.headers.get('x-publish-key')!==env.PUBLISH_KEY) return J({ok:false,error:'not_found',service:'madrid-live-feed'},404);
+      let body=null; try{ body=await req.json(); }catch(e){ return J({ok:false,error:'bad_json'},400); }
+      const matches=Array.isArray(body&&body.matches)?body.matches:[];
+      if(!matches.length) return J({ok:false,error:'empty_schedule',service:'madrid-live-feed'},400);
+      const cardDate=body.card_date||null;
+      const next=counts(matches);
+      let prev=null; try{ prev=await env.LIVE.get(SNAP,'json'); }catch(e){ prev=null; }
+      const pc=(prev&&prev.counts)||null;
+      /* 2026-12-19 (owner via main, 02:25 Cairo): the guard took a holiday every midnight, because both rules sat
+         inside "same card_date". At 00:03 on 19 Dec a card of 12 matches with one channel row replaced a card of 19
+         matches and 156 rows and was published as generation 10. A shape rule that depends on the date is not a
+         guard. The absolute floor below runs on every payload, whatever the date: five matches or more where fewer
+         than half of them have a channel row is a broken card, not a smaller one. The two drop rules stay for the
+         same date, where a fall in counts is meaningful. */
+      if(next.matches>=5 && next.rows/Math.max(1,next.matches) < 0.5) return J({ok:false,error:'card_broken_rows_per_match',rule:'matches>=5 and rows/matches<0.5 - a card whose matches carry no channel rows is broken, not smaller',kept_generation:prev?prev.generation:null,kept_card_date:prev?prev.card_date:null,kept_counts:pc,offered_counts:next,source_read_at:prev?prev.read_at:null},409);
+      if(pc && prev.card_date && cardDate && prev.card_date===cardDate){
+        /* 2026-12-19 (owner via main, 08:24 Cairo): matches finishing lowers the count every evening and this rule
+           read that as a broken card - generation 14 froze at 04:05Z and three publishes in a row were refused 409
+           match_count_drop while the card itself grew (rows 471->522, channels 193->212, beam 64->71). A fall in
+           matches is a refusal only when rows or channels fell with it: that is a card losing content, not a day
+           ending. The rows floor above and the 10% row rule below are unchanged, and nothing else here is touched. */
+        if(pc && next.matches < pc.matches && ((pc.rows!=null && next.rows < pc.rows) || (pc.channels!=null && next.channels < pc.channels)))
+          return J({ok:false,error:'match_count_drop',rule:'matches fell AND rows or channels fell with them - a card that lost content, not one that ended',kept_generation:prev.generation,kept_card_date:prev.card_date,kept_counts:pc,offered_counts:next,source_read_at:prev.read_at},409);
+        if(pc.rows>0 && next.rows < Math.ceil(pc.rows*0.9)) return J({ok:false,error:'row_drop_over_10pct',kept_generation:prev.generation,kept_card_date:prev.card_date,kept_counts:pc,offered_counts:next,source_read_at:prev.read_at},409);
+      }
+      const ledger=(await env.LIVE.get(LEDGER,'json'))||{};
+      const now=new Date().toISOString();
+      const seen=new Set(); const returned=[];
+      for(const m of matches) for(const c of (m.channels||[])){
+        const id=c.channel||c.channel_token; if(!id) continue;
+        seen.add(id);
+        const e=ledger[id]||{first_seen:now};
+        if(e.missing_at_source){ e.returned_from_missing=now; returned.push(id); delete e.missing_at_source; }
+        e.last_seen=now; e.card_date=cardDate||e.card_date;
+        ledger[id]=e;
+      }
+      const missing=[];
+      for(const id of Object.keys(ledger)){
+        const e=ledger[id];
+        if(!seen.has(id) && !e.missing_at_source){ e.missing_at_source=now; missing.push(id); }
+      }
+      const gen=((prev&&prev.generation)||0)+1;
+      const doc={generation:gen,card_date:cardDate,received_at:now,read_at:body.read_at||null,source:body.source||null,counts:next,matches:matches};
+      await env.LIVE.put(SNAP,JSON.stringify(doc));
+      await env.LIVE.put(LEDGER,JSON.stringify(ledger));
+      return J({ok:true,service:'madrid-live-feed',generation:gen,card_date:cardDate,counts:next,missing_at_source:missing,returned_from_missing:returned,source_read_at:doc.read_at},200);
+    }
+    if(req.method==='GET'){
+      if(!env.LIVEFEED_READ_KEY) return J({ok:false,error:'read_key_unset',service:'madrid-live-feed'},503);
+      if(req.headers.get('x-livefeed-key')!==env.LIVEFEED_READ_KEY) return J({ok:false,error:'not_found',service:'madrid-live-feed'},404);
+      const doc=await env.LIVE.get(SNAP,'json');
+      if(!doc) return J({ok:false,error:'no_snapshot',service:'madrid-live-feed'},503);
+      const out={ok:true,service:'madrid-live-feed',build:BUILD};
+      for(const k of Object.keys(doc)) out[k]=doc[k];
+      return J(out,200);
+    }
+    return J({ok:false,error:'method_not_allowed'},405);
+   }catch(e){
+    return J({ok:false,error:'guard_error',detail:String((e&&e.message)||e).slice(0,200),service:'madrid-live-feed',published:false},409);
+   }
+  }
+};
+
+--3c088ab2b693ae19127d3d165e8cfe8a8620f4ad453ae7dfe9b2daa4da86f7a2--

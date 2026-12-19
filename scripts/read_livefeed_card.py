@@ -33,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'channels_lane', 'state', 'livefeed.json')
@@ -242,6 +243,17 @@ def parse(page):
     return matches
 
 
+THIN_RATIO = 0.5   # rows per match below which a read is "the source is still filling", not a parse
+THIN_RETRIES = 3
+THIN_WAIT_S = 45
+
+
+def thin_read(matches):
+    """True when the page carries cards but almost no channel rows: the source is mid-turn, not broken."""
+    rows = sum(len(m['channels']) for m in matches)
+    return bool(matches) and (rows == 0 or rows / float(len(matches)) < THIN_RATIO)
+
+
 def fetch(url=URL, timeout=45):
     cmd = ['curl', '-sS', '--max-time', str(timeout), '-A', UA, '-H', 'Accept-Language: en-US,en;q=0.9',
            '-w', '\n%{http_code}', url + ('&' if '?' in url else '?') + 'cb=%d' % int(dt.datetime.now().timestamp())]
@@ -260,13 +272,29 @@ def main(argv=None):
     ap.add_argument('--from-html')
     ap.add_argument('--url', default=URL)
     args = ap.parse_args(argv)
-    try:
-        page = open(args.from_html, encoding='utf-8', errors='replace').read() if args.from_html else fetch(args.url)
-    except Exception as exc:                                     # noqa: BLE001 - a failed read is a loud failure
-        print(json.dumps({'read_failed': str(exc), 'wrote': False}, ensure_ascii=False))
-        return 2
-    card, parse_state = card_html(page)
-    matches = parse(card)
+    # 2026-12-19 (parent 02:24 Cairo): at the day's turn the guide publishes the new day's cards before it fills
+    # their channel rows, so a read taken in those minutes carries matches and almost no rows. That is the source
+    # still filling, not a broken parse: 2026-12-18 23:49Z and 2026-12-19 00:03Z both read 12 matches and 1 row
+    # with the same payload_sha256, while the same script read 17 matches / 124 rows an hour later. Wait inside the
+    # run and read again - three attempts, 45 s apart - and then take what is there.
+    attempts = 0
+    matches, parse_state = [], 'no_page'
+    while True:
+        attempts += 1
+        try:
+            page = open(args.from_html, encoding='utf-8', errors='replace').read() if args.from_html else fetch(args.url)
+        except Exception as exc:                                 # noqa: BLE001 - a failed read is a loud failure
+            print(json.dumps({'read_failed': str(exc), 'wrote': False}, ensure_ascii=False))
+            return 2
+        card, parse_state = card_html(page)
+        matches = parse(card)
+        if args.from_html or attempts >= THIN_RETRIES or not thin_read(matches):
+            break
+        rows = sum(len(m['channels']) for m in matches)
+        print('thin read: matches %d, rows %d (%.2f rows per match) - the source is still filling this day; '
+              'waiting %d s and reading again (attempt %d of %d)'
+              % (len(matches), rows, rows / float(len(matches)), THIN_WAIT_S, attempts, THIN_RETRIES), flush=True)
+        time.sleep(THIN_WAIT_S)
     names = load_names()
     for m in matches:
         resolve_names(m['channels'], names)
@@ -294,7 +322,8 @@ def main(argv=None):
                       'beam_flagged': beamed,
                       'payload_sha256': digest[:16],
                       'content_changed': changed, 'previous_content_changed_at': previous.get('content_changed_at'),
-                      'read_at': read_at, 'wrote': bool(args.write)}, ensure_ascii=False))
+                      'read_at': read_at, 'attempts': attempts, 'thin_read': thin_read(matches),
+                      'wrote': bool(args.write)}, ensure_ascii=False))
     if args.write:
         os.makedirs(os.path.dirname(OUT), exist_ok=True)
         json.dump(doc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

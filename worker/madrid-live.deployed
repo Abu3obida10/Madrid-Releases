@@ -547,7 +547,7 @@ function __pinGate(rows,pinEv,now){ now=now||Date.now();
         r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had,kept:'the score the row already carried'};
       } else {
       r.home_goals=null; r.away_goals=null;
-      r.score_365_folded=null; r.score_365_state='pin_unverified';
+      r.score_365_folded_not_the_match_score=null; r.score_365_state='pin_unverified';
       r.score_source=null; r.score_state='pin_unverified';
       r.score_dropped={reason:'pin_unverified',pin:pe,had_score:had};
       }
@@ -579,7 +579,7 @@ function __liveScoreGate(rows){
        five shootouts (score_state penalties_unknown, folded includes penalties) and one 365scores -1 meaning "no score".
        A guard that cries on correct work gets ignored, so the two are skipped AND counted, so a later zero is a zero
        on purpose and not a guard that fell asleep. */
-    const __fold=r.score_365_folded;
+    const __fold=r.score_365_folded_not_the_match_score;
     if(!['LIVE','HT','1H','2H','ET','P'].includes(String(r.status||'').toUpperCase())){
       const __empty=(typeof r.home_goals!=='number'||typeof r.away_goals!=='number');
       if(__fold&&__empty&&Number.isFinite(Number(__fold.home))&&Number.isFinite(Number(__fold.away))){
@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T16:35Z#17816143#00bb151#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane';
-const BUILD_CODE='17816143';
+const BUILD='2026-12-19T18:45Z#d48fd83a#4272ff7#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#score-down-at-ft#goals-dedupe-minute-team#folded-name#since-close#disallowed-goals';
+const BUILD_CODE='d48fd83a';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1302,7 +1302,14 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
       not scored yet was published 0-0 as a finished result - `m.h` is null, and `null - 0` is a number. A match with
       no score is published with no score: the goals stay null and score_state says why. 0-0 is a result, and this
       row does not have one. */ hg=null; ag=null; scoreSource=null; scoreState='no_score_from_source'; }
-    else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__claimOf(m,now,k).status,claim_demoted:__claimOf(m,now,k).demoted,claim_demoted_age_min:__claimOf(m,now,k).age_min??null,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st);
+    else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),close:m.close||null,score_correction:m.scoreCorrection||null,status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:__claimOf(m,now,k).status,claim_demoted:__claimOf(m,now,k).demoted,claim_demoted_age_min:__claimOf(m,now,k).age_min??null,status_source:m.status365?'365scores':'schedule',/* 2026-12-19 (parent 18:39 Cairo), the rule this row taught, written where the score is built: a VAR /
+               disallowed goal is stored and shown (m.vars) and it does NOT subtract anything from the score here. That
+               is only acceptable while the score comes from a source that does its own subtraction - 365's final score
+               field does (Brentford v Newcastle: 1-4, the 85' goal removed), and the field below is that source's raw
+               number under a name that says it is not the match score. If a row's score ever comes from counting our
+               own goal list instead, a disallowed goal becomes a goal nobody can see, which is why disallowed_goals is
+               published on every row. */
+            score_365_folded_not_the_match_score:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},score_365_state:mlScore365State(m.h,m.a),shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE',pin_evidence:((this.st.pinEv||{})[k]||null),pin_confidence:(((this.st.pinEv||{})[k]||{}).conf||null)}; __rangeCheckRow(ms[k],k,this.st);
       /* Owner 2026-12-14 (parent 21:35 Cairo): player and player_name are one name in two fields - measured on the
          served file, a 61' goal carried player:null with the name in player_name, so an app reading player drew a
          goal with no name. Filled here, once, on the copy the row serves. */
@@ -1331,7 +1338,18 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
           __primary.confidence.score='disputed';
           __primary.score_conflict={...__mg.score_conflict,source_name:__primary.score_source,source_read_at:__primary.read_at_utc};
         }
-        if(__lgs||__rowLive){ ms[k].goals=__mg.goals; ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; ms[k].name_links=nameLinks(__mg.goals).slice(0,12);
+        if(__lgs||__rowLive){ /* 2026-12-19 (parent 18:39 Cairo): one goal is one entry. The merge keys a goal by name, so the same goal
+               arriving from two spellings of one player ('بارنز' and 'بارينيس' at 34', 'باردو' and 'فرنانديز باردو'
+               at 51' in Brentford v Newcastle) was published twice, both with counts_in_score true, and the list read
+               6 goals for a 1-4. The key here is the one the owner set: team + minute. A goal with no minute is kept
+               as it is - it cannot be matched to anything. */
+            { const __gs=new Set(), __gd=[];
+              for(const __g of (__mg.goals||[])){ if(!__g) continue; const __mk=(__g.minute==null||__g.minute==='')?null:(String(__g.team)+'|'+String(__g.minute));
+                if(__mk&&__gs.has(__mk)) continue; if(__mk) __gs.add(__mk); __gd.push(__g); }
+              ms[k].goals=__gd; ms[k].goals_deduped={before:(__mg.goals||[]).length,after:__gd.length,rule:'one entry per team + minute; a goal with no minute is never merged'}; } ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; ms[k].disallowed_goals=(()=>{try{const __m=st.m[k]||{};const __mins=new Set();
+              for(const __v of (__m.vars||[])) __mins.add(String(__v.minute));
+              for(const __e of (__m.events||[])) if(isRejectedGoal(__e)) __mins.add(String(__e.minute));
+              return __mins.size;}catch(e){return null;}})(); ms[k].name_links=nameLinks(__mg.goals).slice(0,12);
         /* Owner 2026-12-14 (parent 23:34 Cairo): a live row publishes the score the merge already computed. The user
            is on build 527 watching live matches now; a null score is an empty screen, not caution. When the merge is the
            only witness the row says so: score_confidence low, score_source goals_meta, and the number is there. */
@@ -1397,7 +1415,7 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
         continue; }
       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
-        score_365_folded:null,score_365_state:'absent',shootout:null,score_source:null,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
+        score_365_folded_not_the_match_score:null,score_365_state:'absent',shootout:null,score_source:null,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
         home_goals:null,away_goals:null,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
     /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>KICKOFF_AGE_UNKNOWN_MIN*60e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);}
     /* 2026-12-10 (parent 17:00Z): the app's freshness gate reads this file's build time, and the file is rebuilt on every
@@ -1452,7 +1470,7 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
         .map(([__k,__r])=>({key:__k,read_at:__r.read_at_utc||null})); }
     for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
       const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
-      __r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000)));
+      __r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000))); if(__r.close&&__r.close.at){ const __ct=Date.parse(__r.close.at); __r.since_close_s=(isFinite(__ct)?Math.max(0,Math.round((now-__ct)/1000)):null); }
       /* 2026-12-14 (parent 09:49 Cairo): the claim that was dropped has to say why on the row, not only in a counter.
          The read age is the fact - `score_read_age_s` already carries it, computed here at serve - so no second name
          for the same number is added. */
@@ -3133,6 +3151,22 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
                the life of the row. A row with no baseline takes the source score as it is and adds no goal events
                from it - we do not know which goals it already carries. A row with a baseline keeps the monotonic
                rule and still names the goals it can. */
+            /* 2026-12-19 (parent 18:39 Cairo): the score may come DOWN at the final whistle, once. The monotonic rule
+               below (2026-12-14) stops a late read retracting a goal, and it is right while a match is running - but
+               it also froze a score the source itself corrected: Brentford v Newcastle published 1-5 all evening
+               because 365 counted the 85' goal, the VAR disallowed it, and no read was allowed to take the number
+               back to 1-4. This is the one place the number is allowed to fall, and only on the source's own
+               finished status (sx 'FT' = statusGroup 4): the source's final score replaces the stored one, once per
+               row (mm.scoreCorrection guards the second time), with both numbers and the time written on the row. */
+            if(sx==='FT' && dh!==null && da!==null && !mm.scoreCorrection && ((dh!==mm.h)||(da!==mm.a))){
+              const __from={home:(typeof mm.h==='number'?mm.h:null),away:(typeof mm.a==='number'?mm.a:null)};
+              mm.h=dh; mm.a=da;
+              mm.scoreCorrection={from:__from,to:{home:dh,away:da},at:new Date(t).toISOString(),source:'365_final',status_group:(typeof gg.statusGroup==='number'?gg.statusGroup:null)};
+              st.scoreCorrections=(Array.isArray(st.scoreCorrections)?st.scoreCorrections:[]);
+              st.scoreCorrections.push({k:c.k,at:new Date(t).toISOString(),from:__from,to:{home:dh,away:da}});
+              if(st.scoreCorrections.length>200) st.scoreCorrections=st.scoreCorrections.slice(-200);
+              st.ver++;
+            }
             const __h0=(typeof mm.h==='number')?mm.h:null, __a0=(typeof mm.a==='number')?mm.a:null;
             if(dh!==null&&da!==null&&(__h0===null||__a0===null||dh>__h0||da>__a0)){
               const hid=hc.id;

@@ -2120,8 +2120,16 @@ def type_the_cancelled_goals(rec, tick):
             if 0 <= ev['minute'] - m <= CANCEL_TOLERANCE_MIN and (best is None or m > best.get('minute')):
                 best = e
         if best is None:
-            rec.setdefault('goals_cancelled_without_a_goal', []).append(dict(ev))
-            GOALS_CANCELLED['without_a_goal_row'] += 1
+            # 2026-12-19 (parent 05:28): the same event was appended again on every build. Measured on the centre at
+            # 03:14:55Z: one row, 2026-12-17|20:00|ys:8524|ys:8127, carrying 94 entries with one and the same
+            # `seen_at` (2026-12-17T21:56:53.305Z) - a single cancellation, written once per build because this line
+            # appended without asking whether the event was already there and the row is carried forward between
+            # builds. The event's own identity is team + minute + seen_at; an event seen again is not a new event.
+            _key = (str(ev.get('team')), ev.get('minute'), str(ev.get('seen_at')))
+            _had = rec.setdefault('goals_cancelled_without_a_goal', [])
+            if not any((str(e.get('team')), e.get('minute'), str(e.get('seen_at'))) == _key for e in _had):
+                _had.append(dict(ev))
+                GOALS_CANCELLED['without_a_goal_row'] += 1
             continue
         best['type'] = 'disallowed'
         best['disallowed_basis'] = {'event': 'goal_disallowed', 'event_minute': ev['minute'],

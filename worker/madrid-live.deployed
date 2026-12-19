@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T18:45Z#d48fd83a#4272ff7#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#score-down-at-ft#goals-dedupe-minute-team#folded-name#since-close#disallowed-goals';
-const BUILD_CODE='d48fd83a';
+const BUILD='2026-12-19T18:52Z#2489c924#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#ft-correction-slot#disallowed-scope';
+const BUILD_CODE='2489c924';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1346,9 +1346,13 @@ dispatch:{token:!!__GHT,secret_missing:!!(this.st.dsp&&this.st.dsp.secret_missin
             { const __gs=new Set(), __gd=[];
               for(const __g of (__mg.goals||[])){ if(!__g) continue; const __mk=(__g.minute==null||__g.minute==='')?null:(String(__g.team)+'|'+String(__g.minute));
                 if(__mk&&__gs.has(__mk)) continue; if(__mk) __gs.add(__mk); __gd.push(__g); }
-              ms[k].goals=__gd; ms[k].goals_deduped={before:(__mg.goals||[]).length,after:__gd.length,rule:'one entry per team + minute; a goal with no minute is never merged'}; } ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; ms[k].disallowed_goals=(()=>{try{const __m=st.m[k]||{};const __mins=new Set();
-              for(const __v of (__m.vars||[])) __mins.add(String(__v.minute));
-              for(const __e of (__m.events||[])) if(isRejectedGoal(__e)) __mins.add(String(__e.minute));
+              ms[k].goals=__gd; ms[k].goals_deduped={before:(__mg.goals||[]).length,after:__gd.length,rule:'one entry per team + minute; a goal with no minute is never merged'}; } ms[k].goals_unnamed=(__mg.goals||[]).filter(g=>g&&!g.name).length; ms[k].goals_disputed=(__mg.goals||[]).filter(g=>g&&g.name_disputed).length; /* 2026-12-19 (parent 18:42 Cairo): this returned null in the field, and the reason was scope, not data: ticks()
+              has no `st` (it reads this.st), so the first line threw and the catch wrote null - a measured-looking
+              field that measured nothing. The disallowed goals live on the detail row (dt.det[k].vars, the same array
+              the published `vars` is built from) plus any event the merge already rejected. */
+            ms[k].disallowed_goals=(()=>{try{const __d=((this.dt&&this.dt.det)||{})[k]||{};const __mins=new Set();
+              for(const __v of (__d.vars||[])) __mins.add(String(__v.minute));
+              for(const __e of (((this.st.m[k]||{}).events)||[])) if(isRejectedGoal(__e)) __mins.add(String(__e.minute));
               return __mins.size;}catch(e){return null;}})(); ms[k].name_links=nameLinks(__mg.goals).slice(0,12);
         /* Owner 2026-12-14 (parent 23:34 Cairo): a live row publishes the score the merge already computed. The user
            is on build 527 watching live matches now; a null score is an empty screen, not caution. When the merge is the
@@ -3060,6 +3064,13 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        five-row batch. Every favourite in the window is named in the batch now, and the batch grows past five to
        hold them; the rest of it is still the stalest of the others. */
     const __favs=__cands.filter(c=>c.fav===1); const __batch=__favs.slice();
+    /* 2026-12-19 (parent 18:42 Cairo): a finished row that still owes its score correction takes a slot of its
+       own, the way a favourite does. Measured 14:41Z: Brentford v Newcastle was closed at 14:32:02Z and never read
+       again - the reconciliation rows are grp 1 and the rotation sorts grp 0 (live) first and then cuts at the cap,
+       so with twelve live rows holding every slot a grp 1 row never gets one. The correction was not wrong; it
+       never reached the row. Two at a time, and only until each row has its correction written. */
+    const __fix=__cands.filter(c=>c.grp===1&&!(st.m[c.k]&&st.m[c.k].scoreCorrection)).slice(0,2);
+    for(const c of __fix){ if(!__batch.includes(c)) __batch.push(c); }
     /* 2026-12-19 (parent 14:47 Cairo, measured 14:20Z): with fourteen live rows the batch of five made a screen row
        wait three cycles - 33 to 45 s on the rows whose last read is only the detail ladder, because games/current
        returned 100 games and did not carry them. The batch is sized to the row count and the 15 s target now:
@@ -3070,7 +3081,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const __rows=Math.max(1,__cands.filter(c=>c.grp===0).length);
     const __cap=Math.min(9,Math.max(5,__favs.length,Math.ceil(__rows*10000/15000)));
     st.detailBatch={cap:__cap,live_rows:__rows,target_ms:15000,cycle_ms:10000,rule:'cap = min(9, max(5, favourites, ceil(live_rows*10000/15000))) - the 15 s target sized against the 3,600/hour detail cap'};
-    for(const c of __cands){ if(__batch.length>=__cap) break; if(c.fav===1) continue; __batch.push(c); }
+    for(const c of __cands){ if(__batch.length>=__cap) break; if(c.fav===1) continue; if(__fix.includes(c)) continue; __batch.push(c); }
     st.ld=t; this.bump('det',__batch.length); if(st.detH) st.detH.n=(st.detH.n||0)+__batch.length;
     await Promise.allSettled(__batch.map(c=>this.__detOne(c,t,now)));
   }

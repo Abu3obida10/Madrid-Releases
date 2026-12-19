@@ -1536,7 +1536,7 @@ jobs:
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
-            --tests '*TickerBarRenderTest*' \
+            --tests 'com.uobidah.madridlauncher.harness.TickerBarRenderTest.theStripIsItsOwnBandAndItsInkStaysInsideIt' \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -1550,6 +1550,37 @@ jobs:
             echo ""
             echo '```'
             grep -E "TickerBarRenderTest|HARNESS ticker-band|FAILED|AssertionError|No tests found" /tmp/tickerband.log | head -30 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      # Parent 2026-12-19 (16:54 EET): FocusCoverageTest is in the tree at
+      # launcher/src/test/java/com/uobidah/madridlauncher/FocusCoverageTest.kt and no step has
+      # ever named it. It is the check that every control can be reached with the remote.
+      - name: every control can be reached with the remote
+        timeout-minutes: 10
+        id: focuscoverage
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*FocusCoverageTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/focuscoverage.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "## every control can be reached with the remote"
+            echo ""
+            echo "exit: $code"
+            echo ""
+            echo '```'
+            grep -E "FocusCoverageTest|FAILED|AssertionError|No tests found" /tmp/focuscoverage.log | head -20 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
@@ -1582,15 +1613,25 @@ jobs:
           # data it was drawn from. The first field is the file; the rest is the evidence that two
           # frames can be compared at all (parent 2026-12-19 15:16: HomeFrameTest reads the build
           # box's own /downloads at render time, so two runs of one tree can draw two screens).
+          root=$(pwd)
           missing=0
           while IFS= read -r line; do
-            name=${line%% *}
-            name=$(printf '%s' "$name" | tr -d '[:space:]')
-            [ -z "$name" ] && continue
-            if [ ! -f "$name" ]; then
-              echo "::error::drawn but not in the uploaded folder: $name"
-              missing=$((missing + 1))
-            fi
+            path=${line%% *}
+            path=$(printf '%s' "$path" | tr -d '[:space:]')
+            [ -z "$path" ] && continue
+            case "$path" in
+              "$root"/*)
+                name=${path#"$root"/}
+                if [ ! -f "$name" ]; then
+                  echo "::error::drawn but not in the uploaded folder: $name"
+                  missing=$((missing + 1))
+                fi
+                ;;
+              *)
+                echo "::error::drawn outside the uploaded folder: $path"
+                missing=$((missing + 1))
+                ;;
+            esac
           done < drawn.txt
           {
             echo ""

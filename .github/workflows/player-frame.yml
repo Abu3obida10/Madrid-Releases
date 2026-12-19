@@ -155,6 +155,13 @@ jobs:
             adb shell dumpsys window > out/window.txt 2>/dev/null || true
             adb shell dumpsys window windows >> out/window.txt 2>/dev/null || true
             adb shell dumpsys activity activities > out/activities.txt 2>/dev/null || true
+            # Owner 2026-12-19 (parent 18:27 EET): run 50510689323 wrote a non-empty out/window.txt with no
+            # mCurrentFocus and no mFocusedApp in it, so the next run prints what the dump actually says instead of
+            # asking a reader to guess at the format on this image.
+            echo "--- dumpsys window (first 30 lines) ---"
+            head -30 out/window.txt || true
+            echo "--- dumpsys activity activities (focus lines) ---"
+            grep -iE 'mResumedActivity|mFocusedActivity|topResumedActivity' out/activities.txt | head -5 || true
             focus=$(grep -m1 mCurrentFocus out/window.txt || grep -m1 mFocusedApp out/window.txt || grep -m1 mResumedActivity out/activities.txt || true)
             echo "focus_source=$(grep -l . out/window.txt out/activities.txt 2>/dev/null | head -1) $focus" | tee out/focus.txt
             if [ -z "$focus" ]; then echo "PLAYER-FRAME lit=n/a reason=focus_not_reported detail=dumpsys window and dumpsys activity printed no focus line"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi

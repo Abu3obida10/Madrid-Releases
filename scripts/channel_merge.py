@@ -2079,7 +2079,46 @@ def kickoff_date(match_key):
 _IDENTITY_BY_NAME = {}
 
 
-def channel_identity(name, channel_id=None):
+# The four platforms the owner named, with the identity he gave them. Anything else is slugged from its own
+# `platform=` string: stable, but a new platform reads as `platform:<slug>` until someone adds it here.
+PLATFORM_IDENTITY_SLUGS = {
+    'starz play': 'starzplay', 'starzplay': 'starzplay', 'ستارزبلاي': 'starzplay',
+    'stc tv': 'stc-tv', 'stc': 'stc-tv', 'إس تي سي تي في': 'stc-tv',
+    'shasha': 'shasha', 'شاشا': 'shasha', 'تطبيق شاشا': 'shasha',
+    'shahid': 'shahid', 'شاهد': 'shahid', 'mbc شاهد': 'shahid',
+}
+
+
+# A row whose own name says it is a platform must carry the platform string that gives it an identity. Without one
+# there is nothing stable to count it by, so it is refused rather than silently dropped (owner 2026-12-19 10:45).
+PLATFORM_NAME_MARKERS = ('تطبيق', 'منصة')
+
+
+def looks_like_a_platform_name(name):
+    """True when the channel's own name says it is a platform, so a missing `platform=` is a missing identity."""
+    s = str(name or '').strip().lower()
+    return bool(s) and any(m in s for m in PLATFORM_NAME_MARKERS)
+
+
+def platform_identity(platform):
+    """The stable identity of a platform row: `platform:<slug>`, from the row's own `platform=`, never from its name.
+
+    2026-12-19 (parent 10:45 EET): three rows carrying «تطبيق ستارزبلاي» with `platform=Starz Play` were refused by
+    the identity guard - correctly, because a value is counted by the identity it belongs to and they had none. The
+    answer is not to exempt a platform row from the guard (the guard's worth is that every row can be compared with
+    the file this run replaces); it is to give the row an identity. The slug comes from `platform=`, which is the
+    registry's own string and does not move when a source changes how it spells the Arabic name.
+    """
+    s = str(platform or '').strip().lower()
+    if not s:
+        return ''
+    if s in PLATFORM_IDENTITY_SLUGS:
+        return 'platform:%s' % PLATFORM_IDENTITY_SLUGS[s]
+    s = re.sub(r'[^0-9a-z\u0621-\u064a]+', '-', s).strip('-')
+    return ('platform:%s' % s) if s else ''
+
+
+def channel_identity(name, channel_id=None, platform=None):
     """The registry's own id for a broadcast, or '' when nothing names one.
 
     2026-12-16 (parent 22:53 EET): the guard compared spellings, and it measured the file's own normalisation instead
@@ -2092,7 +2131,7 @@ def channel_identity(name, channel_id=None):
         return str(channel_id).strip()
     key = _rid(name or '')
     if not key:
-        return ''
+        return platform_identity(platform) if platform else ''
     if not _IDENTITY_BY_NAME:
         for c in registry_channels():
             cid = c.get('channel_id')
@@ -2101,7 +2140,11 @@ def channel_identity(name, channel_id=None):
             for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
                 if s:
                     _IDENTITY_BY_NAME.setdefault(_rid(s), cid)
-    return _IDENTITY_BY_NAME.get(key, '')
+    ident = _IDENTITY_BY_NAME.get(key, '')
+    if not ident and platform:
+        # a platform row's identity is its platform, not its name: no registry row will ever carry «تطبيق ستارزبلاي»
+        return platform_identity(platform)
+    return ident
 
 
 def platform_entries(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None):
@@ -2119,11 +2162,17 @@ def platform_entries(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE, since=None
         mk = r.get('match_key')
         for b in (r.get('broadcasts') or []):
             plat = b.get('platform')
-            if not plat or (b.get('channel_kind') or '') in kinds_without_one:
+            if not plat:
+                # 2026-12-19 (parent 10:45 EET): a platform row with no `platform=` has no identity and is refused,
+                # not skipped. Skipping it is silence about a row the file is about to carry.
+                if looks_like_a_platform_name(b.get('channel')):
+                    unidentified.append((mk, b.get('channel') or '', ''))
+                continue
+            if (b.get('channel_kind') or '') in kinds_without_one:
                 continue
             if placeholder_values.not_a_placeholder(plat) is None:
                 continue
-            ident = channel_identity(b.get('channel'), b.get('channel_id'))
+            ident = channel_identity(b.get('channel'), b.get('channel_id'), b.get('platform'))
             if not ident:
                 unidentified.append((mk, b.get('channel') or b.get('channel_id') or '', plat))
                 continue
@@ -2909,6 +2958,11 @@ def main():
                 disputed.append((r['match_key'], b))
         if merged:
             merged_rows += 1
+            # 2026-12-19 (parent 10:45 EET): a platform row is a row and it carries its own identity, so the guard
+            # that requires one keeps its absolute rule instead of being given an exemption for platforms.
+            for _b in merged:
+                if _b.get('platform') and not _b.get('channel_id'):
+                    _b['channel_id'] = platform_identity(_b['platform'])
             r['broadcasts'] = merged
         elif r.get('broadcasts'):
             # No lane named anything for this row. An absent record is not evidence that the channel is gone, so

@@ -788,3 +788,23 @@ appends to cannot live in the tree as a single committed file. Either it goes ou
 like `/tmp/push-receipts`), or it is written once per lane under its own name (`health/content_guard_allowed/<lane>.json`)
 so two lanes never write the same path. Until one of those is done, every lane keeps a tracked file dirty at push time
 and the only thing standing between it and a blocked run is the rebase rescue.
+
+## #10 The athlete id is not written on the row, so nothing downstream can key on it
+
+Found 2026-12-19. Two published files carry scorer rows and neither reliably carries the id of the player it names:
+
+```
+match_scorers.json       1434 scorer entries · player_365_id on 38 · a Latin name on 176 · the rest Arabic only
+competition_scorers.json 1369 rows           · player_id on 1172 · 197 rows in 6 competitions with none
+```
+
+Every consequence of this follows from that one fact. The photo is built from the 365 athlete id, so a row without it
+has no photo to build (the photo the screen shows for those rows comes from the ys id instead, which is why the
+published file has 0 rows without a photo and 197 rows with no 365 link). The name correction table is keyed by
+athlete id, so a row without one can only be matched on its Arabic name - which is the name in doubt - and a match on
+it would be a guess dressed as a fix. And the app cannot join a scorer to anything the athlete endpoint says.
+
+This is the same defect in both files, and the fix is in the writers that build the rows: the id the source gave has
+to be written on the row it named, before anything downstream is asked to use it. Until then, `scorer_name_corrections`
+applies where an id exists (9 of its 15 entries, in `competition_scorers.json`) and cannot be applied where it does
+not - `match_scorers.json`, where the 15 do not live.

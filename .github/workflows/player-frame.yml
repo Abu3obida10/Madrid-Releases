@@ -152,20 +152,31 @@ jobs:
             if [ ! -s out/am-start.txt ]; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=am_start_printed_nothing"; exit 1; fi
             if echo "$start" | grep -qi 'Error\|Permission Denial'; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(echo "$start" | tr '\n' ' ' | cut -c1-200)"; adb shell dumpsys window | head -40 > out/window.txt || true; exit 1; fi
             sleep 25
-            adb shell dumpsys window > out/window.txt 2>/dev/null || true
-            adb shell dumpsys window windows >> out/window.txt 2>/dev/null || true
+            # Owner 2026-12-19 (parent 18:28 EET): four sources, in order of how reliable they are on API 30, and the
+            # first one that names an activity decides. When none of them does, the run prints the first ten lines of
+            # each so the next reader sees the format this image actually prints instead of guessing at it.
             adb shell dumpsys activity activities > out/activities.txt 2>/dev/null || true
-            # Owner 2026-12-19 (parent 18:27 EET): run 50510689323 wrote a non-empty out/window.txt with no
-            # mCurrentFocus and no mFocusedApp in it, so the next run prints what the dump actually says instead of
-            # asking a reader to guess at the format on this image.
-            echo "--- dumpsys window (first 30 lines) ---"
-            head -30 out/window.txt || true
-            echo "--- dumpsys activity activities (focus lines) ---"
-            grep -iE 'mResumedActivity|mFocusedActivity|topResumedActivity' out/activities.txt | head -5 || true
-            focus=$(grep -m1 mCurrentFocus out/window.txt || grep -m1 mFocusedApp out/window.txt || grep -m1 mResumedActivity out/activities.txt || true)
-            echo "focus_source=$(grep -l . out/window.txt out/activities.txt 2>/dev/null | head -1) $focus" | tee out/focus.txt
-            if [ -z "$focus" ]; then echo "PLAYER-FRAME lit=n/a reason=focus_not_reported detail=dumpsys window and dumpsys activity printed no focus line"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi
-            if ! echo "$focus" | grep -q "$PLAYER_ACTIVITY_NAME"; then echo "PLAYER-FRAME lit=n/a reason=player_not_foreground detail=$(echo "$focus" | tr '\n' ' ' | cut -c1-200)"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi
+            adb shell dumpsys activity top > out/activity-top.txt 2>/dev/null || true
+            adb shell dumpsys window displays > out/window-displays.txt 2>/dev/null || true
+            adb shell dumpsys window > out/window.txt 2>/dev/null || true
+            f1=$(grep -iE 'mResumedActivity|ResumedActivity' out/activities.txt | head -1 || true)
+            f2=$(grep -m1 'ACTIVITY' out/activity-top.txt || true)
+            f3=$(grep -iE 'focus|mCurrent' out/window-displays.txt | head -1 || true)
+            f4=$(grep -iE 'mCurrentFocus|mFocusedApp' out/window.txt | head -1 || true)
+            focus=""
+            focus_src=""
+            if [ -z "$focus" ] && [ -n "$f1" ]; then focus="$f1"; focus_src=activities; fi
+            if [ -z "$focus" ] && [ -n "$f2" ]; then focus="$f2"; focus_src=activity-top; fi
+            if [ -z "$focus" ] && [ -n "$f3" ]; then focus="$f3"; focus_src=window-displays; fi
+            if [ -z "$focus" ] && [ -n "$f4" ]; then focus="$f4"; focus_src=window; fi
+            echo "focus_source=$focus_src $focus" | tee out/focus.txt
+            if [ -z "$focus" ]; then echo "--- out/activities.txt (first 10 lines) ---"; head -10 out/activities.txt 2>/dev/null || true; echo "--- out/activity-top.txt ---"; head -10 out/activity-top.txt 2>/dev/null || true; echo "--- out/window-displays.txt ---"; head -10 out/window-displays.txt 2>/dev/null || true; echo "--- out/window.txt ---"; head -10 out/window.txt 2>/dev/null || true; fi
+            if [ -z "$focus" ]; then echo "PLAYER-FRAME lit=n/a reason=focus_not_reported detail=no source named an activity; the four dumps are above"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi
+            if ! echo "$focus" | grep -q "$PLAYER_ACTIVITY_NAME"; then
+              echo "PLAYER-FRAME lit=n/a reason=player_not_foreground detail=$(echo "$focus" | tr '\n' ' ' | cut -c1-200)"
+              adb exec-out screencap -p > out/player-frame.png
+              exit 1
+            fi
             adb exec-out screencap -p > out/player-frame.png
             if [ ! -s out/player-frame.png ]; then echo "PLAYER-FRAME lit=n/a reason=no_frame"; exit 1; fi
             adb shell dumpsys media.player > out/media-player.txt 2>/dev/null || true

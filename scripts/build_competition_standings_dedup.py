@@ -42,6 +42,27 @@ def group_by_competition(comps):
     return byid
 
 
+# 2026-12-19 (parent 05:31): a row whose name is a match result - `W SPA/FRA`, `L NET/POR` - is not a club, and a
+# table carrying one is dropped whole rather than published missing rows. Measured on the served file at 03:11:18Z:
+# one competition, تصفيات أمم أوروبا, eight such rows; no other competition matched.
+RESULT_STRING = re.compile(r'^[WL]\s+\S|/')
+
+
+def carries_a_result_string(entry):
+    """The row's own name when the source put a match result in the team-name field, else None.
+
+    The parent's decision: the table leaves the published file until the source is fixed, because a table missing
+    eight rows claims to be a table and "not available" is the honest state. The reason travels in `dropped`, where
+    the parser and the next reader can find it.
+    """
+    for _t in (entry or {}).get('tables') or []:
+        for _r in (_t.get('rows') or []):
+            _n = str(_r.get('name_ar') or '')
+            if RESULT_STRING.search(_n):
+                return _n
+    return None
+
+
 def main():
     d=json.load(open(SRC,encoding='utf-8'))
     comps=d['competitions']
@@ -107,12 +128,31 @@ def main():
         'in_his_list':False,'his_list_name':None,'duplicate_of':None,'duplicate_keys':[],'aliases':[]}
     # --- build
     out={}; dropped=[]; dupmap={}
+
+    def carries_a_result_string(entry):
+        """The row's own name when the source put a match result in the team-name field, else None."""
+        for _t in entry.get('tables') or []:
+            for _r in (_t.get('rows') or []):
+                _n = str(_r.get('name_ar') or '')
+                if RESULT_STRING.search(_n):
+                    return _n
+        return None
     for cid,keys in byid.items():
         k=canon[cid]
         if cid==AR_OLD:
             dropped.append({'competition_id':AR_OLD,'key':k,'source_name':old_entry.get('source_name'),
                             'row_count':old_entry.get('row_count'),'reason':'365 answers federal-a for this id: it is the Argentine third tier, not the league. The top division (72, liga-profesional, 30 rows) replaces it.',
                             'groups_seen':[t.get('name_ar') for t in (old_entry.get('tables') or [])]})
+            continue
+        _result_row = carries_a_result_string(comps[k])
+        if _result_row:
+            dropped.append({'competition_id':cid,'key':k,'source_name':comps[k].get('source_name'),
+                            'row_count':comps[k].get('row_count'),
+                            'reason':('the source put a match result in the team-name field (%r), so this table is not '
+                                      'published: a table missing eight rows claims to be a table, and "not available" '
+                                      'is the honest state. It returns when the source prints club names again.'
+                                      % _result_row),
+                            'groups_seen':[t.get('name_ar') for t in (comps[k].get('tables') or [])]})
             continue
         e=json.loads(json.dumps(comps[k]))
         others=[x for x in keys if x!=k]

@@ -1622,7 +1622,12 @@ def apply_lane(live, lane, now_iso, corrections=None):
                            % (der['folded']['home'], der['folded']['away'], der['shootout']['home'],
                               der['shootout']['away'])))
             row['score_is_current'] = False
-        elif h is not None and a is not None and conf != 'disputed':
+        # Owner 2026-12-19 (parent 18:43 EET): Brentford x Newcastle kept publishing 1-5 on the centre while the lane's
+        # own tick carried livescore [1, 4] - because the tick is `disputed` (its goal list derives 1-5 from a 1-4
+        # source) and this branch refused every disputed row, so the row published no score at all and the centre kept
+        # the older number. A dispute about the derived count is not a dispute about livescore: when the numbers came
+        # from livescore they are published, and the row keeps `score_state: disputed` beside them.
+        elif h is not None and a is not None and (conf != 'disputed' or _score_fields.get('score_used') == 'livescore'):
             # Owner 2026-12-07 (parent 20:52): a score the lane prints for a match that has started is that match's
             # score, whatever the corroboration label says. 'none' means the two sources did not agree on it, not that
             # the number is absent - and refusing it published live cards with no result, which is the complaint the
@@ -1637,6 +1642,9 @@ def apply_lane(live, lane, now_iso, corrections=None):
             # on the published file, 365 of 366 scored rows had it null. The block already names the source; the row
             # now carries the same name in the same breath.
             row['score_source'] = row['score']['source']
+            if conf == 'disputed':
+                row['score_state'] = 'disputed'
+                row['score_disputed_but_published_from'] = 'livescore'
             row['score_as_of_utc'] = lane.get('generated_utc')
             row['score_is_current'] = not t.get('stale', False)
             if _corr:

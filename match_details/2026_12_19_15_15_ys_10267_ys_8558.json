@@ -9,8 +9,8 @@
  "status": "finished",
  "score": {
   "home": 0,
-  "away": 1,
-  "as_of": "2026-12-19T15:49:58.477Z",
+  "away": 2,
+  "as_of": "2026-12-19T16:28:38.897Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -27,7 +27,8 @@
   "lineups_home": "no_page: expected_lineups.json carries this XI with no source_url, so it is not published",
   "lineups_away": "no_page: expected_lineups.json carries this XI with no source_url, so it is not published",
   "team_rating": "probed_empty: the page about this match states no club rating",
-  "lineups": "no_starters_stated"
+  "lineups": "no_starters_stated",
+  "goals": "goals_fewer_than_score: the goal list on this row says 0-1 and the score says 0-2, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "renderings": [
   {
@@ -715,7 +716,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-19T16:31:12Z",
+ "written_at": "2026-12-19T16:58:18Z",
  "absent_dropped": {
   "status_365.status_id": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state status_365 at all",
   "status_365.value": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state status_365 at all",
@@ -782,10 +783,10 @@
   "referee.stale_reading": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state referee but not this value, so the block is published without it",
   "referee.name_latin": "not_stated_by_sources: the sources read this cycle (filgoal page, 365 page) state referee but not this value, so the block is published without it",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
-  "goals": "not_started_has_no_goals",
+  "goals": "goals_fewer_than_score",
   "stats": "probed_empty"
  },
- "value_changed_at": "2026-12-19T16:31:12Z",
+ "value_changed_at": "2026-12-19T16:58:18Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -1113,7 +1114,6 @@
  },
  "data_as_of": "2026-12-08T14:24:32Z",
  "data_as_of_absent": {
-  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
@@ -1259,7 +1259,8 @@
   ]
  },
  "absent_reason": {
-  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
+  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
+  "goals": "the goal list on this row says 0-1 and the score says 0-2, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "lineups": {
   "predicted": {
@@ -1292,7 +1293,7 @@
    }
   },
   "stale_reading": true,
-  "read_age_hours": 26.5
+  "read_age_hours": 26.9
  },
  "player_stats": {
   "source": "365scores game endpoint",
@@ -1541,28 +1542,6 @@
    ]
   }
  },
- "goals": [
-  {
-   "minute": 9,
-   "team": "away",
-   "player_ar": "روبرتو فيرنانديز",
-   "player_script": "ar",
-   "assist_script": "ar",
-   "player_photo": null,
-   "type": "goal",
-   "assist_ar": "بريان سرقسطة",
-   "name_missing_reason": null,
-   "source_urls": [],
-   "source": "live-lane/365scores",
-   "player_id": 101119,
-   "player_id_source": "match_events.json player_id"
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "score_at_validation": "0-1",
  "stats": {
   "rows": [
    {
@@ -1913,11 +1892,22 @@
  },
  "stopped": {
   "fields": [
-   "form.away.archive.partial"
+   "goals"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "form.away.archive.partial": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
+   "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state it"
   }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 0,
+   "away": 2
+  },
+  "found": {
+   "home": 0,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

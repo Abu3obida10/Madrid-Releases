@@ -764,8 +764,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T15:16:28Z#7ecfefc6#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#screen-focus-5s#detail-deferred';
-const BUILD_CODE='7ecfefc6';
+const BUILD='2026-12-19T15:18:05Z#53a6e111#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#focus-cycle-5s';
+const BUILD_CODE='53a6e111';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -3066,7 +3066,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        poll365's - a return that nothing counts is a return nobody can see. The enq exit is the one that spends the
        cycle on enrichment instead of a read, so it is counted separately from the read it replaces. */
     const __dskip=(why)=>{ st.detailSkips=st.detailSkips||{gate:0,cap:0,breaker:0,enq:0,none:0}; st.detailSkips[why]=(st.detailSkips[why]||0)+1; st.detailSkipLast={why:why,at:Date.now()}; };
-    if(t-(st.ld||0)<gap){ __dskip('gate'); return; }
+    /* 2026-12-19 (parent 19:16 Cairo): a focus row is read every 5 s, and the cycle gate decides how often the lane
+       runs at all - a flat 10 s gate cannot produce a 5 s read however the batch is ordered. Measured 15:17Z with
+       one focus row on the 10 s gate: ages 15, 21, 4, 9, 1, 6, 12, 17, 4, 9 - the 5 s due time was never binding.
+       With a focus list the cycle is 5 s, and that cycle carries only the focus rows and the favourites: the rest is
+       deferred and counted, which is the trade the parent chose over raising the hourly ceiling. */
+    const __fxKeys=(st.focus&&(Date.now()-(st.focus.at||0))<90000)?(st.focus.keys||[]):[];
+    const __cycleGap=__fxKeys.length?Math.min(gap,5000):gap;
+    if(t-(st.ld||0)<__cycleGap){ __dskip('gate'); return; }
     /* 2026-12-13 (parent 05:56Z): a hard ceiling, so a day with fifteen live rows cannot walk past the budget. One
        line when it trips, and nothing retries until the hour turns. */
     const __hr=Math.floor(t/3600e3);
@@ -3104,7 +3111,6 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        has not come round, because the clock that matters for it is the screen's, not the rotation's. When the focus
        rows alone fill the batch the rest is deferred and counted - the parent asked for that to be visible rather
        than silent. No focus (or one older than 90 s) means this block does nothing at all. */
-    const __fxKeys=(st.focus&&(Date.now()-(st.focus.at||0))<90000)?(st.focus.keys||[]):[];
     const __fx=[];
     for(const __k of __fxKeys){ const __m=st.m[__k]; if(!__m) continue; const __id=revMap()[__k]; if(!__id) continue;
       const __sx=String(__m.status365||__m.status||'').toUpperCase(); if(!(__sx==='LIVE'||__sx==='HT')) continue;
@@ -3129,8 +3135,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const __rows=Math.max(1,__cands.filter(c=>c.grp===0).length);
     const __cap=Math.min(9,Math.max(5,__favs.length,Math.ceil(__rows*10000/15000)));
     st.detailBatch={cap:__cap,live_rows:__rows,target_ms:15000,cycle_ms:10000,rule:'cap = min(9, max(5, favourites, ceil(live_rows*10000/15000))) - the 15 s target sized against the 3,600/hour detail cap'};
+    const __capEff=__fxKeys.length?Math.max(__favs.length+__fx.length,1):__cap;
+    if(__fxKeys.length) st.detailBatch=Object.assign({},st.detailBatch,{cap:__capEff,cap_base:__cap,focus_n:__fx.length,cycle_ms:__cycleGap});
     let __deferred=0;
-    for(const c of __cands){ if(c.fav===1) continue; if(__fix.includes(c)) continue; if(__fx.some(x=>x.k===c.k)) continue; if(__batch.length>=__cap){ __deferred++; continue; } __batch.push(c); }
+    for(const c of __cands){ if(c.fav===1) continue; if(__fix.includes(c)) continue; if(__fx.some(x=>x.k===c.k)) continue; if(__batch.length>=__capEff){ __deferred++; continue; } __batch.push(c); }
     if(__fxKeys.length){ st.detailDeferred=st.detailDeferred||{n:0,last_at:null,last_n:0,rule:'candidates left unread in a cycle because the batch was full - counted while a screen focus list is steering the rotation'}; st.detailDeferred.n+=__deferred; st.detailDeferred.last_n=__deferred; st.detailDeferred.last_at=new Date(t).toISOString(); st.detailDeferred.focus_n=__fx.length; }
     st.ld=t; this.bump('det',__batch.length); if(st.detH) st.detH.n=(st.detH.n||0)+__batch.length;
     await Promise.allSettled(__batch.map(c=>this.__detOne(c,t,now)));

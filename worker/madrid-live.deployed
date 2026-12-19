@@ -803,8 +803,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T17:11:49Z#997b9554#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#schedule-never-beats-live#ft-stale-1800';
-const BUILD_CODE='997b9554';
+const BUILD='2026-12-19T17:14:00Z#f464139e#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#stale-holds-on-the-document';
+const BUILD_CODE='f464139e';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1533,7 +1533,14 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
         score_365_folded_not_the_match_score:null,score_365_state:'absent',shootout:null,score_source:null,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
         home_goals:null,away_goals:null,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
-    /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>KICKOFF_AGE_UNKNOWN_MIN*60e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);}
+    /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>KICKOFF_AGE_UNKNOWN_MIN*60e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}/* 2026-12-19 (parent 19:11 Cairo): stale has to hold on the DOCUMENT, not on the row builder's snapshot. The claim
+       a row was built with can be UNKNOWN while the retire pass later publishes it as FT with the last read
+       (status_source out_of_live_with_score) - measured on 2026-12-16|17:30|ys:582749|ys:101918, read 243,644 s
+       earlier, published FT, stale false. Recomputed here, after every writer, on the row that is served:
+       unfinished 180 s, FT 1800 s, UNKNOWN exempt. */
+      { const __ra=(typeof row.read_age_s==='number'?row.read_age_s:null); const __s=String(row.status||'').toUpperCase();
+        if(__ra!=null&&__s!=='UNKNOWN'){ const __lim=(__s==='FT')?1800:180; row.stale=(__ra>__lim); } }
+      row.status_stale=(row.stale===true);}
     /* 2026-12-10 (parent 17:00Z): the app's freshness gate reads this file's build time, and the file is rebuilt on every
        request, so a match whose score stopped being read still looks live. A row's score is as old as the read behind it:
        lastSeenAt is stamped at every read that can move a score (365 detail, 365 list, telegram), and the row's own stale

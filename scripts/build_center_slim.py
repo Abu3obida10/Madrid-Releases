@@ -48,12 +48,27 @@ CARD_FIELDS = (
     'home_team_id', 'away_team_id', 'score_home', 'score_away', 'scorers', 'competition_ar',
     'channel_ar', 'channel_alt', 'channel_others', 'channel_state', 'channel_app', 'commentator_ar',
     'stadium_ar', 'referee_ar', 'round_ar', 'round_source', 'goals_state',
+    # 2026-12-19 (parent 19:41 EET): `goals_state` reached the card and said "the list is short" while `goals_missing`
+    # and `goals_withheld` were dropped here, so the screen could not say short BY HOW MANY. A state without its
+    # number is half a sentence. `score_used` and `score_fields_disagree` are named too: a field a report promises is
+    # either on the row or not promised at all.
+    'goals_missing', 'goals_withheld', 'score_used', 'score_fields_disagree',
 )
 # 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
 # __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
 # /match_center.json from it - status, kickoff_utc and score are what that route overlays ticks onto. Measured on the
 # served route that morning: 859 rows carrying `match_key` and `legacy_keys` and nothing else, so the document the app
 # falls back to had no score at all. These are the fields the derived centre reads, and nothing more.
+
+
+def _score_fields_disagree(m):
+    """Whether the row's two ways of stating the score disagree, or None when one of them is not stated."""
+    sc = m.get('score') or {}
+    home, away = sc.get('home'), sc.get('away')
+    sh, sa = m.get('score_home'), m.get('score_away')
+    if home is None or away is None or sh is None or sa is None:
+        return None
+    return [home, away] != [sh, sa]
 
 
 def _row(m):
@@ -115,6 +130,12 @@ def _row(m):
         # it, so an empty list and a list nobody read looked the same on the screen. Copied as the centre states it;
         # measured on the centre today: recorded 264, not_recorded 98, incomplete 36, zero_zero 24.
         'goals_state': m.get('goals_state'),
+        # The count behind the state, and what was held back - null when the centre states nothing, which is a
+        # different fact from the projection dropping the key.
+        'goals_missing': m.get('goals_missing'),
+        'goals_withheld': m.get('goals_withheld'),
+        'score_used': m.get('score_used'),
+        'score_fields_disagree': _score_fields_disagree(m),
         # 2026-12-17 (parent 11:15 Cairo): see CARD_FIELDS. `channel_state` is the row's own word for why there is a
         # channel or not; without it the card cannot tell 'المصدر ساكت' from 'إحنا ماقريناش'. `channel_app` is the
         # app-side channel the registry states; measured on the centre today it is null on all 880 rows, and a field

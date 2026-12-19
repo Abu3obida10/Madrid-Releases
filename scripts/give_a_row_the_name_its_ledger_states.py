@@ -58,9 +58,11 @@ def main(argv=None):
     if not args.write:
         print('dry run: pass --write to publish')
         return 0
-    with open(REGISTRY, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-    print('written: %s' % REGISTRY)
+    # Owner 2026-12-19 (parent 19:33 EET): the registry is a published file, so it is written through the one
+    # writer every published file goes through - that is where the Latin-digit conversion and the write stamp live.
+    import feed_stamp
+    changed, stamp = feed_stamp.save_feed(REGISTRY, doc)
+    print('written: %s (changed=%s, stamp=%s)' % (REGISTRY, changed, stamp))
     return 0
 
 

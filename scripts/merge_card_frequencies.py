@@ -335,7 +335,8 @@ def main(argv=None):
                           'card_age_hours': None if age is None else round(age, 2),
                           'max_age_h': MAX_AGE_H}, ensure_ascii=False))
         if args.write:
-            json.dump(doc, open(FREQ, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            import feed_stamp
+            feed_stamp.save_feed(FREQ, doc)
         return 0
     before = counted(doc)
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -355,7 +356,8 @@ def main(argv=None):
                       'kinds_normalised': len(moved),
                       'names_not_in_registry': log['names_not_in_registry']}, ensure_ascii=False))
     if args.write:
-        json.dump(doc, open(FREQ, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        import feed_stamp
+        feed_stamp.save_feed(FREQ, doc)
         print('written channels_frequencies.json')
     else:
         print('report only (pass --write to publish)')

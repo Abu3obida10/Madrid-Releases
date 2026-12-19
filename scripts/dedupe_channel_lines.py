@@ -146,8 +146,11 @@ def main(argv=None):
                                     'read_at': e['dropped_read_at'], 'reason': e['reason']} for e in log]},
                      ensure_ascii=False))
     if args.write:
-        json.dump(doc, open(FREQ, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print('written channels_frequencies.json')
+        # Owner 2026-12-19 (parent 19:33 EET): this file is published, so it is written through the one writer
+        # every published file goes through - that is where the Latin-digit conversion and the write stamp live.
+        import feed_stamp
+        _changed, _stamp = feed_stamp.save_feed(FREQ, doc)
+        print('written channels_frequencies.json (changed=%s)' % _changed)
     return 0
 
 

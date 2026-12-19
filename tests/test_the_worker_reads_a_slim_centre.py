@@ -31,7 +31,10 @@ ROW_FIELDS = frozenset({
     'score_verified', 'score_note_ar', 'home_ar', 'away_ar', 'team_name_provenance',
     'minute', 'home_team_id', 'away_team_id', 'score_home', 'score_away', 'scorers',
     'competition_ar', 'channel_ar', 'channel_alt', 'channel_others', 'channel_app', 'channel_state',
-    'commentator_ar', 'stadium_ar', 'referee_ar', 'round_ar', 'goals_state'})
+    'commentator_ar', 'stadium_ar', 'referee_ar', 'round_ar', 'round_source', 'goals_state',
+    # 2026-12-19 (parent 19:41 EET): the state says the list is short; these say by how many and what was held
+    # back, and whether the row's two score fields disagree.
+    'goals_missing', 'goals_withheld', 'score_used', 'score_fields_disagree'})
 
 class TheWorkerReadsASlimCentre(unittest.TestCase):
     def test_only_the_fields_the_worker_reads_are_kept(self):
@@ -64,7 +67,9 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
                                            'channel_others': None, 'channel_app': None, 'channel_state': None,
                                            'commentator_ar': None,
                                            'stadium_ar': None, 'referee_ar': None, 'round_ar': None,
-                                           'goals_state': None}])
+                                           'round_source': None,
+                                           'goals_state': None, 'goals_missing': None, 'goals_withheld': None,
+                                           'score_used': None, 'score_fields_disagree': None}])
         self.assertNotIn('verified_url', json.dumps(out), 'the score keeps its numbers and its as_of, not its url')
 
     def test_the_two_names_the_app_parses_off_this_route_are_on_the_row(self):

@@ -161,11 +161,35 @@ def slowed_down(gaps):
     return m_new > SLOWDOWN_FACTOR * m_old, m_old, m_new
 
 
-def line_for(cadence, max_minutes=MIN_LINE_MINUTES):
-    """min(60, max(10, 2.5 x cadence)) - the cap and the floor are what keep it honest."""
+# Owner 2026-12-19 (parent 17:42 EET): a lane that skips itself for forty minutes has a line that has to sit above
+# that, or the guard measures a cadence the lane is designed not to have. Measured on refresh-competition-tables run
+# #3864: competition_scorers.json was committed 16 minutes ago and the lane's own freshness guard answered skip=1 -
+# it refuses to build a file younger than 2400 seconds - and the auditor then called the same file red at 30.9
+# minutes against a cadence of 10.7. Two guards, two answers, one file. The ceiling is the lane's own number and the
+# margin is room to run in: 40 + 15 = 55, under the existing cap of 60.
+SKIP_CEILING_MINUTES = {
+    'competition_scorers.json': 40,
+    'competition_standings.json': 40,
+    'player_names_ar.json': 40,
+    'league_scorers.json': 40,
+}
+SKIP_MARGIN_MINUTES = 15
+
+
+def line_for(cadence, max_minutes=MIN_LINE_MINUTES, name=None):
+    """min(60, max(10, 2.5 x cadence)) - and never below a lane's own skip ceiling plus a margin."""
+    floor = max_minutes
+    ceiling = SKIP_CEILING_MINUTES.get(name or '')
+    if ceiling:
+        floor = max(floor, ceiling + SKIP_MARGIN_MINUTES)
     if cadence is None:
-        return max_minutes, 'cadence not measured: the floor applies'
-    return min(MAX_LINE_MINUTES, max(max_minutes, round(2.5 * cadence, 1))), 'max(10, 2.5 x %.1f), capped at 60' % cadence
+        return floor, 'cadence not measured: the floor applies' + (
+            ' (this lane skips itself for %d min, so the floor is %d)' % (ceiling, floor) if ceiling else '')
+    line = min(MAX_LINE_MINUTES, max(floor, round(2.5 * cadence, 1)))
+    basis = 'max(10, 2.5 x %.1f), capped at 60' % cadence
+    if ceiling:
+        basis += "; floor %d = the lane's own %d min skip + %d" % (floor, ceiling, SKIP_MARGIN_MINUTES)
+    return line, basis
 
 
 LIVE_FILES = ('match_live.json', 'live_ticks.json')
@@ -201,7 +225,7 @@ def _measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MIN
         cadence = float(cadence_fallback)
         row['cadence_source'] = 'an earlier run: the writes could not be read this time'
     row['cadence_minutes'] = cadence
-    row['line_minutes'], row['line_basis'] = line_for(cadence, max_minutes)
+    row['line_minutes'], row['line_basis'] = line_for(cadence, max_minutes, name=name)
     slowed, m_old, m_new = slowed_down(gaps)
     row['cadence_slowed'] = slowed
     row['live_count'] = live_count_of(name, worker_doc)

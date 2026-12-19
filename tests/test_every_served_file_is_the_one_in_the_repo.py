@@ -232,3 +232,32 @@ class TheOtherRulesHold(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ALineSitsAboveTheLanesOwnSkip(unittest.TestCase):
+    """A lane that refuses to build a file younger than 40 minutes cannot be judged on a 26.8 minute line.
+
+    Owner 2026-12-19 (parent 17:42 EET): refresh-competition-tables run #3864 committed competition_scorers.json 16
+    minutes earlier and skipped the build by design (`skip=1`, the file was younger than 2400 seconds). The auditor
+    then called the same file red at 30.9 minutes against a cadence of 10.7 - two guards, two answers, one file. The
+    line for a file whose lane skips itself is the skip ceiling plus a margin, not 2.5 x a cadence the lane is
+    designed not to have.
+    """
+
+    def test_the_line_for_a_file_its_lane_skips_is_above_the_skip(self):
+        import guard_the_served_file_is_the_one_in_the_repo as G
+        line, basis = G.line_for(10.7, name='competition_scorers.json')
+        self.assertGreaterEqual(line, 40, 'a line under the skip ceiling measures a cadence the lane cannot have')
+        self.assertLessEqual(line, G.MAX_LINE_MINUTES)
+        self.assertEqual(line, 55)
+        self.assertIn('skip', basis)
+
+    def test_an_ordinary_file_keeps_its_measured_line(self):
+        import guard_the_served_file_is_the_one_in_the_repo as G
+        line, _ = G.line_for(10.7, name='match_center.json')
+        self.assertEqual(line, 26.8)
+
+    def test_the_cap_still_holds(self):
+        import guard_the_served_file_is_the_one_in_the_repo as G
+        line, _ = G.line_for(90, name='competition_scorers.json')
+        self.assertEqual(line, G.MAX_LINE_MINUTES)

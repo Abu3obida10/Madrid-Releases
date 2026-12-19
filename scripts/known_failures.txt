@@ -253,3 +253,49 @@ tests.test_the_guard_counts_the_rows_a_repeated_key_holds.TheGuardCountsWhatAKey
 # 2026-12-18 (parent 14:17 EET): the standings rename machinery is red on main before this lane touched it -
 # reproduced with the change stashed. It is why the source returning ZED as «أ» was refused as a lost row
 # instead of declared as a rename. Named here with the date, not edited to look green.
+
+# 2026-12-19 (parent 10:25 EET): the nine reds on the channel tests that were NOT named anywhere. Measured with
+# pytest on main 40587e3 (17 red in the channel-related files: 7 were already named above, 1 is fixed in the
+# preceding commit - `test_channels_lane_queues_instead_of_cancelling`, whose group name was `match-channels` and is
+# now `refresh-channels-feed` - and these nine are named here, one reason line each: what fails, why, and whose it is.
+# Naming is not fixing: a line comes off only when the test passes.
+
+# What fails: the recorded 2026-12-14 patch ops produce a channel entry for `2026-12-14|02:07|ys:7807|ys:6578` that
+# the recorded expectation does not carry. Why: the fixture moved under a patch recorded from an older file, so the
+# ops and the file they are replayed on disagree. Owner: whoever owns the patch-ops recorder.
+tests.test_apply_match_channels_patch_ops.SetFields.test_the_real_patch_applies_with_no_refusal
+
+# What fails: the blocking set in the feed gate no longer contains `the_served_ticks_do_not_carry_the_mirror_reason`,
+# which this test still counts as blocking. Why: the gate's check list changed and the test was not moved with it.
+# Owner: the feed-gate lane, not this one.
+tests.test_feed_gate_blocking_split.TheBlockingSetIsTheWholeOfTheDifference.test_the_failing_set_stops_the_run_without_calling_the_file_unreadable
+
+# What fails: the built `channels` array carries `goals_not_recorded` and `stats_conflicts_delivered` beside the
+# channel names. Why: two non-channel status keys are joined into an array that is meant to hold channels only.
+# Owner: the match_center builder.
+tests.test_match_center_channels_array.Build.test_the_alt_and_others_join_the_array_after_the_primary
+
+# What fails: «تايم سبورت» is not switched to `TIME Sport` in the resolved row. Why: the resolver's alias table has
+# the Latin spelling and not the Arabic one, so one channel is two names again. Owner: the channel-id resolver.
+tests.test_resolve_channel_ids.Resolution.test_a_brand_row_with_no_line_and_no_reason_is_still_only_a_name
+
+# What fails: the lane's restore list does not name `data/lane_steps/refresh_channels.json`. Why: the lane records a
+# step file it does not put back, so the record of the step is left to another lane's staging. Owner: this lane.
+tests.test_the_channels_lane_puts_back_what_it_does_not_build.test_every_foreign_path_is_named_and_restored
+
+# What fails: another lane stages `health/failures` with `git add --`, which this test forbids. Why: the rule is one
+# file one writer and this lane stages a file it does not build. Owner: the lane that writes health/failures.
+tests.test_the_channels_lane_stages_only_its_own_files.test_no_other_lane_stages_the_merge_log
+
+# What fails: the live-feed reader answers `parse_state: server_rendered` with `read_failed: no card on the page`
+# where the test expects `parse_failed`. Why: the reader's state vocabulary changed and the test still speaks the old
+# one; the zero is still named, so the rule the test guards is met by a different word. Owner: the live-feed reader.
+tests.test_the_html_livefeed_reader_names_its_zero.test_a_page_with_cards_that_parsed_nothing_is_a_parse_failure
+# What fails: the same reader answers `no_card_markup` where the test expects `empty_page`. Why: same vocabulary
+# change, second state. Owner: the live-feed reader.
+tests.test_the_html_livefeed_reader_names_its_zero.test_a_page_with_no_card_at_all_is_an_empty_page
+
+# What fails: `dedupe_channel_lines.py` and `give_a_row_the_...` write the registry without going through
+# `save_feed`. Why: two writers bypass the one save path, so a registry write can happen without its feed record.
+# Owner: those two scripts, not this lane.
+tests.test_the_registry_is_written_through_save_feed.EveryRegistryWriterUsesSaveFeed.test_no_script_writes_the_registry_without_save_feed

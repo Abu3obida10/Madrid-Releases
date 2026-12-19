@@ -4083,9 +4083,12 @@ def sources_summary(sources, not_carried, carried_x=0):
     that worked, and it could never count an X account, because those rows are not on the page. It counts the rows
     that answered, plus the X accounts that answered (`carried_x`, from the same verdict `publish_sources` used).
     """
-    digits = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
+    # Owner 2026-12-19 (parent 20:29 EET): "news.json لسه فيه 3 حقول بأرقام عربية-هندية ... فيه مسار بيكتب news.json
+    # بعد التحويل، أو مش بيعدّي على save_feed." The path was this line: it translated its own counts into Arabic-Indic
+    # digits on purpose, so the conversion at the write was not the only rule about this file - and a count is a
+    # number on the screen, read as a number. The counts are Latin digits here, at the source.
     read = sum(1 for s in sources if s['ok']) + carried_x
-    line = '%s مصدر شغال' % str(read).translate(digits)
+    line = '%s مصدر شغال' % read
     missing = []
     for kind, nc in sorted(not_carried.items()):
         n = int(nc.get('count') or 0)
@@ -4096,7 +4099,7 @@ def sources_summary(sources, not_carried, carried_x=0):
                                         for nm in (nc.get('names') or []))})
     collapsed = None
     if missing:
-        collapsed = 'و%s حساب %s مش متقرا' % (str(sum(m['count'] for m in missing)).translate(digits),
+        collapsed = 'و%s حساب %s مش متقرا' % (sum(m['count'] for m in missing),
                                              ' على '.join(sorted(m['kind'].upper() for m in missing)))
     return {'read': read, 'line_ar': line, 'not_carried_line_ar': collapsed,
             'not_carried': missing}

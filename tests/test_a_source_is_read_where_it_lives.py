@@ -13,6 +13,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import build_news_ticker as T  # noqa: E402
 
 
+# Owner 2026-12-19: the owner's rule is Latin digits in every published file and Arabic-Indic in the Quran files
+# only. sources_summary used to translate its own counts into Arabic-Indic digits, which is why news.json carried
+# them after the general conversion had run - the expectations here now read the Latin digits it writes.
 class ASourceIsReadWhereItLives(unittest.TestCase):
 
     def test_a_telegram_channel_is_read_at_its_preview(self):
@@ -67,8 +70,8 @@ class ASourceIsReadWhereItLives(unittest.TestCase):
         self.assertEqual(carried, 14)
         # the telegram channel and the fourteen X accounts that answered
         self.assertEqual(summary['read'], 15)
-        self.assertEqual(summary['line_ar'], '١٥ مصدر شغال')
-        self.assertEqual(summary['not_carried_line_ar'], 'و١ حساب X مش متقرا')
+        self.assertEqual(summary['line_ar'], '15 مصدر شغال')
+        self.assertEqual(summary['not_carried_line_ar'], 'و1 حساب X مش متقرا')
 
     def test_the_summary_is_a_count_of_what_works(self):
         per = {'AlNassr': {'ok': True, 'kind': 'telegram', 'posts': 3},
@@ -78,9 +81,9 @@ class ASourceIsReadWhereItLives(unittest.TestCase):
         summary = T.sources_summary(sources, not_carried)
         self.assertEqual(summary['read'], 1)
         # Arabic numerals, the same shape the rest of the file states a number in
-        self.assertEqual(summary['line_ar'], '١ مصدر شغال')
+        self.assertEqual(summary['line_ar'], '1 مصدر شغال')
         # one collapsed line for the family, not one row per address
-        self.assertEqual(summary['not_carried_line_ar'], 'و٢ حساب X مش متقرا')
+        self.assertEqual(summary['not_carried_line_ar'], 'و2 حساب X مش متقرا')
         self.assertEqual(summary['not_carried'][0]['count'], 2)
         self.assertEqual(sorted(summary['not_carried'][0]['names']), ['7ASRI_SPORTS', 'Fotball_Today'])
 

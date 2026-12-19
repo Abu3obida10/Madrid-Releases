@@ -186,6 +186,20 @@ def fill_doc(center, live, keys, failed, stamp, ahead_hours, prev=None, backfill
             'note_ar': note,
             'note_state': state,
         })
+    # 2026-12-19 (parent 03:19, and measured again at 04:37): a rebuild that carries no state erases the one an
+    # earlier read established. Nine rows whose page has no commentator field at all were corrected to
+    # `source_page_has_no_field`, and the next cycle wrote `commentator_state: null` over them because this builder
+    # only ever wrote `state` from the read it just made. A state the page does not produce is not a state this
+    # cycle disproved: the row keeps the word it had, and a read that names a commentator still wins.
+    _prev_rows = {r.get('match_key'): r for r in ((prev or {}).get('rows') or []) if isinstance(r, dict)}
+    for row in rows:
+        if str(row.get('state') or '') == 'announced' or row.get('commentator_state'):
+            continue
+        was = _prev_rows.get(row.get('match_key')) or {}
+        if was.get('commentator_state'):
+            row['commentator_state'] = was['commentator_state']
+            if was.get('reason'):
+                row['reason'] = was['reason']
     have = {r['match_key'] for r in rows}
     for key in sorted(backfill or {}):
         if key in have:

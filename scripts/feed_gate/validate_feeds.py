@@ -417,7 +417,12 @@ SPECS.update({
     "match_channels.json": {"records": "matches", "required": []},
     "match_events.json": {"records": "matches", "required": []},
     "match_h2h.json": {"records": "fixtures", "required": [], "key": "match_key"},
-    "match_live.json": {"records": "rows", "required": []},
+    # Owner 2026-12-19 (parent 16:37 Cairo): `status` and `match_status` are vocabularies, not values somebody
+    # forgot to fill. The live lane writes `unknown` when a fixture's kickoff passed and no source said whether it
+    # was played (scripts/live_from_lane.py DELAYED_PASSED_REASON, and the aging pass that reaches a row nobody is
+    # reading any more). Counted as a placeholder it put 18 of the 113 on match_live.json - the same rule the
+    # centre's spec already carries for `status`, `score` and `goals_witness`.
+    "match_live.json": {"records": "rows", "required": [], "enum": {"status", "match_status"}},
     "match_table.json": {"records": "tables", "required": []},
     # A row per centre fixture: the centre is what every reader starts from, so a fixture it publishes today
     # and this file does not carry is a lost row, whatever the count says. The key is declared so a baseline

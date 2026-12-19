@@ -72,3 +72,36 @@ def apply(corrections, candidates, write):
             write(hit, correction)
     COUNTS.update({k: report[k] for k in COUNTS})
     return report
+
+
+def suppress_the_arabic_name(row, correction):
+    """Write the decision on the row: no Arabic name, the Latin one, and why - never a name this table does not have.
+
+    Owner 2026-12-19 (parent 17:46 EET): the table says the Arabic name on the row is WRONG, not what the right one
+    is, and the wrong one came from 365 - so re-reading 365 returns the same wrong name. A row that matches a
+    correction publishes `player_ar: null`, `name_ar_suppressed: true`, the reason, and keeps the Latin name the row
+    already carries, so the screen shows the Latin name for that row and for no other.
+    """
+    if not isinstance(row, dict):
+        return False
+    row['name_ar_suppressed'] = True
+    row['suppressed_reason'] = correction.get('suppressed_reason') or correction.get('problem')
+    row['name_ar_suppressed_from'] = row.get('player_ar') or row.get('name_ar')
+    row['player_ar'] = None
+    if correction.get('latin'):
+        row['name_latin'] = correction['latin']
+    row['name_ar_suppressed_by'] = 'data/scorer_name_corrections.json'
+    return True
+
+
+def apply_to_rows(corrections, rows, competition_of=None, write=suppress_the_arabic_name):
+    """Run the corrections over a list of rows, with the competition each row belongs to."""
+    candidates = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        candidates.append({'player_id': row.get('player_id') or row.get('player_365_id'),
+                           'player_latin': row.get('player_en') or row.get('player_latin') or row.get('player'),
+                           'competition': (competition_of(row) if competition_of else row.get('competition')),
+                           '_row': row})
+    return apply(corrections, candidates, lambda cand, corr: write(cand['_row'], corr))

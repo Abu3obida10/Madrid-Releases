@@ -37,6 +37,7 @@ import competition_display  # one name per competition, one owner for the rule
 import declared_drops  # a shrink is allowed only where the manifest names every leaf it removes
 from standings_corrections import renamed_rows, verified_corrections
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for every lane
+import scorer_name_corrections  # the rows whose Arabic name is wrong: no name, the Latin one, and why
 import os
 import re
 import sys
@@ -4447,6 +4448,30 @@ def main():
     fill_scorers_scope(sc, st)
     mark_conflicts(sc)
     count_photo_absence(sc)
+    # Owner 2026-12-19 (parent 17:46 EET): the correction table says the Arabic name on the row is wrong, not what
+    # the right one is - and the wrong one came from 365, so reading 365 again returns it. A matched row publishes
+    # name_ar: null with the reason and the Latin name the row already carries; an unmatched correction is counted
+    # and writes nothing, because there is no row to write on.
+    _corr = scorer_name_corrections.load(os.path.join(ROOT, 'data', 'scorer_name_corrections.json'))
+    if _corr:
+        _cands = []
+        for _name, _rec in (sc.get('competitions') or {}).items():
+            if not isinstance(_rec, dict):
+                continue
+            for _key in ('scorers', 'assists'):
+                for _r in (_rec.get(_key) or []):
+                    if isinstance(_r, dict):
+                        _cands.append({'player_id': _r.get('player_id'), 'player_latin': _r.get('player_en'),
+                                       'competition': _name, '_row': _r})
+        _rep = scorer_name_corrections.apply(
+            _corr, _cands, lambda cand, corr: scorer_name_corrections.suppress_the_arabic_name(cand['_row'], corr))
+        sc['scorer_name_corrections'] = {'applied': _rep['applied'],
+                                         'unmatched:no_row': _rep['unmatched:no_row'],
+                                         'unmatched:ambiguous': _rep['unmatched:ambiguous'],
+                                         'rows': _rep['rows']}
+        print('scorer names: %d row(s) had a wrong Arabic name and now publish the Latin one; %d correction(s) named '
+              'no row and wrote nothing; %d ambiguous'
+              % (_rep['applied'], _rep['unmatched:no_row'], _rep['unmatched:ambiguous']))
     annotate([sc], prefer=pref)
     # last, so the fold above cannot empty a name the screen searches
     carry_followed(st, ('tables',), 'standings')

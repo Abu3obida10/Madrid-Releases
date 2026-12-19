@@ -15,6 +15,19 @@ def _input(name):
         p=os.path.join(d,name)
         if os.path.exists(p): return p
     return os.path.join(STATE_DIRS[-1],name)
+def _state_dir():
+    """The one directory this lane's state lives in - the same one `_input` reads from.
+
+    2026-12-19 (parent 04:05 EET): `mch_counters.json` was written from a path expression of its own
+    (`FEED_STATE_DIR or 'pipeline/channels_lane/state'`), so a box that did not set the variable wrote the
+    counters to one directory while every reader looked in another. One file, two places: whoever went looking
+    in the second one found nothing. The writer now asks the same resolver the readers use.
+    """
+    for d in STATE_DIRS:
+        if os.path.isdir(d): return d
+    d=os.environ.get('FEED_STATE_DIR') or 'pipeline/channels_lane/state'
+    os.makedirs(d,exist_ok=True)
+    return d
 LF=_input('livefeed.json')
 STATE=os.environ.get('FEED_STATE') or _input('channel_reads.json')
 KOF=_input('kof_transponders.json')
@@ -824,7 +837,7 @@ def main():
     # PermissionError: [Errno 13] '/downloads', and the handler that records the absence called sys.stderr with
     # no `sys` imported, so the NameError replaced the reason the run failed. The counters are written beside the
     # lane's own state, the same directory the readers write, and a runner can always create it.
-    pf=os.path.join(os.environ.get('FEED_STATE_DIR') or 'pipeline/channels_lane/state','mch_counters.json')
+    pf=os.path.join(_state_dir(),'mch_counters.json')
     try:
         mf=json.load(open('/tmp/feed/match_channels.json'))
         mrows=mf['matches']

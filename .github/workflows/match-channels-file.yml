@@ -16,16 +16,24 @@ name: match-channels-file
 on:
   workflow_dispatch:
   schedule:
-    # offset from the 30-minute lane so the two writers do not meet in the same concurrency group
-    - cron: '5,35 * * * *'
+    # Owner 2026-12-19 (parent 14:39 EET): every 15 minutes, not every 30, and no longer only a fallback. The age
+    # of the published file is what the screen shows, and it was tracking this lane's cadence rather than the
+    # data's: measured that day, match_channels.json stood at 11:28:02Z for 70 minutes - the channels lane's
+    # 35-minute run plus the gap between runs. A run with nothing new still refreshes the age and staleness fields
+    # the file carries (see the gate below), so the number on the screen ages with the file.
+    - cron: '*/15 * * * *'
   # 2026-12-11 (parent): the cron is a fallback, not the clock. Measured on this workflow's twenty most recent runs:
   # they span 34.7 hours, one every ~104 minutes, against a schedule that asks for one every 30. refresh-channels-30's
   # twenty most recent span 6h40m - one every ~20 minutes - because madrid-centre-dispatch fires it and nothing fires
   # this lane. So this lane now runs when that one finishes: its completion is a better clock than any cron here, and
   # it needs no token, no dispatcher change and no new moving part. The two gates below keep a chain from stampeding:
   # the job does not run on a failed upstream, and it does not rebuild when the upstream wrote nothing newer.
+  # Owner 2026-12-19 (parent 14:39 EET): refresh-centre joins the trigger list because the cron above cannot be
+  # trusted to be the clock - this file already measured its own schedule firing one run every ~104 minutes
+  # against a 30-minute cron. refresh-centre completes every few minutes, and a run it fires reads the same
+  # committed state, so it costs a rebuild only when a layer moved and otherwise refreshes the file's age.
   workflow_run:
-    workflows: ["refresh-channels-30"]
+    workflows: ["refresh-channels-30", "refresh-centre"]
     types: [completed]
 concurrency:
   # Owner 2026-12-12 (parent): false. This lane also runs on `workflow_run` from refresh-channels-30, which
@@ -135,6 +143,18 @@ jobs:
               return None
 
           served = stamp('match_channels.json')
+          # Owner 2026-12-19 (parent 14:39 EET): a file that only moves when a layer moves cannot say how old it
+          # is. The served copy stood still for 70 minutes with every input healthy; this run refreshes the file's
+          # own age and staleness fields once the published copy passes REFRESH_AFTER_MIN, so the number ages with
+          # the file instead of freezing at the last real change.
+          REFRESH_AFTER_MIN = 15
+          served_age_min = None
+          if served:
+              try:
+                  served_age_min = (dt.datetime.now(dt.timezone.utc)
+                                    - dt.datetime.fromisoformat(served.replace('Z', '+00:00'))).total_seconds() / 60.0
+              except Exception:
+                  served_age_min = None
           newest = None
           for name in LAYERS:
               at = stamp(name)
@@ -146,6 +166,10 @@ jobs:
           if newest and (served is None or newest[1] > served):
               print('::notice::%s is at %s, later than the served file at %s'
                     % (newest[0], newest[1], served or 'no stamp'), file=sys.stderr)
+              print('yes')
+          elif served_age_min is not None and served_age_min > REFRESH_AFTER_MIN:
+              print('::notice::nothing is newer, but the served file is %.0f minutes old; this run refreshes its age '
+                    'and staleness fields' % served_age_min, file=sys.stderr)
               print('yes')
           else:
               print('::notice::no layer is newer than the served file (%s against %s); this run rebuilds nothing'

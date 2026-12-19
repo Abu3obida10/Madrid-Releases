@@ -1,10 +1,23 @@
 """Say when the served feed was last looked at, even when looking found nothing new.
 
+Owner 2026-12-19 (parent 14:39 EET): the served copy also has to say how old its SOURCE is, in the file the app
+reads - not in a diagnostic nobody opens on a television. Measured that day: match_channels.json stood at
+11:28:02Z for 70 minutes while every input was healthy, and nothing in the file could tell a reader whether the
+channels behind it were 2 minutes old or 70. The block below is written on every run of this lane, so the number
+ages with the file instead of freezing at the last real change:
+  source_generated_utc  the newest build of the channels lane this file was built from
+  source_age_minutes    how old that build was when this file was written
+  channels_lane_stale   true past STALE_AFTER_MIN (20) - the ceiling the owner set
+  stale_reason          the sentence a reader needs, with both numbers in it
+  channels_unusable     true past UNUSABLE_AFTER_MIN (6 h) - past that the screen says the channels are
+                        unavailable rather than showing yesterday's data as if it were today's
+
 A version marker that moves only with the rows cannot answer "is this file fresh": a lane that ran and found the
 same rows leaves the file byte-identical, so the marker stands still and a quiet file and a stale one look the
 same. This writes `checked_at` on every run through the one writer, so the marker moves with it, and an old file
 then means the lane did not run rather than that nothing changed.
 """
+import datetime
 import json
 import os
 import sys
@@ -13,13 +26,79 @@ import feed_stamp
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEEDS = ('match_channels.json',)
+SOURCE = 'channels_freq_feed.json'
+STALE_AFTER_MIN = 20
+UNUSABLE_AFTER_MIN = 6 * 60
 
 
-def stamp(path, checked_at=None):
-    """Write `checked_at` on the feed at path; returns (changed, version marker)."""
+def _parse(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return datetime.datetime.fromisoformat(value.strip().replace('Z', '+00:00'))
+    except ValueError:
+        return None
+
+
+def staleness(now, source_generated_utc):
+    """The age block written into the served file. Pure: (now, source stamp) -> dict."""
+    generated = _parse(source_generated_utc)
+    if generated is None:
+        return {
+            'source_generated_utc': None,
+            'source_age_minutes': None,
+            'channels_lane_stale': True,
+            'stale_reason': 'no build of the channels lane names when it was made, so the age of this file cannot be '
+                            'read from it; treat the channels as older than the %d-minute ceiling' % STALE_AFTER_MIN,
+            'channels_unusable': False,
+            'channels_unusable_reason': None,
+        }
+    age = int(round((now - generated).total_seconds() / 60.0))
+    stale = age > STALE_AFTER_MIN
+    unusable = age > UNUSABLE_AFTER_MIN
+    reason = None
+    if stale:
+        reason = ('the channels lane\'s newest build is %d minutes old (built %s, this file written %s); the ceiling '
+                  'is %d minutes' % (age, generated.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                     now.strftime('%Y-%m-%dT%H:%M:%SZ'), STALE_AFTER_MIN))
+    return {
+        'source_generated_utc': generated.strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'source_age_minutes': age,
+        'channels_lane_stale': stale,
+        'stale_reason': reason,
+        'channels_unusable': unusable,
+        'channels_unusable_reason': (
+            'the channels lane has not built anything for %d minutes, past the %d-hour limit; the channels on this '
+            'file are not being read any more' % (age, UNUSABLE_AFTER_MIN // 60)) if unusable else None,
+    }
+
+
+def source_generated_utc(path=None):
+    """The newest build stamp of the channels lane this repo carries, or None."""
+    path = path or os.path.join(ROOT, SOURCE)
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(doc, dict):
+        return None
+    for key in ('content_generated_utc', 'generated_at_utc', 'generated_utc', 'feed_built_utc'):
+        value = doc.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def stamp(path, checked_at=None, source_stamp=None, now=None):
+    """Write `checked_at` and the source-age block on the feed at path; returns (changed, version marker)."""
     with open(path, encoding='utf-8') as f:
         doc = json.load(f)
+    when = now or datetime.datetime.now(datetime.timezone.utc)
     doc['checked_at'] = checked_at or feed_stamp.now_z()
+    if source_stamp is None:
+        source_stamp = source_generated_utc()
+    doc.update(staleness(when, source_stamp))
     return feed_stamp.save_feed(path, doc, scope=feed_stamp.scope_for(path, 'stamp_feed_freshness'))
 
 
@@ -72,6 +151,11 @@ def main(argv):
         moved, marker = stamp(path)
         print('%s: checked_at written, version marker %s (%s)'
               % (name, marker, 'moved' if moved else 'unchanged'))
+        doc = json.load(open(path, encoding='utf-8'))
+        print('%s: source age %s minutes, stale=%s, unusable=%s'
+              % (name, doc.get('source_age_minutes'), doc.get('channels_lane_stale'), doc.get('channels_unusable')))
+        if doc.get('stale_reason'):
+            print('::warning::%s: %s' % (name, doc['stale_reason']))
     return 0
 
 

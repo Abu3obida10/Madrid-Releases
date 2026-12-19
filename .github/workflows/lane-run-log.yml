@@ -16,11 +16,16 @@ on:
     # 24 hours - 1,146 dispatches against 3 records. The record covered 3 of 17 lanes, and the three that feed
     # the screen he looks at (match details, centre, stats) had none. Every lane that a worker dispatches is
     # here now, in the order of what it feeds.
+    # Owner 2026-12-19 (parent 17:15 EET): every workflow worker/madrid-centre-dispatch.js can dispatch is on this
+    # list, taken from the dispatcher itself rather than from a count of its recent runs. The two that were missing -
+    # kickoff-map (T10, every 10 minutes) and refresh-live - dispatched 1,146 times in the last 24 hours between them
+    # and left no record here, so a lane could stop and nothing in data/lane_runs/ would show it.
     workflows: ["refresh-match-details", "refresh-centre", "refresh-stats", "refresh-livefeed-card",
                 "refresh-commentators", "refresh-match-scorers", "refresh-news-ticker",
                 "refresh-team-numbers", "refresh-channels-frequencies", "refresh-logo-column",
                 "refresh-competition-tables", "lane-staleness", "live-goals", "live-lane-mirror",
-                "refresh-channels-30", "match-channels-file", "refresh-lineups"]
+                "refresh-channels-30", "match-channels-file", "refresh-lineups",
+                "kickoff-map", "refresh-live"]
     types: [completed]
   workflow_dispatch:
 concurrency:

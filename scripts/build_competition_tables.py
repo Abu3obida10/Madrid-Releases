@@ -4385,6 +4385,46 @@ def fix_unattributed_source(doc, fetcher=None):
     return changed
 
 
+def count_photo_absence(doc):
+    """Who has no photo, who has no 365 id, and in which competition - counted from the rows, at write time.
+
+    Owner 2026-12-19 (parent 17:37 EET): the file published `photos_absent: 103` while not one of its 1,369 rows
+    lacked a photo. The number was written by `mark_photo_absent` in the 365 pass and then made wrong by
+    `fill_photos_from_ys`, which fills photos after it - a counter describing what the writer thought at one moment
+    rather than what the document says. The owner's rule: a number without a list is not published. So the count is
+    taken here, after every fill, and it carries the rows it counts.
+
+    `player_id_absent_by_competition` is the number behind the owner's question: the rows the ys path feeds carry a
+    photo built from `ys_player_id` but no `player_365_id`, so a reader cannot rebuild the 365 link from the row.
+    """
+    absent, no_pid, by_comp, pid_by_comp = [], [], {}, {}
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        for key in ('scorers', 'assists'):
+            for r in (rec.get(key) or []):
+                if not isinstance(r, dict):
+                    continue
+                player = r.get('player_ar') or r.get('player_en') or ''
+                if not r.get('photo'):
+                    absent.append({'competition': name, 'player': player,
+                                   'why': r.get('photo_absent') or 'no_photo_and_no_reason',
+                                   'list': key})
+                    by_comp[name] = by_comp.get(name, 0) + 1
+                if not (r.get('player_id') or r.get('player_365_id')):
+                    no_pid.append({'competition': name, 'player': player, 'list': key,
+                                   'ys_player_id': r.get('ys_player_id')})
+                    pid_by_comp[name] = pid_by_comp.get(name, 0) + 1
+    doc['photos_absent'] = absent
+    doc['photos_absent_n'] = len(absent)
+    doc['photos_absent_by_competition'] = dict(sorted(by_comp.items(), key=lambda kv: (-kv[1], kv[0])))
+    doc['player_id_absent_n'] = len(no_pid)
+    doc['player_id_absent_by_competition'] = dict(sorted(pid_by_comp.items(), key=lambda kv: (-kv[1], kv[0])))
+    print('photos: %d row(s) carry no photo (%d competition(s)); %d row(s) carry no 365 id (%d competition(s))'
+          % (len(absent), len(by_comp), len(no_pid), len(pid_by_comp)))
+    return len(absent), len(no_pid)
+
+
 def main():
     write_mode = '--write' in sys.argv
     only = []
@@ -4406,6 +4446,7 @@ def main():
     fold_level_keys(sc)
     fill_scorers_scope(sc, st)
     mark_conflicts(sc)
+    count_photo_absence(sc)
     annotate([sc], prefer=pref)
     # last, so the fold above cannot empty a name the screen searches
     carry_followed(st, ('tables',), 'standings')

@@ -3801,7 +3801,7 @@ export default { async scheduled(ev,env,ctx){ if(env&&env.GH_TOKEN)__GHT=env.GH_
 // Appended to madrid-live. Existing routes (/live_ticks.json, /live_news.json, /start, /stop,
 // /ramp, /debug) and the Hub durable object are untouched: liveRoutes returns null for any
 // path it does not own, and the default fetch continues exactly as before.
-const __LV_FILES = new Set(["live_digest.json","match_goals.json","waaz.json","player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_alerts.json","match_live.json","live_ticks.json","match_scorers.json","match_center.json","match_channels.json","cycle_stamp.json","league_scorers.json","team_crests.json","match_events.json","match_stats.json","favorites_fixtures.json","state.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","crests_by_id.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json","sources.json"]);
+const __LV_FILES = new Set(["match_goals.json","waaz.json","player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_alerts.json","match_live.json","live_ticks.json","match_scorers.json","match_center.json","match_channels.json","cycle_stamp.json","league_scorers.json","team_crests.json","match_events.json","match_stats.json","favorites_fixtures.json","state.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","crests_by_id.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json","sources.json"]);
 const __LV_REPO_FILES = new Set(["waaz.json","player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json","news.json"]);
 
 /* 2026-12-13 (owner 03:54Z): the status a row is served with is computed here, not read off the stored row. A tracked
@@ -4870,7 +4870,18 @@ async function liveRoutes(req, env, u) {
   if (p === "/v1/events" && req.method !== "POST") {
     const __k = (u.searchParams.get("key") || "").trim();
     if (!__k) return __lvJ({ ok: false, error: "key_required", shape: "2026-12-20|16:00|ys:101745|ys:102049" }, 400, { "cache-control": "no-store" });
-    const __doc = await __lvLoad(env, "match_events.json");
+    // Owner 2026-12-19 (parent 13:38 EET): this read KV (`f:match_events.json`, kv_count 1) and answered 503 on a
+    // key that exists, while /v1/file/match_events.json served the whole file with 200. The bytes were there and
+    // the reader looked somewhere else - the same family as every "the reader reads a store nobody writes to"
+    // defect. The route now reads the same source the file route reads, in that order: KV, then the repo
+    // passthrough that already answers for this file.
+    let __doc = await __lvLoad(env, "match_events.json");
+    if (!__doc) {
+      try {
+        const __rp = await __lvRepoPassthrough(env, "match_events.json");
+        if (__rp) __doc = JSON.parse(await __rp.text());
+      } catch (e) { __doc = null; }
+    }
     if (!__doc) return __lvJ({ ok: false, error: "events_unavailable", key: __k }, 503, { "cache-control": "no-store" });
     const __row = (__doc.matches || []).find((m) => m && m.match_key === __k);
     if (!__row) return __lvJ({ ok: true, key: __k, found: false, events: [], updated_at: __doc.updated_at || null }, 200, { "cache-control": "no-store" });

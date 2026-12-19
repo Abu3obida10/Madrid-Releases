@@ -1460,7 +1460,8 @@ jobs:
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
           gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
-            --tests '*Build240AskRenderTest*' \
+            --tests '*Build240Atalanta636RenderTest*' \
+            --tests '*Build240IptvRenderTest*' \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -1475,7 +1476,7 @@ jobs:
             echo "frames drawn: $shots"
             echo ""
             echo '```'
-            grep -E "Build240AskRenderTest|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/build240ask.log | head -20 || true
+            grep -E "Build240|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/build240ask.log | head -20 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$shots" -lt 1 ]; then
@@ -1566,7 +1567,7 @@ jobs:
           cd src
           export TREE_SHA=$(git rev-parse HEAD)
           set +e
-          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+          gradle :launcher:sourceShapeCheck --no-daemon --console=plain \
             --tests '*FocusCoverageTest*' \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
@@ -1583,6 +1584,46 @@ jobs:
             grep -E "FocusCoverageTest|FAILED|AssertionError|No tests found" /tmp/focuscoverage.log | head -20 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: the 710 frames, drawn
+        # Five classes, about four minutes each on this runner (26-33 measured 4:04-4:07 per class).
+        # Each class writes its frames through RenderHarness.save, so they land in the same folder the
+        # two steps below read: the folder upload and the drawn.txt comparison pick them up without
+        # being told their names.
+        timeout-minutes: 25
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*GoalsMarkFrameTest' \
+            --tests '*DiagLayoutFrameTest' \
+            --tests '*SectionFrameTest' \
+            --tests '*PitchNoteFrameTest' \
+            --tests '*IslandStatesRenderTest' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/frames710.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS" /tmp/frames710.log)
+          {
+            echo "## the 710 frames, drawn"
+            echo ""
+            echo "exit: $code"
+            echo "frames: $shots"
+            echo ""
+            echo '```'
+            grep -E "HARNESS|FAILED|AssertionError|No tests found|^e: " /tmp/frames710.log | head -60 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l launcher/build/screenshots/card-goals-mark*.png \
+                launcher/build/screenshots/diag-layout-*.png \
+                launcher/build/screenshots/section-*.png \
+                launcher/build/screenshots/pitch-*.png \
+                launcher/build/screenshots/island-*.png 2>/dev/null || true
           exit "$code"
 
       # Every picture this run drew, in one artifact, and the check that the artifact is the same

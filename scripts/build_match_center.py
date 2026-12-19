@@ -2208,11 +2208,31 @@ def mark_the_goal_lists_that_do_not_add_up(rows):
         if (counted['home'], counted['away']) == (home, away):
             rec.pop('goals_mismatch', None)
             continue
+        # 2026-12-19 (parent morning list #3): all 40 marked rows carried one identical sentence saying the
+        # cancelled goal "is typed disallowed rather than removed", and 0 of the 40 had such a row. A reason that
+        # describes a cause the row does not hold is a guess wearing a measurement's clothes. This one names the
+        # numbers the row actually carries, and says `unrecorded` for the cause - there is no third state.
+        _typed_disallowed = sum(1 for side in ('home', 'away')
+                                for e in (scorers.get(side) or [])
+                                if isinstance(e, dict) and str(e.get('type')) == 'disallowed')
+        _short_home, _short_away = home - counted['home'], away - counted['away']
+        _sides = [s for s, n in (('home', _short_home), ('away', _short_away)) if n]
+        if _typed_disallowed:
+            _why = ('the list counts %d and %d against a score of %d and %d; %d goal(s) on this row are typed '
+                    'disallowed and are left out of the count' % (counted['home'], counted['away'], home, away,
+                                                                  _typed_disallowed))
+        else:
+            _why = ('the list counts %d and %d against a score of %d and %d: %s short, and this row records no '
+                    'cancelled goal, so the missing goal(s) are unrecorded'
+                    % (counted['home'], counted['away'], home, away,
+                       ' and '.join('%s by %d' % (s, abs(home - counted['home']) if s == 'home'
+                                                  else abs(away - counted['away'])) for s in _sides)))
         rec['goals_mismatch'] = {
             'score': [home, away], 'counting_goals': [counted['home'], counted['away']],
-            'short_by': [home - counted['home'], away - counted['away']],
-            'why': ('the goal list this row carries does not add up to its score. The score is what the card shows; '
-                    'the list is what was read, and a cancelled goal is typed disallowed rather than removed')}
+            'short_by': [_short_home, _short_away],
+            'disallowed_on_the_row': _typed_disallowed,
+            'cause': 'disallowed_goal' if _typed_disallowed else 'unrecorded',
+            'why': _why}
         key = 'short' if (home > counted['home'] or away > counted['away']) else 'over'
         marked[key] = marked.get(key, 0) + 1
     GOALS_MISMATCH.update(rows=sum(marked.values()), by_field=dict(sorted(marked.items())))

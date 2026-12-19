@@ -49,8 +49,11 @@ DEFAULT_MANIFEST = [
     # 2026-12-16 (parent): الحارس بيقيس ساعة القراية مش ختم الكتابة — `last_read_at` = أقصى قراية في الصفوف.
     # 2026-12-16 (parent 12:43 Cairo): the limit is the lane's cadence, not a number typed here. This lane runs
     # every 30 minutes, so an hour is two missed cycles; six hours let twelve pass while the record said fresh.
+    # 2026-12-19 (parent 06:54 EET): measured on the PUBLISHED copy. This lane builds match_channels.json and then
+    # puts the served copy back with `git checkout --` before its commit, so the working tree holds a document that
+    # is thrown away: the guard read 04:42:53Z off it while the published file stood at 02:22:15Z for 2.5 hours.
     {'file': 'match_channels.json', 'key': 'last_read_at', 'max_age_h': lane_cadence.limit_h('refresh-channels-30'),
-     'schema': None},
+     'schema': None, 'measured_from': 'origin/main'},
     # 2026-12-14 (parent 06:36 EET): the lane that writes this file is hourly, so 24 h let 24 failed cycles pass as
     # fresh. Three hours is three missed cycles - late enough not to cry over one lost push, early enough that a
     # stopped lane is a red light the same morning.
@@ -107,18 +110,57 @@ def parse_stamp(value):
     return stamp.astimezone(dt.timezone.utc)
 
 
-def check(entry, now):
+def read_the_published_copy(path, ref='origin/main'):
+    """The copy a reader gets: the blob at origin/main, not the file this run happened to build.
+
+    Owner 2026-12-19 (parent 06:54 EET): input_freshness.json read `stamp 2026-12-19T04:42:53Z` for
+    match_channels.json while the published file stood at 2026-12-19T02:22:15Z, because the lane builds that file
+    and then puts the served copy back with `git checkout --` before the commit. The number came from a document
+    that was thrown away, and `input_stale_n: 0` closed the eye that was looking for a frozen feed. A counter
+    measured on the writer's intention instead of the file the user sees is worse than no counter.
+
+    Returns (doc, reason). doc is None when the published copy cannot be read - and that is a refusal, not a pass.
+    """
+    import subprocess
+    try:
+        out = subprocess.run(['git', 'show', '%s:%s' % (ref, path)], cwd=ROOT,
+                             capture_output=True, text=True, timeout=60)
+    except Exception as exc:  # noqa: BLE001 - an unreadable ref is a refusal with a reason
+        return None, '%s unreadable: %s' % (ref, exc)
+    if out.returncode != 0:
+        return None, '%s has no %s: %s' % (ref, path, (out.stderr or '').strip()[:120])
+    try:
+        return json.loads(out.stdout), ref
+    except Exception as exc:  # noqa: BLE001
+        return None, '%s:%s is not JSON: %s' % (ref, path, exc)
+
+
+def _check_rows(entry, now):
     """(ok, line, rec): one verdict per file, in the words a reader needs to act on, plus the same
     verdict as a record so a caller can publish it instead of only printing it."""
     path = entry['file']
     full = path if os.path.isabs(path) else os.path.join(ROOT, path)
     label = os.path.basename(path)
-    if not os.path.exists(full):
+    measured_from = 'working_tree'
+    published = None
+    if entry.get('measured_from') == 'origin/main':
+        published, why = read_the_published_copy(path)
+        if published is None:
+            # A lane that cannot read the published copy has not measured it. Saying `fresh` here is the failure
+            # this flag exists to stop, so it is a refusal with the reason on the row.
+            return False, '%-38s PUBLISHED COPY UNREADABLE %s' % (label, why), {
+                'file': path, 'decision': 'published_copy_unreadable', 'measured_from': 'origin/main',
+                'reason': why}
+        measured_from = 'origin/main'
+    if published is None and not os.path.exists(full):
         return False, '%-38s MISSING   %s' % (label, full), {'file': path, 'decision': 'missing'}
-    try:
-        doc = json.load(open(full, encoding='utf-8'))
-    except Exception as exc:  # noqa: BLE001 - an unreadable file is a failure with a reason
-        return False, '%-38s UNREADABLE %s' % (label, exc), {'file': path, 'decision': 'unreadable'}
+    if published is not None:
+        doc = published
+    else:
+        try:
+            doc = json.load(open(full, encoding='utf-8'))
+        except Exception as exc:  # noqa: BLE001 - an unreadable file is a failure with a reason
+            return False, '%-38s UNREADABLE %s' % (label, exc), {'file': path, 'decision': 'unreadable'}
     schema = entry.get('schema')
     if schema is not None and doc.get('schema') != schema:
         return False, '%-38s WRONG SCHEMA %r (expected %r)  %s' % (label, doc.get('schema'), schema, path), {'file': path, 'decision': 'wrong_schema'}
@@ -174,6 +216,13 @@ def check(entry, now):
 STAMP_PAIR_GAP_H = 0.25
 
 
+def check(entry, now):
+    """One verdict per file, and every row says which copy of the file it measured."""
+    ok, line, rec = _check_rows(entry, now)
+    rec.setdefault('measured_from', 'origin/main' if entry.get('measured_from') == 'origin/main' else 'working_tree')
+    return ok, line, rec
+
+
 def stamp_pair_fault(doc, now):
     """(fault, gap_h): a file that carries both stamps must not rebuild on a read it never made."""
     gen = parse_stamp(read_key(doc, 'generated_at_utc'))
@@ -218,12 +267,17 @@ def main(argv=None):
     records = []
     for entry in entries:
         ok, line, rec = check(entry, now)
+        rec.setdefault('measured_from', 'origin/main' if entry.get('measured_from') == 'origin/main' else 'working_tree')
         # the pair rule runs on any file that carries both stamps, whatever its age says
         full = entry['file'] if os.path.isabs(entry['file']) else os.path.join(ROOT, entry['file'])
-        try:
-            doc = json.load(open(full, encoding='utf-8'))
-        except Exception:  # noqa: BLE001 - already reported by check()
-            doc = None
+        if entry.get('measured_from') == 'origin/main':
+            # the pair rule has to read the same copy the age was measured on, or one row describes two documents
+            doc, _why = read_the_published_copy(entry['file'])
+        else:
+            try:
+                doc = json.load(open(full, encoding='utf-8'))
+            except Exception:  # noqa: BLE001 - already reported by check()
+                doc = None
         if doc is not None:
             fault, gap_h = stamp_pair_fault(doc, now)
             rec['stamp_pair_gap_h'] = round(gap_h, 3) if gap_h is not None else None

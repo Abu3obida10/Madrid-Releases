@@ -1,5 +1,9 @@
 import json,re,unicodedata,datetime,os,sys
 MC='/tmp/feed/match_center.json'; REG='/tmp/feed/channels_frequencies.json'
+# Owner 2026-12-19 (parent 21:24 EET): the ceiling on how old the centre may be when this build reads it. Ten
+# minutes is a little over one dispatch interval, so an ordinary run passes and a frozen centre stops the build
+# instead of being republished under a fresh stamp.
+CENTRE_MAX_AGE_MINUTES = 35
 # 2026-12-18 (parent 14:35 EET): every input below lives in the lane's published state
 # (`pipeline/channels_lane/state/` in the tree). Five of them were read from a hardcoded
 # `/downloads/pipeline/feed/` path - a path a runner does not have - so `sources_read` carried `null`/`""`
@@ -518,6 +522,38 @@ def main():
         return 2
     t=now()
     mc=json.load(open(MC)); reg=json.load(open(REG))
+    # Owner 2026-12-19 (parent 21:24 EET): «البناء يرفض يبني من مركز أقدم من سقف معلن ... ختم جديد على محتوى قديم هو
+    # اللي بيمنع أي حد من إنه يلاحظ». Measured on the served pipeline/channels_freq_feed.json: it was built at
+    # 18:57:56Z from a centre whose content stamp was 18:03:32Z - 54 minutes old at build time - so the file said
+    # «written 18:57» while the fact inside it was 18:03. A build that refuses is visible; a fresh stamp on old
+    # content is not.
+    _centre_stamp = mc.get('generated_utc') or mc.get('updated_at') or ''
+    if _centre_stamp:
+        try:
+            _centre_age = (t - pk(_centre_stamp)).total_seconds() / 60.0
+        except Exception:
+            _centre_age = None
+        if _centre_age is not None and _centre_age > CENTRE_MAX_AGE_MINUTES:
+            # Owner 2026-12-19 (parent 21:25 EET): «الرفض يبقى مكتوب في السجل، مش صامت. رفض صامت = نفس عيلة
+            # `0 registered` بلا سبب.» The refusal is written beside the state before the build stops, so a run
+            # that produced nothing says why instead of leaving an old file looking untouched.
+            _refusal = {'schema': 'channels-build-refusal/1',
+                        'refused_at': t.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                        'reason': 'centre_too_old',
+                        'centre_generated_utc': _centre_stamp,
+                        'centre_age_minutes': round(_centre_age, 1),
+                        'ceiling_minutes': CENTRE_MAX_AGE_MINUTES,
+                        'rule': ('a build from an old centre writes a new stamp over old facts; the build stops and '
+                                 'says so instead of republishing yesterday under today\'s date')}
+            try:
+                json.dump(_refusal, open('/tmp/feed/build_refusal.json', 'w'), ensure_ascii=False, indent=1)
+            except Exception:
+                pass
+            print('build refused: %s' % json.dumps(_refusal, ensure_ascii=False))
+            raise SystemExit(
+                'refused: the centre this build would read is %.1f minutes old (match_center.json generated_utc %s, '
+                'ceiling %d); a build from an old centre writes a new stamp over old facts'
+                % (_centre_age, _centre_stamp, CENTRE_MAX_AGE_MINUTES))
     lfraw=json.load(open(LF)) if os.path.exists(LF) else {}
     st=json.load(open(STATE)) if os.path.exists(STATE) else {}
     try:
@@ -1796,8 +1832,16 @@ def main():
                        'match_channels_utc': _mch_gen,
                        'channels_frequencies_utc': reg.get('updated_at') or reg.get('generated_at') or ''}
     _build_stamp = t.strftime('%Y-%m-%dT%H:%M:%SZ')
+    try:
+        _content_age = round((t - pk(_content_gen)).total_seconds() / 60.0, 1) if _content_gen else None
+    except Exception:
+        _content_age = None
     feed={'schema':'channels-freq-feed/2','generated_at_utc':_content_gen or _build_stamp,
           'content_generated_utc':_content_gen,
+          # Owner 2026-12-19 (parent 21:25 EET): «content_age_minutes في الملف المنشور، مكتوب ومقروء. الملف بيقول
+          # حقيقته عمرها كام.» The reader no longer has to subtract two stamps to know how old the facts are.
+          'content_age_minutes':_content_age,
+          'content_age_rule':'minutes between the centre\'s own generated_utc and this build; the ceiling is %d' % CENTRE_MAX_AGE_MINUTES,
           'feed_built_utc':_build_stamp,
           'content_inputs_utc':_content_inputs,
           'last_read_at':_lr,

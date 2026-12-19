@@ -44,9 +44,16 @@ def merge_base(root, a, b):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
-def moved(root, base, remote, head='HEAD'):
-    """[(path, blob_at_base, blob_at_remote)] for the files this commit changes that origin rewrote since base."""
-    changed = git(root, 'diff', '--name-only', '%s..%s' % (base, head)).stdout.split()
+def moved(root, base, remote, head='HEAD', ignore=()):
+    """[(path, blob_at_base, blob_at_remote)] for the files this commit changes that origin rewrote since base.
+
+    `ignore` is the lane's own bookkeeping - `state.json` above all. That file is not a built artifact: it is written
+    by the build beside the file it pushes and by every other run of the same lane, so it is always "moved", and
+    push.sh already resolves a state.json-only conflict by keeping the copy this build wrote. Refusing a push over it
+    would turn every ordinary push into a rebuild.
+    """
+    changed = [p for p in git(root, 'diff', '--name-only', '%s..%s' % (base, head)).stdout.split()
+               if p not in set(ignore)]
     out = []
     for path in changed:
         b = blob(root, base, path)
@@ -62,6 +69,8 @@ def main(argv=None):
     ap.add_argument('--base', default=None, help='the commit this build read (default: merge-base HEAD origin/main)')
     ap.add_argument('--remote', default='origin/main')
     ap.add_argument('--head', default='HEAD')
+    ap.add_argument('--ignore', action='append', default=None,
+                    help="a path that is this lane's own bookkeeping, never the artifact (default: state.json)")
     a = ap.parse_args(argv)
     if rev(a.root, a.remote) is None:
         print('moved since the build: cannot read %s - not measured this run' % a.remote)
@@ -70,10 +79,13 @@ def main(argv=None):
     if not base:
         print('moved since the build: no merge base with %s - not measured this run' % a.remote)
         return 0
-    hits = moved(a.root, base, a.remote, a.head)
+    ignore = a.ignore if a.ignore is not None else ['state.json']
+    hits = moved(a.root, base, a.remote, a.head, ignore)
     if not hits:
+        counted = [p for p in git(a.root, 'diff', '--name-only', '%s..%s' % (base, a.head)).stdout.split()
+                   if p not in set(ignore)]
         print('moved since the build: none of the %s file(s) this commit rewrites moved on %s since %s'
-              % (len(git(a.root, 'diff', '--name-only', '%s..%s' % (base, a.head)).stdout.split()), a.remote, base[:9]))
+              % (len(counted), a.remote, base[:9]))
         return 0
     print('rebuild needed: %d file(s) this commit rewrites were rewritten on %s since %s, so this build did not read '
           'what is there now:' % (len(hits), a.remote, base[:9]))

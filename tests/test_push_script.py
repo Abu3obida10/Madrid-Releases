@@ -343,6 +343,25 @@ class StateJsonConflictOnTheRebase(unittest.TestCase):
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertIn('rebuild needed', r.stderr)
 
+    def test_a_built_file_another_lane_rewrote_is_not_pushed_over(self):
+        """Tonight's case, measured: #601 was cancelled at 21:33:47Z, its push landed at 21:37:14Z, and #603 was
+        already building the same file. `cancel-in-progress` stops a job that has not started, not a step already
+        working, and a lock would race the same way - both sides read it before either writes. The rebase here
+        succeeds (nothing conflicts: the two commits touch the same file and git just replays ours on top), so
+        without this check the push lands and the other lane's bytes are gone. The comparison is what stops it.
+        """
+        self.ours()
+        open(os.path.join(self.racer, 'built.json'), 'w').write('{"built": "the other lane"}\n')
+        self.git(self.racer, 'add', '-A')
+        self.git(self.racer, 'commit', '-qm', 'another lane rewrote the artifact')
+        self.git(self.racer, 'push', '-q', 'origin', 'HEAD:main')
+        r = self.run_script(PUSH_NO_REBASE='1')
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn('rebuild needed', r.stderr)
+        self.assertIn('built.json', r.stderr, 'the refusal has to name the file that moved')
+        self.assertIn('the other lane', self.git(self.dir, '--git-dir', self.origin, 'show', 'main:built.json').stdout,
+                      'the other lane\'s bytes are still what origin carries')
+
 
 class TheTreeTheRebaseCouldNotCarry(unittest.TestCase):
     """A push rejection on a tree a guard dirtied is rescued, and a real conflict still refuses.
@@ -461,8 +480,13 @@ class TheTreeTheRebaseCouldNotCarry(unittest.TestCase):
         self.ours()
         self.main_moves_on_the_same_file()
         r = self.run_script(self.the_guard_writes_its_record_and_pushes())
-        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
-        self.assertIn('refusing to push', r.stderr)
+        # Owner 2026-12-19 (parent 21:24 EET): the contract changed on purpose, so the test moves with it, not the
+        # guard. The tree still refuses and nothing of this build lands - but the reason is now the one that names
+        # the file that moved (exit 4, rebuild), which is the same code the PUSH_NO_REBASE branch already uses for
+        # "rebuild", so every lane that can rebuild handles it without learning a new number.
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn('rebuild needed', r.stderr)
+        self.assertIn('built.json', r.stderr, 'the refusal names the file another lane moved')
         self.assertEqual(self.landed('built.json'), '{"built": "theirs"}', 'nothing of this build landed')
         self.assertEqual(self.git(self.repo, 'stash', 'list').stdout.strip(), '',
                          'a refusal must not leave a stash behind')

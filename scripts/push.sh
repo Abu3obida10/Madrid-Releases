@@ -359,6 +359,19 @@ while : ; do
   # from the new tip sets PUSH_NO_REBASE=1 and gets exit 4 instead: the tree is left exactly as it is, the caller
   # resets and rebuilds, and no time is spent on a merge that has no answer.
   if git fetch -q origin main 2>/dev/null; then
+    # Owner 2026-12-19 (parent 21:21 EET): "الإصلاح مش قفل، الإصلاح مقارنة قبل الدفع ... طبّقه على كل لينة بتدفع ملف".
+    # Measured that evening: run #601 was cancelled at 21:33:47Z, its push landed at 21:37:14Z, and #603 was already
+    # building the same file - `cancel-in-progress` stops a job that has not started, not a step already working. A
+    # lock races the same way (both read it before either writes), so the check is the blob: the commit this one was
+    # built from says which bytes the build read, origin says which bytes are there now. Different means someone else
+    # wrote the file after the build read it, and the answer is a rebuild on the new tip - exit 4, same code the
+    # PUSH_NO_REBASE branch uses for "rebuild", so every lane that can rebuild already handles it. A lane that cannot
+    # measure (no origin ref, no merge base) is told so and passes; this check never guesses in either direction.
+    if ! _moved_out=$(python3 "$(dirname "$0")/refuse_to_push_a_file_someone_else_moved.py" --root . 2>&1); then
+      printf '%s\n' "$_moved_out" >&2
+      echo "push refused: rebuild on the new tip, then push again" >&2
+      exit 4
+    fi
     if [ "${PUSH_NO_REBASE:-0}" = "1" ]; then
       if ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
         # Owner 2026-12-13 (parent 03:54Z): a rebuild costs the lane its whole run, and most rejections are not a

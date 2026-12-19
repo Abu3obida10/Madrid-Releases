@@ -353,18 +353,28 @@ while : ; do
     git -c user.name="$(git config user.name || echo madrid-bot)" -c user.email="$(git config user.email || echo bot@invalid)" \
         commit -q --amend --no-edit && echo "push: carried health/content_guard_unallowed.json in the commit" >&2
   fi
-  if bash -c "$PUSH_CMD"; then
+  # 2026-12-19 (parent 12:17 EET): the refusal the reader needs is the REMOTE's, not this script's summary of it.
+  # `health/failures/50471982698.txt` carried `::error::channels lane could not push after 4 attempts` - the last
+  # line matching a refusal marker - and the git rejection that says WHY was in push.log, three lines above it. Every
+  # push failure cost the same investigation. The remote's own words are captured here and repeated in the refusal
+  # below, so the trace's last refusal line is the reason.
+  _remote_err=$(mktemp 2>/dev/null || echo /tmp/push-remote.err)
+  if bash -c "$PUSH_CMD" 2>"$_remote_err"; then
+    rm -f "$_remote_err"
     exit 0
   fi
+  # the first line that is not empty and not a hint line: git's own rejection ("! [rejected]", "remote:", "fatal:")
+  _remote_said=$(grep -v '^[[:space:]]*$' "$_remote_err" 2>/dev/null | grep -v '^hint:' | head -2 | paste -sd' | ' - 2>/dev/null || true)
+  [ -n "$_remote_said" ] && echo "push: the remote said: $_remote_said" >&2
   behind=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?')
   if [ "$attempt" -ge "$ATTEMPTS" ]; then
     # Owner 2026-12-13 (parent 03:54Z): a commit that cannot reach main must not vanish with the runner. It goes to a
     # branch, and the line says where - a run that built something and lost it silently is worse than a failed run.
     rescue="rescue/push-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD 2>/dev/null || echo nosha)"
     if bash -c "${PUSH_CMD/HEAD:main/HEAD:refs/heads/$rescue}" 2>/dev/null; then
-      echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead. The commit is kept on branch $rescue" >&2
+      echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead; the remote said: ${_remote_said:-nothing captured}. The commit is kept on branch $rescue" >&2
     else
-      echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead. Could not keep the commit on a branch either; its sha is $(git rev-parse HEAD 2>/dev/null || echo '?')" >&2
+      echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead; the remote said: ${_remote_said:-nothing captured}. Could not keep the commit on a branch either; its sha is $(git rev-parse HEAD 2>/dev/null || echo '?')" >&2
     fi
     exit 1
   fi

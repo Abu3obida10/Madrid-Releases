@@ -99,13 +99,22 @@ def load_manifest(out_path):
 
 # The fields a row is known by. A list position is not an identity: the same row moves when another one is inserted
 # above it, and a guard that reads a move as a loss refuses a build that changed nothing (measured 2026-12-11).
-IDENTITY = ('match_key', 'key', 'id', 'channel_id', 'channel', 'competition_ar', 'name_ar', 'player_ar')
+# Owner 2026-12-19 (parent 18:00 and 20:48 EET): "مفتاح الورقة لصف الهداف يبقى `player_id`" - the leaf token must not
+# be the field a correction changes, and `player_ar` is the name this repo exists to correct. A scorer row is now named
+# by its id; a row with no id still falls through to `player_ar` and then to its position.
+#
+# The migration is readable from both directions: OLD_IDENTITY is the order this file used before, and a path that is
+# in the base and missing from the new document is not a loss if the same document still carries it under the old
+# order - the row moved its name, it did not leave. check() counts those two numbers (accepted by the old path, moved
+# to the new one) so the migration can be watched down to zero, and `player_ar` comes out of IDENTITY only after that.
+IDENTITY = ('match_key', 'key', 'id', 'channel_id', 'channel', 'competition_ar', 'name_ar', 'player_id', 'player_ar')
+OLD_IDENTITY = ('match_key', 'key', 'id', 'channel_id', 'channel', 'competition_ar', 'name_ar', 'player_ar')
 
 
-def _token(element, index):
+def _token(element, index, identity=IDENTITY):
     """How a row is named in a path: the id it carries, or its position when it carries none."""
     if isinstance(element, dict):
-        for field in IDENTITY:
+        for field in identity:
             v = element.get(field)
             if isinstance(v, (str, int)) and str(v).strip():
                 return '%s=%s' % (field, v)
@@ -116,7 +125,7 @@ def _is_token(segment):
     return segment.startswith('#') or ('=' in segment and not segment.endswith('.json'))
 
 
-def leaves(doc):
+def leaves(doc, identity=IDENTITY):
     """Every non-null leaf of a document as {identity path: value}.
 
     A path reads like the place a reader would point at, with the row named by its id rather than its position:
@@ -138,7 +147,7 @@ def leaves(doc):
                 walk(v, '%s/%s' % (prefix, k) if prefix else str(k))
         elif isinstance(o, list):
             for i, v in enumerate(o):
-                walk(v, '%s/%s' % (prefix, _token(v, i)) if prefix else _token(v, i))
+                walk(v, '%s/%s' % (prefix, _token(v, i, identity)) if prefix else _token(v, i, identity))
         elif o is not None:
             if any(g in '/%s/' % prefix for g in GENERATED):
                 return
@@ -177,8 +186,14 @@ def check(out_path, on_disk, doc, manifest=None):
     refusal can print all of it at once.
     """
     manifest = manifest if manifest is not None else load_manifest(out_path)
-    before = leaves(on_disk or {})
+    # the base was written by the code before player_id, so it is read the way that code named rows
+    before = leaves(on_disk or {}, identity=OLD_IDENTITY)
     after = leaves(doc or {})
+    # The same document read the way this file named rows before player_id. A base leaf that is missing from `after`
+    # but whose value is still carried under the same owner and field here moved its name, and a move is not a loss.
+    # Reported on every build, not forgiven silently.
+    after_old = leaves(doc or {}, identity=OLD_IDENTITY)
+    after_old_values = {(scope_of(p), str(p).split('/')[-1], repr(v)) for p, v in after_old.items()}
     approved = rules()
 
     # A leaf is lost when the row that carried it no longer carries that field. The row is named by the id it
@@ -199,8 +214,15 @@ def check(out_path, on_disk, doc, manifest=None):
     before_pairs, after_pairs = pairs(before), pairs(after)
     deficit = {k: n - after_pairs.get(k, 0) for k, n in before_pairs.items()}
     lost = {}
+    migrated = []
     for path, value in before.items():
         if path in after:
+            continue
+        # only a path that named its row by the name can migrate: the move this covers is player_ar -> player_id and
+        # nothing else. Anything else that disappeared is still a loss, which is what the guard exists for.
+        if ('player_ar=' in str(path)
+                and (scope_of(path), str(path).split('/')[-1], repr(value)) in after_old_values):
+            migrated.append(path)
             continue
         key = (scope_of(path), str(path).split('/')[-1])
         if deficit.get(key, 0) <= 0:
@@ -234,7 +256,7 @@ def check(out_path, on_disk, doc, manifest=None):
                'undeclared': undeclared, 'unfired': unfired, 'mismatched': mismatched,
                'unknown_rule': unknown_rule, 'malformed': malformed,
                'entries': [e for e in (manifest.get('entries') or []) if (e.get('path') or '').strip() in declared],
-               'refused': False, 'reason': None}
+               'migrated': migrated, 'refused': False, 'reason': None}
 
     if malformed:
         verdict['refused'], verdict['reason'] = True, 'a declaration with no path or no value names nothing'
@@ -253,6 +275,12 @@ def describe(verdict):
     """The lines the build prints, and the same lines that go into the refusal record on the file."""
     lines = ['declared drops: %s lost %d leaf/leaves, %d declared, %d undeclared'
              % (verdict['file'], verdict['lost'], verdict['declared'], len(verdict['undeclared']))]
+    # Owner 2026-12-19 (parent 20:48 EET): "الترحيل يتقاس: عدد الأوراق اللي اتقبلت بالمسار القديم، وعدد اللي انتقلت
+    # للجديد. الرقمين لازم ينزلوا لصفر تدريجيًا." A leaf the base named by `player_ar` and this build names by
+    # `player_id` is a move, and the count is printed on every build until it reaches zero.
+    if verdict.get('migrated'):
+        lines.append('  migrated: %d leaf/leaves named by player_ar in the base and by player_id here (a move, not a '
+                     'loss)' % len(verdict['migrated']))
     for p in verdict['undeclared'][:20]:
         lines.append('  UNDECLARED %s' % p)
     for p in verdict['unfired'][:20]:

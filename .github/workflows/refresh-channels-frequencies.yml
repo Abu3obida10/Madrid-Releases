@@ -80,7 +80,21 @@ jobs:
             # match-channels-file, which wrote this file it does not build and had its push refused for it
             # (run 50222159672, 04:12:10Z). It reads pipeline/channel_listing_layer.json, which that lane publishes
             # in the same commit as match_channels.json. Idempotent: a channel already in the registry adds nothing.
-            python3 scripts/register_discovered_channels.py --write
+            # 2026-12-19 (parent 05:15 EET): the step moved here on 2026-12-18 and its bookkeeping did not.
+            # `data/lane_steps/register_discovered_channels.json` stood at 2026-12-18T01:30:09Z while the step
+            # ran and published every hour (run 50435029609, 03:05:59Z, registry 403 -> 405), and
+            # check_lane_steps.py in refresh-channels-30 measures the newest record in that shared directory
+            # while excluding the records its own run just wrote - so the only record it could still count was
+            # this one, 24.84 hours old, and that lane failed on a step it no longer runs (run 50426563176,
+            # 02:57:18Z). A step that moves lane takes its recorder with it.
+            set +e
+            python3 scripts/register_discovered_channels.py --write 2>&1 | tee /tmp/register_discovered_channels.log
+            REG_RC=${PIPESTATUS[0]}
+            set -e
+            python3 scripts/record_lane_step.py --step register_discovered_channels --exit-code "$REG_RC" --log /tmp/register_discovered_channels.log
+            if [ "$REG_RC" -ne 0 ]; then
+              echo "::warning::FREQUENCIES LANE: register_discovered_channels FAILED (exit $REG_RC) at $(date -u +%H:%M:%SZ)"
+            fi
             # Owner 2026-12-18 (parent 13:43 Cairo): the registrar ADDS rows and this lane rebuilt `name_index` two
             # steps earlier, so every channel it registered was absent from the published index - measured on run
             # 207 (11:05Z), five attempts in a row: `NEW FAILURE
@@ -101,11 +115,20 @@ jobs:
             # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
             # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
             # becomes a new file, stage first and compare `git diff --cached --quiet`.
-            if git diff --quiet -- channels_frequencies.json pipeline/kingofsat_channels.json; then
+            # 2026-12-19 (parent 05:19 EET, via the channels agent): the step record is written every run and
+            # was staged by nothing, so it died in the runner - `assert_nothing_written_is_left_unstaged.py`
+            # would have failed the run on it, and did not get the chance because the gate above exited 0
+            # first on a quiet hour. It is in both lines below on purpose: a record that only reaches main
+            # on an hour the ledger changed is a record the guard reads as stale exactly when nothing else
+            # was happening. The cost is a commit on a quiet hour that carries only the record; the
+            # alternative is the channels lane failing on a step it no longer runs.
+            if git diff --quiet -- channels_frequencies.json pipeline/kingofsat_channels.json \
+                 data/lane_steps/register_discovered_channels.json; then
               echo "no change since the last run; nothing to commit"
               exit 0
             fi
-            git add channels_frequencies.json pipeline/kingofsat_channels.json
+            git add channels_frequencies.json pipeline/kingofsat_channels.json \
+                    data/lane_steps/register_discovered_channels.json
             # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
             # lane stages a list rather than everything, and the list is how data/team_results_365.json
             # was written, read in the same job and never committed.

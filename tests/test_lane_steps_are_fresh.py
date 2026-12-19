@@ -214,27 +214,39 @@ class TheAgeCannotBeNegative(unittest.TestCase):
             self.assertEqual('from_the_future', out['dated_after_the_wall_clock'][0])
             self.assertNotEqual('from_the_future', out['newest_step'], 'a future record is not the newest record')
 
-    def test_a_file_that_moved_inside_the_run_is_an_error_not_a_negative_age(self):
+    def test_a_file_published_after_the_run_started_is_healthy_not_a_negative_age(self):
+        """2026-12-19 (parent 05:02 EET): the direction was wrong, not the limit.
+
+        A stamp written after this run started means another lane published a newer file while this one ran. That
+        is the outcome, and the age is measured from the wall clock, not from the instant before the file existed.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             started = NOW - datetime.timedelta(hours=1)
-            out = guard.file_staleness(_file(tmp, hours_ago=0.0), now=started)
-            self.assertIsNone(out['hours'])
-            self.assertIn('negative', out)
-            self.assertIn('later than the instant this run measures from', out['error'])
+            out = guard.file_staleness(_file(tmp, hours_ago=0.0), now=NOW, run_start=started)
+            self.assertEqual(0.0, out['hours'])
+            self.assertEqual(started.strftime('%Y-%m-%dT%H:%M:%SZ'), out['moved_after_run_start'])
+            self.assertNotIn('error', out)
 
-    def test_the_run_fails_on_a_file_that_moved_inside_it(self):
+    def test_the_run_passes_when_another_lane_published_a_newer_file_inside_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             _all(tmp, hours_ago=1.5)
             started = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
             was = os.environ.get('RUN_STARTED_UTC')
             os.environ['RUN_STARTED_UTC'] = started
             try:
-                self.assertEqual(1, guard.main([tmp, '--channels-file', _file(tmp, hours_ago=0.0)]))
+                self.assertEqual(0, guard.main([tmp, '--channels-file', _file(tmp, hours_ago=0.0)]))
             finally:
                 if was is None:
                     os.environ.pop('RUN_STARTED_UTC', None)
                 else:
                     os.environ['RUN_STARTED_UTC'] = was
+
+    def test_a_stamp_ahead_of_the_wall_clock_is_still_refused(self):
+        # the other direction: a file stamped in the future is a clock or a computation, and no age can be read off
+        with tempfile.TemporaryDirectory() as tmp:
+            out = guard.file_staleness(_file(tmp, hours_ago=-2.0), now=NOW)
+            self.assertIsNone(out['hours'])
+            self.assertIn('later than the wall clock', out['error'])
 
 
 if __name__ == '__main__':

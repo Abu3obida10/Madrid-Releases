@@ -114,17 +114,25 @@ def staleness(directory=None, now=None, not_after=None):
                                            (newest_future[0], newest_future[1].strftime('%Y-%m-%dT%H:%M:%SZ')))}
 
 
-def file_staleness(path=None, now=None):
-    """How long ago the published file's own stamp moved.
+def file_staleness(path=None, now=None, run_start=None):
+    """How long ago the published file's own stamp moved, measured from the wall clock.
 
     The records are the log; this is the thing being published. They are read together because they fail
     differently: records that never move while the file does means the lane that publishes is not the lane that
     records, and a file that never moves while the records do means a lane writing down work it did not publish.
+
+    2026-12-19 (parent 05:02 EET): the age is measured from NOW, and `run_start` is only used to say that the file
+    moved during this run. It used to be measured from the run's start, so a stamp written after it came out as a
+    negative age and an error - which punished this lane every time another lane published a newer file while it
+    ran (run 50426563176: match-channels-file published 02:22:15Z, this run started 02:20:15Z, and the lane failed
+    on the newer file). A newer file is the outcome, not a fault: the direction was wrong, not the limit.
     """
     path = path or os.path.join(ROOT, 'match_channels.json')
     now = now or datetime.datetime.now(datetime.timezone.utc)
     if now.tzinfo is None:
         now = now.replace(tzinfo=datetime.timezone.utc)
+    if run_start is not None and run_start.tzinfo is None:
+        run_start = run_start.replace(tzinfo=datetime.timezone.utc)
     try:
         with open(path, encoding='utf-8') as fh:
             doc = json.load(fh)
@@ -140,11 +148,15 @@ def file_staleness(path=None, now=None):
         return {'hours': None, 'stamp': stamp, 'error': 'no readable stamp'}
     age = round((now - when).total_seconds() / 3600.0, 2)
     if age < 0:
-        return {'hours': None, 'stamp': str(stamp), 'negative': age,
-                'error': 'the stamp %s is later than the instant this run measures from (%s): the file moved inside '
-                         'this run, and an age measured from before it existed is not an age'
+        # a stamp ahead of the wall clock is not an age either, but it is a different fault: no run can publish a
+        # file in the future, so this is a clock or a computation, refused rather than clamped.
+        return {'hours': None, 'stamp': str(stamp), 'future': age,
+                'error': 'the stamp %s is later than the wall clock (%s): no run can publish a file in the future'
                          % (stamp, now.strftime('%Y-%m-%dT%H:%M:%SZ'))}
-    return {'hours': age, 'stamp': str(stamp)}
+    out = {'hours': age, 'stamp': str(stamp)}
+    if run_start is not None and when > run_start:
+        out['moved_after_run_start'] = run_start.strftime('%Y-%m-%dT%H:%M:%SZ')
+    return out
 
 
 def failures(directory=None):
@@ -197,7 +209,10 @@ def main(argv):
     measured_from = started or datetime.datetime.now(datetime.timezone.utc)
     bad, seen = failures(directory)
     steps = staleness(directory, now=measured_from, not_after=started)
-    published = file_staleness(channels_file, now=measured_from)
+    # the file is measured from the wall clock; `measured_from` is this run's start, and a file published
+    # after it moved inside this run, which is healthy and is reported as such below.
+    published = file_staleness(channels_file, now=datetime.datetime.now(datetime.timezone.utc),
+                               run_start=started)
     print('lane_steps_limit_hours %.2f (%d cycle + %d run + %d margin), measured from %s (%s)'
           % (max_hours, CYCLE_MINUTES, RUN_MINUTES_MEASURED, MARGIN_MINUTES,
              measured_from.strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -216,6 +231,10 @@ def main(argv):
                  steps['written_during_this_run'][0][1]))
     print('channels_file_stale_hours %s (stamp: %s)'
           % ('none' if published['hours'] is None else published['hours'], published.get('stamp') or 'none'))
+    if published.get('moved_after_run_start'):
+        print('channels_file_moved_after_run_start %s (this run started %s): another lane published a newer file '
+              'while this one ran, so the file is newer than this run and its age is measured from the wall clock'
+              % (published.get('stamp'), published['moved_after_run_start']))
     if not seen and not bad:
         print('::error::CHANNELS LANE: no step record in %s. A lane whose reader steps recorded nothing is not a '
               'lane that passed - it is a lane nobody can vouch for.' % where)

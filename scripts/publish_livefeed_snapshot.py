@@ -107,10 +107,15 @@ def main(argv=None):
         return 2
 
     if code != '200' or ack.get('ok') is not True:
+        # 2026-12-19 (main 15:52 Cairo): this printed error/kept_*/offered_* and dropped everything else the worker
+        # said. A 409 guard_error carries its reason in `detail`, and a rule refusal carries `rule` - both were thrown
+        # away, so three runs read as "kept_generation: null" (a missing field, printed as null) instead of naming the
+        # exception. The whole acknowledgment is printed now; a refusal that cannot name itself is not a report.
         out = {'publish_failed': 'the worker refused the snapshot', 'status': code,
-               'error': ack.get('error'), 'kept_generation': ack.get('kept_generation'),
+               'error': ack.get('error'), 'rule': ack.get('rule'), 'detail': ack.get('detail'),
+               'kept_generation': ack.get('kept_generation'), 'kept_card_date': ack.get('kept_card_date'),
                'kept_counts': ack.get('kept_counts'), 'offered_counts': ack.get('offered_counts') or sent,
-               'published': False}
+               'source_read_at': ack.get('source_read_at'), 'ack': ack, 'published': False}
         print(json.dumps(out, ensure_ascii=False))
         return 2
 

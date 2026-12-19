@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T05:32Z#fd82fb9f#09d700f#read-every-alarm#favlive-2s#debug-build-tag';
-const BUILD_CODE='fd82fb9f';
+const BUILD='2026-12-19T05:45Z#3bfe4ca0#5f1dc12#reads-stamped-where-the-row-is-read#gaps-on-the-route';
+const BUILD_CODE='3bfe4ca0';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1226,7 +1226,7 @@ mc_content_age_at_fetch_s:((MCB&&MCB.generated_utc&&MCBAt&&isFinite(Date.parse(M
          the other set of rows. */
       pace_live_n:this.st.liveN??null,
       runs_since_write:this.st.rsw||null,
-      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),alarm_late_ms:__alarmLateSummary(this.st.alarmLate,this.st.alarmLateAt),dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,lt_ret:this.st.ltRet||null,goal_attr:this.st.goalAttr||null,fav_live:this.st.favLive===true,fav_why_at:(this.st.favWhyAt?new Date(this.st.favWhyAt).toISOString():null),fav_why_age_s:(this.st.favWhyAt?Math.round((Date.now()-this.st.favWhyAt)/1000):null),fav_why_n:((this.st.favWhy||[]).length),pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),alarm_late_ms:__alarmLateSummary(this.st.alarmLate,this.st.alarmLateAt),gap_ms:(this.st.gap||null),active_ms:(this.st.activeMs||null),detail_gap_ms:(this.st.detailGapMs||null),gap_rule:'gap_ms = the feed poll gate that decides how often poll365 reads (2000 for a followed club in play, 10000 for any other match in window, 600000 when none is); active_ms = the alarm interval chosen in the same cycle (TICK=1000 for a followed club, else 10000); detail_gap_ms = the detail read cycle that only names a goal the feed already published. Three numbers, three different jobs - read them, do not infer them from a comment.',dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,lt_ret:this.st.ltRet||null,goal_attr:this.st.goalAttr||null,fav_live:this.st.favLive===true,fav_why_at:(this.st.favWhyAt?new Date(this.st.favWhyAt).toISOString():null),fav_why_age_s:(this.st.favWhyAt?Math.round((Date.now()-this.st.favWhyAt)/1000):null),fav_why_n:((this.st.favWhy||[]).length),pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -2683,7 +2683,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
          and the reason are published as alarm_ms and fav_live so the number is read from the route, not assumed. */
       const __favA=__favState(st,now); const __favLive=__favA.favLive;
       st.favWhy=__favA.why; st.favWhyAt=__favA.at; st.favLive=__favLive;
-      const __activeMs=__favLive?TICK:10000;
+      const __activeMs=__favLive?TICK:10000; st.activeMs=__activeMs;
       const __delay=__idle
         ? Math.min(Date.now()+IDLE_HB,(__koNext?Math.max(Date.now()+5000,__koNext-30*60e3):Date.now()+IDLE_HB))
         : (st.active?Math.max(Date.now()+1000,Math.min(now+__activeMs,(st.l365||0)+(st.gap||10000)+1500)):(__nko?Math.min(Date.now()+600000,Math.max(Date.now()+5000,__nko)):Date.now()+600000));
@@ -2977,7 +2977,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        plain rule applies and the ladder state is dropped when the window closes. */
     let gap;
     if(__favLive){ st.dr=st.dr||{step:0,since:t,halted:false}; gap=__detailRampGap(st.dr,t); }
-    else { gap=__detailGap(liveN,false); if(st.dr&&!st.dr.halted) st.dr=null; }
+    else { gap=__detailGap(liveN,false); if(st.dr&&!st.dr.halted) st.dr=null; } st.detailGapMs=gap;
     if(t-(st.ld||0)<gap) return;
     /* 2026-12-13 (parent 05:56Z): a hard ceiling, so a day with fifteen live rows cannot walk past the budget. One
        line when it trips, and nothing retries until the hour turns. */
@@ -3462,7 +3462,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       if(mk){ const f=st.fx.find(x=>x.key===mk); const sx=s365Status(g);
         if(f&&(live||g.statusGroup===4)&&!st.m[mk]){ st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[{source:'365:'+id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+id}],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; }
         const mm=st.m[mk]; if(mm&&sx&&(mm.status365!==sx||mm.status365_text!==(g.statusText||null))&&__statusFlipAllowed(mm,sx,t1)){ mm.status365=sx; mm.status365_text=g.statusText; mm.status365_at=new Date(t1).toISOString(); st.ver++; }
-        if(mm){ mm.lastSeenAt=t1; if(__L) __L.st++; const lv=(sx==='LIVE'||sx==='HT'); const mn=(lv&&typeof g.gameTime==='number')?Math.floor(g.gameTime):null; const mt=lv?(g.gameTimeDisplay||null):null;
+        if(mm){ mm.lastSeenAt=t1; (mm.reads=mm.reads||[]).push(new Date(t1).toISOString()); if(mm.reads.length>20) mm.reads=mm.reads.slice(-20); if(__L) __L.st++; const lv=(sx==='LIVE'||sx==='HT'); const mn=(lv&&typeof g.gameTime==='number')?Math.floor(g.gameTime):null; const mt=lv?(g.gameTimeDisplay||null):null;
           if(mm.minute!==mn||mm.minute_text!==mt){ mm.minute=mn; mm.minute_text=mt; mm.minute_at=new Date(t1).toISOString(); st.ver++; } } }
       if(!prev){ if(live||mk) s[id]={h,a,live,n:g.homeCompetitor.name+' v '+g.awayCompetitor.name}; if(!live&&!mk) delete s[id]; continue; }
       if(prev.h!==h||prev.a!==a){
@@ -3479,7 +3479,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const st=this.st; const f=st.fx.find(x=>x.key===mk); if(!f) return;
     let m=st.m[mk]; const seen={source:'365:'+g.id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+g.id};
     if(!m){ m=st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[seen],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; return; }
-    m.lastSeenAt=t1; (m.reads=m.reads||[]).push(new Date(t1).toISOString()); if(m.reads.length>20) m.reads=m.reads.slice(-20); if(!m.seen.some(x=>x.source===seen.source&&x.first_seen_utc===seen.first_seen_utc)) m.seen.push(seen);
+    m.lastSeenAt=t1; /* 2026-12-19 (main 07:40 Cairo): the reads push moved to the 365 read itself, above this loop -
+       it used to sit here, inside apply365, which only runs when the score changed, so /debug's live_reads showed
+       18-23 s gaps while the row the screen draws (read_at_utc = lastSeenAt) was 5 s old. One stamp, one place. */
+    if(!m.seen.some(x=>x.source===seen.source&&x.first_seen_utc===seen.first_seen_utc)) m.seen.push(seen);
     const cur={h:m.h,a:m.a};
     if(h===cur.h&&a===cur.a){ const e=lastLive(m); if(e&&!e.sources.includes('365')){ e.sources.push('365'); st.ver++; } return; }
     if(h+a<cur.h+cur.a){ const e=lastLive(m);

@@ -450,93 +450,6 @@ jobs:
             exit 1
           fi
 
-      - name: publish the unsigned apk on out-fast
-        id: publish
-        if: always() && steps.build.outcome == 'success'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          apk=$(ls src/launcher/build/outputs/apk/release/*.apk | head -1)
-          bytes=$(stat -c%s "$apk")
-          sha=$(sha256sum "$apk" | cut -d' ' -f1)
-          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
-          code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
-          pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
-          name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
-          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
-          echo "the apk says $pkg versionCode=$code; update.json still says $published"
-          if [ -z "$code" ]; then
-            echo "::error::no versionCode decoded from the APK's manifest - refusing to publish"
-            exit 1
-          fi
-          if [ "$pkg" != "com.uobidah.madridlauncher" ]; then
-            echo "::error::the apk's package is '$pkg', not com.uobidah.madridlauncher - it would install as a second app, not an update"
-            exit 1
-          fi
-          if [ "$code" -le "$published" ]; then
-            echo "::error::versionCode $code is not strictly greater than the published $published - the updater would never offer it"
-            exit 1
-          fi
-          srcsha=$(git -C src rev-parse --short=7 HEAD)
-          out="arda-v${name}-${code}-${srcsha}-unsigned.apk"
-          work="$RUNNER_TEMP/out"
-          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if ! git clone -q --depth 1 -b out-fast "$url" "$work" 2>/dev/null; then
-            mkdir -p "$work"; git -C "$work" init -q -b out-fast
-            git -C "$work" remote add origin "$url"
-          fi
-          # 2026-12-19 (parent 06:51 EET): a versionCode belongs to one tree, and the number is
-          # computed per run - so two trees built between a highest-handed bump and a handover
-          # come out with the same one. Measured today: run 50425608903 built c7ae04e9, the 700
-          # tree, after highest-handed moved to 700 inside that run, so max(700, 699+1) stamped
-          # it 701, and out-fast carried two 701s from two different trees. Anyone picking by
-          # number then picks the wrong build. The check is loud and stops the publish.
-          # 2026-12-19 (parent 06:53 EET): the first cut of this parsed the sha out of the name and
-          # compared it, which passes in silence when the name does not parse - a shorter sha, an
-          # uppercase one, a different shape. This compares the whole name instead: any file on
-          # out-fast carrying this versionCode that is not exactly the file this run would write
-          # is a second tree wearing one number, whatever its name looks like.
-          for existing in "$work"/arda-v*-"${code}"-*-unsigned.apk; do
-            [ -e "$existing" ] || continue
-            if [ "$(basename "$existing")" != "$out" ]; then
-              echo "::error::versionCode $code is already on out-fast as $(basename "$existing"), and this run's file is $out - one number, one tree. Move the floor or give this tree its own number; two trees under one number makes the number say nothing."
-              exit 1
-            fi
-          done
-          # A file already on out-fast for this exact tree and this exact number is not replaced:
-          # rebuilding one tree never reproduces its bytes, so a second upload would leave out-fast
-          # carrying bytes that differ from the ones that were signed for this number. The run says
-          # so and keeps the published bytes.
-          if [ -e "$work/$out" ]; then
-            echo "::notice::versionCode $code for tree $srcsha is already on out-fast as $out - keeping the published bytes, this run uploads nothing."
-          else
-            cp "$apk" "$work/$out"
-          fi
-          cp "$apk" "$work/arda-latest-unsigned.apk"
-          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=%s\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\nfast_path=true\n' \
-            "$name" "$code" "$bytes" "$sha" "${{ steps.ref.outputs.ref }}" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            > "$work/build-report.txt"
-          cd "$work"
-          git config user.name "arda-build-bot"
-          git config user.email "arda-build-bot@users.noreply.github.com"
-          git add -A
-          git commit -qm "v${name} (${code}): ${srcsha} unsigned release apk, fast path"
-          git push -q origin "HEAD:out-fast"
-          echo "published $out ($bytes bytes) sha256 $sha"
-          echo "apk=$out" >> "$GITHUB_OUTPUT"
-          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
-          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
-          echo "versionCode=$code" >> "$GITHUB_OUTPUT"
-
-      # Owner via parent 2026-12-16 22:57 Cairo: the favourites page changed its slot logic in 679 and no
-      # step drew it. FavouritesScreenRenderTest was in the tree and ran nowhere, so a red or empty
-      # favourites page could ship with nobody having seen it. This step is REQUIRED (no
-      # continue-on-error) and fails when the test ran and drew nothing. It sits after assembleRelease,
-      # so it never delays the APK; the APK still publishes, and delivering a build that says
-      # "favourites" without this frame is the parent's decision, not the workflow's.
-
       - name: the favourites frame
         id: favframe
         if: always() && steps.compile.outcome == 'success'
@@ -1584,3 +1497,90 @@ jobs:
             echo "- versionCode: ${{ steps.publish.outputs.versionCode }}"
             echo "The suite is not part of this run. build-launcher-apk runs it on the same commit and reports afterwards."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: publish the unsigned apk on out-fast
+        id: publish
+        if: always() && steps.build.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=$(ls src/launcher/build/outputs/apk/release/*.apk | head -1)
+          bytes=$(stat -c%s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
+          code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          pkg=$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          name=$(sed -n 's/^ *versionName "\(.*\)".*/\1/p' src/launcher/build.gradle | head -1)
+          published=$(curl -fsS https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/apk/update.json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' || echo 0)
+          echo "the apk says $pkg versionCode=$code; update.json still says $published"
+          if [ -z "$code" ]; then
+            echo "::error::no versionCode decoded from the APK's manifest - refusing to publish"
+            exit 1
+          fi
+          if [ "$pkg" != "com.uobidah.madridlauncher" ]; then
+            echo "::error::the apk's package is '$pkg', not com.uobidah.madridlauncher - it would install as a second app, not an update"
+            exit 1
+          fi
+          if [ "$code" -le "$published" ]; then
+            echo "::error::versionCode $code is not strictly greater than the published $published - the updater would never offer it"
+            exit 1
+          fi
+          srcsha=$(git -C src rev-parse --short=7 HEAD)
+          out="arda-v${name}-${code}-${srcsha}-unsigned.apk"
+          work="$RUNNER_TEMP/out"
+          url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 -b out-fast "$url" "$work" 2>/dev/null; then
+            mkdir -p "$work"; git -C "$work" init -q -b out-fast
+            git -C "$work" remote add origin "$url"
+          fi
+          # 2026-12-19 (parent 06:51 EET): a versionCode belongs to one tree, and the number is
+          # computed per run - so two trees built between a highest-handed bump and a handover
+          # come out with the same one. Measured today: run 50425608903 built c7ae04e9, the 700
+          # tree, after highest-handed moved to 700 inside that run, so max(700, 699+1) stamped
+          # it 701, and out-fast carried two 701s from two different trees. Anyone picking by
+          # number then picks the wrong build. The check is loud and stops the publish.
+          # 2026-12-19 (parent 06:53 EET): the first cut of this parsed the sha out of the name and
+          # compared it, which passes in silence when the name does not parse - a shorter sha, an
+          # uppercase one, a different shape. This compares the whole name instead: any file on
+          # out-fast carrying this versionCode that is not exactly the file this run would write
+          # is a second tree wearing one number, whatever its name looks like.
+          for existing in "$work"/arda-v*-"${code}"-*-unsigned.apk; do
+            [ -e "$existing" ] || continue
+            if [ "$(basename "$existing")" != "$out" ]; then
+              echo "::error::versionCode $code is already on out-fast as $(basename "$existing"), and this run's file is $out - one number, one tree. Move the floor or give this tree its own number; two trees under one number makes the number say nothing."
+              exit 1
+            fi
+          done
+          # A file already on out-fast for this exact tree and this exact number is not replaced:
+          # rebuilding one tree never reproduces its bytes, so a second upload would leave out-fast
+          # carrying bytes that differ from the ones that were signed for this number. The run says
+          # so and keeps the published bytes.
+          if [ -e "$work/$out" ]; then
+            echo "::notice::versionCode $code for tree $srcsha is already on out-fast as $out - keeping the published bytes, this run uploads nothing."
+          else
+            cp "$apk" "$work/$out"
+          fi
+          cp "$apk" "$work/arda-latest-unsigned.apk"
+          printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=%s\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\nfast_path=true\n' \
+            "$name" "$code" "$bytes" "$sha" "${{ steps.ref.outputs.ref }}" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > "$work/build-report.txt"
+          cd "$work"
+          git config user.name "arda-build-bot"
+          git config user.email "arda-build-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "v${name} (${code}): ${srcsha} unsigned release apk, fast path"
+          git push -q origin "HEAD:out-fast"
+          echo "published $out ($bytes bytes) sha256 $sha"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
+          echo "versionCode=$code" >> "$GITHUB_OUTPUT"
+
+      # Owner via parent 2026-12-16 22:57 Cairo: the favourites page changed its slot logic in 679 and no
+      # step drew it. FavouritesScreenRenderTest was in the tree and ran nowhere, so a red or empty
+      # favourites page could ship with nobody having seen it. This step is REQUIRED (no
+      # continue-on-error) and fails when the test ran and drew nothing. It sits after assembleRelease,
+      # so it never delays the APK; the APK still publishes, and delivering a build that says
+      # "favourites" without this frame is the parent's decision, not the workflow's.

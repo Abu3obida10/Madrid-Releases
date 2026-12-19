@@ -15,7 +15,10 @@ Usage:
     check_git_revision.py --tree <source checkout> [--buildconfig <BuildConfig.java>]
 
 Exit 0 and print GIT_REVISION=<rev> when the build can name itself.
-Exit 1 and print what is wrong when it cannot.
+Exit 1 and print what is wrong when it cannot: "unknown", a field that is not a commit id, a revision that is
+not a prefix of HEAD.
+Exit 3 when the guard could not look at all - no git checkout, no BuildConfig.java - because that is not a
+verdict about the build.
 """
 
 import argparse
@@ -32,6 +35,17 @@ HEX = re.compile(r"^[0-9a-f]{7,40}$")
 def fail(message):
     print("GIT_REVISION: blocked - " + message)
     return 1
+
+
+def not_measured(message):
+    """The guard could not look, so it has no verdict on the build.
+
+    Owner 2026-12-19 (via parent): every failure here used to be 1, so "there is no git checkout to read" and
+    "there is no BuildConfig.java to read" arrived as "the revision is wrong" - an accusation about a build the
+    guard never saw. A missing instrument is not a verdict; it is exit 3, and the caller decides.
+    """
+    print("NOT MEASURED: " + message)
+    return 3
 
 
 def git(tree, *args):
@@ -60,12 +74,14 @@ def main():
         head = git(tree, "rev-parse", "HEAD")
         short = git(tree, "rev-parse", "--short=7", "HEAD")
     except Exception as exc:
-        return fail("no git checkout at %s (%s). Build from a clone: a tarball cannot name its commit."
-                    % (tree, exc))
+        return not_measured("no git checkout at %s (%s) - there is nothing here to compare the build "
+                            "against. Build from a clone: a tarball cannot name its commit." % (tree, exc))
 
     path = args.buildconfig or find_buildconfig(tree)
     if not path or not os.path.exists(path):
-        return fail("no release BuildConfig.java under %s/launcher/build: run assembleRelease first" % tree)
+        return not_measured("no release BuildConfig.java under %s/launcher/build - the build this guard "
+                            "reads has not been made, so there is no GIT_REVISION to judge. Run "
+                            "assembleRelease first." % tree)
     text = open(path, encoding="utf-8", errors="replace").read()
     m = FIELD.search(text)
     if not m:

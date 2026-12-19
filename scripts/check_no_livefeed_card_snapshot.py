@@ -23,7 +23,7 @@ A baselined file that is no longer there is not a failure - removing it is the f
 baseline that keeps a name that is gone stops describing the tree.
 
 usage: check_no_livefeed_card_snapshot.py [--root DIR] [--baseline PATH] [--quiet]
-exit: 0 no new snapshot, 1 a new snapshot exists, 2 the guard could not measure
+exit: 0 no new snapshot, 1 a new snapshot exists, 3 the guard could not measure
 """
 import argparse
 import json
@@ -116,12 +116,12 @@ def main(argv=None):
     root = os.path.abspath(args.root)
     if not os.path.isdir(root):
         print('cannot measure: %s is not a directory' % root)
-        return 2
+        return 3
     try:
         base = load_baseline(args.baseline)
     except (ValueError, OSError) as exc:
         print('cannot measure: baseline %s: %s' % (args.baseline, exc))
-        return 2
+        return 3
 
     known = set(base.get('known') or [])
     found, scanned, unreadable = scan(root)

@@ -148,7 +148,7 @@ def _check_rows(entry, now):
         if published is None:
             # A lane that cannot read the published copy has not measured it. Saying `fresh` here is the failure
             # this flag exists to stop, so it is a refusal with the reason on the row.
-            return False, '%-38s PUBLISHED COPY UNREADABLE %s' % (label, why), {
+            return False, '%-38s NOT MEASURED (published copy unreadable) %s' % (label, why), {
                 'file': path, 'decision': 'published_copy_unreadable', 'measured_from': 'origin/main',
                 'reason': why}
         measured_from = 'origin/main'
@@ -297,6 +297,15 @@ def main(argv=None):
                'inputs': records, 'input_stale_n': sum(1 for r in records if r.get('input_stale')),
                'refused_n': len(bad), 'rule': 'a stale input is data getting old; a write fault is a fault. '
                '--record-stale records the first and still refuses the second.'}
+    # Owner 2026-12-19 (parent): a guard that cannot measure answers 3, not 1. A published copy missing from the
+    # ref is not a stale input and not a write fault - it is the measurement itself that did not happen, and a
+    # caller reading 1 would treat it as "the file is old" and go looking for the wrong thing.
+    if any(r.get('decision') == 'published_copy_unreadable' for r in records):
+        if args.json_out:
+            os.makedirs(os.path.dirname(args.json_out) or '.', exist_ok=True)
+            with open(args.json_out, 'w', encoding='utf-8') as f:
+                json.dump(summary, f, ensure_ascii=False, indent=1)
+        return 3
     if args.json_out:
         os.makedirs(os.path.dirname(args.json_out) or '.', exist_ok=True)
         with open(args.json_out, 'w', encoding='utf-8') as f:

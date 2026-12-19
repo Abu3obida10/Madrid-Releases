@@ -53,8 +53,10 @@ def main(argv=None):
         root_tag, _ = build_tag(a.url, '')
         debug_tag, _ = build_tag(a.url, 'debug')
     except (urllib.error.HTTPError, urllib.error.URLError, ValueError, OSError) as e:
-        print('FAIL: the worker could not be read (%r), so nothing about the deploy is known' % (e,))
-        return 1
+        # Owner 2026-12-19 (via parent): the sentence already says nothing is known. Nothing known is not a
+        # verdict about the deploy, so it is 3: the caller decides whether to keep the deploy or stop it.
+        print('NOT MEASURED: the worker could not be read (%r), so nothing about the deploy is known' % (e,))
+        return 3
 
     if not root_tag or not debug_tag:
         problems.append('the worker answered without a BUILD tag (/ says %r, /debug says %r)' % (root_tag, debug_tag))

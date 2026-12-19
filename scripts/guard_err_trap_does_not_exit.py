@@ -77,6 +77,13 @@ def scan(root='.'):
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     root = args[0] if args else '.'
+    wf_dir = os.path.join(root, WORKFLOW_DIR)
+    if not os.path.isdir(wf_dir) or not (glob.glob(os.path.join(wf_dir, '*.yml')) +
+                                         glob.glob(os.path.join(wf_dir, '*.yaml'))):
+        # Owner 2026-12-19 (via parent): with no workflow files this scanned nothing and printed "no site" -
+        # a green for a question it never asked. Nothing to scan is exit 3, not a pass.
+        print('NOT MEASURED: no workflow files under %s - nothing was scanned' % wf_dir)
+        return 3
     hits = scan(root)
     for path, line, cmd in hits:
         print('%s:%d: a bare command inside `set +e` while the ERR trap exits - the line that reads $? never '

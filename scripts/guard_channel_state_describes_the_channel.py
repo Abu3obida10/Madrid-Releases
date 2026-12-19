@@ -95,7 +95,7 @@ def main(argv=None):
         payload = load(FILE)
     except LookupError as e:
         print("channel-state guard: %s could not be read (%s) - nothing measured" % (FILE, e))
-        return 2
+        return 3
 
     r = check(payload)
     print("channel-state guard: %d row(s) walked, %d name a channel; %d carry a \"no channel\" verdict, "
@@ -112,13 +112,13 @@ def main(argv=None):
 
     if not os.path.exists(args.baseline):
         print("channel-state guard: no baseline at %s - a ratchet with no baseline cannot judge" % args.baseline)
-        return 2
+        return 3
     with open(args.baseline, encoding="utf-8") as fh:
         baseline = json.load(fh)
     if not (baseline.get("decided_by") and baseline.get("decided_at")):
         print("channel-state guard: the baseline carries no signature - an accepted count nobody signed is not a "
               "decision")
-        return 2
+        return 3
 
     failed = False
     for name, measured, keys in (("verdict_without_a_channel", r["verdict_without_a_channel"], r["verdict_keys"]),

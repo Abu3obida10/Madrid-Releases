@@ -80,14 +80,14 @@ def main():
         evidence = load_json(ev_path)
     except (OSError, ValueError) as e:
         print('served_readers_guard: cannot read the evidence table %s: %s' % (a.evidence, e))
-        return 1
+        return 3
     try:
         served = set(load_json(os.path.join(a.repo_dir, a.manifest)))
     except (OSError, ValueError) as e:
         # No manifest is not "no files": it is no list to compare against, and a guard that answers "fine" to a
         # question it could not ask is the shape this repository has been bitten by before.
         print('served_readers_guard: cannot read %s: %s - nothing compared' % (a.manifest, e))
-        return 1
+        return 3
 
     files = evidence.get('files') or {}
     unscheduled, no_reader, rotted, decided, removed = [], [], [], [], []

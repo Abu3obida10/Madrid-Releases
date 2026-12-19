@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Fix the two defects the head-to-head rows were serving, without a network rebuild.
 
 On غزل المحلة x الأهلي المصري, 9 of the 10 meetings printed «الدوري الإنجليزي

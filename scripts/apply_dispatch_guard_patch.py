@@ -1,3 +1,4 @@
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """A dispatch waits for the lane it is about to start, and every decision is written down.
 
 Owner 2026-12-15 (parent 19:19 Cairo), after the numbers: in the last 500 runs the repo dispatched 160 workflows by

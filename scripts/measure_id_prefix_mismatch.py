@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """How many channel rows are keyed with one source's prefix over another source's numbers.
 
 Owner 2026-12-09 (parent 10:32). The measurement comes before any repair, and this file is the measurement: it reads

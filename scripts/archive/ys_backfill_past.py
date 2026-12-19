@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """One deliberate backfill of the past fixtures that carry no channel, from ysscores match pages.
 
 Not part of the cycle and not a second writer: it reads `match_channels.json` to know which fixtures

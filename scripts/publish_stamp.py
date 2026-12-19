@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """Deprecated shim. The rule lives in scripts/feed_stamp.py.
 
 Owner 2026-12-07: this module used to own a second definition of "the bytes changed, so the stamp moves", and its

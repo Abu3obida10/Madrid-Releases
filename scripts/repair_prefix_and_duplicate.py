@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """Repair the two rows the measurement named: one key with the wrong source prefix, one duplicate of it.
 
 Owner 2026-12-09 (parent 10:33 and 10:36): «عدد الترميم الأول اللي أنا موافق عليه: صفين مش صف» - the row keyed

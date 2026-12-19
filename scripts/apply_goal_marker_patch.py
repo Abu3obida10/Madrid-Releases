@@ -1,3 +1,4 @@
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """Take a source's marker out of the scorer's name and put it where it belongs: a field.
 
 Owner 2026-12-15 (parent 18:49 Cairo): "any marker inside a name that comes from the source (`[P]` · `(P)` · `[OG]`

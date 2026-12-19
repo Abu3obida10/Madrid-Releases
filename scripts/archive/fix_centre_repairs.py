@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Two centre repairs the matcher proved: a stale key time, and a swapped id pair.
 
 Owner 2026-12-06 04:11Z:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Measure the two defects this repair answers, from the tree as it stands.
 
 "الأرقام قبل الكود" - the numbers first. This prints them, and prints them again

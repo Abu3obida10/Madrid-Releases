@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """Write the rows that left before the ledger existed into the ledger, from the commits themselves.
 
 Owner 2026-12-18 (parent 10:41 EET). Nine rows left `match_live.json` at 08:29Z - 476 -> 467, in the live lane's

@@ -1,3 +1,4 @@
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """Take a function out of the worker payload by name, so a test can run the code that ships.
 
 Owner 2026-12-16 18:35 (parent): the payload-reading tests cut their block out of worker/madrid-live.deployed by an

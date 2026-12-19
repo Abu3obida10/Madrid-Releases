@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Port the subrequest-budget change onto the payload that is actually live.
 
 2026-12-16 (parent 05:21 + 05:26 Cairo). The patch was written against the committed

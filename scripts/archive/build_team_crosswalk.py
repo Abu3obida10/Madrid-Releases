@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Build player_stats/team_crosswalk.json: ys/365 team id -> FotMob team id.
 
 Order the parent set on 2026-12-07:

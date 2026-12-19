@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Stamp `absent.form` on every published row that is short a form block, without waiting for its next rebuild.
 
 The reason was written only when the whole block was missing, so 117 published rows

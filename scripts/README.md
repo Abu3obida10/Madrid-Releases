@@ -63,7 +63,7 @@ Measured 2026-12-19 on `main` (14246c6): 479 Python scripts, 405 reachable from 
 | `set_a_lane_cadence.py` | to change one lane's dispatch cadence in the deployed payload (`--payload --lane --every`) |
 | `tests_for_the_files_i_changed.py` | before a push, to run the tests that own the files the branch changes |
 
-## Delete candidates — do not delete until the tree is quiet
+## Delete candidates — archived on 2026-12-19, kept, not deleted
 
 | script | why it is dead |
 |---|---|
@@ -102,3 +102,46 @@ These three take longer than 45 s on a full tree. They are not hung: `files_read
 ## Scripts written for a machine, not for this repo
 
 `audit_crests.py` and `fix_centre_repairs.py` read `/downloads/*.json`; `lineups_lane/ss_prep.py` reads `/tmp/expected_lineups.json`. They cannot run in CI as written and are on the delete list.
+
+
+## Where the delete candidates went (2026-12-19)
+
+The owner's rule is to ask before deleting, so nothing was deleted. Two things happened instead.
+
+**Moved to `scripts/archive/` — 10 files.** Nothing calls them and no test imports them, so moving them cannot redden
+anything. Each carries the header `# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.`
+* `build_team_crosswalk.py`
+* `fix_centre_repairs.py`
+* `measure_h2h_form_defects.py`
+* `merge_postponed_duplicates.py`
+* `port_cache_off_for_served_files.py`
+* `port_subreq_patch.py`
+* `repair_form_absence.py`
+* `repair_h2h_rows.py`
+* `worker_allowlist_gap.py`
+* `ys_backfill_past.py`
+
+**Archived in place — 16 files.** These carry the same header with one difference: a test imports them, so moving them
+to `scripts/archive/` would break the suite. They stay where the test finds them and the header says why. To move one
+of these, move its test in the same commit.
+* `apply_channels_audit_20261214.py`
+* `apply_dispatch_guard_patch.py`
+* `apply_goal_marker_patch.py`
+* `apply_team_id_correction.py`
+* `backfill_goal_names_from_centre.py`
+* `give_every_published_file_a_dispatch_path.py`
+* `measure_id_prefix_mismatch.py`
+* `migrate_clock_zone_name.py`
+* `pin_evidence.py`
+* `player_crosswalk.py`
+* `publish_stamp.py`
+* `record_the_rows_dropped_before_the_ledger_existed.py`
+* `repair_prefix_and_duplicate.py`
+* `republish_form_rows.py`
+* `run_full_suite.py`
+* `worker_source_slice.py`
+
+**One correction to the 2026-12-19 inventory.** `audit_crests.py` was listed as broken because it died on
+`/downloads/match_channels.json`. It was fixed in the tree the same day - the paths are arguments now (`--channels`,
+`--out`) and a missing input is exit 3 with `NOT MEASURED`, not a traceback. It is a manual tool, and it runs:
+measured 2026-12-19 20:23Z against `match_channels.json`, 350 crests, two not square.

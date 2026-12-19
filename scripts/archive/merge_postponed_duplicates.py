@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """A postponed fixture is ONE row: the new key and the new date, with the old key kept in legacy_keys.
 
 Owner 2026-12-06 04:19Z, from a QA finding the user could see: Olympiacos x AEK and Orlando Pirates x

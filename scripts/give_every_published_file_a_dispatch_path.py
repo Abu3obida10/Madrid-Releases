@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """Every file whose age has a ceiling gets a lane the worker can start when the cron does not.
 
 Owner 2026-12-16 (parent 23:39 EET). `match_channels.json` sat 101 minutes old against a 60-minute ceiling and the

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """The 2026-12-14 channel audit, applied to the served registry.
 
 Owner 2026-12-14 (parent), after a full audit of every channel in channels_frequencies.json and every pair in

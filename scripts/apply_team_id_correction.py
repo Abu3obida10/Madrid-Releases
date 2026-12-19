@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """Bind a team id a source proved, where the row's key and its canon name different clubs.
 
 Owner 2026-12-07 06:46Z: "Where a specific source resolves the disagreement, bind the id and record the source

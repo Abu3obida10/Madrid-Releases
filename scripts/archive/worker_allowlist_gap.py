@@ -1,3 +1,4 @@
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Which root files the worker can only serve through its dynamic GitHub listing.
 
 Owner 2026-12-09 (parent): the worker's allowlist answers a root file in three ways - a static set baked into the

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """The whole suite, in groups, resumable across invocations, judged by the same baseline.
 
 CI IS AUTHORITATIVE. The full `python3 scripts/run_tests.py` on a runner is the real gate, and it has

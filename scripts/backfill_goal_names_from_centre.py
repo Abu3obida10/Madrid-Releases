@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """One-time: name the unnamed published goals from match_center, through the lane's own function.
 
 2026-12-12 (parent): 62 of the 803 goals on the served match_live.json were published as

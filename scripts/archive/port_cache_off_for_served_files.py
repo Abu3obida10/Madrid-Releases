@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived 2026-12-19: nothing calls this. Kept, not deleted. See scripts/README.md.
 """Serve every file the app reads with no cache, and stop the headers claiming freshness.
 
 2026-12-16 (parent 05:31 Cairo). /match_stats.json served sha256 0a4af5bb / updated_at 03:17:19Z

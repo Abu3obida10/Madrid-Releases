@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """365 -> FotMob player crosswalk, under the rules the parent set on 2026-12-07.
 
 A 365sourced lineup sheet carries 365 athlete ids; the player page this repo reads is keyed by

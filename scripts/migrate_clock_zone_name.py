@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """One-time schema migration: `clock_zone` -> `source_display_zone` + `source_display_zone_kind`.
 
 2026-12-11: the field was called `clock_zone` and it held the zone the page printed its clocks in for that read -

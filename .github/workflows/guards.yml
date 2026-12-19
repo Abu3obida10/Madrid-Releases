@@ -348,6 +348,16 @@ jobs:
         # fail, so this reads the tree for the card by shape (structured.matches[].channels[].tp) and by name, and
         # fails on any copy the baseline does not already name.
         scripts/check_no_livefeed_card_snapshot.py
+        # 2026-12-19: guard_callers.py has been red on this lane, naming two guards that had no line here. A red
+        # line in this lane is a number nobody reads twice, which is how a guard goes quiet while looking called.
+        scripts/check_a_published_file_names_its_commit.py
+        scripts/check_a_status_that_says_ok_says_when.py
+        # 2026-12-19: named with a `guard_` prefix, so the guard_callers.py pattern (`_guard.py$`, `check_`, `assert_`)
+        # never saw it - the hole the pattern now closes. It parses the served-file layer and passes today.
+        scripts/guard_no_new_parse_on_the_serve_path.py
+        # 2026-12-19: an entry in data/stats_backfill.json from 2026-12-08 never became a row, and this guard has
+        # returned 1 on every run since. It is red here on purpose: the lane reports it until the entry is fixed.
+        scripts/guard_a_backfill_entry_that_never_became_a_row.py
       # The guards that cannot run bare, each with the reason. A line here without a reason fails guard_callers,
       # and every line is printed at the top of the run so the log says what did not run, not only what did.
       SKIP: |

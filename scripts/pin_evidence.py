@@ -1,3 +1,4 @@
+# archived in place 2026-12-19: nothing calls this; a test imports it, so it stays where the test finds it. Kept, not deleted. See scripts/README.md.
 """A score taken from a pinned live read must be able to name the match it was read from.
 
 Owner 2026-12-12 (parent): the details frame showed Trabzonspor 0-1 and he said the match ended 2-0. The live lane

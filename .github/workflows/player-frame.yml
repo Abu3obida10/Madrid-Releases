@@ -132,8 +132,12 @@ jobs:
             if [ ! -s out/am-start.txt ]; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=am_start_printed_nothing"; exit 1; fi
             if echo "$start" | grep -qi 'Error\|Permission Denial'; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(echo "$start" | tr '\n' ' ' | cut -c1-200)"; adb shell dumpsys window | head -40 > out/window.txt || true; exit 1; fi
             sleep 25
-            focus=$(adb shell dumpsys window | grep -m1 mCurrentFocus || true)
-            echo "$focus" | tee out/focus.txt
+            adb shell dumpsys window > out/window.txt 2>/dev/null || true
+            adb shell dumpsys window windows >> out/window.txt 2>/dev/null || true
+            adb shell dumpsys activity activities > out/activities.txt 2>/dev/null || true
+            focus=$(grep -m1 mCurrentFocus out/window.txt || grep -m1 mFocusedApp out/window.txt || grep -m1 mResumedActivity out/activities.txt || true)
+            echo "focus_source=$(grep -l . out/window.txt out/activities.txt 2>/dev/null | head -1) $focus" | tee out/focus.txt
+            if [ -z "$focus" ]; then echo "PLAYER-FRAME lit=n/a reason=focus_not_reported detail=dumpsys window and dumpsys activity printed no focus line"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi
             if ! echo "$focus" | grep -q "$LAUNCH_PACKAGE"; then echo "PLAYER-FRAME lit=n/a reason=player_not_foreground detail=$(echo "$focus" | tr '\n' ' ' | cut -c1-200)"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi
             adb exec-out screencap -p > out/player-frame.png
             if [ ! -s out/player-frame.png ]; then echo "PLAYER-FRAME lit=n/a reason=no_frame"; exit 1; fi

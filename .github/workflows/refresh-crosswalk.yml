@@ -30,7 +30,10 @@ jobs:
   build:
     # one lane pushes to main at a time, the same lock every publishing lane takes
     concurrency:
-      group: push-main
+      # 2026-12-19T19:00Z (parent 22:58 Cairo): its own queue. On the shared push-main group this job sat
+      # behind twelve publishing lanes and was cancelled before checkout - five of six scheduled runs died in
+      # 14-101 seconds with zero steps, which is a cancelled queue entry, not cancelled work.
+      group: push-main-crosswalk
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -103,3 +106,4 @@ jobs:
           done
           echo "::error::the crosswalk could not be pushed after 3 attempts"
           exit 1
+

@@ -444,6 +444,19 @@ def main():
           % (len(pairs), len(pinned), len(conflicts), len(rejected), len(by_ys)))
     for r in rejected[:5]:
         print('  REJECT %s: %s' % (r.get('ys_id'), r.get('reason')))
+    # 2026-12-19T18:58Z (parent 22:56 Cairo): the commit gate is `git diff --cached --quiet` on the whole file, so a
+    # fresh timestamp on an unchanged document cancels "no change" every hour and the lane wakes up to say nothing.
+    # When the pairs and the stats are the ones already in the file, the two stamps keep their old values: the file
+    # then has no diff, and the hour that changed nothing stays a quiet hour.
+    try:
+        with open(OUT, encoding='utf-8') as f:
+            _prev = json.load(f)
+    except Exception:
+        _prev = None
+    if isinstance(_prev, dict) and _prev.get('pairs') == doc['pairs'] and _prev.get('stats') == doc['stats']:
+        doc['generated_at'] = _prev.get('generated_at') or doc['generated_at']
+        doc['content_as_of'] = _prev.get('content_as_of') or doc['content_as_of']
+        print('unchanged: pairs and stats match %s, keeping generated_at %s' % (OUT, doc['generated_at']))
     if a.write:
         tmp = OUT + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
@@ -455,3 +468,4 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
+

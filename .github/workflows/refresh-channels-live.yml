@@ -76,9 +76,20 @@ jobs:
           # mbcaction 26.0E 12283.5 after the registry had corrected it to 12399.7, and nothing failed. A build that
           # reads an old file publishes an old number. The guard names the file, its stamp, its age and the limit it
           # broke, and stops the lane before it writes anything.
-          if ! python3 scripts/assert_content_age.py; then
+          # Owner 2026-12-19 (via parent): this step read every non-zero as "an input is older than its limit",
+          # so a guard that could not read its own input accused the data. The guard answers three ways now, and
+          # the step must keep them apart: 1 is the guard refusing, and the lane stops; 3 is the guard saying it
+          # could not measure - a fact about the guard, not the file - and the lane warns and builds, because an
+          # older centre is worse than a build on an input we could not confirm. Anything else is treated as 3:
+          # a broken guard does not stop the work, it says so.
+          rc=0
+          python3 scripts/assert_content_age.py || rc=$?
+          if [ "$rc" = "1" ]; then
             echo "::error::CHANNELS LANE: an input file is older than its limit or carries the wrong schema; refusing to build on it"
             exit 1
+          fi
+          if [ "$rc" != "0" ]; then
+            echo "::warning::CHANNELS LANE: the age guard could not measure its input (exit $rc); building anyway"
           fi
           echo "CHANNELS LANE: starting refresh_channels.py at $(date -u +%H:%M:%SZ)"
           # 2026-12-08 (parent): this used to be a warning, so a merge that threw published 496 rows with 331

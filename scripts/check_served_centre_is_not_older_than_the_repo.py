@@ -19,10 +19,10 @@ What it measures:
   * delta = committed - served. A positive delta is the served copy being older than the repo.
 
 A guard that cannot measure must not pass: an unreachable `/debug`, a missing stamp, or an unparseable
-one exits 2 and says which, exactly like the other worker-reading guards in this repo.
+one exits 3 and says which, exactly like the other worker-reading guards in this repo.
 
 usage: check_served_centre_is_not_older_than_the_repo.py [--debug PATH] [--file PATH] [--limit SECONDS]
-exit: 0 the served centre is within the limit, 1 it is older, 2 the guard could not measure
+exit: 0 the served centre is within the limit, 1 it is older, 3 the guard could not measure
 """
 import argparse
 import json
@@ -89,10 +89,10 @@ def main(argv=None):
         dbg = load_debug(args.debug)
     except Exception as exc:                                    # noqa: BLE001 - network, DNS, timeout, JSON
         print('cannot measure: /debug: %s' % exc)
-        return 2
+        return 3
     if not isinstance(dbg, dict):
         print('cannot measure: /debug did not answer a JSON object')
-        return 2
+        return 3
 
     served = stamp_of(dbg, 'mc_served_generated_utc')
     served_field = 'mc_served_generated_utc'
@@ -108,7 +108,7 @@ def main(argv=None):
             return 0
         print('cannot measure: /debug carries no mc_served_generated_utc (the body being served has no '
               'stamp, which is its own defect)')
-        return 2
+        return 3
     if file_stamp_from_debug and file_stamp_from_debug != served:
         print('note: /debug says the served body is %s and mc_file_generated_utc is %s - the two fields '
               'describe the same body and disagree' % (served, file_stamp_from_debug))
@@ -118,17 +118,17 @@ def main(argv=None):
             repo = json.load(fh)
     except (OSError, ValueError) as exc:
         print('cannot measure: %s: %s' % (args.file, exc))
-        return 2
+        return 3
     committed = stamp_of(repo)
     if not committed:
         print('cannot measure: %s carries no generated_utc' % args.file)
-        return 2
+        return 3
 
     try:
         delta = round((parse_iso(committed) - parse_iso(served)).total_seconds())
     except ValueError as exc:
         print('cannot measure: stamp not parseable (%s)' % exc)
-        return 2
+        return 3
 
     build = dbg.get('build') or 'unknown'
     print('served  %s (%s)' % (served, served_field))

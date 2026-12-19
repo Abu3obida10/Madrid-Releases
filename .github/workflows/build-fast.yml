@@ -207,7 +207,22 @@ jobs:
         run: |
           cd src
           set +e
+          # 2026-12-19 (run 182): the compiler said MatchCardUi has no parameter `goalsState` while
+          # the file it reads declares it at MatchCarousel.kt:192 and HomeScreen.kt passes it at
+          # :582. Either the tree on the runner is not the tree the sha names, or an incremental
+          # cache is answering from an older ABI. Both are visible in three lines, so they are
+          # printed before the compiler speaks, and the compile below is non-incremental so a
+          # stale snapshot cannot answer at all.
+          echo "== the tree this compile reads"
+          git rev-parse HEAD
+          git status --porcelain | head -20
+          echo "-- MatchCardUi's goals parameters:"
+          grep -n 'goalsState\|goalsPartial' launcher/src/main/java/com/uobidah/madridlauncher/ui/sections/MatchCarousel.kt | head -6
+          echo "-- the call site:"
+          sed -n '580,584p' launcher/src/main/java/com/uobidah/madridlauncher/ui/HomeScreen.kt
+          echo "== end"
           time gradle :launcher:compileDebugKotlin :launcher:compileDebugUnitTestKotlin --no-daemon --console=plain \
+            -Pkotlin.incremental=false \
             -PardaVersionCode=$ARDA_VERSION_CODE \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 \

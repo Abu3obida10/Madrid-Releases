@@ -117,6 +117,45 @@ def channel_key(name):
     return ''.join(out).replace('sports', 'sport')
 
 
+# 2026-12-19 (parent 08:39 EET): a platform token is not a channel. The centre names «ستارزبلاي · تطبيق» on a fixture
+# where the served file names no channel, and `missing_in_served` counted it as a channel the viewer never saw - the
+# same family of error the boxes were built to end: a counter counting something that is not a defect as one. The
+# platform is a closed answer (`platform_only`), not a missing channel.
+# Kept deliberately narrow: the word «تطبيق» or «منصة» in the token, or a name whose first word is one of the five
+# platforms the owner named (ستارزبلاي · شاشا · إس تي سي تي في · ثمانية · شاهد) and their Latin spellings. Any other
+# unknown token stays a missing channel, because widening this would hide a real absence.
+PLATFORM_TOKEN_MARKERS = ('تطبيق', 'منصة')
+PLATFORM_TOKEN_WORDS = {'starzplay', 'شاشا', 'shahid', 'thmanyah'}
+
+
+def platform_token_reason(name):
+    """Why this centre token is a platform (an app) rather than a channel: 'marker', 'named', or None.
+
+    Two reasons are kept apart on purpose. 'marker' is the token saying so itself («... · تطبيق», «... منصة ...»).
+    'named' is a token whose word is a platform the owner named («ثمانية 1», «شاهد»), which the app carries but no
+    satellite does. A name that is neither stays a channel, so an unknown token is never swept in here.
+    """
+    raw = str(name or '').strip()
+    if not raw:
+        return None
+    if any(m in raw for m in PLATFORM_TOKEN_MARKERS):
+        return 'marker'
+    if 'stc' in raw.lower() or 'إس تي سي' in raw:
+        return 'named'
+    head = re.split(r'[·•\|\(\[\-/–—]', raw)[0].strip()
+    if channel_key(head) in PLATFORM_TOKEN_WORDS:
+        return 'named'
+    if any(channel_key(w) in PLATFORM_TOKEN_WORDS
+           for w in re.split(r'[^\w\u0621-\u064a]+', raw) if w):
+        return 'named'
+    return None
+
+
+def is_platform_token(name):
+    """True when this centre token names a platform (an app), not a channel that carries a satellite line."""
+    return platform_token_reason(name) is not None
+
+
 VARIANTS={'On Sport 1':'onsport','BeIn Sports English 2':'beinsports2en','Starzplay Sport 1':'starzplay-admn',
  'Thmanyah منصة ثمانية':'thmanyahapp','تطبيق شاشا':'shasha','beIN SPORTS 5 HD':'beinsports5'}
 PLATFORMS={'الوان 1','الوان 2','الوان 3','الوان 5','الوان 7'}
@@ -228,6 +267,12 @@ def channel_name_disagreement(centre_rows, served_rows):
         is not a defect until the pair is read.
     A key only the served file names is counted apart in `only_in_served`: a row the centre dropped is not a
     disagreement.
+
+    2026-12-19 (parent 08:39 EET): a centre token that names a PLATFORM (an app) is not a channel, so it is counted
+    apart in `platform_token_not_channel` and does not reach `missing_in_served`. The token «ستارزبلاي · تطبيق» on
+    `2026-12-20|19:45|ys:8524|ys:9875` was the whole of `missing_in_served = 1` at 08:37 EET; it is a closed
+    `platform_only` answer, not a channel slot the viewer is missing. The test is narrow on purpose - see
+    `is_platform_token` - so an unknown token is still a missing channel.
     """
     served = {}
     for r in served_rows or []:
@@ -245,10 +290,13 @@ def channel_name_disagreement(centre_rows, served_rows):
         served[str(r.get('match_key') or '')] = name
     out = {'missing_in_served': 0, 'missing_keys': [], 'differs_when_both_name_one': 0, 'differs_keys': [],
            'both_agree': 0, 'only_in_served': 0, 'compared': 0,
+           'platform_token_not_channel': 0, 'platform_token_keys': [], 'platform_token_by_reason': {},
            'rule': ('keys both files carry. missing_in_served: the centre names a channel and match_channels.json '
                     'names none. differs_when_both_name_one: both name one and channel_key differs, which is one '
                     'channel spelled two ways or two different channels. only_in_served: the served file names one '
-                    'and the centre names none, which is a row the centre dropped, not a disagreement')}
+                    'and the centre names none, which is a row the centre dropped, not a disagreement. '
+                    'platform_token_not_channel: the centre names an app (تطبيق/منصة or a known platform), which is '
+                    'not a channel, so it is never counted as a channel the served file is missing')}
     for r in centre_rows or []:
         k = str(r.get('match_key') or '')
         if k not in served:
@@ -256,7 +304,13 @@ def channel_name_disagreement(centre_rows, served_rows):
         out['compared'] += 1
         c = channel_key(r.get('channel_ar'))
         s = channel_key(served[k])
-        if c and not s:
+        _why = platform_token_reason(r.get('channel_ar'))
+        if c and _why:
+            out['platform_token_not_channel'] += 1
+            out['platform_token_by_reason'][_why] = out['platform_token_by_reason'].get(_why, 0) + 1
+            out['platform_token_keys'].append({'match_key': k, 'centre': r.get('channel_ar'),
+                                               'served': served[k] or None, 'why': _why})
+        elif c and not s:
             out['missing_in_served'] += 1
             out['missing_keys'].append({'match_key': k, 'centre': r.get('channel_ar')})
         elif c and s and c != s:
@@ -1359,6 +1413,12 @@ def main():
             'channel_name_differs_when_both_name_one':_chd.get('differs_when_both_name_one'),
             'channel_name_differs_keys':_chd.get('differs_keys'),
             'channel_name_only_in_served':_chd.get('only_in_served'),
+            # 2026-12-19 (parent 08:39 EET): an app token is a closed answer, not a missing channel. Counted here
+            # so the exclusion is visible instead of silent, and `missing_in_served` measures missing channels only.
+            'channel_name_platform_token':_chd.get('platform_token_not_channel'),
+            'channel_name_platform_token_marker':_chd.get('platform_token_by_reason',{}).get('marker'),
+            'channel_name_platform_token_named':_chd.get('platform_token_by_reason',{}).get('named'),
+            'channel_name_platform_token_keys':_chd.get('platform_token_keys'),
             'channel_name_both_agree':_chd.get('both_agree'),
             'channel_name_compared':_chd.get('compared'),
             'channel_name_disagreement_rule':_chd.get('rule'),

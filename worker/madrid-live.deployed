@@ -6,47 +6,6 @@ Content-Type: application/json
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="worker.js"
 
-import {parse2,key,attribute,attribute2,norm,sim,classifyNews} from './parse.js';
-import { rssIngest } from './rss.js';
-import CFG from './sources.js';
-import {parseDetail,resolveGoals,compactRows,isMajor,photoUrl} from './detail.js';
-import {buildIndex,resolve as lsResolve} from './livescore.js';
-import { mergeGoals, nameLinks, isRejectedGoal } from './goals_merge.js';
-const MAP365={4772987:'2026-12-03|12:30|pharco-fc|ismaily-sc',4805307:'2026-12-03|15:00|petrol-asyut|el-mokawloon-sc',4805308:'2026-12-03|18:00|talaea-el-gaish|ittihad-alexandria-sc',4789419:'2026-12-03|17:30|al-hilal-sfc|al-diriyah-fc',4741972:'2026-12-03|20:00|tottenham-hotspur|fulham-fc',4732610:'2026-12-04|19:45|bologna-fc-1909|as-roma',4734501:'2026-12-04|19:00|sc-telstar|fc-groningen',4735183:'2026-12-04|19:45|fc-toulouse|paris-saint-germain',4745996:'2026-12-04|20:00|sheffield-united|west-ham-united',4747914:'2026-12-04|18:30|scr-altach|red-bull-salzburg',4750771:'2026-12-04|20:00|deportivo-alavés|rcd-espanyol-barcelona',4755326:'2026-12-04|19:30|fc-bayern-munich|sc-paderborn-07',4763725:'2026-12-04|17:00|galatasaray|caykur-rizespor',4772979:'2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club',4772980:'2026-12-04|12:30|tersana-fc|entag-el-harby',4772981:'2026-12-04|12:30|baladiyat-el-mahalla|dayrout-sc',4772982:'2026-12-04|12:30|el-dakhlia-sc|tanta-sc',4772983:'2026-12-04|12:30|proxy-fc|la-viena-fc',4772984:'2026-12-04|12:30|masar|mega-sport',4789411:'2026-12-04|12:40|neom-sc|al-kholood-club',4789415:'2026-12-04|17:30|al-nassr-fc|al-qadsiah-fc',4789416:'2026-12-04|12:55|al-khaleej-fc|al-ittihad-club',4789418:'2026-12-04|15:15|al-ahli-sfc|al-faisaly-fc',4886683:'2026-12-04|19:00|mc-algiers|zamalek-sc',4886725:'2026-12-04|16:00|durban-city-football-club|azam-fc',4903985:'2026-12-04|15:00|serbia-u17|france-u17',4903986:'2026-12-04|13:00|mali-u17|venezuela-u17',4904022:'2026-12-04|16:00|japan-u17|colombia-u17',4905471:'2026-12-04|19:30|wimborne-town-fc|bradford-city',4905473:'2026-12-04|19:45|wycombe-wanderers|milton-keynes-dons',4741965:'2026-12-05|15:00|manchester-united|coventry-city',4741968:'2026-12-05|12:30|chelsea-fc|liverpool-fc',4741971:'2026-12-05|15:00|afc-bournemouth|hull-city',4741970:'2026-12-05|15:00|aston-villa|crystal-palace',4741966:'2026-12-05|15:00|leeds-united|ipswich-town',4741963:'2026-12-05|17:30|nottingham-forest|brighton-hove-albion',4741969:'2026-12-05|20:00|brentford-fc|manchester-city',4750765:'2026-12-05|13:00|racing-santander|deportivo-a-coruña',4750764:'2026-12-05|15:15|rayo-vallecano|levante-ud',4750762:'2026-12-05|17:30|villarreal-cf|real-sociedad',4750768:'2026-12-05|20:00|fc-barcelona|celta-de-vigo',4732604:'2026-12-05|14:00|ac-monza|como-1907',4732608:'2026-12-05|17:00|frosinone-calcio|inter-milan',4732602:'2026-12-05|19:45|ssc-napoli|us-lecce',4755321:'2026-12-05|14:30|fc-augsburg|1.fc-köln',4755324:'2026-12-05|14:30|bayer-04-leverkusen|borussia-mönchengladbach',4755323:'2026-12-05|14:30|sc-freiburg|tsg-1899-hoffenheim',4755325:'2026-12-05|14:30|rb-leipzig|1.fsv-mainz-05',4755320:'2026-12-05|14:30|1.fc-union-berlin|hamburger-sv',4755322:'2026-12-05|17:30|eintracht-frankfurt|sv-werder-bremen',4735189:'2026-12-05|16:15|losc-lille|aj-auxerre',4735190:'2026-12-05|19:45|rc-lens|le-havre-ac',4735187:'2026-12-05|19:45|as-monaco|angers-sco',4735186:'2026-12-05|19:45|paris-fc|le-mans-fc',4735184:'2026-12-05|19:45|rc-strasbourg-alsace|fc-lorient',4789414:'2026-12-05|14:40|al-riyadh-sc|al-hazem-sc',4886681:'2026-12-05|13:00|orlando-pirates|renaissance-de-berkane',4886682:'2026-12-05|16:00|club-africain|young-africans-sc',4886678:'2026-12-05|19:00|mas-fès|al-hilal-club',4886724:'2026-12-05|13:00|red-arrows-fc|as-maniema-union',4904318:'2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad',4886726:'2026-12-05|19:00|al-ahli-sc-libya|as-far-rabat',4905475:'2026-12-05|15:00|chesterfield-fc|cheltenham-town',4905476:'2026-12-05|15:00|wigan-athletic|barnsley-fc',4905477:'2026-12-05|15:00|exeter-city|stevenage-fc',4905478:'2026-12-05|15:00|york-city|carlisle-united',4905479:'2026-12-05|15:00|colchester-united|mansfield-town',4905480:'2026-12-05|15:00|rochdale-afc|newport-county',4905481:'2026-12-05|15:00|port-vale-fc|leyton-orient',4905482:'2026-12-05|15:00|shrewsbury-town|burton-albion',4905472:'2026-12-05|15:00|rotherham-united|bristol-rovers',4905474:'2026-12-05|15:00|reading-fc|stockport-county',4905485:'2026-12-05|17:15|dover-athletic|leicester-city',4905484:'2026-12-05|20:00|barrow-afc|kidderminster-harriers',4763728:'2026-12-05|16:00|basaksehir-fk|fenerbahce',4757219:'2026-12-05|15:30|cd-nacional|sl-benfica',4757221:'2026-12-05|18:00|cd-santa-clara|fc-porto',4746004:'2026-12-05|12:30|bolton-wanderers|blackburn-rovers',4746003:'2026-12-05|12:30|bristol-city|swansea-city',4745998:'2026-12-05|12:30|middlesbrough-fc|derby-county',4745994:'2026-12-05|12:30|watford-fc|millwall-fc',4746001:'2026-12-05|15:00|cardiff-city|lincoln-city',4746000:'2026-12-05|15:00|charlton-athletic|birmingham-city',4745999:'2026-12-05|15:00|norwich-city|wrexham-afc',4745997:'2026-12-05|15:00|portsmouth-fc|west-bromwich-albion',4745995:'2026-12-05|15:00|stoke-city|queens-park-rangers',4734500:'2026-12-05|15:30|willem-ii-tilburg|feyenoord-rotterdam',4734502:'2026-12-05|17:45|sparta-rotterdam|nec-nijmegen',4734507:'2026-12-05|19:00|az-alkmaar|psv-eindhoven',4734506:'2026-12-05|20:00|fortuna-sittard|pec-zwolle',4741593:'2026-12-05|15:00|celtic-fc|st.-johnstone-fc',4776045:'2026-12-05|18:00|olympiacos-piraeus|aek-athens',4747917:'2026-12-05|16:00|tsv-hartberg|grazer-ak-1902',4747918:'2026-12-05|18:30|rapid-vienna|lask',4789417:'2026-12-05|12:15|al-fayha-fc|al-fateh-sc',4905483:'2026-12-05|15:00|grimsby-town|oldham-athletic',4745993:'2026-12-05|15:00|wolverhampton-wanderers|southampton-fc',4638379:'2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt',4905517:'2026-12-07|16:00|ys:6585|ys:78789',4818346:'2026-12-07|16:00|ys:102111|ys:8577',4818347:'2026-12-07|16:00|ys:101919|ys:101904'};
-const ULS='https://prod-public-api.livescore.com/v1/api/app/live/soccer/0?locale=en';
-// LiveScore as an independent field source (spec 2026-12-07). Its own floor is max-age=10, so the date feed is
-// polled at 10 s no matter what the 365 lane is doing.
-const LSDATE='https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/';
-const TC_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/team_canon.json';
-const YSN_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json';
-const LGS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/data/live_goals_sources.json';
-/* 2026-12-15 (parent 17:35 Cairo): the merge was only ever handed {ys, filgoal}, so a goal that a Telegram channel
-   named arrived with one source while events[] carried three - measured on 2026-12-15|14:50|ys:101911|ys:101919,
-   minute 6: events sources ["365","Offsideahdaff","OffsideOffside1"], goals[] name_sources ["365"], source_count 1.
-   The channels are one publisher: three channels naming one goal are not three witnesses, and a count that says
-   three is worse than a count that says one. Every channel collapses to `telegram` here, at the boundary, before
-   the merge sees it - normalising inside the merge or in the source data would leave the next caller to do it again. */
-function telegramMergeRows(events,isDisallowed){
-  const NOT=new Set(['365','ys','filgoal','365_members']);
-  const out=[];
-  for(const e of (events||[])){
-    if(!e||e.type!=='goal') continue;
-    if(isRejectedGoal(e)) continue;
-    if(isDisallowed&&isDisallowed(e)) continue;
-    const ch=(e.sources||[]).map(x=>String(x)).filter(x=>!NOT.has(x.toLowerCase()));
-    if(!ch.length) continue;
-    const player=e.player||e.player_name||null;
-    if(!player) continue;
-    out.push({minute:e.minute, side:e.team, player, first_seen_utc:e.first_seen_utc||null, channels:ch});
-  }
-  return out;
-}
-const nk5=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z]/g,'').slice(0,5);
-const U365='https://webws.365scores.com/web/games/current/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1';
-const UA='MadridTV-LiveScores/1.0 (personal non-commercial launcher)';
-const SCU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_scorers.json';
-const DET365='https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&lineups=true&gameId=';
-
 // v51: the 365 id map was a hand-written table that stopped at 2026-12-05, so later fixtures had no live score, clock, detail or lineups.
 // Now fixtures are mapped to 365 games automatically: same UTC kickoff minute AND at least one shared name token on BOTH sides, unique best candidate only.
 const STOPT=new Set(['fc','cf','sc','club','the','afc','sfc','city','town','real']);
@@ -759,8 +718,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T05:45Z#3bfe4ca0#5f1dc12#reads-stamped-where-the-row-is-read#gaps-on-the-route';
-const BUILD_CODE='3bfe4ca0';
+const BUILD='2026-12-19T06:21Z#746e1556#poll-skips';
+const BUILD_CODE='746e1556';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1226,7 +1185,7 @@ mc_content_age_at_fetch_s:((MCB&&MCB.generated_utc&&MCBAt&&isFinite(Date.parse(M
          the other set of rows. */
       pace_live_n:this.st.liveN??null,
       runs_since_write:this.st.rsw||null,
-      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),alarm_late_ms:__alarmLateSummary(this.st.alarmLate,this.st.alarmLateAt),gap_ms:(this.st.gap||null),active_ms:(this.st.activeMs||null),detail_gap_ms:(this.st.detailGapMs||null),gap_rule:'gap_ms = the feed poll gate that decides how often poll365 reads (2000 for a followed club in play, 10000 for any other match in window, 600000 when none is); active_ms = the alarm interval chosen in the same cycle (TICK=1000 for a followed club, else 10000); detail_gap_ms = the detail read cycle that only names a goal the feed already published. Three numbers, three different jobs - read them, do not infer them from a comment.',dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,lt_ret:this.st.ltRet||null,goal_attr:this.st.goalAttr||null,fav_live:this.st.favLive===true,fav_why_at:(this.st.favWhyAt?new Date(this.st.favWhyAt).toISOString():null),fav_why_age_s:(this.st.favWhyAt?Math.round((Date.now()-this.st.favWhyAt)/1000):null),fav_why_n:((this.st.favWhy||[]).length),pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),alarm_late_ms:__alarmLateSummary(this.st.alarmLate,this.st.alarmLateAt),gap_ms:(this.st.gap||null),active_ms:(this.st.activeMs||null),detail_gap_ms:(this.st.detailGapMs||null),poll_skips:(this.st.pollSkips||null),poll_skip_last:(this.st.pollSkipLast?{why:this.st.pollSkipLast.why,at:new Date(this.st.pollSkipLast.at).toISOString()}:null),detail_skips:(this.st.detailSkips||null),detail_skip_last:(this.st.detailSkipLast?{why:this.st.detailSkipLast.why,at:new Date(this.st.detailSkipLast.at).toISOString()}:null),gap_rule:'gap_ms = the feed poll gate that decides how often poll365 reads (2000 for a followed club in play, 10000 for any other match in window, 600000 when none is); active_ms = the alarm interval chosen in the same cycle (TICK=1000 for a followed club, else 10000); detail_gap_ms = the detail read cycle that only names a goal the feed already published. Three numbers, three different jobs - read them, do not infer them from a comment.',dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,lt_ret:this.st.ltRet||null,goal_attr:this.st.goalAttr||null,fav_live:this.st.favLive===true,fav_why_at:(this.st.favWhyAt?new Date(this.st.favWhyAt).toISOString():null),fav_why_age_s:(this.st.favWhyAt?Math.round((Date.now()-this.st.favWhyAt)/1000):null),fav_why_n:((this.st.favWhy||[]).length),pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -2882,7 +2841,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // throttle caps the request rate either way; this only widens who the rotation reaches.
     for(const [k,m] of Object.entries(st.m)){ if(m.off) continue; const id=R[k]; if(!id) continue; const sx=m.status365;
       const d=dt.det[k]; const last=(d&&d.at)||0;
-      if(sx==='LIVE'||sx==='HT') live.push({k,id,grp:0,fav:isFavK(st,k),last,ko:KO[k]||0});
+      if(sx==='LIVE'||sx==='HT'){ const __hk=(st.detHaltK||{})[k]; if(__hk&&t<__hk) continue; live.push({k,id,grp:0,fav:isFavK(st,k),last,ko:KO[k]||0}); }
       // v48/v49: a finished row gets up to THREE reconciliation reads, one a minute, for an hour.
       // One read was not enough (al-fayha went FT at 14:07 holding 0-1 while the page said 3-1) and
       // an unbounded one starved behind the live rows. grp 0 with fav 0 puts them ahead of every
@@ -2933,8 +2892,15 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   /* 2026-12-14 (parent 14:26 Cairo): the ladder's one-way switch. Any refusal on the detail lane drops the
      gap to 60 s for the rest of this favourite window and is written down with the code and the time, so the
      next report says what happened instead of guessing. */
-  detailHalt(now,code){
-    const st=this.st; st.dr=st.dr||{step:0,since:now,halted:false};
+  detailHalt(now,code,key){
+    const st=this.st;
+    /* 2026-12-19 (main 07:56 Cairo): a refusal on one match's detail read halted the ladder for the whole window,
+       so one match's 403 slowed the owner's other match too. With a key it halts that key alone for 60 s; without a
+       key (the feed park) the ladder-wide halt stays exactly as it was. */
+    if(key){ st.detHaltK=st.detHaltK||{}; st.detHaltK[key]=now+60000;
+      st.err.push({build:BUILD,t:now,ch:'detail',e:'detail read for '+String(key).slice(0,40)+' halted on '+String(code).slice(0,40)+' - that match only, 60 s'});
+      return; }
+    st.dr=st.dr||{step:0,since:now,halted:false};
     if(st.dr.halted) return;
     st.dr.halted=true; st.dr.halt={at:new Date(now).toISOString(),code:String(code).slice(0,80),gap_back_ms:60000};
     st.err.push({build:BUILD,t:now,ch:'detail',e:'ramp halted on '+String(code).slice(0,40)+' - detail gap back to 60 s for this window'});
@@ -2978,20 +2944,25 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     let gap;
     if(__favLive){ st.dr=st.dr||{step:0,since:t,halted:false}; gap=__detailRampGap(st.dr,t); }
     else { gap=__detailGap(liveN,false); if(st.dr&&!st.dr.halted) st.dr=null; } st.detailGapMs=gap;
-    if(t-(st.ld||0)<gap) return;
+    /* counter only (2026-12-19, parent 08:14 Cairo): the detail cycle's own exits, named for the same reason as
+       poll365's - a return that nothing counts is a return nobody can see. The enq exit is the one that spends the
+       cycle on enrichment instead of a read, so it is counted separately from the read it replaces. */
+    const __dskip=(why)=>{ st.detailSkips=st.detailSkips||{gate:0,cap:0,breaker:0,enq:0,none:0}; st.detailSkips[why]=(st.detailSkips[why]||0)+1; st.detailSkipLast={why:why,at:Date.now()}; };
+    if(t-(st.ld||0)<gap){ __dskip('gate'); return; }
     /* 2026-12-13 (parent 05:56Z): a hard ceiling, so a day with fifteen live rows cannot walk past the budget. One
        line when it trips, and nothing retries until the hour turns. */
     const __hr=Math.floor(t/3600e3);
     if(!st.detH||st.detH.h!==__hr){ st.detH={h:__hr,n:0}; st.detCapLogged=0; }
-    if(st.detH.n>=detCap(st)){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } return; }
-    if(st.active&&(st.lateStreak||0)>=2&&!liveN){ st.dstat=Object.assign(st.dstat||{},{breaker_at:new Date(t).toISOString(),breaker_gaps:st.lateGaps||null}); return; }
+    if(st.detH.n>=detCap(st)){ if(!st.detCapLogged){ st.detCapLogged=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'hourly detail cap 2000 reached - detail reads stop until the hour turns'}); } __dskip('cap'); return; }
+    if(st.active&&(st.lateStreak||0)>=2&&!liveN){ st.dstat=Object.assign(st.dstat||{},{breaker_at:new Date(t).toISOString(),breaker_gaps:st.lateGaps||null}); __dskip('breaker'); return; }
     /* 2026-12-13 (parent 05:56Z, REMOVED): this read `if(st.active&&sl<1800) return;` - sl is the age of the 365 LIST
        poll, and the list is polled every 5-10 s during a match, so the condition was always true while a match was
        being played: detail reads were off in exactly the window they exist for. Measured 12-13: 34 detail reads in
        the whole day, and Lazio v Roma's last read stamp was its 11:35:30Z goal - between goals nothing stamped
        lastSeenAt, so the row read stale after 180 s and the overlay called a live match finished. The per-match
        rotation below replaces it; the guard is gone on purpose, not by accident. */
-    const q=st.enq; if(q&&q.length&&t-((q[0]&&q[0].q)||t)>15000){ await this.enrich365(); return; }
+    const q=st.enq; if(q&&q.length&&t-((q[0]&&q[0].q)||t)>15000){ __dskip('enq'); await this.enrich365(); return; }
+    __dskip('none');
     /* Owner 2026-12-14 (parent 17:11 Cairo, decision): the read was one match per cycle, so a row waited
        (cycle x live rows) - 200 s at twenty rows on 2026-12-17. The read itself measured 21 ms median on the
        route (5 samples of the 365 detail URL, 7.1 KB each), so the wait was rotation, not the network. Five
@@ -3004,16 +2975,26 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        five seconds ago sorts behind every row read a minute ago. Taking the first five would then read the
        favourite once per live-rows/5 cycles - 40 s at twenty rows - which is not what "his match first" means.
        The favourite is put in the batch explicitly, and the rest of the batch is the stalest of the others. */
-    const __fav=cands=>cands.find(c=>c.fav===1)||null;
-    const __f=__fav(__cands); const __batch=[]; if(__f) __batch.push(__f);
-    for(const c of __cands){ if(__batch.length>=5) break; if(__f&&c.k===__f.k) continue; __batch.push(c); }
+    /* 2026-12-19 (main 07:56 Cairo): this read `cands.find(c=>c.fav===1)` - ONE favourite was named in the batch and
+       the second competed as "stalest". On 2026-12-20 two of the owner's clubs play at once (Al Ahly 16:00Z, Man
+       Utd 16:30Z) in an evening with a dozen other live rows, so the second favourite would have dropped out of a
+       five-row batch. Every favourite in the window is named in the batch now, and the batch grows past five to
+       hold them; the rest of it is still the stalest of the others. */
+    const __favs=__cands.filter(c=>c.fav===1); const __batch=__favs.slice();
+    const __cap=Math.max(5,__favs.length);
+    for(const c of __cands){ if(__batch.length>=__cap) break; if(c.fav===1) continue; __batch.push(c); }
     st.ld=t; this.bump('det',__batch.length); if(st.detH) st.detH.n=(st.detH.n||0)+__batch.length;
     await Promise.allSettled(__batch.map(c=>this.__detOne(c,t,now)));
   }
   async __detOne(c,t,now){
     const st=this.st, dt=this.dt; const ds=(st.dstat=st.dstat||{n:0});
     try{ const r=await fetch(DET365+c.id,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)});
-      if(r.status===403||r.status===429){ if(!this.st.detCapHalved){ this.st.detCapHalved=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - the hourly detail cap is halved for good (3600 -> 1800), measured against a source that is refusing'}); } this.detailHalt(now,'http '+r.status); this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
+      if(r.status===403||r.status===429){ if(!this.st.detCapHalved){ this.st.detCapHalved=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - the hourly detail cap is halved for good (3600 -> 1800), measured against a source that is refusing'}); }
+        /* 2026-12-19 (main 08:08 Cairo): the two-strikes park was written and NOT shipped - measured zero 403/429 on
+           the detail path (detCapHalved null, park365 null, 695 detail reads today), so it would have imported risk
+           with nothing to gain. The lane is still parked on the first refusal, exactly as before. The per-key halt
+           above is what runs; this branch keeps its old shape. */
+        this.detailHalt(now,'http '+r.status); this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status);
       const rj=await r.json(); const p=parseDetail(rj); if(!p) throw new Error('no game');
       // v45: the 365 /games/current window drops a match ~40 min after kickoff, which froze
@@ -3367,7 +3348,12 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   }
   async poll365(now){
     const st=this.st; const d=day();
-    if(st.park365&&Date.now()<st.park365.until) return;
+    /* counter only (2026-12-19, parent 08:14 Cairo): measured 06:03:09Z and 06:05:52Z, two cycles 114,266 and
+       163,483 ms apart with two rows live, while the alarm itself was delivered 1 ms late - so a path returns
+       from this cycle without reading and nothing named it. Every return before the read now says why, by name,
+       and the last one is published with its time. No branch below changes what it does; the counters record it. */
+    const __pskip=(why)=>{ st.pollSkips=st.pollSkips||{gate:0,park:0,error:0,empty:0,none:0}; st.pollSkips[why]=(st.pollSkips[why]||0)+1; st.pollSkipLast={why:why,at:Date.now()}; };
+    if(st.park365&&Date.now()<st.park365.until){ __pskip('park'); return; }
     now=Date.now();
     // v49: 5.1s only when something is being played (a fixture within T-3h..T+1h, or the Hub is
     // active). Outside that the list page changes nothing anyone can see, so it is polled every
@@ -3419,11 +3405,11 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        because this is where the offset is. favLive keeps its own gate: at gap 2000 a relaxed gate would read on
        every 1 s alarm instead of every 2 s. */
     const __gate=favLive?gap:Math.max(1000,gap-1500);
-    if(now-(st.l365||0)<__gate) return;
+    if(now-(st.l365||0)<__gate){ __pskip('gate'); return; }
     // Cycle gap: measured between poll STARTS (pg holds start times). Every late cycle is logged
     // with its gap whether or not the breaker closes; the breaker needs two in a row.
     const prevStart=(st.pg&&st.pg.length)?st.pg[st.pg.length-1]:0; const cycGap=prevStart?now-prevStart:0;
-    st.l365=now; this.bump('s365'); this.pgap(now);
+    st.l365=now; this.bump('s365'); this.pgap(now); __pskip('none');
     if(st.active){
       const lateLimit=Math.round(gap*1.7);
       if(cycGap>lateLimit){ st.lateStreak=(st.lateStreak||0)+1; st.lateGaps=[st.prevGap||null,cycGap];
@@ -3435,16 +3421,16 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const lsP=fetch(ULS,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)}).then(r=>r.status===200?r.json():null).catch(()=>null);
     let j;
     try{ const r=await fetch(U365,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
-      if(r.status===403||r.status===429){ this.park365(now,r.status); return; }
+      if(r.status===403||r.status===429){ this.park365(now,r.status); __pskip('park'); return; }
       if(r.status!==200) throw new Error('http '+r.status); j=await r.json(); }
-    catch(e){ this.deg('365scores',false,e); st.err.push({build:BUILD,t:now,ch:'365scores',e:String(e).slice(0,60)}); return; }
+    catch(e){ this.deg('365scores',false,e); st.err.push({build:BUILD,t:now,ch:'365scores',e:String(e).slice(0,60)}); __pskip('error'); return; }
     /* 2026-12-11 (parent 14:14Z): an empty games array is a refused read, not an empty board. Measured over ~150
        requests: one returned `games: []` for about fourteen seconds. The sweep below deletes every cached game id
        that the payload does not name, so a hole of fourteen seconds emptied st.s365 - and the next poll re-seeded
        every game as new, which swallows any goal scored inside the hole and publishes the new score with no event.
        A state that means "nobody looked" must never render as "there is nothing to see". */
     if(!Array.isArray(j.games)||!j.games.length){ this.deg('365scores',false,'empty games array');
-      st.err.push({build:BUILD,t:now,ch:'365scores',e:'empty games array (refused, cache kept)'}); return; }
+      st.err.push({build:BUILD,t:now,ch:'365scores',e:'empty games array (refused, cache kept)'}); __pskip('empty'); return; }
     this.deg('365scores',true); if(st.park365&&st.park365.n) st.park365={n:0};
     const lsj=await lsP; this.deg('livescore',!!lsj,lsj?null:'no payload'); const lsm=new Map(); try{ for(const sg of (lsj&&lsj.Stages)||[]) for(const ev of sg.Events||[]){ try{ lsm.set(nk5(ev.T1[0].Nm)+'|'+nk5(ev.T2[0].Nm),[Number(ev.Tr1||0),Number(ev.Tr2||0)]); }catch(_){} } }catch(_){}
     const t1=Date.now(); st.ok['365scores']={at:t1,ms:t1-now}; const s=(st.s365=st.s365||{}); st.s365log=st.s365log||[];
@@ -5241,9 +5227,6 @@ Hub.__lvLineupKey = __lvLineupKey;
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="detail.js"
 
-// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
-// No network, no state. worker.js owns scheduling and storage.
-
 export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
 // 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
 export function isMajor(id, name) {
@@ -5344,19 +5327,6 @@ export function compactRows(scorers) {
 }
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="goals_merge.js"
-
-// goals_merge.js - one goal list assembled from every source that names a goal.
-//
-// The rule this file exists for (owner 2026-12-14 21:30 Cairo): the merge is a CORRECTION layer, not a gate.
-// A goal appears the moment any source names it, carrying the number of sources that named it. A second source
-// that names a different player is written down beside the first name and never replaces it. Waiting for two
-// sources before showing a name is exactly the delay the owner rejected.
-//
-// The score is not decided here. It comes from the fastest source (365scores' score field, which the worker
-// already reads every few seconds) and is corrected on the next read; this module only counts what the sources
-// say so a disagreement is visible instead of silent.
-//
-// No network, no state, no clock: pure functions over rows the caller already has.
 
 export const TOL_MINUTES = 2;                 // the owner's key: match + team + minute, tolerant to +-2
 // FilGoal prints 'goal' where ysscores prints 'normal', and 365 prints neither: the class is what the key uses,
@@ -5810,12 +5780,6 @@ export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now()
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="livescore.js"
 
-// livescore.js - LiveScore as an independent source for status, minute and score.
-// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
-// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
-// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
-// No inferred identity: an unmatched row stays unmatched.
-
 const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
 
 export function normName(s){
@@ -5932,113 +5896,6 @@ export function resolve(rows, events, idx, nowMs){
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="parse.js"
 
-export function norm(s){
-  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
-   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
-  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
-  return s;
-}
-const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
-const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
-const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
-const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
-const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
-const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
-const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
-function parse(text){
-  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
-  if(!sc) return {goal:false,why:'no-bracket-score'};
-  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
-  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
-  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
-  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
-  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
-  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
-  let team=null,opp=null;
-  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
-  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
-  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
-  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
-}
-export function parse2(text){
-  const r=parse(text); if(r.goal) return r;
-  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
-  const m=flat.match(LATIN);
-  if(m&&!NEG.test(n)){
-    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
-    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
-  }
-  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
-    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
-  return {goal:false,why:r.why};
-}
-export function key(s){
-  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
-  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
-  return s.trim();
-}
-function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
-/* 2026-12-19 (owner via main): one transposition counts as one edit, which is what a centre spelling of a name
-   needs - "اتليتكو" against "اتلتيكو" is the same word typed in a different order. */
-function dl(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const d=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}return d[m][n];}
-export function sim(a,b){
-  if(!a||!b) return 0; if(a===b) return 1;
-  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
-  const sub=(x,y)=>[...x].every(t=>y.has(t));
-  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
-  return 1-lev(a,b)/Math.max(a.length,b.length);
-}
-// fx: [{key, home, away}] already key()'d
-/* 2026-12-16 (parent 23:18 EET): the centre names a club in full ("النصر السعودي") and a post names it short
-   ("النصر"). sim() of the two keys is 0.333 against a threshold of 0.85, so fourteen goal posts on Al-Fayha x
-   Al-Nassr were parked as `not-attributed` and the match still serves `unknown`. The threshold stays; what is added
-   is a second pass that matches by token containment and answers only when exactly one fixture matches on both
-   sides. Zero and more than one come back with their reason, so the caller names the defect instead of dropping it. */
-export function attribute2(team, opp, fx, thr=0.85) {
-  const strict = attribute(team, opp, fx, thr);
-  if (strict) return { match: strict, why: 'strict', names: [team, opp], cands: 1 };
-  const tok = s => key(s).split(' ').filter(Boolean);
-  const covers = (a, b) => {
-    const A = tok(a), B = tok(b);
-    if (!A.length || !B.length) return false;
-    const [sh, lo] = A.length <= B.length ? [A, B] : [B, A];
-    return sh.every(t => lo.includes(t));
-  };
-  const hits = [];
-  for (const f of fx) {
-    const s1 = covers(team, f.home) && covers(opp, f.away);
-    const s2 = covers(team, f.away) && covers(opp, f.home);
-    if (s1 || s2) hits.push({ f: f, side: s1 ? 'home' : 'away' });
-  }
-  if (hits.length === 1) {
-    return { match: { s: 0, f: hits[0].f, side: hits[0].side, via: 'containment' }, why: 'containment',
-             names: [team, opp], cands: 1 };
-  }
-  /* 2026-12-19 (owner via main, 23:30 Cairo): the containment pass needs every word of the shorter name to appear
-     verbatim in the longer one, so a centre spelling one letter away loses the whole fixture - "بترو اتليتكو"
-     against "بترو اتلتيكو لواندا" matched nothing and the goal was dropped. This pass compares words with one edit
-     of slack (or a prefix), still requires every word of the shorter side to find a partner, and still refuses to
-     answer when more than one fixture qualifies. A goal attributed this way is counted apart from one the original
-     passes attributed: it is the kind of match that can be wrong, so it has to be visible on its own. */
-  const near = (x, y) => { if (x === y) return true; const mn = Math.min(x.length, y.length), mx = Math.max(x.length, y.length);
-    if (mn < 3) return false; if (x.startsWith(y) || y.startsWith(x)) return true; return mx >= 5 && dl(x, y) <= 1; };
-  const coversNear = (a, b) => { const A = tok(a), B = tok(b); if (!A.length || !B.length) return false;
-    const [sh, lo] = A.length <= B.length ? [A, B] : [B, A];
-    return sh.every(t => lo.some(u => near(t, u))); };
-  const hits2 = [];
-  for (const f of fx) { const s1 = coversNear(team, f.home) && coversNear(opp, f.away);
-    const s2 = coversNear(team, f.away) && coversNear(opp, f.home);
-    if (s1 || s2) hits2.push({ f: f, side: s1 ? 'home' : 'away' }); }
-  if (hits2.length === 1) {
-    return { match: { s: 0, f: hits2[0].f, side: hits2[0].side, via: 'containment_fuzzy' }, why: 'containment_fuzzy',
-             names: [team, opp], cands: 1 };
-  }
-  if (hits2.length > 1) return { match: null, why: 'ambiguous_fuzzy', names: [team, opp], cands: hits2.length };
-  return { match: null, why: hits.length ? 'ambiguous' : 'no-candidate', names: [team, opp], cands: hits.length };
-}
-
 export function attribute(team,opp,fx,thr=0.85){
   const kt=key(team),ko=key(opp); let best=null,cands=0;
   for(const f of fx){
@@ -6065,10 +5922,6 @@ export function classifyNews(text){
 }
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="rss.js"
-
-// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
-// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
-// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
 
 export const RSS_FEEDS = [
   { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },

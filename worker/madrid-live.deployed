@@ -277,7 +277,11 @@ const LIVE_READ_MAX_MIN=LIVE_WINDOW_MIN;
    This does not undo the 2026-12-13 decision below it - that decision refused a THIRTY-minute limit because the read
    lane's own ceiling is 41.3 minutes per hourly pass, so a match being played could be demoted between two reads.
    Sixty is above that ceiling, so the measured case that decision protected cannot fire here. The two constants are
-   kept apart on purpose: LIVE_READ_MAX_MIN (30) is the read guard's window, LIVE_CLAIM_MAX_MIN (60) is the claim's. */
+   kept apart on purpose: LIVE_READ_MAX_MIN (10, through LIVE_WINDOW_MIN) is the read guard's window, LIVE_CLAIM_MAX_MIN
+   (60) is the claim's. 10 is deliberate, not a leftover alias: the window decides when a row that still says LIVE is
+   demoted to UNKNOWN, and the owner would rather see UNKNOWN than a stale read wearing the word "live". The screen
+   itself asks for a read inside 16 s, so ten minutes is already wide. This comment said (30) until 2026-12-19 - a
+   number that never entered the code, which is why a test asserted it. */
 const LIVE_CLAIM_MAX_MIN=60;
 function __claimOf(m,now,k){
   const s=__effStatus(m,now,k);
@@ -759,8 +763,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T14:55:52Z#27cdb9d4#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock';
-const BUILD_CODE='27cdb9d4';
+const BUILD='2026-12-19T15:09:11Z#5f9d0282#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#read-window-comment-10';
+const BUILD_CODE='5f9d0282';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it

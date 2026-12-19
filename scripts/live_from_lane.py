@@ -1446,6 +1446,34 @@ def apply_a_documented_correction(row, corr):
     return changed
 
 
+def the_score_the_row_publishes(tick, h, a):
+    """(home, away, fields) - `livescore` is the match score whenever the row carries it.
+
+    Owner 2026-12-19 (parent 17:42 EET): Brentford x Newcastle published 1-5 while the lane's own row carried
+    `livescore.score [1, 4]`, `home_goals 1`, `away_goals 4` and `score_conflict.derived {1, 5}` - the row knew the
+    two numbers disagreed and published the derived one. `livescore` is the score whenever it is there;
+    `score_365_folded*` is never a score, primary or fallback, and with no livescore the score stays as the lane
+    gave it (null if it gave none) rather than borrowing a number so that a card looks full.
+    """
+    ls = tick.get('livescore') if isinstance(tick, dict) else None
+    ls_score = ls.get('score') if isinstance(ls, dict) else None
+    if not (isinstance(ls_score, (list, tuple)) and len(ls_score) == 2
+            and all(isinstance(v, int) and not isinstance(v, bool) for v in ls_score)):
+        return h, a, {}
+    folded = tick.get('score_365_folded_not_the_match_score') or tick.get('score_365_folded')
+    if (h, a) == (ls_score[0], ls_score[1]):
+        return h, a, {'score_used': 'livescore'}
+    return ls_score[0], ls_score[1], {
+        'score_used': 'livescore',
+        'score_fields_disagree': {
+            'livescore': {'home': ls_score[0], 'away': ls_score[1]},
+            'was_used': {'home': h, 'away': a},
+            'folded': ({'home': folded.get('home'), 'away': folded.get('away')}
+                       if isinstance(folded, dict) else None),
+            'why': 'the row carried two numbers for one match score; livescore is the match score and the folded 365 '
+                   'field is not, so livescore is what this row publishes'}}
+
+
 def apply_lane(live, lane, now_iso, corrections=None):
     rows = live.get('rows', [])
     changed = 0
@@ -1580,6 +1608,9 @@ def apply_lane(live, lane, now_iso, corrections=None):
                                           'note': 'the final score is recorded as %s-%s and is never replaced'
                                                   % (_held.get('home'), _held.get('away'))}
             h = a = None
+        h, a, _score_fields = the_score_the_row_publishes(t, h, a)
+        if _score_fields:
+            row.update(_score_fields)
         der = derived_score(t, row)
         if der:
             # the score is a subtraction, not a score: nothing is written over what the row already carries, the

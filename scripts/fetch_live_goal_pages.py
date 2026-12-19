@@ -22,6 +22,8 @@ Usage: fetch_live_goal_pages.py [--max-fixtures 12] [--pause 2.5] [--offline] [-
 """
 import argparse
 import datetime
+import difflib
+import html
 import json
 import os
 import re
@@ -107,33 +109,109 @@ FG_LIST = 'https://www.filgoal.com/matches'
 
 
 def discover_filgoal_ids(pause):
-    """id -> slug for every match page FilGoal lists right now.
+    """Every match card FilGoal lists right now: its page id, the two names it prints, and its kickoff.
 
-    data/filgoal_match_pages.json is built by its own lane on same-date + kickoff + slug name, and a fixture that
-    kicked off an hour ago is not in it yet: measured 2026-12-14 19:31Z, the pages table had no entry for
-    2026-12-14|18:00|ys:101745|ys:139526 while FilGoal's own page 375963 for that match was live and named all three
-    goals. One listing GET per run closes that gap without touching the other lane's file.
+    2026-12-19 (parent 18:02 Cairo): fg_read was 4 of 12 in play and every other row said `no_page`. Measured on
+    https://www.filgoal.com/matches at 16:03Z: the page lists 185 match links and each card carries the two team
+    names in <strong> and the kickoff in `match-aux` (`19-12-2026 - 17:00`, Cairo), so the listing can be joined on
+    the names it actually prints. The slug alone cannot: it prints `مباراة-القادسية-الأهلي-...` where our centre says
+    `القادسية السعودي` / `الأهلي السعودي`, so `home in slug` was false on 8 of 12 rows that did have a page listed.
     """
     body, status = get(FG_LIST, pause)
     if not body:
-        return {}, status
-    out = {}
-    for m in re.finditer(r'href="/matches/(\d+)/([^"]*)"', body):
-        out[m.group(1)] = m.group(2)
+        return [], status
+    out = []
+    for chunk in body.split('<div class="cin_cntnr">')[1:]:
+        m = re.search(r'href="/matches/(\d+)/', chunk)
+        if not m:
+            continue
+        names = re.findall(r'<strong>([^<]+)</strong>', chunk)
+        if len(names) < 2:
+            continue
+        ko = None
+        t = re.search(r'(\d{2})-(\d{2})-(\d{4}) - (\d{2}):(\d{2})', chunk)
+        if t:
+            try:
+                # FilGoal prints Cairo wall-clock. Egypt is UTC+2 in December (no DST between October and April).
+                ko = (datetime.datetime(int(t.group(3)), int(t.group(2)), int(t.group(1)),
+                                        int(t.group(4)), int(t.group(5)))
+                      - datetime.timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            except ValueError:
+                ko = None
+        out.append({'id': m.group(1),
+                    'home': html.unescape(names[0]).strip(),
+                    'away': html.unescape(names[1]).strip(),
+                    'kickoff_utc': ko})
     return out, status
 
 
-def slug_matches(slug, home_ar, away_ar):
-    """Both team names in one slug, after folding the spelling differences Arabic prints differently."""
-    def fold(s):
-        s = str(s or '').replace('-', ' ')
-        s = re.sub(r'[\u064B-\u065F\u0670\u0640]', '', s)
-        return re.sub(r'[أإآٱ]', 'ا', s).replace('ة', 'ه').replace('ى', 'ي')
-    slug = fold(slug)
-    h, a = fold(home_ar).strip(), fold(away_ar).strip()
+def fold_ar(s):
+    """The spelling differences Arabic prints differently, folded away: أ/ا/إ/آ, ة/ه, ى/ي, diacritics, dashes."""
+    s = str(s or '').replace('-', ' ')
+    s = re.sub(r'[\u064B-\u065F\u0670\u0640]', '', s)
+    return re.sub(r'[أإآٱ]', 'ا', s).replace('ة', 'ه').replace('ى', 'ي').strip()
+
+
+# A country word FilGoal drops and our centre keeps: `القادسية السعودي` is `القادسية` there, `الأهلي السعودي` is
+# `الأهلي`. Removed from BOTH sides before the names are compared, never used to pick a page on its own.
+FG_QUALIFIERS = ('السعودي', 'المصري', 'الجزائري', 'القطري', 'الإماراتي', 'المغربي', 'التونسي', 'الأردني',
+                 'العراقي', 'الكويتي', 'السوداني', 'الليبي', 'العماني', 'البحريني')
+
+
+def name_key_ar(s):
+    """A team name reduced to what survives transliteration: folded, no spaces, no leading ال."""
+    return re.sub(r'^ال', '', re.sub(r'\s+', '', fold_ar(s)))
+
+
+def name_variants(s):
+    """The name, and the name with a country word dropped - the two spellings one team is printed under."""
+    out = [name_key_ar(s)]
+    words = [w for w in fold_ar(s).split() if w]
+    kept = [w for w in words if w not in FG_QUALIFIERS]
+    if len(kept) != len(words):
+        out.append(name_key_ar(' '.join(kept)))
+    return [x for x in out if x]
+
+
+def name_score(a, b):
+    """How close two printed names are, 0..1, over the spellings each one can take."""
+    return max(difflib.SequenceMatcher(None, x, y).ratio()
+               for x in name_variants(a) for y in name_variants(b))
+
+
+def filgoal_candidates(cards, home_ar, away_ar, kickoff_utc):
+    """The listing cards that are this fixture, best first.
+
+    2026-12-19 (parent 18:02 Cairo): fg_read was 4 of 12 in play and every other row said `no_page`. Measured on the
+    listing at 16:03Z: `home in slug` fails on the names FilGoal actually prints - `فولام` for فولهام, `جالاتاسراي`
+    for غلطة سراي, `ماينز 05` for ماينتس, `القادسية` for القادسية السعودي - so 27 of 31 in-play fixtures have a page
+    on the page the reader was already fetching and only 4 were being found.
+
+    The join is: both names close (each at least 0.5, the pair at least 0.72 over the spellings each can take) AND
+    the card's own Cairo kickoff within two hours of ours. The best card is taken only when it beats the runner-up
+    by 0.08, so two fixtures that look alike stay ambiguous instead of one being picked. The page's own
+    data-match-id is compared with the id before a single goal is taken from it, so a wrong card costs a request
+    and never a goal.
+    """
+    h, a = fold_ar(home_ar), fold_ar(away_ar)
     if not h or not a:
-        return False
-    return h in slug and a in slug
+        return []
+    ko = parse_iso(kickoff_utc)
+    scored = []
+    for c in cards:
+        cko = parse_iso(c.get('kickoff_utc'))
+        if ko is not None and cko is not None and abs((cko - ko).total_seconds()) > 7200:
+            continue
+        hs, as_ = name_score(c.get('home'), home_ar), name_score(c.get('away'), away_ar)
+        if min(hs, as_) < 0.5:
+            continue
+        scored.append(((hs + as_) / 2.0, c['id']))
+    scored.sort(key=lambda x: -x[0])
+    if not scored or scored[0][0] < 0.72:
+        return []
+    if len(scored) > 1 and scored[0][0] - scored[1][0] < 0.08:
+        return [c for _, c in scored]
+    return [scored[0][1]]
 
 
 def key_of(source, g):
@@ -294,11 +372,15 @@ def main(argv=None):
             if fg_listing is None:
                 fg_listing, _st = discover_filgoal_ids(args.pause)
                 counts['fg_listing'] = len(fg_listing)
-            cand = [fid for fid, slug in fg_listing.items() if slug_matches(slug, row.get('home_ar'), row.get('away_ar'))]
+            cand = filgoal_candidates(fg_listing, row.get('home_ar'), row.get('away_ar'), row.get('kickoff_utc'))
             if len(cand) == 1:
                 page = {'filgoal_match_id': cand[0], 'source': 'filgoal_listing'}
             elif cand:
                 entry['unreadable']['filgoal'] = 'ambiguous_listing:%d' % len(cand)
+            else:
+                # the listing answered and does not carry this fixture: a named reason, not the same word a listing
+                # that failed would leave
+                entry['unreadable']['filgoal'] = 'not_listed'
         if page and not args.offline and not stopped:
             fid = str(page['filgoal_match_id'])
             counts['fg_read'] += 1

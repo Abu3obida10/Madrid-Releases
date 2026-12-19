@@ -487,7 +487,33 @@ jobs:
             mkdir -p "$work"; git -C "$work" init -q -b out-fast
             git -C "$work" remote add origin "$url"
           fi
-          cp "$apk" "$work/$out"
+          # 2026-12-19 (parent 06:51 EET): a versionCode belongs to one tree, and the number is
+          # computed per run - so two trees built between a highest-handed bump and a handover
+          # come out with the same one. Measured today: run 50425608903 built c7ae04e9, the 700
+          # tree, after highest-handed moved to 700 inside that run, so max(700, 699+1) stamped
+          # it 701, and out-fast carried two 701s from two different trees. Anyone picking by
+          # number then picks the wrong build. The check is loud and stops the publish.
+          # 2026-12-19 (parent 06:53 EET): the first cut of this parsed the sha out of the name and
+          # compared it, which passes in silence when the name does not parse - a shorter sha, an
+          # uppercase one, a different shape. This compares the whole name instead: any file on
+          # out-fast carrying this versionCode that is not exactly the file this run would write
+          # is a second tree wearing one number, whatever its name looks like.
+          for existing in "$work"/arda-v*-"${code}"-*-unsigned.apk; do
+            [ -e "$existing" ] || continue
+            if [ "$(basename "$existing")" != "$out" ]; then
+              echo "::error::versionCode $code is already on out-fast as $(basename "$existing"), and this run's file is $out - one number, one tree. Move the floor or give this tree its own number; two trees under one number makes the number say nothing."
+              exit 1
+            fi
+          done
+          # A file already on out-fast for this exact tree and this exact number is not replaced:
+          # rebuilding one tree never reproduces its bytes, so a second upload would leave out-fast
+          # carrying bytes that differ from the ones that were signed for this number. The run says
+          # so and keeps the published bytes.
+          if [ -e "$work/$out" ]; then
+            echo "::notice::versionCode $code for tree $srcsha is already on out-fast as $out - keeping the published bytes, this run uploads nothing."
+          else
+            cp "$apk" "$work/$out"
+          fi
           cp "$apk" "$work/arda-latest-unsigned.apk"
           printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\nsource_repo=Abu3obida10/Real-TV\nsource_ref=%s\nsource_commit=%s\nbuilt_at=%s\nunsigned=true\nfast_path=true\n' \
             "$name" "$code" "$bytes" "$sha" "${{ steps.ref.outputs.ref }}" "$(git -C src rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \

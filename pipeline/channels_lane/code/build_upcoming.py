@@ -250,6 +250,29 @@ def _buckets(rows):
                               +out['with_nothing'])==out['next_48h_total']
     return out
 
+def served_source_staleness(served_stamp, centre_stamp):
+    """Is the served copy older than the centre this build measured? Then the comparison is against a frozen file.
+
+    2026-12-19 (parent 09:36 EET): `match-channels-file` run #488 reported success while `match_channels.json` stayed
+    at `2026-12-19T06:11:45Z` for 79 minutes, and every name number was computed against that frozen copy without
+    saying so. A number that describes an older file must carry the fact next to it: `stale_source` is true when the
+    served stamp predates the centre's own `generated_utc`, false when the served copy has caught up, and null when
+    the served file carries no stamp at all - unknown is not fresh.
+    """
+    served = str(served_stamp or '').strip()
+    centre = str(centre_stamp or '').strip()
+    if not served:
+        return {'served_generated_utc': None, 'stale_source': None,
+                'served_stale_why': 'the served file carries no generated_utc, so its age is unknown'}
+    try:
+        stale = (pk(served) < pk(centre)) if centre else True
+        why = None
+    except Exception as exc:
+        stale = True
+        why = 'stamp could not be parsed (%s), so it is not treated as fresh' % type(exc).__name__
+    return {'served_generated_utc': served, 'stale_source': stale, 'served_stale_why': why}
+
+
 def channel_name_disagreement(centre_rows, served_rows):
     """The one fact the centre and match_channels.json both hold, counted in the two ways it can disagree.
 
@@ -1345,11 +1368,20 @@ def main():
     # 2026-12-18 (owner 17:35 Cairo, parent): the guard on the one fact the centre and the served file both hold.
     # A file that cannot be read is `null`, never 0: zero is the healthy value and must not also mean "not measured".
     try:
-        _mch_rows = json.load(open('/tmp/feed/match_channels.json', encoding='utf-8')).get('matches') or []
+        _mch_doc = json.load(open('/tmp/feed/match_channels.json', encoding='utf-8'))
+        _mch_rows = _mch_doc.get('matches') or []
         _chd = channel_name_disagreement(mc['matches'], _mch_rows)
+        _stale = served_source_staleness(_mch_doc.get('generated_utc'), mc.get('generated_utc'))
+        _chd.update(_stale)
+        try:
+            _chd['served_age_minutes'] = (round((t - pk(_stale['served_generated_utc'])).total_seconds() / 60.0, 1)
+                                          if _stale.get('served_generated_utc') else None)
+        except Exception:
+            _chd['served_age_minutes'] = None
     except Exception as _e:
         _chd = {'missing_in_served': None, 'missing_keys': [], 'differs_when_both_name_one': None,
                 'differs_keys': [], 'only_in_served': None, 'both_agree': None, 'compared': 0,
+                'served_generated_utc': None, 'stale_source': None, 'served_age_minutes': None,
                 'error': '%s: %s' % (type(_e).__name__, _e),
                 'rule': 'not measured: /tmp/feed/match_channels.json could not be read'}
     counts={'stamp_moves_but_read_does_not':lane.get('stamp_moves_but_read_does_not'),
@@ -1415,6 +1447,12 @@ def main():
             'channel_name_only_in_served':_chd.get('only_in_served'),
             # 2026-12-19 (parent 08:39 EET): an app token is a closed answer, not a missing channel. Counted here
             # so the exclusion is visible instead of silent, and `missing_in_served` measures missing channels only.
+            # 2026-12-19 (parent 09:36 EET): every number above describes the served copy named here. When that copy
+            # predates the centre this build measured, `stale_source` is true and the numbers are not today's state.
+            'channel_name_served_generated_utc':_chd.get('served_generated_utc'),
+            'channel_name_served_age_minutes':_chd.get('served_age_minutes'),
+            'channel_name_stale_source':_chd.get('stale_source'),
+            'channel_name_served_stale_why':_chd.get('served_stale_why'),
             'channel_name_platform_token':_chd.get('platform_token_not_channel'),
             'channel_name_platform_token_marker':_chd.get('platform_token_by_reason',{}).get('marker'),
             'channel_name_platform_token_named':_chd.get('platform_token_by_reason',{}).get('named'),

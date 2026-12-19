@@ -1,700 +1,108 @@
 {
- "script": "madrid-live",
- "account": "152e50622e6cb8efa873c4d36203078d",
- "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-19T04:29:15Z",
- "note": "2026-12-16T11:04Z: __GHT is filled from env in the fetch and scheduled handlers as well as in the DO constructor. The audit's tree call runs in the fetch handler; an isolate whose DO had not been constructed yet sent no Authorization, hit GitHub's unauthenticated limit (60/h per egress IP) and answered /v1/files 503 github_rate_limited while the listing under it was complete. Measured before: 12:49 503; after: 200 with audit_ok true. Nothing else in the worker changed. | 2026-12-19 04:29Z: payload synced from the served bytes (541,894 B, sha 76488abf) then stamped with alarm_late_ms v2 (patch alarm_late_v2, sha 28979d62). version_id/deployment_id below are the ones live BEFORE this deploy; they are recorded after the deploy by --record-meta. | 2026-12-19 04:31Z: deployed from the repo payload at 9c0e6b8 (sha 8d24a4d7) as version 457 / deployment 61fddb82. /debug reads build_code 8dc76248; alarm_late_ms first readings last=1 median=1 (n=2) with live_n=2.",
- "sha256": "8d24a4d799233f5219f2a29f8541d71c4ca8c4ba52fae73be98fd901339792a7",
- "bytes": 544456,
- "modules": [
-  {
-   "name": "worker.js",
-   "sha256": "0a3c8cff998256623df92ba37eb844dfc0295b4f109097f109c5670e791fee09"
-  },
-  {
-   "name": "detail.js",
-   "sha256": "aefff098a48ca7214cbb815891f2ff843b115dd0a06a37c08fedbe3eeca41830"
-  },
-  {
-   "name": "goals_merge.js",
-   "sha256": "c48e1dc30eba4fe959ae783226929a1299fce46de7876f48860a1286b143deac"
-  },
-  {
-   "name": "livescore.js",
-   "sha256": "0ecc3bb9333334e9636faa7dde1157e30b7903f6804be30624462d34f5a7fc42"
-  },
-  {
-   "name": "parse.js",
-   "sha256": "c7c74de34fcd701e52e9854b135a7f7306a8ae8065645c7bbb8b6fc334c13cf4"
-  },
-  {
-   "name": "rss.js",
-   "sha256": "bae3d59b3078f23f8dcac38096af617e7762697843b01a74a1537c81de083f2f"
-  },
-  {
-   "name": "sources.js",
-   "sha256": "c790899b1c36fbde78b38545b85c4ea8c67d68d67f551bbad2d732504791a8d6"
-  }
- ],
- "superseded": [
-  {
-   "sha256": "3980de18a75a3c82929b939a6e2dd2d5267994b39043dc3cf36df889c6a22c0e",
-   "bytes": 520154,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-18T12:40Z#6c091661#08e449e0e1#a-short-file-index-is-a-stated-shortage",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "757bce339fe1f438a33869c354040d3ceb2f9e6345e2e2927958ce9e901f835d",
-   "bytes": 519664,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-18T12:37Z#fbaedcca#4f048e7a59#a-short-file-index-is-a-stated-shortage",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "e2e57512e9931b11690ac7a2a51c08a57b9a349caed1f26be907d98173d55e5f",
-   "bytes": 519207,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-18T12:35Z#96155b70#41253173c5#a-short-file-index-is-a-stated-shortage",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "647dc2f4c64e0c9b79acc647518ce078a8fe74e18b2c1c3b14aa1a50b26d1d59",
-   "bytes": 518714,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-18T08:19Z#4a8bd310#532420c36#a-short-file-index-is-a-stated-shortage",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "0ebaf9d47f1cc32e37ad2be1b0b51d3647214ae599bad9df5204259b8b5c5c9e",
-   "bytes": 518072,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T18:13Z#3639a20d#aa269e7be#a-short-file-index-is-a-stated-shortage",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "63bc316cf427f83b81386a858850497a631a6b83bb1c7b7839d05651bdd970ca",
-   "bytes": 515940,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T16:13Z#3bbac30b#5f384b117#a-short-file-index-is-a-stated-shortage",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "e1681702adda2fa19fda367c4a47f87a5280b32801f5364402cdfb621f2c71f2",
-   "bytes": 511969,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T08:47Z#248287d4#8ac9a35dc#a-short-file-index-is-a-stated-shortage",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "95a3ad6dc8713e637d0d6a3c1c4b1607d81c13900e4f3b77016f1f28968a616a",
-   "bytes": 509673,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T08:09Z#6465cf8b#e45e4dc05#the-five-minute-cron-does-not-start-the-cycle",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "be257d6e4664e8c0e821b9f4c613abd2724b0d3e645624c42c93a0c21e46e919",
-   "bytes": 509264,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T08:09Z#7121e6a5#a590d68b2#a-map-end-clears-the-marker-before-the-write",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "0f5787513d8193e86ad1a0a965fdd175ee8cc3d67d040f4e84da702add6f68a7",
-   "bytes": 508863,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T07:59Z#1e20db10#17507cc20#a-map-end-records-the-real-step",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "7167f7d8f72f76318db4028acb362d9f2a4e3608a30193b48cc80b2ba9ebbb25",
-   "bytes": 508856,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T07:49Z#46c23ede#93c80d8f0#a-map-death-names-itself",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "f80e744e7cce75fbd6eb1821ade355167e881ed31292a127c04ce831f413a10f",
-   "bytes": 508050,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T07:49Z#46c23ede#93c80d8f0#a-map-death-names-itself",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "9a3659ef30ed6b01ac86d6cec57d2c2dcd976d1fc25702def7850dcaecf9abe9",
-   "bytes": 506052,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T07:37Z#b7c4b2e5#e63ac93d2#an-unmeasured-lane-is-unknown",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "f4905257242bdce969447b01b3ff4cf677c33626bc712ab502a94588314b6bc4",
-   "bytes": 504955,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T05:39Z#16de81c9#85e83637a#a-parked-goal-is-retried-across-six-hours",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "d667849b3a9cb16a336fb818781e786ce54b4311df9a8f6fa45aafc97611c924",
-   "bytes": 503839,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-17T05:17Z#04004979#3998d1908#a-parked-goal-is-retried-across-six-hours",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "4df839be5c41af6de439ccae7816ed37932d37d3f25987658e77e4f30d0e63fb",
-   "bytes": 502550,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-16T21:27Z#720df3ea#db887fcae#a-parked-goal-is-retried-across-six-hours",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "aca2e3909d173c74dc26dccb90e112ec1bac97fa69820a3db68a25c68fd4fcf3",
-   "bytes": 500671,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-16T21:27Z#720df3ea#db887fcae#a-parked-goal-is-retried-across-six-hours",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "b35b2a60ed00a60ee01d2fc18daca3ae0c85d98d4bc176f68c187f1b49c778ad",
-   "bytes": 500052,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-16T21:20Z#70701e08#bf330b8b7#a-goal-binds-by-containment",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "a3f61f8ef6847a3320a42acd29dfaa4613ebbe1cfe5e4cad6d29a8cb8fe4d007",
-   "bytes": 496039,
-   "recorded_at_utc": "2026-12-16T17:02:32Z",
-   "build": "2026-12-16T17:02Z#4bacf01a#467ff012c#the-census-lets-status365-decide-and-live-n-all-is-published",
-   "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
-  },
-  {
-   "sha256": "a7a82778b7c3bcda474d16afb325d1115cc2a9c53d63ff675467dbd591bbc4a2",
-   "bytes": 494682,
-   "build": "2026-12-16T15:40Z#f39077ca#f0d0eb207#the-guard-reads-the-read-clock-and-the-read-records-itself",
-   "recorded_at_utc": "2026-12-16T15:40:40Z"
-  },
-  {
-   "sha256": "cad1f7cf7565f0984ff9cdc09b85b30ad97d972fec7fe58cd128b159c6930d89",
-   "bytes": 491190,
-   "build": "2026-12-16T11:52Z#36bf3498#every-stored-log-names-the-build-that-wrote-it",
-   "recorded_at_utc": "2026-12-16T11:04:00Z"
-  },
-  {
-   "sha256": "8747ebf2f616230499334704f1d6947c57b5c47bebb81a4ee2420d93ee01c9fa",
-   "bytes": 459500,
-   "version": 389,
-   "note": "2026-12-16T09:09Z: replaced - this was the lossy GET pull, not loadable by the smoke test.",
-   "modules": [
+  "script": "madrid-live",
+  "account": "152e50622e6cb8efa873c4d36203078d",
+  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
+  "taken_at_utc": "2026-12-19T05:45:10Z",
+  "note": "2026-12-16T11:04Z: __GHT is filled from env in the fetch and scheduled handlers as well as in the DO constructor. The audit's tree call runs in the fetch handler; an isolate whose DO had not been constructed yet sent no Authorization, hit GitHub's unauthenticated limit (60/h per egress IP) and answered /v1/files 503 github_rate_limited while the listing under it was complete. Measured before: 12:49 503; after: 200 with audit_ok true. Nothing else in the worker changed. | 2026-12-19 04:29Z: payload synced from the served bytes (541,894 B, sha 76488abf) then stamped with alarm_late_ms v2 (patch alarm_late_v2, sha 28979d62). version_id/deployment_id below are the ones live BEFORE this deploy; they are recorded after the deploy by --record-meta. | 2026-12-19 04:31Z: deployed from the repo payload at 9c0e6b8 (sha 8d24a4d7) as version 457 / deployment 61fddb82. /debug reads build_code 8dc76248; alarm_late_ms first readings last=1 median=1 (n=2) with live_n=2.",
+  "sha256": "dbbd3a056df361a7309d2f38709dc087c4b3aa80a82da4fa7e164ceb9a08d2dc",
+  "bytes": 546051,
+  "modules": [
     {
-     "name": "goals_merge.js",
-     "sha256": "c38ee5c22949c222cfe5f2b52499ff64f300095f0f4c8911ea78708b896c10e1"
+      "name": "worker.js",
+      "sha256": "9a5f493ff3c3e86267b0de1f59d5db70c69d603aacaaaf1a19f4b00cd9de523f"
     },
     {
-     "name": "livescore.js",
-     "sha256": "a4f288e967d6b35e77b54b146eaf2eb4b0b66a0ff62f798c7d74ef3f1e22ddc4"
+      "name": "detail.js",
+      "sha256": "aefff098a48ca7214cbb815891f2ff843b115dd0a06a37c08fedbe3eeca41830"
     },
     {
-     "name": "parse.js",
-     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "name": "goals_merge.js",
+      "sha256": "c48e1dc30eba4fe959ae783226929a1299fce46de7876f48860a1286b143deac"
     },
     {
-     "name": "rss.js",
-     "sha256": "dd8607c076cc47a7f50873b5b62db93bc7d98c5166ce576ef376ab95e83e3b72"
+      "name": "livescore.js",
+      "sha256": "0ecc3bb9333334e9636faa7dde1157e30b7903f6804be30624462d34f5a7fc42"
     },
     {
-     "name": "sources.js",
-     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "name": "parse.js",
+      "sha256": "c7c74de34fcd701e52e9854b135a7f7306a8ae8065645c7bbb8b6fc334c13cf4"
     },
     {
-     "name": "worker.js",
-     "sha256": "f95eab069f076466a4251b516fbf546abd865de50046b70ffd03cb8eb44b15cd"
+      "name": "rss.js",
+      "sha256": "bae3d59b3078f23f8dcac38096af617e7762697843b01a74a1537c81de083f2f"
     },
     {
-     "name": "detail.js",
-     "sha256": "250de06d0845264fc3592039cb9706a7d9ab37cfa9c2a988c72073a3b7e83d82"
+      "name": "sources.js",
+      "sha256": "c790899b1c36fbde78b38545b85c4ea8c67d68d67f551bbad2d732504791a8d6"
     }
-   ],
-   "recorded_at_utc": "2026-12-16T09:09:00Z"
-  },
-  {
-   "sha256": "1ff9971d1e84484ccbd460ca2ce92be01901b881ceb6582b4361e56974a6e7f0",
-   "bytes": 478087,
-   "recorded_at_utc": "2026-12-15T20:04:00Z",
-   "build": "2026-12-15T21:12Z#ba86f9a6#runs-since-write-and-stuck-sweep",
-   "why": "stale by one deploy: the file described a payload that was no longer live. Uploading it on 2026-12-16T03:22Z answered 500 error code 1101 on every route that reads the Durable Object, because the old code read DO state the newer build had written. Replaced by the live pull below."
-  },
-  {
-   "sha256": "73f31c53a4e9e2ba4b07a516655300987f25630db1d9159ccc122201da822449",
-   "bytes": 472389,
-   "recorded_at_utc": "2026-12-15T20:04:00Z",
-   "build": "20:04Z#24925089#held-behind-and-read-states",
-   "why": "replaced by the payload committed at 2026-12-15T20:04:00Z"
-  },
-  {
-   "sha256": "56e330eb8c416fc36efc4b53f317f1a8b20ef61a320277ae73b076fe8c8c1538",
-   "bytes": 471821,
-   "build": "2026-12-15T19:58Z#d03471e6#read-state-and-stuck-run",
-   "recorded_at_utc": "2026-12-15T19:58:00Z"
-  },
-  {
-   "sha256": "4999fcf411e70d2ad3b9e45656cc4cc743a7b41a816b04f9a3d5e9062cf0ad19",
-   "bytes": 467171,
-   "build": "2026-12-15T19:20Z#4fe8f5f0#api-clock-starts-at-first-call",
-   "recorded_at_utc": "2026-12-15T19:20:00Z"
-  },
-  {
-   "sha256": "6b53e7f12e0723cf32b7c630fd9961fed556a52d5a8b7c9d5889451c88b517c7",
-   "bytes": 466552,
-   "build": "2026-12-15T19:11Z#464bccc8#fallback-and-api-clock",
-   "recorded_at_utc": "2026-12-15T19:11:00Z"
-  },
-  {
-   "sha256": "26767dcee82fc2188c6abf76c18e5c8160cf77db662583388c9ef8f477f7b574",
-   "bytes": 465049,
-   "build": "2026-12-15T18:53Z#651f20b2#lane-ages-reads-scorers-health",
-   "recorded_at_utc": "2026-12-15T18:53:30Z"
-  },
-  {
-   "sha256": "84af87cdbf0d620eb7295b96eb17f3f33a4ebb082d68fd2d80de1b4eed45e46e",
-   "bytes": 463720,
-   "build": "2026-12-15T18:49Z#ed77ebfc#rate-limited-tree-classified",
-   "recorded_at_utc": "2026-12-15T18:49:40Z"
-  },
-  {
-   "sha256": "2b8793cc4bfb40c8d58ec900af30c37a8e9b312bf91e89b86f34bc1cf6734d9c",
-   "bytes": 460950,
-   "build": "2026-12-15T18:42Z#03e7ad4a#two-kickoffs-one-fixture",
-   "recorded_at_utc": "2026-12-15T18:42:14Z"
-  },
-  {
-   "sha256": "e5d9bca1942b44bcab12aa489925c817b6262b75e957a401b30714e8910408fc",
-   "bytes": 458381,
-   "build": "2026-12-15T18:41Z#07f086ff#one-live-row-census",
-   "recorded_at_utc": "2026-12-15T18:41:02Z"
-  },
-  {
-   "sha256": "9a80e0155233638b0d357167a253f229ca4243c548572e603fb8ae7e7acfd4c4",
-   "bytes": 454420,
-   "build": "2026-12-15T18:39Z#42a8e569#demoted-row-keeps-what-it-last-read",
-   "recorded_at_utc": "2026-12-15T18:39:06Z"
-  },
-  {
-   "sha256": "3694b3495f9c2d76fb333c7eebcbf2bee4c589790635a95b322c1c5a62a9e58e",
-   "bytes": 454078,
-   "build": "2026-12-15T18:37Z#913ab609#status-is-one-closed-set",
-   "recorded_at_utc": "2026-12-15T18:36:47Z"
-  },
-  {
-   "sha256": "4e5838876b4752657adf07c7f96be150fc2baf462ed2e0f8f1c398199fd9024c",
-   "bytes": 447871,
-   "build": "2026-12-15T17:29Z#9aa1c3b9#dispatch-waits-for-the-lane",
-   "recorded_at_utc": "2026-12-15T17:28:41Z"
-  },
-  {
-   "sha256": "7c06fc3975ad456e14567f600d4d5d4def90bc6eeba2a8e7e767db138ddc97b1",
-   "bytes": 441115,
-   "build": "2026-12-15T17:10Z#d0c7aebb#centre-read-asks-fresh-copy",
-   "recorded_at_utc": "2026-12-15T17:10:00Z"
-  },
-  {
-   "sha256": "72dcb34060fbc67f2ff861c1f7cde058f3b8fe1d1f65fc6c5d5b3a25c0cdf10b",
-   "bytes": 439113,
-   "build": "2026-12-15T16:53Z#d24da113#lane-age-reads-the-lane-clock",
-   "recorded_at_utc": "2026-12-15T16:53:00Z"
-  },
-  {
-   "sha256": "9300990dcf4443c12a98373112915c42f5b2e3253126850c9088db5f15f68448",
-   "bytes": 436141,
-   "build": "2026-12-15T16:07Z#460d21c9#goal-name-and-name-first-seen",
-   "recorded_at_utc": "2026-12-15T16:07:00Z"
-  },
-  {
-   "sha256": "d3d1aefd7cebc951e60113361774fb096abd2499d95f3a9f626b1397f7e9689d",
-   "bytes": 434616,
-   "build": "2026-12-15T16:06Z#2b245ba2#goal-keeps-the-name-its-own-event-prints-v2",
-   "recorded_at_utc": "2026-12-15T16:06:00Z"
-  },
-  {
-   "sha256": "c6e9882677c26be34e3b57f368548face2366fe84d93af9202c670bfb8b798f4",
-   "bytes": 434613,
-   "build": "2026-12-15T16:00Z#2b245ba2#goal-keeps-the-name-its-own-event-prints",
-   "recorded_at_utc": "2026-12-15T16:00:00Z"
-  },
-  {
-   "sha256": "f720244dc0c968286425f77b49ca96f7c6956bec0601c4d167e83f2e573c8458",
-   "bytes": 432001,
-   "build": "2026-12-15T15:44Z#9a1b618e#telegram-one-publisher-live-row-stamped-every-read-det-cap-3600-mirror-900-centre-900-commentators-3600-scorers-7200",
-   "recorded_at_utc": "2026-12-15T15:44:05Z"
-  },
-  {
-   "sha256": "8bd7d84c7b4ea526ff6d794130f29ac5845e8e245db3d897ca093b8c2103262a",
-   "bytes": 430034,
-   "build": "2026-12-15T14:37Z#0b8a9f04#live-count-in-play-now-mirror-900-centre-900-commentators-3600-scorers-7200-one-writer-not-carried-named",
-   "recorded_at_utc": "2026-12-15T14:35:31Z"
-  },
-  {
-   "sha256": "1910126387e0e27ac86e841b2b9082e22f0eca097c4c061d12a6ce720ac3ffba",
-   "bytes": 430034,
-   "build": "2026-12-15T14:35Z#11d17630#live-count-in-play-now-mirror-300-centre-900-commentators-3600-scorers-7200-one-writer-not-carried-named",
-   "recorded_at_utc": "2026-12-15T14:33:30Z"
-  },
-  {
-   "sha256": "a81a489e5fb28875ef605577efd016d6ebdbd55b777209717196135d98920987",
-   "bytes": 420672,
-   "build": "2026-12-15T00:01Z#af286195#46536c9#the-finished-word-belongs-to-the-document",
-   "recorded_at_utc": "2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "cbc2e191a37195464938713d9f75177aad5216466388d52a42ff8f238e5165bc",
-   "bytes": 420665,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-15T00:01Z#e8c03699#46536c9#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "d319bf1cd6198e63df89db877910f532249bac3c65a2de7f7331a0faf8a8190d",
-   "bytes": 343610,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T12:16Z#b08bd65a#41839cf31#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "c3271c9be3d5b3a9e7584f87594c8ae78be0be884efd088c18355f848eae17a3",
-   "bytes": 342894,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T11:53Z#eb320a68#f10b88b619#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "ae3f9873d594c9e1b062cc3dc2350ae9b729d908545354fe07ff0a64ae7f73ab",
-   "bytes": 342459,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T11:13Z#54a01aed#16f87c7f75#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "40716464aa5a934ba0e426713c207a5cf4be62f3bb295e2ff13d946b977f0e33",
-   "bytes": 340937,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T10:56Z#4a0e6434#e00977047a#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "90d8eac0c70a52ac0601c23b8b5923e01280e2e4b7c39f928995b5f08852d0d4",
-   "bytes": 340457,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T10:33Z#b1d1d4e6#a0f31583e#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "fb090b8bd4c91d0dbcb938ddc67d84fa6560c1a865d17144100101a3e8cafbc5",
-   "bytes": 338833,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T10:25Z#71b0cfaf#8196ab222#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "93646f76d9a039926d363ccdfeb3c1cf46a3a53fd5caee8e93cd07b5ad78cb65",
-   "bytes": 333020,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T00:17Z#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "15c7a8d4255f019b7776a3c15020fb80785163d5d76f408617cc5a5676f7fa92",
-   "bytes": 327499,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-14T00:17Z#the-finished-word-belongs-to-the-document",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "d4e024d8f7875edf3c075a79ba7a522e5dbe61ad405c4d3cf962b1820e7338d9",
-   "bytes": 327487,
-   "recorded_at_utc": "2026-12-14T00:17:44Z",
-   "build": "2026-12-13T23:50Z#two-conditions-and-no-unknown",
-   "why": "replaced by the payload committed at 2026-12-14T00:17:44Z"
-  },
-  {
-   "sha256": "1e8db863d6fdf217226aff162a989ab29563296c1747215a9604ddc82d4792f2",
-   "bytes": 326774,
-   "recorded_at_utc": "2026-12-13T23:50:05Z",
-   "build": "2026-12-13T23:50Z#two-conditions-and-no-unknown",
-   "why": "replaced by the payload committed at 2026-12-13T23:50:05Z"
-  },
-  {
-   "sha256": "9409fb6cb9f42eec564ed4a45973e0326d8c08f4530e4e1e00b31d716ef0eea5",
-   "bytes": 326778,
-   "recorded_at_utc": "2026-12-13T23:50:05Z",
-   "build": "2026-12-13T22:48Z#the-pace-counts-the-rows-it-reads",
-   "why": "replaced by the payload committed at 2026-12-13T23:50:05Z"
-  },
-  {
-   "sha256": "c144423a070bae6667cca58c48895df96564507f3c882748c82c078a9b788dda",
-   "bytes": 321338,
-   "recorded_at_utc": "2026-12-13T20:48:33Z",
-   "build": "2026-12-13T22:19Z#score-is-current-for-325",
-   "why": "replaced by the payload committed at 2026-12-13T20:48:33Z"
-  },
-  {
-   "sha256": "2df15bf67a8384ba57b62d46bf79894fecc28e313a05c2a268170b30a273428d",
-   "bytes": 318271,
-   "recorded_at_utc": "2026-12-13T18:49:33Z",
-   "build": "2026-12-13T20:49Z#files-503-on-failed-audit",
-   "why": "replaced by the deploy at 2026-12-13T22:19Z - score-is-current-for-325"
-  },
-  {
-   "sha256": "3b1f6634100e37596b7eb3f4554e3f3e0a000d004a830bb5f6ceeb46e20c7c4a",
-   "bytes": 317861,
-   "recorded_at_utc": "2026-12-13T18:41:40Z",
-   "build": "2026-12-13T20:41Z#rotation-and-lane-blocked",
-   "why": "replaced by the deploy at 2026-12-13T20:49Z - files-503-on-failed-audit"
-  },
-  {
-   "sha256": "46316ac292f60ec9b57a6103af3c48d42816173149b7f84695e8e9ef7cb2fbcd",
-   "bytes": 317850,
-   "build": "2026-12-13T19:28Z#waaz-is-served",
-   "recorded_at_utc": "2026-12-13T18:41:00Z",
-   "why": "replaced by the deploy at 2026-12-13T20:41Z - rotation-and-lane-blocked"
-  },
-  {
-   "sha256": "ad25c19f163e53cf4a7fc2a5ea5f90764da3cbc2265455133b533c7667d71399",
-   "bytes": 316181,
-   "recorded_at_utc": "2026-12-13T17:29:00Z",
-   "build": "2026-12-13T19:28Z#waaz-is-served",
-   "why": "replaced by the payload committed at 2026-12-13T17:29:00Z"
-  },
-  {
-   "sha256": "6fa03dd3d6eef2f657c219fa7fae5eba7da465ecb91b37e1e4fc6e45e03cd14b",
-   "bytes": 315489,
-   "recorded_at_utc": "2026-12-13T17:29:00Z",
-   "build": "2026-12-13T19:28Z#waaz-is-served",
-   "why": "replaced by the payload committed at 2026-12-13T17:29:00Z"
-  },
-  {
-   "sha256": "48dddc673a1af31e1358e9085cf79ebc1d8a2228942eb2801c338e002879ec00",
-   "bytes": 315470,
-   "build": "2026-12-13T18:15Z#debug-says-what-the-centre-says",
-   "recorded_at_utc": "2026-12-13T17:28:00Z",
-   "why": "replaced by the deploy at 2026-12-13T17:28Z - waaz-is-served"
-  },
-  {
-   "sha256": "b4107ad995f61ae78da280603e89679006ca0b7e739079954f01d93f39d013be",
-   "bytes": 314387,
-   "build": "2026-12-13T17:47Z#digest-read-stamp",
-   "recorded_at_utc": "2026-12-13T16:15:41Z",
-   "why": "replaced by the deploy at 2026-12-13T16:15:41Z - debug-says-what-the-centre-says"
-  },
-  {
-   "sha256": "80e172b8f85525c6d37bc0b48d61d6842ab3f60bd36c9c5e9397aa8079c9cedb",
-   "bytes": 313097,
-   "recorded_at_utc": "2026-12-13T15:56:20Z",
-   "build": "2026-12-13T17:34Z#no-read-is-not-a-dead-feed",
-   "why": "replaced by the payload committed at 2026-12-13T15:56:20Z - the live worker moved on to digest-read-stamp while the committed copy still described 17:34Z"
-  },
-  {
-   "sha256": "31bfd164a25866db23058caed1bc6966c51f50e1f6820c43bb810a7a66a35e9c",
-   "bytes": 309370,
-   "recorded_at_utc": "2026-12-13T15:35:20Z",
-   "build": "2026-12-13T14:24Z#read-at-audit-sources",
-   "why": "replaced by the payload committed at 2026-12-13T15:35:20Z"
-  },
-  {
-   "sha256": "4c0e30bbf17b0f97d3546bd86240d4b6544a213c20c59f6ab8cdf1be9a7aee86",
-   "bytes": 309258,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T14:14Z#read-at-audit-v3",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "621f2b4fc11d9515021347a9e2561710c5f59304d55378bd1d14f72f949560ba",
-   "bytes": 306731,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T13:55Z#lineups-both-spellings",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "b74e4af33ff5b71da629c995f4f6b5fe3c36f37c4d968a7baee4f88e8f0cda72",
-   "bytes": 305987,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T13:45Z#files-tree-from-kv",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "ed6fd471224f55027adafeaa444cbf9856ff64dc31ecb8c456e0dda35176b3e5",
-   "bytes": 303970,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T13:40Z#delayed-unknown-not-live",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "ebfd7ab3032e6085df43e121cbf779e988844ac32d01439f996fc389baa0651b",
-   "bytes": 303297,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T13:35Z#range-this-st+player-id+xw-door",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "3edde1848692530a01423846aad7c9008b487b28695b8aaf477c263dc1c870bc",
-   "bytes": 301493,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T13:30Z#range-this-st+smoke",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "a80889a4d3feab27ca910adf5a95768614499d794702248d6b1a6fb7795d1205",
-   "bytes": 297544,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T12:56Z#stale-pin+digest-last-event",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "9c90c9aec09d8e5c0bdaa287fc206627fba57b497bc140180c5a3ad3e0029023",
-   "bytes": 296267,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T12:50Z#unknown-null-in-ticks",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "6d3ee5cbd1f8ef7998622d405717b220f8d48438e24b6b02cd63f69d8e2c79a1",
-   "bytes": 295677,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T12:42Z#pass-last+unknown-null+pin-conf",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "23744feb59d404f5ca64b2c5d2c79c8e2a16dd70779bb38bab55dd221d19fb6a",
-   "bytes": 294003,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T12:30Z#pin-confidence+no-id-refused",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "9e5be730a6cd423ec1a24c5cd6d06934bf5d2f05888e7d3e476fb25a4d309d0c",
-   "bytes": 292095,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T12:14Z#kickoff-age-180",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "7e08ae006fc5273750b28dbe2fd203ea2b9492842e7aac7df49ae00de69e2ba5",
-   "bytes": 287978,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T11:59Z#stale-not-finished+detail-rotation",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "936a578f1f7a605bf1c4001029938315268f5ea8b26c70906abd7254aeba49eb",
-   "bytes": 288603,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T11:59Z#stale-not-finished+detail-rotation",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "b9e8630b3b78245e6532e97c71a4907c163e8fbcc4fb7e7d41b0bc541ea03131",
-   "bytes": 284727,
-   "recorded_at_utc": "2026-12-13T11:42:03Z",
-   "build": "2026-12-13T11:37Z#ml-base-after-__b+cards-merge",
-   "why": "replaced by the payload committed at 2026-12-13T11:42:03Z"
-  },
-  {
-   "sha256": "3e316338ecc26576b120cc0c03d5f32a81142a63d1da5bc3e6c78c757f44a375",
-   "bytes": 278337,
-   "taken_at_utc": "2026-12-13T09:05:00Z",
-   "recorded_at_utc": "2026-12-13T11:05:02Z",
-   "build": "2026-12-13T10:05Z#challenge-live-window+score-is-current"
-  },
-  {
-   "sha256": "99034aab5ccda8e236a6c4febad9ddb33414e6c72dde9d44b80cb777c50c0acd",
-   "bytes": 273753,
-   "recorded_at_utc": "2026-12-13T01:58:30Z",
-   "why": "replaced by the deploy at 2026-12-13T02:02Z (this.st.fxLog so the fx union stops throwing ReferenceError; lane_ages ceilings)"
-  },
-  {
-   "sha256": "1b33f9cbdef1e0ebf4d3d932370ac7cc94ba55cb3ea406b094e275934bae8fed",
-   "bytes": 271974,
-   "recorded_at_utc": "2026-12-13T01:57:30Z",
-   "why": "replaced by the deploy at 2026-12-13T01:58Z (lane_ages on /debug: hours since each published file's own stamp)"
-  },
-  {
-   "sha256": "e89f4b4b1d2704f583cdf0a7ff5600087326215adc1318630a203e9e12be0a13",
-   "bytes": 270116,
-   "recorded_at_utc": "2026-12-13T01:51:30Z",
-   "why": "replaced by the deploy at 2026-12-13T01:57Z (status computed at read; the fix counters split by cause)"
-  },
-  {
-   "sha256": "9d865703636c7bf86cc6dc0a9e56be4b0cdc24e3197c6fde0dcada2ef44dd1af",
-   "bytes": 267771,
-   "recorded_at_utc": "2026-12-13T01:47:30Z",
-   "why": "replaced by the deploy at 2026-12-13T01:51Z (stale live statuses written down; waaz.json off the served list)"
-  },
-  {
-   "sha256": "f72bbe100b44fa60483ddf039e858fc2533ee248d9792e3de31c39cefe94febd",
-   "bytes": 264789,
-   "recorded_at_utc": "2026-12-13T00:53:00Z",
-   "why": "replaced by the deploy at 2026-12-13T01:47Z (fx union with match_live + no_live_matches/live_rows on match_live.json)"
-  },
-  {
-   "sha256": "8c489c2c19f5544eb4cc849b8e4985c940da7329b13b3c0b8c932580dfcd8c5c",
-   "bytes": 231890,
-   "recorded_at_utc": "2026-12-12T04:08:52Z",
-   "why": "replaced by the deploy at 2026-12-12T07:13:28Z of the ys-pause-ladder payload. worker.js 204,707 -> 205,926 bytes (+1,219); the other five modules byte-identical. The flat 6 h pause on one 403 became a 5 min -> 15 -> 60 -> 6 h ladder, capped at 5 minutes while a tracked fixture is live; the refusal's first 120 characters and cf-ray are logged; ys_urls.block appears in /debug."
-  },
-  {
-   "sha256": "26862d21573636baff59b6a8109baa45e39211b44bac1fdd16298a2680e51a1b",
-   "bytes": 477957,
-   "build": "2026-12-15T21:12Z#ba86f9a6#runs-since-write-and-stuck-sweep",
-   "deployed_at_utc": "2026-12-15T21:12:33Z",
-   "version_id": "4f2277f2-0138-4571-b3a3-01a1687f6eec",
-   "recorded_at_utc": "2026-12-15T21:12:33Z"
-  },
-  {
-   "sha256": "aae95a63980f60a9fc2f5fa997606cd3fd24395beca43149c713991e89f5ed76",
-   "bytes": 489689,
-   "build": "2026-12-16T10:46Z#38025d68#seven-log-and-freshness-patches",
-   "deployed_at_utc": "2026-12-16T10:48:28Z",
-   "recorded_at_utc": "2026-12-16T10:48:28Z"
-  },
-  {
-   "sha256": "9b9f36d0de2de35e12f353b5dd449ea1d666f7a834912c97058528f5f706333a",
-   "bytes": 489795,
-   "build": "2026-12-16T11:05Z#3a576088#gh-token-in-the-fetch-and-scheduled-handlers",
-   "deployed_at_utc": "2026-12-16T11:04:35Z",
-   "recorded_at_utc": "2026-12-16T11:04:35Z"
-  },
-  {
-   "sha256": "8be623f6510a8466fc32c719c2646f12eb61b736e0a14af4523d15195bb89beb",
-   "bytes": 490249,
-   "build": "2026-12-16T11:30Z#d0438bb7#map-log-is-shaped-when-it-is-written",
-   "deployed_at_utc": "2026-12-16T11:27:00Z",
-   "recorded_at_utc": "2026-12-16T11:27:00Z"
-  },
-  {
-   "sha256": "6766ebc3ea3c5d0674edfe722bb318790e729d88f81d6869f7ac22b52131afa4",
-   "bytes": 490249,
-   "build": "2026-12-16T11:30Z#2f30e7ec#map-log-is-shaped-when-it-is-written",
-   "deployed_at_utc": "2026-12-16T11:27:00Z",
-   "recorded_at_utc": "2026-12-16T11:27:00Z"
-  },
-  {
-   "sha256": "c73eda33957f97a0400c6ae53c9f72cfcec5cf483ff81f06d7de038dc26366f8",
-   "bytes": 521824,
-   "build": "2026-12-18T13:07Z#5bb2063e#6150f37a10#a-short-file-index-is-a-stated-shortage",
-   "recorded_at_utc": "2026-12-19T04:29:15Z",
-   "why": "replaced by the payload committed at 2026-12-19T04:29:15Z"
-  }
- ],
- "deployment_source": "api",
- "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-19T04:29Z#8dc76248#27873fe#retire-says-its-own-word#fav-why-says-why#compact#goal-attr-v3-fuzzy#ys-safari-ua",
- "deployed_at_utc": "2026-12-19T04:31:29Z",
- "etag": "559caca3421b8b1b0fdd3034a1c6f6ef1929f0ec9eb2fe3c72fcb0050be2b7d8",
- "version_id": "90d044fe-6e77-4c70-bd08-dbd9121db35c",
- "version": 457,
- "live_ticks_build": "v109",
- "deployment_id": "61fddb82-3156-494c-bf91-e95b461d69ba",
- "build_tag_rule": "the tag is <UTC>#<code sha8>#<commit>#<change name>, and code sha8 is the first eight hex digits of sha256 over every module body in the payload, in shipping order, with the BUILD and BUILD_CODE lines normalised out and CRLF folded to LF. It is the code alone: the BUILD line and the metadata part are not in it, so re-stamping the same code keeps the number and a changed byte of code moves it. scripts/worker_code_sha.py is the one definition; both stampers call it.",
- "code_sha_rule": "modules only, see BUILD_TAG_RULE"
+  ],
+  "superseded": [
+    {
+      "sha256": "0b07e3ad06e30f23eff6a5ad8b3444cf4f80bbfa1f635663e65649a60afde1c5",
+      "bytes": 545113,
+      "recorded_at_utc": "2026-12-19T05:34:00Z",
+      "build": "2026-12-19T05:32Z#fd82fb9f#09d700f#read-every-alarm#favlive-2s#debug-build-tag",
+      "why": "replaced by the payload committed at 3cf61fb (reads stamped where the row is read + gap/active/detail gaps on /debug; the 2 s feed gate kept, the 3000 revert dropped)"
+    },
+    {
+      "sha256": "3980de18a75a3c82929b939a6e2dd2d5267994b39043dc3cf36df889c6a22c0e",
+      "bytes": 520154,
+      "recorded_at_utc": "2026-12-16T17:02:32Z",
+      "build": "2026-12-18T12:40Z#6c091661#08e449e0e1#a-short-file-index-is-a-stated-shortage",
+      "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+    },
+    {
+      "sha256": "757bce339fe1f438a33869c354040d3ceb2f9e6345e2e2927958ce9e901f835d",
+      "bytes": 519664,
+      "recorded_at_utc": "2026-12-16T17:02:32Z",
+      "build": "2026-12-18T12:37Z#fbaedcca#4f048e7a59#a-short-file-index-is-a-stated-shortage",
+      "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+    },
+    {
+      "sha256": "e2e57512e9931b11690ac7a2a51c08a57b9a349caed1f26be907d98173d55e5f",
+      "bytes": 519207,
+      "recorded_at_utc": "2026-12-16T17:02:32Z",
+      "build": "2026-12-18T12:35Z#96155b70#41253173c5#a-short-file-index-is-a-stated-shortage",
+      "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+    },
+    {
+      "sha256": "647dc2f4c64e0c9b79acc647518ce078a8fe74e18b2c1c3b14aa1a50b26d1d59",
+      "bytes": 518714,
+      "recorded_at_utc": "2026-12-16T17:02:32Z",
+      "build": "2026-12-18T08:19Z#4a8bd310#532420c36#a-short-file-index-is-a-stated-shortage",
+      "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+    },
+    {
+      "sha256": "0ebaf9d47f1cc32e37ad2be1b0b51d3647214ae599bad9df5204259b8b5c5c9e",
+      "bytes": 518072,
+      "recorded_at_utc": "2026-12-16T17:02:32Z",
+      "build": "2026-12-17T18:13Z#3639a20d#aa269e7be#a-short-file-index-is-a-stated-shortage",
+      "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+    },
+    {
+      "sha256": "63bc316cf427f83b81386a858850497a631a6b83bb1c7b7839d05651bdd970ca",
+      "bytes": 515940,
+      "recorded_at_utc": "2026-12-16T17:02:32Z",
+      "build": "2026-12-17T16:13Z#3bbac30b#5f384b117#a-short-file-index-is-a-stated-shortage",
+      "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+    },
+    {
+      "sha256": "e1681702adda2fa19fda367c4a47f87a5280b32801f5364402cdfb621f2c71f2",
+      "bytes": 511969,
+      "recorded_at_utc": "2026-12-16T17:02:32Z",
+      "build": "2026-12-17T08:47Z#248287d4#8ac9a35dc#a-short-file-index-is-a-stated-shortage",
+      "why": "replaced by the payload committed at 2026-12-16T17:02:32Z"
+    }
+  ],
+  "deployment_source": "api",
+  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
+  "build": "2026-12-19T05:45Z#3bfe4ca0#5f1dc12#reads-stamped-where-the-row-is-read#gaps-on-the-route",
+  "deployed_at_utc": "2026-12-19T05:47:56Z",
+  "etag": null,
+  "version_id": "e86dbdcd-9458-469e-a536-fa49750be807",
+  "version": 459,
+  "live_ticks_build": "v109",
+  "deployment_id": "5b49038a-bbc0-4311-9f30-6c1e674c3e78",
+  "build_tag_rule": "the tag is <UTC>#<code sha8>#<commit>#<change name>, and code sha8 is the first eight hex digits of sha256 over every module body in the payload, in shipping order, with the BUILD and BUILD_CODE lines normalised out and CRLF folded to LF. It is the code alone: the BUILD line and the metadata part are not in it, so re-stamping the same code keeps the number and a changed byte of code moves it. scripts/worker_code_sha.py is the one definition; both stampers call it.",
+  "code_sha_rule": "modules only, see BUILD_TAG_RULE"
 }

@@ -3666,6 +3666,30 @@ def _tables_of_record(rec):
     return out
 
 
+def _keep_the_longer_held_value(row, prior, was):
+    """The held copy may not shrink just because the row it was taken from did.
+
+    2026-12-19 (parent 03:26): `competition_standings.json` was refused on every run for 150 minutes over ten leaves
+    under one entry - الدوري الليبي / المجموعة ب / التحدي / form_held/value/#4. The held copy carried five results and
+    the row it was rebuilt from carried four, so the record of the longer window was replaced by the shorter one and
+    `declared_drops` saw a loss. The published file kept its old stamp while the standings screen sat two and a half
+    hours old.
+
+    The rule the parent set: a row whose source prints a shorter list keeps the longer published value and says so;
+    a row the source does not print at all is an absence and still stops the file. `form_shortened_from_source`
+    carries both lists and both lengths, so the hold is a fact a reader can check, not a silent repair.
+    """
+    held_before = prior.get('value') if isinstance(prior.get('value'), list) else None
+    keep = list(held_before) if held_before and len(held_before) > len(was or []) else list(was or [])
+    if held_before and len(held_before) > len(was or []):
+        row['form_shortened_from_source'] = {
+            'published': list(held_before), 'from_source': list(was or []),
+            'lengths': [len(held_before), len(was or [])], 'at': row.get('read_at'),
+            'note': ('the source printed a shorter list than the one already published; the longer value is kept and '
+                     'this field says both, so the difference is a recorded fact and not a missing leaf')}
+    return keep
+
+
 def hold_shorter_forms(doc, on_disk):
     """Keep the longer published `form` when a read comes back shorter, and say that it was held.
 
@@ -3719,7 +3743,7 @@ def hold_shorter_forms(doc, on_disk):
                         else:
                             row.pop('form_source', None)
                         row['form_held'] = {
-                            'value': list(was), 'reads': 0, 'as_of': as_of,
+                            'value': _keep_the_longer_held_value(row, prior, was), 'reads': 0, 'as_of': as_of,
                             'since': prior.get('since') or row.get('read_at'), 'at': row.get('read_at'),
                             'reason': 'source_form_absent',
                         }
@@ -3745,7 +3769,7 @@ def hold_shorter_forms(doc, on_disk):
                     else:
                         row.pop('form_source', None)
                     row['form_held'] = {
-                        'value': list(was), 'reads': reads, 'as_of': as_of,
+                        'value': _keep_the_longer_held_value(row, prior, was), 'reads': reads, 'as_of': as_of,
                         'since': prior.get('since') or row.get('read_at') or before.get('read_at'),
                         'at': row.get('read_at'),
                         'note': ('this read came back shorter than the published form; the published value is kept '

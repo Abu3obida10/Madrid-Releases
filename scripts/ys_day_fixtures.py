@@ -420,6 +420,19 @@ def zone_shift(fetched, feed):
     if coverage < ZONE_SHIFT_COVERAGE:
         doc['why'] = ('the rows agree on no single offset: the largest group is %d of %d (%.1f%%), under the %.0f%% '
                       'a shift needs' % (agreeing, compared, 100.0 * coverage, 100.0 * ZONE_SHIFT_COVERAGE))
+        if mode == 0:
+            # 2026-12-19 (parent 00:02, option A): a majority of zero is not a zone trap. Most of the listing's clocks
+            # already match match_channels, so there is no offset to apply and nothing to correct: the rows that
+            # disagree are individual rows, not a page read in the wrong zone. Refusing the layer over them held the
+            # whole channels lane - runs 603 and 605 failed on this step and match_channels.json sat at 00:57:19Z -
+            # and a small minority may not hold a whole published file. The disagreement is named on each row
+            # (`pair_in_channels_zone_shift_gap`, with both clocks) and the layer publishes. A non-zero majority with
+            # this coverage still refuses, because there the whole page would be moved on an unproven offset.
+            doc['shift'] = 0
+            doc['minority_rows'] = compared - agreeing
+            doc['why'] = ('the majority needs no correction: %d of %d rows (%.1f%%) already agree with match_channels, '
+                          'so no offset is applied and the %d row(s) that disagree are named individually instead of '
+                          'holding the layer' % (agreeing, compared, 100.0 * coverage, compared - agreeing))
         return doc
     doc['shift'] = mode
     return doc
@@ -618,10 +631,18 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                     else:
                         # the layer was shifted by the offset its rows agree on, and this row still disagrees: it is
                         # published nowhere rather than with a clock the rest of the layer contradicts.
+                        # 2026-12-19 (parent 00:02): a row that disagrees with match_channels keeps the time
+                        # match_channels publishes and is named with both clocks, so "disputed" is a fact with two
+                        # numbers on it rather than a row that vanished from the layer.
                         skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                         'match_id': r['match_id'], 'code': 'pair_in_channels_zone_shift_gap',
-                                        'reason': 'the clock is still %.0f hours from match_channels after the zone '
-                                                  'shift' % gap})
+                                        'kickoff_disputed': True,
+                                        'kickoff_listing_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                        'kickoff_channels_utc': pairs[pair],
+                                        'disputed_hours': gap,
+                                        'reason': 'the clock is %.0f hours from match_channels; the row keeps the '
+                                                  'time match_channels publishes and both clocks are named here'
+                                                  % gap})
                 else:
                     skipped.append(pair_in_channels(r, key, ko, pairs.get(pair)))
                 continue

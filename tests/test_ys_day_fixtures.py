@@ -508,6 +508,42 @@ class TheLayerIsShiftedByTheOffsetItsOwnRowsAgreeOn(unittest.TestCase):
         got = Y.zone_shift([(DAY, self.page(self.rows(6)), "x")], self.feed(6, kickoff="2026-12-08T20:00:00Z"))
         self.assertEqual((got["mode_hours"], got["coverage"], got["shift"]), (0, 1.0, 0))
 
+    def test_a_majority_that_needs_no_correction_does_not_refuse_the_layer(self):
+        """2026-12-19 (parent 00:02, option A): a majority of zero is not a zone trap.
+
+        Measured on the live listing: rows_compared 632, mode_hours 0, rows_agreeing 566, coverage 0.896. There was no
+        offset to apply, so the 66 rows that disagreed were individual rows, not a page read in the wrong zone - and
+        refusing the layer over them held the whole channels lane (runs 603 and 605 failed on this step, and
+        match_channels.json sat at 00:57:19Z). The two cases are kept apart here: this one publishes and names the
+        row, and `test_rows_that_do_not_agree_are_refused_rather_than_averaged` still refuses a non-zero majority
+        under the same coverage.
+        """
+        feed = self.feed(6, kickoff="2026-12-08T20:00:00Z")
+        feed["matches"] += self.feed(1, kickoff="2026-12-08T17:00:00Z", first=2000)["matches"]
+        page = self.page(self.rows(6) + self.rows(1, first=2000))
+        got = Y.zone_shift([(DAY, page, "x")], feed)
+        self.assertEqual(got["rows_compared"], 7)
+        self.assertEqual(got["mode_hours"], 0)
+        self.assertEqual(got["coverage"], 0.857)
+        self.assertEqual(got["shift"], 0, "no offset is applied when the majority already agrees")
+        self.assertEqual(got["minority_rows"], 1)
+        self.assertIn("the majority needs no correction", got["why"])
+
+    def test_the_disagreeing_row_is_named_with_both_clocks(self):
+        teams = dict(TEAMS)
+        teams["2000"] = {"country": "إسبانيا", "club": "فالنسيا"}
+        teams["2500"] = {"country": "إنجلترا", "club": "إيفرتون"}
+        feed = self.feed(6, kickoff="2026-12-08T20:00:00Z")
+        feed["matches"] += self.feed(1, kickoff="2026-12-08T17:00:00Z", first=2000)["matches"]
+        page = self.page(self.rows(6) + self.rows(1, first=2000))
+        _, skipped, problems, _ = Y.build([(DAY, page, "x", "America/Los_Angeles")], feed, teams, COMPS, shift=0)
+        self.assertEqual(problems, [], "a minority may not hold the layer")
+        named = [s for s in skipped if s.get("kickoff_disputed")]
+        self.assertEqual(len(named), 1)
+        self.assertEqual(named[0]["kickoff_listing_utc"], "2026-12-08T20:00:00Z")
+        self.assertEqual(named[0]["kickoff_channels_utc"], "2026-12-08T17:00:00Z")
+        self.assertEqual(named[0]["disputed_hours"], 3)
+
     def test_rows_that_do_not_agree_are_refused_rather_than_averaged(self):
         # four rows three hours out, two on the published time: no single offset is true of this layer.
         feed = self.feed(4)

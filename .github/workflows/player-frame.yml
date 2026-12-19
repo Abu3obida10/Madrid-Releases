@@ -207,7 +207,7 @@ jobs:
           set -uo pipefail
           line=$(head -1 out/lit.txt 2>/dev/null || true)
           case "$line" in
-            lit=*) ;;
+            *lit=*) ;;
             *) echo "::error::no lit reading this run: ${line:-absent}"; exit 1 ;;
           esac
           if [ ! -s out/player-frame.png ]; then

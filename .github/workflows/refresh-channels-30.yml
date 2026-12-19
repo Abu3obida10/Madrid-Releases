@@ -88,7 +88,7 @@ jobs:
         # from the day the two ids landed. The gate for that file is the "Channel id gate" step below, which runs on
         # the file this run produces, and `push.sh` runs the same module again against the built tree before pushing.
         # Moving it is not dropping it: it runs twice, both times on the output.
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels tests.test_a_failed_read_is_not_a_pending_announcement
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels tests.test_a_failed_read_is_not_a_pending_announcement tests.test_a_platform_token_is_not_a_missing_channel tests.test_the_served_copy_says_how_old_it_is
       - name: Channels
         # Owner 2026-12-15 (parent 15:31): run 49545936931 sat inside this step from 13:01:10Z until it was
         # cancelled, so the lane read nothing new while its own slot passed. A step with no ceiling does not fail,
@@ -498,7 +498,7 @@ jobs:
             else
               git commit -qm "channels: 30-minute channels/commentators refresh"
             fi
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels tests.test_a_failed_read_is_not_a_pending_announcement' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels tests.test_a_failed_read_is_not_a_pending_announcement tests.test_a_platform_token_is_not_a_missing_channel tests.test_the_served_copy_says_how_old_it_is' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files match_channels.json state.json
               exit 0
             fi

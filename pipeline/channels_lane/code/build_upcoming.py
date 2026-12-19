@@ -250,6 +250,43 @@ def _buckets(rows):
                               +out['with_nothing'])==out['next_48h_total']
     return out
 
+def served_source_staleness(served_stamp, centre_stamp):
+    """Is the served copy older than the centre this build measured? Then the comparison is against a frozen file.
+
+    2026-12-19 (parent 09:36 EET): `match-channels-file` run #488 reported success while `match_channels.json` stayed
+    at `2026-12-19T06:11:45Z` for 79 minutes, and every name number was computed against that frozen copy without
+    saying so. A number that describes an older file must carry the fact next to it: `stale_source` is true when the
+    served stamp predates the centre's own `generated_utc`, false when the served copy has caught up, and null when
+    the served file carries no stamp at all - unknown is not fresh.
+    """
+    served = str(served_stamp or '').strip()
+    centre = str(centre_stamp or '').strip()
+    if not served:
+        return {'served_generated_utc': None, 'stale_source': None,
+                'served_stale_why': 'the served file carries no generated_utc, so its age is unknown'}
+    try:
+        stale = (pk(served) < pk(centre)) if centre else True
+        why = None
+    except Exception as exc:
+        stale = True
+        why = 'stamp could not be parsed (%s), so it is not treated as fresh' % type(exc).__name__
+    return {'served_generated_utc': served, 'stale_source': stale, 'served_stale_why': why}
+
+
+# 2026-12-19 (parent 09:42 EET): «بث أرضي» · «TNT» · «الارضية» in a channel name is a TERRESTRIAL channel. It has no
+# satellite frequency because it is not on a satellite, not because a frequency is missing. Counted apart from a
+# named channel that should have a line and has none - the first is information, the second is a gap.
+TERRESTRIAL_MARKERS = ('بث أرضي', 'بث ارضي', 'tnt', 'الارضيه', 'الأرضية', 'الارضية', 'terrestrial')
+
+
+def is_terrestrial_name(name):
+    """True when the channel's own name says it broadcasts on the ground, not from a satellite."""
+    raw = str(name or '').strip().lower()
+    if not raw:
+        return False
+    return any(m.lower() in raw for m in TERRESTRIAL_MARKERS)
+
+
 def channel_name_disagreement(centre_rows, served_rows):
     """The one fact the centre and match_channels.json both hold, counted in the two ways it can disagree.
 
@@ -436,6 +473,10 @@ def main():
         return None
     def kind_of(name,c):
         if name in PLATFORMS: return 'platform_not_satellite'
+        # 2026-12-19 (parent 09:42 EET): the registry decides when it has a row; when it does not, the name does.
+        # «المغربية (بث أرضي)» · «Arryadia TNT» · «المغربية {5} بث أرضي» · «تمازيغت (بث أرضي)» are terrestrial, and
+        # counting them as a channel whose frequency is missing was a mis-classification, not a gap.
+        if c is None and is_terrestrial_name(name): return 'terrestrial'
         if c is None: return 'foreign_no_satellite'
         if c.get('app_only'): return 'app_only'
         if c.get('kind')=='terrestrial': return 'terrestrial'
@@ -653,6 +694,10 @@ def main():
                              'access':('app' if kd in ('app_only','platform_not_satellite') else ('terrestrial' if kd=='terrestrial' else ('not_in_region' if kd=='foreign_no_satellite' else ('unknown' if kd=='no_tuning_line' else 'satellite')))),
                              'satellites':satlines(c) if c and kd!='platform_not_satellite' else [],
                              'source':{'url':(m.get('commentator_provenance') or {}).get('source_url'),'read_at_utc':m.get('channel_read_at_utc')}})
+        # 2026-12-19 (parent 09:42 EET): the row carries the classification, so the screen can write «بث أرضي» where a
+        # satellite frequency would go, without re-deriving it from the name.
+        for _ch in channels:
+            _ch['terrestrial'] = (_ch.get('delivery') == 'terrestrial')
         # a fixture with no Arabic channel at all: the listing says who carries it, and that is a fact worth
         # showing - «مفيش قناة عربية · ناقلين أجانب: …». The carriers are named, never dressed as channels of ours:
         # no satellite and no frequency is written for them, because none of them is on an Arabic beam.
@@ -964,6 +1009,15 @@ def main():
     # name lists beside the counts.
     _ambiguous=set(ch['channel'] for r in rows for ch in r['channels'] if name_status(ch['channel'],ch.get('channel_id'))=='ambiguous_name')
     _notreg=set(ch['channel'] for r in rows for ch in r['channels'] if name_status(ch['channel'],ch.get('channel_id'))=='not_in_registry')
+    # 2026-12-19 (parent 09:42 EET): two absences that look alike and are not. A terrestrial channel has no satellite
+    # frequency because it is not on a satellite (information); a channel whose registry row carries no tuning line
+    # is a real gap (defect). Never one box: the first must not be read as the second.
+    _terr_nofreq=sum(1 for r in rows for ch in r['channels']
+                     if ch.get('delivery')=='terrestrial'
+                     and not any(s2.get('frequency_mhz') for s2 in (ch.get('satellites') or [])))
+    _named_nofreq=sum(1 for r in rows for ch in r['channels']
+                      if ch.get('delivery')=='no_tuning_line'
+                      and not any(s2.get('frequency_mhz') for s2 in (ch.get('satellites') or [])))
     unresolved=set(ch['channel'] for r in rows for ch in r['channels'] if not ch.get('channel_id') and ch['channel'] not in PLATFORMS and name_status(ch['channel'],ch.get('channel_id'))!='ambiguous_name')
     variants_left=set(n for n in unresolved if n in VARIANTS)
     # lane freshness counter: the published stamp must move with a read
@@ -1345,11 +1399,20 @@ def main():
     # 2026-12-18 (owner 17:35 Cairo, parent): the guard on the one fact the centre and the served file both hold.
     # A file that cannot be read is `null`, never 0: zero is the healthy value and must not also mean "not measured".
     try:
-        _mch_rows = json.load(open('/tmp/feed/match_channels.json', encoding='utf-8')).get('matches') or []
+        _mch_doc = json.load(open('/tmp/feed/match_channels.json', encoding='utf-8'))
+        _mch_rows = _mch_doc.get('matches') or []
         _chd = channel_name_disagreement(mc['matches'], _mch_rows)
+        _stale = served_source_staleness(_mch_doc.get('generated_utc'), mc.get('generated_utc'))
+        _chd.update(_stale)
+        try:
+            _chd['served_age_minutes'] = (round((t - pk(_stale['served_generated_utc'])).total_seconds() / 60.0, 1)
+                                          if _stale.get('served_generated_utc') else None)
+        except Exception:
+            _chd['served_age_minutes'] = None
     except Exception as _e:
         _chd = {'missing_in_served': None, 'missing_keys': [], 'differs_when_both_name_one': None,
                 'differs_keys': [], 'only_in_served': None, 'both_agree': None, 'compared': 0,
+                'served_generated_utc': None, 'stale_source': None, 'served_age_minutes': None,
                 'error': '%s: %s' % (type(_e).__name__, _e),
                 'rule': 'not measured: /tmp/feed/match_channels.json could not be read'}
     counts={'stamp_moves_but_read_does_not':lane.get('stamp_moves_but_read_does_not'),
@@ -1415,6 +1478,12 @@ def main():
             'channel_name_only_in_served':_chd.get('only_in_served'),
             # 2026-12-19 (parent 08:39 EET): an app token is a closed answer, not a missing channel. Counted here
             # so the exclusion is visible instead of silent, and `missing_in_served` measures missing channels only.
+            # 2026-12-19 (parent 09:36 EET): every number above describes the served copy named here. When that copy
+            # predates the centre this build measured, `stale_source` is true and the numbers are not today's state.
+            'channel_name_served_generated_utc':_chd.get('served_generated_utc'),
+            'channel_name_served_age_minutes':_chd.get('served_age_minutes'),
+            'channel_name_stale_source':_chd.get('stale_source'),
+            'channel_name_served_stale_why':_chd.get('served_stale_why'),
             'channel_name_platform_token':_chd.get('platform_token_not_channel'),
             'channel_name_platform_token_marker':_chd.get('platform_token_by_reason',{}).get('marker'),
             'channel_name_platform_token_named':_chd.get('platform_token_by_reason',{}).get('named'),
@@ -1430,6 +1499,12 @@ def main():
             # does not carry yet. A number that mixes them is a queue nobody can work.
             'channel_name_ambiguous':len(_ambiguous),
             'channel_name_ambiguous_names':sorted(_ambiguous),
+            # 2026-12-19 (parent 09:42 EET): the terrestrial rows are named here so the two boxes can never be read
+            # as one number. `named_terrestrial_no_sat_freq` is information; `named_no_freq` is the gap.
+            'named_terrestrial_no_sat_freq':_terr_nofreq,
+            'named_terrestrial_names':sorted(set(ch['channel'] for r in rows for ch in r['channels']
+                                                 if ch.get('delivery')=='terrestrial')),
+            'named_no_freq':_named_nofreq,
             'channel_name_not_in_registry':len(_notreg),
             'channel_name_not_in_registry_names':sorted(_notreg),
             'channels_claimed_available_without_satellite':sum(1 for r in rows for ch in r['channels'] if ch.get('access')=='satellite' and not ch.get('satellites')),

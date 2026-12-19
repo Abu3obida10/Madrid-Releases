@@ -155,7 +155,7 @@ jobs:
           )
           echo "fresh=$FRESH" >> "$GITHUB_OUTPUT"
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels tests.test_a_platform_token_is_not_a_missing_channel tests.test_the_served_copy_says_how_old_it_is
       - name: Build match_channels.json
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-11 (parent 18:07): every step below goes through lane_run_step.py, so this lane records what it
@@ -366,7 +366,7 @@ jobs:
             # up-to-date" from a later attempt - a message that sends the fix to a push that never failed. The two
             # outcomes are printed apart now, and the guard's own sentence is the one that survives.
             set +e
-            PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels' bash scripts/push.sh > /tmp/push.out 2>&1
+            PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels tests.test_a_platform_token_is_not_a_missing_channel tests.test_the_served_copy_says_how_old_it_is' bash scripts/push.sh > /tmp/push.out 2>&1
             __push_rc=$?
             set -e
             cat /tmp/push.out

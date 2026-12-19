@@ -260,6 +260,12 @@ jobs:
         run: |
           python3 scripts/withhold_a_file_a_failed_step_built.py --file match_channels.json --steps channel_merge \
             --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      # 2026-12-19 (parent 17:41 EET): the rows this lane publishes could never prove their fixture was over -
+      # `status` on a row means its source confidence ("confirmed"), not the match's state - so the content guard
+      # refused every build that dropped one. Runs 509-513 were all refused on `4 key(s) may not leave` and the file
+      # stood at 15:02:02Z for over an hour. The proof is the centre's own status, written here before the push.
+      - name: Mark the rows whose fixture the centre says is over
+        run: python3 scripts/mark_finished_matches.py --write
       - name: State, commit, push
         # 2026-12-16 (parent 22:20 EET): a custom `if` replaces the implicit success(), so this step used to
         # run after a failed step as long as the gate was fresh - which is how a file built by a failed step

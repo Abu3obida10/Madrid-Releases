@@ -609,9 +609,19 @@ jobs:
             # compared against a row whose identity is the bare `2026-12-18|13:00|...`. Measured on run 50338551235,
             # which the guard refused five times with that row in its undeclared list. The key is the guard's own
             # identity here, nothing else: a declaration the guard cannot match is the same as no declaration.
-            git commit -qm "centre: rebuilt from match_channels + the worker's live route" \
-                -m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918" \
-                -m "removed: data/quarantine.json 2026-12-18|13:00|ys:550433|ys:1787233"
+            # Owner 2026-12-19 (parent 22:32 EET): a row leaves `data/row_page_reads.json`'s `failed` list when the
+            # page it names is read successfully later, and the row's own copy in the base proves it (`state:
+            # read_ok` beside the old `error`). The build dropping it is correct; the push was refused because the
+            # commit did not say so, which is the guard's whole contract. Measured on run 3930: three such rows,
+            # `2026-12-18|19:30|ys:9823|ys:8697`, `2026-12-18|19:45|ys:9888|ys:8636`, `2026-12-18|20:00|ys:8659|ys:8657`.
+            # The declaration is computed, not written by hand: it prints nothing when no row left that way.
+            _removals=(-m "removed: data/score_backfill.json match_key=2026-12-16|17:30|ys:582749|ys:101918" \
+                       -m "removed: data/quarantine.json 2026-12-18|13:00|ys:550433|ys:1787233")
+            _declared=$(python3 scripts/declare_the_rows_that_left_read_ok.py --base origin/main | tail -n +2)
+            if [ -n "$_declared" ]; then
+              _removals+=(-m "$_declared")
+            fi
+            git commit -qm "centre: rebuilt from match_channels + the worker's live route" "${_removals[@]}"
             fi   # end of the build block: a re-commit skips every line above and goes straight to the push
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and

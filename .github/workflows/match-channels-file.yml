@@ -364,7 +364,14 @@ jobs:
           # the declaration could not name them. It is generated now, by the same tool the channels lane uses.
           REMOVED_LINES=""
           for f in match_satellite_verified.json match_channels.json; do
-            line=$(python3 scripts/declare_the_rows_this_commit_removes.py "$f" --base origin/main 2>/dev/null || true)
+            # Owner 2026-12-19 (parent 16:07 EET): this line used to end in `2>/dev/null || true`, so a generator
+            # that failed produced an empty declaration that looked like a successful one - the same shape as a
+            # step that cannot fail. A failure is named now, and the commit goes out without a declaration for
+            # that file, which the content guard will refuse and say why.
+            if ! line=$(python3 scripts/declare_the_rows_this_commit_removes.py "$f" --base origin/main); then
+              echo "::warning::the removed: line for $f could not be generated; this commit carries no declaration for it"
+              line=""
+            fi
             [ -n "$line" ] && REMOVED_LINES="${REMOVED_LINES}${line}"$'\n'
           done
           if [ -n "$REMOVED_LINES" ]; then
@@ -472,7 +479,14 @@ jobs:
           # the declaration could not name them. It is generated now, by the same tool the channels lane uses.
           REMOVED_LINES=""
           for f in match_satellite_verified.json match_channels.json; do
-            line=$(python3 scripts/declare_the_rows_this_commit_removes.py "$f" --base origin/main 2>/dev/null || true)
+            # Owner 2026-12-19 (parent 16:07 EET): this line used to end in `2>/dev/null || true`, so a generator
+            # that failed produced an empty declaration that looked like a successful one - the same shape as a
+            # step that cannot fail. A failure is named now, and the commit goes out without a declaration for
+            # that file, which the content guard will refuse and say why.
+            if ! line=$(python3 scripts/declare_the_rows_this_commit_removes.py "$f" --base origin/main); then
+              echo "::warning::the removed: line for $f could not be generated; this commit carries no declaration for it"
+              line=""
+            fi
             [ -n "$line" ] && REMOVED_LINES="${REMOVED_LINES}${line}"$'\n'
           done
           if [ -n "$REMOVED_LINES" ]; then

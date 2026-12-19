@@ -607,6 +607,51 @@ def feed_broadcasts(fm, feed_read_at=None, registry_lines=None, registry_read_at
     return (rows or None), None
 
 
+CARRY_MAX_MIN = 150
+
+
+def carry_in_play_rows(keys, published_doc, now_utc, max_min=None):
+    """(rows_to_carry, keys_that_stay_empty) for fixtures that started and are still inside the carry window.
+
+    Owner 2026-12-19 (parent 16:07 EET): a row whose fixture has kicked off and is still being played keeps its
+    place, carried from the published file with the stamp that says when it was last verified. Measured on run
+    50492877255: four rows for fixtures that kicked off at 12:30Z left this layer because their channel is still
+    pending, and the content guard refused the publish with «nothing on the row proves it is over» - the guard was
+    right. The ceiling is max_min (default CARRY_MAX_MIN = 150, the owner's kickoff + 2.5 h): past it the row leaves.
+    """
+    max_min = CARRY_MAX_MIN if max_min is None else max_min
+    published_doc = published_doc or {}
+    published = {m.get("match_key"): m for m in (published_doc.get("matches") or []) if isinstance(m, dict)}
+    published_at = published_doc.get("generated_at") or published_doc.get("generated_utc") \
+        or published_doc.get("last_read_at")
+    verified = None
+    if published_at:
+        try:
+            verified = datetime.strptime(str(published_at)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+        except ValueError:
+            verified = None
+    carried, left = [], []
+    for key in sorted(keys or ()):
+        kickoff = live_window.kickoff_from_key(key)
+        if kickoff is None or kickoff > now_utc:
+            left.append(key)
+            continue
+        age = (now_utc - kickoff).total_seconds() / 60.0
+        previous = published.get(key)
+        if age > max_min or not previous:
+            left.append(key)
+            continue
+        row = dict(previous)
+        row["carried_while_in_play"] = True
+        row["last_verified_utc"] = published_at
+        row["last_verified_age_minutes"] = (None if verified is None
+                                            else int((now_utc - verified).total_seconds() / 60.0))
+        row["carried_because"] = ("fixture kicked off %d min ago and is inside the %d min carry window, but this "
+                                  "build found no broadcast for it" % (int(age), max_min))
+        carried.append(row)
+    return carried, left
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--matches", required=True)
@@ -1185,6 +1230,28 @@ def main():
         _still_empty = _still_empty - _ahead
     if _still_empty:
         out_matches = [om for om in out_matches if om.get("match_key") not in _still_empty]
+    # Owner 2026-12-19 (parent 16:07 EET): the other half of the rule above. A row whose fixture HAS kicked off and
+    # is still inside the live window keeps its place too, carried from the published file with the stamp that says
+    # when it was last verified. Run 50492877255 refused four rows whose fixtures kicked off at 12:30Z and were still
+    # being played - سوانزي×بريستون، ميلوال×تشارلتون، بريستول×كارديف، واتفورد×بولتون - with «nothing on the row proves
+    # it is over»: the guard was right, and this build had nothing to say about them because their channel is still
+    # pending. A carried row leaves at kickoff + CARRY_MAX_MIN, the ceiling the owner set; a row still carried six
+    # hours in would be a dead row pretending to be live.
+    _carried, _left_empty = carry_in_play_rows(_still_empty, matches_in, _now_utc)
+    if _carried:
+        print("carried %d row(s) whose fixture is inside the live window though this build found no broadcast: %s"
+              % (len(_carried), ", ".join(sorted(r["match_key"] for r in _carried)[:6])))
+        out_matches.extend(_carried)
+        _still_empty = set(_left_empty)
+    # Every row says how it stands: carried, or verified in this build. A row with no stamp would be a row nobody
+    # can date, which is the thing this block exists to stop.
+    _stamp_now = _now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    for _om in out_matches:
+        if _om.get("carried_while_in_play"):
+            continue
+        _om["carried_while_in_play"] = False
+        _om["last_verified_utc"] = _stamp_now
+        _om["last_verified_age_minutes"] = 0
 
     # A match left out above may still be one the feed names. `in_feed` says whether the feed this build was given
     # named that match at all, so the reason a row is missing can be read instead of guessed.

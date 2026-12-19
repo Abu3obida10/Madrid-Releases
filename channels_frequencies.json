@@ -3,9 +3,9 @@
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
-  "channels": 405,
-  "lines": 269,
-  "with_frequency": 209,
+  "channels": 407,
+  "lines": 270,
+  "with_frequency": 210,
   "app_only": 8,
   "terrestrial": 3,
   "in_our_data": 16,
@@ -15,17 +15,34 @@
   "verified_in_round_rule": "true only for status confirmed/broadcaster_confirmed with two or more independent sources and no unresolved conflict",
   "counts_note": "2026-12-11: +3 channels (saudisport1/2/3) read from KingOfSat 26E on 2026-12-11, status recorded, channel_ar left null because that source carries no Arabic name. channels 77->80, lines 111->114, with_frequency 60->63; names/name_keys 178->181 counts the three added spellings. 2026-12-12: +206 discovered rows, kind=discovered and platform=unknown, from the TV guide listing; they carry no line, no source_count and no verification, so lines/with_frequency/app_only/terrestrial are unchanged by them and `discovered` is counted on its own. channels 81 -> 287. 2026-12-13: recounted against the file itself - channels 287->288, with_frequency 68->68, discovered 206->207, with_two_sources 53->72, lines 121, app_only 8, terrestrial 6. The block had drifted: one discovered row was added without the count moving, and with_two_sources was never recounted after the 2026-12-07 line work. 2026-12-15: dazn2por given its one line (Hispasat 30W-5 30.0W 12398.8 H 27500, KingOfSat pos-30W read 2026-12-15T03:01:05Z), kind discovered->tv, source_count 0->1; discovered 199->198, tv 144->145, lines 197->198, with_frequency 145->146. The line carries the owner's reservation in its sources: the directory lists `DAZN 2 HD` with no country and 30.0W serves both Portugal and Spain, so the line is the transponder and not a claim about which feed it is. 2026-12-15 (re-cut on 4ea2ca5c0 after the hourly lane reverted the first apply): +3 channels, each with the page that proves its transponder - rtldeutschland (19.2E 10832.3 H 22000 2/3, directory lists `RTL HD`), skysportnews (19.2E 12305.2 H 27500 9/10, directory lists `Sky Sport News HD Germany`) and sporttv3 (30.0W 12360.3 H 27500 3/4, directory lists `Sport TV 3 HD`). `premiersports1uk` gained the explicit alias `Premier Sports 1` with `aliases_note` saying the link is inferred from the fixtures. `Solo Calcio` (card: 13.0E 11179) is NOT added: KingOfSat lists no such channel on any position read. channels 357->360, lines 198->201, with_frequency 146->149, tv 145->148.",
   "search_names_note": "2026-12-11: search_names on 22 channel rows carries the 38 spellings the audience types (SSC, الكأس, ثمانية, beIN, MBC Action) for channels the files name differently. It is a search aid on the row, not a second id: the channel_id is still the only identity.",
-  "discovered": 184,
+  "discovered": 185,
   "both": 3,
-  "tv": 207,
+  "tv": 208,
   "satellite": 0,
   "app": 8,
   "counts_derived": "every number in this block is computed from `channels` when the file is written (build_kingofsat_channels.recount); a key that could not be computed was removed",
-  "names": 549,
-  "name_keys": 533,
+  "names": 551,
+  "name_keys": 535,
   "name_groups_with_more_than_one_spelling": 11
  },
  "channels": [
+  {
+   "channel_id": "5goldamos",
+   "channel_ar": "5 Gold [Amos]",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-19T05:05:29Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   },
+   "name_key": "5goldamos"
+  },
   {
    "channel_id": "5liveamos",
    "channel_ar": "5 Live [Amos]",
@@ -5309,6 +5326,23 @@
    "name_key": "dazn4por",
    "language": null,
    "freq_from_directory": true
+  },
+  {
+   "channel_id": "dazn5por",
+   "channel_ar": "DAZN 5 POR",
+   "kind": "discovered",
+   "platform": "unknown",
+   "app_only": false,
+   "in_our_data": false,
+   "aliases_ar": [],
+   "satellites": [],
+   "source_count": 0,
+   "discovered": {
+    "source": "listing",
+    "first_seen": "2026-12-19T05:05:29Z",
+    "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
+   },
+   "name_key": "dazn5por"
   },
   {
    "channel_id": "daznlaliga",
@@ -14258,19 +14292,47 @@
   {
    "channel_id": "viaplaysportnews",
    "channel_ar": "Viaplay Sport News",
-   "kind": "discovered",
-   "platform": "unknown",
+   "kind": "tv",
+   "platform": null,
    "app_only": false,
    "in_our_data": false,
    "aliases_ar": [],
-   "satellites": [],
+   "satellites": [
+    {
+     "satellite": "Thor 5",
+     "position": "0.8W",
+     "frequency": 11325.0,
+     "polarity": "H",
+     "symbol_rate": 25000,
+     "fec": "3/4",
+     "status": "recorded",
+     "primary_line": true,
+     "freq_source": "directory",
+     "source_count": 1,
+     "sources": [
+      "KingOfSat Thor 5 11 11325.0 H Viaplay Sport News (directory row \"Viaplay Sport News\", read 2026-12-19T05:04:47Z)"
+     ],
+     "source_url": "https://en.kingofsat.net/pos-0.8W",
+     "read_at_utc": "2026-12-19T05:04:47Z",
+     "country": "Norway",
+     "country_unstated": false,
+     "system": "DVB-S2",
+     "encryption": "ConaxNagravision 3VideoGuard",
+     "verified_in_round": false,
+     "verification": "directory_only",
+     "frequency_tune_kind": "measured",
+     "frequency_tune_absent_reason": "the rebuild produced this line and the previous file carried no line for it, so nothing here is carried and no tune value is stated",
+     "frequency_tune_mhz": 11325
+    }
+   ],
    "source_count": 0,
    "discovered": {
     "source": "listing",
     "first_seen": "2026-12-19T03:05:50Z",
     "why": "the guide listed this channel and the registry does not carry it; the platform is unknown, which is a state and not a null. `listing` is the degree of proof, not a source name: nothing here was verified"
    },
-   "name_key": "viaplaysportnews"
+   "name_key": "viaplaysportnews",
+   "freq_from_directory": true
   },
   {
    "channel_id": "vsport1",
@@ -15025,7 +15087,7 @@
   "applied_at": "2026-12-14T11:44:55Z",
   "channels": []
  },
- "built_from_sha": "b82bdcdc73da4b1d33d91602920fd9452a598d00",
+ "built_from_sha": "86f02c0e21dcd9340655092554682e5fd732b5cc",
  "rows_added": [
   {
    "channel_id": "beinsportsxtra4",
@@ -15153,6 +15215,7 @@
   }
  ],
  "name_index": {
+  "5goldamos": "5goldamos",
   "5liveamos": "5liveamos",
   "5plusamos": "5plusamos",
   "5sportamos": "5sportamos",
@@ -15295,6 +15358,7 @@
   "dazn3por": "dazn3por",
   "dazn3spa": "dazn3spa",
   "dazn4por": "dazn4por",
+  "dazn5por": "dazn5por",
   "daznlaliga": "daznlaliga",
   "daznlaliga2": "daznlaliga2",
   "diemasport": "diemasport",
@@ -15687,7 +15751,7 @@
   "منصهشاشا": "shasha",
   "يوتيوبالاتحادالبحريني": "youtube-itihad"
  },
- "last_read_at": "2026-12-19T03:05:08Z",
+ "last_read_at": "2026-12-19T05:04:52Z",
  "counts_note": "2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 6->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it. 2026-12-13: `both` is the fifth kind - a channel received on the ground and carried on a satellite at the same time. The three that are: none moved. terrestrial 3->3, both ->3. Counted by scripts/channel_kind.py on the way to the file, so the number beside a kind can only come from the rule that assigned it.",
  "sat_review": {
   "reviewed_at": "2026-12-13T03:35:51Z",
@@ -15763,11 +15827,11 @@
   "patch_id": "arabic_names_and_duplicate_lines_20261214",
   "entries": 127
  },
- "generated_at": "2026-12-19T03:38:37Z",
+ "generated_at": "2026-12-19T05:05:44Z",
  "card_lines": {
   "skipped": "card_stale",
   "card_read_at": "2026-12-16T09:54:44.735Z",
-  "age_hours": 65.18,
+  "age_hours": 67.17,
   "max_age_h": 1.0
  },
  "frequency_lines_dropped_log": [
@@ -16693,8 +16757,8 @@
   }
  ],
  "built_from_sha_state": "on_a_remote_branch",
- "updated": "2026-12-19T03:38:37Z",
- "updated_at": "2026-12-19T03:38:37Z",
- "content_updated_at": "2026-12-19T03:38:37Z",
- "generated_utc": "2026-12-19T03:38:37Z"
+ "updated": "2026-12-19T05:05:44Z",
+ "updated_at": "2026-12-19T05:05:44Z",
+ "content_updated_at": "2026-12-19T05:05:44Z",
+ "generated_utc": "2026-12-19T05:05:44Z"
 }

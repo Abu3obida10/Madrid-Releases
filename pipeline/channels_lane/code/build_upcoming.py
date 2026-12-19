@@ -31,6 +31,13 @@ def _state_dir():
 LF=_input('livefeed.json')
 STATE=os.environ.get('FEED_STATE') or _input('channel_reads.json')
 KOF=_input('kof_transponders.json')
+# Owner 2026-12-19 (parent 19:15 EET): the lyngsat mux witnesses read by hand this session. A missing file is an
+# empty list, not an error: the build then says `single_witness`, which is the truth.
+try:
+    _LYNGSAT_ROWS = (json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'feed',
+                                                 'lyngsat_mux_witnesses.json'), encoding='utf-8')).get('rows') or [])
+except (OSError, ValueError):
+    _LYNGSAT_ROWS = []
 # 2026-12-15 (parent 14:00 Cairo): this script runs in the lane now, not by hand on a box that happens to have
 # /downloads. Both write paths are overridable so a runner can keep them inside the workspace: an absolute path a
 # runner cannot create is a step that fails for a reason that has nothing to do with the data.
@@ -199,6 +206,128 @@ WITNESS_HOST = re.compile(r'\b((?:[a-z0-9-]+\.)+(?:com|net|org|eg|sa|ae|qa|info|
                           re.I)
 
 
+_ARABIC_SCRIPT = re.compile(r'[\u0600-\u06FF]')
+
+
+def _has_arabic_script(text):
+    """Whether a displayed name is written in Arabic script.
+
+    The registry's `channel_ar` is a display name, not a language claim: for channels it has no Arabic name for it
+    copies the Latin one (`DAZN 1 ITA`, `Diema Sport 3`). Reading the field's presence as "this channel is Arabic"
+    put a Latin name in the Arabic bucket, so the test is the script the name is written in.
+    """
+    return bool(text and _ARABIC_SCRIPT.search(str(text)))
+
+
+_AR_NAME_MAP = {'بي إن سبورت': 'bein sports', 'إكسترا': 'xtra', 'اكسترا': 'xtra'}
+# the two publishers also spell the same word differently in Latin: `Extra` on one page, `Xtra` on another.
+_NAME_ALIASES = (('extra', 'xtra'),)
+
+
+def _tuning_name(text):
+    """A channel name reduced to a form two publishers can agree on.
+
+    Owner 2026-12-19 (parent 19:15 EET): «الفرق Xtra ضد إكسترا يتحسب تطابق — واكتب ده في المطابقة كقاعدة». The two
+    sites spell the same channel differently, so the comparison runs on a normalised form: the Arabic words the two
+    spellings share are mapped to their Latin counterpart, the rest is lowercased and stripped of punctuation.
+    """
+    t = str(text or '').lower()
+    for ar, en in _AR_NAME_MAP.items():
+        t = t.replace(ar, en)
+    for a, b in _NAME_ALIASES:
+        t = t.replace(a, b)
+    return re.sub(r'[^a-z0-9]+', ' ', t).strip()
+
+
+def inject_lyngsat_witnesses(rows):
+    """Add the lyngsat mux-page witness to the finished rows, before the buckets read them.
+
+    Owner 2026-12-19 (parent 19:18 EET): «احقن الشهود على السطور الجاهزة بعد البناء وقبل `_buckets`» - measured
+    first on `satlines()`, which never sees these channels at all: a debug line keyed on «إكسترا/xtra/extra» printed
+    zero times over a full build, so a witness appended there would have passed its test and left the number alone.
+
+    The name match is exact on the normalised form, number included: `Xtra 5` and `Xtra 6` are different channels,
+    and a wrong frequency on the screen is worse than a row that says `single_witness`. Every injection writes what
+    it used - channel, satellite, frequency, the mux page URL and its read time - onto the row.
+    """
+    added = []
+    for row in rows or []:
+        for ch in row.get('channels') or []:
+            names = {_tuning_name(ch.get('channel')), _tuning_name(ch.get('channel_ledger_name'))}
+            names.discard('')
+            for sat in ch.get('satellites') or []:
+                if not sat.get('frequency_mhz'):
+                    continue
+                have = {(w.get('domain') or '') for w in (sat.get('witnesses') or []) if w.get('kind') != 'transponder'}
+                if 'lyngsat.com' in have:
+                    continue
+                for page in _LYNGSAT_ROWS:
+                    if abs(float(page.get('frequency_mhz') or 0) - float(sat.get('frequency_mhz'))) > 2.0:
+                        continue
+                    if str(page.get('polarity') or '') != str(sat.get('polarity') or ''):
+                        continue
+                    if _tuning_name(page.get('page_name')) not in names:
+                        continue
+                    sat.setdefault('witnesses', []).append({
+                        'source': 'lyngsat.com mux page names this channel on this frequency (%s)' % page.get('page_name'),
+                        'url': page.get('url'), 'has_url': True, 'read_at_utc': page.get('read_at_utc'),
+                        'kind': 'channel_line', 'line_frequency_mhz': sat.get('frequency_mhz'), 'domain': 'lyngsat.com'})
+                    added.append({'match_key': row.get('match_key'), 'channel': ch.get('channel'),
+                                  'position': sat.get('position'), 'frequency_mhz': sat.get('frequency_mhz'),
+                                  'polarity': sat.get('polarity'), 'page_name': page.get('page_name'),
+                                  'url': page.get('url'), 'read_at_utc': page.get('read_at_utc')})
+                    break
+    return added
+
+
+def stamp_channel_tuning(rows):
+    """Give every row one of four tuning answers, and the words the screen shows for it.
+
+    Owner 2026-12-19 (parent 21:10 EET): «الصف اللي قناته تطبيق يكتب في الشاشة اسم التطبيق وزرار «شاهد» — مش «قمر غير
+    معروف»» and «القيمة من الأربعة، ومفيش null أبدًا». A match whose Arabic carrier is an app HAS a channel; what it
+    does not have is a dish frequency.
+    """
+    for row in rows or []:
+        chans = row.get('channels') or []
+        arabic = [c for c in chans if _has_arabic_script(c.get('channel'))]
+        best = None
+        state = 'no_channel'
+        for c in arabic:
+            sats = [x for x in (c.get('satellites') or []) if x.get('frequency_mhz')]
+            if not sats:
+                continue
+            domains = 0
+            for x in sats:
+                domains = max(domains, len({(w.get('domain') or '') for w in (x.get('witnesses') or [])
+                                            if w.get('kind') != 'transponder' and w.get('domain')}))
+            if domains >= 2:
+                best, state = (c, sats[0], 'on_satellite_verified'), 'on_satellite_verified'
+                break
+            if best is None:
+                best, state = (c, sats[0], 'on_satellite_single_witness'), 'on_satellite_single_witness'
+        if state in ('on_satellite_verified', 'on_satellite_single_witness'):
+            c, sat, state = best
+            fq = sat.get('frequency_mhz')
+            line = '%s %s %s' % (int(fq) if float(fq) == int(fq) else fq, sat.get('polarity') or '',
+                                 int(sat.get('symbol_rate') or 0) or '')
+            row['channel_tuning_state'] = state
+            row['channel_tuning_ar'] = (line.strip() + (' · شاهد واحد' if state.endswith('single_witness') else ''))
+            row['channel_tuning_reason'] = ('frequency witnessed by %d publisher(s)' % (2 if state.endswith('verified') else 1))
+            continue
+        apps = [c.get('channel') for c in arabic if c.get('delivery') == 'app']
+        if apps:
+            row['channel_tuning_state'] = 'app_only'
+            row['channel_tuning_ar'] = 'تطبيق: ' + ' · '.join(dict.fromkeys(apps))
+            row['channel_tuning_reason'] = 'the Arabic carrier is an app; there is no satellite frequency to look for'
+        else:
+            row['channel_tuning_state'] = 'no_channel'
+            row['channel_tuning_ar'] = 'مفيش قناة'
+            row['channel_tuning_reason'] = ('no Arabic carrier on any source read for this row'
+                                            if not arabic else 'an Arabic carrier is named but carries no tuning line and no app')
+    return {k: sum(1 for r in rows or [] if r.get('channel_tuning_state') == k)
+            for k in ('on_satellite_verified', 'on_satellite_single_witness', 'app_only', 'no_channel')}
+
+
 def witness_domain(text):
     s = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
     m = WITNESS_HOST.search(s)
@@ -229,7 +358,8 @@ def _buckets(rows):
         # resting on KingOfSat alone - however many of its entries say KingOfSat - is not «confirmed by two».
         # `shown` is untouched: a line with one witness still has a frequency and still belongs on the screen.
         conf=[c for c in chans
-              if any(len({(w.get('domain') or witness_domain(w.get('source')))
+              if _has_arabic_script(c.get('channel'))
+              and any(len({(w.get('domain') or witness_domain(w.get('source')))
                           for w in (s.get('witnesses') or []) if w.get('kind')!='transponder'})>=2
                      for s in (c.get('satellites') or []) if s.get('frequency_mhz'))]
         # 2026-12-13 (parent 05:04Z): a row was landing in `foreign_only` because it named one foreign channel, even
@@ -237,8 +367,11 @@ def _buckets(rows):
         # `foreign_only` as «مفيش ناقل عربي معلن», so that ordering told the viewer there was no Arabic carrier on a
         # row that had one. The buckets are ordered by what the row HAS: a double-witnessed Arabic line, then a
         # single-witnessed one, then an Arabic app, and only then foreign carriers.
-        _arabic_sat=[c for c in chans if c.get('delivery')=='satellite' and any(x.get('frequency_mhz') for x in (c.get('satellites') or []))]
-        _arabic_app=[c for c in chans if c.get('delivery')=='app']
+        # 2026-12-19 (parent 17:22 EET): these three lists were named `_arabic_*` and tested only `delivery`, so a
+        # Portuguese `Sport TV 3` line filled the box the screen labels «قناة عربية». The name and the test now say
+        # the same thing: the channel the screen writes in Arabic.
+        _arabic_sat=[c for c in chans if _has_arabic_script(c.get('channel')) and c.get('delivery')=='satellite' and any(x.get('frequency_mhz') for x in (c.get('satellites') or []))]
+        _arabic_app=[c for c in chans if _has_arabic_script(c.get('channel')) and c.get('delivery')=='app']
         if conf: out['with_arabic_satellite_freq']+=1
         elif _arabic_sat: out['with_single_witness_line']+=1
         elif _arabic_app: out['with_app_only']+=1
@@ -1322,7 +1455,12 @@ def main():
                     _c['channel_ledger_name']=_cur or None
                     _c['channel']=_a
                     _names_switched+=1
-                _c['channel_name_lang']='ar'
+                # 2026-12-19 (parent 17:22 EET): the flag said `ar` for every channel the registry carries a
+                # `channel_ar` for, and `channel_ar` is often just the Latin name copied in - DAZN 1 ITA and
+                # Diema Sport 3 are published with `channel_ar: "DAZN 1 ITA"`. A name-language flag that reads
+                # the field's presence instead of the field's script tells a reader the screen shows Arabic when
+                # it shows Latin. It is the script that decides.
+                _c['channel_name_lang']='ar' if _has_arabic_script(_a) else 'latin'
             _keepc.append(_c)
         if len(_keepc)!=len(_chans):
             _r['channels']=_keepc
@@ -1336,6 +1474,11 @@ def main():
                 _r['channels_display_ar']='القنوات: '+' · '.join(_names[:4])+(' · +%d'%(len(_names)-4) if len(_names)>4 else '')
     # 2026-12-12: the denominator was counted while the rows were being built and the rows are deduped after,
     # so the file said 19/52 while its own buckets summed to 51. Both numbers now come from the same list.
+    _tuning_states=stamp_channel_tuning(rows)
+    print('channel_tuning_state:', json.dumps(_tuning_states, ensure_ascii=False))
+    _lyngsat_added=inject_lyngsat_witnesses(rows)
+    if _lyngsat_added:
+        print('lyngsat mux witnesses added: %d' % len(_lyngsat_added))
     n48=sum(1 for r in rows if r.get('hours_to_kickoff') is not None and 0<r['hours_to_kickoff']<=48)
     c48=sum(1 for r in rows if r.get('hours_to_kickoff') is not None and 0<r['hours_to_kickoff']<=48 and r.get('channels'))
     # the Egyptian league, in scope only: a row the centre carries
@@ -1368,15 +1511,30 @@ def main():
         except Exception:
             _older_than_policy+=1; continue
         if _age>_pkh(_h): _older_than_policy+=1
+    # Owner 2026-12-19 (parent 21:10 EET): `rows_read_older_than_6h` was one number over the whole file, and its
+    # name reads as if it were about the rows on the screen. Measured: 306 of 425 overall, and 0 of the 27 rows
+    # inside the window - so the headline coverage was being read as luck by anyone who took the name at face value.
+    # Two numbers now, each named for the rows it counts.
     _older6=0
+    _older6_in=0
+    _older6_out=0
     for _r in rows:
         _h=_r.get('hours_to_kickoff')
         if _h is None or _h<=0: continue
         _st=_r.get('last_read_at')
-        if not _st: _older6+=1; continue
-        try:
-            if (_now-pk(str(_st))).total_seconds()/3600>6: _older6+=1
-        except Exception: _older6+=1
+        _in_window=bool(0<_h<=48)
+        _is_old=False
+        if not _st:
+            _is_old=True
+        else:
+            try:
+                _is_old=(_now-pk(str(_st))).total_seconds()/3600>6
+            except Exception:
+                _is_old=True
+        if not _is_old: continue
+        _older6+=1
+        if _in_window: _older6_in+=1
+        else: _older6_out+=1
     # 2026-12-13 (parent 04:35Z): every stamp in this file says what it measured, in the file, so nobody has to
     # guess whether a date is the build, the read, or the content. A stamp without its field name is the defect that
     # let channels_frequencies.json look nine hours stale while its lane was writing hourly.
@@ -1466,6 +1624,12 @@ def main():
             # 2026-12-12 (parent): the headline number is the strict one - an Arabic channel on a satellite whose
             # frequency is witnessed twice. The older count of «any channel at all» stays, named for what it is, so
             # the two can never be read as the same fact.
+            # Owner 2026-12-19 (parent 21:10 EET): «عدّادين مش واحد» - a match whose Arabic carrier is an app HAS a
+            # channel; it has no dish frequency. The first is what a viewer asks, the second is what a dish asks.
+            'has_a_channel':'%d/%d'%(sum(1 for r in rows if r.get('hours_to_kickoff') is not None and 0<r['hours_to_kickoff']<=48
+                                          and any(ch.get('delivery') in ('satellite','app','terrestrial','no_tuning_line','foreign_no_satellite')
+                                                  for ch in (r.get('channels') or []))),n48),
+            'has_a_satellite_frequency':'%d/%d'%(_buckets(rows)['with_arabic_satellite_freq'],n48),
             'channel_of_next_48h':'%d/%d'%(_buckets(rows)['with_arabic_satellite_freq'],n48),
             'next_48h_any_channel':'%d/%d'%(c48,n48),
             'next_48h_with_any_broadcaster':'%d/%d'%(sum(1 for r in rows if r.get('hours_to_kickoff') is not None and 0<r['hours_to_kickoff']<=48 and (r.get('channels') or r.get('channel_status')=='foreign_only')),n48),
@@ -1526,7 +1690,15 @@ def main():
             'named_terrestrial_no_sat_freq':_terr_nofreq,
             'named_terrestrial_names':sorted(set(ch['channel'] for r in rows for ch in r['channels']
                                                  if ch.get('delivery')=='terrestrial')),
+            # Owner 2026-12-19 (parent 21:10 EET): this counted entries whose `delivery` is `no_tuning_line` and
+            # carried no frequency - 121 entries over 81 distinct channels, with apps and foreign carriers counted
+            # in their own boxes. The name promised every named channel; the field it read was one delivery class.
+            # Kept under a name that says what it counts, with the old key left in place for its readers.
             'named_no_freq':_named_nofreq,
+            'named_no_tuning_line_entries':_named_nofreq,
+            'named_no_tuning_line_channels':len({ch['channel'] for r in rows for ch in r['channels']
+                                                  if ch.get('delivery')=='no_tuning_line'
+                                                  and not any(s2.get('frequency_mhz') for s2 in (ch.get('satellites') or []))}),
             'channel_name_not_in_registry':len(_notreg),
             'channel_name_not_in_registry_names':sorted(_notreg),
             'channels_claimed_available_without_satellite':sum(1 for r in rows for ch in r['channels'] if ch.get('access')=='satellite' and not ch.get('satellites')),
@@ -1559,6 +1731,8 @@ def main():
             # itself fresh. Zero is the healthy value, and any other number is a queue to work, not a fact to report.
             'rows_older_than_policy':_older_than_policy,
             'rows_read_older_than_6h':_older6,
+            'rows_in_window_read_older_than_6h':_older6_in,
+            'rows_outside_window_read_older_than_6h':_older6_out,
             'stamp_fields':_stamp_legend,
             'policy_hours':'4 inside 48 h · 1.5 inside 12 h · 1 inside 3 h · 24 beyond 48 h'}
     _ys_read=max([v.get('read_at_utc','') for v in st.values()] or [''])

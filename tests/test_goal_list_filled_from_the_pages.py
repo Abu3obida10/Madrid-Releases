@@ -59,3 +59,27 @@ def test_a_goal_already_on_the_row_is_not_added_twice():
     c = B.fill_the_goal_list_from_the_other_sources([row], src)
     assert c['added'] == 0
     assert len(row['scorers']['away']) == 3
+
+
+def test_the_count_is_recomputed_from_the_list_that_is_published():
+    """A filled goal must clear goals_missing and goals_partial, or the field says "short" about a full list.
+
+    Owner 2026-12-19 (parent 20:42 EET): 4 of the 55 rows carrying a goals_missing value had a list that already
+    added up. `goals_partial` and `goals_missing` were written by an earlier pass and never taken back, so the state
+    stayed incomplete on a row whose list reached its score.
+    """
+    row = {'match_key': 'k1', 'status': 'finished', 'score': {'home': 1, 'away': 4},
+           'score_home': 1, 'score_away': 4,
+           'scorers': {'home': [{'player': 'أ', 'minute': 4, 'type': 'goal'}],
+                       'away': [{'player': 'ب', 'minute': 34, 'type': 'goal'},
+                                {'player': 'ج', 'minute': 47, 'type': 'goal'},
+                                {'player': 'د', 'minute': 70, 'type': 'goal'}]}}
+    B.annotate_goals_state([row])
+    assert row['goals_missing'] == {'away': 1} and row['goals_state'] == 'incomplete'
+    B.mark_the_goal_lists_that_do_not_add_up([row])
+    src = _sources([{'side': 'away', 'minute': 88, 'type': 'normal', 'player': 'هـ'}])
+    assert B.fill_the_goal_list_from_the_other_sources([row], src)['added'] == 1
+    B.annotate_goals_state([row])
+    assert row.get('goals_missing') is None, 'the list now adds up, so nothing is missing'
+    assert row.get('goals_partial') is None
+    assert row['goals_state'] == 'recorded'

@@ -5316,6 +5316,13 @@ def annotate_goals_state(rows, page_keys=None):
                 absent.pop(_k, None)
             rec['absent'] = absent
             rec.pop('goals_withheld', None)
+            # Owner 2026-12-19 (parent 20:42 EET): 4 of the 55 rows carrying `goals_missing` had a list that already
+            # added up. `goals_partial` and `goals_missing` were written by an earlier pass and never taken back, so
+            # the state stayed `incomplete` on a row whose list reached its score - the same defect the comment above
+            # records for `not_recorded` and `goals_withheld`. A mark belongs to a condition; when the condition ends
+            # the mark goes with it.
+            rec.pop('goals_partial', None)
+            rec.pop('goals_missing', None)
         marked = any(str(k).startswith('goals') for k in (rec.get('absent') or {}))
         if marked:
             state = 'not_recorded'
@@ -10896,7 +10903,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         doc.pop('no_team_id', None)
     # Owner 2026-12-13: every absent field carries a reason, written last so it covers every path that set a
     # state - the referee line, the stadium line, and the rows carried from the published file.
-    fill_the_goal_list_from_the_other_sources(out)
+    if (fill_the_goal_list_from_the_other_sources(out) or {}).get('added'):
+        # The fill runs after annotate_goals_state (line ~10239), so the state and the count it computed describe the
+        # list before the pages named their goals. Recomputed here by the pass that owns them, so goals_state,
+        # goals_missing and the published list are always written from the same list.
+        annotate_goals_state(out)
     mark_the_goal_lists_that_do_not_add_up(out)
     settle_absent_reasons(out)
     doc['schema'] = prev_doc.get('schema') or 4

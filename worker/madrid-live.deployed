@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T05:45Z#3bfe4ca0#5f1dc12#reads-stamped-where-the-row-is-read#gaps-on-the-route';
-const BUILD_CODE='3bfe4ca0';
+const BUILD='2026-12-19T06:09Z#57055840#3cf61fb#every-favourite-read#refusal-halts-its-own-match#park-unchanged';
+const BUILD_CODE='57055840';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2882,7 +2882,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // throttle caps the request rate either way; this only widens who the rotation reaches.
     for(const [k,m] of Object.entries(st.m)){ if(m.off) continue; const id=R[k]; if(!id) continue; const sx=m.status365;
       const d=dt.det[k]; const last=(d&&d.at)||0;
-      if(sx==='LIVE'||sx==='HT') live.push({k,id,grp:0,fav:isFavK(st,k),last,ko:KO[k]||0});
+      if(sx==='LIVE'||sx==='HT'){ const __hk=(st.detHaltK||{})[k]; if(__hk&&t<__hk) continue; live.push({k,id,grp:0,fav:isFavK(st,k),last,ko:KO[k]||0}); }
       // v48/v49: a finished row gets up to THREE reconciliation reads, one a minute, for an hour.
       // One read was not enough (al-fayha went FT at 14:07 holding 0-1 while the page said 3-1) and
       // an unbounded one starved behind the live rows. grp 0 with fav 0 puts them ahead of every
@@ -2933,8 +2933,15 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
   /* 2026-12-14 (parent 14:26 Cairo): the ladder's one-way switch. Any refusal on the detail lane drops the
      gap to 60 s for the rest of this favourite window and is written down with the code and the time, so the
      next report says what happened instead of guessing. */
-  detailHalt(now,code){
-    const st=this.st; st.dr=st.dr||{step:0,since:now,halted:false};
+  detailHalt(now,code,key){
+    const st=this.st;
+    /* 2026-12-19 (main 07:56 Cairo): a refusal on one match's detail read halted the ladder for the whole window,
+       so one match's 403 slowed the owner's other match too. With a key it halts that key alone for 60 s; without a
+       key (the feed park) the ladder-wide halt stays exactly as it was. */
+    if(key){ st.detHaltK=st.detHaltK||{}; st.detHaltK[key]=now+60000;
+      st.err.push({build:BUILD,t:now,ch:'detail',e:'detail read for '+String(key).slice(0,40)+' halted on '+String(code).slice(0,40)+' - that match only, 60 s'});
+      return; }
+    st.dr=st.dr||{step:0,since:now,halted:false};
     if(st.dr.halted) return;
     st.dr.halted=true; st.dr.halt={at:new Date(now).toISOString(),code:String(code).slice(0,80),gap_back_ms:60000};
     st.err.push({build:BUILD,t:now,ch:'detail',e:'ramp halted on '+String(code).slice(0,40)+' - detail gap back to 60 s for this window'});
@@ -3004,16 +3011,26 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        five seconds ago sorts behind every row read a minute ago. Taking the first five would then read the
        favourite once per live-rows/5 cycles - 40 s at twenty rows - which is not what "his match first" means.
        The favourite is put in the batch explicitly, and the rest of the batch is the stalest of the others. */
-    const __fav=cands=>cands.find(c=>c.fav===1)||null;
-    const __f=__fav(__cands); const __batch=[]; if(__f) __batch.push(__f);
-    for(const c of __cands){ if(__batch.length>=5) break; if(__f&&c.k===__f.k) continue; __batch.push(c); }
+    /* 2026-12-19 (main 07:56 Cairo): this read `cands.find(c=>c.fav===1)` - ONE favourite was named in the batch and
+       the second competed as "stalest". On 2026-12-20 two of the owner's clubs play at once (Al Ahly 16:00Z, Man
+       Utd 16:30Z) in an evening with a dozen other live rows, so the second favourite would have dropped out of a
+       five-row batch. Every favourite in the window is named in the batch now, and the batch grows past five to
+       hold them; the rest of it is still the stalest of the others. */
+    const __favs=__cands.filter(c=>c.fav===1); const __batch=__favs.slice();
+    const __cap=Math.max(5,__favs.length);
+    for(const c of __cands){ if(__batch.length>=__cap) break; if(c.fav===1) continue; __batch.push(c); }
     st.ld=t; this.bump('det',__batch.length); if(st.detH) st.detH.n=(st.detH.n||0)+__batch.length;
     await Promise.allSettled(__batch.map(c=>this.__detOne(c,t,now)));
   }
   async __detOne(c,t,now){
     const st=this.st, dt=this.dt; const ds=(st.dstat=st.dstat||{n:0});
     try{ const r=await fetch(DET365+c.id,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)});
-      if(r.status===403||r.status===429){ if(!this.st.detCapHalved){ this.st.detCapHalved=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - the hourly detail cap is halved for good (3600 -> 1800), measured against a source that is refusing'}); } this.detailHalt(now,'http '+r.status); this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
+      if(r.status===403||r.status===429){ if(!this.st.detCapHalved){ this.st.detCapHalved=1; this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - the hourly detail cap is halved for good (3600 -> 1800), measured against a source that is refusing'}); }
+        /* 2026-12-19 (main 08:08 Cairo): the two-strikes park was written and NOT shipped - measured zero 403/429 on
+           the detail path (detCapHalved null, park365 null, 695 detail reads today), so it would have imported risk
+           with nothing to gain. The lane is still parked on the first refusal, exactly as before. The per-key halt
+           above is what runs; this branch keeps its old shape. */
+        this.detailHalt(now,'http '+r.status); this.st.err.push({build:BUILD,t:now,ch:'detail',e:'http '+r.status+' on the 365 detail read - parked, nothing retries until the park lifts'}); this.park365(t,r.status); return; }
       if(r.status!==200) throw new Error('http '+r.status);
       const rj=await r.json(); const p=parseDetail(rj); if(!p) throw new Error('no game');
       // v45: the 365 /games/current window drops a match ~40 min after kickoff, which froze

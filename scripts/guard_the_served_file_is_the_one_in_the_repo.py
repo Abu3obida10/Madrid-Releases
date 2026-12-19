@@ -49,6 +49,7 @@ import datetime as dt
 import os
 import json
 import statistics
+import subprocess
 import sys
 import urllib.request
 
@@ -184,7 +185,7 @@ def live_count_of(name, doc):
     return n
 
 
-def measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINUTES, now=None,
+def _measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINUTES, now=None,
                 slowed_before=False, cadence_fallback=None):
     """One row: the stamps, the cadence, the line, the age, the live count and the verdict."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -261,6 +262,7 @@ def measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINU
                          % (row['diff_minutes'], row['line_minutes']))
     elif row['age_minutes'] is not None and row['age_minutes'] > max(row['line_minutes'], MIN_AGE_MINUTES):
         row['verdict'] = 'red'
+        row['state'] = None  # filled below from the numbers this row measured
         # Owner 2026-12-18 (parent 15:18 Cairo): "the lane that writes it has stopped" said with one and a half
         # writes missed is a diagnosis stated with more confidence than the evidence. The red stays - the file is
         # past its own line - but the reason says how many writes are actually missing, and only calls it a stop
@@ -286,7 +288,75 @@ def measure_one(name, raw_doc, worker_doc, times=None, max_minutes=MIN_LINE_MINU
                          % (m_old, m_new, '' if name in LIVE_FILES else ', and this is the second cycle'))
     else:
         row['verdict'] = 'green'
+    row['lane'] = LANE_FOR_FILE.get(name)
+    row['state'] = state_of(row, lane_ran=bool(row.pop('_lane_ran', False)))
     return row
+
+
+LANE_FOR_FILE = {
+    # Owner 2026-12-19 (parent morning list #4): a lane-to-files map, so a red row can say which lane to look at
+    # instead of leaving the reader to guess it from the file name.
+    'match_channels.json': 'refresh-channels-30 / match-channels-file',
+    'match_center.json': 'refresh-centre',
+    'competition_standings.json': 'refresh-competition-tables',
+    'competition_standings_dedup.json': 'refresh-competition-tables',
+    'competition_scorers.json': 'refresh-competition-tables',
+    'match_live.json': 'refresh-live',
+    'live_ticks.json': 'refresh-live',
+    'news.json': 'refresh-news',
+}
+
+
+def lane_ran_since(path, stamp, log=None):
+    """Did a commit touch this file after the stamp it carries? Measured from `git log`, never the commits API.
+
+    Owner 2026-12-19 (parent morning list #4): the commits API answers 403 on a busy day, and a guard that cannot
+    read it falls back to the ten-minute floor. `git log` is in the checkout, needs no token and cannot 403.
+    """
+    try:
+        out = subprocess.run(['git', 'log', '-1', '--format=%cI', '--', path],
+                             cwd=ROOT, capture_output=True, text=True, timeout=60)
+    except Exception:  # noqa: BLE001 - an unreadable log is `None`, not a guess
+        return None
+    if out.returncode != 0 or not out.stdout.strip():
+        return None
+    when = _when(out.stdout.strip())
+    then = _when(stamp)
+    if when is None or then is None:
+        return None
+    return when > then
+
+
+def measure_one(*args, **kwargs):
+    """measure_one, with the lane and the named state on every row, including the rows that stop early.
+
+    A row that could not be measured has to say that in the same field as the rows that were, or a consumer reads a
+    missing key as a missing file.
+    """
+    row = _measure_one(*args, **kwargs)
+    row.setdefault('lane', LANE_FOR_FILE.get(row.get('file')))
+    row.setdefault('state', state_of(row))
+    return row
+
+
+def state_of(row, lane_ran=False):
+    """The three named states the owner asked for, and only where the row's own numbers earn them.
+
+    file_refused_lane_running - the lane ran (a commit touched the file after the stamp it carries) and the stamp
+                                still did not move: the build ran and was refused, so waiting longer changes nothing.
+    lane_stopped              - the age is past the line by four writes or more: the lane is not writing.
+    file_stale                - behind its line, but short of a stop.
+    """
+    if row.get('verdict') == 'not_measured':
+        return 'not_measured'
+    if row.get('verdict') == 'green':
+        return 'file_current'
+    missed = row.get('writes_missed')
+    if lane_ran and missed is not None and missed >= 1:
+        return 'file_refused_lane_running'
+    if missed is not None and missed >= 4:
+        return 'lane_stopped'
+    return 'file_stale'
 
 
 def measure(files, max_minutes=MIN_LINE_MINUTES, raw_base=RAW_BASE, worker_base=WORKER_BASE, writes=10,

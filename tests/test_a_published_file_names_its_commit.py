@@ -34,10 +34,15 @@ class APublishedFileNamesItsCommit(unittest.TestCase):
         done = self.run_it({'match_channels.json': {'built_from_sha': 'a' * 40, 'built_from_sha_state': 'on_a_remote_branch'}})
         self.assertEqual(0, done.returncode, done.stdout)
 
-    def test_a_file_without_the_state_is_not_judged(self):
+    def test_a_file_that_names_no_commit_is_refused(self):
+        # Owner 2026-12-19 (parent 21:00 EET): "الحارس يرفض أي ملف منشور من غير built_from_sha. الملف اللي مالوش
+        # كاتب مش منشور، ده مجهول." Measured that evening: 47 of the 54 served files carried no build commit, so an
+        # old served copy and a new one looked the same. The old rule skipped such a file, which is the rule this
+        # test used to pin.
         done = self.run_it({'old.json': {'rows': []}})
-        self.assertEqual(0, done.returncode, done.stdout)
-        self.assertIn('0 file(s)', done.stdout)
+        self.assertEqual(1, done.returncode)
+        self.assertIn('old.json', done.stdout)
+        self.assertIn('name no commit', done.stdout)
 
 
 if __name__ == '__main__':
@@ -48,8 +53,9 @@ class OnlyTheFilesThisPushChanges(unittest.TestCase):
     """Owner 2026-12-18 (parent 12:14 Cairo): a push answers for the files it changes, not for the whole tree."""
 
     def test_an_old_bad_file_is_not_judged_when_this_push_does_not_touch_it(self):
-        d = tree({'match_center.json': {'built_from_sha_state': 'unpublished_local'},
-                  'other.json': {'rows': []}})
+        d = tree({'match_center.json': {'built_from_sha_state': 'unpublished_local', 'built_from_sha': 'b' * 40},
+                  'other.json': {'rows': [], 'built_from_sha': 'c' * 40,
+                                 'built_from_sha_state': 'on_a_remote_branch'}})
         subprocess.run(['git', '-C', d, 'update-ref', 'refs/remotes/origin/main', 'HEAD'], check=True)
         with open(os.path.join(d, 'other.json'), 'w', encoding='utf-8') as fh:
             json.dump({'rows': [1]}, fh)

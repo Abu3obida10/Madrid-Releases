@@ -40,7 +40,7 @@ def files_at_head(root, base=None):
     return [n for n in done.stdout.split() if n.endswith('.json') and '/' not in n], None
 
 
-def state_of(root, name):
+def doc_at_head(root, name):
     done = subprocess.run(['git', '-C', root, 'show', 'HEAD:%s' % name], capture_output=True, text=True)
     if done.returncode != 0:
         return None
@@ -48,9 +48,12 @@ def state_of(root, name):
         doc = json.loads(done.stdout)
     except ValueError:
         return None
-    if not isinstance(doc, dict):
-        return None
-    return doc.get('built_from_sha_state')
+    return doc if isinstance(doc, dict) else None
+
+
+def state_of(root, name):
+    doc = doc_at_head(root, name)
+    return None if doc is None else doc.get('built_from_sha_state')
 
 
 def main(argv=None):
@@ -62,19 +65,33 @@ def main(argv=None):
     if names is None:
         print('::error::published provenance: cannot list the tree (%s) - not measured this run' % err)
         return 3
-    bad, judged = [], 0
+    bad, judged, nameless = [], 0, []
     for name in names:
-        state = state_of(a.root, name)
+        doc = doc_at_head(a.root, name)
+        if doc is None:
+            continue
+        # Owner 2026-12-19 (parent 21:00 EET): "الحارس يرفض أي ملف منشور من غير built_from_sha." Measured that
+        # evening: 47 of the 54 served files carried no build commit at all, so a served file that is old code looks
+        # exactly like one that is new. A file with no writer named is not published, it is unknown.
+        if not doc.get('built_from_sha'):
+            nameless.append(name)
+            continue
+        state = doc.get('built_from_sha_state')
         if state is None:
             continue
         judged += 1
         if state == BAD:
             bad.append(name)
+    if nameless:
+        print('::error::published provenance: %d published file(s) at HEAD name no commit that built them (no '
+              'built_from_sha), so a served copy of one cannot be told from the code that wrote it: %s'
+              % (len(nameless), ', '.join(sorted(nameless))))
     if bad:
         print('::error::published provenance: %d file(s) at HEAD carry built_from_sha_state %r, so nothing ties them to '
               'a commit: %s' % (len(bad), BAD, ', '.join(sorted(bad))))
+    if bad or nameless:
         return 1
-    print('published provenance: %d file(s) carry a built_from_sha_state, none of them %r' % (judged, BAD))
+    print('published provenance: %d file(s) carry a built_from_sha and a state, none of them %r' % (judged, BAD))
     return 0
 
 

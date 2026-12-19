@@ -444,6 +444,19 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     # names the source prints ("يوتلسات ٨ غرب ب") - the source is not the one reading the screen.
     if not arabic_digits.is_quran_file(path):
         doc = arabic_digits.to_latin(doc)
+    # Owner 2026-12-19 (parent 21:00 EET): "built_from_sha في كل ملف منشور ... الملف اللي مالوش كاتب مش منشور، ده
+    # مجهول." Measured that evening: 7 of 54 served files said which commit built them and 47 said nothing, so the
+    # only answer to "is the served file the new code?" was a guess. Written here, at the one writer, unless the
+    # caller states it itself. It is safe for the hashed payload: generated_utc moves every build, this moves only
+    # when the code does.
+    if isinstance(doc, dict) and not doc.get('built_from_sha'):
+        try:
+            _sha, _state = code_sha_and_state(os.path.dirname(str(path)) or '.')
+            if _sha:
+                doc['built_from_sha'] = _sha
+                doc['built_from_sha_state'] = _state
+        except Exception:  # noqa: BLE001 - a tree without git says nothing rather than failing the write
+            pass
     if note_move is None:
         note_move = not os.environ.get('MADRID_SERVED_FILE_IS_DISCARDED')
     pair = SCOPE_PAIRS.get(os.path.basename(str(path)))

@@ -4358,7 +4358,10 @@ def fix_unattributed_source(doc, fetcher=None):
         if any(((t.get('rows') or []) and any((r.get('entity') or {}).get('id') for r in t['rows']))
                for t in tables):
             continue
-        note = ('الصف ده مش جاي من قراءة مسابقة على ٣٦٥: الرابط المسجل بيخلص عند competitions= من غير رقم، '
+        note = ('الصف ده مش جاي من قراءة مسابقة على 365: الرابط المسجل بيخلص عند competitions= من غير رقم، '
+                # 2026-12-19 (parent): Latin digits everywhere except Qur'anic content - a number the screen
+                # prints is 365, not ٣٦٥. The rule is about what a reader sees, and a note is read too.
+                
                 'والـid اللي عندنا مابيرجّعش جدول لاعبين. المصدر الحقيقي مش معروف.')
         touched = 0
         for key in ('scorers', 'assists'):

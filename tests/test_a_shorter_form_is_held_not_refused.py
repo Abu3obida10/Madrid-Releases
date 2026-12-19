@@ -75,7 +75,13 @@ class AShorterFormIsHeld(unittest.TestCase):
         held = B.hold_shorter_forms(fresh, published)
         r = fresh['competitions']['كأس الكونفيدرالية']['tables'][0]['rows'][0]
         self.assertEqual(held, 0)
-        self.assertNotIn('form_held', r)
+        # 2026-12-19 (parent 03:26): the block used to be removed here, and removing it took ten leaves out of
+        # competition_standings.json - `form_held` and its five values - so declared_drops refused the file on every
+        # run for 150 minutes. The hold still ends; the record of it stays, marked released, so the leaves are still
+        # there and a reader can see the hold ended rather than find a hole where it was.
+        self.assertIn('form_held', r)
+        self.assertTrue(r['form_held']['released'])
+        self.assertEqual(r['form_held']['value'], ['L', 'W'])
 
     def test_the_merged_spellings_are_held_too(self):
         """The same row is published under the competition and every spelling merged into it, and each is a path."""

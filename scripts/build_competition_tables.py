@@ -3750,8 +3750,20 @@ def hold_shorter_forms(doc, on_disk):
                         held += 1
                         continue
                     if len(now) >= len(was):
-                        # the window came back to its length: whatever was held is no longer being held
-                        row.pop('form_held', None)
+                        # The window came back to its length: whatever was held is no longer being held. The block
+                        # stays on the row with `released: true` rather than being removed - 2026-12-19, the same
+                        # refusal: dropping it removed ten leaves (`form_held` and its five values) that the
+                        # published file carried, so `declared_drops` refused the file and the standings screen sat
+                        # 150 minutes old. A record that says the hold ended is worth more than a hole where it was.
+                        if isinstance(prior, dict) and prior:
+                            released = dict(prior)
+                            released['released'] = True
+                            released['released_at'] = row.get('read_at')
+                            released['why'] = ('the source came back to the published length, so nothing is held; '
+                                               'the block stays so the record of the hold is not lost')
+                            row['form_held'] = released
+                        else:
+                            row.pop('form_held', None)
                         continue
                     reads = int(prior.get('reads') or 0) + 1
                     if reads >= HOLD_READS:

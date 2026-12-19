@@ -37,6 +37,17 @@ class AHeldFormKeepsTheLongerWindow(unittest.TestCase):
         self.assertEqual(row['form_shortened_from_source']['lengths'], [5, 4])
         self.assertEqual(row['form_shortened_from_source']['from_source'], ['W', 'W', 'L', 'D'])
 
+    def test_a_hold_that_ends_keeps_its_record(self):
+        # the second shape of the same refusal: the form came back to its length, the held block was popped, and the
+        # ten leaves it carried read as a loss to declared_drops.
+        on_disk = doc_with(['W', 'W', 'L', 'D'], held_value=['W', 'W', 'L', 'D', 'D'])
+        new = doc_with(['W', 'W', 'L', 'D', 'W'])
+        T.hold_shorter_forms(new, on_disk)
+        row = new['competitions']['الدوري الليبي']['tables'][0]['rows'][0]
+        self.assertIn('form_held', row, 'the record of the hold is not removed')
+        self.assertTrue(row['form_held']['released'])
+        self.assertEqual(row['form_held']['value'], ['W', 'W', 'L', 'D', 'D'])
+
     def test_a_row_the_source_does_not_print_still_stops(self):
         on_disk = doc_with(['W', 'W', 'L', 'D'], held_value=['W', 'W', 'L', 'D', 'D'])
         new = {'competitions': {'الدوري الليبي': {'tables': [{'name_ar': 'المجموعة ب', 'rows': []}]}}}

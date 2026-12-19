@@ -10,6 +10,7 @@ was fresh. A stamp that can lie is worse than a missing id, so every writer goes
 
 and the feed gate refuses a commit where the content moved and the marker did not.
 """
+import arabic_digits
 import datetime as dt
 import hashlib
 import io
@@ -436,6 +437,13 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     still wins.
 
     Returns (changed, stamp)."""
+    # Owner 2026-12-19 (parent 19:29 EET): "أرقام لاتينية في كل حاجة، والعربية-الهندية في محتوى القرآن بس." The
+    # conversion happens here, at the one writer every builder goes through, so a builder that forgets costs nothing
+    # and a file added tomorrow is covered the moment it is written. The Quran files are named in QURAN_FILES and are
+    # never touched. Measured on the served set that day: 3448 Arabic-Indic digits in 7 files, 3435 of them inside
+    # names the source prints ("يوتلسات ٨ غرب ب") - the source is not the one reading the screen.
+    if not arabic_digits.is_quran_file(path):
+        doc = arabic_digits.to_latin(doc)
     if note_move is None:
         note_move = not os.environ.get('MADRID_SERVED_FILE_IS_DISCARDED')
     pair = SCOPE_PAIRS.get(os.path.basename(str(path)))

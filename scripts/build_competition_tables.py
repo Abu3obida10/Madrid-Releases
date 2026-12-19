@@ -38,6 +38,7 @@ import declared_drops  # a shrink is allowed only where the manifest names every
 from standings_corrections import renamed_rows, verified_corrections
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for every lane
 import scorer_name_corrections  # the rows whose Arabic name is wrong: no name, the Latin one, and why
+import arabic_digits  # Latin digits in every published file; Arabic-Indic in the Quran files only
 import os
 import re
 import sys
@@ -4076,6 +4077,9 @@ def write(path, doc, guard=True):
     elif on_disk is not None:
         clear_diagnostic_loss(path)
     tmp = path + '.tmp'
+    # Owner 2026-12-19: a number on the screen is read as a number, so a published file writes Latin digits - the
+    # conversion happens here, at the write, not in a later cleanup that a new file would miss.
+    doc = arabic_digits.to_latin(doc)
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)
     os.replace(tmp, path)
@@ -4377,7 +4381,7 @@ def fix_unattributed_source(doc, fetcher=None):
             rec['source_attribution'] = {'status': 'broken', 'reason_ar': note, 'rows_relabelled': touched,
                                          'recorded_urls': broken}
             rec['competition_id_conflict'] = {
-                'reason_ar': ('الـid اللي عندنا (%s) مابيرجّعش جدول لاعبين على ٣٦٥، فمش هو الـid اللي جابت الصفوف.'
+                'reason_ar': ('الـid اللي عندنا (%s) مابيرجّعش جدول لاعبين على 365، فمش هو الـid اللي جابت الصفوف.'
                               % rec.get('canonical_id')),
                 'verified': 'stats_365(%s) answers no athlete table' % rec.get('canonical_id')}
             changed += touched

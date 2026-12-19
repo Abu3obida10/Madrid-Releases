@@ -212,7 +212,11 @@ COMMENTATOR_NOT_ANNOUNCED = 'لم يُعلن المعلق بعد'
 # either as «لم يُعلن المعلق بعد» is a claim the source never made, and it is the same distinction the whole day was
 # about: not asked is not asked-and-empty, and asked-and-empty is not pending.
 COMMENTATOR_NOT_LISTED = 'مفيش معلق مدرج على الصفحة'
-COMMENTATOR_STATES = ('announced', 'not_announced_yet', 'not_listed', 'beyond_source_horizon')
+# 2026-12-19 (parent 03:19): `source_page_has_no_field` is the state a page that carries no commentator block at
+# all supports. It is not `not_published_yet`: one is answered by time, the other never will be. An unlisted state
+# raises here, so the word has to be named before the fill can carry it.
+COMMENTATOR_STATES = ('announced', 'not_announced_yet', 'not_listed', 'beyond_source_horizon',
+                      'source_page_has_no_field')
 
 
 def _row_has_a_name(m):
@@ -301,6 +305,17 @@ def merge_commentator_fill_row(m, r):
     elif state == 'beyond_source_horizon':
         # the page does not reach this date: nothing was read, so nothing is claimed and no state is written
         pass
+    elif state == 'source_page_has_no_field':
+        # the page was read and has no commentator block: five blocks only (competition, round, ground, time, date).
+        # Waiting will not change it, so the row says so instead of saying "not announced yet".
+        if not _row_has_a_name(m):
+            m['commentator_state'] = 'source_page_has_no_field'
+            m['commentator_note_ar'] = (str(r.get('display') or r.get('note_ar') or '').strip()
+                                        or 'صفحة المباراة مفيهاش خانة معلق أصلًا، فالسكوت عنها ليس «لسه ما اتعلنش»')
+            m['commentator_source_url'] = url
+            m['commentator_read_at_utc'] = read_at
+            _record_the_check(m, r, url, read_at)
+            wrote.append('source_page_has_no_field')
     elif state == 'not_listed':
         # 2026-12-13 (parent): a status sentence is forbidden on a row that carries a name - not outweighed by the
         # name, forbidden. The card prints the name and the sentence under it, and the reader takes the sentence.

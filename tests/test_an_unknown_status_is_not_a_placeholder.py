@@ -22,11 +22,15 @@ class AStateIsNotAPlaceholder(unittest.TestCase):
         self.assertIn('status', spec.get('enum') or ())
         self.assertIn('match_status', spec.get('enum') or ())
 
-    def _placeholder(self, row):
+    def _run(self, row):
         res = {'errors': [], 'warnings': [], 'metrics': []}
         V.check_text_hygiene(res, [('k', row)], V.SPECS['match_live.json'])
-        found = [e for e in res['errors'] if e.get('check') == 'placeholder']
-        return found[0]['count'] if found else 0
+        ph = [e for e in res['errors'] if e.get('check') == 'placeholder']
+        pn = [w for w in res['warnings'] if w.get('check') == 'provenance_none_n']
+        return (ph[0]['count'] if ph else 0), (pn[0]['count'] if pn else 0)
+
+    def _placeholder(self, row):
+        return self._run(row)[0]
 
     def test_an_unknown_status_is_not_counted(self):
         self.assertEqual(self._placeholder({'match_key': 'k', 'status': 'unknown',
@@ -36,6 +40,16 @@ class AStateIsNotAPlaceholder(unittest.TestCase):
     def test_a_real_placeholder_beside_it_is_still_counted(self):
         self.assertEqual(self._placeholder({'match_key': 'k', 'status': 'unknown',
                                             'stadium_ar': 'غير معروف'}), 1)
+
+    def test_provenance_none_leaves_the_placeholder_count_and_keeps_its_own(self):
+        # «ماينفعش رقم يختفي لما نصلّح تعريفه. ينتقل لعدّاد تاني، مش يتمسح» - owner 2026-12-19 (parent 17:23)
+        ph, pn = self._run({'match_key': 'k', 'provenance_state': 'none'})
+        self.assertEqual(ph, 0)
+        self.assertEqual(pn, 1)
+
+    def test_the_two_counters_are_not_the_same_question(self):
+        ph, pn = self._run({'match_key': 'k', 'provenance_state': 'none', 'stadium_ar': 'غير معروف'})
+        self.assertEqual((ph, pn), (1, 1))
 
 
 if __name__ == '__main__':

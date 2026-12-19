@@ -422,7 +422,8 @@ SPECS.update({
     # was played (scripts/live_from_lane.py DELAYED_PASSED_REASON, and the aging pass that reaches a row nobody is
     # reading any more). Counted as a placeholder it put 18 of the 113 on match_live.json - the same rule the
     # centre's spec already carries for `status`, `score` and `goals_witness`.
-    "match_live.json": {"records": "rows", "required": [], "enum": {"status", "match_status"}},
+    "match_live.json": {"records": "rows", "required": [],
+                      "enum": {"status", "match_status", "provenance_state"}},
     "match_table.json": {"records": "tables", "required": []},
     # A row per centre fixture: the centre is what every reader starts from, so a fixture it publishes today
     # and this file does not carry is a lost row, whatever the count says. The key is declared so a baseline
@@ -857,6 +858,10 @@ def _is_an_image(path, url):
 
 
 REPORTING_CHECKS = frozenset({
+    # Owner 2026-12-19 (parent 17:23 Cairo): the rows that say no source produced the value they serve. It reports
+    # and never blocks - the row is honest about its provenance - and it must not be a silent zero: 95 rows on
+    # match_live.json at 15:16Z, moved here from the placeholder count when `provenance_state` became a vocabulary.
+    "provenance_none_n",
     # A drop the centre made is stated with its count and its keys, and it reports rather than blocks: the row is
     # already out of the file, so halting the publish over it would cost a live window for a decision already taken.
     # It must stay loud, though - a row that disappears without a name is the defect, and a silent zero is not a pass.
@@ -1597,6 +1602,10 @@ def check_text_hygiene(res, rows, spec):
     enum_paths = set(spec.get("enum_paths") or ())
     dash_err, dash_warn, ph_err, junk_err, empty_str = [], [], [], [], []
     witness_none = []
+    # Owner 2026-12-19 (parent 17:23 Cairo): «ماينفعش رقم يختفي لما نصلّح تعريفه. ينتقل لعدّاد تاني، مش يتمسح».
+    # `provenance_state: none` is a fact - no source produced the value - and declaring it a vocabulary takes it out
+    # of the placeholder count. It moves here, with its own name, so the 95 rows are still a number somebody reads.
+    provenance_none = []
     for key, row in rows:
         for path, value in leaves(row):
             if not isinstance(value, str):
@@ -1614,6 +1623,11 @@ def check_text_hygiene(res, rows, spec):
                 continue
             if any(c in v for c in DASH_CHARS):
                 (dash_warn if fld in free else dash_err).append((key, where, v[:80]))
+            if fld == "provenance_state" and v.lower() == "none":
+                # counted whether or not the field is declared a vocabulary: a declared one leaves the placeholder
+                # count and lands here, an undeclared one is counted in both - and the two numbers are different
+                # questions, so neither is allowed to swallow the other.
+                provenance_none.append((key, where, v))
             if v.lower() in PLACEHOLDERS and fld not in enum and not in_enum_tree:
                 # `none` in a provenance witness is a value that states a fact - nobody
                 # witnessed this - not a placeholder standing in for one. It leaves the placeholder counter and
@@ -1636,6 +1650,9 @@ def check_text_hygiene(res, rows, spec):
     for _side, _items in sorted(by_side.items()):
         add_warning(res, _side + "_without_a_witness", len(_items),
                     "%d rows say nothing witnessed their %s" % (len(_items), _side), _items)
+    add_warning(res, "provenance_none_n", len(provenance_none),
+                "%d row(s) carry provenance_state none: no source produced the value they serve" % len(provenance_none),
+                provenance_none)
     add_error(res, "dash", len(dash_err), "em/en dash used as a value in a rendered field", dash_err)
     add_warning(res, "dash_in_prose", len(dash_warn), "em/en dash inside a prose field", dash_warn)
     add_error(res, "placeholder", len(ph_err), "placeholder string where a value belongs", ph_err)

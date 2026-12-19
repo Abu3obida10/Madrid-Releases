@@ -32,6 +32,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import net_url                                 # noqa: E402  (scripts/net_url.py - quote_url, see get() below)
 import ys_events                              # noqa: E402  (scripts/ys_events.py - the reader's own module
 # name; the lane failed at 19:41Z with ModuleNotFoundError: No module named 'scripts_ys_events' because the import
 # named a file that does not exist under that name)
@@ -82,7 +83,12 @@ class Stopped(Exception):
 
 
 def get(url, pause):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
+    # 2026-12-19 (parent 17:42 Cairo): measured on the 15:52Z run of this lane - 3 of 12 in-play fixtures failed
+    # with `'ascii' codec can't encode character`, not with a refusal: a slug built from a team name carries
+    # Köln, 1º, Athlétique, and urllib raises while it encodes the request line, before any connection is made.
+    # net_url.quote_url is the repo's one answer to that (owner 2026-12-09), and it leaves an encoded url alone.
+    req = urllib.request.Request(net_url.quote_url(url),
+                                 headers={'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8'})
     try:
         with urllib.request.urlopen(req, timeout=25) as r:
             body = r.read().decode('utf-8', 'ignore')

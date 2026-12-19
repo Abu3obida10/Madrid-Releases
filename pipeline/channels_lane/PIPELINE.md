@@ -28,9 +28,9 @@ for f in match_center.json match_channels.json channels_frequencies.json; do
 done
 ```
 
-## الخطوة 2 — قراية live-feed و liveonsat (cloud browser، config-h)
+## الخطوة 2 — قراية live-feed و liveonsat (cloud browser، config-b)
 
-1. `cloud_browser_scheduler acquire --config config-h --url https://live-feed.net/tv-guide`
+1. `cloud_browser_scheduler acquire --config config-b --url https://live-feed.net/tv-guide` (البديل: `--config config-h`)
 2. `cloud_browser execute-js --script-file /downloads/pipeline/lf_js_logo.txt` → `/tmp/lf_raw.json`
 3. `cloud_browser navigate https://liveonsat.com/2day.php` ثم `execute-js 'return document.body.innerText;'` → `/tmp/los_raw.json`
 4. `tools workspace put` للملفين

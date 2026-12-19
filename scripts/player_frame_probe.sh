@@ -35,12 +35,17 @@ if [ -z "$focus" ]; then
   adb exec-out screencap -p > out/player-frame.png 2>/dev/null || true
   exit 1
 fi
-case "$focus" in
-  *"$PLAYER_ACTIVITY_NAME"*) ;;
-  *) echo "PLAYER-FRAME lit=n/a reason=player_not_foreground detail=$(echo "$focus" | tr '\n' ' ' | cut -c1-200)"
-     adb exec-out screencap -p > out/player-frame.png 2>/dev/null || true
-     exit 1 ;;
-esac
+# Owner 2026-12-19 (parent 18:37 EET): the dump abbreviates the package - it prints
+# `com.uobidah.madridlauncher/.iptv.LocalMediaActivity` for the full class name, so matching the full string alone
+# reported the player as not in front while it was. Either form counts.
+short=${PLAYER_ACTIVITY_NAME#"$PLAYER_PACKAGE"}
+if echo "$focus" | grep -qF "$PLAYER_ACTIVITY_NAME" || echo "$focus" | grep -qF "/$short"; then
+  :
+else
+  echo "PLAYER-FRAME lit=n/a reason=player_not_foreground detail=$(echo "$focus" | tr '\n' ' ' | cut -c1-200)"
+  adb exec-out screencap -p > out/player-frame.png 2>/dev/null || true
+  exit 1
+fi
 adb exec-out screencap -p > out/player-frame.png
 if [ ! -s out/player-frame.png ]; then echo "PLAYER-FRAME lit=n/a reason=no_frame"; exit 1; fi
 adb shell dumpsys media.player > out/media-player.txt 2>/dev/null || true

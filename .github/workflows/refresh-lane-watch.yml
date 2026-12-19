@@ -28,7 +28,7 @@ on:
 
 permissions:
   contents: read
-  actions: read
+  actions: write   # 2026-12-19: this lane is the dispatcher for the lanes whose own cron GitHub drops
   issues: write
 
 concurrency:
@@ -50,6 +50,19 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/refresh_lane_watch.py | tee /tmp/watch.txt
+
+      # Owner 2026-12-19 (parent 19:48 EET): "لينة بتشتغل بس لما حد يفتكر يعمل dispatch = لينة مش موجودة." This lane
+      # is the one measured running on its own cron (17:45:03Z), so it holds the clock for the lanes that never do:
+      # refresh-channels-30 had 100 of 100 sampled runs on workflow_dispatch back to 2026-12-16. One dispatch per
+      # lane per window, never on top of a run already in progress (the repo sets cancel-in-progress), and every
+      # line says the lane, the time and why.
+      - name: Dispatch the lanes that stopped running themselves
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/dispatch_the_lanes_that_never_run.py --apply | tee /tmp/dispatch.txt
 
       - name: Say so where a person will see it, naming the step
         if: always()

@@ -89,6 +89,19 @@ jobs:
             --out work/screenshot.apk work/aligned.apk
           echo "SHOT_APK=$PWD/work/screenshot.apk" >> "$GITHUB_ENV"
 
+          # Owner 2026-12-19 (parent 18:16 EET): the package and the activity come from the APK, never from a guess.
+          badging=$("$bt/aapt" dump badging work/original.apk 2>/dev/null || "$bt/aapt2" dump badging work/original.apk 2>/dev/null || true)
+          pkg=$(printf '%s\n' "$badging" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          act=$(printf '%s\n' "$badging" | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" | head -1)
+          if [ -z "$pkg" ] || [ -z "$act" ]; then
+            echo "PLAYER-FRAME lit=n/a reason=no_launchable_activity"
+            echo "::error::the apk names no launchable activity; nothing here can open the player"
+            exit 1
+          fi
+          echo "the apk launches $pkg/$act"
+          echo "LAUNCH_PACKAGE=$pkg" >> "$GITHUB_ENV"
+          echo "LAUNCH_ACTIVITY=$act" >> "$GITHUB_ENV"
+
       - name: Boot the emulator, open the player, photograph its surface
         id: shot
         continue-on-error: true
@@ -114,10 +127,14 @@ jobs:
             adb shell wm density 160
             adb install -r "$SHOT_APK"
             adb logcat -c
-            start=$(adb shell am start -W -n "$PACKAGE/$PLAYER_ACTIVITY" --es com.uobidah.madridlauncher.iptv2.URL "$STREAM_URL" --es com.uobidah.madridlauncher.iptv2.NAME "Player frame" --ez com.uobidah.madridlauncher.iptv2.LIVE true 2>&1 || true)
+            start=$(adb shell am start -W -n "$LAUNCH_PACKAGE/$LAUNCH_ACTIVITY" --es "$LAUNCH_PACKAGE.iptv2.URL" "$STREAM_URL" --es "$LAUNCH_PACKAGE.iptv2.NAME" "Player frame" --ez "$LAUNCH_PACKAGE.iptv2.LIVE" true 2>&1 || true)
             echo "$start" | tee out/am-start.txt
+            if [ ! -s out/am-start.txt ]; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=am_start_printed_nothing"; exit 1; fi
             if echo "$start" | grep -qi 'Error\|Permission Denial'; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(echo "$start" | tr '\n' ' ' | cut -c1-200)"; adb shell dumpsys window | head -40 > out/window.txt || true; exit 1; fi
             sleep 25
+            focus=$(adb shell dumpsys window | grep -m1 mCurrentFocus || true)
+            echo "$focus" | tee out/focus.txt
+            if ! echo "$focus" | grep -q "$LAUNCH_PACKAGE"; then echo "PLAYER-FRAME lit=n/a reason=player_not_foreground detail=$(echo "$focus" | tr '\n' ' ' | cut -c1-200)"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi
             adb exec-out screencap -p > out/player-frame.png
             if [ ! -s out/player-frame.png ]; then echo "PLAYER-FRAME lit=n/a reason=no_frame"; exit 1; fi
             adb shell dumpsys media.player > out/media-player.txt 2>/dev/null || true
@@ -172,8 +189,13 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
+          line=$(head -1 out/lit.txt 2>/dev/null || true)
+          case "$line" in
+            lit=*) ;;
+            *) echo "::error::no lit reading this run: ${line:-absent}"; exit 1 ;;
+          esac
           if [ ! -s out/player-frame.png ]; then
-            echo "::error::no frame this run: $(head -1 out/lit.txt 2>/dev/null || echo 'lit=n/a reason=no_frame')"
+            echo "::error::no frame this run: $line"
             exit 1
           fi
           python3 scripts/player_frame_lit.py out/player-frame.png

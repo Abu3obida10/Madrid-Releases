@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T14:58Z#b7282494#10b3c69#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows';
-const BUILD_CODE='b7282494';
+const BUILD='2026-12-19T15:05Z#0ef72995#b1e6312#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping';
+const BUILD_CODE='0ef72995';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -2076,7 +2076,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
         if(!(f.ko>now-4*3600e3&&f.ko<now+6*3600e3)) return false;
         const ids=idsFor.get(f.key);
         if(!ids||!ids.length) return true;
-        return !ids.some(id=>liveIds.has(id));
+        if(!ids.some(id=>liveIds.has(id))) return true;
+        /* 2026-12-19 (parent 14:23 Cairo, measured 14:22Z): an id in the crosswalk is not a mapping. The detail
+           rotation resolves a row's game through revMap, which reads MAP365 only - so a fixture whose crosswalk id
+           is already live was dropped from `need` here and never pinned, and it never reached the rotation. Measured
+           with fourteen live rows: five had a MAP365 entry and were read every 10 s, nine had none and sat 30-60 s
+           old, while pinDbg listed their ids and live:true. Ask for the pin whenever MAP365 holds no entry for any
+           of the fixture's ids. Same gates, same winner rules - only the fixtures that were being skipped. */
+        return !ids.some(id=>MAP365[id]!=null);
       });
       st.pinDbg=(st.fx||[]).filter(f=>f.ko>now-4*3600e3&&f.ko<now+6*3600e3).slice(0,40).map(f=>({k:f.key,ids:(idsFor.get(f.key)||[]),live:(idsFor.get(f.key)||[]).some(id=>liveIds.has(id))}));
       // A pin needs a clear winner: the best pair at least PIN_MIN, and at least PIN_MARGIN clear of the runner-up

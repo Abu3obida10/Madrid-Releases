@@ -221,6 +221,30 @@ def key_of(source, g):
     return '%s:%s:%s:%s' % (source, g.get('side'), g.get('minute'), (g.get('player') or ''))
 
 
+def ys_id_of_key(key):
+    """The ysscores page id our own match_key carries: '2026-12-19|12:30|ys:9937|ys:10261' -> '9937'.
+
+    A finished fixture is not in match_live.json, so the row built for a named key has no ys_match_id and the page
+    map may not carry the key either - the id is in the key itself, put there by the lane that matched the fixture.
+    """
+    for part in str(key or '').split('|'):
+        if part.startswith('ys:') and part[3:].strip().isdigit():
+            return part[3:].strip()
+    return None
+
+
+def _kickoff_of_key(key):
+    """The kickoff a match_key carries: '2026-12-19|12:30|ys:1|ys:2' -> '2026-12-19T12:30:00Z'.
+
+    A named key may not be in match_live.json at all - a finished fixture drops out of it - so the row this reader
+    builds for it takes its kickoff from the key rather than leaving it empty.
+    """
+    parts = str(key or '').split('|')
+    if len(parts) >= 2 and parts[0] and parts[1]:
+        return '%sT%s:00Z' % (parts[0], parts[1])
+    return None
+
+
 def in_play(row, now):
     st = str(row.get('status') or '').lower()
     if st in ('finished', 'ft', 'ended'):
@@ -270,15 +294,27 @@ def main(argv=None):
     ap.add_argument('--now')
     ap.add_argument('--root', default=ROOT)
     ap.add_argument('--no-discover', action='store_true', help='never read the FilGoal listing for an unlinked fixture')
+    # Owner 2026-12-19 (parent 18:54 Cairo): "شغّل قراية الـ35". The 48 rows the centre marks short are finished
+    # fixtures, so in_play() excludes every one of them and a run with --max-fixtures would never look at them. This
+    # reads the named fixtures and nothing else: the caller names what it wants measured, the reader does not guess.
+    ap.add_argument('--match-keys', default='', help='comma-separated match_keys to read, in play or not')
     args = ap.parse_args(argv)
     root = args.root
     now = parse_iso(args.now) if args.now else datetime.datetime.now(datetime.timezone.utc)
     now = now.replace(tzinfo=datetime.timezone.utc) if now.tzinfo is None else now
 
     live = load(os.path.join(root, MATCH_LIVE), {}) or {}
-    rows = [r for r in (live.get('rows') or []) if r.get('match_key') and in_play(r, now)]
-    rows.sort(key=lambda r: str(r.get('kickoff_utc') or ''), reverse=True)
-    rows = rows[:args.max_fixtures]
+    _wanted = [k.strip() for k in str(args.match_keys or '').split(',') if k.strip()]
+    if _wanted:
+        _by_key = {r.get('match_key'): r for r in (live.get('rows') or []) if r.get('match_key')}
+        rows = []
+        for _k in _wanted:
+            rows.append(_by_key.get(_k) or {'match_key': _k, 'kickoff_utc': _kickoff_of_key(_k),
+                                            'status': 'finished'})
+    else:
+        rows = [r for r in (live.get('rows') or []) if r.get('match_key') and in_play(r, now)]
+        rows.sort(key=lambda r: str(r.get('kickoff_utc') or ''), reverse=True)
+        rows = rows[:args.max_fixtures]
     fg_pages = (load(os.path.join(root, FG_PAGES), {}) or {}).get('matches') or {}
     # 2026-12-19 (parent 17:42 Cairo): measured on data/live_goals_sources.json of 2026-12-17T14:40:36Z - ys_read 0,
     # ys_ok 0, goals_ys 0, and 39 of 43 rows carrying `no_ys_match_id` because the live lane had published those rows
@@ -299,7 +335,7 @@ def main(argv=None):
     doc = {'schema': 'live-goals-sources/1', 'generated_at': now_utc(), 'note': NOTE, 'matches': {}}
     counts = {'fixtures_in_play': len(rows), 'ys_read': 0, 'ys_ok': 0, 'fg_read': 0, 'fg_ok': 0,
               'goals_ys': 0, 'goals_fg': 0, 'stopped': None,
-              'ys_id_from_live_row': 0, 'ys_id_from_page_map': 0, 'ys_id_from_fixtures': 0,
+              'ys_id_from_live_row': 0, 'ys_id_from_page_map': 0, 'ys_id_from_fixtures': 0, 'ys_id_from_key': 0,
               'ys_no_id': 0, 'ys_unreadable': {}}
     stopped = None
     for row in rows:
@@ -311,6 +347,10 @@ def main(argv=None):
                 if _k and _k in ys_page_by_key:
                     ys_id, ys_id_from = ys_page_by_key[_k], 'page_map'
                     break
+        if not ys_id:
+            _k_id = ys_id_of_key(mk)
+            if _k_id:
+                ys_id, ys_id_from = _k_id, 'key'
         if not ys_id and not args.offline and not stopped and not args.no_discover:
             if ys_listing is None:
                 try:
@@ -323,7 +363,8 @@ def main(argv=None):
             if _pair and _pair in ys_listing:
                 ys_id, ys_id_from = ys_listing[_pair], 'fixtures_listing'
         if ys_id:
-            counts[{'live_row': 'ys_id_from_live_row', 'page_map': 'ys_id_from_page_map'}.get(ys_id_from, 'ys_id_from_fixtures')] += 1
+            counts[{'live_row': 'ys_id_from_live_row', 'page_map': 'ys_id_from_page_map',
+                'key': 'ys_id_from_key'}.get(ys_id_from, 'ys_id_from_fixtures')] += 1
         else:
             counts['ys_no_id'] += 1
         entry = {'ys_match_id': ys_id, 'ys_match_id_from': ys_id_from, 'kickoff_utc': row.get('kickoff_utc'),
@@ -412,6 +453,14 @@ def main(argv=None):
             entry['unreadable']['filgoal'] = 'no_page'
 
         entry['first_seen'] = first
+        # Owner 2026-12-19 (parent 18:54): naming a fixture whose page does not answer must not wipe the goals the
+        # file already had for it. A run that read nothing keeps the previous pages and says so; the `unreadable`
+        # reasons of this run stay beside them, so "not read" and "read and empty" never look the same.
+        if 'ys' not in entry and 'filgoal' not in entry and (prev_mk.get('ys') or prev_mk.get('filgoal')):
+            entry['carried_forward'] = 'fixture not read this run'
+            for _s in ('ys', 'filgoal'):
+                if prev_mk.get(_s):
+                    entry[_s] = prev_mk[_s]
         doc['matches'][mk] = entry
         if stopped:
             break

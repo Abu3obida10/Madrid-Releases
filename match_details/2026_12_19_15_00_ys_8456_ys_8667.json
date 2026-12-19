@@ -8,9 +8,9 @@
  "away_ar": "هال سيتي",
  "status": "live",
  "score": {
-  "home": 1,
-  "away": 0,
-  "as_of": "2026-12-19T16:28:38.897Z",
+  "home": 2,
+  "away": 1,
+  "as_of": "2026-12-19T16:58:58.692Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -19,7 +19,7 @@
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state first_read at all",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (460 row(s) in the file, updated_at 2026-12-19T16:45:19Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (464 row(s) in the file, updated_at 2026-12-19T17:00:37Z)",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
@@ -32,7 +32,8 @@
   "referee.name_ar": "not_stated_by_sources: the source gives the referee in Latin script only; no Arabic name is invented",
   "channel.alt_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under alt_latin and no Arabic spelling is invented",
   "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
-  "lineups": "no_starters_stated"
+  "lineups": "no_starters_stated",
+  "goals": "goals_fewer_than_score: the goal list on this row says 1-0 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -667,7 +668,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-19T16:58:18Z",
+ "written_at": "2026-12-19T17:18:44Z",
  "round": {
   "value": "الجولة 16",
   "source": "365scores game endpoint",
@@ -748,7 +749,7 @@
   "channel.state_note_ar": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state channel but not this value, so the block is published without it",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "stats": "not_played",
-  "goals": "goals_published_in_centre",
+  "goals": "goals_fewer_than_score",
   "goals_source": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) state none of goals_source, so the block is published without it",
   "goals_source.document_reason": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_source at all",
   "goals_source.rows": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state goals_source at all",
@@ -834,7 +835,7 @@
    "name_ar_source_url": "https://www.fotmob.com/teams/8667/overview"
   }
  },
- "value_changed_at": "2026-12-19T16:58:18Z",
+ "value_changed_at": "2026-12-19T17:18:44Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -1176,7 +1177,6 @@
  "data_as_of": "2026-12-08T14:24:32Z",
  "data_as_of_absent": {
   "form": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "lineups": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
@@ -1286,7 +1286,8 @@
   ]
  },
  "absent_reason": {
-  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
+  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
+  "goals": "the goal list on this row says 1-0 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "lineups": {
   "predicted": {
@@ -1948,31 +1949,30 @@
    "checked_at_utc": "2026-12-19T14:11:02Z"
   }
  },
- "goals": [
-  {
-   "minute": 42,
-   "team": "home",
-   "player_ar": "إيرلينج هالاند",
-   "player_script": "ar",
-   "player_photo": null,
-   "type": "goal",
-   "assist_ar": null,
-   "assist_script": null,
-   "state": "live_ticks_365",
-   "source_urls": [],
-   "player_id": null,
-   "player_id_source": null
-  }
- ],
  "goals_source": {
   "source": "match_center.json",
   "why": "this document read no goal list for the fixture and the centre publishes 1, so the list the card already draws is the one the details page draws",
   "rows": 1,
   "document_reason": "goals_published_in_centre"
  },
- "score_at_validation": "1-0",
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ "stopped": {
+  "fields": [
+   "goals"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (lineup file, 365 page, probe page) do not state it"
+  }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 1
+  },
+  "found": {
+   "home": 1,
+   "away": 0
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

@@ -1,8 +1,12 @@
 name: guards report
 
-# This lane is a REPORT, not the gate. The gate is the source shape checks in guards-tests.yml (10 classes,
-# 27 checks). A red here is a number to read and a name to act on; it does not stop a merge, and nobody should
-# read its red as "the build is blocked" or its green as "the build was checked".
+# This lane is a REPORT, and there is no gate behind it. Until 2026-12-19 this header said "the gate is the source
+# shape checks in guards-tests.yml (10 classes, 27 checks)". That file exists in neither this repository nor the
+# private source repository - checked in both on 2026-12-19 - so the sentence pointed every reader at a protection
+# that was not there. A red here is a number to read and a name to act on; it stops nothing. The guards that do stop
+# something are the ones a lane runs before its own push: refresh-centre, refresh-news-ticker, refresh-commentators,
+# freshness-gate. Measured on b0fd80566: of the 71 guards listed below, 21 are also called from another workflow and
+# 50 run nowhere else.
 #
 # Owner 2026-12-08 (parent): nine guards in this repo were written to stop a defect that had already happened, and
 # none of them was ever called - so none of them could stop anything. This lane runs every guard, all of them, and

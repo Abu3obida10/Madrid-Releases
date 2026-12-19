@@ -66,6 +66,18 @@ class ANamePrintedUnderTheChannelStillMerges(unittest.TestCase):
         self.assertEqual(row['reason'], 'page_without_commentator_block')
         self.assertEqual(counts['states_corrected'], 1)
 
+    def test_two_words_about_one_page_do_not_disagree(self):
+        # the state batch carries commentator_state and a null state, so the correction landed on one field and the
+        # row held not_published_yet beside source_page_has_no_field.
+        current = {'rows': [{'match_key': 'k', 'read_at': '2026-12-18T23:16:02Z',
+                             'state': 'not_published_yet', 'commentator_state': 'not_published_yet'}]}
+        incoming = {'rows': [{'match_key': 'k', 'read_at': '2026-12-18T23:16:02Z', 'state': None,
+                              'commentator_state': 'source_page_has_no_field'}]}
+        doc, _ = M.merge(current, incoming)
+        row = doc['rows'][0]
+        self.assertEqual(row['state'], 'source_page_has_no_field')
+        self.assertEqual(row['commentator_state'], 'source_page_has_no_field')
+
     def test_an_older_read_fills_a_null_and_moves_nothing_else(self):
         current = {'rows': [{'match_key': 'k', 'read_at': '2026-12-18T23:15:38Z', 'commentator_ar': None,
                              'channel_ar': 'قناة قديمة'}]}

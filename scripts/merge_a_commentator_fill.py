@@ -80,11 +80,28 @@ def _name_and_state_agree(row):
     return row
 
 
+def _one_absence_one_word(row):
+    """`state` and `commentator_state` are two words for one fact, so they may not disagree about a page.
+
+    2026-12-19: the state batch carries `commentator_state: source_page_has_no_field` and `state: null`, so the
+    correction landed on one field and the row then held `state: not_published_yet` beside
+    `commentator_state: source_page_has_no_field` - one says the source has not announced, the other says the source
+    has no such field. The two lead a reader to opposite next steps. `commentator_state` is the word the centre
+    reads, so `state` follows it when both are describing an absence.
+    """
+    word = str(row.get('commentator_state') or '').strip()
+    if word in SAYS_NOBODY and str(row.get('state') or '').strip() in SAYS_NOBODY \
+            and row.get('state') != word:
+        row.setdefault('state_was', row.get('state'))
+        row['state'] = word
+    return row
+
+
 def merge(current, incoming, merged_at=None):
     # every stored row is flattened once, not only the ones this fill happens to name: a name that sat inside
     # `primary` is on the row the centre reads from the moment the file is merged, whether or not this fill
     # touches that row.
-    rows = [_name_and_state_agree(_one_shape(dict(r))) if isinstance(r, dict) else r
+    rows = [_one_absence_one_word(_name_and_state_agree(_one_shape(dict(r)))) if isinstance(r, dict) else r
             for r in (current.get('rows') or [])]
     index = {r.get('match_key'): r for r in rows if isinstance(r, dict)}
     added, updated, kept, filled_from_older, states_corrected = 0, 0, 0, 0, 0
@@ -124,7 +141,7 @@ def merge(current, incoming, merged_at=None):
                     old[field] = value
                     corrected += 1
             if filled or corrected:
-                _name_and_state_agree(old)
+                _one_absence_one_word(_name_and_state_agree(old))
                 if filled:
                     filled_from_older += 1
                 if corrected:

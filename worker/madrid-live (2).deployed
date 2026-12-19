@@ -12,6 +12,15 @@ import CFG from './sources.js';
 import {parseDetail,resolveGoals,compactRows,isMajor,photoUrl} from './detail.js';
 import {buildIndex,resolve as lsResolve} from './livescore.js';
 import { mergeGoals, nameLinks, isRejectedGoal } from './goals_merge.js';
+
+/* FIELD NAMES ARE A CONTRACT (parent, 2026-12-19 19:27 Cairo).
+   When a field in a served row is renamed, every consumer of that name moves in the same commit - the feed gate's
+   key_fields, the lane scripts, the app. 2026-12-19: `score_365_folded` became
+   `score_365_folded_not_the_match_score` (the name was a lie: the field folds shootout kicks in), the worker shipped
+   the new name, and `scripts/feed_gate/validate_feeds.py` kept asking for the old one, so the guard read zero and the
+   live lane sat stopped for 38 minutes. Nothing was wrong with the bytes; the consumer was left behind.
+   A rename is not one edit. Grep the repo for the old name before you stamp the build, and change every hit that
+   reads the field - or publish the old name beside the new one for one cycle. */
 const MAP365={4772987:'2026-12-03|12:30|pharco-fc|ismaily-sc',4805307:'2026-12-03|15:00|petrol-asyut|el-mokawloon-sc',4805308:'2026-12-03|18:00|talaea-el-gaish|ittihad-alexandria-sc',4789419:'2026-12-03|17:30|al-hilal-sfc|al-diriyah-fc',4741972:'2026-12-03|20:00|tottenham-hotspur|fulham-fc',4732610:'2026-12-04|19:45|bologna-fc-1909|as-roma',4734501:'2026-12-04|19:00|sc-telstar|fc-groningen',4735183:'2026-12-04|19:45|fc-toulouse|paris-saint-germain',4745996:'2026-12-04|20:00|sheffield-united|west-ham-united',4747914:'2026-12-04|18:30|scr-altach|red-bull-salzburg',4750771:'2026-12-04|20:00|deportivo-alavés|rcd-espanyol-barcelona',4755326:'2026-12-04|19:30|fc-bayern-munich|sc-paderborn-07',4763725:'2026-12-04|17:00|galatasaray|caykur-rizespor',4772979:'2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club',4772980:'2026-12-04|12:30|tersana-fc|entag-el-harby',4772981:'2026-12-04|12:30|baladiyat-el-mahalla|dayrout-sc',4772982:'2026-12-04|12:30|el-dakhlia-sc|tanta-sc',4772983:'2026-12-04|12:30|proxy-fc|la-viena-fc',4772984:'2026-12-04|12:30|masar|mega-sport',4789411:'2026-12-04|12:40|neom-sc|al-kholood-club',4789415:'2026-12-04|17:30|al-nassr-fc|al-qadsiah-fc',4789416:'2026-12-04|12:55|al-khaleej-fc|al-ittihad-club',4789418:'2026-12-04|15:15|al-ahli-sfc|al-faisaly-fc',4886683:'2026-12-04|19:00|mc-algiers|zamalek-sc',4886725:'2026-12-04|16:00|durban-city-football-club|azam-fc',4903985:'2026-12-04|15:00|serbia-u17|france-u17',4903986:'2026-12-04|13:00|mali-u17|venezuela-u17',4904022:'2026-12-04|16:00|japan-u17|colombia-u17',4905471:'2026-12-04|19:30|wimborne-town-fc|bradford-city',4905473:'2026-12-04|19:45|wycombe-wanderers|milton-keynes-dons',4741965:'2026-12-05|15:00|manchester-united|coventry-city',4741968:'2026-12-05|12:30|chelsea-fc|liverpool-fc',4741971:'2026-12-05|15:00|afc-bournemouth|hull-city',4741970:'2026-12-05|15:00|aston-villa|crystal-palace',4741966:'2026-12-05|15:00|leeds-united|ipswich-town',4741963:'2026-12-05|17:30|nottingham-forest|brighton-hove-albion',4741969:'2026-12-05|20:00|brentford-fc|manchester-city',4750765:'2026-12-05|13:00|racing-santander|deportivo-a-coruña',4750764:'2026-12-05|15:15|rayo-vallecano|levante-ud',4750762:'2026-12-05|17:30|villarreal-cf|real-sociedad',4750768:'2026-12-05|20:00|fc-barcelona|celta-de-vigo',4732604:'2026-12-05|14:00|ac-monza|como-1907',4732608:'2026-12-05|17:00|frosinone-calcio|inter-milan',4732602:'2026-12-05|19:45|ssc-napoli|us-lecce',4755321:'2026-12-05|14:30|fc-augsburg|1.fc-köln',4755324:'2026-12-05|14:30|bayer-04-leverkusen|borussia-mönchengladbach',4755323:'2026-12-05|14:30|sc-freiburg|tsg-1899-hoffenheim',4755325:'2026-12-05|14:30|rb-leipzig|1.fsv-mainz-05',4755320:'2026-12-05|14:30|1.fc-union-berlin|hamburger-sv',4755322:'2026-12-05|17:30|eintracht-frankfurt|sv-werder-bremen',4735189:'2026-12-05|16:15|losc-lille|aj-auxerre',4735190:'2026-12-05|19:45|rc-lens|le-havre-ac',4735187:'2026-12-05|19:45|as-monaco|angers-sco',4735186:'2026-12-05|19:45|paris-fc|le-mans-fc',4735184:'2026-12-05|19:45|rc-strasbourg-alsace|fc-lorient',4789414:'2026-12-05|14:40|al-riyadh-sc|al-hazem-sc',4886681:'2026-12-05|13:00|orlando-pirates|renaissance-de-berkane',4886682:'2026-12-05|16:00|club-africain|young-africans-sc',4886678:'2026-12-05|19:00|mas-fès|al-hilal-club',4886724:'2026-12-05|13:00|red-arrows-fc|as-maniema-union',4904318:'2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad',4886726:'2026-12-05|19:00|al-ahli-sc-libya|as-far-rabat',4905475:'2026-12-05|15:00|chesterfield-fc|cheltenham-town',4905476:'2026-12-05|15:00|wigan-athletic|barnsley-fc',4905477:'2026-12-05|15:00|exeter-city|stevenage-fc',4905478:'2026-12-05|15:00|york-city|carlisle-united',4905479:'2026-12-05|15:00|colchester-united|mansfield-town',4905480:'2026-12-05|15:00|rochdale-afc|newport-county',4905481:'2026-12-05|15:00|port-vale-fc|leyton-orient',4905482:'2026-12-05|15:00|shrewsbury-town|burton-albion',4905472:'2026-12-05|15:00|rotherham-united|bristol-rovers',4905474:'2026-12-05|15:00|reading-fc|stockport-county',4905485:'2026-12-05|17:15|dover-athletic|leicester-city',4905484:'2026-12-05|20:00|barrow-afc|kidderminster-harriers',4763728:'2026-12-05|16:00|basaksehir-fk|fenerbahce',4757219:'2026-12-05|15:30|cd-nacional|sl-benfica',4757221:'2026-12-05|18:00|cd-santa-clara|fc-porto',4746004:'2026-12-05|12:30|bolton-wanderers|blackburn-rovers',4746003:'2026-12-05|12:30|bristol-city|swansea-city',4745998:'2026-12-05|12:30|middlesbrough-fc|derby-county',4745994:'2026-12-05|12:30|watford-fc|millwall-fc',4746001:'2026-12-05|15:00|cardiff-city|lincoln-city',4746000:'2026-12-05|15:00|charlton-athletic|birmingham-city',4745999:'2026-12-05|15:00|norwich-city|wrexham-afc',4745997:'2026-12-05|15:00|portsmouth-fc|west-bromwich-albion',4745995:'2026-12-05|15:00|stoke-city|queens-park-rangers',4734500:'2026-12-05|15:30|willem-ii-tilburg|feyenoord-rotterdam',4734502:'2026-12-05|17:45|sparta-rotterdam|nec-nijmegen',4734507:'2026-12-05|19:00|az-alkmaar|psv-eindhoven',4734506:'2026-12-05|20:00|fortuna-sittard|pec-zwolle',4741593:'2026-12-05|15:00|celtic-fc|st.-johnstone-fc',4776045:'2026-12-05|18:00|olympiacos-piraeus|aek-athens',4747917:'2026-12-05|16:00|tsv-hartberg|grazer-ak-1902',4747918:'2026-12-05|18:30|rapid-vienna|lask',4789417:'2026-12-05|12:15|al-fayha-fc|al-fateh-sc',4905483:'2026-12-05|15:00|grimsby-town|oldham-athletic',4745993:'2026-12-05|15:00|wolverhampton-wanderers|southampton-fc',4638379:'2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt',4905517:'2026-12-07|16:00|ys:6585|ys:78789',4818346:'2026-12-07|16:00|ys:102111|ys:8577',4818347:'2026-12-07|16:00|ys:101919|ys:101904'};
 const ULS='https://prod-public-api.livescore.com/v1/api/app/live/soccer/0?locale=en';
 // LiveScore as an independent field source (spec 2026-12-07). Its own floor is max-age=10, so the date feed is
@@ -764,8 +773,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T15:18:05Z#53a6e111#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#focus-cycle-5s';
-const BUILD_CODE='53a6e111';
+const BUILD='2026-12-19T15:27:10Z#07e21fcd#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#field-rename-rule';
+const BUILD_CODE='07e21fcd';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1091,10 +1100,19 @@ export class Hub{
       const __tn=Date.now(); const __tage=__tn-(this.st.lastTickAt||0);
       const __TH={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
       if(!this.st.running) return new Response(JSON.stringify({ok:true,tick:false,why:'stopped',age_ms:__tage}),{headers:__TH});
-      if(__tage<=3000) return new Response(JSON.stringify({ok:true,tick:false,why:'fresh',age_ms:__tage}),{headers:__TH});
-      this.st.lastTickAt=__tn;
+      /* 2026-12-19 (parent 19:21 Cairo): with a screen on, the guard is 2 s instead of 3 - the row on it should be
+         seconds old, not tens of seconds. The tick itself takes about 3.9 s, so a 2 s guard alone would start a
+         second tick on top of a running one; `tickBusy` is set before the first await and cleared in finally, and a
+         caller that finds it set is told `busy` instead of piling on. Without a screen the guard is exactly what it
+         was (3 s). */
+      if(this.st.tickBusy) return new Response(JSON.stringify({ok:true,tick:false,why:'busy',age_ms:__tage}),{headers:__TH});
+      const __fxOn=!!(this.st.focus&&(Date.now()-(this.st.focus.at||0))<90000);
+      const __guard=__fxOn?2000:3000;
+      if(__tage<=__guard) return new Response(JSON.stringify({ok:true,tick:false,why:'fresh',age_ms:__tage,guard_ms:__guard}),{headers:__TH});
+      this.st.lastTickAt=__tn; this.st.tickBusy=1;
       let __terr=null;
       try{ await this.runTick('tick'); }catch(e){ __terr=String((e&&e.message)||e).slice(0,120); this.st.err.push({build:BUILD,t:__tn,ch:'tick',e:'poll '+__terr}); }
+      finally{ this.st.tickBusy=0; }
       return new Response(JSON.stringify({ok:true,tick:true,age_ms:__tage,took_ms:Date.now()-__tn,error:__terr}),{headers:__TH});
     }
     if(u.pathname==='/ramp'){ const on=u.searchParams.get('on')==='1'; this.st.ramp={on,chs:RAMP,since:Date.now(),tmo:0,n429:0,polls:0}; await this.save(); return new Response(JSON.stringify(this.st.ramp)); }
@@ -3072,7 +3090,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
        With a focus list the cycle is 5 s, and that cycle carries only the focus rows and the favourites: the rest is
        deferred and counted, which is the trade the parent chose over raising the hourly ceiling. */
     const __fxKeys=(st.focus&&(Date.now()-(st.focus.at||0))<90000)?(st.focus.keys||[]):[];
-    const __cycleGap=__fxKeys.length?Math.min(gap,5000):gap;
+    const __cycleGap=__fxKeys.length?Math.min(gap,3000):gap;
     if(t-(st.ld||0)<__cycleGap){ __dskip('gate'); return; }
     /* 2026-12-13 (parent 05:56Z): a hard ceiling, so a day with fifteen live rows cannot walk past the budget. One
        line when it trips, and nothing retries until the hour turns. */

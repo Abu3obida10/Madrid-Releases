@@ -31,6 +31,7 @@ done
 ## الخطوة 2 — قراية live-feed و liveonsat (cloud browser، config-b)
 
 1. `cloud_browser_scheduler acquire --config config-b --url https://live-feed.net/tv-guide` (البديل: `--config config-h`)
+   أي `403` يتسجل `access_denied` على الموقع قبل تجربة البديل — الرفض بيتقال، مش بيتخطّى بسكوت.
 2. `cloud_browser execute-js --script-file /downloads/pipeline/lf_js_logo.txt` → `/tmp/lf_raw.json`
 3. `cloud_browser navigate https://liveonsat.com/2day.php` ثم `execute-js 'return document.body.innerText;'` → `/tmp/los_raw.json`
 4. `tools workspace put` للملفين

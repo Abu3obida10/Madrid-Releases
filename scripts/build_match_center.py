@@ -5104,6 +5104,16 @@ def annotate_goals_state(rows, page_keys=None):
         if str(rec.get('status') or '').strip().lower() != 'finished':
             continue
         if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
+            # 2026-12-19 (parent 12:43 EET): two finished rows carried no goals_state at all - no list, no reason,
+            # no state - which is the debt this field exists to name. A finished row with no score cannot be
+            # counted, but it can still say why: silence here is what the todo calls `missing`.
+            absent = dict(rec.get('absent') or {})
+            absent['goals'] = ('no_result: the row is finished and carries no score from any source read, so its '
+                               'goal list cannot be counted (checked %s)' % now_utc())
+            rec['absent'] = absent
+            rec['goals_state'] = 'not_recorded'
+            rec['goals_withheld'] = {'reason': absent['goals'], 'score_total': 0, 'list_total': 0}
+            counts['not_recorded'] += 1
             continue
         sc = rec.get('scorers') if isinstance(rec.get('scorers'), dict) else {}
         # 2026-12-15 12:12 Cairo (parent): drop the entries that are not goals before anything is counted, so a

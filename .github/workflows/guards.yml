@@ -358,6 +358,34 @@ jobs:
         # 2026-12-19: an entry in data/stats_backfill.json from 2026-12-08 never became a row, and this guard has
         # returned 1 on every run since. It is red here on purpose: the lane reports it until the entry is fixed.
         scripts/guard_a_backfill_entry_that_never_became_a_row.py
+        # 2026-12-19: the sixteen `guard_*.py` files this lane could not see, because guard_callers.py only knew
+        # `_guard.py$`, `check_` and `assert_`. Each was run once on b0fd80566; the number is in the comment.
+        # measured rc=0 in 0.2s
+        scripts/guard_a_row_says_what_it_carries.py
+        # measured rc=0 in 0.8s
+        scripts/guard_content_not_lost.py
+        # measured rc=0 in 0.1s
+        scripts/guard_crosswalk_is_fresh.py
+        # measured rc=0 in 1.2s
+        scripts/guard_lineups_are_not_frozen.py
+        # measured rc=0 in 0.2s
+        scripts/guard_lineups_dispatch_result.py
+        # measured rc=0 in 1.1s
+        scripts/guard_no_absent_reason_with_a_value.py
+        # measured rc=0 in 0.1s
+        scripts/guard_no_new_refused_derived_values.py
+        # measured rc=0 in 1.0s
+        scripts/guard_no_unmarked_goal_mismatch.py
+        # measured rc=0 in 0.1s
+        scripts/guard_score_check_is_fresh.py
+        # measured rc=0 in 0.3s
+        scripts/guard_workflow_lines_not_removed.py
+        # measured rc=1 in 1.1s. RED on purpose: never_attempted grew 0 -> 133, a fixture nobody opened a page for
+        scripts/guard_commentator_attempts.py
+        # measured rc=1 in 3.7s. RED on purpose: 3 fields in news.json carry Arabic-Indic digits (sweep_latin_digits.py --write is the fix)
+        scripts/guard_latin_digits.py
+        # measured rc=1 in 12.2s. RED on purpose: competition_standings.json is 150.1 min old past a 60 min line, competition_scorers.json 126.7 min past 55 (its lane has stopped)
+        scripts/guard_the_served_file_is_the_one_in_the_repo.py
       # The guards that cannot run bare, each with the reason. A line here without a reason fails guard_callers,
       # and every line is printed at the top of the run so the log says what did not run, not only what did.
       SKIP: |
@@ -374,6 +402,10 @@ jobs:
         scripts/assert_nothing_written_is_left_unstaged.py  # a pre-push step, not a repo guard: it compares what a run wrote in its own working tree against what is staged in the commit it is about to push. This lane pushes nothing, so run here it judges another run's leftovers
         scripts/channel_slot_guard.py  # half of it is already a gate inside the build: lost_channels() runs in build_match_center.py on the rows it is about to write and stops the build before push.sh. The other half (an app-only row, a row with no channel) is a fact about a fixture printed after the publish, not a verdict, and this lane publishes nothing to print it against
         scripts/check_live_scores_against_the_source.py  # reads 365scores and is gated by its own day state file (live_history/check-YYYY-MM-DD.json): a second run the same day exits 0 with "already checked today", and its budget is --max-requests against a host that throttles. refresh-stats.yml calls it once a day from a lane that already runs every 15 minutes; run here it would either be gated out (green, measured nothing) or spend this lane's budget on a second read of the same day
+        scripts/guard_baseline.py  # a library, not a script: centre_guard, check_update_manifest and lineup_coords_guard import it to keep their own number; run bare it only proves it imports
+        scripts/guard_verdict.py  # a library, not a script: the one three-state answer (OK 0, FAILED 1, UNMEASURED 2) that check_served_matches_committed, check_update_manifest and file_manifest_guard import
+        scripts/guard_expected_lineups.py  # takes --built and --published, two file paths; run bare it exits 2 and measures nothing
+        scripts/guard_set_gate.py  # runs as its own step in this lane, with --lane .github/workflows/guards.yml --baseline scripts/guards_baseline.json; a bare line here would run it without either argument
     steps:
       - uses: actions/checkout@v4
         with:

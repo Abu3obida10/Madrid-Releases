@@ -26,9 +26,12 @@ import sys
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# 2026-12-19: `^guard_[a-z_]+\.py$` was missing. Sixteen guards named with the prefix - guard_latin_digits,
+# guard_commentator_attempts, guard_the_served_file_is_the_one_in_the_repo and thirteen more - were not guards as
+# far as this file was concerned, so nothing required them to have a line and they could go quiet for ever.
 # What counts as a guard: the file names this repo has used for them. A new convention is a new pattern here,
 # deliberately - a guard that appears without anyone deciding it is a guard is the defect this file is about.
-GUARD_PATTERNS = (r'_guard\.py$', r'^check_[a-z_]+\.py$', r'^assert_[a-z_]+\.py$', r'^push_verify\.py$',
+GUARD_PATTERNS = (r'_guard\.py$', r'^guard_[a-z_]+\.py$', r'^check_[a-z_]+\.py$', r'^assert_[a-z_]+\.py$', r'^push_verify\.py$',
                   r'^publish_integrity\.py$', r'^guard_regressions\.py$', r'^guard_callers\.py$')
 
 RUN_KEY = 'GUARDS'

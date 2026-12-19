@@ -145,3 +145,29 @@ of these, move its test in the same commit.
 `/downloads/match_channels.json`. It was fixed in the tree the same day - the paths are arguments now (`--channels`,
 `--out`) and a missing input is exit 3 with `NOT MEASURED`, not a traceback. It is a manual tool, and it runs:
 measured 2026-12-19 20:23Z against `match_channels.json`, 350 crests, two not square.
+
+
+## The sixteen `guard_*.py` files that had no line in the guards lane (2026-12-19)
+
+`scripts/guard_callers.py` exists so that "a guard nobody calls is not a guard, it is a file" cannot happen. Its
+pattern was `_guard.py$`, `check_*`, `assert_*` - so a guard named with the `guard_` prefix was not a guard as far as
+it was concerned. Sixteen of them had no line in `guards.yml` or `guards-worker.yml`. Each was run once, bare, on
+b0fd80566.
+
+**Added to the GUARDS list - 13.** Ten measured rc=0: `guard_a_row_says_what_it_carries` (0.2s),
+`guard_content_not_lost` (0.8s), `guard_crosswalk_is_fresh` (0.1s), `guard_lineups_are_not_frozen` (1.2s),
+`guard_lineups_dispatch_result` (0.2s), `guard_no_absent_reason_with_a_value` (1.1s),
+`guard_no_new_refused_derived_values` (0.1s), `guard_no_unmarked_goal_mismatch` (1.0s), `guard_score_check_is_fresh`
+(0.1s), `guard_workflow_lines_not_removed` (0.3s).
+
+Three are red on purpose, and the lane reports them until the thing they name is fixed:
+* `guard_commentator_attempts` (1.1s) - `never_attempted` grew from 0 to 133: a fixture nobody opened a page for.
+* `guard_latin_digits` (3.7s) - 3 fields in `news.json` carry Arabic-Indic digits; `sweep_latin_digits.py --write` is the fix.
+* `guard_the_served_file_is_the_one_in_the_repo` (12.2s) - `competition_standings.json` is 150.1 minutes old past a
+  60-minute line (3 writes missed), `competition_scorers.json` 126.7 minutes past 55 and its lane has stopped.
+
+**Not added - 3, with the reason in the SKIP block of `guards.yml`.** `guard_baseline` and `guard_verdict` are
+libraries that other guards import, not scripts; run bare they only prove they import. `guard_expected_lineups` takes
+`--built` and `--published` and exits 2 without them.
+
+The pattern in `guard_callers.py` is widened to `^guard_[a-z_]+\.py$` in the same change, and the file exits 0.

@@ -135,6 +135,12 @@ PROVENANCE = (
     "carried",
     "stub",
     "none",
+    # Owner 2026-12-19 (parent 17:25 Cairo): «`none` معناها «محدش شهد» ودي حقيقة؛ الغياب مش حقيقة». A row whose
+    # legacy `state` this dictionary cannot classify used to be written as `none` by the `.get(..., 'none')` default -
+    # absence dressed as a witness fact. Measured on the served centre at 15:23Z: 46 of the 440 `none` rows had no
+    # `state` at all (24), or one nobody registered (`feed_only` 21, `unknown` 1), and 7 of the 478 on
+    # match_stats.json did the same. Those are `unset`: the field was never recorded.
+    "unset",
 )
 
 # §5.3. One name per reader, and what each reader can produce. A value's reader must be able to emit that kind of
@@ -635,7 +641,9 @@ def shape_row(row):
     """
     new = dict(row)
     legacy_state = str(row.get('state') or '')
-    new['provenance_state'] = PROVENANCE_FROM.get(legacy_state, 'none')
+    # A word this dictionary cannot classify is `unset`, never `none`: `none` is a fact about a witness that
+    # was never there, and an unregistered state word is a gap in the dictionary, not a fact about the row.
+    new['provenance_state'] = PROVENANCE_FROM.get(legacy_state, 'unset')
     new['match_status'] = LIFECYCLE_FROM.get(str(row.get('status') or '').strip().lower(), 'unknown')
     if new['provenance_state'] == 'carried':
         carried = row.get('channel_provenance') if isinstance(row.get('channel_provenance'), dict) else {}
@@ -819,7 +827,8 @@ def shape_stats_row(row):
     """Add the three axes to a match_stats row. Additive: `state` keeps its word, and the app reads none of this."""
     new = dict(row)
     legacy = str(row.get('state') or '')
-    lifecycle, provenance, absent = STATS_STATE.get(legacy, ('unknown', 'none', None))
+    # Same rule as shape_row: an unclassified stats state is `unset`, not a witness that said nothing.
+    lifecycle, provenance, absent = STATS_STATE.get(legacy, ('unknown', 'unset', None))
     new['match_status'] = lifecycle
     new['provenance_state'] = provenance
     if row.get('stats'):

@@ -17,6 +17,7 @@ Nothing here decides whether the guard was right. It only stops the answer from 
 import os
 import sys
 
+RAW_SPAN = 25
 MARKERS = (
     ('content guard: REFUSED', 'guard_content_not_lost'),
     ('refusing to push:', 'push.sh (the guard is named in the sentence)'),
@@ -54,24 +55,49 @@ def refusal(log_text):
                         if before.startswith('content guard:'):
                             break
                         values.insert(0, before.strip())
-                return guard, line.strip(), values
-    return None, None, []
+                raw = lines[max(0, i - RAW_SPAN):i + RAW_SPAN + 1]
+                return guard, line.strip(), values, raw
+    return None, None, [], lines[-2 * RAW_SPAN:]
 
 
-def body(env, guard, sentence, values):
+def status_of(guard, values):
+    """What this file is worth as a record, in one word.
+
+    Owner 2026-12-19 (parent 22:31 EET): "`absent` تبقى مستحيلة، مش مسجّلة ... لما يلاقي مفيش قيم مايكتبش `absent`
+    ويتعدى — يكتب الملف بحالة `refusal_without_values` ويرجع exit 1، فالرفض الصامت يبقى هو نفسه فشل مسجّل." Measured
+    that evening: 13 of the 24 refusal files in the last day said `refused_values: absent` — the guard refused, the
+    file was written, and nothing in it said what was refused. A record that cannot name the thing it refused is a
+    file that makes the next reader repeat the investigation.
+    """
+    if not guard:
+        return 'refusal_not_found'
+    if not values:
+        return 'refusal_without_values'
+    return 'ok'
+
+
+def body(env, guard, sentence, values, status, raw):
     out = [
         'run: %s attempt %s' % (env.get('GITHUB_RUN_ID', 'absent'), env.get('GITHUB_RUN_ATTEMPT', '1')),
         'sha: %s' % env.get('GITHUB_SHA', 'absent'),
         'workflow: %s' % env.get('GITHUB_WORKFLOW', 'absent'),
         'job: %s' % env.get('GITHUB_JOB', 'absent'),
         'written: %s' % env.get('NOW_UTC', 'absent'),
+        '--- status ---',
+        'status: %s' % status,
         '--- which guard refused ---',
         'guard: %s' % (guard or 'not found in the captured log'),
         '--- what it said, verbatim ---',
         'refusal: %s' % (sentence or 'absent: the captured log carries no line that names a refusal'),
         '--- the values it refused ---',
     ]
-    out += values or ['refused_values: absent: the guard printed no line under its refusal']
+    if values:
+        out += values
+    else:
+        # Never `absent` and then a clean exit: the word stays, but the file says what it is and the run fails on it.
+        out.append('refused_values: none printed by the guard - see the raw output below')
+    out.append('--- raw output around the refusal (verbatim) ---')
+    out += raw or ['(the captured log was empty)']
     out.append('')
     return '\n'.join(out)
 
@@ -89,16 +115,21 @@ def main(argv):
     except OSError as error:
         text = ''
         print('the captured log could not be read (%s); the refusal will say so' % error, file=sys.stderr)
-    guard, sentence, values = refusal(text)
+    guard, sentence, values, raw = refusal(text)
+    status = status_of(guard, values)
     env = dict(os.environ)
     env.setdefault('NOW_UTC', '')
-    rendered = body(env, guard, sentence, values)
+    rendered = body(env, guard, sentence, values, status, raw)
     if dst:
         os.makedirs(os.path.dirname(dst) or '.', exist_ok=True)
         with open(dst, 'w', encoding='utf-8') as handle:
             handle.write(rendered)
         print('wrote %s' % dst)
     print(rendered)
+    if status != 'ok':
+        print('the refusal record is not usable: status=%s - a refusal that cannot say what it refused is a failed '
+              'record, not a quiet one' % status, file=sys.stderr)
+        return 1
     return 0
 
 

@@ -25,7 +25,7 @@ content guard: REFUSED - 4 key(s) may not leave: nothing on the row proves it is
 
 class TheTraceKeepsTheKeys(unittest.TestCase):
     def test_the_keys_printed_above_the_verdict_are_kept(self):
-        guard, sentence, values = W.refusal(REFUSAL)
+        guard, sentence, values, _raw = W.refusal(REFUSAL)
         self.assertEqual(guard, 'guard_content_not_lost')
         self.assertIn('REFUSED', sentence)
         self.assertEqual(len(values), 3, values)
@@ -33,8 +33,14 @@ class TheTraceKeepsTheKeys(unittest.TestCase):
         self.assertTrue(any('ys:3|ys:4' in v for v in values), values)
 
     def test_a_refusal_with_no_values_still_says_so(self):
-        _, _, values = W.refusal('content guard: REFUSED - 1 key(s) may not leave: x\n')
+        # Owner 2026-12-19 (parent 22:31 EET): the contract changed on purpose. A refusal with no values is no longer
+        # written as `absent` and passed; the file says `refusal_without_values` and the run fails on it, so a silent
+        # refusal cannot look like a quiet one. The test moves with the contract, the reader does not weaken.
+        guard, _sentence, values, raw = W.refusal('content guard: REFUSED - 1 key(s) may not leave: x\n')
         self.assertEqual(values, [])
+        self.assertEqual(guard, 'guard_content_not_lost')
+        self.assertEqual(W.status_of(guard, values), 'refusal_without_values')
+        self.assertTrue(raw, 'the raw output around the refusal is kept even when the guard printed no values')
 
 
 class TheReasonForEachKey(unittest.TestCase):

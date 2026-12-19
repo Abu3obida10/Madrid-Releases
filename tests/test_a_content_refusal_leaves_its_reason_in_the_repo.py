@@ -24,7 +24,7 @@ refusing to push: this commit would remove content origin/main already carries (
 """
 
 
-def _run(log_text, tmp_path, env_extra=None):
+def _run(log_text, tmp_path, env_extra=None, expect=0):
     log = tmp_path / 'push.out'
     log.write_text(log_text, encoding='utf-8')
     out = tmp_path / 'refusal.txt'
@@ -34,7 +34,7 @@ def _run(log_text, tmp_path, env_extra=None):
     env.update(env_extra or {})
     result = subprocess.run([sys.executable, SCRIPT, '--from', str(log), '--out', str(out)],
                             capture_output=True, text=True, env=env)
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == expect, result.stdout + result.stderr
     return out.read_text(encoding='utf-8')
 
 
@@ -47,15 +47,19 @@ def test_the_guard_and_its_values_are_written(tmp_path):
 
 
 def test_a_push_refusal_names_its_sentence(tmp_path):
-    body = _run('refusing to push: the suite failed (exit 1)\n::error::stop\n', tmp_path)
+    # Owner 2026-12-19 (parent 22:31 EET): this refusal names a guard and a sentence but prints no values under it,
+    # so the record is `refusal_without_values` and the run fails on it instead of passing with `absent`.
+    body = _run('refusing to push: the suite failed (exit 1)\n::error::stop\n', tmp_path, expect=1)
     assert 'refusing to push: the suite failed (exit 1)' in body
     assert 'guard: push.sh' in body
+    assert 'status: refusal_without_values' in body
 
 
 def test_a_log_with_no_refusal_says_so_instead_of_inventing_one(tmp_path):
-    body = _run('all good\n', tmp_path)
+    body = _run('all good\n', tmp_path, expect=1)
     assert 'guard: not found in the captured log' in body
     assert 'refusal: absent' in body
+    assert 'status: refusal_not_found' in body, 'a log that names no refusal is a failed record, not a quiet one'
 
 
 def test_the_workflow_writes_and_publishes_the_refusal():

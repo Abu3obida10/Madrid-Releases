@@ -130,13 +130,31 @@ def build_doc(html, previous=None, at=None):
     return doc
 
 
-def fail(previous, error, at=None):
+def what_came_back(html=None):
+    """The facts of the last response, for a record that has to be read later without the terminal.
+
+    Owner 2026-12-19 (parent): the facts were printed to stderr and the failure record said only the exception, so the
+    one place that survives a run - the snapshot on main - could not tell "the source refused" from "the source
+    answered and we parsed nothing". Both wrote the same `error` string.
+    """
+    resp = LAST_RESPONSE or {}
+    raw = resp.get('bytes')
+    if raw is None and html is not None:
+        raw = len((html or '').encode('utf-8'))
+    return {'http_status': resp.get('status') if resp.get('status') is not None else 'not fetched',
+            'content_type': resp.get('content_type') or 'not fetched',
+            'bytes': raw if raw is not None else 'not fetched',
+            'decoded_chars': len(html) if html is not None else 'not fetched'}
+
+
+def fail(previous, error, at=None, html=None):
     """The snapshot that stands, marked with the fetch that did not happen. Never a silent fallback."""
     at = at or stamp()
     doc = dict(previous or {})
     prev = (doc.get('fetch_failed') or {})
     doc['fetch_failed'] = {'at': at, 'attempts': int(prev.get('attempts') or 0) + 1,
                            'error': '%s: %s' % (type(error).__name__, error),
+                           'what_came_back': what_came_back(html),
                            'first_failed_at': prev.get('first_failed_at') or at,
                            'note': ('the rows below are the last table the page stated, and read_at_utc is when '
                                     'that read happened - not this run')}
@@ -169,7 +187,7 @@ def main(argv=None):
     if not doc['rows']:
         # a page that parsed to nothing is a page whose markup moved, not a week without football
         say_why_it_parsed_to_nothing(html, page_path)
-        doc = fail(previous, ValueError('the page parsed to zero rows'))
+        doc = fail(previous, ValueError('the page parsed to zero rows'), html=html)
         print('elgoal fetch FAILED: %s | the snapshot stands at %s'
               % (doc['fetch_failed']['error'], previous.get('read_at_utc') or 'never'))
         if write:

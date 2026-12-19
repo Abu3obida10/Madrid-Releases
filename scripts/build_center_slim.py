@@ -52,13 +52,29 @@ CARD_FIELDS = (
     # and `goals_withheld` were dropped here, so the screen could not say short BY HOW MANY. A state without its
     # number is half a sentence. `score_used` and `score_fields_disagree` are named too: a field a report promises is
     # either on the row or not promised at all.
-    'goals_missing', 'goals_withheld', 'score_used', 'score_fields_disagree',
+    'goals_missing', 'goals_withheld', 'score_fields_disagree',
 )
 # 2026-12-14 (parent 10:57 Cairo): the first version of this file carried match_key and legacy_keys only, because
 # __keyBridges reads only those. But mcBase() returns the same parsed document and derivedCentre() builds
 # /match_center.json from it - status, kickoff_utc and score are what that route overlays ticks onto. Measured on the
 # served route that morning: 859 rows carrying `match_key` and `legacy_keys` and nothing else, so the document the app
 # falls back to had no score at all. These are the fields the derived centre reads, and nothing more.
+
+
+# Owner 2026-12-19 (parent 20:18 EET): the fields this projection leaves out, and why, written here so a reader does
+# not have to infer it from their absence - a field dropped in silence looks like a field that never existed.
+#
+#   score_used              - published by the centre as null on all 926 rows: the value lives in match_live.json and
+#                             the centre never computes it. A field the document does not fill is a field that lies,
+#                             so it is out of this file; a screen that needs it reads match_live.json.
+#   goals_partial           - 121 rows on the full centre; the card reads goals_state and goals_missing instead.
+#   goals_not_goals_removed - 129 rows; a count of entries the builder took out, not something a card shows.
+#   goals_mismatch          - 94 rows; the guard's own record of a list that does not add up, carried by goals_state
+#                             + goals_missing on this file.
+#   goals_cancelled_without_a_goal - 48 rows; the same record, for a cancelled goal.
+#   goals_removed_since_previous   - 5 rows; a difference between two builds, which this file does not carry.
+#   goals_filled_from_pages        - 3 rows; provenance of an added goal, kept on the full centre.
+# Add any of them back to CARD_FIELDS and to _row() the moment a card reads it: the list is the rule.
 
 
 def _score_fields_disagree(m):
@@ -134,7 +150,6 @@ def _row(m):
         # different fact from the projection dropping the key.
         'goals_missing': m.get('goals_missing'),
         'goals_withheld': m.get('goals_withheld'),
-        'score_used': m.get('score_used'),
         'score_fields_disagree': _score_fields_disagree(m),
         # 2026-12-17 (parent 11:15 Cairo): see CARD_FIELDS. `channel_state` is the row's own word for why there is a
         # channel or not; without it the card cannot tell 'المصدر ساكت' from 'إحنا ماقريناش'. `channel_app` is the

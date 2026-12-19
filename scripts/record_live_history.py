@@ -30,6 +30,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # ('LIVE', 'HT', 'live', 'ht', 'live_et', 'live_pens') and the extra time states were missing here.
 LIVE_STATES = ('live', 'ht', 'in_play', 'playing', 'live_et', 'live_pens')
 
+# Owner 2026-12-19 20:16 Cairo: «قايمة الحالات مقفولة. القيمة اللي مش في القايمة بتتحوّل أو بتتسجّل كـUNKNOWN مع
+# الأصل — عمرها ما بتدخل الملف كحالة خامسة.» Measured tonight in live_history/2026-12-19.jsonl: the window after
+# 16:00Z carried `scheduled` (lowercase, status_text null) on one line beside `NS` - the second spelling of one
+# state, which is the defect this file was already fixed for once (2026-12-16: `status: live` lowercase while the
+# tick carried LIVE). The status now leaves this file in one of five words or as UNKNOWN with the raw value beside it.
+STATUS_WORDS = {
+    'live': 'LIVE', 'in_play': 'LIVE', 'playing': 'LIVE', 'live_et': 'LIVE', 'live_pens': 'LIVE',
+    'ht': 'HT', 'half_time': 'HT', 'halftime': 'HT',
+    'ft': 'FT', 'finished': 'FT', 'full_time': 'FT',
+    'ns': 'NS', 'not_started': 'NS', 'notstarted': 'NS', 'scheduled': 'NS', 'not_started_yet': 'NS',
+    'delayed': 'DELAYED', 'postponed': 'DELAYED',
+}
+
+
+def status_word(raw):
+    """(status, raw_if_it_changed). A word not in STATUS_WORDS becomes UNKNOWN and keeps what it was."""
+    if raw is None:
+        return None, None
+    text = str(raw).strip()
+    if not text:
+        return None, None
+    word = STATUS_WORDS.get(text.lower())
+    if word is None:
+        return 'UNKNOWN', text
+    return word, (None if word == text else text)
+
 
 def _now():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -100,14 +126,60 @@ def in_play(row):
     return str(row.get('status') or '').strip().lower() in LIVE_STATES
 
 
-def line_for(row, ts):
+def last_minutes(path):
+    """match_key -> the highest minute this history already carries for it.
+
+    Owner 2026-12-19 20:16 Cairo: «الدقيقة عمرها ما تنزل.» Measured tonight on live_history/2026-12-19.jsonl:
+    `2026-12-19|16:00|ys:101667|ys:165110` went HT at minute 45 and came back LIVE at minute 1, and two more rows
+    came back at 45 with status_text Live. A minute that drops is worse than a minute that stands still: the screen
+    tells the owner "minute 1" during a second half.
+    """
+    out = {}
+    if not os.path.exists(path):
+        return out
+    try:
+        with open(path, encoding='utf8') as fh:
+            for raw in fh:
+                try:
+                    rec = json.loads(raw)
+                except ValueError:
+                    continue
+                m = rec.get('minute')
+                if not isinstance(m, int):
+                    continue
+                k = rec.get('match_key')
+                if k and (k not in out or m > out[k]):
+                    out[k] = m
+    except OSError:
+        return {}
+    return out
+
+
+def line_for(row, ts, prev_minute=None):
+    _status = status_word(row.get('status'))
+    _minute = row.get('minute')
+    _rejected = _kept = None
+    _stale = False
+    if isinstance(_minute, int) and isinstance(prev_minute, int):
+        if _minute < prev_minute:
+            _rejected, _kept, _minute = _minute, prev_minute, prev_minute
+        elif _minute == prev_minute:
+            _stale = True
     return {'ts': ts,
             'match_key': row.get('match_key'),
             'home': row.get('home_ar') or row.get('home'),
             'away': row.get('away_ar') or row.get('away'),
-            'minute': row.get('minute'),
-            'status': row.get('status'),
+            'minute': _minute,
+            # a minute the source walked backwards is refused, and the line says which number was refused and which
+            # was kept; a minute that stands still says so, so "45 because the second half has not started" can be
+            # told from "45 because nothing was read".
+            **({'minute_rejected': _rejected, 'minute_kept': _kept} if _rejected is not None else {}),
+            **({'minute_stale': True} if _stale else {}),
+            'status': _status[0],
             'status_text': row.get('status_text'),
+            # a value that is not one of the five words is recorded as UNKNOWN and keeps what it was, so the
+            # next reader can see what arrived instead of a new state appearing in the file.
+            **({'status_text_raw': _status[1]} if _status[1] is not None else {}),
             # Owner 2026-12-18 00:27 EET (parent): this read `score_home`/`score_away` and the lane's own tick
             # carries `home_goals`/`away_goals`, so every line written from a tick had a null score while the tick
             # beside it carried the number - measured on one commit (8603ad9): the 21:08:18Z history snapshot had
@@ -175,7 +247,9 @@ def main(argv):
     live = dict((k, r) for k, r in live.items() if k in tick_keys)
     live = list(live.values())
     if not live:
-        print('live history: 0 row(s) in play - nothing to record')
+        # a number measured on an empty window is not zero: zero means "measured and found none", and this means
+        # "there was nothing to measure".
+        print('live history: not_measured - 0 row(s) in play, so nothing was recorded and nothing was measured')
         return 0
 
     day = ts[:10]
@@ -188,11 +262,12 @@ def main(argv):
     else:
         fh = None
     try:
+        prev = last_minutes(path)
         for r in live:
             if already_seen(path, r.get('match_key'), r.get('minute'), r.get('status')):
                 skipped += 1
                 continue
-            rec = line_for(r, ts)
+            rec = line_for(r, ts, prev.get(r.get('match_key')))
             if fh is not None:
                 fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
             written += 1

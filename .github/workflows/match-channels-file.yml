@@ -249,6 +249,15 @@ jobs:
           # main: log 834ae122... against the file's aa9c3999.... The restamp is the last writer of that field and
           # it now runs after every step that writes match_channels.json, so it describes the committed bytes.
           python3 scripts/lane_run_step.py --step merge_log_last_writer -- python3 scripts/merge_log_describes_the_last_writer.py --write --after "channel_merge,channels_side_order,apply_kickoff_contract,one_spelling_last,stamp_feed_freshness"
+      # 2026-12-19 (parent 18:22 EET): this step moves ahead of the withhold step, and that is the fix for run #514.
+      # Marking writes match_channels.json, and the merge log records the file's digest in the step below - so a mark
+      # written after it left the log describing cea164859585f1a4 while the file on disk was 11694b6a9339ccd7, and the
+      # lane refused to publish a file that was not the one it described. The proof of "over" belongs to the file this
+      # lane builds, so it is written before anything records what that file is.
+      - name: Mark the rows whose fixture the centre says is over
+        if: steps.gate.outputs.fresh == 'yes'
+        run: python3 scripts/mark_finished_matches.py --write
+
       - name: A file whose mandatory step failed is not published
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-16 (parent 22:00 EET): run 49878999098 recorded `channel_merge` exit 1 at 19:27:23Z, and the push
@@ -260,12 +269,6 @@ jobs:
         run: |
           python3 scripts/withhold_a_file_a_failed_step_built.py --file match_channels.json --steps channel_merge \
             --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
-      # 2026-12-19 (parent 17:41 EET): the rows this lane publishes could never prove their fixture was over -
-      # `status` on a row means its source confidence ("confirmed"), not the match's state - so the content guard
-      # refused every build that dropped one. Runs 509-513 were all refused on `4 key(s) may not leave` and the file
-      # stood at 15:02:02Z for over an hour. The proof is the centre's own status, written here before the push.
-      - name: Mark the rows whose fixture the centre says is over
-        run: python3 scripts/mark_finished_matches.py --write
       - name: State, commit, push
         # 2026-12-16 (parent 22:20 EET): a custom `if` replaces the implicit success(), so this step used to
         # run after a failed step as long as the gate was fresh - which is how a file built by a failed step

@@ -803,8 +803,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T17:14:00Z#f464139e#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#stale-holds-on-the-document';
-const BUILD_CODE='f464139e';
+const BUILD='2026-12-19T17:15:43Z#5bb6f591#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#stale-after-retire';
+const BUILD_CODE='5bb6f591';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1665,6 +1665,14 @@ if(__ev&&(typeof ms[k].home_goals!=='number'||typeof ms[k].away_goals!=='number'
          matches both spellings: this worker has written UNKNOWN and unknown. */
       __g.dropped_late_delayed=__dropLateDelayed(ms,now);
       const __ret=__retireUnknown(ms,now,'FT');
+      /* 2026-12-19 (parent 19:11 Cairo): the stale pass above runs before this one, so a row the retire pass publishes
+         as FT (status_source out_of_live_with_score) was measured while it still said UNKNOWN and kept stale false.
+         Measured on 2026-12-16|17:30|ys:582749|ys:101918: FT, read 243,644 s earlier, stale false. Recomputed here,
+         after the last writer, on the row that is served: unfinished 180 s, FT 1800 s, UNKNOWN exempt. */
+      { for(const __k2 of Object.keys(ms)){ const __r2=ms[__k2]; if(!__r2||typeof __r2!=='object') continue;
+          const __ra2=(typeof __r2.read_age_s==='number'?__r2.read_age_s:null); const __s2=String(__r2.status||'').toUpperCase();
+          if(__ra2!=null&&__s2!=='UNKNOWN'){ __r2.stale=(__ra2>((__s2==='FT')?1800:180)); }
+          __r2.status_stale=(__r2.stale===true); } }
       __g.finished_from_unknown=__ret.finished; __g.dropped_no_score=__ret.dropped; __g.unknown_published_live_ticks=__ret.unknown_published; this.st.ltRet={finished_from_unknown:__ret.finished,dropped_no_score:__ret.dropped,unknown_published:__ret.unknown_published,kept:__ret.kept,unknown_unexplained:__ret.unknown_unexplained,at:now}; __g.unknown_published_match_live=(this.st.retiredMl&&this.st.retiredMl.unknown_published)||0;
       if(__ret.unknown_unexplained){ __g.ok=false; this.st.err.push({build:BUILD,t:now,ch:'live',e:'UNKNOWN published with no score_state on '+__ret.unknown_unexplained+' row(s) of live_ticks'}); }
       __g.max_min=LIVE_READ_MAX_MIN; __g.max_kick_min=KICKOFF_AGE_UNKNOWN_MIN; __g.at=now; this.st.tickGuard=__g;

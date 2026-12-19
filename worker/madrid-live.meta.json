@@ -2,15 +2,15 @@
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-19T15:21:49Z",
- "note": "2026-12-19T17:21 Cairo: with a screen open the tick guard is 2 s instead of 3, and a tick that is still running is refused (why:\"busy\", tickBusy cleared in finally) instead of stacking on itself; the detail cycle for the focus rows is 3 s. fav stays 2 s and keeps priority. With no focus list nothing changes (guard 3 s, cycle 10 s). Measured after deploy on build bb9ae412, one focus row, app-style poll: 13 consecutive screen ages 2,4,5,1,0,2,3,2,3,2,3,3,3 (median 3, max 5), detail_deferred_n 20. Warm-up before that: 9,2,7,13,18 while the first ticks drained the detail backlog.",
- "sha256": "84fd0e739d84ef2a81e9e1a8dcece60382540d28f8d1be1233df8d385ec0f589",
- "bytes": 574937,
+ "taken_at_utc": "2026-12-19T17:09:31Z",
+ "note": "2026-12-19T19:09 Cairo: (1) supersede picks the row that was read with a score - a row that was not read never beats one that was; both read with different scores -> both say disputed, neither is dropped; a dropped row carries superseded_by/superseded_at/superseded_reason. (2) stale is computed for every unfinished state, not LIVE only, and read_age_s is on the row for every state. Measured after deploy: 0 unfinished rows with stale false and read_age_s>180 (12 unfinished, all 2 s). (3) detail_skips carries the keys (detail_skip_keys) and the skip has its own name; detail_skip_last carries the key. (4) the three parent patches from 15:33Z are merged into the source: hub13 sole writer, deterministic cap order by first_seen_utc+id, /start and /stop behind PUBLISH_KEY and hub13 only. Open: the 16:00/17:00 duplicate - st.m holds the LIVE 16:00 row and the served document shows the 17:00 schedule row from st.fx; the supersede pass now names 16:00 the winner but the document still serves the schedule row.",
+ "sha256": "ff5323fe2e1603899597da34985f4d89cb62e4d3dcd566c2e99ac54e55b28463",
+ "bytes": 580160,
  "modules": [
   {
    "name": "worker.js",
-   "sha256": "9f04cb8dd437113e2de6b4cbee6dc826ab2826902a5ede24e2838e866196655f",
-   "bytes": 518751
+   "sha256": "f2984eaaef2fe9296e67604883728f85400e3a26c4917b69b09b8a9dc7739237",
+   "bytes": 523974
   },
   {
    "name": "detail.js",
@@ -107,13 +107,13 @@
  ],
  "deployment_source": "api",
  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-19T15:21:49Z#bb9ae412#e92885b#focus-guard-2s#tick-busy",
+ "build": "2026-12-19T17:09:31Z#68448c68#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#supersede-read-wins#stale-any-unfinished#detail-skip-keys",
  "deployed_at_utc": "2026-12-19T14:45:27Z",
  "etag": null,
- "version_id": "0a1ade59-f4e5-4939-88f3-4e9d66a48155",
+ "version_id": "30b66591-4d01-48f1-9b33-f33d730ae154",
  "version": 475,
  "live_ticks_build": "v109",
- "deployment_id": "7cd2d38e-e39a-46fa-8f85-ca2667aa68f6",
+ "deployment_id": "042dcf94-2dc3-488d-a950-364ab8b54fc0",
  "build_tag_rule": "the tag is <UTC>#<code sha8>#<commit>#<change name>, and code sha8 is the first eight hex digits of sha256 over every module body in the payload, in shipping order, with the BUILD and BUILD_CODE lines normalised out and CRLF folded to LF. It is the code alone: the BUILD line and the metadata part are not in it, so re-stamping the same code keeps the number and a changed byte of code moves it. scripts/worker_code_sha.py is the one definition; both stampers call it.",
  "code_sha_rule": "modules only, see BUILD_TAG_RULE"
 }

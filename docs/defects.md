@@ -724,3 +724,20 @@ returns - an old value is a fine value. A fixture only dies when the code under 
 clock, so the guard reads a file only when it does both: carries an old data date and passes a window or reads a
 clock. That is nine files today. They are baselined by name, counted rather than forgiven, and each one comes off by
 making its date relative.
+
+## #7 A patch that reports a change it did not apply
+
+Found 2026-12-19 while inventorying `scripts/` (74 of 479 scripts are called by nothing; every one was executed as a
+dry run). `scripts/port_subreq_patch.py` exits 1 on its own anchor check: the text it searches the deployed payload for,
+`this.bump('alarms'); st.lastTickAt=now;`, "appears 0 times". The payload changed under it, and nothing told anyone.
+
+The distinction that matters: a script that falls over is visible in a log. This one is shaped like a patch that
+reports success - it prints what it would edit and exits, and a reader who trusts the exit path believes the
+subrequest-budget change is in the live payload. It is not.
+
+The same inventory found three more of the class, all outside this repo's reach: `scripts/audit_crests.py` and
+`scripts/fix_centre_repairs.py` read `/downloads/*.json`, and `scripts/lineups_lane/ss_prep.py` reads
+`/tmp/expected_lineups.json` - written for a machine, not for the tree, so neither CI nor a fresh checkout can run them.
+
+The rule recorded in `scripts/README.md`: every script here is called by a lane, listed there as a manual tool with
+when to run it, or a delete candidate. A patch script that is none of the three is the one that lies quietly.

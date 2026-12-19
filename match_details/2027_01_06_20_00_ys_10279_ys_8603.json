@@ -16,13 +16,13 @@
   "table_full_away": "no_standings_for_competition",
   "top_scorer_home": "player_not_in_scorers",
   "assists_leader_home": "player_not_in_scorers",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T18:45:48Z)",
-  "referee": "probed_empty",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T19:04:03Z)",
+  "referee": "not_stated_by_sources: read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it",
   "h2h": "source_has_no_h2h_field",
   "stats": "not_played",
   "goals": "not_started_has_no_goals",
-  "venue.city": "not_stated_by_sources: the source gives a country id and code, not the city",
-  "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+  "venue.city": "not_read_this_cycle",
+  "player_stats": "not_played_yet: the 365 game has not finished, so it states no per-player numbers",
   "venue.name_ar": "not_stated_by_sources: the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (365 page) do not state first_read at all",
   "first_read": "not_stated_by_sources: the sources read this cycle (365 page) state none of first_read, so the block is published without it",
@@ -1539,28 +1539,21 @@
   "teams.away.city_ar": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.away.city_ar_source": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.home.city_ar": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
+  "teams.home.city_ar_source": "not_stated_by_sources: the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "venue": "not_stated_by_sources: read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it"
  },
  "coverage": {
   "venue": {
    "state": "present"
   },
   "referee": {
-   "state": "checked_absent",
-   "sources": [
-    {
-     "source": "365scores game endpoint",
-     "key": 4925163,
-     "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4925163",
-     "read_at_utc": "2026-12-19T19:05:02Z",
-     "had": false
-    }
-   ],
+   "state": "not_probed",
+   "sources": [],
    "not_read": [
     "FotMob match page",
     "filgoal match page"
    ],
-   "reason": "probed_empty"
+   "reason": "read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it"
   },
   "round": {
    "state": "present"
@@ -1602,8 +1595,8 @@
    "note": "a predicted XI needs 3 lineups for the same club; measured 2026-12-14: 222 clubs carry one and none carries three"
   }
  },
- "written_at": "2026-12-19T19:05:12Z",
- "value_changed_at": "2026-12-19T19:05:12Z",
+ "written_at": "2026-12-19T19:23:52Z",
+ "value_changed_at": "2026-12-19T19:23:52Z",
  "commentators": {
   "state": "absent",
   "sources": [
@@ -1613,5 +1606,14 @@
     "read_at_utc": null
    }
   ]
+ },
+ "stopped": {
+  "fields": [
+   "venue"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "venue": "this build rebuilt venue and had no value at this path; the sources read this cycle (365 page) do not state it"
+  }
  }
 }

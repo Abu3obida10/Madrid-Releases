@@ -83,6 +83,11 @@ DERIVED_REFUSED = {'this_run': 0, 'total': None, 'fields': []}
 ABSENT_REASON = {'cleared': 0, 'fields': {}, 'remaining': 0, 'remaining_keys': []}
 # goals this build typed `disallowed` from a source's own cancellation event, and rows whose list does not add up
 GOALS_CANCELLED = {'typed': 0, 'without_a_goal_row': 0}
+# Owner 2026-12-19 (parent 06:29 EET): `without_a_goal_row` counted what THIS build appended, so a row
+# carrying 95 entries reported 0 and a reader would close the item on a file that was still wrong. The
+# counters below describe the file that is about to be published: entries, the distinct events behind
+# them, and how many rows carry the field.
+SHRUNK_CANCELLED = {'entries': 0, 'rows': 0}
 GOALS_MISMATCH = {'rows': 0, 'by_field': {}}
 # a source's own event word where a player's name belongs, refused before it reaches the card as a scorer
 SCORER_NAMES_REFUSED = {'labels': 0}
@@ -2092,6 +2097,34 @@ def cancelled_goals_of_tick(tick):
     return list(merged.values())
 
 
+def shrink_the_cancelled_events(rec):
+    """One cancellation is one entry, however many builds wrote it.
+
+    Owner 2026-12-19 (parent 06:29 EET): the dedupe above stopped the growth but left the 94 entries already in the
+    published row - `2026-12-17|20:00|ys:8524|ys:8127` carried 95 copies of one event with one and the same
+    `seen_at`, and the row is carried forward between builds, so nothing was ever going to take them out. The
+    identity is team + minute + seen_at, the same key the append uses: a re-read event is not a new event, and
+    shrinking loses nothing.
+    """
+    entries = rec.get('goals_cancelled_without_a_goal')
+    if not isinstance(entries, list) or len(entries) < 2:
+        return 0
+    kept, seen = [], set()
+    for e in entries:
+        if not isinstance(e, dict):
+            kept.append(e)
+            continue
+        key = (str(e.get('team')), e.get('minute'), str(e.get('seen_at')))
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(e)
+    removed = len(entries) - len(kept)
+    if removed:
+        rec['goals_cancelled_without_a_goal'] = kept
+    return removed
+
+
 def type_the_cancelled_goals(rec, tick):
     """A goal a source cancelled keeps its place in the list and carries its real type.
 
@@ -2103,6 +2136,10 @@ def type_the_cancelled_goals(rec, tick):
     The cancellation lands a minute or two after the goal (83' goal, 85' ruling), so the match is the latest goal on
     that side at or before the event within CANCEL_TOLERANCE_MIN.
     """
+    _shrunk = shrink_the_cancelled_events(rec)
+    if _shrunk:
+        SHRUNK_CANCELLED['entries'] += _shrunk
+        SHRUNK_CANCELLED['rows'] += 1
     events = cancelled_goals_of_tick(tick)
     if not events or not isinstance(rec.get('scorers'), dict):
         return 0
@@ -13128,7 +13165,25 @@ def main(argv=None):
     # and before the write, so the numbers describe the file that is about to be published.
     _left = note_the_goals_that_left_the_list(doc, prev_doc)
     _counts = doc.setdefault('counts', {})
-    _counts['goals_cancelled'] = dict(GOALS_CANCELLED)
+    _gc = dict(GOALS_CANCELLED)
+    _gc['entries'] = 0
+    _gc['rows_with_the_field'] = 0
+    _gc['shrunk_this_build'] = dict(SHRUNK_CANCELLED)
+    _seen_cancelled = set()
+    for _r in (doc.get('matches') or []):
+        # Belt and braces: a row that reached the file without passing the typer this build still gets shrunk,
+        # so the published file never carries copies of one event because of which path the row took.
+        shrink_the_cancelled_events(_r)
+        _lst = _r.get('goals_cancelled_without_a_goal')
+        if not isinstance(_lst, list) or not _lst:
+            continue
+        _gc['rows_with_the_field'] += 1
+        _gc['entries'] += len(_lst)
+        for _e in _lst:
+            if isinstance(_e, dict):
+                _seen_cancelled.add((str(_e.get('team')), _e.get('minute'), str(_e.get('seen_at'))))
+    _gc['distinct_events'] = len(_seen_cancelled)
+    _counts['goals_cancelled'] = _gc
     _counts['goals_removed_since_previous'] = _left['goals']
     if _left['goals']:
         print('goals that left a row since the previous cycle: %d on %d row(s) - each one recorded with its side, '

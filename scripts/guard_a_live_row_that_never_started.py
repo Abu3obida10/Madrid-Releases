@@ -26,7 +26,18 @@ import live_window  # noqa: E402  one definition of "how long a match can last",
 NOT_STARTED = ('scheduled', 'delayed', 'not_started', '')
 
 
-def offenders(doc, max_kick_min, now=None):
+def offenders(doc, max_kick_min, now=None, grace_min=15.0):
+    """Rows that were ALREADY past the window when the file was written, plus rows a cycle past it now.
+
+    Owner 2026-12-19 (parent 16:33 EET): the guard measured every row against the clock it ran at, and the writer
+    measures against the clock of the cycle that wrote the file. Five rows at a 11:00 kickoff read 199 minutes at the
+    lane's 14:19 write - inside the 210-minute window - and 213 minutes when this guard ran at 14:33: a row that
+    crosses the line between two cycles was reported as a frozen file. The file is a statement about its own moment,
+    so that is the first clock: a row already past the window at `generated_utc` is red whatever else is true, and a
+    row past it only by the slack of one cycle (15 minutes) is not.
+    """
+    stamp = (doc or {}).get('generated_utc')
+    now = now or _now()
     out = []
     for row in (doc or {}).get('rows') or []:
         if not isinstance(row, dict):
@@ -34,9 +45,15 @@ def offenders(doc, max_kick_min, now=None):
         status = str(row.get('status') or '').strip().lower()
         if status not in NOT_STARTED:
             continue
-        age = live_window.kickoff_age_min(row, now or _now())
-        if age is not None and age > max_kick_min:
-            out.append({'match_key': row.get('match_key'), 'status': status, 'age_min': round(age, 1),
+        at_write = live_window.kickoff_age_min(row, stamp) if stamp else None
+        at_now = live_window.kickoff_age_min(row, now)
+        if at_write is None and at_now is None:
+            continue
+        if (at_write is not None and at_write > max_kick_min) or \
+                (at_now is not None and at_now > max_kick_min + grace_min):
+            out.append({'match_key': row.get('match_key'), 'status': status,
+                        'age_min': round(at_now if at_now is not None else at_write, 1),
+                        'age_at_write_min': round(at_write, 1) if at_write is not None else None,
                         'read_at_utc': row.get('read_at_utc')})
     return out
 

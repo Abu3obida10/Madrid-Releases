@@ -26,7 +26,7 @@ NOW = '2026-12-18T07:00:00Z'
 
 
 def _live():
-    return {'rows': [
+    return {'generated_utc': NOW, 'rows': [
         {'match_key': '2026-12-17|20:00|ys:8687|ys:9752', 'status': 'scheduled', 'status_note': 'delayed',
          'kickoff_utc': '2026-12-17T20:00:00Z', 'read_at_utc': '2026-12-17T18:26:55Z'},
         {'match_key': '2026-12-18|13:00|ys:1|ys:2', 'status': 'scheduled',
@@ -54,6 +54,7 @@ class ARowThatNeverStartedLeaves(unittest.TestCase):
         self.assertEqual(rec['dropped_at'], NOW)
 
     def test_the_guard_fails_a_file_that_still_carries_one(self):
+        # the row is already past the window at the file's own stamp, so this is not a cycle boundary
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, 'match_live.json')
             with open(path, 'w', encoding='utf-8') as fh:
@@ -62,7 +63,7 @@ class ARowThatNeverStartedLeaves(unittest.TestCase):
 
     def test_the_guard_passes_once_the_row_is_gone(self):
         live = _live()
-        live['rows'] = [r for r in live['rows'] if r['status'] != 'scheduled' or '2026-12-17' not in r['match_key']]
+        live['rows'] = [r for r in live['rows'] if r['status'] == 'finished']
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, 'match_live.json')
             with open(path, 'w', encoding='utf-8') as fh:
@@ -155,6 +156,38 @@ class TheRecordIsALedger(unittest.TestCase):
         self._cycle(live, [r['match_key'] for r in live['rows']], NOW)
         self.assertEqual(len(live['rows_dropped_never_started_keys']), 50)
         self.assertEqual(live['rows_dropped_never_started'], 50)
+
+
+
+
+class TheGuardMeasuresTheFileOwnMoment(unittest.TestCase):
+    """A row that crosses the window between two cycles is not a frozen file.
+
+    Owner 2026-12-19 (parent 16:33 EET). Five rows at a 11:00 kickoff read 199 minutes at the lane's 14:19 write -
+    inside the 210-minute window - and 213 minutes when the guard ran at 14:33. The guard measured every row against
+    its own clock and called the file frozen for a row that had crossed the line in the thirteen minutes since the
+    write. The file is a statement about its own moment, so `generated_utc` is the first clock.
+    """
+
+    def _doc(self, stamp, kickoff):
+        return {'generated_utc': stamp,
+                'rows': [{'match_key': 'k', 'status': 'scheduled', 'kickoff_utc': kickoff,
+                          'read_at_utc': stamp}]}
+
+    def test_past_the_window_at_the_files_own_stamp_is_red(self):
+        import datetime as dt
+        now = dt.datetime.now(dt.timezone.utc)
+        stamp = (now - dt.timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        kickoff = (now - dt.timedelta(minutes=300)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        self.assertEqual(len(G.offenders(self._doc(stamp, kickoff), 210)), 1)
+
+    def test_a_row_that_crossed_the_line_after_the_write_is_not_red(self):
+        import datetime as dt
+        now = dt.datetime.now(dt.timezone.utc)
+        # written 14 minutes ago, kickoff 205 minutes ago: inside the window at the write, just past it now
+        stamp = (now - dt.timedelta(minutes=14)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        kickoff = (now - dt.timedelta(minutes=205)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        self.assertEqual(G.offenders(self._doc(stamp, kickoff), 210), [])
 
 
 if __name__ == '__main__':

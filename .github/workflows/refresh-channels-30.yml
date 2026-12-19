@@ -598,7 +598,16 @@ jobs:
           JOB_STATUS: ${{ job.status }}
           PUSH_LOG: ${{ runner.temp }}/push.log
         run: |
-          python3 scripts/write_the_failure_trace.py health/failures
+          # Owner 2026-12-19 (parent 14:03 EET): this step used to push HEAD:main, and HEAD carried the commit this
+          # run's own push had just been refused - so a run that failed published exactly what the guards stopped it
+          # from publishing. Measured on run 50477635932: push.sh refused 4 times, the run went red, and its data
+          # commit c2de5b1f reached main as the parent of the trace commit 4d83ce60. A failed run now publishes the
+          # trace alone; the work it could not publish stays on the runner and is named in the trace.
+          UNPUSHED=$(git rev-parse HEAD)
+          git stash push -u -q -m "work this run could not publish" || true
+          git fetch -q origin main
+          git checkout -q -B trace-of-failed-run origin/main
+          python3 scripts/write_the_failure_trace.py health/failures --unpushed-sha "$UNPUSHED"
           git add -- health/failures || true
           git -c user.name=instinct -c user.email=instinct@localhost commit -m "health: the trace of failed run $GITHUB_RUN_ID" || true
           for i in 1 2 3 4; do git pull --rebase --autostash -q origin main || true; git push -q origin HEAD:main && break || sleep $((i*4)); done

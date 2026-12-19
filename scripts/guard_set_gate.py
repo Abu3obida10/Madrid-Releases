@@ -93,14 +93,17 @@ def main(argv=None):
 
     lines = guards_from_lane(a.lane)
     if not lines:
-        print('::error:: guard_set_gate: no guard lines found in %s - a gate that reads nothing passes everything'
-              % a.lane)
-        return 1
+        # Owner 2026-12-19 (via parent): a gate that reads nothing has not judged anything, so it is 3 and not a
+        # verdict about the guards. 124 is left alone on purpose: that is `timeout`'s code for the guard under
+        # test, and the gate cannot tell it from a guard that returns 124 itself.
+        print('NOT MEASURED: guard_set_gate: no guard lines found in %s - a gate that reads nothing passes '
+              'everything' % a.lane)
+        return 3
     known = {k: v for k, v in load(a.baseline).items() if not k.startswith('_')}
     if not known and not a.update:
-        print('::error:: guard_set_gate: no baseline at %s - a gate with no baseline cannot tell new red from old'
-              % a.baseline)
-        return 1
+        print('NOT MEASURED: guard_set_gate: no baseline at %s - a gate with no baseline cannot tell new red '
+              'from old' % a.baseline)
+        return 3
 
     new_red, lowered, measured, unmeasured, unrecorded_unmeasured = [], [], {}, [], []
     results = {}

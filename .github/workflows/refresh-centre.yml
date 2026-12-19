@@ -728,6 +728,13 @@ jobs:
             echo "derived_fields: the record did not change in this run"
             exit 0
           fi
+          # Owner 2026-12-19 (parent 14:03 EET): `git push origin HEAD:main` carries every commit this run made, not
+          # only the one written here. On the channels lane that published the work its own push had been refused
+          # (run 50477635932: c2de5b1f reached main as the parent of the trace commit). This step now rebuilds its
+          # branch on origin/main and carries the record alone; the failed build's other work stays on the runner.
+          cp data/derived_stale_rows.json "$RUNNER_TEMP/derived_stale_rows.json"
+          git fetch -q origin main && git reset -q --hard origin/main
+          cp "$RUNNER_TEMP/derived_stale_rows.json" data/derived_stale_rows.json
           git add -- data/derived_stale_rows.json
           git commit -q -m "derived_fields: the record learns the field this build stopped on"
           for i in $(seq 1 8); do
@@ -852,6 +859,11 @@ jobs:
           echo "::error::the failure is written to $OUT"
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
+          # Owner 2026-12-19 (parent 14:03 EET): same shape as the derived record above - the push must carry this
+          # one file, not whatever else the failed run committed and could not publish.
+          cp "$OUT" "$RUNNER_TEMP/failure_record.txt"
+          git fetch -q origin main && git reset -q --hard origin/main
+          mkdir -p "$(dirname "$OUT")" && cp "$RUNNER_TEMP/failure_record.txt" "$OUT"
           git add -- "$OUT"
           git commit -q -m "health: why run $GITHUB_RUN_ID failed, from its own output" || exit 0
           for i in $(seq 1 6); do

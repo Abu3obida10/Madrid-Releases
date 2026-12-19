@@ -50,7 +50,7 @@ python3 btolat_read.py --check      # لو due: قراية btolat عبر الم�
 ## الخطوة 4 — البناء
 
 ```
-KOF_READ_AT="<read_at من transponder_read>" python3 build_upcoming.py
+FEED_OUT=/downloads/channels_freq_feed.json KOF_READ_AT="<read_at من transponder_read>" python3 build_upcoming.py
 python3 export_channel_state.py
 cp /downloads/channels_freq_feed.json /downloads/pipeline_channels_freq_feed.json
 ```

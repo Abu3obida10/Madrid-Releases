@@ -239,7 +239,7 @@ def merge(doc, rows, read_at, stamp, only_tracked=False):
             'symbol_rate': int(m.group(3)),
             'fec': None, 'system': 'unknown', 'encryption': None, 'is_clear': None,
             'verified_in_round': False,
-            'encryption_label_ar': 'غير معروف', 'encryption_state': 'unverified',
+            'encryption_label_ar': None, 'encryption_state': 'unverified',
             'status': 'single_witness', 'role': 'card_line',
             'label_ar': 'تردد من كارت البطولة',
             'primary_line': False, 'source_count': 1, 'freq_source': 'card',

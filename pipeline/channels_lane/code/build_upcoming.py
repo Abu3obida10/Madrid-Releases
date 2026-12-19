@@ -34,7 +34,27 @@ KOF=_input('kof_transponders.json')
 # 2026-12-15 (parent 14:00 Cairo): this script runs in the lane now, not by hand on a box that happens to have
 # /downloads. Both write paths are overridable so a runner can keep them inside the workspace: an absolute path a
 # runner cannot create is a step that fails for a reason that has nothing to do with the data.
-OUT=os.environ.get('FEED_OUT','/downloads/channels_freq_feed.json')
+OUT=os.environ.get('FEED_OUT')
+# 2026-12-19 (parent 13:28 EET): no default on a published path. A default meant a test run or a hand run wrote
+# the feed the screen reads - that happened today at 11:27Z and cost a rebuild to undo. The workflow already
+# exports FEED_OUT (refresh-channels-30.yml:257); a run without it is a mistake, not a convenience.
+def _require_feed_out():
+    if not OUT:
+        print('refusing to run: set FEED_OUT to the file this run writes (there is no default on a published path)', file=sys.stderr)
+        return False
+    return True
+def encryption_label_ar(enc,is_clear):
+    # 2026-12-19 (parent 13:28 EET): a field whose value is «غير معروف» must not be printed at all, and a
+    # field that carries a fact must not be printed as unknown. 109 lines said «غير معروف»: 33 really had no
+    # value, 76 carried a cipher (Nagravision 3, Irdeto 2, Conax, VideoGuard) that the old rule threw away.
+    if is_clear is True or enc=='clear':
+        return 'مفتوحة'
+    if enc=='disputed':
+        return None
+    if is_clear is False or enc:
+        return 'مشفرة'
+    return None
+
 def now(): return datetime.datetime.now(datetime.timezone.utc)
 def pk(s): return datetime.datetime.fromisoformat(s.replace('Z','+00:00'))
 UESC=re.compile(r'\\u([0-9a-fA-F]{4})')
@@ -361,6 +381,8 @@ def channel_name_disagreement(centre_rows, served_rows):
 
 
 def main():
+    if not _require_feed_out():
+        return 2
     t=now()
     mc=json.load(open(MC)); reg=json.load(open(REG))
     lfraw=json.load(open(LF)) if os.path.exists(LF) else {}
@@ -536,7 +558,7 @@ def main():
                         # it is a subscription. The line says so instead of leaving the viewer to discover it.
                         'encryption':s.get('encryption'),
                         'is_clear':_iscl,
-                        'encryption_label_ar':('مفتوحة' if _iscl is True else ('مشفرة' if _iscl is False else 'غير معروف')),
+                        'encryption_label_ar':encryption_label_ar(_enc,_iscl),
                         'encryption_state':('known' if _enc else 'unverified'),
                         'role':s.get('role') or ('primary' if s.get('primary_line') else 'extra'),
                         'label_ar':s.get('label_ar') or ('التردد الأساسي' if s.get('primary_line') else None),
@@ -1203,7 +1225,7 @@ def main():
                         'dropped':{'frequency_mhz':_d.get('frequency_mhz'),'satellite':_d.get('satellite'),
                                    'polarity':_d.get('polarity'),'symbol_rate':_d.get('symbol_rate'),'fec':_d.get('fec'),
                                    'role':'alternative','label_ar':'بديل — مش السطر الأساسي',
-                                   'encryption_label_ar':_d.get('encryption_label_ar') or 'غير معروف',
+                                   'encryption_label_ar':_d.get('encryption_label_ar'),
                                    'state':_d.get('state'),'channel_witnesses':_d.get('channel_witnesses'),
                                    'channel_witnesses_with_url':_d.get('channel_witnesses_with_url'),
                                    'witnesses':[w.get('source') for w in _ws][:3],
@@ -1646,4 +1668,6 @@ def coverage_absent(name,err,now):
             'note':'the coverage numbers were not computed this build; the reason is in the run log, not in this field'}
 
 if __name__=='__main__':
-    main()
+    # 2026-12-19: main() returns 2 when FEED_OUT is missing; a bare main() exited 0 and the refusal looked
+    # like a successful run that wrote nothing.
+    sys.exit(main())

@@ -51,9 +51,23 @@ def main():
     named = s.get('named_channels') or 0
     from_dlg = s.get('fixtures_read_from_dialog') or 0
 
-    if state == 'empty_page':
-        print('read_ok: 0 matches (page had 0 fixture elements) - a real zero, written')
-    elif state == 'read_ok' and count == 0:
+    # 2026-12-19 (parent 13:12 EET): the reader names three different zeros now, and only one of them is a result.
+    # A refused page is a read failure: writing it as "0 matches" publishes a blocked site as a day with no matches.
+    if state in ('page_refused', 'page_unread'):
+        print('read_failed: %s - nothing written, and this is not a day with no matches' % state)
+        if s.get('note'):
+            print('  reader note: %s' % s['note'])
+        if s.get('page_head'):
+            print('  the page said: %s' % s['page_head'])
+        return 2
+    if state in ('page_refused', 'page_unread'):
+        print('read_failed: %s - nothing written, and this is not a day with no matches' % state)
+        if s.get('note'):
+            print('  reader note: %s' % s['note'])
+        if s.get('page_head'):
+            print('  the page said: %s' % s['page_head'])
+        return 2
+    if state == 'page_empty' or (state == 'read_ok' and count == 0):
         print('read_ok: 0 matches (page had %s fixture elements) - a real zero, written'
               % (cand.get('li_fixture') or cand.get('match_pair') or 0))
     elif state == 'read_ok':

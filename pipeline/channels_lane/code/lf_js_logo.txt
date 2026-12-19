@@ -19,9 +19,32 @@ const candidates = {
 const structural = candidates.li_fixture || candidates.match_pair || candidates.payload_events;
 const read_at = new Date().toISOString();
 
+// 2026-12-19 (parent 13:12 EET): a page with no fixture elements is three different facts, and the reader used to
+// call all of them `empty_page` - a real zero. On 2026-12-19 config-h answered `403 Forbidden` (nginx) and the reader
+// reported `empty_page`, so a blocked site would have been published as "a day with no matches". The zero is named
+// by what the page actually was:
+//   page_refused -> the site refused us (403/429/5xx, "Access Denied", "Too Many Requests")
+//   page_empty   -> HTTP 200 and genuinely no fixtures: a real zero, and the only one that counts as a result
+//   page_unread  -> the page did not render at all (network/timeout, no text): we do not know what was there
+const bodyText = (document.body ? (document.body.innerText || '') : '').slice(0, 4000);
+const head = ((document.title || '') + ' ' + bodyText).toLowerCase();
+const REFUSAL_MARKERS = ['403 forbidden', 'access denied', 'too many requests', 'forbidden',
+                         '502 bad gateway', '503 service unavailable', '504 gateway time-out',
+                         'checking your browser', 'attention required', 'just a moment'];
+const refused = REFUSAL_MARKERS.some(m => head.indexOf(m) >= 0);
+
 if (!structural) {
-  return { read_at: read_at, parse_state: 'empty_page', candidates: candidates, matched: 0, matches: [],
-           note: 'the page carries no fixture elements at all - this zero is a result' };
+  if (refused) {
+    return { read_at: read_at, parse_state: 'page_refused', candidates: candidates, matched: 0, matches: [],
+             page_head: head.slice(0, 200),
+             note: 'the site refused this page - a refusal is a read failure, not a day with no matches' };
+  }
+  if (!bodyText.trim()) {
+    return { read_at: read_at, parse_state: 'page_unread', candidates: candidates, matched: 0, matches: [],
+             note: 'the page carries no text at all - it did not render, so nothing is known about its fixtures' };
+  }
+  return { read_at: read_at, parse_state: 'page_empty', candidates: candidates, matched: 0, matches: [],
+           note: 'the page rendered and carries no fixture elements - this zero is a result' };
 }
 if (events.length === 0) {
   return { read_at: read_at, parse_state: 'parse_failed', candidates: candidates, matched: 0, matches: [],

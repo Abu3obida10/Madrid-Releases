@@ -103,7 +103,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set -euo pipefail
+            # The emulator action runs this script with /usr/bin/sh, not bash, and `set -o pipefail` is a bash-ism:
+            # run 50508670342 printed `/usr/bin/sh: 1: set: Illegal option -o pipefail` and exited 2 before a single
+            # adb line ran - which is why the first run had no frame either. dash-safe from here: no pipefail.
+            set -eu
             mkdir -p out
             adb shell wm size 1920x1080
             adb shell wm density 160

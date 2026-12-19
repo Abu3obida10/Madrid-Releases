@@ -6,47 +6,6 @@ Content-Type: application/json
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="worker.js"
 
-import {parse2,key,attribute,attribute2,norm,sim,classifyNews} from './parse.js';
-import { rssIngest } from './rss.js';
-import CFG from './sources.js';
-import {parseDetail,resolveGoals,compactRows,isMajor,photoUrl} from './detail.js';
-import {buildIndex,resolve as lsResolve} from './livescore.js';
-import { mergeGoals, nameLinks, isRejectedGoal } from './goals_merge.js';
-const MAP365={4772987:'2026-12-03|12:30|pharco-fc|ismaily-sc',4805307:'2026-12-03|15:00|petrol-asyut|el-mokawloon-sc',4805308:'2026-12-03|18:00|talaea-el-gaish|ittihad-alexandria-sc',4789419:'2026-12-03|17:30|al-hilal-sfc|al-diriyah-fc',4741972:'2026-12-03|20:00|tottenham-hotspur|fulham-fc',4732610:'2026-12-04|19:45|bologna-fc-1909|as-roma',4734501:'2026-12-04|19:00|sc-telstar|fc-groningen',4735183:'2026-12-04|19:45|fc-toulouse|paris-saint-germain',4745996:'2026-12-04|20:00|sheffield-united|west-ham-united',4747914:'2026-12-04|18:30|scr-altach|red-bull-salzburg',4750771:'2026-12-04|20:00|deportivo-alavés|rcd-espanyol-barcelona',4755326:'2026-12-04|19:30|fc-bayern-munich|sc-paderborn-07',4763725:'2026-12-04|17:00|galatasaray|caykur-rizespor',4772979:'2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club',4772980:'2026-12-04|12:30|tersana-fc|entag-el-harby',4772981:'2026-12-04|12:30|baladiyat-el-mahalla|dayrout-sc',4772982:'2026-12-04|12:30|el-dakhlia-sc|tanta-sc',4772983:'2026-12-04|12:30|proxy-fc|la-viena-fc',4772984:'2026-12-04|12:30|masar|mega-sport',4789411:'2026-12-04|12:40|neom-sc|al-kholood-club',4789415:'2026-12-04|17:30|al-nassr-fc|al-qadsiah-fc',4789416:'2026-12-04|12:55|al-khaleej-fc|al-ittihad-club',4789418:'2026-12-04|15:15|al-ahli-sfc|al-faisaly-fc',4886683:'2026-12-04|19:00|mc-algiers|zamalek-sc',4886725:'2026-12-04|16:00|durban-city-football-club|azam-fc',4903985:'2026-12-04|15:00|serbia-u17|france-u17',4903986:'2026-12-04|13:00|mali-u17|venezuela-u17',4904022:'2026-12-04|16:00|japan-u17|colombia-u17',4905471:'2026-12-04|19:30|wimborne-town-fc|bradford-city',4905473:'2026-12-04|19:45|wycombe-wanderers|milton-keynes-dons',4741965:'2026-12-05|15:00|manchester-united|coventry-city',4741968:'2026-12-05|12:30|chelsea-fc|liverpool-fc',4741971:'2026-12-05|15:00|afc-bournemouth|hull-city',4741970:'2026-12-05|15:00|aston-villa|crystal-palace',4741966:'2026-12-05|15:00|leeds-united|ipswich-town',4741963:'2026-12-05|17:30|nottingham-forest|brighton-hove-albion',4741969:'2026-12-05|20:00|brentford-fc|manchester-city',4750765:'2026-12-05|13:00|racing-santander|deportivo-a-coruña',4750764:'2026-12-05|15:15|rayo-vallecano|levante-ud',4750762:'2026-12-05|17:30|villarreal-cf|real-sociedad',4750768:'2026-12-05|20:00|fc-barcelona|celta-de-vigo',4732604:'2026-12-05|14:00|ac-monza|como-1907',4732608:'2026-12-05|17:00|frosinone-calcio|inter-milan',4732602:'2026-12-05|19:45|ssc-napoli|us-lecce',4755321:'2026-12-05|14:30|fc-augsburg|1.fc-köln',4755324:'2026-12-05|14:30|bayer-04-leverkusen|borussia-mönchengladbach',4755323:'2026-12-05|14:30|sc-freiburg|tsg-1899-hoffenheim',4755325:'2026-12-05|14:30|rb-leipzig|1.fsv-mainz-05',4755320:'2026-12-05|14:30|1.fc-union-berlin|hamburger-sv',4755322:'2026-12-05|17:30|eintracht-frankfurt|sv-werder-bremen',4735189:'2026-12-05|16:15|losc-lille|aj-auxerre',4735190:'2026-12-05|19:45|rc-lens|le-havre-ac',4735187:'2026-12-05|19:45|as-monaco|angers-sco',4735186:'2026-12-05|19:45|paris-fc|le-mans-fc',4735184:'2026-12-05|19:45|rc-strasbourg-alsace|fc-lorient',4789414:'2026-12-05|14:40|al-riyadh-sc|al-hazem-sc',4886681:'2026-12-05|13:00|orlando-pirates|renaissance-de-berkane',4886682:'2026-12-05|16:00|club-africain|young-africans-sc',4886678:'2026-12-05|19:00|mas-fès|al-hilal-club',4886724:'2026-12-05|13:00|red-arrows-fc|as-maniema-union',4904318:'2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad',4886726:'2026-12-05|19:00|al-ahli-sc-libya|as-far-rabat',4905475:'2026-12-05|15:00|chesterfield-fc|cheltenham-town',4905476:'2026-12-05|15:00|wigan-athletic|barnsley-fc',4905477:'2026-12-05|15:00|exeter-city|stevenage-fc',4905478:'2026-12-05|15:00|york-city|carlisle-united',4905479:'2026-12-05|15:00|colchester-united|mansfield-town',4905480:'2026-12-05|15:00|rochdale-afc|newport-county',4905481:'2026-12-05|15:00|port-vale-fc|leyton-orient',4905482:'2026-12-05|15:00|shrewsbury-town|burton-albion',4905472:'2026-12-05|15:00|rotherham-united|bristol-rovers',4905474:'2026-12-05|15:00|reading-fc|stockport-county',4905485:'2026-12-05|17:15|dover-athletic|leicester-city',4905484:'2026-12-05|20:00|barrow-afc|kidderminster-harriers',4763728:'2026-12-05|16:00|basaksehir-fk|fenerbahce',4757219:'2026-12-05|15:30|cd-nacional|sl-benfica',4757221:'2026-12-05|18:00|cd-santa-clara|fc-porto',4746004:'2026-12-05|12:30|bolton-wanderers|blackburn-rovers',4746003:'2026-12-05|12:30|bristol-city|swansea-city',4745998:'2026-12-05|12:30|middlesbrough-fc|derby-county',4745994:'2026-12-05|12:30|watford-fc|millwall-fc',4746001:'2026-12-05|15:00|cardiff-city|lincoln-city',4746000:'2026-12-05|15:00|charlton-athletic|birmingham-city',4745999:'2026-12-05|15:00|norwich-city|wrexham-afc',4745997:'2026-12-05|15:00|portsmouth-fc|west-bromwich-albion',4745995:'2026-12-05|15:00|stoke-city|queens-park-rangers',4734500:'2026-12-05|15:30|willem-ii-tilburg|feyenoord-rotterdam',4734502:'2026-12-05|17:45|sparta-rotterdam|nec-nijmegen',4734507:'2026-12-05|19:00|az-alkmaar|psv-eindhoven',4734506:'2026-12-05|20:00|fortuna-sittard|pec-zwolle',4741593:'2026-12-05|15:00|celtic-fc|st.-johnstone-fc',4776045:'2026-12-05|18:00|olympiacos-piraeus|aek-athens',4747917:'2026-12-05|16:00|tsv-hartberg|grazer-ak-1902',4747918:'2026-12-05|18:30|rapid-vienna|lask',4789417:'2026-12-05|12:15|al-fayha-fc|al-fateh-sc',4905483:'2026-12-05|15:00|grimsby-town|oldham-athletic',4745993:'2026-12-05|15:00|wolverhampton-wanderers|southampton-fc',4638379:'2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt',4905517:'2026-12-07|16:00|ys:6585|ys:78789',4818346:'2026-12-07|16:00|ys:102111|ys:8577',4818347:'2026-12-07|16:00|ys:101919|ys:101904'};
-const ULS='https://prod-public-api.livescore.com/v1/api/app/live/soccer/0?locale=en';
-// LiveScore as an independent field source (spec 2026-12-07). Its own floor is max-age=10, so the date feed is
-// polled at 10 s no matter what the 365 lane is doing.
-const LSDATE='https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/';
-const TC_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/team_canon.json';
-const YSN_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json';
-const LGS_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/data/live_goals_sources.json';
-/* 2026-12-15 (parent 17:35 Cairo): the merge was only ever handed {ys, filgoal}, so a goal that a Telegram channel
-   named arrived with one source while events[] carried three - measured on 2026-12-15|14:50|ys:101911|ys:101919,
-   minute 6: events sources ["365","Offsideahdaff","OffsideOffside1"], goals[] name_sources ["365"], source_count 1.
-   The channels are one publisher: three channels naming one goal are not three witnesses, and a count that says
-   three is worse than a count that says one. Every channel collapses to `telegram` here, at the boundary, before
-   the merge sees it - normalising inside the merge or in the source data would leave the next caller to do it again. */
-function telegramMergeRows(events,isDisallowed){
-  const NOT=new Set(['365','ys','filgoal','365_members']);
-  const out=[];
-  for(const e of (events||[])){
-    if(!e||e.type!=='goal') continue;
-    if(isRejectedGoal(e)) continue;
-    if(isDisallowed&&isDisallowed(e)) continue;
-    const ch=(e.sources||[]).map(x=>String(x)).filter(x=>!NOT.has(x.toLowerCase()));
-    if(!ch.length) continue;
-    const player=e.player||e.player_name||null;
-    if(!player) continue;
-    out.push({minute:e.minute, side:e.team, player, first_seen_utc:e.first_seen_utc||null, channels:ch});
-  }
-  return out;
-}
-const nk5=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z]/g,'').slice(0,5);
-const U365='https://webws.365scores.com/web/games/current/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1';
-const UA='MadridTV-LiveScores/1.0 (personal non-commercial launcher)';
-const SCU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_scorers.json';
-const DET365='https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&lineups=true&gameId=';
-
 // v51: the 365 id map was a hand-written table that stopped at 2026-12-05, so later fixtures had no live score, clock, detail or lineups.
 // Now fixtures are mapped to 365 games automatically: same UTC kickoff minute AND at least one shared name token on BOTH sides, unique best candidate only.
 const STOPT=new Set(['fc','cf','sc','club','the','afc','sfc','city','town','real']);
@@ -759,8 +718,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T06:09Z#57055840#3cf61fb#every-favourite-read#refusal-halts-its-own-match#park-unchanged';
-const BUILD_CODE='57055840';
+const BUILD='2026-12-19T06:21Z#746e1556#poll-skips';
+const BUILD_CODE='746e1556';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -5268,9 +5227,6 @@ Hub.__lvLineupKey = __lvLineupKey;
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="detail.js"
 
-// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
-// No network, no state. worker.js owns scheduling and storage.
-
 export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
 // 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
 export function isMajor(id, name) {
@@ -5371,19 +5327,6 @@ export function compactRows(scorers) {
 }
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="goals_merge.js"
-
-// goals_merge.js - one goal list assembled from every source that names a goal.
-//
-// The rule this file exists for (owner 2026-12-14 21:30 Cairo): the merge is a CORRECTION layer, not a gate.
-// A goal appears the moment any source names it, carrying the number of sources that named it. A second source
-// that names a different player is written down beside the first name and never replaces it. Waiting for two
-// sources before showing a name is exactly the delay the owner rejected.
-//
-// The score is not decided here. It comes from the fastest source (365scores' score field, which the worker
-// already reads every few seconds) and is corrected on the next read; this module only counts what the sources
-// say so a disagreement is visible instead of silent.
-//
-// No network, no state, no clock: pure functions over rows the caller already has.
 
 export const TOL_MINUTES = 2;                 // the owner's key: match + team + minute, tolerant to +-2
 // FilGoal prints 'goal' where ysscores prints 'normal', and 365 prints neither: the class is what the key uses,
@@ -5837,12 +5780,6 @@ export function noteGoalFetchResult(state = {}, { ok = false, at_ms = Date.now()
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="livescore.js"
 
-// livescore.js - LiveScore as an independent source for status, minute and score.
-// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
-// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
-// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
-// No inferred identity: an unmatched row stays unmatched.
-
 const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
 
 export function normName(s){
@@ -5959,113 +5896,6 @@ export function resolve(rows, events, idx, nowMs){
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="parse.js"
 
-export function norm(s){
-  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
-   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
-  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
-  return s;
-}
-const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
-const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
-const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
-const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
-const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
-const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
-const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
-function parse(text){
-  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
-  if(!sc) return {goal:false,why:'no-bracket-score'};
-  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
-  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
-  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
-  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
-  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
-  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
-  let team=null,opp=null;
-  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
-  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
-  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
-  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
-  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
-}
-export function parse2(text){
-  const r=parse(text); if(r.goal) return r;
-  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
-  const m=flat.match(LATIN);
-  if(m&&!NEG.test(n)){
-    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
-    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
-  }
-  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
-    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
-  return {goal:false,why:r.why};
-}
-export function key(s){
-  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
-  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
-  return s.trim();
-}
-function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
-/* 2026-12-19 (owner via main): one transposition counts as one edit, which is what a centre spelling of a name
-   needs - "اتليتكو" against "اتلتيكو" is the same word typed in a different order. */
-function dl(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const d=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}return d[m][n];}
-export function sim(a,b){
-  if(!a||!b) return 0; if(a===b) return 1;
-  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
-  const sub=(x,y)=>[...x].every(t=>y.has(t));
-  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
-  return 1-lev(a,b)/Math.max(a.length,b.length);
-}
-// fx: [{key, home, away}] already key()'d
-/* 2026-12-16 (parent 23:18 EET): the centre names a club in full ("النصر السعودي") and a post names it short
-   ("النصر"). sim() of the two keys is 0.333 against a threshold of 0.85, so fourteen goal posts on Al-Fayha x
-   Al-Nassr were parked as `not-attributed` and the match still serves `unknown`. The threshold stays; what is added
-   is a second pass that matches by token containment and answers only when exactly one fixture matches on both
-   sides. Zero and more than one come back with their reason, so the caller names the defect instead of dropping it. */
-export function attribute2(team, opp, fx, thr=0.85) {
-  const strict = attribute(team, opp, fx, thr);
-  if (strict) return { match: strict, why: 'strict', names: [team, opp], cands: 1 };
-  const tok = s => key(s).split(' ').filter(Boolean);
-  const covers = (a, b) => {
-    const A = tok(a), B = tok(b);
-    if (!A.length || !B.length) return false;
-    const [sh, lo] = A.length <= B.length ? [A, B] : [B, A];
-    return sh.every(t => lo.includes(t));
-  };
-  const hits = [];
-  for (const f of fx) {
-    const s1 = covers(team, f.home) && covers(opp, f.away);
-    const s2 = covers(team, f.away) && covers(opp, f.home);
-    if (s1 || s2) hits.push({ f: f, side: s1 ? 'home' : 'away' });
-  }
-  if (hits.length === 1) {
-    return { match: { s: 0, f: hits[0].f, side: hits[0].side, via: 'containment' }, why: 'containment',
-             names: [team, opp], cands: 1 };
-  }
-  /* 2026-12-19 (owner via main, 23:30 Cairo): the containment pass needs every word of the shorter name to appear
-     verbatim in the longer one, so a centre spelling one letter away loses the whole fixture - "بترو اتليتكو"
-     against "بترو اتلتيكو لواندا" matched nothing and the goal was dropped. This pass compares words with one edit
-     of slack (or a prefix), still requires every word of the shorter side to find a partner, and still refuses to
-     answer when more than one fixture qualifies. A goal attributed this way is counted apart from one the original
-     passes attributed: it is the kind of match that can be wrong, so it has to be visible on its own. */
-  const near = (x, y) => { if (x === y) return true; const mn = Math.min(x.length, y.length), mx = Math.max(x.length, y.length);
-    if (mn < 3) return false; if (x.startsWith(y) || y.startsWith(x)) return true; return mx >= 5 && dl(x, y) <= 1; };
-  const coversNear = (a, b) => { const A = tok(a), B = tok(b); if (!A.length || !B.length) return false;
-    const [sh, lo] = A.length <= B.length ? [A, B] : [B, A];
-    return sh.every(t => lo.some(u => near(t, u))); };
-  const hits2 = [];
-  for (const f of fx) { const s1 = coversNear(team, f.home) && coversNear(opp, f.away);
-    const s2 = coversNear(team, f.away) && coversNear(opp, f.home);
-    if (s1 || s2) hits2.push({ f: f, side: s1 ? 'home' : 'away' }); }
-  if (hits2.length === 1) {
-    return { match: { s: 0, f: hits2[0].f, side: hits2[0].side, via: 'containment_fuzzy' }, why: 'containment_fuzzy',
-             names: [team, opp], cands: 1 };
-  }
-  if (hits2.length > 1) return { match: null, why: 'ambiguous_fuzzy', names: [team, opp], cands: hits2.length };
-  return { match: null, why: hits.length ? 'ambiguous' : 'no-candidate', names: [team, opp], cands: hits.length };
-}
-
 export function attribute(team,opp,fx,thr=0.85){
   const kt=key(team),ko=key(opp); let best=null,cands=0;
   for(const f of fx){
@@ -6092,10 +5922,6 @@ export function classifyNews(text){
 }
 --a11607e91860464c6baebc3e8ed4952786c813f4e03719aa1bfeb34a2f25
 Content-Disposition: form-data; name="rss.js"
-
-// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
-// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
-// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
 
 export const RSS_FEEDS = [
   { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },

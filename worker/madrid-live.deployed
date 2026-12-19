@@ -405,7 +405,9 @@ function __dbgServed(inst){
   }catch(e){ return null; }
 }
 function __maxReadAge(full,which){
-  const ms=(full&&full.matches)||null;
+  /* __dbgServed returns the matches map itself, not the whole document - reading `full.matches` off it found nothing and
+     the field went null (measured 20:27Z: max_read_age_s null while _screen, which uses the same map, read 7). */
+  const ms=(full&&(full.matches||(typeof full==='object'?full:null)))||null;
   if(!ms) return 'not_measured';
   let mx=null;
   for(const k of Object.keys(ms)){ const r=ms[k]; if(!r||typeof r!=='object') continue;
@@ -833,8 +835,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T18:25:05Z#62eeab86#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#debug-500-fixed#screen-age-on-served';
-const BUILD_CODE='62eeab86';
+const BUILD='2026-12-19T18:27:09Z#30f4f385#e92885b#every-favourite-read#refusal-halts-its-own-match#park-unchanged#skip-counters#alarm-rearm#events-route#digest-unregistered#feed-silence-close#read-age-at-request#screen-detail-15s#batch-sized-to-rows#pin-a-live-row-with-no-mapping#feed-close-restored#close-on-one-read#reopen-on-live#detail-lane#goals-state#missing-goals#stamp-utc-from-clock#max-read-age-from-served-map';
+const BUILD_CODE='30f4f385';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it

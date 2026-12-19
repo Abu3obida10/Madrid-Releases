@@ -72,15 +72,21 @@ def text(fragment):
 
 
 
-def load_names(path=NAMES):
-    """The hash -> channel-name map a browser read builds. Absent map means every name stays unresolved."""
+def load_names_doc(path=NAMES):
+    """The map file itself, so its build clock can be reported next to the counts it produced."""
     try:
         doc = json.load(open(path, encoding='utf-8'))
-    except Exception:                                            # noqa: BLE001 - no map is a stated state, not a crash
+    except Exception:  # noqa: BLE001 - no map is a stated state, not a crash
         return {}
-    if isinstance(doc, dict) and isinstance(doc.get('names'), dict):
-        return doc['names']
     return doc if isinstance(doc, dict) else {}
+
+
+def load_names(path=NAMES):
+    """The hash -> channel-name map a browser read builds. Absent map means every name stays unresolved."""
+    doc = load_names_doc(path)
+    if isinstance(doc.get('names'), dict):
+        return doc['names']
+    return doc
 
 def card_html(page):
     """The card markup, wherever the page keeps it.
@@ -158,13 +164,20 @@ def resolve_names(channels, names):
         if name:
             ch['channel'] = name
             ch.pop('channel_name_unresolved', None)
+        elif not token:
+            # 2026-12-19 (parent 02:34 Cairo): a row with no data-chm token cannot be named by any map, so it is not
+            # "unresolved" - that word belongs to a row whose token the map does not know. Two reasons, two numbers,
+            # never added together.
+            ch['channel'] = None
+            ch['channel_no_token'] = True
+            ch['channel_unresolved_reason'] = 'no_token'
+            ch['channel_name_seen'] = ch.get('channel_name_seen')
         else:
             # 2026-12-18 (parent 08:54 Cairo): an empty channel said only "unresolved", not why. The row records the
             # reason beside the empty field, so a reader does not have to open this function to learn it.
             ch['channel'] = None
             ch['channel_name_unresolved'] = True
-            ch['channel_unresolved_reason'] = ('no name in livefeed_names.json for the page token %r' % token
-                                               if token else 'the row carried no data-chm token')
+            ch['channel_unresolved_reason'] = 'no name in livefeed_names.json for the page token %r' % token
             ch['channel_name_seen'] = ch.get('channel_name_seen')
 
 
@@ -316,9 +329,22 @@ def main(argv=None):
     doc = {'structured': dict(payload, read_at=read_at, payload_sha256=digest,
                               content_changed_at=read_at if changed else previous.get('content_changed_at'))}
     unresolved = sum(1 for m in matches for c in m['channels'] if c.get('channel_name_unresolved'))
+    no_token = sum(1 for m in matches for c in m['channels'] if c.get('channel_no_token'))
+    rows_total = sum(len(m['channels']) for m in matches)
+    map_doc = load_names_doc()
+    map_built = map_doc.get('built_at')
+    map_age_hours = None
+    if map_built:
+        try:
+            built = dt.datetime.strptime(str(map_built), '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)
+            map_age_hours = round((dt.datetime.now(dt.timezone.utc) - built).total_seconds() / 3600.0, 1)
+        except Exception:                                        # noqa: BLE001 - an unreadable clock is stated, not fatal
+            map_age_hours = None
     beamed = sum(1 for m in matches for c in m['channels'] if c.get('beam'))
     print(json.dumps({'matches': len(matches), 'carriers_with_tp': carriers, 'parse_state': parse_state,
-                      'rows': sum(len(m['channels']) for m in matches), 'names_unresolved': unresolved,
+                      'rows': rows_total, 'names_unresolved': unresolved, 'no_token': no_token,
+                      'unresolved_pct': round(100.0 * unresolved / rows_total, 1) if rows_total else None,
+                      'map_names': len(names), 'map_built_at': map_built, 'map_age_hours': map_age_hours,
                       'beam_flagged': beamed,
                       'payload_sha256': digest[:16],
                       'content_changed': changed, 'previous_content_changed_at': previous.get('content_changed_at'),

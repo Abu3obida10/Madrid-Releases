@@ -131,6 +131,24 @@ jobs:
         run: python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_a_match_that_has_not_started_has_no_goals tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason
       - name: Read filgoal pages, rebuild the deep dataset, commit
         run: |
+          # Owner 2026-12-19 (parent 19:50 EET): the record of a failed run is written before this step (step "Write
+          # the record of a failed run"), so it is an untracked file in the tree when this step resets onto origin -
+          # and the reset refused with "error: could not detach HEAD" on 20 of 65 runs. The file that exists to explain
+          # a failure was stopping the failure from being explained. They are moved out before the reset and put back
+          # after it, so the record still reaches the commit and the reset never sees it.
+          reset_to_the_base() {
+            local keep=""
+            if [ -d health/failures ]; then
+              keep=$(mktemp -d)
+              find health/failures -maxdepth 1 -type f -exec mv {} "$keep"/ \; 2>/dev/null || true
+            fi
+            git reset -q --hard FETCH_HEAD || return $?
+            if [ -n "$keep" ] && [ -d "$keep" ]; then
+              mkdir -p health/failures
+              cp -n "$keep"/* health/failures/ 2>/dev/null || true
+            fi
+            return 0
+          }
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           # Owner 2026-12-09 (parent): one job, one deadline. The reading stages below share this run's twenty
@@ -183,7 +201,7 @@ jobs:
           # minutes old by the time this step runs, and every retry then reset to FETCH_HEAD. Start from origin's head
           # so what this run publishes is built on the base it is actually pushing onto.
           timeout 180 git fetch -q origin main
-          git reset -q --hard FETCH_HEAD
+          reset_to_the_base
           # Owner 2026-12-08 (parent): resolve_365_fixtures.py was written, proved against 153 fixtures, and then
           # run by nothing at all - data/fixture_365_ids.json had not moved since 2026-12-07T15:26Z while 24
           # fixtures sat on a state nobody re-tested. It runs here, after the reset (a reset would otherwise throw
@@ -377,7 +395,7 @@ jobs:
             if [ "$i" -gt 1 ]; then
               sleep $((i*3))
               timeout 180 git fetch -q origin main
-              git reset -q --hard FETCH_HEAD
+              reset_to_the_base
               cp -r /tmp/keep/. .
               # the index and the shards are not kept: they are rebuilt here on this base, so the publisher's
               # entries, aggregate fields and checked_at values survive this lane's push instead of being replaced

@@ -284,6 +284,34 @@ class ARunThatWroteEveryRecordIsFreshNotUnknown(unittest.TestCase):
             self.assertIsNone(out['hours'])
             self.assertEqual(len(guard.EXPECTED_STEPS), len(out['written_during_this_run']))
 
+    def test_the_607_state_still_fails_after_this_change(self):
+        """The record this guard was refusing before the change, kept as a test so nobody deletes the guard as
+        "the one that lies".
+
+        2026-12-19: run #607 refused the lane at 24.84 hour(s) on the orphan record below - `register_discovered_
+        channels` written on 18 December by the lane that used to call it, sitting beside the records this run wrote.
+        The measurement that proved the change did not widen the blindness was the same fixture after it: 27.10
+        hour(s), still refused. The age moves with the clock; what may not move is the verdict.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            for step in guard.EXPECTED_STEPS:
+                _record(tmp, step, hours_ago=0.0)          # this run wrote every step it still runs
+            _record(tmp, 'register_discovered_channels', hours_ago=27.0)   # nobody calls this one any more
+            started = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            was = os.environ.get('RUN_STARTED_UTC')
+            os.environ['RUN_STARTED_UTC'] = started
+            try:
+                self.assertEqual(1, guard.main([tmp, '--channels-file', _file(tmp, hours_ago=0.0)]))
+            finally:
+                if was is None:
+                    os.environ.pop('RUN_STARTED_UTC', None)
+                else:
+                    os.environ['RUN_STARTED_UTC'] = was
+            out = guard.staleness(tmp, now=NOW - datetime.timedelta(hours=1),
+                                  not_after=NOW - datetime.timedelta(hours=1))
+            self.assertGreater(out['hours'], guard.MAX_STALE_HOURS)
+            self.assertEqual('register_discovered_channels', out['newest_step'])
+
     def test_a_step_that_stopped_leaves_its_record_and_is_still_caught(self):
         with tempfile.TemporaryDirectory() as tmp:
             _record(tmp, 'a_step_nobody_calls_any_more', hours_ago=5.0)

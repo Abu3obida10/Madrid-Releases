@@ -1878,8 +1878,13 @@ def write_commentator_state(rows, reads=None, commentator_reads=None):
         if (box.get('state') == COMMENTATOR_READ_NO_NAME and state == COMMENTATOR_READ_NO_NAME) or \
                 (box.get('state') == 'read_no_commentator_box' and state == 'unknown'):
             took_the_box += 1
+        # 2026-12-19 (parent 06:23): `source_page_has_no_field` was not in this list, so the lane derived `unknown`
+        # over a precise carried word and the row's state changed back to the vague one on every rebuild. Measured on
+        # run 608's own log at 04:16:39Z: "before absent=38 announced=455 ... source_page_has_no_field=9 ...
+        # after announced=451 ... unknown=688" - nine rows carried the word and none came out with it, which is why
+        # the run then found nothing to publish. A precise word is not traded for a vague one.
         if state == 'unknown' and carried in ('not_listed', COMMENTATOR_READ_NO_NAME, 'unknown',
-                                              'not_published_yet'):
+                                              'not_published_yet', 'source_page_has_no_field'):
             state = carried
         # Owner 2026-12-17 (parent 06:47 EET): a name on the row is the witness, and a precise state is not traded
         # for a vague one. Measured on the 04:42Z build of match_channels.json: 6 rows went `announced` -> `unknown`
@@ -1887,6 +1892,13 @@ def write_commentator_state(rows, reads=None, commentator_reads=None):
         # ignorance where the file already said "we have not published it yet". A name that disappears or changes
         # still takes its state with it, and `announced` is still not inherited by a row with no name.
         if state == 'unknown' and carried == 'announced' and not_a_placeholder(r.get('commentator_ar')):
+            state = 'announced'
+        # a name on the row is the witness (the centre's 2026-12-10 rule), so no word that says nobody may sit beside
+        # one. Added 2026-12-19 with the carry above: the carry keeps `source_page_has_no_field`, and a row that also
+        # carries a name would otherwise come out saying the page has no field while printing a commentator.
+        if not_a_placeholder(r.get('commentator_ar')) and state in ('source_page_has_no_field',
+                                                                    'not_published_yet',
+                                                                    'not_announced_yet'):
             state = 'announced'
         if carried == 'announced' and not not_a_placeholder(r.get('commentator_ar')):
             refused += 1

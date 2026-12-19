@@ -1456,8 +1456,13 @@ def seed_from_centre(doc, nows=None, centre=None):
                'date': m.get('date') or parts[0], 'kickoff_utc': m.get('kickoff_utc'),
                'competition': m.get('competition_ar'), 'competition_ar': m.get('competition_ar'), 'home_name_ar': m.get('home_ar'),
                'away_name_ar': m.get('away_ar'),
-               'home_slug': parts[2] if len(parts) > 2 else None,
-               'away_slug': parts[3] if len(parts) > 3 else None,
+               # 2026-12-19 (parent 12:47 EET): these two carried `parts[2]`/`parts[3]` - the `ys:` TEAM ids from
+               # the match key - under a field named slug. Any reader that built a URL from them asked for
+               # /ar/match/<team id> and got a 404, which is how 340 of 342 seeded rows came to look like a dead
+               # source. A field that holds the key under a slug's name is worse than a field that holds null: the
+               # name promises something the value is not. The real slug is written when the page is actually read.
+               'home_slug': None,
+               'away_slug': None,
                'filgoal_id': None, 'ys_match_id': ys, 'final_score': [h, a],
                # scorers is a list on every row and is never null; scorers_state says which of the three answers a
                # row carries: parsed (the goals are here), needs_review (the source disagrees with itself),

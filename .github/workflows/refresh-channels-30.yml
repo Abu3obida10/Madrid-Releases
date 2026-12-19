@@ -352,6 +352,11 @@ jobs:
         run: python3 scripts/channel_id_gate.py --max-fraction 0.05
       - name: State, check, commit, push
         run: |
+          # Owner 2026-12-19 (parent 06:25 EET): a failed run must leave its own refusal line behind, and the
+          # only place that line exists is this step's output. Tee it to a file the failure step reads. `pipefail`
+          # keeps the step's exit code, which `tee` alone would swallow.
+          set -o pipefail
+          exec > >(tee "$RUNNER_TEMP/push.log") 2>&1
           # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else.
           # This lane builds it because its own guards and fills read it, and then puts the served copy back: two
           # lanes committing one generated file lost the rebase eight times in a row on the file they were rebuilding.
@@ -580,3 +585,20 @@ jobs:
         # status is, and refuses when the stamp moved inside a run that did not finish.
         if: always()
         run: python3 scripts/feed_stamp_matches_the_run.py --status "${{ job.status }}"
+
+      - name: A failed run leaves its own trace
+        # Owner 2026-12-19 (parent 06:25 EET): health/failures/50442554530.txt was 404 and the newest file was
+        # 50386599318, because the recorder that existed reads the GitHub API from outside the run and needs a
+        # token. This step runs inside the run, from the run's own environment, and writes the run number, the
+        # step that failed and the literal refusal line. It never guesses a line it did not read.
+        if: failure()
+        continue-on-error: true
+        env:
+          STEPS_JSON: ${{ toJSON(steps) }}
+          JOB_STATUS: ${{ job.status }}
+          PUSH_LOG: ${{ runner.temp }}/push.log
+        run: |
+          python3 scripts/write_the_failure_trace.py health/failures
+          git add -- health/failures || true
+          git -c user.name=instinct -c user.email=instinct@localhost commit -m "health: the trace of failed run $GITHUB_RUN_ID" || true
+          for i in 1 2 3 4; do git pull --rebase --autostash -q origin main || true; git push -q origin HEAD:main && break || sleep $((i*4)); done

@@ -52,6 +52,13 @@ def _one_shape(row):
     return row
 
 
+# The fields that describe the read rather than carry its value. A state is a description of the same read, so a
+# correction that arrives with the same `read_at` is the same read described better, and it may move. A value never
+# moves on an equal stamp: only a newer read replaces a name.
+STATE_FIELDS = ('state', 'commentator_state', 'note_state', 'reason', 'why', 'note_ar', 'name_on_the_row',
+                'read_evidence', 'commentator_page_state', 'state_reason')
+
+
 # a word that says the source printed no name cannot sit beside a name
 SAYS_NOBODY = ('not_published_yet', 'not_announced_yet', 'not_listed', 'source_page_has_no_field')
 
@@ -80,7 +87,7 @@ def merge(current, incoming, merged_at=None):
     rows = [_name_and_state_agree(_one_shape(dict(r))) if isinstance(r, dict) else r
             for r in (current.get('rows') or [])]
     index = {r.get('match_key'): r for r in rows if isinstance(r, dict)}
-    added, updated, kept, filled_from_older = 0, 0, 0, 0
+    added, updated, kept, filled_from_older, states_corrected = 0, 0, 0, 0, 0
     for new in incoming.get('rows') or []:
         if not isinstance(new, dict):
             continue
@@ -95,19 +102,33 @@ def merge(current, incoming, merged_at=None):
             index[key] = rows[-1]
             added += 1
             continue
+        same_read = bool(_stamp(new)) and _stamp(new) == _stamp(old)
         if _stamp(new) <= _stamp(old):
             # An older read is not a worse read for a field the newer one never filled. The rule that a newer read
             # wins protects a name from being overwritten by a stale one; it must not let a newer read that has no
             # name delete one an older read did read. Only null fields are filled, and nothing non-null moves.
-            filled = 0
+            #
+            # 2026-12-19 (parent 03:19): "the names merge and the states do not". A batch that carries only a
+            # correction of a row's state is a real batch, and its stamp is the stamp of the read that produced the
+            # state - the same read the stored row describes. A state is a description of that read, not a value a
+            # newer read replaces, so at the same stamp it may be corrected. Nine rows kept saying
+            # `not_published_yet` after their page had been read and carried no commentator field at all.
+            filled = corrected = 0
             for field, value in new.items():
-                if value is None or old.get(field) is not None:
+                if value is None:
                     continue
-                old[field] = value
-                filled += 1
-            if filled:
+                if old.get(field) is None:
+                    old[field] = value
+                    filled += 1
+                elif same_read and field in STATE_FIELDS and old.get(field) != value:
+                    old[field] = value
+                    corrected += 1
+            if filled or corrected:
                 _name_and_state_agree(old)
-                filled_from_older += 1
+                if filled:
+                    filled_from_older += 1
+                if corrected:
+                    states_corrected += 1
             else:
                 kept += 1
             continue
@@ -130,10 +151,11 @@ def merge(current, incoming, merged_at=None):
         'generated_at': incoming.get('generated_at'),
         'rows': len(incoming.get('rows') or []),
         'added': added, 'updated': updated, 'kept': kept, 'filled_from_older': filled_from_older,
+        'states_corrected': states_corrected,
         'merged_at_utc': doc['merged_at_utc'],
     }]
     return doc, {'added': added, 'updated': updated, 'kept': kept, 'filled_from_older': filled_from_older,
-                 'rows': len(rows), 'named': summary['named']}
+                 'states_corrected': states_corrected, 'rows': len(rows), 'named': summary['named']}
 
 
 def main(argv=None):
@@ -148,9 +170,10 @@ def main(argv=None):
     with open(a.into, 'w', encoding='utf-8') as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
         fh.write('\n')
-    print('merged %s into %s: added %d updated %d kept %d filled_from_older %d | rows %d named %d'
+    print('merged %s into %s: added %d updated %d kept %d filled_from_older %d states_corrected %d | '
+          'rows %d named %d'
           % (a.fill, a.into, counts['added'], counts['updated'], counts['kept'],
-             counts['filled_from_older'], counts['rows'], counts['named']))
+             counts['filled_from_older'], counts['states_corrected'], counts['rows'], counts['named']))
     return 0
 
 

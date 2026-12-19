@@ -52,6 +52,20 @@ class ANamePrintedUnderTheChannelStillMerges(unittest.TestCase):
         self.assertEqual(row['commentator_state'], 'announced')
         self.assertEqual(row['state_was'], 'not_published_yet')
 
+    def test_a_state_correction_at_the_same_read_is_a_real_batch(self):
+        # 2026-12-19 (parent 03:19): a batch that carries only a state, stamped with the same read, was refused as
+        # "not newer" and nine rows kept saying not_published_yet after their page had been read.
+        current = {'rows': [{'match_key': 'k', 'read_at': '2026-12-18T23:16:02Z', 'commentator_ar': None,
+                             'state': 'not_published_yet', 'commentator_state': 'not_published_yet'}]}
+        incoming = {'rows': [{'match_key': 'k', 'read_at': '2026-12-18T23:16:02Z', 'state': None,
+                              'commentator_state': 'source_page_has_no_field',
+                              'reason': 'page_without_commentator_block'}]}
+        doc, counts = M.merge(current, incoming)
+        row = doc['rows'][0]
+        self.assertEqual(row['commentator_state'], 'source_page_has_no_field')
+        self.assertEqual(row['reason'], 'page_without_commentator_block')
+        self.assertEqual(counts['states_corrected'], 1)
+
     def test_an_older_read_fills_a_null_and_moves_nothing_else(self):
         current = {'rows': [{'match_key': 'k', 'read_at': '2026-12-18T23:15:38Z', 'commentator_ar': None,
                              'channel_ar': 'قناة قديمة'}]}

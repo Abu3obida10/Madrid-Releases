@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-19T04:29Z#8dc76248#27873fe#retire-says-its-own-word#fav-why-says-why#compact#goal-attr-v3-fuzzy#ys-safari-ua';
-const BUILD_CODE='8dc76248';
+const BUILD='2026-12-19T05:32Z#fd82fb9f#09d700f#read-every-alarm#favlive-2s#debug-build-tag';
+const BUILD_CODE='fd82fb9f';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -1177,7 +1177,7 @@ export class Hub{
     }
     if(u.pathname==='/derived_centre'){ try{ const r=await this.derivedCentre(); if(r) return r; }catch(e){ this.st.err.push({build:BUILD,t:Date.now(),ch:'centrederive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed',centre_skipped:(__KB&&__KB.centre_skipped)||null}),{status:503,headers:{'content-type':'application/json; charset=utf-8'}}); }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({build:BUILD,t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); const __ff=await __feedFreshness(); /* Owner 2026-12-18 (parent 14:40 Cairo): the alarm's own time, read from the platform, so "the number says 9.5 s and the reads come every 40" can be told apart from "the alarm was never set to 9.5". alarm_ms is what the tick intended; alarm_at is what the platform holds. */ let __alarmAt=null; try{ __alarmAt=await this.s.storage.getAlarm(); }catch(e){} return new Response(JSON.stringify({build:BUILD,build_code:BUILD_CODE,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,/* 2026-12-14 (parent 15:59 Cairo): mc_served_age_s is the age of the centre's generated_utc at the moment this
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); const __ff=await __feedFreshness(); /* Owner 2026-12-18 (parent 14:40 Cairo): the alarm's own time, read from the platform, so "the number says 9.5 s and the reads come every 40" can be told apart from "the alarm was never set to 9.5". alarm_ms is what the tick intended; alarm_at is what the platform holds. */ let __alarmAt=null; try{ __alarmAt=await this.s.storage.getAlarm(); }catch(e){} return new Response(JSON.stringify({build:BUILD,build_code:BUILD_CODE,build_tag:BUILD,mc_served_generated_utc:(MCB&&MCB.generated_utc)||null,/* 2026-12-14 (parent 15:59 Cairo): mc_served_age_s is the age of the centre's generated_utc at the moment this
    body was assembled, not the age of the serve - so on a cached /debug the two do not add up. debug_built_at
    closes the arithmetic: generated_utc + mc_served_age_s == debug_built_at, and any gap to the time the response
    reached the reader is cache age, which is now visible instead of being mistaken for a wrong clock. */
@@ -2686,7 +2686,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const __activeMs=__favLive?TICK:10000;
       const __delay=__idle
         ? Math.min(Date.now()+IDLE_HB,(__koNext?Math.max(Date.now()+5000,__koNext-30*60e3):Date.now()+IDLE_HB))
-        : (st.active?Math.max(Date.now()+1000,Math.min(now+__activeMs,(st.l365||0)+(st.gap||10000))):(__nko?Math.min(Date.now()+600000,Math.max(Date.now()+5000,__nko)):Date.now()+600000));
+        : (st.active?Math.max(Date.now()+1000,Math.min(now+__activeMs,(st.l365||0)+(st.gap||10000)+1500)):(__nko?Math.min(Date.now()+600000,Math.max(Date.now()+5000,__nko)):Date.now()+600000));
       st.alarmMs=Math.round(__delay-Date.now()); st.favLive=__favLive; st.alarmAt=__delay;
       /* 2026-12-15 (owner via main, 00:15 Cairo): measured on 2026-12-14 - six of nineteen reads came 20-21 s apart
          while the rest came 10 s apart, mean 13.7 s against LiveScore's 5 s. The delay is min(now+gap, l365+gap) and
@@ -3393,7 +3393,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     // (fast lane opens 19:45Z). Nothing is live at the time of the upload (active false, 175 ticks all FT), so the
     // change ships unmeasured by design and must be read on that match, not before.
     const gapPrev = st.gap;
-    const gap = favLive ? 3000 : (inWin ? 10000 : 600000); st.gap=gap;
+    const gap = favLive ? 2000 : (inWin ? 10000 : 600000); st.gap=gap;
     // v115: the overrun detector compared every cycle to a fixed 5200 ms, but the design gap is 10,000 ms for any
     // live match that is not a favourite - so every normal cycle counted as late. Measured before this change:
     // 60 of 60 entries exactly 10,000 ms and late_streak 1,815, i.e. 1,815 consecutive failures that were all
@@ -3412,7 +3412,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       st.ver++;
     }
     { const wait=gap-(now-(st.l365||0)); if(wait>0&&wait<=1200){ await new Promise(r=>setTimeout(r,wait)); now=Date.now(); } }
-    if(now-(st.l365||0)<gap) return;
+    /* 2026-12-19 (parent 07:30 Cairo): the alarm interval and this gate were the same 10000 ms, and l365 is stamped
+       a few hundred ms after the tick's own `now`, so every second alarm arrived just before the gate opened,
+       found wait>1200, and returned without a read. Measured 05:26-05:29Z: alarms 10.0 s apart, reads 20.0-22.8 s
+       apart, max_read_age_s up to 25. The 1500 ms is the tolerance the alarm term now carries; applied here too
+       because this is where the offset is. favLive keeps its own gate: at gap 2000 a relaxed gate would read on
+       every 1 s alarm instead of every 2 s. */
+    const __gate=favLive?gap:Math.max(1000,gap-1500);
+    if(now-(st.l365||0)<__gate) return;
     // Cycle gap: measured between poll STARTS (pg holds start times). Every late cycle is logged
     // with its gap whether or not the breaker closes; the breaker needs two in a row.
     const prevStart=(st.pg&&st.pg.length)?st.pg[st.pg.length-1]:0; const cycGap=prevStart?now-prevStart:0;

@@ -741,3 +741,25 @@ The same inventory found three more of the class, all outside this repo's reach:
 
 The rule recorded in `scripts/README.md`: every script here is called by a lane, listed there as a manual tool with
 when to run it, or a delete candidate. A patch script that is none of the three is the one that lies quietly.
+
+## #8 A published field renamed where it is published, and the guard that read the old name
+
+Found 2026-12-19. The worker's `live_ticks.json` payload began naming the folded 365 score
+`score_365_folded_not_the_match_score` instead of `score_365_folded`, with no change in this repo: `git grep` for the
+new name on `origin/main` finds it in no `.py` or `.js` file, and `scripts/live_from_lane.py` still reads
+`score_365_folded` and copies each tick through as it arrives. Measured across the file's own history:
+
+```
+61be88c9f5 (14:46:27Z)  91 rows · score_365_folded not null 0 · the new name on 91 rows
+f829a5691e (14:41:24Z)  91 rows · score_365_folded not null 89 · the new name on 0 rows
+served /live_ticks.json?cb=… at 15:24:29Z: the old name 0 times, the new name 4 times
+```
+
+The feed gate then reported `live_ticks.json: field_lost_records - score_365_folded carried by 39 -> 0 while records
+went 39 -> 91 and no row left the file`. Both statements are true: the field is not lost, it is renamed at the
+publisher, and the gate compares names because names are all it has. The rows are there.
+
+The defect is the gap between what is published and what the repo says is published: a field can be renamed in the
+payload while every reader in the repo still asks for the old name, and the only signal is a counter that reads zero.
+The fix belongs where the rename happened, not in the gate - but the gate's message should say "the field is absent
+under this name", which is a measurement, rather than "39 rows lost it", which is a claim about the rows.

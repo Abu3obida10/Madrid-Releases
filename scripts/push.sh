@@ -241,6 +241,100 @@ refuse_if_the_checks_wrote_anything() {
   fi
 }
 
+# Owner 2026-12-19 (parent 17:25 EET): a lane left two files unstaged - `state.json` and
+# `data/score_corrections_pending.json`, put back from origin/main by the restore step - and every push rejection then
+# died on `rebase: error: cannot rebase: You have unstaged changes`. live-lane-mirror failed seven runs in a row from
+# 14:49Z to 15:19Z and match_live.json stood at 14:46:26Z while twelve rows still said `live`. The rebase puts the
+# dirty tree aside and puts it back; a tree that does not come back is named and stops the push, because a stash left
+# in the list is a change nobody can see.
+rebase_onto_main() {
+  if git -c rebase.autoStash=true rebase -q origin/main 2>/tmp/push-rebase.err; then
+    # git calls the rebase done even when putting its autostash back left conflicts - the commit is landed and the
+    # tree is not. The paths this run's own guards wrote are resolved; anything else stops the push loudly.
+    if [ -n "$(git diff --name-only --diff-filter=U 2>/dev/null)" ]; then
+      if resolve_a_guard_record_conflict; then
+        return 0
+      fi
+      echo "push: the rebase landed but the tree it carried back is conflicted, and this push stops" >&2
+      git diff --name-only --diff-filter=U 2>/dev/null | sed 's/^/  conflicted: /' >&2 || true
+      git stash list | head -3 >&2 || true
+      exit 3
+    fi
+    return 0
+  fi
+  git rebase --abort 2>/dev/null || true
+  # autoStash leaves its stash behind when the rebase stops. Put the tree back first, so the retry below starts from
+  # the tree this build actually has.
+  if [ "$(git stash list | wc -l)" -gt "${_stashes_before:-0}" ]; then
+    if git stash pop -q 2>/tmp/push-stash.err; then
+      echo "push: the tree put aside for the rebase is back in place" >&2
+    else
+      echo "push: the tree put aside for the rebase did NOT come back - it is in the stash list below and this push stops" >&2
+      git stash list | head -3 >&2 || true
+      sed 's/^/  stash: /' /tmp/push-stash.err >&2 || true
+      exit 3
+    fi
+  fi
+  # The owner's fallback: stash by hand, rebase, put it back. Same rules - a pop that fails is named, never ignored.
+  if [ -n "$(git status --porcelain)" ]; then
+    if ! git stash push -q --include-untracked -m "push.sh: the tree the rebase could not carry" 2>/tmp/push-stash.err; then
+      echo "push: the tree could not be put aside for the rebase, so the rebase was not retried" >&2
+      sed 's/^/  stash: /' /tmp/push-stash.err >&2 || true
+      return 1
+    fi
+    if git rebase -q origin/main 2>/tmp/push-rebase.err; then
+      if git stash pop -q 2>/tmp/push-stash.err; then
+        echo "push: rebased with the tree put aside by hand, and the tree is back in place" >&2
+        return 0
+      fi
+      if resolve_a_guard_record_conflict; then
+        return 0
+      fi
+      echo "push: the rebase landed but the tree put aside by hand did NOT come back - it is in the stash list below" >&2
+      git stash list | head -3 >&2 || true
+      sed 's/^/  stash: /' /tmp/push-stash.err >&2 || true
+      exit 3
+    fi
+    git rebase --abort 2>/dev/null || true
+    if ! git stash pop -q 2>/tmp/push-stash.err && ! resolve_a_guard_record_conflict; then
+      echo "push: the rebase failed and the tree put aside by hand did NOT come back - it is in the stash list below" >&2
+      git stash list | head -3 >&2 || true
+      sed 's/^/  stash: /' /tmp/push-stash.err >&2 || true
+      exit 3
+    fi
+  fi
+  return 1
+}
+
+# A stash pop that conflicts is resolved only for a path THIS run wrote after the commit - the guards' own records,
+# which are tracked files another lane also commits. Measured on live-lane-mirror 2026-12-19: the run at 15:19:42Z
+# wrote `health/content_guard_allowed.json`, another lane committed its own copy of it at 15:19:46Z, and the rebase
+# refused the whole build. Any other conflicted path is a real conflict and still stops the push.
+resolve_a_guard_record_conflict() {
+  _conf=$(git diff --name-only --diff-filter=U 2>/dev/null | tr '\n' ' ')
+  [ -z "$_conf" ] && return 0
+  # Only a path the commit itself does not carry: the guards' records are written after the commit, and a conflict in
+  # a file this commit publishes is a real conflict whatever the tree looked like.
+  _in_commit=$(git show --name-only --pretty=format: HEAD 2>/dev/null)
+  for _p in $_conf; do
+    case "
+$_in_commit
+" in
+      *"
+$_p
+"*) return 1 ;;
+    esac
+  done
+  for _p in $_conf; do
+    git checkout --ours -- "$_p" 2>/dev/null || true
+    git add -- "$_p" 2>/dev/null || true
+  done
+  git stash drop -q 2>/dev/null || true
+  echo "push: the record this run wrote was also committed by another lane, so origin/main's copy is kept: $_conf" >&2
+  echo "push: this run's own entry in that record did not survive the rebase, and that is named here, not dropped quietly" >&2
+  return 0
+}
+
 refuse_if_the_checks_wrote_anything
 
 if [ -z "$PUSH_CMD" ]; then
@@ -256,6 +350,7 @@ fi
 # newest main immediately before pushing, and on a rejection do it again with a growing wait. A lane's own loop
 # still works - it just stops being the only thing standing between a built file and main.
 ATTEMPTS=${PUSH_ATTEMPTS:-10}
+_stashes_before=$(git stash list 2>/dev/null | wc -l)
 attempt=1
 while : ; do
   # 2026-12-12 (parent): a generated file has no merge. `match_center.json` is built whole by more than one lane, so
@@ -296,7 +391,7 @@ while : ; do
           fi
         fi
       fi
-    elif ! git rebase -q origin/main 2>/tmp/push-rebase.err; then
+    elif ! rebase_onto_main; then
       git rebase --abort 2>/dev/null || true
       echo "refusing to push: rebasing this commit onto origin/main failed, so the tree was left as it was" >&2
       sed 's/^/  rebase: /' /tmp/push-rebase.err >&2 || true

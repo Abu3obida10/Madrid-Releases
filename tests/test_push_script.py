@@ -342,3 +342,127 @@ class StateJsonConflictOnTheRebase(unittest.TestCase):
         r = self.run_script(PUSH_NO_REBASE='1')
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertIn('rebuild needed', r.stderr)
+
+
+class TheTreeTheRebaseCouldNotCarry(unittest.TestCase):
+    """A push rejection on a tree a guard dirtied is rescued, and a real conflict still refuses.
+
+    Owner 2026-12-19 (parent 17:25 EET): live-lane-mirror failed seven runs in a row from 14:49Z to 15:19Z. The build
+    was green - 74 tests, the content guard passed - and the retry died on `rebase: error: cannot rebase: You have
+    unstaged changes`. The tree is clean when push.sh starts and the suite leaves it clean; the file that dirties it
+    is `health/content_guard_allowed.json`, which is TRACKED in this repo and which `scripts/guard_content_not_lost.py`
+    rewrites after the lane's commit, on purpose ("the lane stages its files, asserts nothing is left unstaged,
+    commits, and only then calls this guard"). So the guard's own record is an unstaged change by the time the
+    rejected push retries, and the rebase refused it. `match_live.json` stood at 14:46:26Z with twelve rows still
+    saying `live`. These tests run the real script against a real bare remote, with a PUSH_CMD that writes that file
+    exactly as the guard does before it pushes: the retry must carry the dirty tree and land, and a genuine conflict
+    must still refuse and still leave the tree as this build had it.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.origin = os.path.join(self.dir, 'origin.git')
+        subprocess.run(['git', 'init', '-q', '--bare', self.origin], check=True, capture_output=True)
+        self.repo = os.path.join(self.dir, 'repo')
+        self.racer = os.path.join(self.dir, 'racer')
+        for path in (self.repo, self.racer):
+            subprocess.run(['git', 'clone', '-q', self.origin, path], check=True, capture_output=True)
+            self.git(path, 'checkout', '-q', '-b', 'main')
+            self.git(path, 'config', 'user.email', 't@t')
+            self.git(path, 'config', 'user.name', 't')
+        os.makedirs(os.path.join(self.repo, 'health'))
+        open(os.path.join(self.repo, 'built.json'), 'w').write('{"built": false}\n')
+        open(os.path.join(self.repo, 'health', 'content_guard_allowed.json'), 'w').write('{"allowed": []}\n')
+        self.git(self.repo, 'add', '-A')
+        self.git(self.repo, 'commit', '-qm', 'base')
+        self.git(self.repo, 'push', '-q', 'origin', 'HEAD:main')
+        self.git(self.racer, 'pull', '-q', 'origin', 'main')
+        self.allowed = os.path.join(self.repo, 'health', 'content_guard_allowed.json')
+
+    def git(self, path, *args):
+        return subprocess.run(['git'] + list(args), cwd=path, capture_output=True, text=True)
+
+    def ours(self):
+        open(os.path.join(self.repo, 'built.json'), 'w').write('{"built": true}\n')
+        self.git(self.repo, 'add', '-A')
+        self.git(self.repo, 'commit', '-qm', 'this build')
+
+    def main_moves_on_another_file(self):
+        """Another lane publishes a file this commit never touched, and its own copy of the guard's record.
+
+        Measured on 2026-12-19: live-lane-mirror retried at 15:19:42Z with its own unstaged
+        `health/content_guard_allowed.json`, and another lane committed its copy of that same tracked file at
+        15:19:46Z - which is why the rebase answered `cannot rebase: You have unstaged changes`.
+        """
+        open(os.path.join(self.racer, 'centre.json'), 'w').write('{"rows": 1}\n')
+        os.makedirs(os.path.join(self.racer, 'health'), exist_ok=True)
+        open(os.path.join(self.racer, 'health', 'content_guard_allowed.json'), 'w').write(
+            '{"allowed": ["another lane"]}\n')
+        self.git(self.racer, 'add', '-A')
+        self.git(self.racer, 'commit', '-qm', 'another lane')
+        self.git(self.racer, 'push', '-q', 'origin', 'HEAD:main')
+
+    def main_moves_on_the_same_file(self):
+        open(os.path.join(self.racer, 'built.json'), 'w').write('{"built": "theirs"}\n')
+        self.git(self.racer, 'add', '-A')
+        self.git(self.racer, 'commit', '-qm', 'the same file')
+        self.git(self.racer, 'push', '-q', 'origin', 'HEAD:main')
+
+    def the_guard_writes_its_record_and_pushes(self):
+        """The content guard's record is written after the commit and before the push, and another lane commits its
+        own copy of that same tracked file while the push is in flight - the 15:19Z shape, where the rebase answered
+        `cannot rebase: You have unstaged changes`."""
+        wrapper = os.path.join(self.dir, 'pushcmd.sh')
+        marker = os.path.join(self.dir, 'moved')
+        open(wrapper, 'w').write(
+            '#!/bin/bash\n'
+            'printf \'{"allowed": ["one more row"]}\\n\' > health/content_guard_allowed.json\n'
+            'if [ ! -e ' + marker + ' ]; then\n'
+            '  touch ' + marker + '\n'
+            '  git -C ' + self.racer + ' checkout -q -- . 2>/dev/null\n'
+            '  printf \'{"allowed": ["another lane"]}\\n\' > ' + self.racer + '/health/content_guard_allowed.json\n'
+            '  printf \'{"rows": 1}\\n\' > ' + self.racer + '/centre.json\n'
+            '  git -C ' + self.racer + ' add -A && git -C ' + self.racer + ' commit -qm "another lane" '
+            '&& git -C ' + self.racer + ' push -q origin HEAD:main\n'
+            'fi\n'
+            'exec git push origin HEAD:main\n')
+        os.chmod(wrapper, 0o755)
+        return wrapper
+
+    def run_script(self, push_cmd):
+        e = dict(os.environ)
+        for inherited in ('SUITE_CMD', 'FULL_SUITE_CMD', 'GATE_CMD', 'PUSH_CMD', 'DIFF_CMD', 'LINT_CMD',
+                          'PUSH_NO_REBASE', 'PUSH_ATTEMPTS'):
+            e.pop(inherited, None)
+        e['LINT_CMD'] = 'true'
+        e['SUITE_CMD'] = 'true'
+        e['GATE_CMD'] = 'true'
+        e['PUSH_CMD'] = push_cmd
+        e['PUSH_ATTEMPTS'] = '2'
+        e['PUSH_RECEIPT_DIR'] = os.path.join(self.dir, 'receipts')
+        return subprocess.run(['bash', SCRIPT], cwd=self.repo, env=e, capture_output=True, text=True)
+
+    def landed(self, path):
+        return self.git(self.dir, '--git-dir', self.origin, 'show', 'main:' + path).stdout.strip()
+
+    def test_the_guard_record_no_longer_stops_the_retry(self):
+        self.ours()
+        r = self.run_script(self.the_guard_writes_its_record_and_pushes())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.landed('built.json'), '{"built": true}', 'this build landed on the second attempt')
+        self.assertEqual(self.landed('centre.json'), '{"rows": 1}', 'and so did the other lane')
+        self.assertEqual(self.landed('health/content_guard_allowed.json'), '{"allowed": ["another lane"]}',
+                         'the other lane\'s copy of the record is what main carries')
+        self.assertEqual(self.git(self.repo, 'stash', 'list').stdout.strip(), '',
+                         'nothing is left in the stash list: a stash there is a change nobody can see')
+
+    def test_a_real_conflict_on_a_dirty_tree_still_refuses(self):
+        self.ours()
+        self.main_moves_on_the_same_file()
+        r = self.run_script(self.the_guard_writes_its_record_and_pushes())
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn('refusing to push', r.stderr)
+        self.assertEqual(self.landed('built.json'), '{"built": "theirs"}', 'nothing of this build landed')
+        self.assertEqual(self.git(self.repo, 'stash', 'list').stdout.strip(), '',
+                         'a refusal must not leave a stash behind')

@@ -88,18 +88,26 @@ def discover(registry_doc, names, now=None):
     taken = {c.get('channel_id') for c in rows if c.get('channel_id')}
     add, clash = [], []
     by_key = {}
+    # Owner 2026-12-19 (parent 21:17 EET): «الصفر مالوش سبب» - `0 registered` is a result when every name is
+    # already known and a defect when a filter eats them all, and both printed the same line. Each filter counts
+    # what it dropped now, so the number comes with the reason it is zero.
+    dropped = {'empty_key': 0, 'already_known': 0, 'clash': 0}
     for nm in names:
         k = cl.channel_key(nm)
         if not k:
+            dropped['empty_key'] += 1
             continue
         if k in have:
+            dropped['already_known'] += 1
             continue
         if k in by_key and by_key[k] != nm:
             clash.append((nm, by_key[k]))
+            dropped['clash'] += 1
             continue
         by_key[k] = nm
         if k in taken:
             clash.append((nm, k))
+            dropped['clash'] += 1
             continue
         cid = _id_for(nm, taken)
         taken.add(cid)
@@ -118,7 +126,28 @@ def discover(registry_doc, names, now=None):
                                    'unknown, which is a state and not a null. `listing` is the degree of proof, not '
                                    'a source name: nothing here was verified')},
         })
-    return add, clash
+    return add, clash, dropped
+
+
+def registered_reason(names, add, dropped, registry_rows):
+    """Why this run registered what it registered - and, when it registered nothing, why nothing.
+
+    One of three, never a bare zero: `nothing_on_the_cards` (the layer named no channel at all), `all_names_already
+    known` (every name folds onto a row the registry carries), or `names_filtered_out` (something was dropped for a
+    reason other than being known). The oldest `first_seen` rides along with the second: if every name has been
+    known since a year ago, the source is not bringing anything new, which is a different question from a reader
+    that stopped working.
+    """
+    if not names:
+        return {'registered_reason': 'nothing_on_the_cards', 'dropped': dropped}
+    if add:
+        return {'registered_reason': 'names_registered', 'dropped': dropped}
+    if dropped.get('already_known') and not (dropped.get('empty_key') or dropped.get('clash')):
+        oldest = min((str((c.get('discovered') or {}).get('first_seen') or '') for c in registry_rows
+                      if (c.get('discovered') or {}).get('first_seen')), default=None)
+        return {'registered_reason': 'all_names_already_known', 'dropped': dropped,
+                'registry_oldest_first_seen': oldest}
+    return {'registered_reason': 'names_filtered_out', 'dropped': dropped}
 
 
 def main():
@@ -130,8 +159,10 @@ def main():
     a = ap.parse_args()
     doc = json.load(open(a.registry, encoding='utf-8'))
     names = layer_names(a.layer)
-    add, clash = discover(doc, names)
+    add, clash, dropped = discover(doc, names)
+    reason = registered_reason(names, add, dropped, doc.get('channels') or [])
     out = {'names_on_the_cards': len(names), 'registered': len(add), 'clashes': len(clash),
+           **reason,
            'rows_before': len(doc.get('channels') or []), 'clash_names': clash[:20]}
     if a.write and add:
         doc.setdefault('channels', []).extend(add)
@@ -155,6 +186,12 @@ def main():
     else:
         print('discovered: %d name(s) on the cards, %d registered, %d clash(es), registry %d -> %d'
               % (len(names), len(add), len(clash), out['rows_before'], out.get('rows_after', out['rows_before'])))
+        # the reason travels in the log line the step record keeps, so a zero arrives with its cause
+        print('  reason: %s · dropped: already_known %d, empty_key %d, clash %d%s'
+              % (out.get('registered_reason'), dropped.get('already_known', 0), dropped.get('empty_key', 0),
+                 dropped.get('clash', 0),
+                 (' · registry oldest first_seen %s' % out['registry_oldest_first_seen'])
+                 if out.get('registry_oldest_first_seen') else ''))
         for nm, other in clash[:20]:
             print('  CLASH %s (folds with %s)' % (nm, other))
     return 0

@@ -105,7 +105,11 @@ SPECS = {
                        # were checked, because a reason is written before the whistle. Measured on the served
                        # centre at 03:15Z: dash errors 13 -> 0, the same 13 move to dash_in_prose, nothing else moves.
                        "kickoff_reason_ar", "quote", "corroborated_by"],
-        "enum": {"status", "state", "broadcast_scope", "channel_disputed"},
+        # Owner 2026-12-19 (parent 17:25 Cairo): `provenance_state` and `match_status` are vocabularies, not
+        # values somebody forgot to fill. `none` means no source produced the value (a fact), `unset` means the
+        # row never recorded one (a gap), and `unknown` is the match phase. Counted as placeholders they were 440
+        # + the phase words on this file; the numbers live in provenance_none_n / provenance_unset_n instead.
+        "enum": {"status", "state", "broadcast_scope", "channel_disputed", "provenance_state", "match_status"},
         "enum_paths": ["score"],
         "kickoff_fields": ["kickoff_utc"],
         "population": "kickoff_passed",
@@ -182,7 +186,10 @@ SPECS = {
         "required": ["status", "home_goals", "away_goals"],
         "key": None,
         "key_pattern": True,
-        "key_fields": ["minute", "score_365_folded", "events"],
+        # Owner 2026-12-19 (parent 17:25 Cairo): the worker renamed score_365_folded to
+        # score_365_folded_not_the_match_score in its 14:46 cycle. Both names are declared here so one field
+        # has one definition while the rename lands.
+        "key_fields": ["minute", "score_365_folded", "score_365_folded_not_the_match_score", "events"],
         "free_text": ["note", "status_text"],
         "enum": {"status", "state", "state_ar", "name_state", "coverage", "type", "team", "source", "sources"},
         "enum_paths": ["confidence", "covered_by"],
@@ -862,6 +869,14 @@ REPORTING_CHECKS = frozenset({
     # and never blocks - the row is honest about its provenance - and it must not be a silent zero: 95 rows on
     # match_live.json at 15:16Z, moved here from the placeholder count when `provenance_state` became a vocabulary.
     "provenance_none_n",
+    # Owner 2026-12-19 (parent 17:25 Cairo): «لو الحقل مش موجود، مايتكتبش none — يتكتب unset». The gap has its own
+    # number, so `none` (a witness that said nothing) can never grow by swallowing rows that recorded nothing.
+    "provenance_unset_n",
+    # Owner 2026-12-19 (parent 17:25 Cairo): a rename and a field that is gone. Both report and never block - the
+    # first says the count was taken from the name the file actually carries, the second says the name was not
+    # found at all, which is a fact a zero cannot state.
+    "field_renamed",
+    "field_absent",
     # A drop the centre made is stated with its count and its keys, and it reports rather than blocks: the row is
     # already out of the file, so halting the publish over it would cost a live window for a decision already taken.
     # It must stay loud, though - a row that disappears without a name is the defect, and a silent zero is not a pass.
@@ -1606,6 +1621,7 @@ def check_text_hygiene(res, rows, spec):
     # `provenance_state: none` is a fact - no source produced the value - and declaring it a vocabulary takes it out
     # of the placeholder count. It moves here, with its own name, so the 95 rows are still a number somebody reads.
     provenance_none = []
+    provenance_unset = []
     for key, row in rows:
         for path, value in leaves(row):
             if not isinstance(value, str):
@@ -1623,6 +1639,11 @@ def check_text_hygiene(res, rows, spec):
                 continue
             if any(c in v for c in DASH_CHARS):
                 (dash_warn if fld in free else dash_err).append((key, where, v[:80]))
+            if fld == "provenance_state" and v.lower() == "unset":
+                # `unset` is the other half of the same field: no witness was recorded at all. Counted here so
+                # declaring the vocabulary cannot make a gap read as a fact - the two numbers are different
+                # questions and neither may absorb the other.
+                provenance_unset.append((key, where, v))
             if fld == "provenance_state" and v.lower() == "none":
                 # counted whether or not the field is declared a vocabulary: a declared one leaves the placeholder
                 # count and lands here, an undeclared one is counted in both - and the two numbers are different
@@ -1650,6 +1671,9 @@ def check_text_hygiene(res, rows, spec):
     for _side, _items in sorted(by_side.items()):
         add_warning(res, _side + "_without_a_witness", len(_items),
                     "%d rows say nothing witnessed their %s" % (len(_items), _side), _items)
+    add_warning(res, "provenance_unset_n", len(provenance_unset),
+                "%d row(s) carry provenance_state unset: the row never recorded a witness" % len(provenance_unset),
+                provenance_unset)
     add_warning(res, "provenance_none_n", len(provenance_none),
                 "%d row(s) carry provenance_state none: no source produced the value they serve" % len(provenance_none),
                 provenance_none)
@@ -5635,6 +5659,17 @@ POPULATION_COUNTERS = frozenset({
 
 ABSENCE_MAPS = ("absent", "dropped")
 
+# Owner 2026-12-19 (parent 17:25 Cairo): a field the worker renamed is not a field that left. `score_365_folded` on
+# live_ticks.json became `score_365_folded_not_the_match_score` in the worker's 14:46 cycle, and the gate went on
+# measuring the old name: `score_365_folded 39 -> 0` in health.json was not lost data, it was a name the guard never
+# looked for. The map says which name answers for which, the count is taken from whichever exists, and a name found
+# under neither is recorded as `field_absent` - an absent field is not a zero, and a zero is not an absence.
+FIELD_RENAMES = {
+    'live_ticks.json': {
+        'score_365_folded': 'score_365_folded_not_the_match_score',
+    },
+}
+
 
 def _rows_that_lost(field, base_sets, now_sets, b_keys, n_keys):
     """Which rows carried a field in the baseline and do not carry it now, and whether that could be decided.
@@ -6042,16 +6077,37 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                   "carried nothing"
                                   % (b_rec, n_rec, b_cr_rec, now_cov.get("content_records", 0))})
     clock_field = res.get("clock_field")
+    _renamed = FIELD_RENAMES.get(res.get("file") or "", {})
     for f, b in (base_cov.get("fields") or {}).items():
-        if f not in now_cov["fields"]:
+        f_now = f
+        if f in _renamed:
+            # A renamed field keeps its definition and changes its name. Measured on the served live_ticks.json at
+            # 15:23Z: `score_365_folded` present 0 of 91 rows and `score_365_folded_not_the_match_score` present 89 -
+            # the same fact under a new name, which the gate read as 39 -> 0.
+            _old_present = _count_of(now_cov["fields"][f], n_rec) if f in now_cov["fields"] else 0
+            _new = _renamed[f]
+            _new_present = _count_of(now_cov["fields"][_new], n_rec) if _new in now_cov["fields"] else 0
+            if _old_present == 0 and _new_present > 0:
+                f_now = _new
+                reports.append({"check": "field_renamed",
+                                "detail": "%s is published as %s now (%d row(s) carry the new name): the count below "
+                                          "is taken from the new name, and the rename is not a loss"
+                                          % (f, f_now, _new_present)})
+        if f_now not in now_cov["fields"]:
+            # A field the baseline counted and the file carries under neither name. Reported by name, never as a
+            # zero: "0 rows carry it" and "there is no such field" are two different facts.
+            reports.append({"check": "field_absent",
+                            "detail": "%s carried by %d row(s) in the baseline and this file carries no field of "
+                                      "that name (or of a renamed one)" % (f, _count_of(b, b_rec))})
             continue
-        n = now_cov["fields"][f]
+        n = now_cov["fields"][f_now]
         b_r, n_r = _ratio_of(b), _ratio_of(n)
         b_c, n_c = _count_of(b, b_rec), _count_of(n, n_rec)
         # The count is compared over the rows that carry content, not over every row: removing an empty row
         # is not losing a value. A baseline written before this falls back to every row.
         b_cf = (base_cov.get("content_fields") or {}).get(f)
-        n_cf = (now_cov.get("content_fields") or {}).get(f)
+        # the current side reads the name the file carries now, which is the renamed one when FIELD_RENAMES moved it
+        n_cf = (now_cov.get("content_fields") or {}).get(f_now)
         by_content = b_cf is not None and n_cf is not None
         if by_content:
             b_c, n_c = b_cf, n_cf

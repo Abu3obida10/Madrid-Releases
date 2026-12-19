@@ -18,7 +18,7 @@
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state first_read at all",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T20:37:15Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T21:03:50Z)",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
@@ -504,7 +504,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-19T20:59:02Z",
+ "written_at": "2026-12-19T21:30:38Z",
  "coaches": {
   "home": {
    "name_latin": "Bubista",
@@ -649,9 +649,15 @@
   "channel.state_note_ar": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state channel but not this value, so the block is published without it",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "stats": "not_played",
-  "goals": "no_goals_in_a_0_0"
+  "goals": "goals_more_than_score",
+  "goals_stale_dropped": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) state none of goals_stale_dropped, so the block is published without it",
+  "goals_stale_dropped.expected.away": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.expected.home": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.found.away": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.found.home": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all",
+  "goals_stale_dropped.rule": "not_stated_by_sources: the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state goals_stale_dropped at all"
  },
- "value_changed_at": "2026-12-19T20:59:02Z",
+ "value_changed_at": "2026-12-19T21:30:38Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -995,7 +1001,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 211.8
+  "read_age_hours": 212.3
  },
  "form": {
   "home": {
@@ -1742,5 +1748,18 @@
    "away": 0
   },
   "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ },
+ "stopped": {
+  "fields": [
+   "goals_stale_dropped.expected.away",
+   "goals_stale_dropped.expected.home",
+   "goals_stale_dropped.found.away"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "goals_stale_dropped.expected.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state it",
+   "goals_stale_dropped.expected.home": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state it",
+   "goals_stale_dropped.found.away": "this build rebuilt goals_stale_dropped and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page, probe page) do not state it"
+  }
  }
 }

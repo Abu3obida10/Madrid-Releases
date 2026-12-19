@@ -2,18 +2,14 @@
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-16T17:02:32Z",
- "note": "2026-12-16T11:04Z: __GHT is filled from env in the fetch and scheduled handlers as well as in the DO constructor. The audit's tree call runs in the fetch handler; an isolate whose DO had not been constructed yet sent no Authorization, hit GitHub's unauthenticated limit (60/h per egress IP) and answered /v1/files 503 github_rate_limited while the listing under it was complete. Measured before: 12:49 503; after: 200 with audit_ok true. Nothing else in the worker changed.",
- "sha256": "c73eda33957f97a0400c6ae53c9f72cfcec5cf483ff81f06d7de038dc26366f8",
- "bytes": 521824,
+ "taken_at_utc": "2026-12-19T04:29:15Z",
+ "note": "2026-12-16T11:04Z: __GHT is filled from env in the fetch and scheduled handlers as well as in the DO constructor. The audit's tree call runs in the fetch handler; an isolate whose DO had not been constructed yet sent no Authorization, hit GitHub's unauthenticated limit (60/h per egress IP) and answered /v1/files 503 github_rate_limited while the listing under it was complete. Measured before: 12:49 503; after: 200 with audit_ok true. Nothing else in the worker changed. | 2026-12-19 04:29Z: payload synced from the served bytes (541,894 B, sha 76488abf) then stamped with alarm_late_ms v2 (patch alarm_late_v2, sha 28979d62). version_id/deployment_id below are the ones live BEFORE this deploy; they are recorded after the deploy by --record-meta. | 2026-12-19 04:31Z: deployed from the repo payload at 9c0e6b8 (sha 8d24a4d7) as version 457 / deployment 61fddb82. /debug reads build_code 8dc76248; alarm_late_ms first readings last=1 median=1 (n=2) with live_n=2.",
+ "sha256": "8d24a4d799233f5219f2a29f8541d71c4ca8c4ba52fae73be98fd901339792a7",
+ "bytes": 544456,
  "modules": [
   {
-   "name": "sources.js",
-   "sha256": "c790899b1c36fbde78b38545b85c4ea8c67d68d67f551bbad2d732504791a8d6"
-  },
-  {
    "name": "worker.js",
-   "sha256": "c8c48d650e10827d7bbff3e41f122ffb3dab50ef3550d99c74d50988a872f27d"
+   "sha256": "0a3c8cff998256623df92ba37eb844dfc0295b4f109097f109c5670e791fee09"
   },
   {
    "name": "detail.js",
@@ -21,7 +17,7 @@
   },
   {
    "name": "goals_merge.js",
-   "sha256": "1ca661cf8dc2b1aa7db343c6e2e9c151a06c41a27beed5f6e142b580d741c994"
+   "sha256": "c48e1dc30eba4fe959ae783226929a1299fce46de7876f48860a1286b143deac"
   },
   {
    "name": "livescore.js",
@@ -29,11 +25,15 @@
   },
   {
    "name": "parse.js",
-   "sha256": "6e05d1e3ffb9beb9d13302713b0e68d48ef4594d4dd566364175ac27c256d1ee"
+   "sha256": "c7c74de34fcd701e52e9854b135a7f7306a8ae8065645c7bbb8b6fc334c13cf4"
   },
   {
    "name": "rss.js",
    "sha256": "bae3d59b3078f23f8dcac38096af617e7762697843b01a74a1537c81de083f2f"
+  },
+  {
+   "name": "sources.js",
+   "sha256": "c790899b1c36fbde78b38545b85c4ea8c67d68d67f551bbad2d732504791a8d6"
   }
  ],
  "superseded": [
@@ -677,17 +677,24 @@
    "build": "2026-12-16T11:30Z#2f30e7ec#map-log-is-shaped-when-it-is-written",
    "deployed_at_utc": "2026-12-16T11:27:00Z",
    "recorded_at_utc": "2026-12-16T11:27:00Z"
+  },
+  {
+   "sha256": "c73eda33957f97a0400c6ae53c9f72cfcec5cf483ff81f06d7de038dc26366f8",
+   "bytes": 521824,
+   "build": "2026-12-18T13:07Z#5bb2063e#6150f37a10#a-short-file-index-is-a-stated-shortage",
+   "recorded_at_utc": "2026-12-19T04:29:15Z",
+   "why": "replaced by the payload committed at 2026-12-19T04:29:15Z"
   }
  ],
  "deployment_source": "api",
  "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code.",
- "build": "2026-12-18T13:07Z#5bb2063e#6150f37a10#a-short-file-index-is-a-stated-shortage",
- "deployed_at_utc": "2026-12-16T17:02:32Z",
+ "build": "2026-12-19T04:29Z#8dc76248#27873fe#retire-says-its-own-word#fav-why-says-why#compact#goal-attr-v3-fuzzy#ys-safari-ua",
+ "deployed_at_utc": "2026-12-19T04:31:29Z",
  "etag": "559caca3421b8b1b0fdd3034a1c6f6ef1929f0ec9eb2fe3c72fcb0050be2b7d8",
- "version_id": "b9e97e69-ba2c-45b1-a3f6-9f2e3c259143",
- "version": 417,
+ "version_id": "90d044fe-6e77-4c70-bd08-dbd9121db35c",
+ "version": 457,
  "live_ticks_build": "v109",
- "deployment_id": "966f6b7a-81e2-4ce0-8c75-bfd851ba9d56",
+ "deployment_id": "61fddb82-3156-494c-bf91-e95b461d69ba",
  "build_tag_rule": "the tag is <UTC>#<code sha8>#<commit>#<change name>, and code sha8 is the first eight hex digits of sha256 over every module body in the payload, in shipping order, with the BUILD and BUILD_CODE lines normalised out and CRLF folded to LF. It is the code alone: the BUILD line and the metadata part are not in it, so re-stamping the same code keeps the number and a changed byte of code moves it. scripts/worker_code_sha.py is the one definition; both stampers call it.",
  "code_sha_rule": "modules only, see BUILD_TAG_RULE"
 }

@@ -9,14 +9,16 @@ import assert from 'node:assert/strict';
 const root = new URL('..', import.meta.url);
 const src = fs.readFileSync(new URL('worker/madrid-live.deployed', root), 'utf8');
 if (!src.includes('function __alarmBudget')) {
-  const pending = fs.readdirSync(new URL('worker/pending', root)).filter((n) => n.endsWith('.patch'));
-  const named = pending.find((n) => n.includes('alarm-budget'));
-  assert.ok(named, 'the payload has no __alarmBudget and no alarm-budget patch is pending');
-  const patch = fs.readFileSync(new URL('worker/pending/' + named, root), 'utf8');
-  assert.ok(patch.includes('ALARM_CAP_DAY'), 'the pending patch must carry the day cap constant');
-  assert.ok(patch.includes('function __alarmBudget'), 'the pending patch must carry the budget function');
+  // 2026-12-19 (parent 06:20 Cairo): this read `worker/pending`, a directory that has never existed in this repo -
+  // the lane parks an unmerged patch in `worker/parked`, so the test threw ENOENT instead of saying what it meant.
+  const parked = fs.readdirSync(new URL('worker/parked', root)).filter((n) => n.endsWith('.patch'));
+  const named = parked.find((n) => n.includes('alarm-budget'));
+  assert.ok(named, 'the payload has no __alarmBudget and no alarm-budget patch is parked');
+  const patch = fs.readFileSync(new URL('worker/parked/' + named, root), 'utf8');
+  assert.ok(patch.includes('ALARM_CAP_DAY'), 'the parked patch must carry the day cap constant');
+  assert.ok(patch.includes('function __alarmBudget'), 'the parked patch must carry the budget function');
   assert.ok(patch.includes('alarm_budget'), 'and it must say on the row why it widened');
-  console.log('alarm budget: pending/' + named + ' is not in the payload yet; the numbers below run after the deploy');
+  console.log('alarm budget: worker/parked/' + named + ' is not in the payload yet; the numbers below run after the deploy');
   process.exit(0);
 }
 const m = src.match(/const ALARM_CAP_DAY=[\s\S]*?function __alarmBudget\([\s\S]*?\n\}\n/);

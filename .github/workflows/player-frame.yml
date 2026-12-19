@@ -63,10 +63,19 @@ jobs:
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
           mkdir -p work out
-          git fetch -q --filter=blob:none --depth 1 origin apk
+          # Owner 2026-12-19 (parent 18:03 EET): the newest build is on `w550bn-built`, not on `apk`. The first run
+          # of this workflow photographed arda-v0.1.192-292-129cc95.apk - a build from days ago - so the frame said
+          # nothing about what the owner is looking at. No apk on that branch is a failure with a reason, never a
+          # quiet fall back to the old branch.
+          git fetch -q --filter=blob:none --depth 1 origin w550bn-built
           name=$(git ls-tree -r --name-only FETCH_HEAD | grep -E '^arda-v[0-9.]+-[0-9]+-[0-9a-f]+\.apk$' | sort -V | tail -1)
+          if [ -z "$name" ]; then
+            echo "PLAYER-FRAME lit=n/a reason=no_apk branch=w550bn-built"
+            echo "::error::no apk on w550bn-built: a frame of any other build says nothing about the one on screen"
+            exit 1
+          fi
           echo "published apk: $name"
-          curl -sSfL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/apk/$name" -o work/original.apk
+          curl -sSfL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/w550bn-built/$name" -o work/original.apk
           echo "source_apk=$name" >> "$GITHUB_ENV"
           echo "source_sha256=$(sha256sum work/original.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
@@ -94,7 +103,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            set -uo pipefail
+            set -euo pipefail
             mkdir -p out
             adb shell wm size 1920x1080
             adb shell wm density 160
@@ -112,6 +121,13 @@ jobs:
             fi
             sleep 25
             adb exec-out screencap -p > out/player-frame.png
+            # Owner 2026-12-19 (parent 18:03 EET): run 50508250921 reported every step green with no frame at all -
+            # no png, no lit line, and a report that said `line: ` and nothing else. A step that could not photograph
+            # the screen is not a pass.
+            if [ ! -s out/player-frame.png ]; then
+              echo "PLAYER-FRAME lit=n/a reason=no_frame"
+              exit 1
+            fi
             adb shell dumpsys media.player > out/media-player.txt 2>/dev/null || true
             adb logcat -d > out/player.logcat.txt || true
             python3 scripts/player_frame_lit.py out/player-frame.png | tee out/lit.txt
@@ -144,11 +160,28 @@ jobs:
             echo "apk published: ${source_apk:-unknown}"
             echo "apk sha256: ${source_sha256:-unknown}"
             echo "stream: ${STREAM_URL}"
-            echo "line: $(cat out/lit.txt 2>/dev/null | head -1)"
+            if [ -s out/lit.txt ]; then
+              echo "line: $(head -1 out/lit.txt)"
+            else
+              echo "line: lit=n/a reason=no_frame"
+            fi
           } > "$dest/report.txt"
           cat "$dest/report.txt"
-          echo "$(date -u +%Y-%m-%dT%H:%MZ) $short $(cat out/lit.txt 2>/dev/null | head -1)" >> "$repo/history.log"
+          echo "$(date -u +%Y-%m-%dT%H:%MZ) $short $(head -1 out/lit.txt 2>/dev/null || echo 'lit=n/a reason=no_frame')" >> "$repo/history.log"
           cd "$repo"
           git add -A
-          git commit -qm "player frame for ${short}" || { echo "nothing to commit"; exit 0; }
+          git commit -qm "player frame for ${short}" || { echo "nothing to commit"; }
           git push -q origin player-frame
+
+      - name: The frame has to prove the player drew something
+        # Owner 2026-12-19 (parent 18:03 EET): the emulator step carries `continue-on-error`, so a run with no frame
+        # finished green and published an empty line. This step is the verdict: no frame is red, a black frame is red
+        # (the script exits 1 under lit <= 0.02), and only a frame with something on it passes.
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ ! -s out/player-frame.png ]; then
+            echo "::error::no frame this run: $(head -1 out/lit.txt 2>/dev/null || echo 'lit=n/a reason=no_frame')"
+            exit 1
+          fi
+          python3 scripts/player_frame_lit.py out/player-frame.png

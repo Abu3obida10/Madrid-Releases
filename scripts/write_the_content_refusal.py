@@ -26,7 +26,14 @@ MAX_VALUES = 40
 
 
 def refusal(log_text):
-    """(guard, sentence, [lines under it]) from the captured push log."""
+    """(guard, sentence, [lines it printed]) from the captured push log.
+
+    Owner 2026-12-19 (parent 17:40 EET): match-channels-file runs #509-#511 wrote `refused_values: absent: the guard
+    printed no line under its refusal` for a refusal that named four keys - and it did name them, ABOVE its verdict.
+    `guard_content_not_lost` prints the files, the keys and the reason for each one, and only then the sentence
+    `content guard: REFUSED - N key(s) may not leave`. Reading downward from that sentence found nothing. So the
+    lines are read from both sides of the marker, and the block ends where the next guard line begins.
+    """
     lines = [line.rstrip() for line in (log_text or '').splitlines()]
     for i, line in enumerate(lines):
         for marker, guard in MARKERS:
@@ -38,6 +45,15 @@ def refusal(log_text):
                     if any(other in follow for other in ('refusing to push:', '::error::')):
                         break
                     values.append(follow.strip())
+                if not values:
+                    # The guard that names its keys prints them before the verdict. Walk back to the start of its
+                    # own block: a line that begins a new `content guard:` sentence ends it.
+                    for before in reversed(lines[max(0, i - MAX_VALUES):i]):
+                        if not before.strip():
+                            continue
+                        if before.startswith('content guard:'):
+                            break
+                        values.insert(0, before.strip())
                 return guard, line.strip(), values
     return None, None, []
 

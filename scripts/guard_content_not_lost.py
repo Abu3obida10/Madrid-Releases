@@ -502,6 +502,41 @@ def compare(path, base_text, local_text):
     return out
 
 
+FINISHED_WORDS = ('ft', 'finished', 'full time', 'fulltime', 'ended', 'aet', 'after extra time',
+                  'pen', 'after penalties', 'abandoned', 'cancelled', 'postponed', 'awarded')
+
+
+def why_the_row_is_not_over(row):
+    """What is missing on the row that stops it proving its own fixture is over, in words a fixer can act on.
+
+    Owner 2026-12-19 (parent 17:40 EET): match-channels-file runs #509-#511 refused four keys and printed none of
+    them; the guard named the keys and then said only that nothing on the row proves it is over. A refusal that does
+    not say which field is missing costs the same investigation as a guard that is wrong.
+    """
+    if not isinstance(row, dict):
+        return 'no row in origin/main under this key at all'
+    said = []
+    status = str(row.get('status') or row.get('status_text') or '').strip()
+    if not status:
+        said.append('the row states no status')
+    elif status.lower() not in FINISHED_WORDS:
+        said.append("status says '%s'" % status[:24])
+    score = row.get('score')
+    have_score = (isinstance(score, dict) and isinstance(score.get('home'), int)
+                  and isinstance(score.get('away'), int)) or (isinstance(row.get('score_home'), int)
+                                                             and isinstance(row.get('score_away'), int))
+    if not have_score:
+        said.append('no final score on the row')
+    if row.get('kickoff_utc') and str(row.get('kickoff_utc')) > _now_iso():
+        said.append('kickoff %s is still ahead' % row.get('kickoff_utc'))
+    return '; '.join(said) or ('the row states a finished status and a final score, so the refusal is on '
+                                 'something this row does not carry - read the line above it')
+
+
+def _now_iso():
+    return __import__('datetime').datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
 def _write_allowed(allowed_here, rekeyed_here=()):
     """Record the rows this guard let through, so a permitted loss is a number a reader can find later.
 
@@ -860,8 +895,11 @@ def main():
         print('  %s (%s): %s' % (res['path'], res['kind'], res['counts']))
         for key in res['missing'][:a.max_named]:
             inside = res.get('inside_window') or []
-            print('    missing %s%s' % (key, '  <- INSIDE the %d min window, may not leave' % window_min
-                                        if key in inside else ''))
+            base_row = (res.get('base_rows') or {}).get(key)
+            print('    missing %s%s%s' % (key,
+                                         '  <- INSIDE the %d min window, may not leave' % window_min
+                                         if key in inside else '',
+                                         ': ' + why_the_row_is_not_over(base_row)))
         if len(res['missing']) > a.max_named:
             print('    ... and %d more' % (len(res['missing']) - a.max_named))
     if allowed:

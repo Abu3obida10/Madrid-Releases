@@ -14,10 +14,13 @@ Two rules, because a restore point is not a live file:
   `channel_reads.json` over a live one would send the lane back to re-read pages it already read, and the lane would
   not know it had gone backwards - a restore must never be a regression.
 
-A file whose bytes do not match the manifest sha256 is refused and the local copy is kept, with the reason printed:
-a half-written push must not become the running code.
+A file whose bytes do not match the manifest sha256 stops the cycle. 2026-12-19 (parent 04:05 EET): this used to
+refuse the repo copy and carry on with the local one, and the two runs then looked alike while the files had moved -
+"the output is the same" is a judgement about content, and the bytes are not the same. A stale manifest and a
+half-written push look identical from here, so neither may become the running code: the sync prints what disagrees
+and exits 2, and no build follows.
 
-Usage: python3 sync_from_repo.py [--dry-run]
+Usage: python3 sync_from_repo.py [--dry-run]        exit 0 synced · exit 2 the repo does not match MANIFEST.json
 """
 import hashlib
 import json
@@ -93,8 +96,12 @@ def main(argv=None):
     print('channels_lane sync: %d from repo, %d local, %d rejected%s'
           % (from_repo, kept_local, len(rejected), ' - DRY RUN' if dry else ''))
     if rejected:
-        print('REFUSED: %d file(s) in the repo do not match the manifest; the local copies are what this cycle used'
-              % len(rejected))
+        print('SYNC REFUSED: %d file(s) in the repo do not match MANIFEST.json: %s'
+              % (len(rejected), ', '.join(rejected)))
+        print('The cycle stops here. MANIFEST.json in the repo names different bytes than the repo carries, so the '
+              'repo copy cannot be told from a half-written push. Update MANIFEST.json (or restore the file) and '
+              'run the cycle again; no build runs on a copy the manifest does not name.')
+        return 2
     return 0
 
 

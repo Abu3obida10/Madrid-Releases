@@ -458,10 +458,19 @@ def fetch(url):
         with urllib.request.urlopen(req, timeout=25) as r:
             return r.read().decode('utf-8', 'replace'), None
     except urllib.error.HTTPError as e:
+        # Owner 2026-12-19 (parent 20:05 EET): "http 404 كود HTTP، مش سبب." Measured that evening with the ids the
+        # parent named: https://www.fotmob.com/match/5996772 answers 200 and carries matchId=5996772, while
+        # https://www.fotmob.com/api/matchDetails?matchId=5996772 answers 404 with an empty body - and so does
+        # /api/matches?date=... for every id, which is the whole old path being gone, not a bad id. The new
+        # /api/data/matchDetails answers 403 to a plain request. So the reason names the url and what the status
+        # says about it, instead of handing a reader a status code and calling it a cause.
         if e.code in (403, 429):
             print('BLOCKED %s %s' % (e.code, url))
-            return None, 'http %s' % e.code
-        return None, 'http %s' % e.code
+            return None, 'fotmob_blocked_the_read: http %s on %s' % (e.code, url)
+        if e.code == 404:
+            return None, ('fotmob_rejected_the_read: http 404 on %s - the id can be right and the path gone, so this '
+                          'is the reader, not the fixture' % url)
+        return None, 'fotmob_http_%s: %s' % (e.code, url)
     except Exception as e:
         return None, 'err %s' % e
 

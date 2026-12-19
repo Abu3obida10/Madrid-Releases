@@ -190,6 +190,27 @@ def move_row_state(row, new):
     row['state'] = new
 
 
+RETRY_404_MAX = 3
+
+
+def a_404_gets_another_try(old):
+    """Whether a row whose last read was refused with a 404 is owed another attempt.
+
+    Owner 2026-12-19 (parent 20:21 EET): "أعِد قراية صف finished اللي فشل. الفشل مش قرار نهائي - ده محاولة." Measured
+    that evening on the served match_stats.json: of the 26 rows saying `http 404`, 23 ids answer 200 today and their
+    pages carry the numbers (possession, xG, shots, corners parsed off the saved html), 2 ids are genuinely wrong and
+    1 row has no id. A row that failed once had data behind it and was closed forever.
+
+    Three attempts, then `stats_unreadable_after_3` with `last_read_at` and `last_read_url` - a count a reader can see,
+    not a status code pretending to be a cause.
+    """
+    ab = old.get('stats_absent') if isinstance(old.get('stats_absent'), dict) else {}
+    reason = str(ab.get('reason') or '') + ' ' + str(old.get('reason') or '')
+    if '404' not in reason and 'fotmob_rejected_the_read' not in reason:
+        return False
+    return int(old.get('read_attempts') or 0) < RETRY_404_MAX
+
+
 def stats_absence_reason(body, how, ys):
     """Name what was looked for on a page that was fetched and carried no stats.
 
@@ -1597,6 +1618,10 @@ EMPTY_STATS_REASON = {
     'not_read': 'not read yet by any run: the lane has not reached this fixture',
     'fotmob_unreadable': 'the page could not be read: the fetch failed, which is not the same as a page with no stats',
     'finished': 'the match is finished and neither source carries stats for it',
+    # Owner 2026-12-19 (parent 20:21 EET): "صف واحد فشل مرة واحدة مايتقفلش." 23 of the 26 rows that said `http 404`
+    # answer 200 today and their pages carry the numbers, so a single refusal closed rows that had data behind them.
+    'stats_unreadable_after_3': ('the page answered 404 on three separate attempts, with the last time and the url '
+                                 'on the row: this is the third failure, not the first'),
     # 2026-12-18 (parent 09:11 Cairo): two states fell through to the fallback string, and that string said
     # «the row records no reason beyond its state» - a reason pointing at itself. Measured on the served file
     # (2026-12-18T07:06:56Z): ys_only 2 rows and not_played 1 row carried it. A state is not a reason; these are.
@@ -1989,7 +2014,8 @@ def main():
             # of queueing the same fixture every cycle.
             entry['backfill_gap'] = (old.get('backfill_gap') or
                                      'backfill window closed with no read: %s' % (backfill_reason or 'no reason recorded'))
-        if not read_allowed(ko_dt, horizon_past, horizon_future, bf_ok, has_stats):
+        _retry_404 = a_404_gets_another_try(old)
+        if not read_allowed(ko_dt, horizon_past, horizon_future, bf_ok, has_stats) and not _retry_404:
             # outside this file's window: keep whatever it had, never claim freshness
             _closed = out_of_window_state(ko_dt, horizon_past, has_stats, entry.get('state'))
             if _closed:
@@ -2147,6 +2173,16 @@ def main():
                                    'it and no 404 was ever received')
                 entry['retry_after_utc'] = (NOW_DT + datetime.timedelta(hours=NO_STATS_RETRY_HOURS)
                                             ).strftime('%Y-%m-%dT%H:%M:%SZ')
+                print('STATS %s | %s | no rows | %s' % (entry['match_key'], entry['state'], entry['reason']))
+                continue
+            _attempts = int(old.get('read_attempts') or 0) + 1
+            entry['read_attempts'] = _attempts
+            entry['last_read_at'] = NOW
+            entry['last_read_url'] = fm_url
+            if _attempts >= RETRY_404_MAX and '404' in str(how):
+                move_state(entry, old, 'stats_unreadable_after_3')
+                entry['reason'] = ('stats_unreadable_after_3: the page answered 404 on %d attempt(s); the last try '
+                                   'was %s on %s' % (_attempts, NOW, fm_url))
                 print('STATS %s | %s | no rows | %s' % (entry['match_key'], entry['state'], entry['reason']))
                 continue
             move_state(entry, old, 'fotmob_unreadable')

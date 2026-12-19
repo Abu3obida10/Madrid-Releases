@@ -115,11 +115,20 @@ jobs:
             # nothing committed. That is what happened to health/match_scorers_status.json in refresh-match-scorers.yml.
             # This one is safe because the file it guards is TRACKED on main, which `git ls-tree` proves - if it ever
             # becomes a new file, stage first and compare `git diff --cached --quiet`.
-            if git diff --quiet -- channels_frequencies.json pipeline/kingofsat_channels.json; then
+            # 2026-12-19 (parent 05:19 EET, via the channels agent): the step record is written every run and
+            # was staged by nothing, so it died in the runner - `assert_nothing_written_is_left_unstaged.py`
+            # would have failed the run on it, and did not get the chance because the gate above exited 0
+            # first on a quiet hour. It is in both lines below on purpose: a record that only reaches main
+            # on an hour the ledger changed is a record the guard reads as stale exactly when nothing else
+            # was happening. The cost is a commit on a quiet hour that carries only the record; the
+            # alternative is the channels lane failing on a step it no longer runs.
+            if git diff --quiet -- channels_frequencies.json pipeline/kingofsat_channels.json \
+                 data/lane_steps/register_discovered_channels.json; then
               echo "no change since the last run; nothing to commit"
               exit 0
             fi
-            git add channels_frequencies.json pipeline/kingofsat_channels.json
+            git add channels_frequencies.json pipeline/kingofsat_channels.json \
+                    data/lane_steps/register_discovered_channels.json
             # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
             # lane stages a list rather than everything, and the list is how data/team_results_365.json
             # was written, read in the same job and never committed.

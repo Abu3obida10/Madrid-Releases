@@ -299,3 +299,27 @@ tests.test_the_html_livefeed_reader_names_its_zero.test_a_page_with_no_card_at_a
 # `save_feed`. Why: two writers bypass the one save path, so a registry write can happen without its feed record.
 # Owner: those two scripts, not this lane.
 tests.test_the_registry_is_written_through_save_feed.EveryRegistryWriterUsesSaveFeed.test_no_script_writes_the_registry_without_save_feed
+
+# Owner 2026-12-19 (parent 16:37 Cairo): «السويت: 3 فشل + 1 إيرور موجودين قبل تعديلك — ده مش عذر، ده رقم. سجّلهم في
+# known_failures بسبب». Measured on origin/main with this session's patch stashed: the same four are red there, so
+# none of them belongs to the live lane's delayed-row work. Each is a real break with a named owner.
+#
+# What fails: the class cannot even set up - loading the worker's own JS in the harness throws
+# `ReferenceError: mlKickAgeMin is not defined` at `__retireUnknown`. Why: the worker's `unknown` retirement reads a
+# name that is not defined in the module scope it is evaluated in, so the harness dies before any assertion. Owner:
+# the madrid-live worker JS.
+tests.test_a_row_that_is_not_live_is_not_unknown.ARowThatIsNotLiveIsNotUnknown
+
+# What fails: `on_disk['lane_state']` is `live` where the test expects `stale` - a lane document that went stale is
+# not re-stamped as stale. Why: the re-stamp path writes the rows and not the state word beside them. Owner: the live
+# lane's stamp path.
+tests.test_live_ticks_stamp.RestampIsNotAContentChange.test_a_lane_that_went_stale_is_rewritten_even_with_identical_rows
+
+# What fails: `goals_merge.js` in the committed worker payload has sha256 c48e1dc3… while the module on disk hashes
+# 1ca661cf… Why: the payload was not rebuilt after that module changed, so the worker runs a file the repo no longer
+# has. Owner: whoever last edited goals_merge.js - the payload is rebuilt with the module, not later.
+tests.test_live_worker_payload_is_the_live_one.TheCommittedPayloadIsTheLiveOne.test_every_module_the_meta_names_is_in_the_payload_with_its_hash
+
+# What fails: `name_script.py` exists in both scripts/ and scripts/lineups_lane/. Why: one name in two directories
+# means an import resolves to whichever is first on the path. Owner: the lineups lane - keep one file.
+tests.test_no_module_lives_in_both_dirs.NoNameLivesInBothDirectories.test_the_two_directories_share_no_module_name

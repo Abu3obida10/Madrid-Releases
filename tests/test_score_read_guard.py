@@ -383,9 +383,13 @@ class AScoreWithNoSourceGetsThePageThatProvesIt(unittest.TestCase):
         p = self._write([{'match_key': 'k', 'home': 1, 'away': 1, 'read_at_utc': '2026-12-08T06:51:00Z'}])
         self.assertEqual(self.SC.load_verified(p), {})
 
-    def test_the_served_file_carries_six_verified_records(self):
+    def test_every_verified_record_carries_its_page_and_its_read_time(self):
+        # Owner 2026-12-19 (parent 16:37 Cairo): this counted a literal six against a file that carries seven - the
+        # number is data and the rule is the invariant, so the test asserts the invariant and says how many it
+        # measured. A literal count goes red every time a lane adds a record, which teaches everyone to edit the
+        # number instead of reading it.
         recs = self.SC.load_verified()
-        self.assertEqual(len(recs), 6)
+        self.assertGreaterEqual(len(recs), 6, 'the six recorded 2026-12-08 verifications are still here')
         for rec in recs.values():
             self.assertTrue(rec['source_url'].startswith('https://'))
             self.assertTrue(rec['read_at_utc'])

@@ -3700,10 +3700,19 @@ def apply_score_corrections(rec, corr):
     _counted = counting_goals_of(rec)
     if (_counted.get('home'), _counted.get('away')) != (corr['home'], corr['away']):
         absent = rec.get('absent') if isinstance(rec.get('absent'), dict) else {}
-        absent['goals'] = ('the published score was corrected to %d-%d from %d-%d: the goal list on this row belongs '
-                           'to the superseded score and does not add up to the corrected one'
-                           % (corr['home'], corr['away'],
-                              corr['superseded'].get('home'), corr['superseded'].get('away')))
+        _sup_pair = (corr['superseded'].get('home'), corr['superseded'].get('away'))
+        if isinstance(_sup_pair[0], int) and isinstance(_sup_pair[1], int):
+            absent['goals'] = ('the published score was corrected to %d-%d from %d-%d: the goal list on this row '
+                               'belongs to the superseded score and does not add up to the corrected one'
+                               % (corr['home'], corr['away'], _sup_pair[0], _sup_pair[1]))
+        else:
+            # Owner 2026-12-19 (parent 16:37 Cairo): a correction can fill a score the row never had - two finished
+            # fixtures from 2026-12-10 carried no score at all and read `score_unreadable` for nine days. There is no
+            # superseded pair to print, and `%d` on None is a crash in the middle of a build, so the sentence says
+            # what actually happened instead.
+            absent['goals'] = ('the published score was corrected to %d-%d and the row carried no score before it: '
+                               'the goal list on this row was never measured against a score and does not add up to '
+                               'the corrected one' % (corr['home'], corr['away']))
         rec['absent'] = absent
     rec['score_superseded'] = corr['superseded']
     rec['score_correction_note_ar'] = corr.get('note_ar')

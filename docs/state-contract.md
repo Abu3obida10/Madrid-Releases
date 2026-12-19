@@ -216,6 +216,21 @@ read, and the row must say so: `source.reader: result-page`, not a live feed.
 5.6 `read_at_utc` is never after the file's `generated_at`, and always inside the file's declared read window
 (§8).
 
+5.7 **A value this pipeline computed names where it came from, on the row.** Owner 2026-12-19 (parent 16:37
+Cairo): «خليها عُرف في كل حقل محسوب» - a value that was derived rather than read is not a read, and a reader who
+cannot tell the two apart will take a measurement for a witness. Two spellings, one rule:
+
+* a marker in `derived_markers[]` carries `derived_from`, and the vocabulary says what kind of derivation it was:
+  `status_change` (the lane turned HT, so half-time was inferred), `file_clock` (the input is the file's own
+  `generated_utc`, not a read - e.g. a delayed row aged past its window, `scripts/live_from_lane.py`
+  `age_a_delayed_row_past_its_window`);
+* a row field carries `<field>_derived_from`, e.g. `channel_ar_derived_from: channels[0]`,
+  `commentator_ar_derived_from: commentators[] agree on one name`.
+
+The measured case that made this a rule: five rows in `match_live.json` said `scheduled`/`delayed` at a file stamp
+199 minutes after their kickoff, because the word was only ever re-tested on a read that had stopped happening. The
+value was derived from the clock and nothing on the row said so.
+
 ---
 
 ## 6. Every absence has a reason (§R)

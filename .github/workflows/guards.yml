@@ -415,7 +415,6 @@ jobs:
         scripts/guard_latin_digits.py  # moved 2026-12-19 to refresh-news-ticker.yml, the lane that writes news.json: it stops the push there instead of adding a line to a report. Red on the day it moved (3 fields in news.json)
         scripts/guard_commentator_attempts.py  # moved 2026-12-19 to refresh-commentators.yml, the lane that owns the gap it counts (never_attempted 0 -> 133 on the day it moved)
         scripts/guard_the_served_file_is_the_one_in_the_repo.py  # moved 2026-12-19 to freshness-gate.yml, the hourly gate that asks the same question of every published file
-        scripts/check_served_centre_is_not_older_than_the_repo.py  # the served centre against the committed one: reads the worker's /debug stamp and match_center.json's generated_utc and fails when the served body is more than 5 min older (owner 2026-12-18 10:11 Cairo, the 17-minute gap). Written that day with no caller and no test - 2026-12-19 it got both, and exit 3 when it cannot measure
     steps:
       - uses: actions/checkout@v4
         with:

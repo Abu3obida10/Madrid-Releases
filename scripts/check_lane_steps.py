@@ -259,7 +259,18 @@ def main(argv):
               'record in the future, so this is a computation or a clock error and not an age - refused rather '
               'than clamped.' % (step, when))
         failed = 1
-    if steps['hours'] is None:
+    during = steps.get('written_during_this_run') or []
+    if steps['hours'] is None and during:
+        # 2026-12-19 (parent 07:34 EET): every record in the directory was written by THIS run. That is the freshest
+        # state a lane can be in, not an unmeasurable one - the population the age is asked of is empty because the
+        # run is what filled it. Measured on run #610 (started 04:49:35Z): sixteen records, all written inside it,
+        # and the guard refused the lane that had just recorded every step it ran. A guard that goes red because
+        # everything works teaches people to scroll past red. A step that stops being called leaves its record
+        # behind, so that case still has a population to measure and is still caught below.
+        print('lane_steps_written_during_this_run %d (newest: %s at %s) - every record is this run\'s own, so the '
+              'age measured from the run start is 0.00 hour(s): this is a lane that just ran, not one that stopped'
+              % (len(during), during[0][0], during[0][1]))
+    elif steps['hours'] is None:
         print('::error::CHANNELS LANE: no record says when it ran - every record in %s has no usable ran_at, so '
               'nothing here can tell a lane that just ran from one that stopped.' % where)
         failed = 1

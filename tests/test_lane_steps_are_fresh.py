@@ -249,5 +249,72 @@ class TheAgeCannotBeNegative(unittest.TestCase):
             self.assertIn('later than the wall clock', out['error'])
 
 
+class ARunThatWroteEveryRecordIsFreshNotUnknown(unittest.TestCase):
+    """2026-12-19 (parent 07:34 EET): run #610 wrote sixteen records inside itself and the guard refused it.
+
+    The guard measures the age of the records that existed when the run started. Once every step of the lane
+    records itself, that population is empty for the whole run, and the guard called the freshest possible state
+    "no record says when it ran". A guard that goes red because everything works teaches people to scroll past red.
+    The change is narrow: an empty pre-run population with a full in-run one passes and says how many it saw. A step
+    that stops being called leaves its record behind, so its population is not empty and it is still caught.
+    """
+
+    def _run(self, records_hours_ago, started_hours_ago=1.0, file_hours_ago=0.0):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, records_hours_ago)
+            started = (NOW - datetime.timedelta(hours=started_hours_ago)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            was = os.environ.get('RUN_STARTED_UTC')
+            os.environ['RUN_STARTED_UTC'] = started
+            try:
+                return guard.main([tmp, '--channels-file', _file(tmp, file_hours_ago)])
+            finally:
+                if was is None:
+                    os.environ.pop('RUN_STARTED_UTC', None)
+                else:
+                    os.environ['RUN_STARTED_UTC'] = was
+
+    def test_every_record_written_inside_the_run_passes(self):
+        self.assertEqual(0, self._run(records_hours_ago=0.0))
+
+    def test_it_says_how_many_records_it_saw(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, 0.0)
+            started = NOW - datetime.timedelta(hours=1)
+            out = guard.staleness(tmp, now=started, not_after=started)
+            self.assertIsNone(out['hours'])
+            self.assertEqual(len(guard.EXPECTED_STEPS), len(out['written_during_this_run']))
+
+    def test_a_step_that_stopped_leaves_its_record_and_is_still_caught(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _record(tmp, 'a_step_nobody_calls_any_more', hours_ago=5.0)
+            for step in guard.EXPECTED_STEPS:
+                _record(tmp, step, hours_ago=0.0)
+            started = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            was = os.environ.get('RUN_STARTED_UTC')
+            os.environ['RUN_STARTED_UTC'] = started
+            try:
+                self.assertEqual(1, guard.main([tmp, '--channels-file', _file(tmp, hours_ago=0.0)]))
+            finally:
+                if was is None:
+                    os.environ.pop('RUN_STARTED_UTC', None)
+                else:
+                    os.environ['RUN_STARTED_UTC'] = was
+
+    def test_a_failed_record_still_fails_when_every_record_is_this_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _all(tmp, 0.0)
+            _record(tmp, 'refresh_channels', hours_ago=0.0, code=1)
+            started = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            was = os.environ.get('RUN_STARTED_UTC')
+            os.environ['RUN_STARTED_UTC'] = started
+            try:
+                self.assertEqual(1, guard.main([tmp, '--channels-file', _file(tmp, hours_ago=0.0)]))
+            finally:
+                if was is None:
+                    os.environ.pop('RUN_STARTED_UTC', None)
+                else:
+                    os.environ['RUN_STARTED_UTC'] = was
+
+
 if __name__ == '__main__':
     unittest.main()

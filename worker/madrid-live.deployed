@@ -759,8 +759,8 @@ function __errSummary(err) {
   return { total: total, per_channel: __ERR_PER_CH, channels: channels, no_channel: no_channel,
     rule: 'channels[x].n is how many lines that channel wrote since the worker started; last is the last five of them, oldest first, each carrying the build that wrote it; total counts every line, including the ones pushed without a channel, which are counted under no_channel. A channel that has not erred is absent from the map.' };
 }
-const BUILD='2026-12-18T23:45EET#poll-tick#mcage#retire-says-its-own-word#fav-why-says-why#compact#goal-attr-v3-fuzzy#ys-safari-ua';
-const BUILD_CODE='8ce3037d';
+const BUILD='2026-12-19T04:29Z#8dc76248#27873fe#retire-says-its-own-word#fav-why-says-why#compact#goal-attr-v3-fuzzy#ys-safari-ua';
+const BUILD_CODE='8dc76248';
 /* Owner 2026-12-14 (parent 21:54 Cairo): one number, read by the rule that stops the detail reads and by
    the block that shows the pressure. It was 2,000 in the rule and 400 printed by hand in the report, so the
    screen could say the lane was capped while it kept reading (459 reads in an hour on 14 December), and it
@@ -961,6 +961,21 @@ const TICK_DEADLINE=4000;
 // number, and the digest says so per row and in the envelope rather than serving it as current.
 const DIGEST_STALE_MS=90000;
 const dec=s=>s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n)).replace(/&nbsp;/g,' ');
+/* 2026-12-19 (parent 06:06 Cairo): the alarm was asked for at st.alarmAt and it started at now; the difference is
+   the delivery lateness this worker was charged, and until it has a number the question "is the 10 s gap lost in
+   Cloudflare's alarm delivery or in the tick?" has no answer - measured 2026-12-19 02:01-03:30Z, 51 cycles 50-210 s
+   against a 10 s target, with nothing to tell which half was late. It is a counter and nothing else: it reads two
+   stored values and returns three numbers, and it changes no setAlarm, no budget and no read. A tick that returns
+   before setAlarm leaves alarmAt where it was, so a sample larger than the gap means the previous tick did not
+   reschedule - a different fault, which is why `last` is published beside the median and not folded into it. */
+function __alarmLateSummary(a,at){
+  const arr=(Array.isArray(a)?a:[]).filter(x=>typeof x==='number'&&isFinite(x)).slice(-20);
+  const n=arr.length;
+  if(!n) return {last:null,median:null,n:0,at:at?new Date(at).toISOString():null};
+  const s=arr.slice().sort((x,y)=>x-y);
+  const median=s.length%2?s[(s.length-1)/2]:Math.round((s[s.length/2-1]+s[s.length/2])/2);
+  return {last:arr[n-1],median:median,n:n,at:at?new Date(at).toISOString():null};
+}
 function posts(html){
   const out=[]; const parts=html.split('tgme_widget_message_wrap');
   for(let i=1;i<parts.length;i++){
@@ -1211,7 +1226,7 @@ mc_content_age_at_fetch_s:((MCB&&MCB.generated_utc&&MCBAt&&isFinite(Date.parse(M
          the other set of rows. */
       pace_live_n:this.st.liveN??null,
       runs_since_write:this.st.rsw||null,
-      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,lt_ret:this.st.ltRet||null,goal_attr:this.st.goalAttr||null,fav_live:this.st.favLive===true,fav_why_at:(this.st.favWhyAt?new Date(this.st.favWhyAt).toISOString():null),fav_why_age_s:(this.st.favWhyAt?Math.round((Date.now()-this.st.favWhyAt)/1000):null),fav_why_n:((this.st.favWhy||[]).length),pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
+      superseded:this.st.superseded||null,read_states:this.st.readStates||null,status_refused:this.st.statusRefused||null,status_demoted:this.st.statusDemoted||null,status_values:__STATUS_SET.slice(),cards_n:this.st.cardsN||0,cards_at:this.st.cardsAt||null,cards_keys:Object.keys(this.st.cards||{}).length,cards_merged:this.st.cardsMerged||0,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,tgnt:this.st.tgnt||null,tgnf:this.st.tgnf||null,ramp:this.st.ramp||null,active:this.st.active,idle:this.st.idle===true,fx_log:this.st.fxLog||null,status_fix_n:this.st.statusFixN||0,status_fix_from_ft:this.st.statusFixFt||0,status_fix_from_silent:this.st.statusFixSilent||0,status_fix:this.st.statusFix||null,idle_saves:this.st.idleSaves||0,idle_at:this.st.idleAt||null,alarm_ms:this.st.alarmMs||null,alarm_at:(__alarmAt==null?null:new Date(__alarmAt).toISOString()),alarm_in_ms:(__alarmAt==null?null:Math.round(__alarmAt-Date.now())),alarm_late_ms:__alarmLateSummary(this.st.alarmLate,this.st.alarmLateAt),dropped_no_score:((this.st.ltRet||{}).dropped_no_score==null?null:this.st.ltRet.dropped_no_score),unknown_published_live_ticks:((this.st.ltRet||{}).unknown_published==null?null:this.st.ltRet.unknown_published),finished_from_unknown:((this.st.ltRet||{}).finished_from_unknown==null?null:this.st.ltRet.finished_from_unknown),retired_ml:this.st.retiredMl||null,lt_ret:this.st.ltRet||null,goal_attr:this.st.goalAttr||null,fav_live:this.st.favLive===true,fav_why_at:(this.st.favWhyAt?new Date(this.st.favWhyAt).toISOString():null),fav_why_age_s:(this.st.favWhyAt?Math.round((Date.now()-this.st.favWhyAt)/1000):null),fav_why_n:((this.st.favWhy||[]).length),pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,detail_ramp:this.st.dr||null,pin_ev:this.st.pinEv||null,pin_al_ahly:this.st.pinAlAhly||null,in_play:this.st.inPlay||0,in_play_now:this.st.inPlayNow??null,/* 2026-12-14 (parent 15:11 Cairo): the two things detailTick actually closes on, published so the reason a row
        waited is read instead of guessed. park365 stops the whole lane; an enq older than 15 s makes detailTick skip
        its read entirely and run enrich365 instead - the queue that confirms a goal is the same queue that holds the
        rows back, and that trade has to be visible before a match, not after. */
@@ -2489,7 +2504,14 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     return true;
   }
   async runTick(__src){
-    await this.load(); await this.loadDet(); const st=this.st; const now=Date.now(); try{ if(!st.running) return; this.bump(__src==='tick'?'ticks':'alarms'); st.lastTickAt=now;
+    await this.load(); await this.loadDet(); const st=this.st; const now=Date.now();
+    /* counter only (2026-12-19, parent 06:06 Cairo): how late the alarm that was asked for at st.alarmAt actually
+       started. `__src==='alarm'` and nothing else: runTick also runs on the app's own poll, and a tick the app asked
+       for is not a delivery, so counting it would make the number a lie. Taken before the running gate so a
+       delivered alarm is counted even when the lane is stopped; no branch below reads either field, only /debug. */
+    if(__src==='alarm'&&typeof st.alarmAt==='number'&&st.alarmAt>0){ const __al=now-st.alarmAt;
+      st.alarmLate=(Array.isArray(st.alarmLate)?st.alarmLate:[]).concat([__al]); if(st.alarmLate.length>20) st.alarmLate=st.alarmLate.slice(-20); st.alarmLateAt=now; }
+    try{ if(!st.running) return; this.bump(__src==='tick'?'ticks':'alarms'); st.lastTickAt=now;
     try{ await this.dispatchDue(now); }catch(e){ st.err.push({build:BUILD,t:now,ch:'dispatch',e:'wrap '+String(e).slice(0,40)}); }
     /* 2026-12-13 (owner 03:49Z): a tracked row kept `status: LIVE` after the source said the match was over. 309 rows
        carried LIVE beside status365 FT, two of them for five days and ten hours, and the live counter read 2 when
@@ -2665,7 +2687,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       const __delay=__idle
         ? Math.min(Date.now()+IDLE_HB,(__koNext?Math.max(Date.now()+5000,__koNext-30*60e3):Date.now()+IDLE_HB))
         : (st.active?Math.max(Date.now()+1000,Math.min(now+__activeMs,(st.l365||0)+(st.gap||10000))):(__nko?Math.min(Date.now()+600000,Math.max(Date.now()+5000,__nko)):Date.now()+600000));
-      st.alarmMs=Math.round(__delay-Date.now()); st.favLive=__favLive;
+      st.alarmMs=Math.round(__delay-Date.now()); st.favLive=__favLive; st.alarmAt=__delay;
       /* 2026-12-15 (owner via main, 00:15 Cairo): measured on 2026-12-14 - six of nineteen reads came 20-21 s apart
          while the rest came 10 s apart, mean 13.7 s against LiveScore's 5 s. The delay is min(now+gap, l365+gap) and
          l365 is stamped at the 365 read, so a tick that takes 20 s cannot be followed by an alarm before it ends: the

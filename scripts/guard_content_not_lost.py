@@ -177,9 +177,16 @@ NATURAL_IDENTITY = ('date', 'cairo_time', 'kickoff_utc', 'home_ar', 'away_ar', '
 # appears twice, identical). That is not a key that is wrong; it is a list that may hold the same row twice, so the
 # comparison counts rows per key instead of asking whether the key exists. A key that loses one of its two rows
 # still fails; a key whose second row changes a field that is not part of the key passes.
+# 2026-12-19 (parent 03:55): `competition_scorers.json` carries a `names_unified` list whose rows are
+# {player_365_id, chosen, rule, variants} - none of them in IDENTITY - so the guard could not name a row and refused
+# the push. Measured on the log of refresh-competition-tables run 3799 at 02:00:06Z: "4 of 4 row(s) carry none of
+# channel_id, match_key, ys_id, id, id_365, key, name, source, version, file, sha256, path", and the tables lane
+# could not publish for hours. `player_365_id` is the row's own identity: it is the player the spellings belong to,
+# it is stable across a rebuild, and a row that leaves the list is a player whose spellings were resolved away.
 IDENTITY_BY_FILE = {
     'match_live.json': ('match_key',),
     'pipeline/kingofsat_channels.json': ('channel', 'satellite', 'position', 'frequency_mhz'),
+    'competition_scorers.json': ('player_365_id',),
 }
 
 

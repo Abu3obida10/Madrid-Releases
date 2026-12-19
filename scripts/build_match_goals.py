@@ -120,6 +120,18 @@ def build(now=None):
 
 def main(argv):
     doc = build()
+    # Owner 2026-12-19 (parent 21:56 EET): "الحارس اللي نزل النهاردة هو اللي موقّف المركز." The guard that refuses a
+    # published file with no author landed before this writer named one, and this file is one of the three it named:
+    # match_center.slim.json, match_goals.json, sources.json. The guard is right; the order was wrong. Written here,
+    # from the commit the build started from, in the same shape save_feed writes.
+    try:
+        import feed_stamp as _fs
+        _sha, _state = _fs.code_sha_and_state(os.path.dirname(os.path.abspath(__file__)))
+        if _sha:
+            doc['built_from_sha'] = _sha
+            doc['built_from_sha_state'] = _state
+    except Exception:  # noqa: BLE001
+        pass
     body = json.dumps(doc, ensure_ascii=False, separators=(',', ':'))
     named = sum(1 for gs in doc['goals'].values() for g in gs if g['player'])
     total = sum(len(gs) for gs in doc['goals'].values())

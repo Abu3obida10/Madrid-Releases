@@ -201,6 +201,14 @@ def main():
     doc = build()
     p = os.path.join(ROOT, 'sources.json')
     with open(p, 'w', encoding='utf-8') as f:
+    # Owner 2026-12-19 (parent 21:56 EET): "الحارس اللي نزل النهاردة هو اللي موقّف المركز." The guard that refuses a
+    # published file with no author landed before this writer named one, and this file is one of the three it named:
+    # match_center.slim.json, match_goals.json, sources.json. The guard is right; the order was wrong. Written here,
+    # from the commit the build started from, in the same shape save_feed writes.
+        _sha, _state = feed_stamp.code_sha_and_state(ROOT)
+        if _sha:
+            doc['built_from_sha'] = _sha
+            doc['built_from_sha_state'] = _state
         feed_stamp.stamp_generated(doc)
         json.dump(doc, f, ensure_ascii=False, indent=1)
         f.write('\n')

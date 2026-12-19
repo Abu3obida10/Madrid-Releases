@@ -134,11 +134,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            # The emulator action hands this script to /usr/bin/sh one LINE at a time: a backslash continuation is a
-            # syntax error ("end of file unexpected (expecting \")\") and `set -o pipefail` is a bash-ism it does not
-            # know. Both were measured here - run 50508670342 died on pipefail and run 50508991050 died on the
-            # continuation - and in both the script stopped before the screenshot, while the run stayed green.
-            # So: dash only, one command per line, and every compound written as a single-line if/then/fi.
+            # The emulator action hands this script to /usr/bin/sh ONE LINE AT A TIME: a variable set on one line is
+            # gone on the next, a backslash continuation is a syntax error, and pipefail is a bash-ism. Measured three
+            # times here - runs 50508670342, 50508991050 and 50511269469 - each in a different place. So every line
+            # below stands alone, and the probe that reads the foreground activity is a file: scripts/player_frame_probe.sh
             set -eu
             mkdir -p out
             adb shell wm size 1920x1080
@@ -147,41 +146,12 @@ jobs:
             adb logcat -c
             adb root > out/adb-root.txt 2>&1 || true
             adb wait-for-device || true
-            start=$(adb shell am start -W -n "$PLAYER_PACKAGE/$PLAYER_ACTIVITY_NAME" --es "$PLAYER_PACKAGE.iptv2.URL" "$STREAM_URL" --es "$PLAYER_PACKAGE.iptv2.NAME" "Player frame" --ez "$PLAYER_PACKAGE.iptv2.LIVE" true 2>&1 || true)
-            echo "$start" | tee out/am-start.txt
+            adb shell am start -W -n "$PLAYER_PACKAGE/$PLAYER_ACTIVITY_NAME" --es "$PLAYER_PACKAGE.iptv2.URL" "$STREAM_URL" --es "$PLAYER_PACKAGE.iptv2.NAME" "Player frame" --ez "$PLAYER_PACKAGE.iptv2.LIVE" true > out/am-start.txt 2>&1 || true
+            cat out/am-start.txt
             if [ ! -s out/am-start.txt ]; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=am_start_printed_nothing"; exit 1; fi
-            if echo "$start" | grep -qi 'Error\|Permission Denial'; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(echo "$start" | tr '\n' ' ' | cut -c1-200)"; adb shell dumpsys window | head -40 > out/window.txt || true; exit 1; fi
+            if grep -qiE 'Error|Permission Denial' out/am-start.txt; then echo "PLAYER-FRAME lit=n/a reason=activity_not_started detail=$(tr '\n' ' ' < out/am-start.txt | cut -c1-200)"; exit 1; fi
             sleep 25
-            # Owner 2026-12-19 (parent 18:28 EET): four sources, in order of how reliable they are on API 30, and the
-            # first one that names an activity decides. When none of them does, the run prints the first ten lines of
-            # each so the next reader sees the format this image actually prints instead of guessing at it.
-            adb shell dumpsys activity activities > out/activities.txt 2>/dev/null || true
-            adb shell dumpsys activity top > out/activity-top.txt 2>/dev/null || true
-            adb shell dumpsys window displays > out/window-displays.txt 2>/dev/null || true
-            adb shell dumpsys window > out/window.txt 2>/dev/null || true
-            f1=$(grep -iE 'mResumedActivity|ResumedActivity' out/activities.txt | head -1 || true)
-            f2=$(grep -m1 'ACTIVITY' out/activity-top.txt || true)
-            f3=$(grep -iE 'focus|mCurrent' out/window-displays.txt | head -1 || true)
-            f4=$(grep -iE 'mCurrentFocus|mFocusedApp' out/window.txt | head -1 || true)
-            focus=""
-            focus_src=""
-            if [ -z "$focus" ] && [ -n "$f1" ]; then focus="$f1"; focus_src=activities; fi
-            if [ -z "$focus" ] && [ -n "$f2" ]; then focus="$f2"; focus_src=activity-top; fi
-            if [ -z "$focus" ] && [ -n "$f3" ]; then focus="$f3"; focus_src=window-displays; fi
-            if [ -z "$focus" ] && [ -n "$f4" ]; then focus="$f4"; focus_src=window; fi
-            echo "focus_source=$focus_src $focus" | tee out/focus.txt
-            if [ -z "$focus" ]; then echo "--- out/activities.txt (first 10 lines) ---"; head -10 out/activities.txt 2>/dev/null || true; echo "--- out/activity-top.txt ---"; head -10 out/activity-top.txt 2>/dev/null || true; echo "--- out/window-displays.txt ---"; head -10 out/window-displays.txt 2>/dev/null || true; echo "--- out/window.txt ---"; head -10 out/window.txt 2>/dev/null || true; fi
-            if [ -z "$focus" ]; then echo "PLAYER-FRAME lit=n/a reason=focus_not_reported detail=no source named an activity; the four dumps are above"; adb exec-out screencap -p > out/player-frame.png; exit 1; fi
-            if ! echo "$focus" | grep -q "$PLAYER_ACTIVITY_NAME"; then
-              echo "PLAYER-FRAME lit=n/a reason=player_not_foreground detail=$(echo "$focus" | tr '\n' ' ' | cut -c1-200)"
-              adb exec-out screencap -p > out/player-frame.png
-              exit 1
-            fi
-            adb exec-out screencap -p > out/player-frame.png
-            if [ ! -s out/player-frame.png ]; then echo "PLAYER-FRAME lit=n/a reason=no_frame"; exit 1; fi
-            adb shell dumpsys media.player > out/media-player.txt 2>/dev/null || true
-            adb logcat -d > out/player.logcat.txt || true
-            python3 scripts/player_frame_lit.py out/player-frame.png | tee out/lit.txt
+            sh scripts/player_frame_probe.sh
 
       - name: Publish the frame and the reason
         if: always()

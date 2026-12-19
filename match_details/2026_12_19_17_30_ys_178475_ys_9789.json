@@ -10,7 +10,7 @@
  "score": {
   "home": 1,
   "away": 0,
-  "as_of": "2026-12-19T18:39:29.833Z",
+  "as_of": "2026-12-19T19:05:27.406Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -19,7 +19,7 @@
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page, probe page) do not state first_read at all",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T18:45:48Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T19:12:58Z)",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
@@ -654,7 +654,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-19T19:05:12Z",
+ "written_at": "2026-12-19T19:47:09Z",
  "round": {
   "value": "الجولة 14",
   "source": "365scores game endpoint",
@@ -808,7 +808,7 @@
    "name_ar_source_url": "https://www.fotmob.com/teams/9789/overview"
   }
  },
- "value_changed_at": "2026-12-19T19:05:12Z",
+ "value_changed_at": "2026-12-19T19:47:09Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -1303,7 +1303,7 @@
    }
   },
   "stale_reading": true,
-  "read_age_hours": 58.6
+  "read_age_hours": 59.3
  },
  "player_stats": {
   "source": "365scores game endpoint",
@@ -2058,6 +2058,32 @@
     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
     "served": null,
     "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
+   },
+   {
+    "key": "yellow_cards",
+    "label_ar": "البطاقات الصفراء",
+    "home": 1,
+    "away": 0,
+    "state": "conflict",
+    "sources": [
+     {
+      "source": "FotMob",
+      "url": "https://www.fotmob.com/match/5881266",
+      "read_at_utc": "2026-12-19T18:57:54Z",
+      "home": 1,
+      "away": 0
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/5881266/x",
+      "read_at_utc": "2026-12-19T18:57:54Z",
+      "home": 2,
+      "away": 1
+     }
+    ],
+    "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen",
+    "served": null,
+    "why_served_nothing": "the two readings disagree, so the field is published as a conflict with both of them and no value is drawn for it"
    }
   ],
   "verified_by_map": {
@@ -2089,5 +2115,14 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "score_at_validation": "1-0"
+ "score_at_validation": "1-0",
+ "stopped": {
+  "fields": [
+   "goals"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (lineup file, 365 page, probe page) do not state it"
+  }
+ }
 }

@@ -6,16 +6,20 @@
  "competition_full_ar": null,
  "home_ar": "ديربان سيتي",
  "away_ar": "الأهلي طرابلس",
- "status": "not_started",
- "score": null,
+ "status": "live",
+ "score": {
+  "home": 0,
+  "away": 0,
+  "as_of": "2026-12-19T19:05:27.406Z",
+  "source": "live-lane/365scores"
+ },
  "absent": {
   "h2h": "not_read",
-  "stats": "not_played",
-  "goals": "not_started_has_no_goals",
+  "stats": "probed_empty",
   "venue.city": "probed_empty",
   "venue.name_latin": "not_stated_by_sources: the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) do not state first_read at all",
-  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T18:45:48Z)",
+  "events": "no_match_events_row_for_this_fixture: match_events.json carries no row for this fixture (477 row(s) in the file, updated_at 2026-12-19T19:12:58Z)",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_stated_by_sources: the sources read this cycle (no source at all) do not state stopped_removed at all",
@@ -26,7 +30,8 @@
   "lineups_away": "no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state unknown)",
   "first_read": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) state none of first_read, so the block is published without it",
   "team_rating": "not_read: no source this build reads states a club rating for this fixture, so the block is not published",
-  "lineups": "no_starters_stated"
+  "lineups": "no_starters_stated",
+  "goals": "goals_more_than_score: the goal list on this row says 0-1 and the score says 0-0, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -657,7 +662,7 @@
    "state": "checked_absent"
   },
   "goals": {
-   "state": "missing"
+   "state": "present"
   },
   "teams": {
    "state": "present"
@@ -669,12 +674,12 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-19T19:05:12Z",
+ "written_at": "2026-12-19T19:47:09Z",
  "round": {
   "value": "الجولة 3",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4886719",
-  "read_at_utc": "2026-12-19T19:03:34Z",
+  "read_at_utc": "2026-12-19T19:46:24Z",
   "note": "composed from the source's roundName and roundNum"
  },
  "absent_dropped": {
@@ -742,11 +747,12 @@
   "referee": "probed_empty",
   "referee.read_age_hours": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) state referee but not this value, so the block is published without it",
   "referee.stale_reading": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) state referee but not this value, so the block is published without it",
-  "lineups": "not_probed",
-  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) state lineups but not this value, so the block is published without it",
+  "lineups": "single_page: both sides name the same source page (https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&gameId=4886719), so the two XIs are one page split in half and neither side can be trusted to be the team it is filed under",
+  "lineups.predicted.absent": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) do not state lineups at all",
   "kickoff_utc_was": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) do not state kickoff_utc_was at all",
   "rekey_rule": "not_stated_by_sources: the sources read this cycle (lineup file, probe page) do not state rekey_rule at all",
-  "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers"
+  "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+  "goals": "not_started_has_no_goals"
  },
  "coaches": {
   "home": {
@@ -828,7 +834,7 @@
    "name_ar_source_url": "https://www.fotmob.com/teams/102199/overview"
   }
  },
- "value_changed_at": "2026-12-19T19:05:12Z",
+ "value_changed_at": "2026-12-19T19:47:09Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -1324,8 +1330,8 @@
   ]
  },
  "absent_reason": {
-  "goals": "this fixture has not started, so it has no goals: a goal list on a match that has not kicked off is another fixture's list or a status that is wrong, and neither is published",
-  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here"
+  "lineups": "the lineup file for this fixture exists and states no starter on either side, so the source has no XI for it; nothing was missed here",
+  "goals": "the goal list on this row says 0-1 and the score says 0-0, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "referee": {
   "name_ar": "دحان بيدة",
@@ -1345,7 +1351,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 149.7
+  "read_age_hours": 150.4
  },
  "lineups": {
   "predicted": {
@@ -1646,5 +1652,16 @@
     }
    ]
   }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 0,
+   "away": 0
+  },
+  "found": {
+   "home": 0,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

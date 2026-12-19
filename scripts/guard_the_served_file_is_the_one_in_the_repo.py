@@ -202,6 +202,13 @@ def live_count_of(name, doc):
     if isinstance(doc.get('live_count'), int):
         return doc['live_count']
     rows = doc.get('matches') or doc.get('rows') or []
+    # Owner 2026-12-19 (parent 18:43 EET): live_ticks.json keeps its rows in a DICT keyed by match key, and iterating
+    # a dict yields its keys - strings, never rows - so every live row was skipped and live_count was 0 on a file full
+    # of matches in play. With live_count 0 the guard takes the quiet branch ("a quiet file is not a slow file"), so
+    # the rule that is red at once for a live file was never applied to the file it was written for. A guard that
+    # cannot see its input reports green.
+    if isinstance(rows, dict):
+        rows = list(rows.values())
     n = 0
     for r in rows:
         if isinstance(r, dict) and str(r.get('status') or '').lower() in ('live', 'in_play', 'playing'):

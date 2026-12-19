@@ -261,3 +261,27 @@ class ALineSitsAboveTheLanesOwnSkip(unittest.TestCase):
         import guard_the_served_file_is_the_one_in_the_repo as G
         line, _ = G.line_for(90, name='competition_scorers.json')
         self.assertEqual(line, G.MAX_LINE_MINUTES)
+
+
+class TheLiveCountReadsADictToo(unittest.TestCase):
+    """live_ticks.json keeps its rows in a dict, and the count was read as if they were a list.
+
+    Owner 2026-12-19 (parent 18:43 EET): the guard reports live_count 0 on a file with 23 rows in play, because
+    iterating `matches` (a dict) yields its keys and every key is a string, not a row. With live_count 0 the guard
+    takes the quiet branch, so the rule that is red at once for a live file never applied to the file it was written
+    for.
+    """
+
+    def test_dict_rows_are_counted(self):
+        import guard_the_served_file_is_the_one_in_the_repo as G
+        doc = {'matches': {'a': {'status': 'LIVE'}, 'b': {'status': 'FT'}, 'c': {'status': 'live'}}}
+        self.assertEqual(G.live_count_of('live_ticks.json', doc), 2)
+
+    def test_list_rows_are_still_counted(self):
+        import guard_the_served_file_is_the_one_in_the_repo as G
+        doc = {'rows': [{'status': 'live'}, {'status': 'finished'}]}
+        self.assertEqual(G.live_count_of('match_live.json', doc), 1)
+
+    def test_a_file_that_states_its_own_count_is_believed(self):
+        import guard_the_served_file_is_the_one_in_the_repo as G
+        self.assertEqual(G.live_count_of('live_ticks.json', {'live_count': 7, 'matches': {}}), 7)

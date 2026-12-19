@@ -84,6 +84,10 @@ BRAND_WORDS = {
     'بي ان': 'bein', 'bein': 'bein', 'الكاس': 'alkass', 'alkass': 'alkass',
     'اون': 'on', 'on': 'on', 'ام بي سي': 'mbc', 'mbc': 'mbc',
     'سبورت': 'sport', 'sport': 'sport',
+    # 2026-12-19 (parent 04:33 EET): live-feed prints «Watania 1 HD», the registry carries «الوطنية 1» - one
+    # channel, two scripts, and neither fold crossed them. The word is the same word in both, which is what this
+    # table is for; it is not a per-name exception.
+    'وطنيه': 'watania', 'الوطنيه': 'watania', 'watania': 'watania',
 }
 NOISE_WORDS = {'hd', 'fhd', 'uhd', 'sd', '4k', 'قناه', 'قناة', 'channel', 'tv'}
 ARABIC_FOLD = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و', 'ة': 'ه'})
@@ -294,6 +298,47 @@ def main():
             if nm:
                 idx_ar.setdefault(norm_ar(nm),c); idx_lat.setdefault(lat_base(nm),c)
         idx_lat.setdefault(lat_base(c['channel_id']),c)
+    # 2026-12-19 (parent 04:33 EET): the fold that crosses the two scripts already existed in this file
+    # (`channel_key`), but `resolve()` never called it - so «Thmanyah 3 HD» from live-feed and «ثمانية 3» in the
+    # registry were two different channels, and the القادسية × الأهلي row looked like it rested on a single witness
+    # while its second witness sat in the same row. The key now backs the lookup, over the name, over the name with
+    # a parenthetical part removed, and over that part on its own: live-feed prints «Sport TV 1 ( ŠTV 1)» for a row
+    # that carries two names, and the registry keeps «Sport TV 1» and «Å TV 1» as separate channels for that reason.
+    idx_key={}
+    for c in reg['channels']:
+        for nm in [c.get('channel_ar')]+(c.get('aliases_ar') or [])+(c.get('search_names') or []):
+            _k=channel_key(nm) if nm else ''
+            if _k: idx_key.setdefault(_k,set()).add(c['channel_id'])
+    def name_variants(name):
+        n=str(name or '')
+        out=[n]
+        stripped=re.sub(r'[\(（][^\)）]*[\)）]',' ',n).strip()
+        if stripped and stripped!=n: out.append(stripped)
+        for i in re.findall(r'[\(（]([^\)）]+)[\)）]',n):
+            i=i.strip()
+            if i and i not in out: out.append(i)
+        return out
+    def key_ids(name):
+        ids=set()
+        for v in name_variants(name):
+            _k=channel_key(v)
+            if _k: ids|=idx_key.get(_k) or set()
+        return ids
+    def is_ambiguous_name(name):
+        """A name whose only distinctive token is a number is not a name. «TV 3» is TV 3 in Ireland, Catalonia
+        and Malaysia, and the registry's `tv3sport` is a third channel again - so the honest answer is
+        `ambiguous_name`, not a guess and not `unknown`. Two registry rows answering one name is ambiguous too:
+        a coin flip is not a resolution."""
+        for v in name_variants(name):
+            _k=channel_key(v)
+            if _k and not re.fullmatch(r'\d{1,4}',_k): return False
+        return True
+    def name_status(name,cid):
+        if cid: return 'resolved'
+        if name in PLATFORMS: return 'platform'
+        ids=key_ids(name)
+        if len(ids)>1 or is_ambiguous_name(name): return 'ambiguous_name'
+        return 'not_in_registry'
     def resolve(name):
         # 2026-12-12 (parent): «Bein Sport 4» fell through to the family row `beinsports`, so a numbered beIN feed
         # lost its transponder and looked like a channel with no tuning line - and the same row then read as a
@@ -307,7 +352,11 @@ def main():
         if name in MANUAL:
             v=MANUAL[name]
             return byid.get(v) if v else None
-        return idx_ar.get(norm_ar(name)) or idx_lat.get(lat_base(name))
+        hit=idx_ar.get(norm_ar(name)) or idx_lat.get(lat_base(name))
+        if hit is not None: return hit
+        _ids=key_ids(name)
+        if len(_ids)==1: return byid.get(next(iter(_ids)))
+        return None
     def kind_of(name,c):
         if name in PLATFORMS: return 'platform_not_satellite'
         if c is None: return 'foreign_no_satellite'
@@ -808,7 +857,18 @@ def main():
                 'satellite_lines':len([x for x in (c.get('satellites') or []) if x.get('frequency')]),
                 'state':'frequency_known_no_match_yet'} for c in reg['channels']
                if c['channel_id'] not in used_ids and any(x.get('frequency') for x in (c.get('satellites') or []))]
-    unresolved=set(ch['channel'] for r in rows for ch in r['channels'] if not ch.get('channel_id') and ch['channel'] not in PLATFORMS)
+    # 2026-12-19 (parent 04:33 EET): an unresolved name is one of two different things, and only one of them is
+    # work for the registry. `ambiguous_name` is a name no registry can carry without a country; it is a typed
+    # absence, not a gap, and counting it as `channel_no_registry_row` made the lane look behind when it was being
+    # honest. `delivery` is left exactly as it was on purpose: the four boxes count carriers, and a name we could
+    # not place must not move a row from one box to another.
+    # 2026-12-19 (parent 04:38 EET): these two are counters, not a state on the screen. The screen prints the name
+    # the source wrote - «TV 3» is a real name the viewer can place, and «غير معروف» would take that away from him.
+    # So nothing is written onto the channel entry: the status is computed here, counted here, and named in the two
+    # name lists beside the counts.
+    _ambiguous=set(ch['channel'] for r in rows for ch in r['channels'] if name_status(ch['channel'],ch.get('channel_id'))=='ambiguous_name')
+    _notreg=set(ch['channel'] for r in rows for ch in r['channels'] if name_status(ch['channel'],ch.get('channel_id'))=='not_in_registry')
+    unresolved=set(ch['channel'] for r in rows for ch in r['channels'] if not ch.get('channel_id') and ch['channel'] not in PLATFORMS and name_status(ch['channel'],ch.get('channel_id'))!='ambiguous_name')
     variants_left=set(n for n in unresolved if n in VARIANTS)
     # lane freshness counter: the published stamp must move with a read
     lane={}
@@ -1063,6 +1123,12 @@ def main():
             _keepc.append(_lst_sorted[0])
             for _d in _lst_sorted[1:]:
                 _ch_dupes.append({'match_key':_r.get('match_key'),'channel_id':_cid,'channel':_d.get('channel')})
+                # 2026-12-19 (parent 04:33 EET): the entry that goes was a publisher's only statement that this
+                # channel carries the match. Now that two spellings resolve to one channel_id, dropping the second
+                # entry would quietly turn «two sources name this channel» into «one source names it» - the row
+                # keeps the name and loses the confirmation. The dropped source stays on the surviving entry.
+                if _d.get('source'):
+                    _keepc[-1].setdefault('other_sources',[]).append(dict(_d['source'],name=_d.get('channel')))
         _r['channels']=_keepc
     if _ch_dupes: print('duplicate channel entries dropped per row:',len(_ch_dupes))
     _ar_name={c['channel_id']:c.get('channel_ar') for c in (reg.get('channels') or []) if c.get('channel_ar')}
@@ -1257,6 +1323,13 @@ def main():
             'channel_name_disagreement_error':_chd.get('error'),
             'channel_no_registry_row':len(unresolved),
             'foreign_no_satellite':len(unresolved),
+            # 2026-12-19 (parent 04:33 EET): the two absences, counted apart. `channel_name_ambiguous` is a name
+            # that cannot be placed without a country; `channel_name_not_in_registry` is a real name the registry
+            # does not carry yet. A number that mixes them is a queue nobody can work.
+            'channel_name_ambiguous':len(_ambiguous),
+            'channel_name_ambiguous_names':sorted(_ambiguous),
+            'channel_name_not_in_registry':len(_notreg),
+            'channel_name_not_in_registry_names':sorted(_notreg),
             'channels_claimed_available_without_satellite':sum(1 for r in rows for ch in r['channels'] if ch.get('access')=='satellite' and not ch.get('satellites')),
             'frequency_known_no_match_yet':len(inventory),'platform_not_satellite':len(PLATFORMS),'next_48h_with_channel':c48,'next_48h_total':n48,
             'upcoming_total':len(rows),

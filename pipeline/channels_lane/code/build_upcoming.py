@@ -626,6 +626,25 @@ def main():
                     enc.add(sat.get('encryption'))
         row={'match_key':k,'kickoff_utc':m['kickoff_utc'],'competition':m.get('competition_ar'),
              'home':m.get('home_ar'),'away':m.get('away_ar'),'hours_to_kickoff':round(hours,1),'channels':channels}
+        # 2026-12-19 (parent 07:47 EET): the centre names a commentator for a fixture and the feed showed none - ten
+        # of the sixty rows inside the window, one of them Arsenal v Manchester United, where the name had been read
+        # from the source on 18 December and confirmed by a second page. Two different facts, stored two ways:
+        #   the row keeps `commentator_ar` with its source and its read time, always - it is a fact about the
+        #     fixture, and it survives a row whose carriers are all foreign;
+        #   the Arabic carriers carry the name, and a foreign channel is left empty - «Canal+ has no Arabic
+        #     commentator» is a fact, and putting an Arabic name on it would be a lie with a source attached.
+        _com=(m.get('commentator_ar') or '').strip()
+        if _com:
+            row['commentator_ar']=clean_text(_com)
+            _prov=m.get('commentator_provenance') or {}
+            row['commentator_source']=_prov.get('source') or None
+            row['commentator_read_at_utc']=_prov.get('read_at_utc') or None
+            for _c in channels:
+                if (_c.get('commentator') or '').strip(): continue
+                if _c.get('access') not in ('satellite','app','terrestrial'): continue
+                _c['commentator']=row['commentator_ar']
+                _c['commentator_source']='match_center'
+                _c['commentator_read_at_utc']=row['commentator_read_at_utc']
         # 2026-12-12: a channel whose value has no page behind it is typed, never left with an empty source block
         # that looks like a source that failed to print. One row in 441 today; it must be visible, not silent.
         # 2026-12-13 (parent): a channel value with no page behind it is a guess, so it does not stay in a published

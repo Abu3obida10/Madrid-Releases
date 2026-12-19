@@ -160,3 +160,28 @@ class TheWorkerReadsASlimCentre(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class TheWrittenFileIsChecked(unittest.TestCase):
+    """Owner 2026-12-19 (parent 20:03 EET): the check belongs on the output, not on a row built in a test.
+
+    Measured that evening on the served /match_center.json: goals_state on 926 rows and goals_missing,
+    goals_withheld, score_used and score_fields_disagree on 0. The builder had all four and the file had none.
+    """
+
+    def _write(self, rows):
+        import json, tempfile
+        path = os.path.join(tempfile.mkdtemp(), 'slim.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'matches': rows}, f, ensure_ascii=False)
+        return path
+
+    def test_a_complete_file_passes_and_reports_its_row_count(self):
+        row = {f: None for f in B.CARD_FIELDS}
+        self.assertEqual(B.check_the_written_file(self._write([row])), 1)
+
+    def test_a_file_missing_a_field_the_card_reads_is_refused_by_name(self):
+        row = {f: None for f in B.CARD_FIELDS if f != 'goals_missing'}
+        with self.assertRaises(SystemExit) as caught:
+            B.check_the_written_file(self._write([row]))
+        self.assertIn('goals_missing', str(caught.exception))

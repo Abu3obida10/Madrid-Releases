@@ -177,6 +177,27 @@ def slim(doc):
     return out
 
 
+def check_the_written_file(path):
+    """Read the file this build just wrote and refuse if any field the card reads is missing from a row.
+
+    Owner 2026-12-19 (parent 20:03 EET): the check belongs on the output, not on a row built in a test. Measured that
+    evening on the served file: goals_state on 926 rows and goals_missing / goals_withheld / score_used /
+    score_fields_disagree on 0 - the builder had them, the file did not, and the tests were green.
+    """
+    written = json.load(open(path, encoding='utf-8')).get('matches') or []
+    missing = {}
+    for field in CARD_FIELDS:
+        absent = sum(1 for r in written if field not in r)
+        if absent:
+            missing[field] = absent
+    print('slim output checked: %d row(s); fields the card reads that the written file does not carry: %s'
+          % (len(written), ', '.join('%s on %d' % kv for kv in sorted(missing.items())) or 'none'))
+    if missing:
+        raise SystemExit('build_center_slim: the file just written drops %s - the row builder and the writer '
+                         'disagree, and the published file is the one that matters' % ', '.join(sorted(missing)))
+    return len(written)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
@@ -191,6 +212,11 @@ def main():
         with open(OUT, 'w', encoding='utf-8') as f:
             f.write(body)
         print('wrote %s' % OUT)
+        # Owner 2026-12-19 (parent 20:03 EET): "قيس الأربعة على المخرج نفسه بعد البناء، قبل الدفع - عشان المرة الجاية
+        # الرقم يبقى من الملف مش من النية." Measured that evening on the served file: goals_state on 926 rows and
+        # goals_missing / goals_withheld / score_used / score_fields_disagree on 0 - the builder had them and the file
+        # did not, and nobody could see it because the check ran in a test against a row, not against the output.
+        check_the_written_file(OUT)
 
 
 if __name__ == '__main__':

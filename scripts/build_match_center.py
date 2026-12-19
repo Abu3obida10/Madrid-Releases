@@ -5205,7 +5205,12 @@ def annotate_goals_state(rows, page_keys=None):
     counts = {v: 0 for v in GOALS_STATES}
     for rec in rows:
         rec.pop('goals_state', None)
-        if str(rec.get('status') or '').strip().lower() != 'finished':
+        _status = str(rec.get('status') or '').strip().lower()
+        _scored = isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)
+        # Owner 2026-12-19 (parent 20:03 EET): 8 live rows carried a score and no goals_state at all - the field was
+        # written for finished rows only, so a match in play with a 1-1 and a one-goal list said nothing, and a
+        # reader could not tell it from a row nobody had counted. A live row with a score gets the same four values.
+        if _status != 'finished' and not (_status == 'live' and _scored):
             continue
         if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
             # 2026-12-19 (parent 12:43 EET): two finished rows carried no goals_state at all - no list, no reason,

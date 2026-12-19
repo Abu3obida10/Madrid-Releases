@@ -1,0 +1,41 @@
+run: 50539445999 attempt 1
+sha: f941e130fc5e4344e364b16fdfee35375e22444c
+workflow: match-channels-file
+job: channels-file
+written: 
+--- status ---
+status: refusal_without_values
+--- which guard refused ---
+guard: guard_content_not_lost
+--- what it said, verbatim ---
+refusal: content guard: REFUSED - 2 key(s) may not leave: nothing on the row proves it is over, and the commit does not declare it. A commit built on an older base must not delete work origin/main already published: rebase onto the new tip and rebuild, or say `removed: <path> <key>` in the commit message.
+--- the values it refused ---
+refused_values: none printed by the guard - see the raw output below
+--- raw output around the refusal (verbatim) ---
+temp dirs removed after the run: 0 of 0
+temp dirs left behind: 0 (ceiling none recorded, e.g. none)
+channel not in the registry, no pair written: Zzz Channel 9
+tests: 141 passed, 0 skipped, 0 failed, 0 errors
+cases: 141 collected, 141 unique (an inherited copy counts once, and still runs)
+subtests: 0 failed
+known: 0, new: 0, stale: 0
+temp dirs created by this run: 2
+temp dirs a module left behind: 1 module(s), 2 dir(s)
+  leak  test_feed_stamp                                            2
+temp dirs removed after the run: 2 of 2
+temp dirs left behind: 0 (ceiling none recorded, e.g. none)
+push guard: the selected tests took 1s
+receipt written for e3470f2224889d6c902843bd51bad8da9e5ab55f
+published provenance: 2 published file(s) at HEAD name no commit that built them (no built_from_sha) - counted, not refused: channel_merge_log.json, match_satellite_verified.json
+published provenance: 1 file(s) carry a built_from_sha and a state, none of them 'unpublished_local'
+/home/runner/work/Madrid-Releases/Madrid-Releases/scripts/guard_content_not_lost.py:537: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  return __import__('datetime').datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+content guard: window 210 min from debug (a row inside it may not leave)
+content guard: 2 declared removal(s) in 1 file(s) - the only rows the ceiling may tolerate
+content guard: this commit removes 2 key(s) that origin/main carries, in 1 file(s)
+  match_satellite_verified.json (rows:matches): {'base_rows': 1002, 'local_rows': 1000, 'missing_rows': 2, 'rekeyed_rows': 0, 'left_with_the_centre_rows': 0, 'missing_keys': ['match_key=2026-12-19|18:00|ys:488099|ys:10187', 'match_key=2026-12-19|18:00|ys:9780|ys:9764'], 'rekeyed_keys': {}, 'left_with_the_centre_keys': []}
+    missing match_key=2026-12-19|18:00|ys:488099|ys:10187  <- INSIDE the 210 min window, may not leave: the row states no status; no final score on the row
+    missing match_key=2026-12-19|18:00|ys:9780|ys:9764  <- INSIDE the 210 min window, may not leave: the row states no status; no final score on the row
+content guard: the commit message declares removals in match_satellite_verified.json; anything it does not name is still refused
+content guard: REFUSED - 2 key(s) may not leave: nothing on the row proves it is over, and the commit does not declare it. A commit built on an older base must not delete work origin/main already published: rebase onto the new tip and rebuild, or say `removed: <path> <key>` in the commit message.
+refusing to push: this commit would remove content origin/main already carries (named above)

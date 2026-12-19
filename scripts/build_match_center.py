@@ -8582,6 +8582,36 @@ def rows_with_a_value_and_a_reason(rows):
     return out
 
 
+def state_every_row(rows):
+    """Every row says what it knows about its channel and its commentator, or why it knows nothing.
+
+    Owner 2026-12-19 (parent 09:18 EET): the centre was silent on a row with no channel - `channel_ar: null`,
+    `commentator: null`, no state - and silence is an absence with no reason, which the dictionary contract forbids.
+    The value is `absent`, not `source_page_has_no_field`: `source_page_has_no_field` is a MEASUREMENT, it means
+    match_channels read the page and the field was not there. A centre row that carries no channel never had a page
+    read for it, so publishing that word would claim a read that did not happen. Two different facts, two words.
+    """
+    filled = {'channel': 0, 'commentator': 0}
+    for rec in rows or ():
+        if not isinstance(rec, dict):
+            continue
+        if not str(rec.get('channel_ar') or '').strip() and not str(rec.get('channel_state') or '').strip():
+            rec['channel_state'] = 'absent'
+            rec['channel_absent_reason'] = ('no channel is carried on this row in the centre, so no source page '
+                                            'was read for its channel')
+            filled['channel'] += 1
+        if (not str(rec.get('commentator_ar') or '').strip()
+                and not str(rec.get('commentator_state') or '').strip()):
+            rec['commentator_state'] = 'absent'
+            rec['commentator_absent_reason'] = ('no commentator is carried on this row in the centre, so no source '
+                                                'page was read for it')
+            filled['commentator'] += 1
+    print('states written for rows that carried none: channel %d, commentator %d (absent with a reason; a page that '
+          'was read and had no field is source_page_has_no_field, which only match_channels can say)'
+          % (filled['channel'], filled['commentator']))
+    return filled
+
+
 def clear_the_reason_the_value_answered(rows, quiet=False):
     """A field that carries a value may not also carry the reason it was absent.
 
@@ -13170,6 +13200,7 @@ def main(argv=None):
           % _date_moved)
     # Owner 2026-12-18 (parent 02:11 Cairo): last, so it covers every pass that filled a field or wrote a reason -
     # including the refusals above, which can take a name off a row.
+    state_every_row(doc.get('matches') or [])
     clear_the_reason_the_value_answered(doc.get('matches') or [])
     # 2026-12-18 (parent 08:39 EET): `refresh-kickoff-reread` was the third writer of this file - it moved a
     # corrected kickoff's key on the row the app clicks through - and a second writer of a whole-file rebuild is a

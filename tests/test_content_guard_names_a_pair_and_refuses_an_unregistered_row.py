@@ -108,3 +108,36 @@ class T(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheSatelliteDirectoryIsNamedByWhereTheRowSits(unittest.TestCase):
+    """2026-12-19: the composite registered for `pipeline/kingofsat_channels.json` was keyed with its directory.
+
+    `row_identity` looks the map up by `os.path.basename(path)`, so that one entry never matched - every other key
+    in IDENTITY_BY_FILE is a basename - and the guard refused the frequencies lane on 7874 of 7874 rows that carry
+    none of IDENTITY (run 50430755429, 02:27:27Z, five push attempts). The registration was right and dead at the
+    same time, which is the shape a test has to hold: not "the map has an entry", but "the entry is found".
+    """
+
+    ROW = {'position': '26.0E', 'satellite': 'Badr 8 21', 'frequency_mhz': 4100.0, 'polarity': 'L',
+           'symbol_rate_ksps': 20000, 'fec': '2/3', 'standard': 'DVB-S2', 'channel': 'Télé Sahel',
+           'country': 'Niger', 'packages': 'ORTN', 'encryption': 'Clear'}
+
+    def test_the_entry_is_found_through_the_path_the_lane_passes(self):
+        got = G.row_identity(self.ROW, 0, 'pipeline/kingofsat_channels.json')
+        self.assertEqual('channel=Télé Sahel|satellite=Badr 8 21|position=26.0E|frequency_mhz=4100.0', got)
+
+    def test_the_entry_is_found_through_a_bare_basename(self):
+        got = G.row_identity(self.ROW, 0, 'kingofsat_channels.json')
+        self.assertEqual('channel=Télé Sahel|satellite=Badr 8 21|position=26.0E|frequency_mhz=4100.0', got)
+
+    def test_every_key_in_the_map_is_a_basename(self):
+        # the lookup is by basename, so a key with a directory in it is an entry nothing can reach
+        for key in G.IDENTITY_BY_FILE:
+            self.assertEqual(os.path.basename(key), key, 'key %r is not a basename: row_identity cannot find it' % key)
+
+    def test_a_row_missing_part_of_the_composite_is_not_named_by_a_partial_key(self):
+        # a partial key would name two different rows the same; the guard refuses an unnamed row instead
+        row = dict(self.ROW)
+        row.pop('frequency_mhz')
+        self.assertTrue(G.row_identity(row, 7, 'pipeline/kingofsat_channels.json').startswith('row#7'))

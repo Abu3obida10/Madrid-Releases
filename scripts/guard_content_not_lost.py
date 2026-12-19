@@ -183,9 +183,14 @@ NATURAL_IDENTITY = ('date', 'cairo_time', 'kickoff_utc', 'home_ar', 'away_ar', '
 # channel_id, match_key, ys_id, id, id_365, key, name, source, version, file, sha256, path", and the tables lane
 # could not publish for hours. `player_365_id` is the row's own identity: it is the player the spellings belong to,
 # it is stable across a rebuild, and a row that leaves the list is a player whose spellings were resolved away.
+# 2026-12-19 (parent 05:00 EET): the kingofsat entry was keyed `pipeline/kingofsat_channels.json`, and
+# `row_identity` looks the map up by `os.path.basename(path)` - so the entry never matched, the composite it
+# registers was dead, and the guard refused the frequencies lane on 7874 of 7874 rows carrying none of
+# IDENTITY (run 50430755429 at 02:27:27Z, five push attempts). Every key in this map is a basename; that one
+# was the only one that was not, which is why it failed silently instead of loudly.
 IDENTITY_BY_FILE = {
     'match_live.json': ('match_key',),
-    'pipeline/kingofsat_channels.json': ('channel', 'satellite', 'position', 'frequency_mhz'),
+    'kingofsat_channels.json': ('channel', 'satellite', 'position', 'frequency_mhz'),
     'competition_scorers.json': ('player_365_id',),
 }
 

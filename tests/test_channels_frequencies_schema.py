@@ -144,7 +144,14 @@ class Registry(unittest.TestCase):
                                  # and `Thor 7 24` carries Sport 2 HD HUN. No other name appeared and no name went
                                  # missing - `in file not in roster` was exactly these two, and the roster had none
                                  # the file did not carry. One spelling each, which is the rule this test is for.
-                                 'Hellas Sat 4', 'Thor 7'])
+                                 'Hellas Sat 4', 'Thor 7',
+                                 # 2026-12-19 (parent 06:26 EET): `Thor 5`. pipeline/kingofsat_channels.json
+                                 # (read 2026-12-19T03:05:08Z) carries 230 rows on Thor 5 at 0.8W, and one of
+                                 # them is a channel of ours: M4 Sport on Thor 5 13, 12188.2 V. The name is
+                                 # the same shape as `Thor 7 24` and `Thor 6 36`, which are already here, so
+                                 # it is the roster that was short - run 50440825492, step 4, refused to push
+                                 # on it: "a spacecraft in the file is not in the roster: ['Thor 5']".
+                                 'Thor 5'])
         in_file = {s['satellite'] for c in CHANNELS for s in c.get('satellites') or []}
         self.assertEqual(sorted(in_file - roster), [],
                          'a spacecraft in the file is not in the roster: %s' % sorted(in_file - roster))

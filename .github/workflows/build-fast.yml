@@ -1443,6 +1443,47 @@ jobs:
           fi
           exit "$code"
 
+      # Parent 2026-12-19 (15:36 EET): the IPTV frames in 707 were the ACCOUNTS screen
+      # (`*IptvAccountsRenderTest*`), never the channels list. `harness/Build240AskRenderTest.kt`
+      # has drawn it since 240 - `iptvChannelsToday()` at :277 renders `screen-iptv-channels-2300`
+      # with the live door open, `iptvChooserToday()` at :283 - and `grep -c Build240` on this
+      # file was zero. That frame carries five defects from the owner's 13 December video: Arabic
+      # digits in the categories, clipped Latin names with dots, a back and a refresh button doing
+      # one job, the tile text size, and «مفيش قنوات مباشرة» on an account holding 1018 channels.
+      - name: the channels list, drawn
+        timeout-minutes: 10
+        id: build240ask
+        if: always() && steps.compile.outcome == 'success'
+        continue-on-error: false
+        run: |
+          cd src
+          export TREE_SHA=$(git rev-parse HEAD)
+          set +e
+          gradle :launcher:testDebugUnitTest --no-daemon --console=plain \
+            --tests '*Build240AskRenderTest*' \
+            -PardaVersionCode=$ARDA_VERSION_CODE \
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPS" \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=512m" 2>&1 | tee /tmp/build240ask.log
+          code=${PIPESTATUS[0]}
+          shots=$(grep -c "HARNESS screenshot" /tmp/build240ask.log)
+          {
+            echo "## the channels list, drawn"
+            echo ""
+            echo "exit: $code"
+            echo "frames drawn: $shots"
+            echo ""
+            echo '```'
+            grep -E "Build240AskRenderTest|HARNESS screenshot|FAILED|AssertionError|No tests found" /tmp/build240ask.log | head -20 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$shots" -lt 1 ]; then
+            echo "::error::Build240AskRenderTest ran and drew no frame - the channels list is the frame the owner's 13 December video is about"
+            exit 1
+          fi
+          exit "$code"
+
       # Parent 2026-12-19 (14:57 EET): two frame classes have been in the tree and no step has ever
       # named them, so the IPTV section's first screen and its three doors were drawn in nobody's
       # run. `IptvDesignsFramesTest` saves the door designs, `IptvFirstScreenRenderTest` saves
@@ -1537,8 +1578,13 @@ jobs:
             echo "::error::no drawn.txt in the screenshots folder - the harness recorded nothing, so nothing in this artifact can be checked"
             exit 1
           fi
+          # Each line is `<frame>.png <input>:<hash> ...` - the frame and the fingerprint of the
+          # data it was drawn from. The first field is the file; the rest is the evidence that two
+          # frames can be compared at all (parent 2026-12-19 15:16: HomeFrameTest reads the build
+          # box's own /downloads at render time, so two runs of one tree can draw two screens).
           missing=0
-          while IFS= read -r name; do
+          while IFS= read -r line; do
+            name=${line%% *}
             name=$(printf '%s' "$name" | tr -d '[:space:]')
             [ -z "$name" ] && continue
             if [ ! -f "$name" ]; then
@@ -1546,6 +1592,13 @@ jobs:
               missing=$((missing + 1))
             fi
           done < drawn.txt
+          {
+            echo ""
+            echo "inputs each frame was drawn from:"
+            echo '```'
+            awk '{ for (i = 2; i <= NF; i++) print $i }' drawn.txt | sort | uniq -c | sort -rn | head -12
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           drawn=$(grep -c . drawn.txt || true)
           present=$(ls -1 *.png 2>/dev/null | wc -l)
           {

@@ -104,7 +104,11 @@ jobs:
           # exists to photograph. Nothing is guessed: the names come out of the apk's own manifest.
           "$bt/aapt" dump xmltree work/original.apk AndroidManifest.xml 2>/dev/null | sed -n "s/.*A: android:name(0x[0-9a-f]*)=\"\([^\"]*Activity[^\"]*\)\".*/\1/p" | sort -u > work/activities.txt || true
           cat work/activities.txt || true
-          player=$(grep -iE 'iptv|player' work/activities.txt | head -1 || true)
+          # Owner 2026-12-19 (parent 18:42 EET): the first match was LocalMediaActivity, and the frame it photographed
+          # was the app's LOCAL MEDIA screen ("الوسائط المحلية - اختار مجلد الفيديوهات"), not the player. A name that
+          # contains Player or Tv is preferred; iptv alone is only a fallback, and the whole list is printed either way.
+          player=$(grep -iE 'player|Tv[A-Z]|TvActivity' work/activities.txt | head -1 || true)
+          if [ -z "$player" ]; then player=$(grep -iE 'iptv' work/activities.txt | head -1 || true); fi
           if [ -z "$player" ]; then
             echo "PLAYER-FRAME lit=n/a reason=no_player_activity detail=the manifest names no activity with iptv or Player"
             echo "::error::no player activity in the apk manifest"
